@@ -5,7 +5,7 @@
   "HandlerSystem",
   "HandlerRepository",
   "HandlerVersionHistory",
-  "HandlerCheckRun",
+  "HandlerTest",
   "HandlerScript",
   "HandlerBatch",
   "HandlerSession",
@@ -32,8 +32,8 @@
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "HandlerSystem": {
-   "description": "5e51d47c9c15524d80ba0cf6a4abb7e3a93cf267a002d1d2cd5ecd23a47a069c",
-   "inputSchema": "0f9cff62c25fe7a2d2f2c925c94a9a5fcb27803050550f115a47270a63d95ca4",
+   "description": "6aa45a6f4a33e91ea59f1ab974a01bc9a94dad6c5c3fed52b1d53ac7163e1709",
+   "inputSchema": "d196e5e42978c452d5a9a70f132316c94da16dc4f6ea9a912f5367c2dc5dde73",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "HandlerRepository": {
@@ -46,9 +46,9 @@
    "inputSchema": "afabd09dd816219ad8e8a68d1d06ba1663c7aab47c68bf327b75ba523bd75358",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
-  "HandlerCheckRun": {
-   "description": "2d946f2ed13e89423bc8574723cd307c1d6ebfd5d6d818e4b86777a819a46dad",
-   "inputSchema": "fb221935c54feda225d2ec9cf494d77cdac39e9940cd95de4b35a8014310463f",
+  "HandlerTest": {
+   "description": "a1ed28fb991819609bd88750663fb21b27fb69d92ab96095581d7e40f319a707",
+   "inputSchema": "a3f0191dc9833a087086b9aa92f5f7e08326199716ea7431355134df758ce5ba",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "HandlerScript": {
@@ -103,7 +103,7 @@
   },
   "FindTool": {
    "description": "d7b1b1973bbaaef0ab641e0553a9f093a1083b030c2fc8241f97177407ec1802",
-   "inputSchema": "0be1c8eb54b54372321deaa6f3f7b1c208630190b8485a12824f49de1355a7bd",
+   "inputSchema": "2e2be2828baf925d52af8919039c8ec75d67f961ea6cb5cd879345731b431f6b",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "FindScript": {

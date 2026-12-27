@@ -184,7 +184,8 @@ with the single-step tools:
    FUNCTION_GROUP the whole metadata document in `source_code`, read beforehand with `HandlerGet`
    part `metadata`);
 4. unlock — `HandlerLock` `action: unlock`;
-5. read back, check — `HandlerGet` (one part per call: `source`, `metadata`), `HandlerCheckRun`.
+5. read back, check — `HandlerGet` (one part per call: `source`, `metadata`), `HandlerTest`
+   `action: syntax`.
 6. activate — `HandlerActivate`: one object of a type the per-object activation maps answers its
    verdict; a list (`objects[]`), an `object_adt_type`, PACKAGE, SERVICE_DEFINITION and
    SERVICE_BINDING start an activation run and answer `{ run_id }`;
@@ -194,18 +195,19 @@ with the single-step tools:
    answered at once, as often as you choose; then `part: activation_results` for the messages it
    produced.
 
-Running unit tests with the synchronous runner is one call — `HandlerUnitTestRun` with
-`runner: 'sync'`: one `POST /sap/bc/adt/abapunit/testruns`, its answer the finished result at
-the batch's end.
-`HandlerUnitTestRun` runs every test class of each container named; a function module's run covers
+Running unit tests with the synchronous runner is one call — `HandlerTest` `action: unit_run`
+with `runner: 'sync'`: one `POST /sap/bc/adt/abapunit/testruns`, its answer the finished result
+at the batch's end.
+`unit_run` runs every test class of each container named; a function module's run covers
 every test of its group. With the asynchronous runner (`runner: 'async'`, the default) it is three
 phases, each its own batch:
 
-1. start — `HandlerUnitTestRun`, answering the run's `run_id` (with `tests`, or with `target`: all
-   tests of one object of any run object type, or of a package — a target run takes this runner);
-2. the run's status, as often as you choose — `HandlerUnitTestStatus` (a CDS unit test:
-   `HandlerCdsUnitTestStatus`) with that `run_id`, until it says `FINISHED`;
-3. the result — `HandlerUnitTestResult` (`HandlerCdsUnitTestResult`, or `HandlerGet` with
+1. start — `HandlerTest` `action: unit_run`, answering the run's `run_id` (with `tests`, or with
+   `target`: all tests of one object of any run object type, or of a package — a target run takes
+   this runner);
+2. the run's status, as often as you choose — `HandlerTest` `action: unit_status` (a CDS unit
+   test: `cds_status`) with that `run_id`, until it says `FINISHED`;
+3. the result — `HandlerTest` `action: unit_result` (`cds_result`, or `HandlerGet` with
    `object_type: UNIT_TEST` / `CDS_UNIT_TEST`) with the `run_id`.
 
 Profiling a run is three phases, each its own batch:
@@ -306,11 +308,11 @@ own batch: `HandlerFeed` `list` with `to` set to the previous answer's `next_to`
 carries no `next_to`. The next link's page starts at the boundary second, inclusive: entries of that
 second may repeat; match them by `dump_id`.
 
-Compact `HandlerUnitTestResult`, `HandlerCdsUnitTestResult` and `HandlerGet` with `object_type:
+Compact `HandlerTest` `action: unit_result` / `cds_result` and `HandlerGet` with `object_type:
 UNIT_TEST` / `CDS_UNIT_TEST` are one request each, in batch mode and outside it alike: the
 `GET /sap/bc/adt/abapunit/results/{run_id}` alone, answered `{ success, run_id, run_result }` with
 the result document SAP answered, parsed. The run's status is its own call
-(`HandlerUnitTestStatus` / `HandlerCdsUnitTestStatus`, one status read with long polling). A result
+(`HandlerTest` `action: unit_status` / `cds_status`, one status read with long polling). A result
 read before the status says `FINISHED` is whatever SAP answers for it; a finished run's result
 carries `executionTime` on each test method.
 
@@ -693,9 +695,6 @@ one envelope cannot hold a request built from another's answer. Each is refused
 | `HandlerActivate` | when objects is given and the type of every objects item is any value but FUGR/FF, function, functionmodule, function_module, func | one request: POST /sap/bc/adt/activation/runs?method=activate&preauditRequested=… for the objects listed, answering { run_id } (one object of a type the per-object activation maps: POST /sap/bc/adt/activation?method=activate) |
 | `HandlerActivate` | when objects is absent and object_adt_type is given and object_adt_type is any value but FUGR/FF, function, functionmodule, function_module, func | one request: POST /sap/bc/adt/activation/runs?method=activate&preauditRequested=… for the one object, answering { run_id } (a code the per-object activation maps: POST /sap/bc/adt/activation?method=activate) |
 | `HandlerActivate` | when objects is absent and object_adt_type is absent and object_type is one of PACKAGE, SERVICE_DEFINITION, SERVICE_BINDING, INCLUDE, TYPE_GROUP, ADOBE_FORM, TABLE_TYPE, PROGRAM_TEXT_ELEMENTS, FUNCTION_GROUP_TEXT_ELEMENTS, CLASS_TEXT_ELEMENTS | POST /sap/bc/adt/activation/runs?method=activate&preauditRequested=true for the one object, answering { run_id } (PROGRAM_TEXT_ELEMENTS on premise only) |
-| `HandlerCdsUnitTestResult` | when run_id is given | GET /sap/bc/adt/abapunit/results/{run_id}[?withNavigationUris=false] |
-| `HandlerCdsUnitTestStatus` | every call | GET /sap/bc/adt/abapunit/runs/{id}?withLongPolling=true |
-| `HandlerCheckRun` | when object_type is any value but FUNCTION_MODULE | POST /sap/bc/adt/checkruns?reporters=abapCheckRun for the one object (/checkruns for a package) |
 | `HandlerCreate` | when object_type is one of DOMAIN, DATA_ELEMENT, TABLE, STRUCTURE, DDL, SERVICE_DEFINITION, SERVICE_BINDING, CLASS, PROGRAM, INTERFACE, FUNCTION_GROUP, FUNCTION_MODULE, BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION, INCLUDE, TYPE_GROUP, ADOBE_FORM, TABLE_TYPE, MESSAGE_CLASS | POST the create request of the type's create() alone ({collection uri}[?corrNr=…]) — no validate, lock, write, unlock, check or activate |
 | `HandlerCreate` | when object_type is PACKAGE and the connection is HTTP | POST /sap/bc/adt/packages[?corrNr=…], the package create alone; over RFC a package is created in an ABAP session of its own, outside the batch |
 | `HandlerDelete` | when object_type is one of PACKAGE, DOMAIN, DATA_ELEMENT, TABLE, STRUCTURE, DDL, SERVICE_DEFINITION, SERVICE_BINDING, CLASS, CDS_UNIT_TEST, PROGRAM, INTERFACE, FUNCTION_GROUP, BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION, INCLUDE, TABLE_TYPE | the deletion request alone: POST /sap/bc/adt/deletion/delete (a metadata extension: DELETE /sap/bc/adt/ddic/ddlx/sources/{name}[?corrNr=…]) |
@@ -731,17 +730,20 @@ one envelope cannot hold a request built from another's answer. Each is refused
 | `HandlerServiceBindingValidate` | every call | POST /sap/bc/adt/cts/transportchecks |
 | `HandlerSystem` | when action is search_object | search_object: GET /sap/bc/adt/repository/informationsystem/search?operation=quickSearch&query=…&maxResults=…[&objectType=…] |
 | `HandlerSystem` | when action is where_used and objects is absent and enable_all_types is any value but true and enable_only_types is absent and disable_types is absent and in_object is absent and object_identifiers is absent and object_type is any value but FUGR/FF, function, functionmodule, function_module, func | where_used of one object without a type filter and without in_object: POST /sap/bc/adt/repository/informationsystem/usageReferences?uri=… with the default scope; with in_object its code lines are read with the identifiers that answer returns, and with object_identifiers a usage that came without a line is asked again alone, so neither is an entry |
-| `HandlerSystem` | when action is atc_status | atc_status: GET /sap/bc/adt/atc/runs/{id} |
-| `HandlerSystem` | when action is atc_findings | atc_findings: GET /sap/bc/adt/atc/worklists/{id}?includeExemptedFindings=false |
-| `HandlerSystem` | when action is atc_results | atc_results: GET /sap/bc/adt/atc/results?createdBy={user}[&centralResult=true][&ageMin=N][&ageMax=N] |
-| `HandlerSystem` | when action is atc_result | atc_result: GET /sap/bc/adt/atc/results/{displayId} |
+| `HandlerTest` | when action is unit_status | unit_status: GET /sap/bc/adt/abapunit/runs/{id}?withLongPolling=true |
+| `HandlerTest` | when action is cds_status | cds_status: GET /sap/bc/adt/abapunit/runs/{id}?withLongPolling=true |
+| `HandlerTest` | when action is unit_result and run_id is given | unit_result: GET /sap/bc/adt/abapunit/results/{run_id}[?withNavigationUris=false] |
+| `HandlerTest` | when action is cds_result and run_id is given | cds_result: GET /sap/bc/adt/abapunit/results/{run_id}[?withNavigationUris=false] |
+| `HandlerTest` | when action is syntax and object_type is any value but FUNCTION_MODULE | syntax: POST /sap/bc/adt/checkruns?reporters=abapCheckRun for the one object (/checkruns for a package) |
+| `HandlerTest` | when action is unit_run and runner is sync | unit_run: POST /sap/bc/adt/abapunit/testruns: runs every test class of each container named and answers the finished result |
+| `HandlerTest` | when action is unit_run and runner is async (absent reads as async) | unit_run: POST /sap/bc/adt/abapunit/runs: starts the run and answers its id; the result is read with unit_status / unit_result |
+| `HandlerTest` | when action is atc_status | atc_status: GET /sap/bc/adt/atc/runs/{id} |
+| `HandlerTest` | when action is atc_findings | atc_findings: GET /sap/bc/adt/atc/worklists/{id}?includeExemptedFindings=false |
+| `HandlerTest` | when action is atc_results | atc_results: GET /sap/bc/adt/atc/results?createdBy={user}[&centralResult=true][&ageMin=N][&ageMax=N] |
+| `HandlerTest` | when action is atc_result | atc_result: GET /sap/bc/adt/atc/results/{displayId} |
 | `HandlerTransport` | when action is one of add_object, remove_object | PUT /sap/bc/adt/cts/transportrequests/{number} with the one object added or removed |
 | `HandlerTransport` | when action is move_objects | POST /sap/bc/adt/cts/transportrequests/{number}/moveobjects with all the objects given |
 | `HandlerTransport` | when action is sort_and_compress | POST /sap/bc/adt/cts/transportrequests/{number}/sortandcompress |
-| `HandlerUnitTestResult` | when run_id is given | GET /sap/bc/adt/abapunit/results/{run_id}[?withNavigationUris=false] |
-| `HandlerUnitTestRun` | when runner is sync | POST /sap/bc/adt/abapunit/testruns: runs every test class of each container named and answers the finished result |
-| `HandlerUnitTestRun` | when runner is async (absent reads as async) | POST /sap/bc/adt/abapunit/runs: starts the run and answers its id; the result is read with HandlerUnitTestStatus / HandlerUnitTestResult |
-| `HandlerUnitTestStatus` | every call | GET /sap/bc/adt/abapunit/runs/{id}?withLongPolling=true |
 | `HandlerUpdate` | when lock_handle is given and object_type is one of DOMAIN, DATA_ELEMENT, FUNCTION_GROUP, TABLE, STRUCTURE, DDL, SERVICE_DEFINITION, SERVICE_BINDING, CLASS, LOCAL_TEST_CLASS, LOCAL_TYPES, LOCAL_DEFINITIONS, LOCAL_MACROS, UNIT_TEST, CDS_UNIT_TEST, PROGRAM, INTERFACE, BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION, INCLUDE, TYPE_GROUP, TABLE_TYPE, CLASS_TEXT_ELEMENTS | one request under the lock_handle given: PUT of the source, the class include or the metadata document as given ({object uri}…?lockHandle=…[&corrNr=…]); for SERVICE_BINDING its publication request |
 | `HandlerUpdate` | when lock_handle is given and object_type is PACKAGE and the connection is HTTP | PUT /sap/bc/adt/packages/{name}?lockHandle=…[&corrNr=…], the metadata document as given; over RFC the package lock is held in an ABAP session of its own, outside the batch |
 | `HandlerUpdate` | when lock_handle is given and object_type is ADOBE_FORM and part is metadata | PUT /sap/bc/adt/formobjects/sfpf5f/{name}?lockHandle=…[&corrNr=…], the Adobe form's metadata document as given (its layout and data provider are a write and its read-back each) |

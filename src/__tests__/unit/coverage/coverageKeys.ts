@@ -122,6 +122,8 @@ function keyFrom(
  * and `ledgerScan` all use it.
  */
 export function keyOf(tool: string, args: ToolArgs): CoverageKey {
+  // HandlerTest routes by action; its syntax check, by type too (its table below).
+  if (tool === 'HandlerTest') return handlerTestKey(args);
   // HandlerLock's lock and unlock share one key per type (its table below);
   // FindTool's `action` is a search facet, one key (its table below).
   const dimensions =
@@ -138,6 +140,16 @@ export function keyOf(tool: string, args: ToolArgs): CoverageKey {
     const value = args[dimension];
     return typeof value === 'string' ? value : undefined;
   });
+}
+
+/** `HandlerTest`'s key: its action, and the type for the syntax check (`syntax#<type>`). */
+function handlerTestKey(args: ToolArgs): CoverageKey {
+  const { action, object_type: type } = args;
+  if (typeof action !== 'string') return 'HandlerTest';
+  if (action === 'syntax' && typeof type === 'string') {
+    return `HandlerTest#syntax#${type}`;
+  }
+  return `HandlerTest#${action}`;
 }
 
 /** The parts `handleHandlerGet` routes before any `object_type` is read. */
@@ -231,6 +243,16 @@ const TABLES: Readonly<
   HandlerDebug: (_variant, enums) =>
     (enums.get('action') ?? []).map((action) => `HandlerDebug#${action}`),
   HandlerUpdate: (_variant, enums) => handlerUpdateKeys(enums),
+  // HandlerTest routes by action; object_type is the syntax check's alone
+  // (an ATC item's type is inside atc_objects, not a key dimension).
+  HandlerTest: (_variant, enums) =>
+    (enums.get('action') ?? []).flatMap((action) =>
+      action === 'syntax'
+        ? (enums.get('object_type') ?? []).map(
+            (type) => `HandlerTest#syntax#${type}`,
+          )
+        : [`HandlerTest#${action}`],
+    ),
   // HandlerLock's two actions, lock and unlock, share one key per type.
   HandlerLock: (_variant, enums) =>
     (enums.get('object_type') ?? []).map((type) => `HandlerLock#${type}`),

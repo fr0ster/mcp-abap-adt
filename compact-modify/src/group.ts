@@ -8,7 +8,7 @@
  * `HandlerTransport`), takes an enqueue (`HandlerLock`, lock and unlock — a
  * lock changes state and blocks other users), or schedules a trace or
  * executes ABAP and leaves traces (`HandlerProfileSchedule`,
- * `HandlerUnitTestRun`, `HandlerProfileRun`).
+ * `HandlerTest`'s unit_run, `HandlerProfileRun`).
  *
  * A consumer that wants the whole compact surface takes this group beside the
  * read-only one, which is what `CompactHandlersGroup` does and what the compact
@@ -46,13 +46,13 @@ import {
   handleHandlerProfileSchedule,
 } from './handlers/handleHandlerProfileSchedule';
 import {
+  TOOL_DEFINITION as HandlerTest_Tool,
+  handleHandlerTest,
+} from './handlers/handleHandlerTest';
+import {
   TOOL_DEFINITION as HandlerTransport_Tool,
   handleHandlerTransport,
 } from './handlers/handleHandlerTransport';
-import {
-  TOOL_DEFINITION as HandlerUnitTestRun_Tool,
-  handleHandlerUnitTestRun,
-} from './handlers/handleHandlerUnitTestRun';
 import {
   TOOL_DEFINITION as HandlerUpdate_Tool,
   handleHandlerUpdate,
@@ -108,12 +108,12 @@ export function compactModifyEntries(): HandlerEntry[] {
 
 /**
  * The entries of this half that run code and change no development object:
- * the unit-test run, the profiler schedule and the class and program run.
+ * `HandlerTest`'s unit-test run, the profiler schedule and the class and program run.
  * The set `ro` serves them (writing code is `rw`, running it is `ro`).
  */
 export function compactRunEntries(): HandlerEntry[] {
   return [
-    defineTool(HandlerUnitTestRun_Tool, handleHandlerUnitTestRun),
+    defineTool(HandlerTest_Tool, handleHandlerTest),
     defineTool(HandlerProfileSchedule_Tool, handleHandlerProfileSchedule),
     defineTool(HandlerProfileRun_Tool, handleHandlerProfileRun),
   ];

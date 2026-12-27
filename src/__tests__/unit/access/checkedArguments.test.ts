@@ -204,7 +204,7 @@ const COMPACT: ReadonlyArray<readonly [string, readonly string[]]> = [
       'target_number',
     ],
   ],
-  ['HandlerUnitTestRun', ['target.name']],
+  ['HandlerTest', ['target.name']],
   ['HandlerActivate', ['object_name', 'objects[].name']],
 ];
 
@@ -585,7 +585,7 @@ describe('readOnlyToolNames', () => {
         'RunFunctionModuleUnitTest',
         'RunProgramUnitTest',
         'RunUnitTest',
-        'HandlerUnitTestRun',
+        'HandlerTest',
         'HandlerProfileSchedule',
         'HandlerProfileRun',
         'LogoffLeftoverSession',

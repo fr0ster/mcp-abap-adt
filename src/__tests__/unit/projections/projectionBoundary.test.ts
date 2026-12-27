@@ -32,10 +32,6 @@ import {
   handleHandlerUpdate,
 } from '../../../../compact-modify/src/handlers/handleHandlerUpdate';
 import {
-  TOOL_DEFINITION as HandlerCheckRun,
-  handleHandlerCheckRun,
-} from '../../../../compact-readonly-entries/src/handlers/handleHandlerCheckRun';
-import {
   TOOL_DEFINITION as HandlerDeletionCheck,
   handleHandlerDeletionCheck,
 } from '../../../../compact-readonly-entries/src/handlers/handleHandlerDeletionCheck';
@@ -43,6 +39,10 @@ import {
   TOOL_DEFINITION as HandlerGet,
   handleHandlerGet,
 } from '../../../../compact-readonly-entries/src/handlers/handleHandlerGet';
+import {
+  TOOL_DEFINITION as HandlerTest,
+  handleHandlerTest,
+} from '../../../../compact-readonly-entries/src/handlers/handleHandlerTest';
 import {
   TOOL_DEFINITION as HandlerValidate,
   handleHandlerValidate,
@@ -449,18 +449,19 @@ const CASES: readonly Case[] = VARIANTS.flatMap((variant) => [
   // Through the tool's entry, as the model's call: a value outside its
   // schema's members is refused there, before the handler.
   ...family(
-    'HandlerCheckRun.object_type',
+    'HandlerTest.object_type',
     variant,
     (context, value) =>
-      defineTool(HandlerCheckRun, handleHandlerCheckRun).call(context, {
+      defineTool(HandlerTest, handleHandlerTest).call(context, {
+        action: 'syntax',
         object_type: value,
         object_name: 'ZA',
       }),
     {
       valid: 'CLASS',
-      lower: schemaRefused('HandlerCheckRun'),
-      name: ['CLAS/OC', schemaRefused('HandlerCheckRun')],
-      wrong: ['TRANSPORT', schemaRefused('HandlerCheckRun')],
+      lower: schemaRefused('HandlerTest'),
+      name: ['CLAS/OC', schemaRefused('HandlerTest')],
+      wrong: ['TRANSPORT', schemaRefused('HandlerTest')],
     },
   ),
   // Through the tool's entry, as the model's call: a value outside its

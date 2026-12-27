@@ -28,6 +28,7 @@ import {
 } from '../../../lib/compact/compactDescriptions';
 import { isMessageClassType } from '../../../lib/compact/compactObjectTypes';
 import { LOCK_ACTIONS } from '../../../lib/compact/compactSchemas';
+import { syntaxTypesOn } from '../../../lib/compact/test/definitions';
 import type {
   HandlerContext,
   HandlerEntry,
@@ -128,7 +129,7 @@ const ENUM_FREE: Readonly<Record<string, string>> = {
 /** The tools whose dispatching argument is projected, and that argument. */
 const PROJECTED: ReadonlyArray<readonly [string, string]> = [
   ['HandlerActivate', 'object_type'],
-  ['HandlerCheckRun', 'object_type'],
+  ['HandlerTest', 'object_type'],
   ['HandlerCreate', 'object_type'],
   ['HandlerDelete', 'object_type'],
   ['HandlerDeletionCheck', 'object_type'],
@@ -310,10 +311,29 @@ function casesOf(
     // HandlerLock's actions are members too, for its search texts: its
     // cases are its object types.
     const actions: readonly string[] = LOCK_ACTIONS;
-    const members = (definition.variants?.[variant].members ?? []).filter(
-      (member) => !actions.includes(member),
-    );
+    // HandlerTest's members are its actions: its cases are the object
+    // types of its syntax check.
+    const members =
+      tool === 'HandlerTest'
+        ? [...syntaxTypesOn(variant)]
+        : (definition.variants?.[variant].members ?? []).filter(
+            (member) => !actions.includes(member),
+          );
     for (const member of members) {
+      if (tool === 'HandlerTest') {
+        cases.push({
+          key: `${variant} ${tool} ${member}`,
+          tool,
+          args: {
+            action: 'syntax',
+            object_type: member,
+            ...(member === 'FUNCTION_MODULE'
+              ? { object_name: 'FM_A', parent_name: 'FUGR_A' }
+              : { object_name: VALUES.object_name }),
+          },
+        });
+        continue;
+      }
       if (tool === 'HandlerGet') {
         for (const part of partsOf(definition, variant)) {
           if (

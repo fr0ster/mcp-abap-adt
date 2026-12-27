@@ -19,6 +19,7 @@ import { scriptLibraryProvider } from '../../../script-library/src/provider';
 import { repositoryRoot } from '../../../src/__tests__/helpers/repoRoot';
 import { parseAllowedEntry } from '../../../src/lib/access/deniedActions';
 import { resetProcessLatchForTests } from '../../../src/lib/activeTools';
+import { TEST_READS } from '../../../src/lib/compact/test/definitions';
 import {
   guidesProvider,
   PROMPT_ROWS,
@@ -140,16 +141,16 @@ describe('use-case routes under their shipped profiles', () => {
         const create = compact
           ? `HandlerCreate.${compactType}`
           : `Create${coreType}`;
-        const check = compact
-          ? `HandlerCheckRun.${compactType}`
-          : `Check${coreType}`;
+        // Compact grants HandlerTest's syntax check by its action: every
+        // type the check takes.
+        const check = compact ? 'HandlerTest.syntax' : `Check${coreType}`;
         assert.ok(profile.allow.includes(create), create);
         assert.ok(profile.allow.includes(check), check);
       }
       for (const grant of compact
         ? [
             'HandlerCreate.INCLUDE',
-            'HandlerCheckRun.FUNCTION_GROUP',
+            'HandlerTest.syntax',
             'HandlerUpdate.LOCAL_TEST_CLASS',
           ]
         : ['CreateInclude', 'CheckFunctionGroup', 'UpdateLocalTestClass']) {
@@ -157,7 +158,7 @@ describe('use-case routes under their shipped profiles', () => {
       }
       for (const grant of [
         'HandlerCreate',
-        'HandlerCheckRun',
+        'HandlerTest',
         'HandlerUpdate',
         'HandlerLock',
       ]) {
@@ -249,7 +250,12 @@ describe('the shipped tool profiles', () => {
       ]);
       assert.deepEqual(
         analysis.allow.filter((grant) => {
-          const [tool = ''] = grant.split('.');
+          const [tool = '', action = ''] = grant.split('.');
+          // HandlerTest is no read as a whole (unit_run runs code): a grant
+          // of it is a read by its action.
+          if (tool === 'HandlerTest') {
+            return !TEST_READS.some((read) => read === action);
+          }
           const served = view.modelTools.get(tool);
           return !others.has(tool) && (!served || !isReadTool(served));
         }),

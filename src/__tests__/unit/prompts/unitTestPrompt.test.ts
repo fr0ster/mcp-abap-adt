@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { compactToolSet } from '../../../../compact/src/launcher';
-import type { PromptSource } from '../../../lib/prompts/types';
+import type { PromptSource, PromptStep } from '../../../lib/prompts/types';
 import { unitTestPrompt } from '../../../lib/prompts/unitTestPrompt';
 import type { AbapSystemKind } from '../../../lib/systemKind';
 import {
@@ -63,9 +63,9 @@ describe('the texts (spec §2.3)', () => {
       }),
       [
         'Run the unit tests of the PACKAGE "SOME_PACKAGE".',
-        '1. Call HandlerUnitTestRun with target: {"kind":"package","name":"SOME_PACKAGE","include_subpackages":true}; keep the run_id it answers.',
-        '2. Call HandlerUnitTestStatus with run_id: the run_id from step 1, with_long_polling: true; keep the status it answers.',
-        '3. When the status is FINISHED: call HandlerUnitTestResult with run_id: the run_id from step 1. For any other status, answer the user with the run_id and the status SAP named, so the user can ask again.',
+        '1. Call HandlerTest with action: "unit_run", target: {"kind":"package","name":"SOME_PACKAGE","include_subpackages":true}; keep the run_id it answers.',
+        '2. Call HandlerTest with action: "unit_status", run_id: the run_id from step 1, with_long_polling: true; keep the status it answers.',
+        '3. When the status is FINISHED: call HandlerTest with action: "unit_result", run_id: the run_id from step 1. For any other status, answer the user with the run_id and the status SAP named, so the user can ask again.',
       ].join('\n'),
     );
   });
@@ -120,6 +120,10 @@ describe('the run target of each type on compact', () => {
       }).steps;
       assert.ok(step);
       assert.deepEqual(step.arguments[0], [
+        'action',
+        { from: 'user', value: 'unit_run' },
+      ]);
+      assert.deepEqual(step.arguments[1], [
         'target',
         {
           from: 'user',
@@ -166,10 +170,10 @@ describe('served counts', () => {
 });
 
 describe('the deny list', () => {
-  it('denying HandlerUnitTestStatus removes the compact prompt', () => {
+  it('denying HandlerTest unit_status removes the compact prompt', () => {
     assert.equal(
       unitTestPrompt(
-        sourceOf(compactToolSet, 'onprem', ['HandlerUnitTestStatus']),
+        sourceOf(compactToolSet, 'onprem', ['HandlerTest.unit_status']),
       ),
       undefined,
     );
@@ -244,6 +248,14 @@ describe('blank values (review focus 3)', () => {
   });
 });
 
+/** Whether `step` calls HandlerTest's `action`. */
+const isAction = (step: PromptStep, action: string): boolean =>
+  step.tool === 'HandlerTest' &&
+  step.arguments.some(
+    ([name, value]) =>
+      name === 'action' && value.from === 'user' && value.value === action,
+  );
+
 describe('the compact run is read once (no polling)', () => {
   for (const type of ['class', 'program', 'package'] as const) {
     it(`${type}: one status call, the result read on FINISHED`, () => {
@@ -252,12 +264,10 @@ describe('the compact run is read once (no polling)', () => {
         name: 'SOME_NAME',
         ...(type === 'package' && { include_subpackages: 'false' }),
       });
-      const status = steps.filter(
-        ({ tool }) => tool === 'HandlerUnitTestStatus',
-      );
+      const status = steps.filter((step) => isAction(step, 'unit_status'));
       assert.equal(status.length, 1);
       for (const step of steps) assert.equal(step.repeat, undefined);
-      const result = steps.find(({ tool }) => tool === 'HandlerUnitTestResult');
+      const result = steps.find((step) => isAction(step, 'unit_result'));
       assert.equal(result?.condition, 'When the status is FINISHED');
       const text = textOf(promptOf(unitTestPrompt, compactOnprem), {
         object_type: type,

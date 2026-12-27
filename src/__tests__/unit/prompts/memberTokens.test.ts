@@ -8,7 +8,6 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   COMPACT_ACTIVATE,
-  COMPACT_CHECK,
   COMPACT_CREATE,
   COMPACT_DELETE,
   COMPACT_LOCK,
@@ -19,7 +18,6 @@ import {
 } from '../../../lib/adtProjections';
 import {
   activateToken,
-  checkToken,
   createToken,
   deleteToken,
   lockToken,
@@ -62,11 +60,6 @@ const TOOLS: readonly ToolTokens[] = [
     tokens: (v) => COMPACT_LOCK[v].map(lockToken),
   },
   {
-    tool: 'HandlerCheckRun',
-    description: (v) => memberTokens('HandlerCheckRun', v),
-    tokens: (v) => COMPACT_CHECK[v].map(checkToken),
-  },
-  {
     tool: 'HandlerActivate',
     description: (v) => memberTokens('HandlerActivate', v),
     tokens: (v) => COMPACT_ACTIVATE[v].map(activateToken),
@@ -101,7 +94,6 @@ describe('a token names its member with the arguments it takes', () => {
     );
     assert.equal(lockToken('CLASS'), 'CLASS(object_name*)');
     assert.equal(lockToken('PACKAGE'), 'PACKAGE(object_name*, super_package)');
-    assert.equal(checkToken('CLASS'), 'CLASS(object_name*)');
     assert.equal(readToken('CLASS'), 'CLASS(class_name*)');
     assert.equal(activateToken('CLASS'), 'CLASS');
     assert.equal(

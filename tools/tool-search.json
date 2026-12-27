@@ -3268,85 +3268,91 @@
       "after": "."
     }
   },
-  "HandlerCdsUnitTestResult": {
-    "keywords": [
-      "CDS test result",
-      "CDS view unit test",
-      "ABAP Unit",
-      "passed",
-      "failed"
-    ],
-    "semantic": "Read the result of a CDS view unit test run."
-  },
-  "HandlerCdsUnitTestStatus": {
-    "keywords": [
-      "CDS test status",
-      "CDS view unit test",
-      "ABAP Unit",
-      "finished"
-    ],
-    "semantic": "Check whether a CDS view unit test run has finished."
-  },
-  "HandlerCheckRun": {
+  "HandlerTest": {
     "keywords": [
       "syntax check",
       "check",
       "syntax errors",
       "warnings",
       "compile",
-      "class",
-      "interface",
-      "program",
-      "report",
-      "table",
-      "structure",
-      "CDS view",
-      "DDL",
-      "domain",
-      "data element",
-      "function module",
-      "function group",
-      "BAPI",
-      "behavior definition",
-      "metadata extension",
-      "package"
+      "run unit tests",
+      "ABAP Unit",
+      "execute tests",
+      "test class",
+      "test results",
+      "run target",
+      "package tests",
+      "unit test status",
+      "finished",
+      "progress",
+      "passed",
+      "failed",
+      "CDS view unit test",
+      "run ATC",
+      "ABAP Test Cockpit",
+      "check variant",
+      "ATC run status",
+      "ATC findings",
+      "ATC results"
     ],
+    "members": {
+      "syntax": [
+        "syntax check",
+        "check",
+        "syntax errors",
+        "warnings",
+        "compile"
+      ],
+      "unit_run": [
+        "run unit tests",
+        "ABAP Unit",
+        "execute tests",
+        "test class",
+        "run target",
+        "package tests"
+      ],
+      "unit_status": ["unit test status", "finished", "progress"],
+      "unit_result": ["test results", "passed", "failed"],
+      "cds_status": ["CDS view unit test", "finished"],
+      "cds_result": ["CDS view unit test", "passed", "failed"],
+      "atc_run": ["run ATC", "ABAP Test Cockpit", "check variant"],
+      "atc_status": ["ATC run status"],
+      "atc_findings": ["ATC findings"],
+      "atc_results": ["ATC results"],
+      "atc_result": ["ATC results"]
+    },
     "semantic": {
-      "before": "Run a syntax check on ",
+      "before": "Check and test by action: ",
       "items": [
         {
-          "member": "CLASS",
-          "text": "a class"
+          "member": "syntax",
+          "text": "run a syntax check on an object and see its errors and warnings"
         },
         {
-          "member": "PROGRAM",
-          "text": "program"
+          "member": "unit_run",
+          "text": "run ABAP Unit tests of chosen test classes, an object or a package"
         },
         {
-          "member": "DDL",
-          "text": "CDS view"
+          "members": ["unit_status", "unit_result"],
+          "text": "read an ABAP Unit run's status and result"
         },
         {
-          "text": "other object"
+          "members": ["cds_status", "cds_result"],
+          "text": "read a CDS view unit test run's status and result"
+        },
+        {
+          "member": "atc_run",
+          "text": "run ATC checks on objects and packages"
+        },
+        { "member": "atc_status", "text": "check an ATC run's status" },
+        {
+          "members": ["atc_findings", "atc_results", "atc_result"],
+          "text": "read ATC findings and results"
         }
       ],
-      "join": "or",
-      "after": " and see its errors and warnings."
-    },
-    "members": {
-      "CLASS": ["class"],
-      "PROGRAM": ["program", "report"],
-      "INTERFACE": ["interface"],
-      "FUNCTION_GROUP": ["function group"],
-      "FUNCTION_MODULE": ["function module", "BAPI"],
-      "TABLE": ["table"],
-      "STRUCTURE": ["structure"],
-      "DDL": ["CDS view", "DDL"],
-      "DOMAIN": ["domain"],
-      "DATA_ELEMENT": ["data element"],
-      "PACKAGE": ["package"],
-      "BEHAVIOR_DEFINITION": ["behavior definition"],
-      "METADATA_EXTENSION": ["metadata extension"]
+      "join": "and",
+      "serial": true,
+      "after": "."
     }
   },
   "HandlerCreate": {
@@ -4095,38 +4101,6 @@
       "serial": true,
       "after": "."
     }
-  },
-  "HandlerUnitTestResult": {
-    "keywords": [
-      "unit test result",
-      "test results",
-      "ABAP Unit",
-      "passed",
-      "failed"
-    ],
-    "semantic": "Read the result of an ABAP Unit test run."
-  },
-  "HandlerUnitTestRun": {
-    "keywords": [
-      "run unit tests",
-      "ABAP Unit",
-      "execute tests",
-      "test class",
-      "test results",
-      "run target",
-      "package tests"
-    ],
-    "semantic": "Run ABAP Unit tests of chosen test classes, or of one object of any run type or a package."
-  },
-  "HandlerUnitTestStatus": {
-    "keywords": [
-      "unit test status",
-      "test run status",
-      "ABAP Unit",
-      "finished",
-      "progress"
-    ],
-    "semantic": "Check whether an ABAP Unit test run has finished."
   },
   "HandlerUpdate": {
     "keywords": [
@@ -5397,24 +5371,14 @@
       "references",
       "package tree",
       "subpackages",
-      "transport requests",
-      "run ATC",
-      "ABAP Test Cockpit",
-      "check variant",
-      "ATC run status",
-      "ATC findings",
-      "ATC results"
+      "transport requests"
     ],
     "members": {
       "search_source": ["search source code", "grep"],
       "search_object": ["find object", "search by name", "wildcard"],
       "where_used": ["where used", "used by", "references"],
       "package_tree": ["package tree", "subpackages"],
-      "transports": ["transport requests"],
-      "atc_run": ["run ATC", "ABAP Test Cockpit", "check variant"],
-      "atc_status": ["ATC run status"],
-      "atc_findings": ["ATC findings"],
-      "atc_results": ["ATC results"]
+      "transports": ["transport requests"]
     },
     "semantic": {
       "before": "Read across the system by action: ",
@@ -5426,16 +5390,7 @@
         },
         { "member": "where_used", "text": "list where an object is used" },
         { "member": "package_tree", "text": "show a package tree" },
-        { "member": "transports", "text": "list transport requests" },
-        {
-          "member": "atc_run",
-          "text": "run ATC checks on objects and packages"
-        },
-        { "member": "atc_status", "text": "check an ATC run's status" },
-        {
-          "members": ["atc_findings", "atc_results", "atc_result"],
-          "text": "read ATC findings and results"
-        }
+        { "member": "transports", "text": "list transport requests" }
       ],
       "join": "and",
       "serial": true,

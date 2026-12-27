@@ -187,12 +187,18 @@ describe('the four tool sets', () => {
   });
 
   it('compact: both halves in one group, the debugger, the debugger batch, background runs, the script runs, the leftover-session list and logoff, HandlerBatch', () => {
-    const both = namesOf([
-      new CompactReadOnlyHandlersGroup(context),
-      new CompactModifyHandlersGroup(context),
-    ]);
-    // The 28 compact tools but the data tool (HandlerGetData, opt-in).
-    assert.equal(both.length, 27);
+    // HandlerTest is one entry in each half, served as one tool where the
+    // read half's stands.
+    const both = [
+      ...new Set(
+        namesOf([
+          new CompactReadOnlyHandlersGroup(context),
+          new CompactModifyHandlersGroup(context),
+        ]),
+      ),
+    ];
+    // The 23 compact tools but the data tool (HandlerGetData, opt-in).
+    assert.equal(both.length, 22);
     assert.deepStrictEqual(
       shape(compact.groups(context, 'stdio', { dataTools: false })),
       [
@@ -209,26 +215,24 @@ describe('the four tool sets', () => {
     );
   });
 
-  it('compact-ro: the reads, the runs, the debugger and its batch, background runs, the script runs, the leftover-session list and logoff, HandlerBatch', () => {
+  it('compact-ro: the reads with the runs, the debugger and its batch, background runs, the script runs, the leftover-session list and logoff, HandlerBatch', () => {
     const half = namesOf([new CompactReadOnlyHandlersGroup(context)]);
-    // The 18 that change nothing but the data tool (HandlerGetData, opt-in).
-    assert.equal(half.length, 17);
+    // The 14 that change nothing but the data tool (HandlerGetData, opt-in).
+    assert.equal(half.length, 13);
+    // The runs beside the reads: HandlerTest's unit_run joins its reads,
+    // the profiler's two runs follow.
+    assert.ok(half.includes('HandlerTest'));
     assert.deepStrictEqual(
       shape(compactRo.groups(context, 'stdio', { dataTools: false })),
       [
-        { group: 'CompactReadOnlyHandlers', tools: half },
+        {
+          group: 'CompactReadOnlyHandlers',
+          tools: [...half, 'HandlerProfileSchedule', 'HandlerProfileRun'],
+        },
         { group: 'CompactAbapGitHandlers', tools: ['HandlerAbapGit'] },
         { group: 'CompactScriptHandlers', tools: ['HandlerScript'] },
         { group: 'CompactBatchHandlers', tools: ['HandlerBatch'] },
         { group: 'CompactSessionHandlers', tools: ['HandlerSession'] },
-        {
-          group: 'CompactRunHandlers',
-          tools: [
-            'HandlerUnitTestRun',
-            'HandlerProfileSchedule',
-            'HandlerProfileRun',
-          ],
-        },
         {
           group: 'CompactDebugHandlers',
           tools: compactDebugEntries().map((e) => e.toolDefinition.name),
@@ -670,7 +674,7 @@ describe('the full and the compact binaries duplicate no tool', () => {
         assert.ok(actual.some((e) => isDeepStrictEqual(e, expected)));
       }
     }
-    assert.ok(compactNames.size > 27);
+    assert.ok(compactNames.size > 20);
     assert.ok(highNames.length > 0);
   });
 

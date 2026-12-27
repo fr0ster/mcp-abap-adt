@@ -117,6 +117,7 @@ interface Names {
  * (owner, 2026-12-19), and the dumps list and view of one, HandlerFeed
  * (2026-12-22), and the script runs and background runs of one,
  * HandlerScript (2026-12-26), and the debugger of one, HandlerDebug
+ * (2026-12-25), and the checks and unit tests of one, HandlerTest
  * (2026-12-25). The record keeps the old code's names; the
  * comparison reads each as the tool that does its work now.
  */
@@ -141,6 +142,12 @@ const RENAMED: ReadonlyMap<string, string> = new Map([
   ['HandlerDebugBatch', 'HandlerDebug'],
   ['HandlerLeftoverSessionList', 'HandlerSession'],
   ['HandlerLeftoverSessionLogoff', 'HandlerSession'],
+  ['HandlerCheckRun', 'HandlerTest'],
+  ['HandlerUnitTestRun', 'HandlerTest'],
+  ['HandlerUnitTestStatus', 'HandlerTest'],
+  ['HandlerUnitTestResult', 'HandlerTest'],
+  ['HandlerCdsUnitTestStatus', 'HandlerTest'],
+  ['HandlerCdsUnitTestResult', 'HandlerTest'],
 ]);
 
 /**
@@ -151,6 +158,8 @@ const RENAMED: ReadonlyMap<string, string> = new Map([
 const FORMER_TOOL_OF: ReadonlyMap<string, string> = new Map([
   ['HandlerSession.leftover_list', 'HandlerLeftoverSessionList'],
   ['HandlerSession.leftover_logoff', 'HandlerLeftoverSessionLogoff'],
+  // Compact's HandlerTest, 2026-12-25.
+  ['HandlerTest.unit_run', 'HandlerUnitTestRun'],
 ]);
 
 /** The names the record holds for the binary of `kind` on stdio onprem, as recorded. */
@@ -495,7 +504,7 @@ const RUN_TOOLS = [
   'RunFunctionGroupUnitTest',
   'RunFunctionModuleUnitTest',
   'RunAbapUnit',
-  'HandlerUnitTestRun',
+  'HandlerTest',
   'HandlerProfileSchedule',
   'HandlerProfileRun',
 ];
@@ -986,6 +995,9 @@ for (const transport of TRANSPORTS) {
               // Joined into HandlerSession (compact regroup).
               'HandlerLeftoverSessionList',
               'HandlerLeftoverSessionLogoff',
+              // Joined into HandlerTest (compact regroup).
+              'HandlerCheckRun',
+              'HandlerUnitTestRun',
             ]) {
               const argv = [...profile, ...set, `${list}=${old}`];
               assert.throws(

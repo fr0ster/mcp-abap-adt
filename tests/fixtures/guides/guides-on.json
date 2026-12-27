@@ -1919,8 +1919,8 @@
       },
       {
         "name": "HandlerSystem",
-        "description": "[read-only] Searches ABAP source for text in the objects named, a program (PROG) with its includes (PROG), or in packages (DEVC) when its object is unknown, finds repository objects by name, finds where a repository object is used, reads a package (DEVC) with its subpackages and their objects, reads a user's transports, runs ATC checks on objects and packages (DEVC), reads the status of an ATC run, reads an ATC run's findings, reads the stored ATC results, reads one stored ATC result with its findings, reads the ABAP keyword documentation. Runs on an ABAP session of its own and answers its result in the call. An ATC run and its status answer in the call, on the instance's connection. The source search reads every source of the packages it is given, seconds per package and longer for a wide mask such as /FTI/*; where-used, an object's outline or a read of a known object come first.",
-        "schema": "024be8356ebaef6b4bcd79e7511aa29649e04acbaf54387c9cb6516a17a7f959"
+        "description": "[read-only] Searches ABAP source for text in the objects named, a program (PROG) with its includes (PROG), or in packages (DEVC) when its object is unknown, finds repository objects by name, finds where a repository object is used, reads a package (DEVC) with its subpackages and their objects, reads a user's transports, reads the ABAP keyword documentation. Runs on an ABAP session of its own and answers its result in the call. The source search reads every source of the packages it is given, seconds per package and longer for a wide mask such as /FTI/*; where-used, an object's outline or a read of a known object come first.",
+        "schema": "c8ad31aec4d11bc69735697bc403541769ca6d5c17595fb021e8ca897b344e39"
       },
       {
         "name": "HandlerRepository",
@@ -1938,34 +1938,14 @@
         "schema": "d96fdaf72a44bef07a7903b189e18439481bf387e67e5affe5a11b9b5bcb9ceb"
       },
       {
-        "name": "HandlerCheckRun",
-        "description": "[read-only] Checks the syntax of a repository object of the type object_type names.",
-        "schema": "ca6fbdfaa21ce73a89a4c8b5335800931a5e09c14711c6782d43a782fcb2a8bd"
-      },
-      {
         "name": "HandlerDeletionCheck",
         "description": "[read-only] Checks whether a repository object of the type object_type names can be deleted.",
         "schema": "f1dacaee20677a6e52bbd80bfb027b3dc4f70b7aa53a1a9360120f1c435d3d32"
       },
       {
-        "name": "HandlerUnitTestStatus",
-        "description": "[read-only] Reads the status of an ABAP Unit test run by its id.",
-        "schema": "e08c0586fd7a1a584cd4363aae49e0eb4ac6079bd3baee117744db6d662a4ca7"
-      },
-      {
-        "name": "HandlerUnitTestResult",
-        "description": "[read-only] Reads the result of an ABAP Unit test run by its id.",
-        "schema": "76b40d7915dab121dba72d022977cad10cfde0079a59b9c600107b600dac32e4"
-      },
-      {
-        "name": "HandlerCdsUnitTestStatus",
-        "description": "[read-only] Reads the status of a CDS unit test run by its id.",
-        "schema": "e08c0586fd7a1a584cd4363aae49e0eb4ac6079bd3baee117744db6d662a4ca7"
-      },
-      {
-        "name": "HandlerCdsUnitTestResult",
-        "description": "[read-only] Reads the result of a CDS unit test run by its id.",
-        "schema": "76b40d7915dab121dba72d022977cad10cfde0079a59b9c600107b600dac32e4"
+        "name": "HandlerTest",
+        "description": "Checks the syntax of a repository object, runs the ABAP Unit tests of chosen test classes, of a repository object or of every object in a DEVC, giving the run's id at once or the finished result of the test classes, reads the status of an ABAP Unit test run by its id, reads the result of an ABAP Unit test run by its id, reads the status of a CDS unit test run by its id, reads the result of a CDS unit test run by its id, runs ATC checks on objects and packages (DEVC), reads the status of an ATC run, reads an ATC run's findings, reads the stored ATC results, reads one stored ATC result with its findings. Runs on an ABAP session of its own and answers its result in the call. An ATC run and its status answer in the call, on the instance's connection.",
+        "schema": "4185aeffce543ca43f377c9dc3eff58eeb624cfcf1b7cd8c61b449096705964e"
       },
       {
         "name": "HandlerProfileList",
@@ -2026,11 +2006,6 @@
         "name": "HandlerLock",
         "description": "Locks or unlocks a repository object of the type object_type names for editing. Over Streamable HTTP a lock is taken inside a long session, and a lock that gives a non-empty lock_handle gives the state_handle of that session: send it as the state_handle argument of every call under the lock, the lock itself included (or in the x-mcp-state-handle header). Over Streamable HTTP an unlock runs under the state_handle the lock gave: send it as the state_handle argument (or in the x-mcp-state-handle header).",
         "schema": "5ecdd68ebab77268a9e8378cdf892c1ed7099dcf3414cc1a6c55d3c3c47df117"
-      },
-      {
-        "name": "HandlerUnitTestRun",
-        "description": "Runs the ABAP Unit tests of chosen test classes, of a repository object or of a package (DEVC), giving the run's id at once or the finished result of the test classes.",
-        "schema": "5103d5a967100092d3ef24d79e9f51e8fceeb25cc9334f47725a4de68d60619d"
       },
       {
         "name": "HandlerProfileSchedule",

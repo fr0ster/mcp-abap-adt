@@ -18,7 +18,7 @@ import { objectArguments, stepValue, userValue } from './objectPrompts.js';
 import { type FullRow, fullRow } from './objectRows.js';
 import { promptRefusal, requiredWords } from './refusals.js';
 import { matchServed, requiredArgument } from './served.js';
-import { toolStep } from './source.js';
+import { membersOn, toolStep } from './source.js';
 import type {
   AbapPrompt,
   ListedPromptTool,
@@ -151,50 +151,58 @@ function fullRunRow(source: PromptSource, type: RunType): RunRow | undefined {
   };
 }
 
-/** The compact tools of a run, when all three are listed. */
-interface CompactRunTools {
-  readonly run: ListedPromptTool;
-  readonly status: ListedPromptTool;
-  readonly result: ListedPromptTool;
-}
+/** The compact run's actions, in the order its steps call them. */
+const COMPACT_RUN_ACTIONS = ['unit_run', 'unit_status', 'unit_result'] as const;
 
 /** The compact row of `type`: run, one long-polled status read, the result when it is FINISHED. */
-function compactRunRow(tools: CompactRunTools, type: RunType): RunRow {
+function compactRunRow(test: ListedPromptTool, type: RunType): RunRow {
   return {
     type,
     steps: (name, includeSubpackages) => [
-      toolStep(tools.run, targetArguments(type, name, includeSubpackages), {
-        keeps: ['run_id'],
-      }),
       toolStep(
-        tools.status,
+        test,
         [
+          ['action', userValue('unit_run')],
+          ...targetArguments(type, name, includeSubpackages),
+        ],
+        { keeps: ['run_id'] },
+      ),
+      toolStep(
+        test,
+        [
+          ['action', userValue('unit_status')],
           ['run_id', stepValue(1, 'run_id')],
           ['with_long_polling', userValue(true)],
         ],
         { keeps: ['status'] },
       ),
-      toolStep(tools.result, [['run_id', stepValue(1, 'run_id')]], {
-        condition: 'When the status is FINISHED',
-        note: 'For any other status, answer the user with the run_id and the status SAP named, so the user can ask again.',
-      }),
+      toolStep(
+        test,
+        [
+          ['action', userValue('unit_result')],
+          ['run_id', stepValue(1, 'run_id')],
+        ],
+        {
+          condition: 'When the status is FINISHED',
+          note: 'For any other status, answer the user with the run_id and the status SAP named, so the user can ask again.',
+        },
+      ),
     ],
   };
 }
 
-/** The compact run tools, when all three are listed. */
-function compactRunTools(source: PromptSource): CompactRunTools | undefined {
-  const run = source.tools.get('HandlerUnitTestRun');
-  const status = source.tools.get('HandlerUnitTestStatus');
-  const result = source.tools.get('HandlerUnitTestResult');
-  return run === undefined || status === undefined || result === undefined
-    ? undefined
-    : { run, status, result };
+/** Compact's `HandlerTest`, when it is listed with the run's three actions. */
+function compactRunTool(source: PromptSource): ListedPromptTool | undefined {
+  const test = source.tools.get('HandlerTest');
+  const served = test === undefined ? [] : (membersOn(test, source.kind) ?? []);
+  return COMPACT_RUN_ACTIONS.every((action) => served.includes(action))
+    ? test
+    : undefined;
 }
 
 /** The served rows: the full set's where its tool is listed, else compact's. */
 function runRows(source: PromptSource): readonly RunRow[] {
-  const compact = compactRunTools(source);
+  const compact = compactRunTool(source);
   return RUN_TYPES.flatMap((type) => {
     const row =
       fullRunRow(source, type) ??

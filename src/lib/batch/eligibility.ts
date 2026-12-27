@@ -215,7 +215,7 @@ const ABSENT_READS_AS: Readonly<Record<string, Record<string, string>>> = {
   HandlerGet: { part: 'source' },
   GetFunctionModule: { part: 'source' },
   HandlerLock: { action: 'lock' },
-  HandlerUnitTestRun: { runner: 'async' },
+  HandlerTest: { runner: 'async' },
   RunUnitTest: { runner: 'async' },
   RunProgramUnitTest: { runner: 'async' },
   RunFunctionGroupUnitTest: { runner: 'async' },

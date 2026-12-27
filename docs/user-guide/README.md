@@ -217,7 +217,7 @@ takes; otherwise SAP ends it on its own timeout, which releases its locks. Detai
 ## Activation and check messages
 
 An activation (`ActivateObjects`, `ActivateObjectLow`, each `Activate…Low`, compact
-`HandlerActivate`) and a check (`Check…`, compact `HandlerCheckRun`) answer SAP's messages, in a
+`HandlerActivate`) and a check (`Check…`, compact `HandlerTest` `action: syntax`) answer SAP's messages, in a
 success and in a refusal alike. Each message carries what SAP states of it:
 
 | Field | What it is |

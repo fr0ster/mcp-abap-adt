@@ -20,7 +20,7 @@ import { RUN_TARGET_FIELD } from '../shared/runTarget';
  *
  * The endpoint answers a type it does not run with an empty result, not a
  * refusal (adt-clients' measurements), so the type is checked before anything
- * is sent (`runTarget.ts`, shared with compact `HandlerUnitTestRun`).
+ * is sent (`runTarget.ts`, shared with compact `HandlerTest` unit_run).
  *
  * A CDS view's tests are assigned tests (the registry's `runs:
  * 'assignedTests'`): local test classes marked `"! @testing <view>`. They

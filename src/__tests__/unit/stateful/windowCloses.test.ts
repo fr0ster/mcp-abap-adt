@@ -38,7 +38,7 @@ beforeEach(async () => {
     'ActivateClass',
     'GetClass',
     'HandlerLock',
-    'HandlerCheckRun',
+    'HandlerTest',
   ]);
 });
 
@@ -133,8 +133,8 @@ it("after compact's HandlerUnlock", async () => {
 
 it('after a check', async () => {
   await ran(
-    'HandlerCheckRun',
-    { object_type: 'CLASS', object_name: NAME },
+    'HandlerTest',
+    { action: 'syntax', object_type: 'CLASS', object_name: NAME },
     anyRequest,
   );
   await expectTheNextReadStateless();

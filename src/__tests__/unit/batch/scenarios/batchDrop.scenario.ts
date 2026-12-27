@@ -74,21 +74,25 @@ const group = {
       });
       return { isError: false, content: [{ type: 'text', text: 'a' }] };
     }),
-    tool('HandlerUnitTestStatus', 'interface_name', async (context, _args) => {
-      const first = context.connection.makeAdtRequest({
-        url: '/sap/bc/adt/oo/interfaces/if_a/source/main',
-        method: 'GET',
-        timeout: 0,
-      });
-      const second = context.connection.makeAdtRequest({
-        url: '/sap/bc/adt/oo/interfaces/if_a',
-        method: 'GET',
-        timeout: 0,
-      });
-      await first;
-      await second;
-      return { isError: false, content: [{ type: 'text', text: 'b' }] };
-    }),
+    tool(
+      'HandlerServiceBindingListTypes',
+      'interface_name',
+      async (context, _args) => {
+        const first = context.connection.makeAdtRequest({
+          url: '/sap/bc/adt/oo/interfaces/if_a/source/main',
+          method: 'GET',
+          timeout: 0,
+        });
+        const second = context.connection.makeAdtRequest({
+          url: '/sap/bc/adt/oo/interfaces/if_a',
+          method: 'GET',
+          timeout: 0,
+        });
+        await first;
+        await second;
+        return { isError: false, content: [{ type: 'text', text: 'b' }] };
+      },
+    ),
   ],
   registerHandlers: () => undefined,
 } as unknown as IHandlerGroup;
@@ -124,7 +128,7 @@ const ledger = new HandlerLedger();
       arguments: { program_name: 'PROG_A' },
     }),
     await client.callTool({
-      name: 'HandlerUnitTestStatus',
+      name: 'HandlerServiceBindingListTypes',
       arguments: { interface_name: 'IF_A' },
     }),
   ];

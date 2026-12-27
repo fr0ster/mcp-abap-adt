@@ -288,11 +288,7 @@ describe('a cloud system with a basic credential', () => {
         { tool, program: false },
       );
     }
-    for (const tool of [
-      'HandlerGet',
-      'HandlerCheckRun',
-      'HandlerDeletionCheck',
-    ]) {
+    for (const tool of ['HandlerGet', 'HandlerTest', 'HandlerDeletionCheck']) {
       assert.deepStrictEqual(
         {
           tool,

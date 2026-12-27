@@ -90,6 +90,29 @@ describe('eligible', () => {
       { ok: false, reason: 'arguments' },
     );
     // The metadata document is written as given: one PUT, no read first.
+    it("HandlerTest's ATC reads are eligible; atc_run and atc_status are not", () => {
+      const no = { ok: false, reason: 'arguments' };
+      const test = (args: Record<string, unknown>) =>
+        eligible('HandlerTest', args, 'http', 'compact');
+      assert.deepStrictEqual(
+        {
+          atc_findings: test({ action: 'atc_findings', worklist_id: 'W' }),
+          atc_results: test({ action: 'atc_results', created_by: '*' }),
+          atc_result: test({ action: 'atc_result', display_id: 'D' }),
+          atc_run: test({
+            action: 'atc_run',
+            atc_objects: [{ object_type: 'CLASS', object_name: 'ZCL_A' }],
+          }),
+        },
+        {
+          atc_findings: { ok: true },
+          atc_results: { ok: true },
+          atc_result: { ok: true },
+          atc_run: no,
+        },
+      );
+    });
+
     for (const object_type of ['DOMAIN', 'DATA_ELEMENT', 'FUNCTION_GROUP']) {
       for (const connection of ['http', 'rfc'] as const) {
         assert.deepStrictEqual(
@@ -226,17 +249,20 @@ describe('eligible', () => {
         { ok: false, reason: 'arguments' },
       );
     }
-    for (const tool of ['HandlerUnitTestResult', 'HandlerCdsUnitTestResult']) {
+    for (const action of ['unit_result', 'cds_result']) {
       assert.deepStrictEqual(
-        eligible(tool, { run_id: 'RUN_A' }, 'http', 'compact'),
+        eligible('HandlerTest', { action, run_id: 'RUN_A' }, 'http', 'compact'),
         {
           ok: true,
         },
       );
-      assert.deepStrictEqual(eligible(tool, {}, 'http', 'compact'), {
-        ok: false,
-        reason: 'arguments',
-      });
+      assert.deepStrictEqual(
+        eligible('HandlerTest', { action }, 'http', 'compact'),
+        {
+          ok: false,
+          reason: 'arguments',
+        },
+      );
     }
     // Each part one request, a function module's at the group given: eligible.
     for (const part of ['source', 'metadata']) {
@@ -578,9 +604,14 @@ describe('eligible', () => {
           'http',
           'compact',
         ),
-        'HandlerCheckRun FUNCTION_MODULE': eligible(
-          'HandlerCheckRun',
-          { object_name: 'G|M', object_type: 'FUNCTION_MODULE' },
+        'HandlerTest syntax FUNCTION_MODULE': eligible(
+          'HandlerTest',
+          {
+            action: 'syntax',
+            object_name: 'M',
+            parent_name: 'G',
+            object_type: 'FUNCTION_MODULE',
+          },
           'http',
           'compact',
         ),
@@ -598,7 +629,7 @@ describe('eligible', () => {
         'objects without a module': { ok: true },
         'object_adt_type FUGR/FF': no,
         'HandlerSystem where_used functionmodule': no,
-        'HandlerCheckRun FUNCTION_MODULE': no,
+        'HandlerTest syntax FUNCTION_MODULE': no,
         'HandlerDeletionCheck FUNCTION_MODULE': no,
       },
     );
@@ -622,9 +653,6 @@ describe('eligible', () => {
           object_type: 'class',
           enable_all_types: false,
         }),
-        atc_findings: system({ action: 'atc_findings', worklist_id: 'W' }),
-        atc_results: system({ action: 'atc_results', created_by: '*' }),
-        atc_result: system({ action: 'atc_result', display_id: 'D' }),
         search_source: system({
           action: 'search_source',
           query: 'q',
@@ -670,9 +698,6 @@ describe('eligible', () => {
         search_object: { ok: true },
         where_used: { ok: true },
         'where_used enable_all_types false': { ok: true },
-        atc_findings: { ok: true },
-        atc_results: { ok: true },
-        atc_result: { ok: true },
         search_source: no,
         package_tree: no,
         transports: no,

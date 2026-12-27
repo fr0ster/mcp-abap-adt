@@ -21,7 +21,6 @@ export const COMPACT_CLUSTERS: FamilyClusters = {
         'HandlerUpdate.LOCAL_MACROS',
         'HandlerUpdate.LOCAL_TEST_CLASS',
         'HandlerUpdatePartial.CLASS',
-        'HandlerCheckRun.CLASS',
         'HandlerActivate.CLASS',
       ],
       writes: [
@@ -41,7 +40,6 @@ export const COMPACT_CLUSTERS: FamilyClusters = {
         'HandlerLock.INTERFACE',
         'HandlerUpdate.INTERFACE',
         'HandlerUpdatePartial.INTERFACE',
-        'HandlerCheckRun.INTERFACE',
         'HandlerActivate.INTERFACE',
       ],
       writes: [
@@ -57,7 +55,6 @@ export const COMPACT_CLUSTERS: FamilyClusters = {
         'HandlerLock.PROGRAM',
         'HandlerUpdate.PROGRAM',
         'HandlerUpdatePartial.PROGRAM',
-        'HandlerCheckRun.PROGRAM',
         'HandlerActivate.PROGRAM',
       ],
       writes: [
@@ -94,7 +91,6 @@ export const COMPACT_CLUSTERS: FamilyClusters = {
         'HandlerLock.FUNCTION_MODULE',
         'HandlerUpdate.FUNCTION_MODULE',
         'HandlerUpdatePartial.FUNCTION_MODULE',
-        'HandlerCheckRun.FUNCTION_MODULE',
         'HandlerActivate.FUNCTION_MODULE',
       ],
       writes: [
@@ -134,12 +130,7 @@ export const COMPACT_CLUSTERS: FamilyClusters = {
     },
     {
       name: 'change-ddl',
-      members: [
-        'HandlerLock.DDL',
-        'HandlerUpdate.DDL',
-        'HandlerCheckRun.DDL',
-        'HandlerActivate.DDL',
-      ],
+      members: ['HandlerLock.DDL', 'HandlerUpdate.DDL', 'HandlerActivate.DDL'],
       writes: ['HandlerLock.DDL', 'HandlerUpdate.DDL', 'HandlerActivate.DDL'],
     },
     {
@@ -147,7 +138,6 @@ export const COMPACT_CLUSTERS: FamilyClusters = {
       members: [
         'HandlerLock.METADATA_EXTENSION',
         'HandlerUpdate.METADATA_EXTENSION',
-        'HandlerCheckRun.METADATA_EXTENSION',
         'HandlerActivate.METADATA_EXTENSION',
       ],
       writes: [
@@ -161,7 +151,6 @@ export const COMPACT_CLUSTERS: FamilyClusters = {
       members: [
         'HandlerLock.BEHAVIOR_DEFINITION',
         'HandlerUpdate.BEHAVIOR_DEFINITION',
-        'HandlerCheckRun.BEHAVIOR_DEFINITION',
         'HandlerActivate.BEHAVIOR_DEFINITION',
       ],
       writes: [
@@ -217,7 +206,6 @@ export const COMPACT_CLUSTERS: FamilyClusters = {
         'HandlerUpdate.TABLE',
         'HandlerLock.TABLE_SETTINGS',
         'HandlerUpdate.TABLE_SETTINGS',
-        'HandlerCheckRun.TABLE',
         'HandlerActivate.TABLE',
       ],
       writes: [
@@ -233,7 +221,6 @@ export const COMPACT_CLUSTERS: FamilyClusters = {
       members: [
         'HandlerLock.STRUCTURE',
         'HandlerUpdate.STRUCTURE',
-        'HandlerCheckRun.STRUCTURE',
         'HandlerActivate.STRUCTURE',
       ],
       writes: [
@@ -247,7 +234,6 @@ export const COMPACT_CLUSTERS: FamilyClusters = {
       members: [
         'HandlerLock.TABLE_TYPE',
         'HandlerUpdate.TABLE_TYPE',
-        'HandlerCheckRun.TABLE_TYPE',
         'HandlerActivate.TABLE_TYPE',
       ],
       writes: [
@@ -261,7 +247,6 @@ export const COMPACT_CLUSTERS: FamilyClusters = {
       members: [
         'HandlerLock.DATA_ELEMENT',
         'HandlerUpdate.DATA_ELEMENT',
-        'HandlerCheckRun.DATA_ELEMENT',
         'HandlerActivate.DATA_ELEMENT',
       ],
       writes: [
@@ -275,7 +260,6 @@ export const COMPACT_CLUSTERS: FamilyClusters = {
       members: [
         'HandlerLock.DOMAIN',
         'HandlerUpdate.DOMAIN',
-        'HandlerCheckRun.DOMAIN',
         'HandlerActivate.DOMAIN',
       ],
       writes: [
@@ -289,7 +273,6 @@ export const COMPACT_CLUSTERS: FamilyClusters = {
       members: [
         'HandlerLock.PACKAGE',
         'HandlerUpdate.PACKAGE',
-        'HandlerCheckRun.PACKAGE',
         'HandlerActivate.PACKAGE',
       ],
       writes: [
@@ -350,7 +333,6 @@ export const COMPACT_CLUSTERS: FamilyClusters = {
       members: [
         'HandlerLock.FUNCTION_INCLUDE',
         'HandlerUpdatePartial.FUNCTION_GROUP',
-        'HandlerCheckRun.FUNCTION_GROUP',
         'HandlerActivate.FUNCTION_GROUP',
         'HandlerActivate.FUGR/I',
       ],
@@ -498,26 +480,26 @@ export const COMPACT_CLUSTERS: FamilyClusters = {
     {
       name: 'run-atc',
       members: [
-        'HandlerSystem.atc_run',
-        'HandlerSystem.atc_status',
-        'HandlerSystem.atc_findings',
+        'HandlerTest.atc_run',
+        'HandlerTest.atc_status',
+        'HandlerTest.atc_findings',
       ],
     },
     {
       name: 'stored-atc-results',
-      members: ['HandlerSystem.atc_results', 'HandlerSystem.atc_result'],
+      members: ['HandlerTest.atc_results', 'HandlerTest.atc_result'],
     },
     {
       name: 'run-unit-tests',
       members: [
-        'HandlerUnitTestRun',
-        'HandlerUnitTestStatus',
-        'HandlerUnitTestResult',
+        'HandlerTest.unit_run',
+        'HandlerTest.unit_status',
+        'HandlerTest.unit_result',
       ],
     },
     {
       name: 'cds-unit-test-run',
-      members: ['HandlerCdsUnitTestStatus', 'HandlerCdsUnitTestResult'],
+      members: ['HandlerTest.cds_status', 'HandlerTest.cds_result'],
     },
     // Runs, dumps and traces.
     {
@@ -711,6 +693,8 @@ export const COMPACT_CLUSTERS: FamilyClusters = {
     'HandlerRepository.object_list',
     'HandlerRepository.structures',
     'HandlerRepository.type_info',
+    // Checking an object's syntax: a read, of use by itself.
+    'HandlerTest.syntax',
     // Data.
     'HandlerGetData',
     // SAPscript texts: decoded lines, nothing else reads them.

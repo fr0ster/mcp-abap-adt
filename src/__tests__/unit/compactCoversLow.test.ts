@@ -99,13 +99,18 @@ describe('compact covers what the low set did', () => {
   });
 
   it('source_code is checked only for CLASS, STRUCTURE and DDL', async () => {
-    const answered = await call('HandlerCheckRun', {
+    const answered = await call('HandlerTest', {
+      action: 'syntax',
       object_type: 'PROGRAM',
       object_name: 'PROG_A',
       source_code: 'source text',
     });
     assert.equal(answered.isError, true);
-    assert.ok(answered.text.includes('source_code is checked only for'));
+    assert.ok(
+      answered.text.includes(
+        'source_code is read for object_type CLASS, STRUCTURE, DDL alone',
+      ),
+    );
     assert.equal(answered.sent, 0);
   });
 
@@ -158,8 +163,8 @@ describe('compact covers what the low set did', () => {
     // A check reads an existing module: the repository search first.
     const connection = recordingConnection();
     await call(
-      'HandlerCheckRun',
-      { object_type: 'FUNCTION_MODULE', object_name: 'FM_A' },
+      'HandlerTest',
+      { action: 'syntax', object_type: 'FUNCTION_MODULE', object_name: 'FM_A' },
       connection,
     );
     assert.ok(

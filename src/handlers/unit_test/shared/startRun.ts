@@ -1,5 +1,5 @@
 /**
- * Run ABAP Unit tests — the compact facade's operation (`HandlerUnitTestRun`)
+ * Run ABAP Unit tests — the compact facade's operation (`HandlerTest` unit_run)
  * — for exactly one of:
  *
  * - `tests`, named container/test class pairs, with the runner the caller
@@ -41,7 +41,7 @@ import { type RunTargetArgs, runFlagsOf, runTargetOf } from './runTarget';
 export type { UnitTestRunner } from './runner';
 
 /**
- * The run's arguments, as compact `HandlerUnitTestRun`'s schema parses them
+ * The run's arguments, as compact `HandlerTest` unit_run's schema parses them
  * (its one caller).
  */
 export type StartUnitTestRunArgs = z.output<typeof compactUnitTestRunSchema>;
@@ -51,7 +51,7 @@ export function startedRunAnswer(runId: string) {
   return { success: true as const, run_id: runId };
 }
 
-/** What `HandlerUnitTestRun` does, and what its run answers. */
+/** What `HandlerTest` unit_run does, and what its run answers. */
 export const START_RUN_PARTS = runParts({
   purpose: purpose(
     "Runs the ABAP Unit tests of chosen test classes, of a repository object or of a package, giving the run's id at once or the finished result of the test classes.",
@@ -91,7 +91,7 @@ export async function handleStartUnitTestRun(
 
   if (runner === 'sync') {
     return answer(
-      { tool: 'HandlerUnitTestRun', detail: 'terse' },
+      { tool: 'HandlerTest', detail: 'terse' },
       () =>
         runTestsSync(
           context,
@@ -111,7 +111,7 @@ export async function handleStartUnitTestRun(
     context.logger,
   ).getClassTestRunner(ourUnitTest);
   return answer(
-    { tool: 'HandlerUnitTestRun', detail: 'terse' },
+    { tool: 'HandlerTest', detail: 'terse' },
     () =>
       asyncRunner.run(definitions, {
         analyse: analyseUnitTestStart,
@@ -125,7 +125,7 @@ export async function handleStartUnitTestRun(
   );
 }
 
-/** `HandlerUnitTestRun` with `target`: an asynchronous run, answered with its run id. */
+/** `HandlerTest` unit_run with `target`: an asynchronous run, answered with its run id. */
 async function startTargetRun(
   context: HandlerContext,
   args: StartUnitTestRunArgs,
@@ -147,7 +147,7 @@ async function startTargetRun(
     context.logger,
   ).getAbapUnitTestRunner(ourUnitTest);
   return answer(
-    { tool: 'HandlerUnitTestRun', detail: 'terse' },
+    { tool: 'HandlerTest', detail: 'terse' },
     () =>
       generic.run(target, {
         analyse: analyseUnitTestStart,

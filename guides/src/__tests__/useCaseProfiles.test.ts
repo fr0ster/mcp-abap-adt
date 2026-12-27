@@ -393,9 +393,14 @@ describe('the shipped use cases', () => {
   it('call a tool once, and again on compact only with a value of its own', () => {
     for (const { name: family, family: tools } of FAMILIES) {
       for (const useCase of SHIPPED_USE_CASES) {
-        const grants = useCase[family].map((call) =>
-          grantOf(tools, useCase, call),
-        );
+        const grants = useCase[family].map((call) => {
+          const grant = grantOf(tools, useCase, call);
+          // HandlerTest grants its syntax check whole; a check of another
+          // type is a call of its own, as the per-type grant once made it.
+          return grant === 'HandlerTest.syntax'
+            ? `${grant}.${String(call.args.object_type)}`
+            : grant;
+        });
         assert.equal(
           new Set(grants).size,
           grants.length,
@@ -548,7 +553,6 @@ describe('what a profile holds on one family it holds on the other', () => {
       core: ['CheckPackage', 'CreatePackage', 'UpdatePackage'],
       compact: [
         'HandlerActivate.PACKAGE',
-        'HandlerCheckRun.PACKAGE',
         'HandlerCreate.PACKAGE',
         'HandlerLock.PACKAGE',
         'HandlerUpdate.PACKAGE',
@@ -677,16 +681,17 @@ describe('what a profile holds on one family it holds on the other', () => {
   it('a run of the tests of a CDS view executes the ones assigned to it', () => {
     const useCase = SHIPPED_USE_CASES.find(({ name }) => name === 'test-code');
     assert.ok(useCase);
-    for (const [family, tool] of [
-      ['core', 'RunAbapUnit'],
-      ['compact', 'HandlerUnitTestRun'],
+    for (const [family, tool, action] of [
+      ['core', 'RunAbapUnit', undefined],
+      ['compact', 'HandlerTest', 'unit_run'],
     ] as const) {
       const run: UseCaseCall | undefined = useCase[family].find(
-        (call) => call.tool === tool,
+        (call) => call.tool === tool && call.args.action === action,
       );
       assert.deepEqual(
         run?.args,
         {
+          ...(action === undefined ? {} : { action }),
           target: { kind: 'object', name: 'ZI_DEMO', type: 'DDLS' },
           scope: { foreign_tests: true },
         },
@@ -821,7 +826,7 @@ describe('the use cases of development', () => {
             ['DebugStartListener', 'DebugGetVariables', 'DebugStep'],
           ]
         : [
-            ['HandlerProfileRun', 'HandlerUnitTestRun'],
+            ['HandlerProfileRun', 'HandlerTest.unit_run'],
             [
               'HandlerDebug.listen',
               'HandlerDebug.get_variables',
@@ -882,8 +887,7 @@ describe('the use cases of development', () => {
               'HandlerUpdate.LOCAL_MACROS',
               'HandlerUpdatePartial.INTERFACE',
               'HandlerUpdatePartial.FUNCTION_MODULE',
-              'HandlerCheckRun.METADATA_EXTENSION',
-              'HandlerCheckRun.FUNCTION_GROUP',
+              'HandlerTest.syntax',
               'HandlerActivate.BEHAVIOR_IMPLEMENTATION',
             ]
         ).filter((grant) => !made.includes(grant)),
@@ -921,10 +925,10 @@ describe('the use cases of development', () => {
           : [
               'HandlerGet.CLASS',
               'HandlerProfileRun',
-              'HandlerUnitTestRun',
-              'HandlerUnitTestResult',
-              'HandlerSystem.atc_run',
-              'HandlerSystem.atc_findings',
+              'HandlerTest.unit_run',
+              'HandlerTest.unit_result',
+              'HandlerTest.atc_run',
+              'HandlerTest.atc_findings',
               'HandlerDebug.listen',
               'HandlerDebug.end',
             ]) {
@@ -1189,7 +1193,15 @@ describe('the clusters', () => {
     });
 
     it(`${name}: the writes of a cluster are what the set ro leaves out`, () => {
-      const [first, ...others] = clusters.clusters;
+      // The first cluster that writes and reads: its read is a member
+      // that is none of its writes.
+      const at = clusters.clusters.findIndex(
+        ({ members, writes }) =>
+          (writes?.length ?? 0) > 0 &&
+          members.some((member) => writes?.includes(member) === false),
+      );
+      const first = clusters.clusters[at];
+      const others = clusters.clusters.filter((_, index) => index !== at);
       const [write] = first?.writes ?? [];
       const read = first?.members.find(
         (member) => first.writes?.includes(member) === false,
@@ -1227,8 +1239,9 @@ describe('the clusters', () => {
 });
 
 describe('a cluster on each launch', () => {
+  // A cluster cloud serves a part of: a program's deletion, its check alone.
   const program = COMPACT.clusters.clusters.find(
-    ({ name }) => name === 'change-program',
+    ({ name }) => name === 'delete-program',
   );
   const withProgram = (
     changed: Partial<(typeof COMPACT_CLUSTERS.clusters)[number]>,
@@ -1244,14 +1257,14 @@ describe('a cluster on each launch', () => {
     const silent = withProgram({ onprem: [] });
     assert.equal(
       failureOf(() => checkClusters(COMPACT.family, silent)),
-      `the cluster change-program is served in part on cloud stdio rw, cloud http rw; missing: ${program.onprem.join(', ')}`,
+      `the cluster delete-program is served in part on cloud stdio rw, cloud http rw; missing: ${program.onprem.join(', ')}`,
     );
     // A profile would be left the same part there.
     assert.equal(
       failureOf(() =>
         checkWhole(COMPACT.family, silent, 'development', program.members),
       ),
-      `the profile development holds a part of the cluster change-program of compact on cloud stdio rw, cloud http rw; missing: ${program.onprem.join(', ')}`,
+      `the profile development holds a part of the cluster delete-program of compact on cloud stdio rw, cloud http rw; missing: ${program.onprem.join(', ')}`,
     );
     checkWhole(
       COMPACT.family,
@@ -1262,12 +1275,22 @@ describe('a cluster on each launch', () => {
   });
 
   it('is refused where it calls a member on-premise that cloud serves', () => {
-    assert.ok(program?.onprem);
-    assert.equal(
-      failureOf(() =>
-        checkClusters(COMPACT.family, withProgram({ onprem: program.members })),
+    // A program's deletion: cloud serves its deletion check alone.
+    const deletion = COMPACT.clusters.clusters.find(
+      ({ name }) => name === 'delete-program',
+    );
+    assert.ok(deletion?.onprem);
+    const allOnprem: FamilyClusters = {
+      ...COMPACT.clusters,
+      clusters: COMPACT.clusters.clusters.map((cluster) =>
+        cluster === deletion
+          ? { ...cluster, onprem: deletion.members }
+          : cluster,
       ),
-      'the cluster change-program has HandlerCheckRun.PROGRAM among its onprem, and cloud serves it',
+    };
+    assert.equal(
+      failureOf(() => checkClusters(COMPACT.family, allOnprem)),
+      'the cluster delete-program has HandlerDeletionCheck.PROGRAM among its onprem, and cloud serves it',
     );
   });
 
@@ -1282,7 +1305,6 @@ describe('a cluster on each launch', () => {
       ]),
       [
         'HandlerActivate.TABLE',
-        'HandlerCheckRun.TABLE',
         'HandlerGet.TABLE',
         'HandlerLock.TABLE',
         'HandlerLock.TABLE_SETTINGS',
@@ -1730,7 +1752,6 @@ describe('making a profile', () => {
       ]),
       [
         'HandlerActivate.DDL',
-        'HandlerCheckRun.DDL',
         'HandlerGet.TABLE',
         'HandlerLock.DDL',
         'HandlerSystem.search_object',
@@ -1744,11 +1765,15 @@ describe('making a profile', () => {
       assert.deepEqual(
         madeOf(COMPACT, group, [
           {
-            tool: 'HandlerCheckRun',
-            args: { object_type: 'CLASS', object_name: 'ZCL_DEMO' },
+            tool: 'HandlerTest',
+            args: {
+              action: 'syntax',
+              object_type: 'CLASS',
+              object_name: 'ZCL_DEMO',
+            },
           },
         ]),
-        ['HandlerCheckRun.CLASS'],
+        ['HandlerTest.syntax'],
         group,
       );
     }
@@ -1803,7 +1828,6 @@ describe('making a profile', () => {
       failureOf(() =>
         checkWhole(COMPACT.family, COMPACT.clusters, 'development', [
           'HandlerLock.DDL',
-          'HandlerCheckRun.DDL',
           'HandlerGet.DDL',
         ]),
       ),
@@ -1818,7 +1842,7 @@ describe('making a profile', () => {
     );
     // A lock without its write is no writing part of analysis to leave out.
     checkWhole(COMPACT.family, COMPACT.clusters, 'analysis', [
-      'HandlerCheckRun.DDL',
+      'HandlerTest.syntax',
     ]);
   });
 
@@ -1919,8 +1943,11 @@ describe('a development profile under ro', () => {
       { tool: 'HandlerGet', args: { object_type: 'CLASS' } },
       { tool: 'HandlerCreate', args: { object_type: 'CLASS' } },
       { tool: 'HandlerUpdate', args: { object_type: 'CLASS' } },
-      { tool: 'HandlerUnitTestRun', args: {} },
-      { tool: 'HandlerSystem', args: { action: 'atc_run' } },
+      // The check is its own grant on compact, no member of the class's
+      // change cluster: a profile that checks calls it.
+      { tool: 'HandlerTest', args: { action: 'syntax' } },
+      { tool: 'HandlerTest', args: { action: 'unit_run' } },
+      { tool: 'HandlerTest', args: { action: 'atc_run' } },
       {
         tool: 'HandlerDebug',
         args: { action: 'set_breakpoints' },
@@ -1965,11 +1992,11 @@ describe('a development profile under ro', () => {
           ]
         : [
             'HandlerGet.CLASS',
-            'HandlerCheckRun.CLASS',
-            'HandlerUnitTestRun',
-            'HandlerUnitTestResult',
-            'HandlerSystem.atc_run',
-            'HandlerSystem.atc_findings',
+            'HandlerTest.syntax',
+            'HandlerTest.unit_run',
+            'HandlerTest.unit_result',
+            'HandlerTest.atc_run',
+            'HandlerTest.atc_findings',
             'HandlerDebug.listen',
             'HandlerDebug.get_variables',
             'HandlerDebug.step_into',

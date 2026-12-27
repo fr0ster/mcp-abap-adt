@@ -6,7 +6,6 @@
  */
 import {
   COMPACT_ACTIVATE,
-  COMPACT_CHECK,
   COMPACT_CREATE,
   COMPACT_DELETE,
   COMPACT_DELETION_CHECK,
@@ -30,7 +29,7 @@ import { purpose } from '../description/purpose';
 import { HANDLER_GET_DRAFT_TYPES } from '../draft/draftTypes';
 import { isMessageClassType } from './compactObjectTypes';
 import { LOCK_ACTIONS } from './compactSchemas';
-import { FIELD_TEXTS, PURPOSE_TEXTS, ROUTED_PURPOSE_TEXTS } from './fieldTexts';
+import { FIELD_TEXTS, ROUTED_PURPOSE_TEXTS } from './fieldTexts';
 import { isEnhancementHost } from './readParts';
 
 /** Each member as the description names it, with the arguments it takes. */
@@ -453,39 +452,6 @@ export function compactValidateDescription(
   return toolDescription(compactValidateParts(variant, members));
 }
 
-type CheckMember = (typeof COMPACT_CHECK.onprem)[number];
-
-/** A HandlerCheckRun member with the arguments it takes, as the description names it. */
-export function checkToken(member: CheckMember): string {
-  return objectNamed<CheckMember>(
-    member,
-    {
-      FUNCTION_MODULE:
-        'FUNCTION_MODULE(object_name* as GROUP|MODULE, or alone)',
-    },
-    'object_name*',
-  );
-}
-
-/** HandlerCheckRun's parts on `variant`, naming `members` (default: all the variant's). */
-export function compactCheckRunParts(
-  variant: ProjectionVariant,
-  _members: readonly CheckMember[] = COMPACT_CHECK[variant],
-): DescriptionParts {
-  return {
-    tag: 'read-only',
-    purpose: purpose(ROUTED_PURPOSE_TEXTS.HandlerCheckRun),
-  };
-}
-
-/** HandlerCheckRun's description on `variant`, naming `members` (default: all the variant's). */
-export function compactCheckRunDescription(
-  variant: ProjectionVariant,
-  members: readonly CheckMember[] = COMPACT_CHECK[variant],
-): string {
-  return toolDescription(compactCheckRunParts(variant, members));
-}
-
 type DeletionCheckMember = (typeof COMPACT_DELETION_CHECK.onprem)[number];
 
 /** A HandlerDeletionCheck member with what names it. */
@@ -583,7 +549,6 @@ export const OBJECT_TYPE_TOOLS = [
   'HandlerDelete',
   'HandlerLock',
   'HandlerValidate',
-  'HandlerCheckRun',
   'HandlerDeletionCheck',
   'HandlerActivate',
 ] as const;
@@ -611,27 +576,9 @@ export function memberTokens(
     HandlerDelete: () => COMPACT_DELETE[variant].map(deleteToken),
     HandlerLock: () => COMPACT_LOCK[variant].map(lockToken),
     HandlerValidate: () => COMPACT_VALIDATE[variant].map(validateToken),
-    HandlerCheckRun: () => COMPACT_CHECK[variant].map(checkToken),
     HandlerDeletionCheck: () =>
       COMPACT_DELETION_CHECK[variant].map(deletionCheckToken),
     HandlerActivate: () => COMPACT_ACTIVATE[variant].map(activateToken),
   };
   return `object_type required: ${tokens[tool]().join(', ')}.`;
 }
-
-/** HandlerUnitTestResult's and HandlerCdsUnitTestResult's parts, in compact's words. */
-export const COMPACT_RESULT_ONCE_PARTS = {
-  abap: {
-    tag: 'read-only',
-    purpose: purpose(PURPOSE_TEXTS.HandlerUnitTestResult),
-  },
-  cds: {
-    tag: 'read-only',
-    purpose: purpose(PURPOSE_TEXTS.HandlerCdsUnitTestResult),
-  },
-} as const satisfies Readonly<Record<string, DescriptionParts>>;
-
-/** HandlerUnitTestRun's parts, in compact's words. */
-export const COMPACT_START_RUN_PARTS: DescriptionParts = {
-  purpose: purpose(PURPOSE_TEXTS.HandlerUnitTestRun),
-};

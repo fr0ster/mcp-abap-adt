@@ -46,12 +46,12 @@ import {
   TOOL_DEFINITION as HandlerUpdate,
   handleHandlerUpdate,
 } from '../../../../compact-modify/src/handlers/handleHandlerUpdate';
-import { handleHandlerCheckRun } from '../../../../compact-readonly-entries/src/handlers/handleHandlerCheckRun';
 import { handleHandlerDeletionCheck } from '../../../../compact-readonly-entries/src/handlers/handleHandlerDeletionCheck';
 import {
   TOOL_DEFINITION as HandlerGet,
   handleHandlerGet,
 } from '../../../../compact-readonly-entries/src/handlers/handleHandlerGet';
+import { handleHandlerTest } from '../../../../compact-readonly-entries/src/handlers/handleHandlerTest';
 import {
   TOOL_DEFINITION as HandlerValidate,
   handleHandlerValidate,
@@ -536,10 +536,11 @@ const WALKS: Readonly<Record<string, Walk>> = {
       }),
     routes: routesOf(COMPACT_VALIDATE_ROUTES),
   }),
-  'HandlerCheckRun.object_type': walk({
+  'HandlerTest.object_type': walk({
     values: COMPACT_CHECK,
     send: (context, value) =>
-      handleHandlerCheckRun(context, {
+      handleHandlerTest(context, {
+        action: 'syntax',
         object_type: value,
         object_name: objectNameOf(value),
       }),

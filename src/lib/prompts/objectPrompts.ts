@@ -11,6 +11,7 @@ import { closedOptionalArgument } from './completion.js';
 import {
   functionGroupArgument,
   functionGroupTakers,
+  groupValue,
   nameArguments,
   type ObjectName,
   objectNameOf,
@@ -29,7 +30,13 @@ import {
 } from './objectRows.js';
 import { promptRefusal, requiredWords } from './refusals.js';
 import { matchServed, requiredArgument } from './served.js';
-import { hasProperty, longToolStep, membersOn, toolStep } from './source.js';
+import {
+  hasProperty,
+  listedProperty,
+  longToolStep,
+  membersOn,
+  toolStep,
+} from './source.js';
 import type {
   AbapPrompt,
   ArgumentValue,
@@ -58,6 +65,8 @@ export type ServedRow =
       readonly name: string;
       readonly content: string | undefined;
       readonly token: string;
+      /** The action the call names, where the tool's `action` picks the operation. */
+      readonly action?: string;
     };
 
 /** The arguments a prompt answers for. */
@@ -121,7 +130,13 @@ function compactRowOf<M extends PromptObjectType>(
   alsoNeeds: (type: M) => boolean,
 ): ServedRow | undefined {
   const tool = listed(source, compact.tool);
-  return offers(source, tool, member) && alsoNeeds(member)
+  const action = compact.action;
+  const served =
+    action === undefined
+      ? offers(source, tool, member)
+      : offers(source, tool, action) &&
+        typesOf(tool).some((type) => type === member);
+  return tool !== undefined && served && alsoNeeds(member)
     ? {
         family: 'compact',
         type: member,
@@ -129,6 +144,7 @@ function compactRowOf<M extends PromptObjectType>(
         name: compact.name[member],
         content: compact.content?.[member],
         token: compact.token(member),
+        ...(action === undefined ? {} : { action }),
       }
     : undefined;
 }
@@ -270,10 +286,30 @@ export function compactNamed(
   row: ServedRow,
   named: ObjectName,
 ): (readonly [string, ArgumentValue])[] {
-  const name = nameArguments(row.tool, row.type, row.name, named);
-  return row.family === 'compact'
-    ? [['object_type', userValue(row.type)], ...name]
-    : [...name];
+  if (row.family !== 'compact') {
+    return [...nameArguments(row.tool, row.type, row.name, named)];
+  }
+  if (row.action === undefined) {
+    return [
+      ['object_type', userValue(row.type)],
+      ...nameArguments(row.tool, row.type, row.name, named),
+    ];
+  }
+  // A tool whose action picks the operation names a function module's group
+  // in parent_name (SC3).
+  return [
+    ['action', userValue(row.action)],
+    ['object_type', userValue(row.type)],
+    [row.name, userValue(named.name)],
+    ...(row.type === 'FUNCTION_MODULE' && hasProperty(row.tool, 'parent_name')
+      ? [['parent_name', groupValue(named.group)] as const]
+      : []),
+  ];
+}
+
+/** The `object_type` values the listed schema of `tool` takes. */
+function typesOf(tool: ListedPromptTool): readonly string[] {
+  return listedProperty(tool, 'object_type')?.values ?? [];
 }
 
 /** The optional arguments `keys` that `args` give and the listed schema of `tool` has. */

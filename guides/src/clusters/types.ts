@@ -5,7 +5,7 @@
  * build refuses a profile that holds a part of one (`makeProfiles.ts`).
  *
  * A member is a tool (`RunATC`) or, on compact, one value of the tool's
- * dispatching argument (`HandlerGet.CLASS`, `HandlerSystem.atc_run`), as a
+ * dispatching argument (`HandlerGet.CLASS`, `HandlerTest.atc_run`), as a
  * profile grants it. The guide tools and `UseProfile` are in no table: the
  * server adds them beside a set.
  */

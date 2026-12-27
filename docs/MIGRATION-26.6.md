@@ -135,14 +135,14 @@ mcp-abap-adt --set ro --profile full --deny-actions='Debug*,AmdpDebug*,RuntimeRu
 For `mcp-abap-adt-compact-ro` (over HTTP the same line with `mcp-abap-adt-compact-http`):
 
 ```bash
-mcp-abap-adt-compact --set ro --profile full --deny-actions='HandlerDebug*,HandlerUnitTestRun,HandlerProfileRun,HandlerProfileSchedule,HandlerSession.leftover_logoff'
+mcp-abap-adt-compact --set ro --profile full --deny-actions='HandlerDebug*,HandlerTest.unit_run,HandlerProfileRun,HandlerProfileSchedule,HandlerSession.leftover_logoff'
 ```
 
 - The core line serves exactly the tools `mcp-abap-adt-ro` served. The compact line serves those of
   `mcp-abap-adt-compact-ro` and the reads compact has gained since: the tools `HandlerRepository` and
-  `HandlerVersionHistory`, and new values of `HandlerGet` (message classes, a transport's action log) and `HandlerSystem`
-  (`atc_run`, which starts an ATC check, and `atc_status`). To leave them out too, add
-  `HandlerRepository,HandlerVersionHistory,HandlerSystem.atc_run` to the list.
+  `HandlerVersionHistory`, new values of `HandlerGet` (message classes, a transport's action log), and `HandlerTest`'s
+  `atc_run`, which starts an ATC check, and `atc_status`. To leave them out too, add
+  `HandlerRepository,HandlerVersionHistory,HandlerTest.atc_run` to the list.
 - The names are written out because a shorter pattern takes too much: `Run*` would also deny `RunATC` and `RunScript`,
   which the `-ro` command served, and `Runtime*` the reads of dumps and traces.
 - Over HTTP the session logoff is not served at all. The entry that names it matches nothing there, and the start line
@@ -547,6 +547,28 @@ argument (a `repository_key` beside `link`) is refused now.
 
 An access entry naming `HandlerAbapGitGet` (`--deny-actions`, `--allow-actions`, `--script-only-actions`, a profile of
 the YAML file) stops the start: it names nothing among the core or the compact tools; write `HandlerAbapGit.<read>`.
+
+## Compact checks, ATC and unit tests under one name
+
+`HandlerCheckRun`, the five unit-test tools and the ATC actions of `HandlerSystem` are one tool, `HandlerTest`, by
+`action`. An old name matters where a person wrote it down: in an access list or a tool profile, and in a script of
+your own that calls the tool.
+
+| Old call | `HandlerTest` with | Access entry |
+| --- | --- | --- |
+| `HandlerCheckRun` with `object_type`, `object_name` | `action: "syntax"`, the same arguments; a function module by its name with its group in `parent_name` (`object_name: "GROUP\|MODULE"` is not taken) | `HandlerTest.syntax` (`HandlerTest.syntax.<TYPE>` for one type; was `HandlerCheckRun.<TYPE>`) |
+| `HandlerUnitTestRun` | `action: "unit_run"`, the same arguments | `HandlerTest.unit_run` |
+| `HandlerUnitTestStatus` / `HandlerUnitTestResult` | `action: "unit_status"` / `"unit_result"` | `HandlerTest.unit_status` / `.unit_result` |
+| `HandlerCdsUnitTestStatus` / `HandlerCdsUnitTestResult` | `action: "cds_status"` / `"cds_result"` | `HandlerTest.cds_status` / `.cds_result` |
+| `HandlerSystem` with `action: "atc_run"`, `"atc_status"`, `"atc_findings"`, `"atc_results"`, `"atc_result"` | the same `action`; an `atc_objects` item names its object as the other compact tools do: `object_type` (`CLASS`, `PROGRAM`, `INCLUDE`, `FUNCTION_INCLUDE`, …), `object_name`, `parent_name` (a function include's group), `include` (a class include) | `HandlerTest.atc_<…>` (was `HandlerSystem.atc_<…>`) |
+
+`--set ro` serves `HandlerTest` whole: its checks and reads, and `unit_run`, which runs code and changes no development
+object. Its ATC reads `atc_findings`, `atc_results` and `atc_result` take `background`; `atc_run` and `atc_status`
+answer in the call. A field the chosen action does not take is refused as `<field> is not an argument of action
+<action>`, and one it needs as `<field> is required for <action>`.
+
+An access entry with an old name (`--deny-actions`, `--allow-actions`, `--script-only-actions`, a profile of the YAML
+file) stops the start: it names nothing among the core or the compact tools; write the new entry from the table.
 
 ## The compact debugger under one name
 

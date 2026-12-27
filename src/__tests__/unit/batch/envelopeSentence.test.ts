@@ -80,18 +80,25 @@ describe('the sentence names only what the served schema offers', () => {
     assert.equal(
       tail(
         batchSentence(
-          'HandlerCheckRun',
-          fields({ object_type: z.enum(['CLASS', 'FUNCTION_MODULE']) }),
+          'HandlerTest',
+          fields({
+            action: z.enum(['syntax']),
+            object_type: z.enum(['CLASS', 'FUNCTION_MODULE']),
+          }),
         ),
       ),
-      'When object_type is any value but FUNCTION_MODULE',
+      'When action is syntax and object_type is any value but FUNCTION_MODULE',
     );
     assert.equal(
       batchSentence(
-        'HandlerCheckRun',
-        fields({ object_type: z.enum(['CLASS']) }),
+        'HandlerTest',
+        fields({
+          action: z.enum(['syntax']),
+          object_type: z.enum(['CLASS']),
+        }),
       ),
-      RECORDABLE_SENTENCE,
+      // Every syntax call is recorded; HandlerTest's other actions have rows of their own.
+      'When action is syntax, recordable: in batch mode a call is recorded under the next number, and its answer comes back under that number after the batch ends.',
     );
   });
 
@@ -175,8 +182,11 @@ describe('the sentence names only what the served schema offers', () => {
   it('a form that excludes every value offered goes', () => {
     assert.equal(
       batchSentence(
-        'HandlerCheckRun',
-        fields({ object_type: z.enum(['FUNCTION_MODULE']) }),
+        'HandlerTest',
+        fields({
+          action: z.enum(['syntax']),
+          object_type: z.enum(['FUNCTION_MODULE']),
+        }),
       ),
       OUTSIDE_BATCH_SENTENCE,
     );
@@ -223,8 +233,11 @@ describe('the sentence names only what the served schema offers', () => {
 
   it('a free text is no list of values: the words stay as the table has them', () => {
     assert.equal(
-      batchSentence('HandlerCheckRun', fields({ object_type: z.string() })),
-      batchSentence('HandlerCheckRun'),
+      batchSentence(
+        'HandlerDeletionCheck',
+        fields({ object_type: z.string() }),
+      ),
+      batchSentence('HandlerDeletionCheck'),
     );
   });
 

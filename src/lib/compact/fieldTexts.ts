@@ -326,20 +326,6 @@ export const FIELD_TEXTS = {
     source_object_type:
       'ADT object type: a code, or the main type before its slash.',
     source_object_name: 'Name of the object.',
-    atc_objects:
-      'The objects to check. One run may cover several; each needs a name and a type.',
-    atc_object_name: 'Object name.',
-    atc_object_type:
-      'Object type. "package" checks everything inside the package. An include is checked as the object that owns it. "function_include" needs function_group; "class_include" needs include_kind, with name the class.',
-    atc_function_group:
-      'For type "function_include" only: the function group the include belongs to. Refused on any other type.',
-    atc_include_kind:
-      'For type "class_include" only: which include of the class named by name. Refused on any other type.',
-    check_variant:
-      "ATC check variant. Omitted, the system's own default variant is used.",
-    max_findings:
-      "Cap on findings the run records (maximumVerdicts). A whole number, at least 1. Absent, SAP's own.",
-    wait: 'Hold the request until the checks finish and answer the finding counts. Default false: the run starts and answers a run_id to poll.',
 
     search_object_type:
       "Optional: restrict the search to one type: a name of the system's object types list — a main type, an alias of one subtype or a group — or an ADT type code, which stands for the name that selects it, either case; or a name standing for a code, written in lower case, read as its code: view is a CDS view (DDLS), dbview a dictionary view (VIEW). A value in upper case is a search name or a code first, so VIEW is the dictionary views; it is a name only when it is neither (CLASS is class). A logical database's program (SAPDB<ldb>) is filed as LDBA, not PROG: search it with LDBA or untyped.",
@@ -363,11 +349,6 @@ export const FIELD_TEXTS = {
       where_used: 'where_used (the objects that use an object)',
       package_tree: 'package_tree (a package tree)',
       transports: 'transports (transport requests)',
-      atc_run: 'atc_run (start an ATC run)',
-      atc_status: 'atc_status (the status of an ATC run)',
-      atc_findings: 'atc_findings (the findings of an ATC run)',
-      atc_results: 'atc_results (the stored ATC results)',
-      atc_result: 'atc_result (one stored ATC result)',
       keyword_documentation:
         'keyword_documentation (the ABAP keyword documentation)',
     },
@@ -378,11 +359,6 @@ export const FIELD_TEXTS = {
       where_used: 'finds where a repository object is used',
       package_tree: 'reads a package with its subpackages and their objects',
       transports: "reads a user's transports",
-      atc_run: 'runs ATC checks on objects and packages',
-      atc_status: 'reads the status of an ATC run',
-      atc_findings: "reads an ATC run's findings",
-      atc_results: 'reads the stored ATC results',
-      atc_result: 'reads one stored ATC result with its findings',
       keyword_documentation: 'reads the ABAP keyword documentation',
     },
     by_action: {
@@ -514,27 +490,6 @@ export const FIELD_TEXTS = {
       modifiable_only: {
         transports: 'only modifiable (unreleased) requests (default true).',
       },
-      run_id: {
-        atc_status: 'run id an ATC run that did not wait answered.',
-      },
-      worklist_id: {
-        atc_findings: 'worklist identifier an ATC run answered.',
-      },
-      created_by: {
-        atc_results: 'whose results: a user name, or * for every user.',
-      },
-      central_only: {
-        atc_results: 'true lists central results only.',
-      },
-      age_min: {
-        atc_results: 'youngest age to list, in days.',
-      },
-      age_max: {
-        atc_results: 'oldest age to list, in days.',
-      },
-      display_id: {
-        atc_result: 'display ID of a stored ATC result.',
-      },
     },
   },
   HandlerActivate: {
@@ -613,37 +568,6 @@ export const FIELD_TEXTS = {
       read: 'reads a profiler trace view',
       analyze: 'analyzes a profiler trace view',
     },
-  },
-  HandlerUnitTestRun: {
-    target:
-      'What the run covers: an object (kind object, name, type) or a package (kind package, name, include_subpackages).',
-    kind: 'object: one object, named by name and type. package: one package, named by name.',
-    name: 'Name of the object or the package.',
-    type: "Run object type of the object (kind object; required there). FUNC runs the ABAP Unit tests of the module's whole function group.",
-    include_subpackages:
-      "Whether the run covers the package's subpackages too (kind package; required there).",
-
-    tests:
-      'Test classes to run, each named by its global class and its local test class (exactly one of tests and target).',
-    container_class: 'Productive class containing tests.',
-    test_class: 'Local/unit test class.',
-    runner:
-      'async (default): starts the run and returns its run_id, whose status and result are read by run_id; suited to long suites. sync (tests only): one request that runs every test class of each container_class and returns the finished result. A target run is async.',
-    title: 'Run title shown in ABAP Unit test logs; sent by the async runner.',
-    context: 'Run context label; sent by the async runner.',
-    scope: 'ABAP Unit test scope flags.',
-    own_tests: 'Include own tests.',
-    foreign_tests: 'Include foreign tests.',
-    add_foreign_tests_as_preview:
-      'Preview foreign tests without full inclusion.',
-    risk_level: 'Allowed risk levels.',
-    harmless: 'Allow harmless tests.',
-    dangerous: 'Allow dangerous tests.',
-    critical: 'Allow critical tests.',
-    duration: 'Allowed duration classes.',
-    short: 'Allow short tests.',
-    medium: 'Allow medium tests.',
-    long: 'Allow long tests.',
   },
   HandlerAbapGit: {
     object_wbkey: "The object's workbench key.",
@@ -942,15 +866,6 @@ export const FIELD_TEXTS = {
     lock_handle_form:
       ' The lock handle of the Adobe form (ADOBE_FORM): it is deleted under it.',
   },
-  HandlerUnitTestStatus: {
-    run_id: 'Unit test run id.',
-    with_long_polling: 'Use long polling while waiting for completion.',
-  },
-  HandlerUnitTestResult: {
-    run_id: 'Unit test run id.',
-    with_navigation_uris: 'Include ADT navigation URIs in the result payload.',
-    format: 'Result format.',
-  },
   HandlerProfileSchedule: {
     description: 'Profiler trace description.',
     all_procedural_units: 'Trace all procedural units.',
@@ -1114,11 +1029,6 @@ export const FIELD_TEXTS = {
     unlock_action: 'unlock: release the lock lock_handle names.',
 
     pool: 'A behavior implementation is locked by the lock of its class.',
-  },
-  HandlerCheckRun: {
-    version: 'Version to syntax-check.',
-    source_code:
-      'Source to check instead of the saved one; nothing is saved; object_type says which types take it.',
   },
   HandlerGetData: {
     object_name: 'The table or CDS view read, all columns.',
@@ -1309,6 +1219,85 @@ export const FIELD_TEXTS = {
         'close: close the long session the state_handle names (its script runs stopped); refused while it holds a lock, which is released first.',
     },
   },
+
+  HandlerTest: {
+    action: 'The check or test run',
+    action_words: {
+      syntax: 'syntax (check the syntax of an object)',
+      unit_run: 'unit_run (run ABAP Unit tests)',
+      unit_status: 'unit_status (the status of an ABAP Unit run)',
+      unit_result: 'unit_result (the result of an ABAP Unit run)',
+      cds_status: 'cds_status (the status of a CDS unit test run)',
+      cds_result: 'cds_result (the result of a CDS unit test run)',
+      atc_run: 'atc_run (start an ATC run)',
+      atc_status: 'atc_status (the status of an ATC run)',
+      atc_findings: 'atc_findings (the findings of an ATC run)',
+      atc_results: 'atc_results (the stored ATC results)',
+      atc_result: 'atc_result (one stored ATC result)',
+    },
+    pairs: {
+      syntax: 'checks the syntax of a repository object',
+      unit_run:
+        "runs the ABAP Unit tests of chosen test classes, of a repository object or of every object in a DEVC, giving the run's id at once or the finished result of the test classes",
+      unit_status: 'reads the status of an ABAP Unit test run by its id',
+      unit_result: 'reads the result of an ABAP Unit test run by its id',
+      cds_status: 'reads the status of a CDS unit test run by its id',
+      cds_result: 'reads the result of a CDS unit test run by its id',
+      atc_run: 'runs ATC checks on objects and packages',
+      atc_status: 'reads the status of an ATC run',
+      atc_findings: "reads an ATC run's findings",
+      atc_results: 'reads the stored ATC results',
+      atc_result: 'reads one stored ATC result with its findings',
+    },
+    source_code:
+      'Source to check instead of the saved one; nothing is saved. A type whose check reads only the saved source refuses it.',
+    with_long_polling: 'Use long polling while waiting for completion.',
+    with_navigation_uris: 'Include ADT navigation URIs in the result payload.',
+    format: 'Result format.',
+
+    target:
+      'What the run covers: an object (kind object, name, type) or a package (kind package, name, include_subpackages).',
+    kind: 'object: one object, named by name and type. package: one package, named by name.',
+    name: 'Name of the object or the package.',
+    type: "Run object type of the object (kind object; required there). FUNC runs the ABAP Unit tests of the module's whole function group.",
+    include_subpackages:
+      "Whether the run covers the package's subpackages too (kind package; required there).",
+    tests:
+      'Test classes to run, each named by its global class and its local test class (exactly one of tests and target).',
+    container_class: 'Productive class containing tests.',
+    test_class: 'Local/unit test class.',
+    runner:
+      'async (default): starts the run and returns its run_id, whose status and result are read by run_id; suited to long suites. sync (tests only): one request that runs every test class of each container_class and returns the finished result. A target run is async.',
+    title: 'Run title shown in ABAP Unit test logs; sent by the async runner.',
+    context: 'Run context label; sent by the async runner.',
+    scope: 'ABAP Unit test scope flags.',
+    own_tests: 'Include own tests.',
+    foreign_tests: 'Include foreign tests.',
+    add_foreign_tests_as_preview:
+      'Preview foreign tests without full inclusion.',
+    risk_level: 'Allowed risk levels.',
+    harmless: 'Allow harmless tests.',
+    dangerous: 'Allow dangerous tests.',
+    critical: 'Allow critical tests.',
+    duration: 'Allowed duration classes.',
+    short: 'Allow short tests.',
+    medium: 'Allow medium tests.',
+    long: 'Allow long tests.',
+
+    atc_objects:
+      'The objects to check; one run may cover several. A package covers what is inside it; an include is checked as the object that owns it: parent_name names the function group of a function include, include the local include of a class.',
+    check_variant:
+      "ATC check variant. Omitted, the system's own default variant is used.",
+    max_findings:
+      "Cap on findings the run records (maximumVerdicts). A whole number, at least 1. Absent, SAP's own.",
+    wait: 'Hold the request until the checks finish and answer the finding counts. Default false: the run starts and answers a run_id to poll.',
+    worklist_id: 'The worklist identifier an ATC run answered.',
+    created_by: 'Whose results: a user name, or * for every user.',
+    central_only: 'true lists central results only.',
+    age_min: 'Youngest age to list, in days.',
+    age_max: 'Oldest age to list, in days.',
+    display_id: 'The display ID of a stored ATC result.',
+  },
 };
 
 /**
@@ -1316,11 +1305,6 @@ export const FIELD_TEXTS = {
  * sentence of the function each, as `purpose` mints it.
  */
 export const PURPOSE_TEXTS = {
-  HandlerUnitTestRun:
-    "Runs the ABAP Unit tests of chosen test classes, of a repository object or of a package, giving the run's id at once or the finished result of the test classes.",
-  HandlerUnitTestResult: 'Reads the result of an ABAP Unit test run by its id.',
-  HandlerCdsUnitTestResult:
-    'Reads the result of a CDS unit test run by its id.',
   HandlerScript: {
     run: "runs JavaScript programs in QuickJS with access to the session's MCP tools, in parallel, until each has ended",
     stop: "stops one of this session's script runs by its handle",
@@ -1337,9 +1321,6 @@ export const PURPOSE_TEXTS = {
     'Lists the service binding types the system offers, such as OData V2 and OData V4, in the format asked.',
   HandlerServiceBindingValidate:
     "Validates a new OData service binding for a service definition, in the package and version given, by SAP's transport check of its name and package.",
-  HandlerUnitTestStatus: 'Reads the status of an ABAP Unit test run by its id.',
-  HandlerCdsUnitTestStatus:
-    'Reads the status of a CDS unit test run by its id.',
   HandlerProfileList: 'Lists the ABAP profiler traces recorded in the system.',
   HandlerProfileSchedule:
     'Schedules an ABAP profiler trace for a later profiled run of a class or a report, with the parameters given.',
@@ -1375,8 +1356,6 @@ export const ROUTED_PURPOSE_TEXTS = {
   HandlerLock: 'a repository object of the type object_type names for editing',
   HandlerValidate:
     'Validates the name of a new repository object of the type object_type names.',
-  HandlerCheckRun:
-    'Checks the syntax of a repository object of the type object_type names.',
   HandlerActivate:
     'Activates a repository object of the type object_type names, another object by its ADT type, or several objects together.',
 } as const;
@@ -1435,14 +1414,6 @@ export const OBJECT_TYPE_TEXTS = {
     },
   },
   HandlerLock: { base: 'Object type.', facts: {} },
-  HandlerCheckRun: {
-    base: 'Object type.',
-    facts: {
-      CLASS: 'CLASS takes source_code.',
-      STRUCTURE: 'STRUCTURE takes source_code.',
-      DDL: 'DDL takes source_code.',
-    },
-  },
   HandlerGetPartial: {
     base: 'ABAP object type. For a function module outline, browse its function group.',
     facts: {

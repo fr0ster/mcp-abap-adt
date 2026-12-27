@@ -90,7 +90,7 @@ export const PROGRAM_VARIANT = tool(
   'HandlerGet',
   'PROGRAM_VARIANT',
 );
-export const UNIT_TEST = tool('RunUnitTest', 'HandlerUnitTestRun');
+export const UNIT_TEST = tool('RunUnitTest', 'HandlerTest', 'unit_run');
 /** The chosen parts of a program's source. */
 export const PROGRAM_PART = tool(
   'GetSourcePart',

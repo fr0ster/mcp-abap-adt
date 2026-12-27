@@ -6,12 +6,8 @@
   "HandlerRepository",
   "HandlerVersionHistory",
   "HandlerValidate",
-  "HandlerCheckRun",
   "HandlerDeletionCheck",
-  "HandlerUnitTestStatus",
-  "HandlerUnitTestResult",
-  "HandlerCdsUnitTestStatus",
-  "HandlerCdsUnitTestResult",
+  "HandlerTest",
   "HandlerProfileList",
   "HandlerProfileView",
   "HandlerFeed",
@@ -24,7 +20,6 @@
   "HandlerActivate",
   "HandlerTransport",
   "HandlerLock",
-  "HandlerUnitTestRun",
   "HandlerProfileSchedule",
   "HandlerProfileRun",
   "HandlerDebug",
@@ -54,8 +49,8 @@
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "HandlerSystem": {
-   "description": "36c77a51e4183f6d7919cc218c1b574f9bb52eb927db9c3bc5f0dfc3a3b105bd",
-   "inputSchema": "a5c2e96066bf54480c26bce3bd9338c5fe39efd08c7e85e579f5db0efdc5af8f",
+   "description": "6aa45a6f4a33e91ea59f1ab974a01bc9a94dad6c5c3fed52b1d53ac7163e1709",
+   "inputSchema": "05d8a8d8975f117a5285a7609fcdc791148a1cd562bddfe335329e68f21eb814",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "HandlerRepository": {
@@ -73,35 +68,15 @@
    "inputSchema": "bbd0fbad7beb3e42a436847eb49bd43ce18bdf78f1f87480f6347de1d10e0b99",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
-  "HandlerCheckRun": {
-   "description": "2d946f2ed13e89423bc8574723cd307c1d6ebfd5d6d818e4b86777a819a46dad",
-   "inputSchema": "ca6fbdfaa21ce73a89a4c8b5335800931a5e09c14711c6782d43a782fcb2a8bd",
-   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
-  },
   "HandlerDeletionCheck": {
    "description": "163839d3cbfa911008d8de692fbef2144acd863797f279dd30dd2d56db00ef33",
    "inputSchema": "f1dacaee20677a6e52bbd80bfb027b3dc4f70b7aa53a1a9360120f1c435d3d32",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
-  "HandlerUnitTestStatus": {
-   "description": "26924c8028481307c6a6590a7e7495a71aa6ed96fbf00adf52399483a26d4505",
-   "inputSchema": "e08c0586fd7a1a584cd4363aae49e0eb4ac6079bd3baee117744db6d662a4ca7",
-   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
-  },
-  "HandlerUnitTestResult": {
-   "description": "8a2ac6b8542a4ac930ca4267b372d5f10f8798cbc83303d0ae056a7bfb68abfd",
-   "inputSchema": "76b40d7915dab121dba72d022977cad10cfde0079a59b9c600107b600dac32e4",
-   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
-  },
-  "HandlerCdsUnitTestStatus": {
-   "description": "f74aecdbe00eef3be4d77d0f1c16ff355d42ebd36e4eaf3b5e59d1b024113128",
-   "inputSchema": "e08c0586fd7a1a584cd4363aae49e0eb4ac6079bd3baee117744db6d662a4ca7",
-   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
-  },
-  "HandlerCdsUnitTestResult": {
-   "description": "9501d5d4c84960512a011a664cb691c1db11c78d6ac36e7ac273cae21871ea2d",
-   "inputSchema": "76b40d7915dab121dba72d022977cad10cfde0079a59b9c600107b600dac32e4",
-   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  "HandlerTest": {
+   "description": "bda86bb13e0f9e96e8221e6abf2f750e021e50593ef4c56cc314ec1e0c18f189",
+   "inputSchema": "f51d54d16f1d680e052d9fc628a861ea034372dedc26314ddc70a201a9115e5a",
+   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
   "HandlerProfileList": {
    "description": "5b84f544c06c6148366681a5e1628b5d21407d9fb692eb0b9fc9caafbca98010",
@@ -161,11 +136,6 @@
   "HandlerLock": {
    "description": "f613f006815c067dd8560310e4ac71484cd60b93a75f9b7b0be961356a3ea5f0",
    "inputSchema": "98d92574144bbbf79cf25d12071f98df8a82e45a2ab9111c1d067ec5e9627bdc",
-   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
-  },
-  "HandlerUnitTestRun": {
-   "description": "16cdceb3fa1fc823e857c4783e4e76af6c7c1eb7bf9b2bfa615b92e59f369d45",
-   "inputSchema": "5103d5a967100092d3ef24d79e9f51e8fceeb25cc9334f47725a4de68d60619d",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
   "HandlerProfileSchedule": {

@@ -455,12 +455,8 @@ const SERVED_UNDER_RO: Partial<
   ),
 };
 
-/** Today's tools of the run halves, served whole under `ro` until HandlerTest and HandlerProfile replace them. */
-const RO_RUN_TOOLS = [
-  'HandlerUnitTestRun',
-  'HandlerProfileRun',
-  'HandlerProfileSchedule',
-] as const;
+/** Today's tools of the run halves, served whole under `ro` until HandlerProfile replaces them. */
+const RO_RUN_TOOLS = ['HandlerProfileRun', 'HandlerProfileSchedule'] as const;
 
 /** Whether `action` (absent: the tool whole) of `tool` may be served under `ro` although it changes something. */
 function servedUnderRo(tool: string, action?: string): boolean {

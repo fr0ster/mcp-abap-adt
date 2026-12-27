@@ -152,7 +152,7 @@ describe('renderInstruction', () => {
       headline: 'Move entries.',
       steps: [
         {
-          tool: 'HandlerUnitTestStatus',
+          tool: 'GetUnitTestStatus',
           arguments: [['run_id', { from: 'step', step: 1, field: 'run_id' }]],
           repeat: 'the status is FINISHED',
           stillToFill: [],
@@ -189,7 +189,7 @@ describe('renderInstruction', () => {
       text,
       [
         'Move entries.',
-        '1. Call HandlerUnitTestStatus with run_id: the run_id from step 1, until the status is FINISHED.',
+        '1. Call GetUnitTestStatus with run_id: the run_id from step 1, until the status is FINISHED.',
         '2. When it answers a run_id: call GetUnitTestResult with run_id: the run_id from step 1.',
         "3. Call HandlerTransport with objects: the entries to move from step 1, each as { object_name: the entry's name, pgmid: the entry's pgmid }. An entry whose position is null is named to the user and left out of the call.",
       ].join('\n'),

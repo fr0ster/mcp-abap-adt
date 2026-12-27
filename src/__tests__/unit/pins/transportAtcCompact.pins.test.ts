@@ -4,7 +4,7 @@
  * real adt-clients code: `HandlerTransport` `create_task` (the task
  * created, then typed),  its `add_object` and `remove_object` (one
  * request each), `HandlerGet` `TRANSPORT` part `action_log`, and
- * `HandlerSystem` `atc_run` (the system's variant, a worklist, the run) and
+ * `HandlerTest` `atc_run` (the system's variant, a worklist, the run) and
  * `atc_status`. The ATC run's answers are SAP's recorded ones.
  */
 import { describe } from 'node:test';
@@ -134,12 +134,12 @@ describe('onprem', () => {
       ],
     },
     {
-      tool: 'HandlerSystem',
+      tool: 'HandlerTest',
       variant: 'onprem',
       stand: 'recording',
       args: {
         action: 'atc_run',
-        atc_objects: [{ name: 'ZMCP_SHR_PKG', type: 'package' }],
+        atc_objects: [{ object_type: 'PACKAGE', object_name: 'ZMCP_SHR_PKG' }],
         wait: true,
       },
       answers: [CUSTOMIZING, WORKLIST, RUN],
@@ -171,7 +171,7 @@ describe('onprem', () => {
       ],
     },
     {
-      tool: 'HandlerSystem',
+      tool: 'HandlerTest',
       variant: 'onprem',
       stand: 'recording',
       args: { action: 'atc_status', run_id: 'PINRUN1' },
@@ -288,12 +288,12 @@ describe('cloud', () => {
       ],
     },
     {
-      tool: 'HandlerSystem',
+      tool: 'HandlerTest',
       variant: 'cloud',
       stand: 'recording',
       args: {
         action: 'atc_run',
-        atc_objects: [{ name: 'ZMCP_SHR_PKG', type: 'package' }],
+        atc_objects: [{ object_type: 'PACKAGE', object_name: 'ZMCP_SHR_PKG' }],
         wait: true,
       },
       answers: [CUSTOMIZING, WORKLIST, RUN],
@@ -325,7 +325,7 @@ describe('cloud', () => {
       ],
     },
     {
-      tool: 'HandlerSystem',
+      tool: 'HandlerTest',
       variant: 'cloud',
       stand: 'recording',
       args: { action: 'atc_status', run_id: 'PINRUN1' },

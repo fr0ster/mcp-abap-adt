@@ -16,7 +16,7 @@
  * `AdtReading` behind it, reached through the handler it delegates to,
  * without ever forwarding a `detail` argument of its own. The Check*-high
  * wrappers (`normalizeCheckResponse` over their `Check*Low` sibling) and
- * two `compact/` facades (`HandlerCheckRun`, `HandlerValidate`, each
+ * two `compact/` facades (`HandlerTest` syntax, `HandlerValidate`, each
  * delegating to a `common/low` handler whose own answer is real and
  * `detail`-bearing) are this shape. `detailWiring` reports nothing for any
  * of them — they call no `answer()` of their own to check — so they are
@@ -364,7 +364,7 @@ it('declares detail on every JSON-answering tool and on no other', () => {
  * `CheckObjectLow`, `DeleteObjectLow`, `ValidateObjectLow`, `LockObjectLow`,
  * `UnlockObjectLow`. Four of the five are reached in production anyway: the
  * `compact` facades call the underlying `handle*` FUNCTION directly,
- * bypassing the dead `TOOL_DEFINITION` — `HandlerCheckRun` calls
+ * bypassing the dead `TOOL_DEFINITION` — `HandlerTest` syntax calls
  * `handleCheckObject`, `HandlerValidate` calls `handleValidateObject`,
  * `HandlerLock` calls `handleLockObject`, `HandlerUnlock` calls
  * `handleUnlockObject` (verified by reading each compact handler's own

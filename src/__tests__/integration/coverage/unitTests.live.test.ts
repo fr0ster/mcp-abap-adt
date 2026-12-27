@@ -113,8 +113,9 @@ async function startedRun(): Promise<string> {
 /** The run's status read without long polling, as SAP names it. */
 async function plainStatus(runId: string): Promise<string> {
   const answer = succeeded(
-    'HandlerUnitTestStatus',
-    await livePrepare('HandlerUnitTestStatus', {
+    'HandlerTest unit_status',
+    await livePrepare('HandlerTest', {
+      action: 'unit_status',
       run_id: runId,
       with_long_polling: false,
     }),
@@ -206,36 +207,43 @@ liveSuite(['onprem', 'cloud'], 'ABAP Unit run reads', () => {
     expectFinished('RunAbapUnit', answer);
   });
 
-  it('HandlerUnitTestResult reads the result of a finished run alone', async () => {
+  it('HandlerTest unit_result reads the result of a finished run alone', async () => {
     const runId = await startedRun();
     // The full reader waits for the run; the compact one reads after it.
     succeeded(
       'GetUnitTestResult',
       await livePrepare('GetUnitTestResult', { run_id: runId }),
     );
-    const answer = await liveCall('HandlerUnitTestResult', { run_id: runId });
-    const payload = payloadOf(succeeded('HandlerUnitTestResult', answer));
+    const answer = await liveCall('HandlerTest', {
+      action: 'unit_result',
+      run_id: runId,
+    });
+    const payload = payloadOf(succeeded('HandlerTest unit_result', answer));
     assert.equal(member(payload, 'run_id'), runId);
     assert.ok(JSON.stringify(member(payload, 'run_result')).includes('WAITS'));
   });
 
-  it('HandlerUnitTestRun starts a run of the class, HandlerUnitTestStatus reads it running, then finished', async () => {
-    const started = await liveCall('HandlerUnitTestRun', {
+  it('HandlerTest unit_run starts a run of the class, HandlerTest unit_status reads it running, then finished', async () => {
+    const started = await liveCall('HandlerTest', {
+      action: 'unit_run',
       target: { kind: 'object', name: CLASS, type: 'CLAS/OC' },
     });
     const runId = member(
-      payloadOf(succeeded('HandlerUnitTestRun', started)),
+      payloadOf(succeeded('HandlerTest unit_run', started)),
       'run_id',
     );
     if (typeof runId !== 'string' || runId === '') {
-      throw new Error(`HandlerUnitTestRun answered no run_id: ${started.text}`);
+      throw new Error(
+        `HandlerTest unit_run answered no run_id: ${started.text}`,
+      );
     }
-    const running = await liveCall('HandlerUnitTestStatus', {
+    const running = await liveCall('HandlerTest', {
+      action: 'unit_status',
       run_id: runId,
       with_long_polling: false,
     });
     assert.ok(
-      succeeded('HandlerUnitTestStatus', running).text.includes('RUNNING'),
+      succeeded('HandlerTest unit_status', running).text.includes('RUNNING'),
     );
     succeeded(
       'GetUnitTestResult',
@@ -244,26 +252,28 @@ liveSuite(['onprem', 'cloud'], 'ABAP Unit run reads', () => {
     assert.ok((await plainStatus(runId)).includes('FINISHED'));
   });
 
-  it('HandlerCdsUnitTestStatus and HandlerCdsUnitTestResult read a run by its id', async () => {
+  it('HandlerTest cds_status and HandlerTest cds_result read a run by its id', async () => {
     // The CDS reads read a run of the same endpoint by its id (Code:
     // `AdtCdsUnitTest extends AdtUnitTest`, `getStatus` inherited): the run
     // here is the class's.
     const runId = await startedRun();
-    const running = await liveCall('HandlerCdsUnitTestStatus', {
+    const running = await liveCall('HandlerTest', {
+      action: 'cds_status',
       run_id: runId,
       with_long_polling: false,
     });
     assert.ok(
-      succeeded('HandlerCdsUnitTestStatus', running).text.includes('RUNNING'),
+      succeeded('HandlerTest cds_status', running).text.includes('RUNNING'),
     );
     succeeded(
       'GetUnitTestResult',
       await livePrepare('GetUnitTestResult', { run_id: runId }),
     );
-    const result = await liveCall('HandlerCdsUnitTestResult', {
+    const result = await liveCall('HandlerTest', {
+      action: 'cds_result',
       run_id: runId,
     });
-    const payload = payloadOf(succeeded('HandlerCdsUnitTestResult', result));
+    const payload = payloadOf(succeeded('HandlerTest cds_result', result));
     assert.ok(JSON.stringify(payload).includes('WAITS'));
   });
 });

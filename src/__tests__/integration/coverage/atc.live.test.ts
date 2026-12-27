@@ -1,5 +1,5 @@
 /**
- * `HandlerSystem`'s ATC actions, live, on both systems: `atc_run` and
+ * `HandlerTest`'s ATC actions, live, on both systems: `atc_run` and
  * `atc_status` in the call, and the reads `atc_findings`, `atc_results` and
  * `atc_result`, each through the server's dispatch
  * (`throughServer`) — with `background: false` in the call, and with
@@ -24,6 +24,10 @@
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import {
+  atcRunObjects,
+  atcTypesOn,
+} from '../../../lib/compact/test/definitions';
 import { pollUntilFinished } from '../helpers/atcRun';
 import { getTestCase } from '../helpers/configHelpers';
 import {
@@ -74,6 +78,29 @@ function atcCase(): AtcCase {
     maxFindings: statedCount(params, 'max_findings', 100),
     minFindings: statedCount(params, 'min_findings', 0),
   };
+}
+
+/**
+ * The case's object as a `HandlerTest` ATC item names it: the case states
+ * ATC's kind (`objectType`), the item takes the compact type mapped to it.
+ */
+function compactItem(atc: AtcCase) {
+  // One mapping for both kinds: a kind only one system takes is listed by its own.
+  const candidates = [...atcTypesOn('onprem'), ...atcTypesOn('cloud')];
+  const type = candidates.find((candidate) => {
+    const mapped = atcRunObjects([
+      {
+        object_type: candidate,
+        object_name: atc.objectName,
+        parent_name: candidate === 'FUNCTION_INCLUDE' ? 'G' : undefined,
+      },
+    ]);
+    return !(mapped instanceof Error) && mapped[0]?.type === atc.objectType;
+  });
+  if (type === undefined) {
+    throw new Error(`no HandlerTest ATC type maps to ${atc.objectType}`);
+  }
+  return { object_type: type, object_name: atc.objectName };
 }
 
 /** The run of the file: `RunATC` with `wait`, once; its worklist id. */
@@ -138,7 +165,7 @@ async function expectFindings(answer: LiveAnswer): Promise<void> {
 
 /** A findings answer of the worklist `id`: its shape, and at least `least` findings. */
 function expectFindingsOf(answer: LiveAnswer, id: string, least: number): void {
-  const data = payloadOf(succeeded('HandlerSystem atc_findings', answer));
+  const data = payloadOf(succeeded('HandlerTest atc_findings', answer));
   assert.equal(member(data, 'worklist_id'), id);
   const checked = member(data, 'objects_checked');
   assert.ok(typeof checked === 'number' && checked >= 1);
@@ -159,7 +186,7 @@ function expectFindingsOf(answer: LiveAnswer, id: string, least: number): void {
  * variant (the one given, else the system's own), and its worklist's id.
  */
 function ranOver(answer: LiveAnswer, waited: boolean, variant?: string) {
-  const payload = payloadOf(succeeded('HandlerSystem atc_run', answer));
+  const payload = payloadOf(succeeded('HandlerTest atc_run', answer));
   assert.equal(member(payload, 'success'), true, answer.text);
   assert.equal(member(payload, 'waited'), waited, answer.text);
   const atc = atcCase();
@@ -192,13 +219,13 @@ function resultsOf(answer: LiveAnswer): unknown[] {
 
 /** A results list holding the run's result. */
 function expectListed(answer: LiveAnswer): void {
-  const ours = resultsOf(succeeded('HandlerSystem atc_results', answer));
+  const ours = resultsOf(succeeded('HandlerTest atc_results', answer));
   assert.ok(ours.length >= 1, `no result titled ${atcCase().objectName}`);
 }
 
 /** One stored result: the one asked, of the case's object, its findings counted. */
 async function expectResult(answer: LiveAnswer): Promise<void> {
-  const result = payloadOf(succeeded('HandlerSystem atc_result', answer));
+  const result = payloadOf(succeeded('HandlerTest atc_result', answer));
   assert.equal(member(result, 'display_id'), await storedResult());
   assert.equal(member(result, 'title'), atcCase().objectName);
   const findings = member(result, 'findings');
@@ -206,15 +233,15 @@ async function expectResult(answer: LiveAnswer): Promise<void> {
   assert.equal(member(result, 'finding_count'), findings.length);
 }
 
-liveSuite(['onprem', 'cloud'], 'HandlerSystem ATC', () => {
+liveSuite(['onprem', 'cloud'], 'HandlerTest ATC', () => {
   describe('through the server', () => {
     throughServer();
 
     it('atc_run with wait and a variant answers the counts, and atc_findings reads its worklist', async () => {
       const atc = atcCase();
-      const done = await liveCall('HandlerSystem', {
+      const done = await liveCall('HandlerTest', {
         action: 'atc_run',
-        atc_objects: [{ name: atc.objectName, type: atc.objectType }],
+        atc_objects: [compactItem(atc)],
         check_variant: atc.checkVariant,
         max_findings: atc.maxFindings,
         wait: true,
@@ -222,7 +249,7 @@ liveSuite(['onprem', 'cloud'], 'HandlerSystem ATC', () => {
       const { payload, worklistId } = ranOver(done, true, atc.checkVariant);
       assert.equal(typeof member(payload, 'finding_stats'), 'string');
       assert.equal(member(payload, 'run_id'), undefined);
-      const found = await liveCall('HandlerSystem', {
+      const found = await liveCall('HandlerTest', {
         action: 'atc_findings',
         worklist_id: worklistId,
         // The fields read below: the JSON of detail medium.
@@ -233,9 +260,9 @@ liveSuite(['onprem', 'cloud'], 'HandlerSystem ATC', () => {
 
     it('atc_run without wait or variant starts a run that atc_status follows to its end', async () => {
       const atc = atcCase();
-      const started = await liveCall('HandlerSystem', {
+      const started = await liveCall('HandlerTest', {
         action: 'atc_run',
-        atc_objects: [{ name: atc.objectName, type: atc.objectType }],
+        atc_objects: [compactItem(atc)],
       });
       const { payload, worklistId } = ranOver(started, false);
       const runId = member(payload, 'run_id');
@@ -244,28 +271,28 @@ liveSuite(['onprem', 'cloud'], 'HandlerSystem ATC', () => {
       }
       /** A status answer: the run asked, its word; whether it ended. */
       const ended = (answer: LiveAnswer): boolean => {
-        const status = payloadOf(succeeded('HandlerSystem atc_status', answer));
+        const status = payloadOf(succeeded('HandlerTest atc_status', answer));
         assert.equal(member(status, 'run_id'), runId);
         assert.ok(member(status, 'status'), answer.text);
         const own = member(status, 'worklist_id');
         if (own !== undefined) assert.equal(own, worklistId);
         return member(status, 'is_finished') === true;
       };
-      const first = await liveCall('HandlerSystem', {
+      const first = await liveCall('HandlerTest', {
         action: 'atc_status',
         run_id: runId,
       });
       if (!ended(first)) {
         await pollUntilFinished(async () =>
           ended(
-            await livePrepare('HandlerSystem', {
+            await livePrepare('HandlerTest', {
               action: 'atc_status',
               run_id: runId,
             }),
           ),
         );
       }
-      const found = await liveCall('HandlerSystem', {
+      const found = await liveCall('HandlerTest', {
         action: 'atc_findings',
         worklist_id: worklistId,
         detail: 'medium',
@@ -275,7 +302,7 @@ liveSuite(['onprem', 'cloud'], 'HandlerSystem ATC', () => {
     });
 
     it('atc_findings with background false reads the run worklist in the call', async () => {
-      const answer = await liveCall('HandlerSystem', {
+      const answer = await liveCall('HandlerTest', {
         // The fields read below: the JSON of detail medium.
         detail: 'medium',
         action: 'atc_findings',
@@ -286,7 +313,7 @@ liveSuite(['onprem', 'cloud'], 'HandlerSystem ATC', () => {
     });
 
     it('atc_findings with background true starts a run, whose answer HandlerScript run_get reads once', async () => {
-      const started = await liveCall('HandlerSystem', {
+      const started = await liveCall('HandlerTest', {
         // The fields read below: the JSON of detail medium.
         detail: 'medium',
         action: 'atc_findings',
@@ -298,7 +325,7 @@ liveSuite(['onprem', 'cloud'], 'HandlerSystem ATC', () => {
 
     it('atc_results with background false lists the run result in the call', async () => {
       await worklist();
-      const answer = await liveCall('HandlerSystem', {
+      const answer = await liveCall('HandlerTest', {
         // The fields read below: the JSON of detail medium.
         detail: 'medium',
         action: 'atc_results',
@@ -312,7 +339,7 @@ liveSuite(['onprem', 'cloud'], 'HandlerSystem ATC', () => {
 
     it('atc_results with background true starts a run, whose answer HandlerScript run_get reads once', async () => {
       await worklist();
-      const started = await liveCall('HandlerSystem', {
+      const started = await liveCall('HandlerTest', {
         // The fields read below: the JSON of detail medium.
         detail: 'medium',
         action: 'atc_results',
@@ -325,7 +352,7 @@ liveSuite(['onprem', 'cloud'], 'HandlerSystem ATC', () => {
     });
 
     it('atc_result with background false reads the stored result in the call', async () => {
-      const answer = await liveCall('HandlerSystem', {
+      const answer = await liveCall('HandlerTest', {
         // The fields read below: the JSON of detail medium.
         detail: 'medium',
         action: 'atc_result',
@@ -336,7 +363,7 @@ liveSuite(['onprem', 'cloud'], 'HandlerSystem ATC', () => {
     });
 
     it('atc_result with background true starts a run, whose answer HandlerScript run_get reads once', async () => {
-      const started = await liveCall('HandlerSystem', {
+      const started = await liveCall('HandlerTest', {
         // The fields read below: the JSON of detail medium.
         detail: 'medium',
         action: 'atc_result',

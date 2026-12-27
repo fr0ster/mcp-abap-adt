@@ -258,7 +258,7 @@ export const SQL_ARGUMENTS: ReadonlyMap<string, string> = new Map([
  */
 export const PACKAGE_TARGET_ARGUMENTS: ReadonlyMap<string, string> = new Map([
   ['RunAbapUnit', 'target'],
-  ['HandlerUnitTestRun', 'target'],
+  ['HandlerTest', 'target'],
 ]);
 
 /**

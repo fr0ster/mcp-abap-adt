@@ -26,7 +26,7 @@
  *      the inactive version
  *   -> compact: HandlerCreate, HandlerGet, HandlerLock, HandlerUpdate with the
  *      read document, HandlerUnlock, HandlerValidate (a free name),
- *      HandlerCheckRun, HandlerDeletionCheck, HandlerActivate (its run read by
+ *      HandlerTest (syntax), HandlerDeletionCheck, HandlerActivate (its run read by
  *      HandlerGet activation_status until it ends), HandlerSystem where_used,
  *      HandlerDelete
  *   -> ActivateObjects TTYP/DA (the sorted version becomes active) -> DeleteTableType
@@ -48,10 +48,10 @@ import {
   handleHandlerLock as lockOrUnlock,
 } from '../../../../../compact-modify/src/handlers/handleHandlerLock';
 import { handleHandlerUpdate } from '../../../../../compact-modify/src/handlers/handleHandlerUpdate';
-import { handleHandlerCheckRun } from '../../../../../compact-readonly-entries/src/handlers/handleHandlerCheckRun';
 import { handleHandlerDeletionCheck } from '../../../../../compact-readonly-entries/src/handlers/handleHandlerDeletionCheck';
 import { handleHandlerGet } from '../../../../../compact-readonly-entries/src/handlers/handleHandlerGet';
 import { handleHandlerSystem } from '../../../../../compact-readonly-entries/src/handlers/handleHandlerSystem';
+import { handleHandlerTest } from '../../../../../compact-readonly-entries/src/handlers/handleHandlerTest';
 import { handleHandlerValidate } from '../../../../../compact-readonly-entries/src/handlers/handleHandlerValidate';
 import { handleActivateObjects } from '../../../../handlers/common/high/handleActivateObjects';
 import {
@@ -218,7 +218,6 @@ const describe = servedSuite([
   'GetTableType',
   'GetTypeInfo',
   'HandlerActivate',
-  'HandlerCheckRun',
   'HandlerCreate',
   'HandlerDelete',
   'HandlerDeletionCheck',
@@ -665,8 +664,9 @@ describe('TableType High-Level Handlers Integration', () => {
           description,
         }),
       );
-      await must(`HandlerCheckRun TABLE_TYPE ${COMPACT_TABLE_TYPE}`, () =>
-        handleHandlerCheckRun(context, {
+      await must(`HandlerTest syntax TABLE_TYPE ${COMPACT_TABLE_TYPE}`, () =>
+        handleHandlerTest(context, {
+          action: 'syntax',
           object_type: 'TABLE_TYPE',
           object_name: COMPACT_TABLE_TYPE,
           version: 'inactive',

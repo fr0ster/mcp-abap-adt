@@ -4,7 +4,6 @@ import {
   ADOBE_FORM_LANGUAGE_VERSIONS,
   ADOBE_FORM_LOCKED_PARTS,
 } from '../../handlers/adobe_form/adobeFormFields';
-import { runAtcSchema } from '../../handlers/atc/high/handleRunATC';
 import { settingsFields as settingsFieldsIn } from '../../handlers/table/tableSettingsFields';
 import {
   headingsField,
@@ -16,7 +15,6 @@ import { runTargetField } from '../../handlers/unit_test/shared/runTarget';
 import {
   ACTIVATION_CODES,
   COMPACT_ACTIVATE,
-  COMPACT_CHECK,
   COMPACT_CREATE,
   COMPACT_DELETE,
   COMPACT_DELETION_CHECK,
@@ -29,7 +27,6 @@ import {
 } from '../adtProjections';
 import { parentedCodesOf } from '../adtTypeCode';
 import {
-  atcRunInCall,
   type DescriptionParts,
   longRunning,
   pairsPurpose,
@@ -2027,103 +2024,63 @@ export const compactUnitTestRunSchema = z.object({
       z.object({
         container_class: z
           .string()
-          .describe(FIELD_TEXTS.HandlerUnitTestRun.container_class),
-        test_class: z
-          .string()
-          .describe(FIELD_TEXTS.HandlerUnitTestRun.test_class),
+          .describe(FIELD_TEXTS.HandlerTest.container_class),
+        test_class: z.string().describe(FIELD_TEXTS.HandlerTest.test_class),
       }),
     )
     .optional()
-    .describe(FIELD_TEXTS.HandlerUnitTestRun.tests),
-  target: runTargetField(FIELD_TEXTS.HandlerUnitTestRun).optional(),
+    .describe(FIELD_TEXTS.HandlerTest.tests),
+  target: runTargetField(FIELD_TEXTS.HandlerTest).optional(),
   runner: z
     .enum(['async', 'sync'])
     .default('async')
     .optional()
-    .describe(FIELD_TEXTS.HandlerUnitTestRun.runner),
-  title: z.string().optional().describe(FIELD_TEXTS.HandlerUnitTestRun.title),
-  context: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerUnitTestRun.context),
+    .describe(FIELD_TEXTS.HandlerTest.runner),
+  title: z.string().optional().describe(FIELD_TEXTS.HandlerTest.title),
+  context: z.string().optional().describe(FIELD_TEXTS.HandlerTest.context),
   scope: z
     .object({
       own_tests: z
         .boolean()
         .optional()
-        .describe(FIELD_TEXTS.HandlerUnitTestRun.own_tests),
+        .describe(FIELD_TEXTS.HandlerTest.own_tests),
       foreign_tests: z
         .boolean()
         .optional()
-        .describe(FIELD_TEXTS.HandlerUnitTestRun.foreign_tests),
+        .describe(FIELD_TEXTS.HandlerTest.foreign_tests),
       add_foreign_tests_as_preview: z
         .boolean()
         .optional()
-        .describe(FIELD_TEXTS.HandlerUnitTestRun.add_foreign_tests_as_preview),
+        .describe(FIELD_TEXTS.HandlerTest.add_foreign_tests_as_preview),
     })
     .optional()
-    .describe(FIELD_TEXTS.HandlerUnitTestRun.scope),
+    .describe(FIELD_TEXTS.HandlerTest.scope),
   risk_level: z
     .object({
       harmless: z
         .boolean()
         .optional()
-        .describe(FIELD_TEXTS.HandlerUnitTestRun.harmless),
+        .describe(FIELD_TEXTS.HandlerTest.harmless),
       dangerous: z
         .boolean()
         .optional()
-        .describe(FIELD_TEXTS.HandlerUnitTestRun.dangerous),
+        .describe(FIELD_TEXTS.HandlerTest.dangerous),
       critical: z
         .boolean()
         .optional()
-        .describe(FIELD_TEXTS.HandlerUnitTestRun.critical),
+        .describe(FIELD_TEXTS.HandlerTest.critical),
     })
     .optional()
-    .describe(FIELD_TEXTS.HandlerUnitTestRun.risk_level),
+    .describe(FIELD_TEXTS.HandlerTest.risk_level),
   duration: z
     .object({
-      short: z
-        .boolean()
-        .optional()
-        .describe(FIELD_TEXTS.HandlerUnitTestRun.short),
-      medium: z
-        .boolean()
-        .optional()
-        .describe(FIELD_TEXTS.HandlerUnitTestRun.medium),
-      long: z
-        .boolean()
-        .optional()
-        .describe(FIELD_TEXTS.HandlerUnitTestRun.long),
+      short: z.boolean().optional().describe(FIELD_TEXTS.HandlerTest.short),
+      medium: z.boolean().optional().describe(FIELD_TEXTS.HandlerTest.medium),
+      long: z.boolean().optional().describe(FIELD_TEXTS.HandlerTest.long),
     })
     .optional()
-    .describe(FIELD_TEXTS.HandlerUnitTestRun.duration),
+    .describe(FIELD_TEXTS.HandlerTest.duration),
 });
-
-export const compactUnitTestStatusSchema = z.object({
-  run_id: z.string().describe(FIELD_TEXTS.HandlerUnitTestStatus.run_id),
-  with_long_polling: z
-    .boolean()
-    .default(true)
-    .optional()
-    .describe(FIELD_TEXTS.HandlerUnitTestStatus.with_long_polling),
-});
-
-export const compactUnitTestResultSchema = z.object({
-  run_id: z.string().describe(FIELD_TEXTS.HandlerUnitTestResult.run_id),
-  with_navigation_uris: z
-    .boolean()
-    .default(false)
-    .optional()
-    .describe(FIELD_TEXTS.HandlerUnitTestResult.with_navigation_uris),
-  format: z
-    .enum(['abapunit', 'junit'])
-    .optional()
-    .describe(FIELD_TEXTS.HandlerUnitTestResult.format),
-  ...COMPACT_DETAIL_SHAPE,
-});
-
-export const compactCdsUnitTestStatusSchema = compactUnitTestStatusSchema;
-export const compactCdsUnitTestResultSchema = compactUnitTestResultSchema;
 
 export const compactProfileScheduleSchema = z.object({
   description: z
@@ -2531,7 +2488,7 @@ export {
 
 const lifecycleObjectSchema = <const M extends readonly string[]>(
   types: M,
-  tool: 'HandlerDeletionCheck' | 'HandlerLock' | 'HandlerCheckRun',
+  tool: 'HandlerDeletionCheck' | 'HandlerLock',
 ) => ({
   object_type: listedValues(types)
     .optional()
@@ -2797,62 +2754,6 @@ export function compactLockSchemaOf(
 
 export const compactLockSchema = compactLockSchemaFor(COMPACT_LOCK.onprem);
 
-const CHECK_RUN_PROPERTIES = {
-  version: z
-    .enum(['active', 'inactive'])
-    .default('active')
-    .optional()
-    .describe(FIELD_TEXTS.HandlerCheckRun.version),
-  source_code: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerCheckRun.source_code),
-};
-
-/** A member of `HandlerCheckRun`'s `object_type`. */
-type CheckMember = (typeof COMPACT_CHECK.onprem)[number];
-
-/**
- * What `HandlerCheckRun` takes: the object's type, name and version; the
- * types whose check takes unsaved source, `source_code`.
- */
-export const COMPACT_CHECK_TAKES = takesOf<
-  | keyof ReturnType<typeof lifecycleObjectSchema>
-  | keyof typeof CHECK_RUN_PROPERTIES,
-  CheckMember
->()({
-  every: ['object_type', 'object_name', 'version'],
-  members: {
-    CLASS: ['source_code'],
-    STRUCTURE: ['source_code'],
-    DDL: ['source_code'],
-  },
-});
-
-/** HandlerCheckRun's texts that name more than one member. */
-function checkRunTexts(_left: Left) {
-  return { source_code: FIELD_TEXTS.HandlerCheckRun.source_code };
-}
-
-export function compactCheckRunSchemaFor<
-  const M extends readonly CheckMember[],
->(members: M, full: readonly CheckMember[] = members) {
-  const properties = {
-    ...lifecycleObjectSchema(members, 'HandlerCheckRun'),
-    ...redescribed(CHECK_RUN_PROPERTIES, checkRunTexts(leftOf(full, members))),
-  } as const;
-  return z.object({
-    ...offered(properties, COMPACT_CHECK_TAKES, members),
-    object_type: requiredField(properties.object_type),
-    object_name: requiredField(properties.object_name),
-    version: properties.version,
-  });
-}
-
-export const compactCheckRunSchema = compactCheckRunSchemaFor(
-  COMPACT_CHECK.onprem,
-);
-
 /** A function group's text elements: the one code whose parent words differ. */
 const FUNCTION_GROUP_TEXTS = 'PROG/PX' satisfies AdtTypeCode;
 
@@ -3018,20 +2919,11 @@ export const SYSTEM_ACTIONS = [
   'where_used',
   'package_tree',
   'transports',
-  'atc_run',
-  'atc_status',
-  'atc_findings',
-  'atc_results',
-  'atc_result',
   'keyword_documentation',
 ] as const;
 
 /** One of {@link SYSTEM_ACTIONS}. */
 export type SystemAction = (typeof SYSTEM_ACTIONS)[number];
-
-/** Whether `action` starts or follows an ATC run in SAP: an ordinary call, no long read. */
-const isAtcRun = (action: SystemAction): boolean =>
-  action === 'atc_run' || action === 'atc_status';
 
 /** The full tool each action calls, by its entry. */
 export const SYSTEM_ACTION_TOOLS = {
@@ -3040,11 +2932,6 @@ export const SYSTEM_ACTION_TOOLS = {
   where_used: 'GetWhereUsed',
   package_tree: 'GetPackageTree',
   transports: 'ListTransports',
-  atc_run: 'RunATC',
-  atc_status: 'GetATCRunStatus',
-  atc_findings: 'GetATCFindings',
-  atc_results: 'ListATCResults',
-  atc_result: 'GetATCResult',
   keyword_documentation: 'GetAbapKeywordDocumentation',
 } as const satisfies Readonly<Record<SystemAction, string>>;
 
@@ -3081,24 +2968,15 @@ const ACTION_WORDS: Readonly<Record<SystemAction, string>> =
   FIELD_TEXTS.HandlerSystem.action_words;
 
 /**
- * Every property an action of `HandlerSystem` takes on `variant`, each typed
- * as its full tool types it, optional, with no default (the full tool's own
- * parse applies its defaults), its words naming those of `actions` that take
- * it.
+ * Every property an action of `HandlerSystem` takes, each typed as its full
+ * tool types it, optional, with no default (the full tool's own parse
+ * applies its defaults), its words naming those of `actions` that take it.
  */
-function systemProperties(
-  variant: ProjectionVariant,
-  actions: readonly SystemAction[],
-) {
-  const atc = runAtcSchema(variant, FIELD_TEXTS.HandlerSystem).shape;
+function systemProperties(actions: readonly SystemAction[]) {
   return {
-    background: actions.some(isAtcRun)
-      ? LONG_BACKGROUND_FIELD.describe(
-          `${FIELD_TEXTS.common.long_background} ${actions.filter(isAtcRun).join(' and ')} answer in the call, and true is refused there.`,
-        )
-      : LONG_BACKGROUND_FIELD,
+    background: LONG_BACKGROUND_FIELD,
     action: listedValues(actions).describe(
-      `The read or ATC run: ${actions.map((action) => ACTION_WORDS[action]).join(', ')}.`,
+      `The read: ${actions.map((action) => ACTION_WORDS[action]).join(', ')}.`,
     ),
     query: z
       .string()
@@ -3234,9 +3112,6 @@ function systemProperties(
           where_used: FIELD_TEXTS.common.detail,
           package_tree: FIELD_TEXTS.common.detail,
           transports: FIELD_TEXTS.common.detail,
-          atc_findings: FIELD_TEXTS.common.detail,
-          atc_results: FIELD_TEXTS.common.detail,
-          atc_result: FIELD_TEXTS.common.detail,
           keyword_documentation: FIELD_TEXTS.common.detail,
         }),
       ),
@@ -3334,54 +3209,6 @@ function systemProperties(
       .describe(
         said(actions, FIELD_TEXTS.HandlerSystem.by_action.modifiable_only),
       ),
-    atc_objects: atc.objects
-      .optional()
-      .describe(
-        said(actions, { atc_run: FIELD_TEXTS.HandlerSystem.atc_objects }),
-      ),
-    check_variant: atc.check_variant.describe(
-      said(actions, { atc_run: FIELD_TEXTS.HandlerSystem.check_variant }),
-    ),
-    max_findings: atc.max_findings.describe(
-      said(actions, { atc_run: FIELD_TEXTS.HandlerSystem.max_findings }),
-    ),
-    wait: z
-      .boolean()
-      .optional()
-      .describe(said(actions, { atc_run: FIELD_TEXTS.HandlerSystem.wait })),
-    run_id: READ_DEFINITIONS.GetATCRunStatus.inputSchema.shape.run_id
-      .optional()
-      .describe(said(actions, FIELD_TEXTS.HandlerSystem.by_action.run_id)),
-    worklist_id: z
-      .string()
-      .optional()
-      .describe(said(actions, FIELD_TEXTS.HandlerSystem.by_action.worklist_id)),
-    created_by: z
-      .string()
-      .optional()
-      .describe(said(actions, FIELD_TEXTS.HandlerSystem.by_action.created_by)),
-    central_only: z
-      .boolean()
-      .optional()
-      .describe(
-        said(actions, FIELD_TEXTS.HandlerSystem.by_action.central_only),
-      ),
-    age_min: z
-      .number()
-      .int()
-      .min(0)
-      .optional()
-      .describe(said(actions, FIELD_TEXTS.HandlerSystem.by_action.age_min)),
-    age_max: z
-      .number()
-      .int()
-      .min(0)
-      .optional()
-      .describe(said(actions, FIELD_TEXTS.HandlerSystem.by_action.age_max)),
-    display_id: z
-      .string()
-      .optional()
-      .describe(said(actions, FIELD_TEXTS.HandlerSystem.by_action.display_id)),
   } as const;
 }
 
@@ -3440,11 +3267,6 @@ export const COMPACT_SYSTEM_TAKES = takesOf<SystemProperty, SystemAction>()({
       'detail',
     ],
     transports: ['user', 'modifiable_only', 'detail'],
-    atc_run: ['atc_objects', 'check_variant', 'max_findings', 'wait'],
-    atc_status: ['run_id'],
-    atc_findings: ['worklist_id', 'detail'],
-    atc_results: ['created_by', 'central_only', 'age_min', 'age_max', 'detail'],
-    atc_result: ['display_id', 'detail'],
     keyword_documentation: [
       'query',
       'topic',
@@ -3460,13 +3282,13 @@ export const COMPACT_SYSTEM_TAKES = takesOf<SystemProperty, SystemAction>()({
  * `action` required, the properties no action of `actions` takes left out.
  */
 export function compactSystemSchemaFor(
-  variant: ProjectionVariant,
+  _variant: ProjectionVariant,
   actions: readonly SystemAction[],
   // Stated by every caller, `undefined` included: a default here would
   // turn the no-variant schema into the on-premise one.
   rules: ProjectionVariant | undefined,
 ) {
-  const properties = systemProperties(variant, actions);
+  const properties = systemProperties(actions);
   const { background, ...taken } = offered(
     properties,
     COMPACT_SYSTEM_TAKES,
@@ -3476,9 +3298,6 @@ export function compactSystemSchemaFor(
   const inCall = z
     .object({ ...taken, action: properties.action })
     .superRefine(rule);
-  // With the ATC run's actions alone left there is no read to run in the
-  // background: the argument goes.
-  if (actions.every(isAtcRun)) return withInCallSchema(inCall, inCall);
   return withInCallSchema(
     z
       .object({ background, ...taken, action: properties.action })
@@ -3499,31 +3318,11 @@ function actionTargetRule(variant: ProjectionVariant | undefined) {
     ctx: z.RefinementCtx,
   ): void => {
     const { action } = args;
-    const misplaced = misplacedAtcArguments(args);
+    const misplaced = misplacedObjects(args);
     for (const [name, message] of misplaced) {
       ctx.addIssue({ code: 'custom', message, path: [name] });
     }
     if (misplaced.length > 0) return;
-    if (
-      action === 'atc_status' &&
-      (args.run_id === undefined ||
-        (typeof args.run_id === 'string' && !stated(args.run_id)))
-    ) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'run_id is required: an atc_run without wait answers one',
-        path: ['run_id'],
-      });
-      return;
-    }
-    if (action === 'atc_run' && args.atc_objects === undefined) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'atc_objects is required: the objects to check',
-        path: ['atc_objects'],
-      });
-      return;
-    }
     const given = systemTargetArgs(args);
     const definition: ToolDefinition =
       READ_DEFINITIONS[SYSTEM_ACTION_TOOLS[action]];
@@ -3539,13 +3338,11 @@ function actionTargetRule(variant: ProjectionVariant | undefined) {
         code: 'custom',
         message: `${definition.name}: ${issue.message}`,
         path:
-          action === 'atc_run' && issue.path[0] === 'objects'
-            ? ['atc_objects', ...issue.path.slice(1)]
-            : action === 'search_object' && issue.path[0] === 'object_types'
-              ? ['search_object_types', ...issue.path.slice(1)]
-              : action === 'search_source' && issue.path[0] === 'objects'
-                ? ['source_objects', ...issue.path.slice(1)]
-                : issue.path,
+          action === 'search_object' && issue.path[0] === 'object_types'
+            ? ['search_object_types', ...issue.path.slice(1)]
+            : action === 'search_source' && issue.path[0] === 'objects'
+              ? ['source_objects', ...issue.path.slice(1)]
+              : issue.path,
       });
     }
   };
@@ -3557,24 +3354,14 @@ const SYSTEM_DECLARED: ReadonlySet<string> = new Set([
   ...Object.values<readonly string[]>(COMPACT_SYSTEM_TAKES.members).flat(),
 ]);
 
-/** The arguments only an ATC run or its status read takes. */
-const ATC_RUN_ARGUMENTS: readonly string[] = [
-  ...COMPACT_SYSTEM_TAKES.members.atc_run,
-  ...COMPACT_SYSTEM_TAKES.members.atc_status,
-];
-
 /**
- * The arguments an ATC run or its status read cannot use, those of theirs
- * given to another action, and a source search's or where-used's objects
- * given to the other action, each with the words refusing it. A
- * `false` asks for nothing, and neither answers at more than one level, so
- * `detail` terse passes.
+ * A source search's or where-used's objects given to the other action, each
+ * with the words refusing it.
  */
-function misplacedAtcArguments(
+function misplacedObjects(
   args: ToolArgs & { readonly action: SystemAction },
 ): ReadonlyArray<readonly [string, string]> {
   const { action } = args;
-  const runs = isAtcRun(action);
   const taken: readonly string[] = [
     ...COMPACT_SYSTEM_TAKES.every,
     ...COMPACT_SYSTEM_TAKES.members[action],
@@ -3592,20 +3379,11 @@ function misplacedAtcArguments(
     const crossedObjects =
       (action === 'search_source' && name === 'objects') ||
       (action !== 'search_source' && name === 'source_objects');
-    if (!runs && !crossedObjects && !ATC_RUN_ARGUMENTS.includes(name)) {
-      continue;
-    }
-    if (name === 'detail') {
-      if (value === 'terse') continue;
-      misplaced.push([name, `action ${action} answers at detail terse alone`]);
-      continue;
-    }
+    if (!crossedObjects) continue;
     const instead =
-      action === 'atc_run' && name === 'objects'
-        ? ': its objects are given as atc_objects'
-        : action === 'search_source' && name === 'objects'
-          ? ': its objects are given as source_objects'
-          : '';
+      action === 'search_source' && name === 'objects'
+        ? ': its objects are given as source_objects'
+        : '';
     misplaced.push([
       name,
       `${name} is not an argument of action ${action}${instead}`,
@@ -3615,9 +3393,7 @@ function misplacedAtcArguments(
 }
 
 /**
- * The arguments `args.action`'s full tool takes: the ATC run's objects have
- * a shape of their own, so they are given as `atc_objects` and handed on as
- * the `objects` that tool reads; a search's several types are given as
+ * The arguments `args.action`'s full tool takes: a search's several types are given as
  * `search_object_types` and handed on as the `object_types` SearchObject
  * reads; a source search's objects are given as `source_objects` and handed
  * on as the `objects` SearchSource reads.
@@ -3628,12 +3404,10 @@ export function systemTargetArgs(
   const {
     action,
     background: _background,
-    atc_objects,
     search_object_types,
     source_objects,
     ...given
   } = args;
-  if (action === 'atc_run') return { ...given, objects: atc_objects };
   if (action === 'search_source' && source_objects !== undefined) {
     return { ...given, objects: source_objects };
   }
@@ -3658,8 +3432,7 @@ export function handlerSystemParts(
     tag: 'read-only',
     purpose: pairsPurpose(actions.map((action) => SYSTEM_PAIRS[action])),
     notes: [
-      ...(actions.every(isAtcRun) ? [] : [longRunning]),
-      ...(actions.some(isAtcRun) ? [atcRunInCall] : []),
+      longRunning,
       ...(actions.includes('search_source') ? [searchSourceCost] : []),
     ],
   };

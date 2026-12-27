@@ -118,7 +118,7 @@ function resultAnswers<T>(
 export async function handleGetUnitTestResultOnce(
   context: HandlerContext,
   args: ResultOnceArgs,
-  tool = 'HandlerUnitTestResult',
+  tool = 'HandlerTest',
 ) {
   return readResultOnce(context, tool, 'read unit test result', args);
 }

@@ -10,13 +10,13 @@ import { describe, it } from 'node:test';
 import { format } from 'node:util';
 import { type McpResult, recordCase } from '../helpers/pinCases';
 
-/** What `tool` sends and answers for `runId` on premise. */
-async function ran(tool: string, runId: string) {
+/** What HandlerTest's `action` sends and answers for `runId` on premise. */
+async function ran(action: string, runId: string) {
   const recording = await recordCase({
-    tool,
+    tool: 'HandlerTest',
     variant: 'onprem',
     stand: 'recording',
-    args: { run_id: runId },
+    args: { action, run_id: runId },
     expected: 'none',
   });
   return recording;
@@ -27,10 +27,10 @@ const textOf = (answer: McpResult | undefined): string =>
 
 describe('a unit-test run id is one path segment', () => {
   for (const [tool, path] of [
-    ['HandlerUnitTestStatus', '/sap/bc/adt/abapunit/runs/a%2Fb%3Fc%23d%25'],
-    ['HandlerUnitTestResult', '/sap/bc/adt/abapunit/results/a%2Fb%3Fc%23d%25'],
+    ['unit_status', '/sap/bc/adt/abapunit/runs/a%2Fb%3Fc%23d%25'],
+    ['unit_result', '/sap/bc/adt/abapunit/results/a%2Fb%3Fc%23d%25'],
   ]) {
-    it(format('%s encodes the run id', tool), async () => {
+    it(format('HandlerTest %s encodes the run id', tool), async () => {
       const recording = await ran(tool, 'a/b?c#d%');
       assert.equal(recording.requests.length, 1);
       assert.equal(recording.requests[0]?.url.startsWith(path), true);
@@ -38,13 +38,17 @@ describe('a unit-test run id is one path segment', () => {
   }
 
   for (const [tool, runId] of [
-    ['HandlerUnitTestStatus', '.'],
-    ['HandlerUnitTestStatus', '..'],
-    ['HandlerUnitTestResult', '.'],
-    ['HandlerUnitTestResult', '..'],
+    ['unit_status', '.'],
+    ['unit_status', '..'],
+    ['unit_result', '.'],
+    ['unit_result', '..'],
   ]) {
     it(
-      format('%s refuses the run id %s, sending nothing', tool, runId),
+      format(
+        'HandlerTest %s refuses the run id %s, sending nothing',
+        tool,
+        runId,
+      ),
       async () => {
         const recording = await ran(tool, runId);
         assert.equal(recording.thrown, undefined);

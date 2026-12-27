@@ -25,7 +25,7 @@ export type SetText =
 /**
  * A tool by its name on each set; a set without one has none. On compact,
  * with `compactValue`, only where the tool's registered schema offers that
- * value of one of its dispatch fields (`HandlerCreate` with `CLASS`); with
+ * value of one of its dispatch fields (`HandlerWrite` with `create`); with
  * `compactProperty`, only where its schema has that argument
  * (`HandlerGetData`'s `sql_query`, gone where `sql` is denied); with
  * `compactPart`, only where its schema's `part` enum lists that part

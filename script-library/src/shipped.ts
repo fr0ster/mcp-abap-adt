@@ -39443,12 +39443,8 @@ return logon === undefined ? answer : { summary: { ...answer.summary, logon }, d
  *   "required": ["stored_in", "resources", "next", "counts", "stored"]
  * }
  * @purpose Reads application logs (SLG1) with their messages, by log number or by log object, subobject, external number, date and user.
- * @calls [HandlerCreate]
- * @calls [HandlerLock]
- * @calls [HandlerUpdate]
- * @calls [HandlerActivate]
+ * @calls [HandlerWrite]
  * @calls [HandlerProfileRun]
- * @calls [HandlerDelete]
  * @calls [HandlerGetData]
  * @calls WriteResource
  * @rfc [BAPI_APPLICATIONLOG_GETDETAIL]
@@ -39733,14 +39729,14 @@ async function inHelperClass(className, source, description, read) {
   let result;
   let lockHandle;
   try {
-    await call('HandlerCreate', { object_type: 'CLASS', class_name: className, package_name: temporary.package, description });
+    await call('HandlerWrite', { action: 'create', object_type: 'CLASS', object_name: className, package_name: temporary.package, description });
     created = true;
-    const locked = await call('HandlerLock', { object_type: 'CLASS', action: 'lock', object_name: className });
+    const locked = await call('HandlerWrite', { action: 'lock', object_type: 'CLASS', object_name: className });
     lockHandle = locked.lock_handle;
-    await call('HandlerUpdate', { object_type: 'CLASS', class_name: className, source_code: source, lock_handle: lockHandle });
-    await call('HandlerLock', { object_type: 'CLASS', action: 'unlock', object_name: className, lock_handle: lockHandle });
+    await call('HandlerWrite', { action: 'update', object_type: 'CLASS', object_name: className, source_code: source, lock_handle: lockHandle });
+    await call('HandlerWrite', { action: 'unlock', object_type: 'CLASS', object_name: className, lock_handle: lockHandle });
     lockHandle = undefined;
-    await call('HandlerActivate', { object_type: 'CLASS', object_name: className });
+    await call('HandlerWrite', { action: 'activate', object_type: 'CLASS', object_name: className });
     const ran = await call('HandlerProfileRun', { target_type: 'CLASS', class_name: className });
     result = read(String(ran.output ?? ''));
   } catch (error) {
@@ -39749,7 +39745,7 @@ async function inHelperClass(className, source, description, read) {
   // A lock still held is released before the class is deleted.
   if (lockHandle !== undefined) {
     try {
-      await call('HandlerLock', { object_type: 'CLASS', action: 'unlock', object_name: className, lock_handle: lockHandle });
+      await call('HandlerWrite', { action: 'unlock', object_type: 'CLASS', object_name: className, lock_handle: lockHandle });
     } catch {
       // The delete below says whether the class could go.
     }
@@ -39758,7 +39754,7 @@ async function inHelperClass(className, source, description, read) {
   let deleteFailure;
   if (created) {
     try {
-      await call('HandlerDelete', { object_type: 'CLASS', class_name: className });
+      await call('HandlerWrite', { action: 'delete', object_type: 'CLASS', object_name: className });
     } catch (error) {
       deleteFailure = error;
     }
@@ -40466,12 +40462,8 @@ return stored({
  *   "required": ["stored_in", "resources", "next", "counts", "stored", "enhancements"]
  * }
  * @purpose Reads the code of class enhancements, every include of each, by enhancement or by the class they enhance.
- * @calls [HandlerCreate]
- * @calls [HandlerLock]
- * @calls [HandlerUpdate]
- * @calls [HandlerActivate]
+ * @calls [HandlerWrite]
  * @calls [HandlerProfileRun]
- * @calls [HandlerDelete]
  * @calls [HandlerGetData]
  * @calls HandlerSystem where_used
  * @calls WriteResource
@@ -40985,24 +40977,26 @@ let failure;
 let read;
 let lockHandle;
 try {
-  await call('HandlerCreate', {
+  await call('HandlerWrite', {
+    action: 'create',
     object_type: 'CLASS',
-    class_name: className,
+    object_name: className,
     package_name: temporary.package,
     description: 'Temporary: reads class enhancements',
   });
   created = true;
-  const locked = await call('HandlerLock', { object_type: 'CLASS', action: 'lock', object_name: className });
+  const locked = await call('HandlerWrite', { action: 'lock', object_type: 'CLASS', object_name: className });
   lockHandle = locked.lock_handle;
-  await call('HandlerUpdate', {
+  await call('HandlerWrite', {
+    action: 'update',
     object_type: 'CLASS',
-    class_name: className,
+    object_name: className,
     source_code: classSource(names),
     lock_handle: lockHandle,
   });
-  await call('HandlerLock', { object_type: 'CLASS', action: 'unlock', object_name: className, lock_handle: lockHandle });
+  await call('HandlerWrite', { action: 'unlock', object_type: 'CLASS', object_name: className, lock_handle: lockHandle });
   lockHandle = undefined;
-  await call('HandlerActivate', { object_type: 'CLASS', object_name: className });
+  await call('HandlerWrite', { action: 'activate', object_type: 'CLASS', object_name: className });
   const ran = await call('HandlerProfileRun', { target_type: 'CLASS', class_name: className });
   read = readOutput(ran.output ?? '');
   if (given !== undefined && read.includes.length === 0) {
@@ -41015,7 +41009,7 @@ try {
 // A lock still held is released before the class is deleted.
 if (lockHandle !== undefined) {
   try {
-    await call('HandlerLock', { object_type: 'CLASS', action: 'unlock', object_name: className, lock_handle: lockHandle });
+    await call('HandlerWrite', { action: 'unlock', object_type: 'CLASS', object_name: className, lock_handle: lockHandle });
   } catch {
     // The delete below says whether the class could go.
   }
@@ -41025,7 +41019,7 @@ if (lockHandle !== undefined) {
 let deleteFailure;
 if (created) {
   try {
-    await call('HandlerDelete', { object_type: 'CLASS', class_name: className });
+    await call('HandlerWrite', { action: 'delete', object_type: 'CLASS', object_name: className });
   } catch (error) {
     deleteFailure = error;
   }
@@ -41085,12 +41079,8 @@ return stored({
  *   "required": ["stored_in", "resources", "next", "counts", "stored"]
  * }
  * @purpose Reads object documentation and message long texts (SE61), the newest active version of each.
- * @calls [HandlerCreate]
- * @calls [HandlerLock]
- * @calls [HandlerUpdate]
- * @calls [HandlerActivate]
+ * @calls [HandlerWrite]
  * @calls [HandlerProfileRun]
- * @calls [HandlerDelete]
  * @calls [HandlerGetData]
  * @calls WriteResource
  * @route sql: tool HandlerGetData
@@ -41381,14 +41371,14 @@ async function inHelperClass(className, source, description, read) {
   let result;
   let lockHandle;
   try {
-    await call('HandlerCreate', { object_type: 'CLASS', class_name: className, package_name: temporary.package, description });
+    await call('HandlerWrite', { action: 'create', object_type: 'CLASS', object_name: className, package_name: temporary.package, description });
     created = true;
-    const locked = await call('HandlerLock', { object_type: 'CLASS', action: 'lock', object_name: className });
+    const locked = await call('HandlerWrite', { action: 'lock', object_type: 'CLASS', object_name: className });
     lockHandle = locked.lock_handle;
-    await call('HandlerUpdate', { object_type: 'CLASS', class_name: className, source_code: source, lock_handle: lockHandle });
-    await call('HandlerLock', { object_type: 'CLASS', action: 'unlock', object_name: className, lock_handle: lockHandle });
+    await call('HandlerWrite', { action: 'update', object_type: 'CLASS', object_name: className, source_code: source, lock_handle: lockHandle });
+    await call('HandlerWrite', { action: 'unlock', object_type: 'CLASS', object_name: className, lock_handle: lockHandle });
     lockHandle = undefined;
-    await call('HandlerActivate', { object_type: 'CLASS', object_name: className });
+    await call('HandlerWrite', { action: 'activate', object_type: 'CLASS', object_name: className });
     const ran = await call('HandlerProfileRun', { target_type: 'CLASS', class_name: className });
     result = read(String(ran.output ?? ''));
   } catch (error) {
@@ -41397,7 +41387,7 @@ async function inHelperClass(className, source, description, read) {
   // A lock still held is released before the class is deleted.
   if (lockHandle !== undefined) {
     try {
-      await call('HandlerLock', { object_type: 'CLASS', action: 'unlock', object_name: className, lock_handle: lockHandle });
+      await call('HandlerWrite', { action: 'unlock', object_type: 'CLASS', object_name: className, lock_handle: lockHandle });
     } catch {
       // The delete below says whether the class could go.
     }
@@ -41406,7 +41396,7 @@ async function inHelperClass(className, source, description, read) {
   let deleteFailure;
   if (created) {
     try {
-      await call('HandlerDelete', { object_type: 'CLASS', class_name: className });
+      await call('HandlerWrite', { action: 'delete', object_type: 'CLASS', object_name: className });
     } catch (error) {
       deleteFailure = error;
     }
@@ -41641,12 +41631,8 @@ return stored({ documents, route: 'helper-class', ...helper });
  *   "required": ["stored_in", "resources", "next", "counts", "stored", "route"]
  * }
  * @purpose Reads the implementations of BAdIs and customer exits: new and classic BAdIs, their classes, and the exits, projects and callers of customer exits.
- * @calls [HandlerCreate]
- * @calls [HandlerLock]
- * @calls [HandlerUpdate]
- * @calls [HandlerActivate]
+ * @calls [HandlerWrite]
  * @calls [HandlerProfileRun]
- * @calls [HandlerDelete]
  * @calls [HandlerGetData]
  * @calls HandlerGet ENHANCEMENT_IMPLEMENTATION
  * @calls HandlerSystem search_object
@@ -41948,14 +41934,14 @@ async function inHelperClass(className, source, description, read) {
   let result;
   let lockHandle;
   try {
-    await call('HandlerCreate', { object_type: 'CLASS', class_name: className, package_name: temporary.package, description });
+    await call('HandlerWrite', { action: 'create', object_type: 'CLASS', object_name: className, package_name: temporary.package, description });
     created = true;
-    const locked = await call('HandlerLock', { object_type: 'CLASS', action: 'lock', object_name: className });
+    const locked = await call('HandlerWrite', { action: 'lock', object_type: 'CLASS', object_name: className });
     lockHandle = locked.lock_handle;
-    await call('HandlerUpdate', { object_type: 'CLASS', class_name: className, source_code: source, lock_handle: lockHandle });
-    await call('HandlerLock', { object_type: 'CLASS', action: 'unlock', object_name: className, lock_handle: lockHandle });
+    await call('HandlerWrite', { action: 'update', object_type: 'CLASS', object_name: className, source_code: source, lock_handle: lockHandle });
+    await call('HandlerWrite', { action: 'unlock', object_type: 'CLASS', object_name: className, lock_handle: lockHandle });
     lockHandle = undefined;
-    await call('HandlerActivate', { object_type: 'CLASS', object_name: className });
+    await call('HandlerWrite', { action: 'activate', object_type: 'CLASS', object_name: className });
     const ran = await call('HandlerProfileRun', { target_type: 'CLASS', class_name: className });
     result = read(String(ran.output ?? ''));
   } catch (error) {
@@ -41964,7 +41950,7 @@ async function inHelperClass(className, source, description, read) {
   // A lock still held is released before the class is deleted.
   if (lockHandle !== undefined) {
     try {
-      await call('HandlerLock', { object_type: 'CLASS', action: 'unlock', object_name: className, lock_handle: lockHandle });
+      await call('HandlerWrite', { action: 'unlock', object_type: 'CLASS', object_name: className, lock_handle: lockHandle });
     } catch {
       // The delete below says whether the class could go.
     }
@@ -41973,7 +41959,7 @@ async function inHelperClass(className, source, description, read) {
   let deleteFailure;
   if (created) {
     try {
-      await call('HandlerDelete', { object_type: 'CLASS', class_name: className });
+      await call('HandlerWrite', { action: 'delete', object_type: 'CLASS', object_name: className });
     } catch (error) {
       deleteFailure = error;
     }
@@ -42597,12 +42583,8 @@ return stored({
  * @purpose Reads the dictionary facts of each component of tables, structures and views: offsets, domains, check tables, labels and fixed values.
  * @calls HandlerGet
  * @calls [HandlerGetData]
- * @calls [HandlerCreate]
- * @calls [HandlerLock]
- * @calls [HandlerUpdate]
- * @calls [HandlerActivate]
+ * @calls [HandlerWrite]
  * @calls [HandlerProfileRun]
- * @calls [HandlerDelete]
  * @rfc [DDIF_FIELDINFO_GET]
  * @route sql: tool HandlerGet, tool HandlerGetData; when the components with their positions, domains, check tables, internal types and lengths, conversion exits, labels and fixed values
  * @route rfc: tool HandlerGet, rfc DDIF_FIELDINFO_GET; when the offsets, and what the SQL read leaves open
@@ -42619,14 +42601,14 @@ return stored({
 const TOOLS = {
   fields: (name) => ['HandlerGet', { object_type: 'TABLE', table_name: name, part: 'fields' }],
   sql: (statement, rows) => ['HandlerGetData', { sql_query: statement, max_rows: rows, detail: 'medium' }],
-  create: (className, pkg, description) => ['HandlerCreate', { object_type: 'CLASS', class_name: className, package_name: pkg, description, final: true }],
-  /** Writes the class's source under a lock it takes and releases (HandlerUpdate takes a lock handle). */
+  create: (className, pkg, description) => ['HandlerWrite', { action: 'create', object_type: 'CLASS', object_name: className, package_name: pkg, description, final: true }],
+  /** Writes the class's source under a lock it takes and releases (HandlerWrite's update takes a lock handle). */
   write: async (className, source) => {
-    const locked = await call(['HandlerLock', { object_type: 'CLASS', action: 'lock', object_name: className }]);
-    const unlock = ['HandlerLock', { object_type: 'CLASS', action: 'unlock', object_name: className, lock_handle: locked.lock_handle }];
+    const locked = await call(['HandlerWrite', { action: 'lock', object_type: 'CLASS', object_name: className }]);
+    const unlock = ['HandlerWrite', { action: 'unlock', object_type: 'CLASS', object_name: className, lock_handle: locked.lock_handle }];
     let failure;
     try {
-      await call(['HandlerUpdate', { object_type: 'CLASS', class_name: className, source_code: source, lock_handle: locked.lock_handle }]);
+      await call(['HandlerWrite', { action: 'update', object_type: 'CLASS', object_name: className, source_code: source, lock_handle: locked.lock_handle }]);
     } catch (error) {
       failure = error;
     }
@@ -42638,9 +42620,9 @@ const TOOLS = {
     }
     if (failure !== undefined) throw failure;
   },
-  activate: (className) => ['HandlerActivate', { object_type: 'CLASS', object_name: className }],
+  activate: (className) => ['HandlerWrite', { action: 'activate', object_type: 'CLASS', object_name: className }],
   run: (className) => ['HandlerProfileRun', { target_type: 'CLASS', class_name: className }],
-  remove: (className) => ['HandlerDelete', { object_type: 'CLASS', class_name: className }],
+  remove: (className) => ['HandlerWrite', { action: 'delete', object_type: 'CLASS', object_name: className }],
 };
 
 /** The SQL read, as the answer names it. */
@@ -43843,12 +43825,8 @@ return stored({
  * }
  * @purpose Reads SAPscript texts, standard texts (SO10) and the long texts of business objects, by key or by name pattern.
  * @calls [HandlerGetData]
- * @calls [HandlerCreate]
- * @calls [HandlerLock]
- * @calls [HandlerUpdate]
- * @calls [HandlerActivate]
+ * @calls [HandlerWrite]
  * @calls [HandlerProfileRun]
- * @calls [HandlerDelete]
  * @rfc [RFC_READ_TABLE]
  * @rfc [RFC_READ_TEXT]
  * @route sql+rfc: tool HandlerGetData, rfc RFC_READ_TEXT
@@ -43868,14 +43846,14 @@ return stored({
 /** The tools this script calls, by what it does with them: the one place core and compact differ. */
 const TOOLS = {
   sql: (statement, rows) => ['HandlerGetData', { sql_query: statement, max_rows: rows, detail: 'medium' }],
-  create: (className, pkg, description) => ['HandlerCreate', { object_type: 'CLASS', class_name: className, package_name: pkg, description, final: true }],
-  /** Writes the class's source under a lock it takes and releases (HandlerUpdate takes a lock handle). */
+  create: (className, pkg, description) => ['HandlerWrite', { action: 'create', object_type: 'CLASS', object_name: className, package_name: pkg, description, final: true }],
+  /** Writes the class's source under a lock it takes and releases (HandlerWrite's update takes a lock handle). */
   write: async (className, source) => {
-    const locked = await call(['HandlerLock', { object_type: 'CLASS', action: 'lock', object_name: className }]);
-    const unlock = ['HandlerLock', { object_type: 'CLASS', action: 'unlock', object_name: className, lock_handle: locked.lock_handle }];
+    const locked = await call(['HandlerWrite', { action: 'lock', object_type: 'CLASS', object_name: className }]);
+    const unlock = ['HandlerWrite', { action: 'unlock', object_type: 'CLASS', object_name: className, lock_handle: locked.lock_handle }];
     let failure;
     try {
-      await call(['HandlerUpdate', { object_type: 'CLASS', class_name: className, source_code: source, lock_handle: locked.lock_handle }]);
+      await call(['HandlerWrite', { action: 'update', object_type: 'CLASS', object_name: className, source_code: source, lock_handle: locked.lock_handle }]);
     } catch (error) {
       failure = error;
     }
@@ -43887,9 +43865,9 @@ const TOOLS = {
     }
     if (failure !== undefined) throw failure;
   },
-  activate: (className) => ['HandlerActivate', { object_type: 'CLASS', object_name: className }],
+  activate: (className) => ['HandlerWrite', { action: 'activate', object_type: 'CLASS', object_name: className }],
   run: (className) => ['HandlerProfileRun', { target_type: 'CLASS', class_name: className }],
-  remove: (className) => ['HandlerDelete', { object_type: 'CLASS', class_name: className }],
+  remove: (className) => ['HandlerWrite', { action: 'delete', object_type: 'CLASS', object_name: className }],
 };
 
 /** The SQL read, as the answer names it. */
@@ -45041,12 +45019,8 @@ return { summary, data };
  *   "required": ["stored_in", "resources", "next", "counts", "stored"]
  * }
  * @purpose Reads the table keys (E071K) that transports and their tasks carry for tables, views and customizing objects.
- * @calls [HandlerCreate]
- * @calls [HandlerLock]
- * @calls [HandlerUpdate]
- * @calls [HandlerActivate]
+ * @calls [HandlerWrite]
  * @calls [HandlerProfileRun]
- * @calls [HandlerDelete]
  * @calls [HandlerGetData]
  * @calls WriteResource
  * @route sql: tool HandlerGetData
@@ -45299,14 +45273,14 @@ async function inHelperClass(className, source, description, read) {
   let result;
   let lockHandle;
   try {
-    await call('HandlerCreate', { object_type: 'CLASS', class_name: className, package_name: temporary.package, description });
+    await call('HandlerWrite', { action: 'create', object_type: 'CLASS', object_name: className, package_name: temporary.package, description });
     created = true;
-    const locked = await call('HandlerLock', { object_type: 'CLASS', action: 'lock', object_name: className });
+    const locked = await call('HandlerWrite', { action: 'lock', object_type: 'CLASS', object_name: className });
     lockHandle = locked.lock_handle;
-    await call('HandlerUpdate', { object_type: 'CLASS', class_name: className, source_code: source, lock_handle: lockHandle });
-    await call('HandlerLock', { object_type: 'CLASS', action: 'unlock', object_name: className, lock_handle: lockHandle });
+    await call('HandlerWrite', { action: 'update', object_type: 'CLASS', object_name: className, source_code: source, lock_handle: lockHandle });
+    await call('HandlerWrite', { action: 'unlock', object_type: 'CLASS', object_name: className, lock_handle: lockHandle });
     lockHandle = undefined;
-    await call('HandlerActivate', { object_type: 'CLASS', object_name: className });
+    await call('HandlerWrite', { action: 'activate', object_type: 'CLASS', object_name: className });
     const ran = await call('HandlerProfileRun', { target_type: 'CLASS', class_name: className });
     result = read(String(ran.output ?? ''));
   } catch (error) {
@@ -45315,7 +45289,7 @@ async function inHelperClass(className, source, description, read) {
   // A lock still held is released before the class is deleted.
   if (lockHandle !== undefined) {
     try {
-      await call('HandlerLock', { object_type: 'CLASS', action: 'unlock', object_name: className, lock_handle: lockHandle });
+      await call('HandlerWrite', { action: 'unlock', object_type: 'CLASS', object_name: className, lock_handle: lockHandle });
     } catch {
       // The delete below says whether the class could go.
     }
@@ -45324,7 +45298,7 @@ async function inHelperClass(className, source, description, read) {
   let deleteFailure;
   if (created) {
     try {
-      await call('HandlerDelete', { object_type: 'CLASS', class_name: className });
+      await call('HandlerWrite', { action: 'delete', object_type: 'CLASS', object_name: className });
     } catch (error) {
       deleteFailure = error;
     }
@@ -45537,12 +45511,8 @@ return stored({ requests: answers, route: 'helper-class', ...helper });
  *   "required": ["stored_in", "resources", "next", "counts", "stored", "name", "type", "route"]
  * }
  * @purpose Reads the version history of objects the version tools leave out, and one version's code or definition when asked.
- * @calls [HandlerCreate]
- * @calls [HandlerLock]
- * @calls [HandlerUpdate]
- * @calls [HandlerActivate]
+ * @calls [HandlerWrite]
  * @calls [HandlerProfileRun]
- * @calls [HandlerDelete]
  * @calls [HandlerGetData]
  * @calls WriteResource
  * @rfc [SVRS_GET_VERSION_REPS_40]
@@ -46488,24 +46458,26 @@ let failure;
 let read;
 let lockHandle;
 try {
-  await call('HandlerCreate', {
+  await call('HandlerWrite', {
+    action: 'create',
     object_type: 'CLASS',
-    class_name: className,
+    object_name: className,
     package_name: temporary.package,
     description: 'Temporary: reads a version history',
   });
   created = true;
-  const locked = await call('HandlerLock', { object_type: 'CLASS', action: 'lock', object_name: className });
+  const locked = await call('HandlerWrite', { action: 'lock', object_type: 'CLASS', object_name: className });
   lockHandle = locked.lock_handle;
-  await call('HandlerUpdate', {
+  await call('HandlerWrite', {
+    action: 'update',
     object_type: 'CLASS',
-    class_name: className,
+    object_name: className,
     source_code: source,
     lock_handle: lockHandle,
   });
-  await call('HandlerLock', { object_type: 'CLASS', action: 'unlock', object_name: className, lock_handle: lockHandle });
+  await call('HandlerWrite', { action: 'unlock', object_type: 'CLASS', object_name: className, lock_handle: lockHandle });
   lockHandle = undefined;
-  await call('HandlerActivate', { object_type: 'CLASS', object_name: className });
+  await call('HandlerWrite', { action: 'activate', object_type: 'CLASS', object_name: className });
   const ran = await call('HandlerProfileRun', { target_type: 'CLASS', class_name: className });
   read = readOutput(ran.output ?? '');
 } catch (error) {
@@ -46515,7 +46487,7 @@ try {
 // A lock still held is released before the class is deleted.
 if (lockHandle !== undefined) {
   try {
-    await call('HandlerLock', { object_type: 'CLASS', action: 'unlock', object_name: className, lock_handle: lockHandle });
+    await call('HandlerWrite', { action: 'unlock', object_type: 'CLASS', object_name: className, lock_handle: lockHandle });
   } catch {
     // The delete below says whether the class could go.
   }
@@ -46525,7 +46497,7 @@ if (lockHandle !== undefined) {
 let deleteFailure;
 if (created) {
   try {
-    await call('HandlerDelete', { object_type: 'CLASS', class_name: className });
+    await call('HandlerWrite', { action: 'delete', object_type: 'CLASS', object_name: className });
   } catch (error) {
     deleteFailure = error;
   }
@@ -46570,12 +46542,8 @@ return stored({ ...answerOf(read.versions, read.code, read.enhancement, read.def
  * }
  * @purpose Reads the screens of programs — titles, element texts, header, elements, flow logic — and writes one screen, generated.
  * @calls [HandlerGetData]
- * @calls [HandlerCreate]
- * @calls [HandlerLock]
- * @calls [HandlerUpdate]
- * @calls [HandlerActivate]
+ * @calls [HandlerWrite]
  * @calls [HandlerProfileRun]
- * @calls [HandlerDelete]
  * @route sql: tool HandlerGetData; when read: the screens, their types, titles and element texts
  * @route temporary-class: temporary-class; when read: the header, containers, elements, flow logic and params, and the screen tables the SQL read left open
  * @route write: temporary-class writes; when write: one screen written, generated and read back
@@ -46590,14 +46558,14 @@ return stored({ ...answerOf(read.versions, read.code, read.enhancement, read.def
 /** The tools this script calls, by what it does with them: the one place core and compact differ. */
 const TOOLS = {
   sql: (statement, rows) => ['HandlerGetData', { sql_query: statement, max_rows: rows, detail: 'medium' }],
-  create: (className, pkg, description) => ['HandlerCreate', { object_type: 'CLASS', class_name: className, package_name: pkg, description, final: true }],
-  /** Writes the class's source under a lock it takes and releases (HandlerUpdate takes a lock handle). */
+  create: (className, pkg, description) => ['HandlerWrite', { action: 'create', object_type: 'CLASS', object_name: className, package_name: pkg, description, final: true }],
+  /** Writes the class's source under a lock it takes and releases (HandlerWrite's update takes a lock handle). */
   write: async (className, source) => {
-    const locked = await call(['HandlerLock', { object_type: 'CLASS', action: 'lock', object_name: className }]);
-    const unlock = ['HandlerLock', { object_type: 'CLASS', action: 'unlock', object_name: className, lock_handle: locked.lock_handle }];
+    const locked = await call(['HandlerWrite', { action: 'lock', object_type: 'CLASS', object_name: className }]);
+    const unlock = ['HandlerWrite', { action: 'unlock', object_type: 'CLASS', object_name: className, lock_handle: locked.lock_handle }];
     let failure;
     try {
-      await call(['HandlerUpdate', { object_type: 'CLASS', class_name: className, source_code: source, lock_handle: locked.lock_handle }]);
+      await call(['HandlerWrite', { action: 'update', object_type: 'CLASS', object_name: className, source_code: source, lock_handle: locked.lock_handle }]);
     } catch (error) {
       failure = error;
     }
@@ -46609,9 +46577,9 @@ const TOOLS = {
     }
     if (failure !== undefined) throw failure;
   },
-  activate: (className) => ['HandlerActivate', { object_type: 'CLASS', object_name: className }],
+  activate: (className) => ['HandlerWrite', { action: 'activate', object_type: 'CLASS', object_name: className }],
   run: (className) => ['HandlerProfileRun', { target_type: 'CLASS', class_name: className }],
-  remove: (className) => ['HandlerDelete', { object_type: 'CLASS', class_name: className }],
+  remove: (className) => ['HandlerWrite', { action: 'delete', object_type: 'CLASS', object_name: className }],
 };
 
 /** The SQL read, as the answer names it. */

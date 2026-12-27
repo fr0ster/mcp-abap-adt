@@ -1001,7 +1001,7 @@ function runAnswer(
 }
 
 /**
- * The compact names `HandlerActivate` activates from `object_type` alone on
+ * The compact names `HandlerWrite` activate activates from `object_type` alone on
  * the variant declared for `connection` (`COMPACT_ACTIVATE`): what its
  * refusal lists.
  */
@@ -1017,7 +1017,7 @@ export const RUN_START_WITHOUT_ID =
   'SAP answered the activation run start without a run id: no Location header carried one, so the run cannot be read.';
 
 /**
- * The activation in one request (compact `HandlerActivate`; spec §4.6, one
+ * The activation in one request (compact `HandlerWrite` activate; spec §4.6, one
  * ADT request per tool call).
  *
  * One object of a type the per-object activation maps is that activation —
@@ -1068,10 +1068,10 @@ export async function activatePlanOnce(
       plan.single,
       'terse',
       preaudit,
-      'HandlerActivate',
+      'HandlerWrite',
     );
   return answer(
-    { tool: 'HandlerActivate', detail: 'terse' },
+    { tool: 'HandlerWrite', detail: 'terse' },
     async () => {
       const refused = await checkModuleReferences(
         context,

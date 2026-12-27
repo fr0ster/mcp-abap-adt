@@ -955,8 +955,8 @@ start log names it when it is on. The server enforces the rule, not the script:
   other class is refused, nothing sent.
 - **Only script runs.** The model's own calls never get the class tools through it.
 - **Under `--set ro`** the class tools (core `CreateClass`, `UpdateClass`, `ActivateClass`,
-  `DeleteClass`; compact `HandlerCreate`, `HandlerLock`, `HandlerUpdate`, `HandlerActivate`,
-  `HandlerDelete`) are added to the scripts' tools alone, bound to that rule; the run tools are
+  `DeleteClass`; compact `HandlerWrite` `create`, `HandlerWrite` `lock`, `HandlerWrite` `update`, `HandlerWrite` `activate`,
+  `HandlerWrite` `delete`) are added to the scripts' tools alone, bound to that rule; the run tools are
   already there. Under `--set rw` the set decides, as before: nothing is added and nothing refused.
 - **Nothing is left behind.** A class the run created under the rule and did not delete — the run
   failed, or was stopped — is deleted by the run's cleanup, after its locks are released; each
@@ -1188,7 +1188,7 @@ run's: a session is a whole number from 0 to the run's bound of parallel calls m
 sent`. A long read (a listed long tool) in a run runs on its key's connection, in that key's turn.
 
 **Locks belong to their session and stay in the run.** Cross-call locks exist only in the compact
-tools (`HandlerLock`); in the core tools a write locks and unlocks inside one call. A lock needs a
+tools (`HandlerWrite` `lock`); in the core tools a write locks and unlocks inside one call. A lock needs a
 stateful session, so it belongs to one key and never leaves the run: lock, change and unlock in the
 same script. From the lock until its unlock, its key takes any call — a read, a create, a check,
 an activate, a write under the handle, another lock of a different object; SAP refuses a second
@@ -1197,12 +1197,12 @@ handle go outside the lock's context (adt-clients sends only the lock and the un
 they neither see nor release it. The compact chain on one key, at any bound, completes:
 
 ```js
-const lock = await mcp.call('HandlerLock', { /* object, action: 'lock' */ });
+const lock = await mcp.call('HandlerWrite lock', { /* object, action: 'lock' */ });
 const handle = lock.structuredContent.answer.data.lock_handle;
 await mcp.call('HandlerGet', { /* the same object */ });
-await mcp.call('HandlerCreate', { /* another object */ }); // no handle: runs on the same key
-await mcp.call('HandlerUpdate', { /* the object, source */, lock_handle: handle });
-await mcp.call('HandlerLock', { /* the object, action: 'unlock', lock_handle: handle */ });
+await mcp.call('HandlerWrite create', { /* another object */ }); // no handle: runs on the same key
+await mcp.call('HandlerWrite update', { /* the object, source */, lock_handle: handle });
+await mcp.call('HandlerWrite lock', { /* the object, action: 'unlock', lock_handle: handle */ });
 ```
 
 The refusals, each an `isError` result with fixed words ending in "nothing was sent", decided in
@@ -1210,7 +1210,7 @@ the call's turn on its key:
 
 | Call | Words |
 |---|---|
-| a handle held by another key | `lock_handle is held by another session of this run: send the call on the session whose HandlerLock issued it; nothing was sent` |
+| a handle held by another key | `lock_handle is held by another session of this run: send the call on the session whose HandlerWrite lock issued it; nothing was sent` |
 | a handle the run does not hold (unknown, or another run's) | refused in its turn, nothing sent |
 
 A failed lock reaches the script as an `isError` answer. A script may leave an object inactive but

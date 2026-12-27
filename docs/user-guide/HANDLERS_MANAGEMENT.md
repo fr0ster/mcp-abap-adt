@@ -77,31 +77,31 @@ generated pages list the tools of each set: [core](AVAILABLE_TOOLS.md), [core un
 4. **compact** - Compact facade operations — served by their own commands, `mcp-abap-adt-compact`
    and `mcp-abap-adt-compact-http`. `--set rw` serves every tool below and the debugger tool
    (`HandlerDebug`); `--set ro` leaves out
-   those that change a development object: `HandlerCreate`, `HandlerUpdate`, `HandlerUpdatePartial`, `HandlerDelete`,
-   `HandlerLock`, `HandlerActivate`, `HandlerTransport` and `HandlerAbapGit`.
-   - `HandlerValidate`
-   - `HandlerActivate`
-   - `HandlerLock`
+   those that change a development object: `HandlerWrite` `create`, `HandlerWrite` `update`, `HandlerWrite` `update` with `part: "edits"`, `HandlerWrite` `delete`,
+   `HandlerWrite` `lock`, `HandlerWrite` `activate`, `HandlerTransport` and `HandlerAbapGit`.
+   - `HandlerWrite` `validate`
+   - `HandlerWrite` `activate`
+   - `HandlerWrite` `lock`
    - `HandlerCheckRun`
-   - `HandlerDeletionCheck`
+   - `HandlerWrite` `delete_check`
    - `HandlerUnitTestRun`, `HandlerUnitTestStatus`, `HandlerUnitTestResult`
    - `HandlerCdsUnitTestStatus`, `HandlerCdsUnitTestResult`
    - `HandlerProfileSchedule`, `HandlerProfileRun`, `HandlerProfileList`, `HandlerProfileView`
    - `HandlerFeed` — the runtime feeds by `action`: `list` (one page of the dumps, system messages or SAP Gateway errors), `view` (one dump or Gateway error by its link)
-   - `HandlerServiceBindingListTypes`, `HandlerServiceBindingValidate`
+   - `HandlerWrite` `binding_types`, `HandlerWrite` `validate`
    - `HandlerTransport` — every transport write by `action`: `create_request`, `create_task`, `add_object`, `remove_object`, `move_objects`, `sort_and_compress`
-   - `HandlerCreate`
+   - `HandlerWrite` `create`
    - `HandlerGet` — includes `part: "enhancements"` for the active enhancement bindings of a program, include, class or function group.
    - `HandlerGetPartial` — a structure summary, filtered or paged index, and selected source elements. See [Source Parts](SOURCE_PARTS.md).
    - `HandlerRepository` and `HandlerVersionHistory` — repository navigation and historical versions in the read-only tool group. See [Compact repository reads](COMPACT_REPOSITORY_READS.md).
    - `HandlerSystem` — the system-wide reads and the ATC run by `action`: `search_source`, `search_object`, `where_used`, `package_tree`, `transports`, `atc_run`, `atc_status`, `atc_findings`, `atc_results`, `atc_result`, `keyword_documentation`, each one full tool's call (`SearchSource`, `SearchObject`, `GetWhereUsed`, `GetPackageTree`, `ListTransports`, `RunATC`, `GetATCRunStatus`, `GetATCFindings`, `ListATCResults`, `GetATCResult`, `GetAbapKeywordDocumentation`) with its arguments; an ATC run's objects are given as `atc_objects`
    - `HandlerGetData` (a data tool: served only with `--enable-data-tools`)
    - `HandlerAbapGit` (the abapGit reads, branch info among them, and link, unlink, pull, push and branch switch; under `--set ro` the reads alone) — see [abapGit](../../README.md#abapgit-the-git-loop-on-a-package)
-   - `HandlerUpdate`
-   - `HandlerUpdatePartial` — a part of a class, interface, program, include, function group include or function module changed by a unified diff, under the lock `HandlerLock` took (`FUNCTION_INCLUDE` for a function group's include). See [Source Parts](SOURCE_PARTS.md#compact-handlerupdatepartial).
-   - `HandlerDelete`
+   - `HandlerWrite` `update`
+   - `HandlerWrite` `update` with `part: "edits"` — a part of a class, interface, program, include, function group include or function module changed by a unified diff, under the lock `HandlerWrite` `lock` took (`FUNCTION_INCLUDE` for a function group's include). See [Source Parts](SOURCE_PARTS.md#compact-handlerupdatepartial).
+   - `HandlerWrite` `delete`
    - Contract:
-     - CRUD via `HandlerCreate|Get|Update|Delete` + required `object_type`
+     - CRUD via `HandlerGet` and `HandlerWrite` `create` / `update` / `delete` + required `object_type`
      - `HandlerGet` also takes `part` — `source`, `metadata`,
        `urls`, `contents`, `action_log` (a transport's), or `enhancements` ([below](#enhancements-in-compact)); without it, the object itself: its source, or its
        metadata for a type with no source (PACKAGE, DOMAIN, DATA_ELEMENT,
@@ -113,7 +113,7 @@ generated pages list the tools of each set: [core](AVAILABLE_TOOLS.md), [core un
      - `HandlerGet` with `object_type: CLASS` also takes `include` — `definitions`,
        `implementations`, `macros` or `testclasses` — for `part` `source` and `size`;
        `start_line` / `end_line` count in that include
-     - Lifecycle via `HandlerValidate|Activate|Lock|CheckRun|DeletionCheck` (`HandlerLock` `action: lock | unlock`)
+     - Lifecycle via `HandlerWrite` `validate` / `activate` / `lock` / `unlock` / `delete_check` and `HandlerCheckRun`
      - Runtime/tests/service-binding/transport via dedicated compact handlers
    - Source of truth for compact route coverage:
      - `src/lib/compact/compactMatrix.ts`
@@ -315,14 +315,14 @@ Each call sends the requests of its core tool and answers as that tool does.
 | Tool | `MESSAGE_CLASS` | `MESSAGE_CLASS_MESSAGE` |
 | --- | --- | --- |
 | `HandlerGet` | The active class document, with every message (`GetMessageClass`). `part` may be left out: the type has `metadata` alone. | One active message: its number, text, self-explanatory and long-text flags, last changer and change time (`GetMessageClassMessage`); `detail` `full` adds the element, `raw` answers the class document. |
-| `HandlerCreate` | `package_name`, optional `description` and `master_language` (`CreateMessageClass`). | `msgtext`, optional `self_explanatory` and `description`, in an existing class (`CreateMessageClassMessage`); a number the class already holds is refused. |
-| `HandlerUpdate` | The class's `description` (`UpdateMessageClass`). | `msgtext`, optional `self_explanatory` and `description`; a number the class lacks is created (`UpdateMessageClassMessage`). |
-| `HandlerDelete` | The class with all its messages, after the deletion check (`DeleteMessageClass`). | One message; the class and its other messages stay (`DeleteMessageClassMessage`). A number the class does not hold is an error, and nothing is written. |
-| `HandlerDeletionCheck` | Whether the class can be deleted (`object_name`); nothing is changed. | — (a message has no deletion check) |
+| `HandlerWrite` `create` | `package_name`, optional `description` and `master_language` (`CreateMessageClass`). | `msgtext`, optional `self_explanatory` and `description`, in an existing class (`CreateMessageClassMessage`); a number the class already holds is refused. |
+| `HandlerWrite` `update` | The class's `description` (`UpdateMessageClass`). | `msgtext`, optional `self_explanatory` and `description`; a number the class lacks is created (`UpdateMessageClassMessage`). |
+| `HandlerWrite` `delete` | The class with all its messages, after the deletion check (`DeleteMessageClass`). | One message; the class and its other messages stay (`DeleteMessageClassMessage`). A number the class does not hold is an error, and nothing is written. |
+| `HandlerWrite` `delete_check` | Whether the class can be deleted (`object_name`); nothing is changed. | — (a message has no deletion check) |
 
 `transport_request` is needed for a transportable class. The writes take and
-release their own locks, so `lock_handle` is refused and `HandlerLock` offers
-neither type. `HandlerUpdate` and `HandlerDelete` refuse by name, for every object
+release their own locks, so `lock_handle` is refused and `HandlerWrite` `lock` offers
+neither type. `HandlerWrite` `update` and `HandlerWrite` `delete` refuse by name, for every object
 type, an argument they do not declare and one that belongs to another type;
 access restrictions change nothing in that. An explicit `false` asks for
 nothing and passes. `msgno` is the three digits: `"1"` is refused. When a write
@@ -344,7 +344,7 @@ written: the read answers only whether there is one.
 
 `src/handlers/*/low/` holds no registered tool since 19.0.0. What is left there is
 implementation: the single-object activations and checks the high tools delegate to, the
-writes under a held lock behind compact's `HandlerUpdate` with `lock_handle`, and the
+writes under a held lock behind compact's `HandlerWrite` `update` with `lock_handle`, and the
 `common/low` dispatchers behind compact's lifecycle tools.
 
 ### Debug Handlers Location
@@ -368,7 +368,7 @@ the compact tool set of `@mcp-abap-adt/lib/tool-set` on every transport.
    user no authorization for them
 2. **Development**: `--set rw`
 3. **Single-step work** (lock, write under the lock, unlock): the compact command with `--set rw` — and
-   keep a lock short: releasing what `HandlerLock` took is the caller's job
+   keep a lock short: releasing what `HandlerWrite` `lock` took is the caller's job
 4. **Debugging**: the debugger is in both sets of every binary. A breakpoint
    catches every request of the request user, and a `state_handle` gives whoever holds it that debug session — see [Debugger](DEBUGGER.md) and [Security](../../SECURITY.md)
 

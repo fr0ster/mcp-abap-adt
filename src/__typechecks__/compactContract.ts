@@ -106,7 +106,7 @@ export const sharedConstructedHere = new SharedField(
 /** An `objects` item of shared declarations, one optional, and fields of its own: compiles. */
 export const objectItem = sharedObjects(
   {
-    tool: 'HandlerObject',
+    tool: 'HandlerWrite',
     shared: {
       object_name: sharedString('object_name'),
       parent_name: sharedString('parent_name'),
@@ -120,7 +120,7 @@ export const objectItem = sharedObjects(
 /** An item's optional field the item does not take: refused. */
 export const objectItemOptionalUntaken = sharedObjects(
   {
-    tool: 'HandlerObject',
+    tool: 'HandlerWrite',
     shared: { object_name: sharedString('object_name') },
     // @ts-expect-error parent_name is no shared field of this item
     optional: ['parent_name'],
@@ -132,7 +132,7 @@ export const objectItemOptionalUntaken = sharedObjects(
 /** An `objects` item declaring a shared name as its own: refused. */
 export const objectItemSharedAsOwn = sharedObjects(
   {
-    tool: 'HandlerObject',
+    tool: 'HandlerWrite',
     shared: {},
     // @ts-expect-error object_name is a shared name: the item takes the shared declaration
     own: { object_name: OWN },
@@ -153,7 +153,7 @@ export const searchItemException = sharedObjects(
 /** The same item field in another group, which the table does not list: refused. */
 export const itemExceptionElsewhere = sharedObjects(
   {
-    tool: 'HandlerObject',
+    tool: 'HandlerWrite',
     shared: { object_name: sharedString('object_name') },
     // @ts-expect-error only HandlerSearch lists objects[].object_type
     own: { object_type: OWN },
@@ -189,7 +189,7 @@ export const searchTopLevel = groupContract({
 /** An `objects` item whose shared field is another name's declaration: refused. */
 export const objectItemMismatched = sharedObjects(
   {
-    tool: 'HandlerObject',
+    tool: 'HandlerWrite',
     // @ts-expect-error object_name takes the object_name declaration, not query's
     shared: { object_name: sharedString('query') },
     own: {},

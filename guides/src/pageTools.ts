@@ -35,11 +35,27 @@ export const VERSIONS = tool(
   'HandlerVersionHistory',
   'list',
 );
-export const CREATE_CLASS = tool('CreateClass', 'HandlerCreate', 'CLASS');
-export const UPDATE_CLASS = tool('UpdateClass', 'HandlerUpdate', 'CLASS');
-export const LOCK_CLASS = tool(undefined, 'HandlerLock', 'CLASS');
-export const ACTIVATE_CLASS = tool('ActivateClass', 'HandlerActivate', 'CLASS');
-export const DELETE_CLASS = tool('DeleteClass', 'HandlerDelete', 'CLASS');
+/** A HandlerWrite action on a class: `` `HandlerWrite` `create` object_type `CLASS` ``. */
+function classWrite(
+  core: string | undefined,
+  action: string,
+): { readonly tool: ToolNames } {
+  return {
+    tool: {
+      ...(core === undefined ? {} : { core }),
+      compact: 'HandlerWrite',
+      compactValue: action,
+      compactPart: 'CLASS',
+      compactField: 'object_type',
+    },
+  };
+}
+
+export const CREATE_CLASS = classWrite('CreateClass', 'create');
+export const UPDATE_CLASS = classWrite('UpdateClass', 'update');
+export const LOCK_CLASS = classWrite(undefined, 'lock');
+export const ACTIVATE_CLASS = classWrite('ActivateClass', 'activate');
+export const DELETE_CLASS = classWrite('DeleteClass', 'delete');
 /** A table's field list: on compact, `HandlerGet` on a table (part fields). */
 export const TABLE_FIELDS = tool('GetDdicFields', 'HandlerGet', 'TABLE');
 export const WHERE_USED = tool('GetWhereUsed', 'HandlerSystem', 'where_used');

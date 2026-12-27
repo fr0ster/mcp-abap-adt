@@ -33,12 +33,8 @@
  *   "required": ["stored_in", "resources", "next", "counts", "stored", "name", "type", "route"]
  * }
  * @purpose Reads the version history of objects the version tools leave out, and one version's code or definition when asked.
- * @calls [HandlerCreate]
- * @calls [HandlerLock]
- * @calls [HandlerUpdate]
- * @calls [HandlerActivate]
+ * @calls [HandlerWrite]
  * @calls [HandlerProfileRun]
- * @calls [HandlerDelete]
  * @calls [HandlerGetData]
  * @calls WriteResource
  * @rfc [SVRS_GET_VERSION_REPS_40]
@@ -984,24 +980,26 @@ let failure;
 let read;
 let lockHandle;
 try {
-  await call('HandlerCreate', {
+  await call('HandlerWrite', {
+    action: 'create',
     object_type: 'CLASS',
-    class_name: className,
+    object_name: className,
     package_name: temporary.package,
     description: 'Temporary: reads a version history',
   });
   created = true;
-  const locked = await call('HandlerLock', { object_type: 'CLASS', action: 'lock', object_name: className });
+  const locked = await call('HandlerWrite', { action: 'lock', object_type: 'CLASS', object_name: className });
   lockHandle = locked.lock_handle;
-  await call('HandlerUpdate', {
+  await call('HandlerWrite', {
+    action: 'update',
     object_type: 'CLASS',
-    class_name: className,
+    object_name: className,
     source_code: source,
     lock_handle: lockHandle,
   });
-  await call('HandlerLock', { object_type: 'CLASS', action: 'unlock', object_name: className, lock_handle: lockHandle });
+  await call('HandlerWrite', { action: 'unlock', object_type: 'CLASS', object_name: className, lock_handle: lockHandle });
   lockHandle = undefined;
-  await call('HandlerActivate', { object_type: 'CLASS', object_name: className });
+  await call('HandlerWrite', { action: 'activate', object_type: 'CLASS', object_name: className });
   const ran = await call('HandlerProfileRun', { target_type: 'CLASS', class_name: className });
   read = readOutput(ran.output ?? '');
 } catch (error) {
@@ -1011,7 +1009,7 @@ try {
 // A lock still held is released before the class is deleted.
 if (lockHandle !== undefined) {
   try {
-    await call('HandlerLock', { object_type: 'CLASS', action: 'unlock', object_name: className, lock_handle: lockHandle });
+    await call('HandlerWrite', { action: 'unlock', object_type: 'CLASS', object_name: className, lock_handle: lockHandle });
   } catch {
     // The delete below says whether the class could go.
   }
@@ -1021,7 +1019,7 @@ if (lockHandle !== undefined) {
 let deleteFailure;
 if (created) {
   try {
-    await call('HandlerDelete', { object_type: 'CLASS', class_name: className });
+    await call('HandlerWrite', { action: 'delete', object_type: 'CLASS', object_name: className });
   } catch (error) {
     deleteFailure = error;
   }

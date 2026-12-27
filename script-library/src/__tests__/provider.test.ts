@@ -627,15 +627,15 @@ describe('the script library: the system kind, a dispatch value and the scripts 
     });
   }
 
-  it('compact: a workaround script stays listed where HandlerCreate CLASS is denied: its class is optional, the denial is met at the call', async () => {
+  it('compact: a workaround script stays listed where HandlerWrite create CLASS is denied: its class is optional, the denial is met at the call', async () => {
     const served = {
       set: compactSet,
       dataTools: true,
       temporaryObjects: true,
-      denied: ['HandlerCreate.CLASS'],
+      denied: ['HandlerWrite.create.CLASS'],
     };
     const view = await viewOf(served);
-    assert.ok(view.scriptTools.has('HandlerCreate'));
+    assert.ok(view.scriptTools.has('HandlerWrite'));
     for (const name of workarounds) {
       assert.ok(
         library.read(uriOf('workaround', name), view) !== undefined,

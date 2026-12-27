@@ -161,14 +161,12 @@ import {
   type CompactObjectType,
 } from '../compact/compactObjectTypes.js';
 import type {
-  COMPACT_ACTIVATE_TAKES,
   COMPACT_CHECK_TAKES,
-  COMPACT_CREATE_TAKES,
-  COMPACT_DELETE_TAKES,
   COMPACT_READ_TAKES,
-  COMPACT_UPDATE_TAKES,
 } from '../compact/compactSchemas.js';
 import { isSourceless } from '../compact/sourceless.js';
+import { placementOf, type RoutedAction } from '../compact/write/arguments.js';
+import { HANDLER_WRITE } from '../compact/write/definitions.js';
 import type { ToolDefinition } from '../handlers/interfaces.js';
 import type { JsonValue } from '../json.js';
 import type { ObjectOperation } from './types.js';
@@ -511,10 +509,12 @@ export type CompactNameKey<T, M extends string> = T extends {
 /** A compact row: the tool, its members of the vocabulary in member order, each one's name key and token. */
 export interface CompactRow<M extends PromptObjectType> {
   readonly tool: string;
+  /** The tool's `action`, for a group of several (HandlerWrite). */
+  readonly action?: string;
   /** The members the row serves, in the tool's member order. */
   readonly members: readonly M[];
-  /** The argument the prompt's `name` fills, per member. */
-  readonly name: { readonly [K in M]: string };
+  /** The argument the prompt's `name` fills, per member, or the one every member's name fills. */
+  readonly name: { readonly [K in M]: string } | 'object_name';
   /** The argument an update's new content goes in, per member; none for a write of fields. */
   readonly content?: { readonly [K in M]: string | undefined };
   /** The member with the arguments it takes, as the tool's description names it. */
@@ -532,6 +532,54 @@ function compactRow<T>() {
     };
     readonly token: (member: M) => string;
   }): CompactRow<M> => row;
+}
+
+/**
+ * A HandlerWrite row (spec §12, SC2): `action`, every member named by
+ * `object_name`, its token the route's with the name and the holder in the
+ * contract's fields.
+ */
+function writeRow<M extends PromptObjectType>(row: {
+  readonly action: RoutedAction | 'activate';
+  readonly members: readonly M[];
+  readonly content?: { readonly [K in M]: string | undefined };
+  readonly token: (member: M) => string;
+}): CompactRow<M> {
+  return {
+    tool: HANDLER_WRITE,
+    action: row.action,
+    members: row.members,
+    name: 'object_name',
+    ...(row.content === undefined ? {} : { content: row.content }),
+    token: (member) => writeToken(row.action, member, row.token(member)),
+  };
+}
+
+/**
+ * A route's token `MEMBER(args)` with the route's name field and holder
+ * field as the contract names them: `object_name*`, `parent_name`.
+ */
+function writeToken(
+  action: RoutedAction | 'activate',
+  member: string,
+  token: string,
+): string {
+  const open = token.indexOf('(');
+  if (open === -1 || !token.endsWith(')')) return token;
+  const placement =
+    action === 'activate' ? undefined : placementOf(action, member);
+  const dropped = [placement?.name, placement?.parent].filter(
+    (field): field is string => field !== undefined,
+  );
+  const rest = token
+    .slice(open + 1, -1)
+    .split(', ')
+    .filter((part) => {
+      const bare = part.endsWith('*') ? part.slice(0, -1) : part;
+      return !dropped.includes(bare) && bare !== 'object_name';
+    });
+  const holder = placement?.parent === undefined ? [] : ['parent_name'];
+  return `${token.slice(0, open)}(${['object_name*', ...holder, ...rest].join(', ')})`;
 }
 
 /** A member of a compact list that is in the vocabulary. */
@@ -555,38 +603,37 @@ function inVocabulary<T extends CompactObjectType>(
   );
 }
 
+/** The types D5 drops from HandlerWrite: a class's local include is CLASS with `include`, the unit tests HandlerTest's. */
+type DroppedType =
+  | 'LOCAL_TEST_CLASS'
+  | 'LOCAL_TYPES'
+  | 'LOCAL_DEFINITIONS'
+  | 'LOCAL_MACROS'
+  | 'UNIT_TEST';
+
+/** A type HandlerWrite writes whole: none D5 drops. */
+function writtenWhole<T extends string>(
+  type: T,
+): type is Exclude<T, DroppedType> {
+  return (
+    type !== 'LOCAL_TEST_CLASS' &&
+    type !== 'LOCAL_TYPES' &&
+    type !== 'LOCAL_DEFINITIONS' &&
+    type !== 'LOCAL_MACROS' &&
+    type !== 'UNIT_TEST'
+  );
+}
+
 /** The vocabulary, in the order of the compact type names. */
 export const PROMPT_OBJECT_TYPES: readonly PromptObjectType[] =
   COMPACT_OBJECT_TYPES.filter(inVocabulary);
 
 /** The compact family's rows, per operation. */
 export const COMPACT_ROWS = {
-  create: compactRow<typeof COMPACT_CREATE_TAKES>()({
-    tool: 'HandlerCreate',
+  create: writeRow({
+    action: 'create',
     members: COMPACT_CREATE.onprem.filter((member) => inVocabulary(member)),
-    name: {
-      PACKAGE: 'package_name',
-      DOMAIN: 'domain_name',
-      DATA_ELEMENT: 'data_element_name',
-      TABLE: 'table_name',
-      STRUCTURE: 'structure_name',
-      TABLE_TYPE: 'table_type_name',
-      DDL: 'ddl_name',
-      SERVICE_DEFINITION: 'service_definition_name',
-      SERVICE_BINDING: 'service_binding_name',
-      CLASS: 'class_name',
-      PROGRAM: 'program_name',
-      INCLUDE: 'include_name',
-      TYPE_GROUP: 'type_group_name',
-      ADOBE_FORM: 'adobe_form_name',
-      INTERFACE: 'interface_name',
-      FUNCTION_GROUP: 'function_group_name',
-      FUNCTION_MODULE: 'function_module_name',
-      BEHAVIOR_DEFINITION: 'name',
-      BEHAVIOR_IMPLEMENTATION: 'class_name',
-      METADATA_EXTENSION: 'name',
-    },
-    token: createToken,
+    token: (member) => createToken(member),
   }),
   get: compactRow<typeof COMPACT_READ_TAKES>()({
     tool: 'HandlerGet',
@@ -627,37 +674,9 @@ export const COMPACT_ROWS = {
     },
     token: readToken,
   }),
-  update: compactRow<typeof COMPACT_UPDATE_TAKES>()({
-    tool: 'HandlerUpdate',
-    members: COMPACT_UPDATE.onprem.filter(inVocabulary),
-    name: {
-      PACKAGE: 'package_name',
-      DOMAIN: 'domain_name',
-      DATA_ELEMENT: 'data_element_name',
-      TABLE_TYPE: 'table_type_name',
-      FUNCTION_GROUP: 'function_group_name',
-      TABLE: 'table_name',
-      STRUCTURE: 'structure_name',
-      DDL: 'ddl_name',
-      SERVICE_DEFINITION: 'service_definition_name',
-      CLASS: 'class_name',
-      LOCAL_TEST_CLASS: 'class_name',
-      LOCAL_TYPES: 'class_name',
-      LOCAL_DEFINITIONS: 'class_name',
-      LOCAL_MACROS: 'class_name',
-      UNIT_TEST: 'class_name',
-      CDS_UNIT_TEST: 'class_name',
-      PROGRAM: 'program_name',
-      INCLUDE: 'include_name',
-      TYPE_GROUP: 'type_group_name',
-      ADOBE_FORM: 'adobe_form_name',
-      INTERFACE: 'interface_name',
-      FUNCTION_MODULE: 'function_module_name',
-      BEHAVIOR_DEFINITION: 'name',
-      BEHAVIOR_IMPLEMENTATION: 'class_name',
-      METADATA_EXTENSION: 'name',
-      SERVICE_BINDING: 'service_binding_name',
-    },
+  update: writeRow({
+    action: 'update',
+    members: COMPACT_UPDATE.onprem.filter(inVocabulary).filter(writtenWhole),
     content: {
       PACKAGE: 'source_code',
       DOMAIN: 'source_code',
@@ -669,11 +688,6 @@ export const COMPACT_ROWS = {
       DDL: 'ddl_source',
       SERVICE_DEFINITION: 'source_code',
       CLASS: 'source_code',
-      LOCAL_TEST_CLASS: 'test_class_code',
-      LOCAL_TYPES: 'local_types_code',
-      LOCAL_DEFINITIONS: 'definitions_code',
-      LOCAL_MACROS: 'macros_code',
-      UNIT_TEST: 'test_class_source',
       CDS_UNIT_TEST: 'test_class_source',
       PROGRAM: 'source_code',
       INCLUDE: 'source_code',
@@ -686,66 +700,16 @@ export const COMPACT_ROWS = {
       METADATA_EXTENSION: 'source_code',
       SERVICE_BINDING: undefined,
     },
-    token: updateToken,
+    token: (member) => updateToken(member),
   }),
-  delete: compactRow<typeof COMPACT_DELETE_TAKES>()({
-    tool: 'HandlerDelete',
-    members: COMPACT_DELETE.onprem.filter(inVocabulary),
-    name: {
-      PACKAGE: 'package_name',
-      DOMAIN: 'domain_name',
-      DATA_ELEMENT: 'data_element_name',
-      TABLE: 'table_name',
-      STRUCTURE: 'structure_name',
-      TABLE_TYPE: 'table_type_name',
-      DDL: 'ddl_name',
-      SERVICE_DEFINITION: 'service_definition_name',
-      SERVICE_BINDING: 'service_binding_name',
-      CLASS: 'class_name',
-      CDS_UNIT_TEST: 'class_name',
-      PROGRAM: 'program_name',
-      INCLUDE: 'include_name',
-      TYPE_GROUP: 'type_group_name',
-      ADOBE_FORM: 'adobe_form_name',
-      INTERFACE: 'interface_name',
-      FUNCTION_GROUP: 'function_group_name',
-      FUNCTION_MODULE: 'function_module_name',
-      BEHAVIOR_DEFINITION: 'behavior_definition_name',
-      BEHAVIOR_IMPLEMENTATION: 'behavior_implementation_name',
-      METADATA_EXTENSION: 'metadata_extension_name',
-      LOCAL_TEST_CLASS: 'class_name',
-      LOCAL_TYPES: 'class_name',
-      LOCAL_DEFINITIONS: 'class_name',
-      LOCAL_MACROS: 'class_name',
-      UNIT_TEST: 'class_name',
-    },
-    token: deleteToken,
+  delete: writeRow({
+    action: 'delete',
+    members: COMPACT_DELETE.onprem.filter(inVocabulary).filter(writtenWhole),
+    token: (member) => deleteToken(member),
   }),
-  activate: compactRow<typeof COMPACT_ACTIVATE_TAKES>()({
-    tool: 'HandlerActivate',
+  activate: writeRow({
+    action: 'activate',
     members: COMPACT_ACTIVATE.onprem.filter(inVocabulary),
-    name: {
-      CLASS: 'object_name',
-      PROGRAM: 'object_name',
-      INCLUDE: 'object_name',
-      TYPE_GROUP: 'object_name',
-      ADOBE_FORM: 'object_name',
-      INTERFACE: 'object_name',
-      FUNCTION_GROUP: 'object_name',
-      TABLE: 'object_name',
-      STRUCTURE: 'object_name',
-      TABLE_TYPE: 'object_name',
-      DDL: 'object_name',
-      DOMAIN: 'object_name',
-      DATA_ELEMENT: 'object_name',
-      BEHAVIOR_DEFINITION: 'object_name',
-      METADATA_EXTENSION: 'object_name',
-      PACKAGE: 'object_name',
-      SERVICE_DEFINITION: 'object_name',
-      SERVICE_BINDING: 'object_name',
-      FUNCTION_MODULE: 'object_name',
-      BEHAVIOR_IMPLEMENTATION: 'object_name',
-    },
     token: activateToken,
   }),
   check: compactRow<typeof COMPACT_CHECK_TAKES>()({

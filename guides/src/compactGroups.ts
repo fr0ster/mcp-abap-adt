@@ -25,21 +25,12 @@ export type GroupTool =
 const OBJECT_TOOLS = [
   'HandlerGetPartial',
   'HandlerGet',
-  'HandlerValidate',
-  'HandlerCreate',
-  'HandlerLock',
-  'HandlerUpdatePartial',
-  'HandlerUpdate',
+  'HandlerWrite',
   'HandlerCheckRun',
-  'HandlerActivate',
-  'HandlerDeletionCheck',
-  'HandlerDelete',
 ] as const;
 
-/** The object tools without the partial read and update, which serve source code only. */
-const WHOLE_TOOLS = OBJECT_TOOLS.filter(
-  (tool) => tool !== 'HandlerGetPartial' && tool !== 'HandlerUpdatePartial',
-);
+/** The object tools without the partial read, which serves source code only. */
+const WHOLE_TOOLS = OBJECT_TOOLS.filter((tool) => tool !== 'HandlerGetPartial');
 
 /** Each of `tools`, restricted to `types`. */
 function objectTools(
@@ -145,18 +136,7 @@ export const COMPACT_GROUP_TOOLS: Readonly<
       ['HandlerGet'],
     ),
     // An Adobe form: read and written whole, a part at a time.
-    ...objectTools(
-      ['ADOBE_FORM'],
-      [
-        'HandlerGet',
-        'HandlerValidate',
-        'HandlerCreate',
-        'HandlerLock',
-        'HandlerUpdate',
-        'HandlerActivate',
-        'HandlerDelete',
-      ],
-    ),
+    ...objectTools(['ADOBE_FORM'], ['HandlerGet', 'HandlerWrite']),
   ],
   rap: [
     ...objectTools(
@@ -168,8 +148,6 @@ export const COMPACT_GROUP_TOOLS: Readonly<
       ],
       WHOLE_TOOLS,
     ),
-    { tool: 'HandlerServiceBindingListTypes' },
-    { tool: 'HandlerServiceBindingValidate' },
   ],
   package: [
     ...objectTools(['PACKAGE'], WHOLE_TOOLS),

@@ -163,8 +163,8 @@ A tool that builds a request from an earlier answer cannot be recorded — a hig
 writes it back patched, a `404` fallback, a poll. Run such work as phases, each its own batch,
 with the single-step tools:
 
-1. create — `HandlerCreate` (compact);
-2. lock — `HandlerLock`; read the lock handles with `HandlerBatch` `answers` (over Streamable HTTP the
+1. create — `HandlerWrite` `create` (compact);
+2. lock — `HandlerWrite` `lock`; read the lock handles with `HandlerBatch` `answers` (over Streamable HTTP the
    lock is the instance's held state: every later phase sends that instance's `state_handle`).
    The instance holds a lock once its number is read, and only while the SAP session the
    envelope went out on is still the instance's: a lock read after that session ended answers
@@ -180,12 +180,12 @@ with the single-step tools:
    pooled instance stays held for a lock that no longer exists, until the instance ends and its
    session's logoff releases every lock. Read every lock number and every unlock number before the
    next phase's `HandlerBatch` `end`;
-3. write — `HandlerUpdate` with `lock_handle` (for PACKAGE, DOMAIN, DATA_ELEMENT and
+3. write — `HandlerWrite` `update` with `lock_handle` (for PACKAGE, DOMAIN, DATA_ELEMENT and
    FUNCTION_GROUP the whole metadata document in `source_code`, read beforehand with `HandlerGet`
    part `metadata`);
-4. unlock — `HandlerLock` `action: unlock`;
+4. unlock — `HandlerWrite` `action: unlock`;
 5. read back, check — `HandlerGet` (one part per call: `source`, `metadata`), `HandlerCheckRun`.
-6. activate — `HandlerActivate`: one object of a type the per-object activation maps answers its
+6. activate — `HandlerWrite` `activate`: one object of a type the per-object activation maps answers its
    verdict; a list (`objects[]`), an `object_adt_type`, PACKAGE, SERVICE_DEFINITION and
    SERVICE_BINDING start an activation run and answer `{ run_id }`;
 7. the run's state — `HandlerGet` `part: activation_status` with that `run_id` (`running` while
@@ -217,13 +217,13 @@ Profiling a run is three phases, each its own batch:
 
 Deleting is two phases, each its own batch:
 
-1. deletion check — `HandlerDeletionCheck` per object; read each verdict with `HandlerBatch` `answers`;
-2. delete — `HandlerDelete` for the objects whose check permitted it: the deletion request alone,
+1. deletion check — `HandlerWrite` `delete_check` per object; read each verdict with `HandlerBatch` `answers`;
+2. delete — `HandlerWrite` `delete` for the objects whose check permitted it: the deletion request alone,
    with no lock held on the object (a held lock is what makes ADT refuse a deletion).
 
 A class include (`LOCAL_TEST_CLASS`, `LOCAL_TYPES`, `LOCAL_DEFINITIONS`, `LOCAL_MACROS`) and a
 class's unit tests (`UNIT_TEST`) are removed by writing them empty under the class lock: lock
-(`HandlerLock` `object_type: CLASS`), delete (`HandlerDelete` with that `lock_handle`), unlock,
+(`HandlerWrite` `lock` `object_type: CLASS`), delete (`HandlerWrite` `delete` with that `lock_handle`), unlock,
 activate — each phase its own batch, as a write.
 
 A message class and one message of it are exceptions to what follows: in compact, as in the full
@@ -231,38 +231,38 @@ set, the class's update and delete and the message's create, update and delete a
 requests, each built from the answer before it, so they are refused in batch mode. Both reads and
 the create of a message class are one request each and are recorded.
 
-Compact `HandlerCreate` is one request for every other type, in batch mode and outside it alike: the
+Compact `HandlerWrite` `create` is one request for every other type, in batch mode and outside it alike: the
 create request of the type's create alone — no validation, lock, write, check or activation, no
 service-group read for a service binding, no read-back after a function group's `400`; the object
 is created inactive with what the create carries. Its schema lists only what a create sends —
 `activate`, `fields`, `source_code`, `fixed_values`, `test_class_source`, a class's `abstract`, a
 behavior definition's `root_entity`, a behavior implementation's `behavior_definition` are gone
-from it: the content goes in through the write phase, the activation through `HandlerActivate`.
+from it: the content goes in through the write phase, the activation through `HandlerWrite` `activate`.
 `UNIT_TEST` and `CDS_UNIT_TEST` are refused before anything is
 sent: their create is a chain (the test classes' lock, write, unlock and activation; a CDS unit
-test also checks the view and creates the class first) — "HandlerCreate does not create <type>:
+test also checks the view and creates the class first) — "HandlerWrite create does not create <type>:
 its create is a chain of requests, not one — use CreateUnitTest / CreateCdsUnitTest of the full
 set". A `PACKAGE` is recorded over HTTP only: over RFC a package is created in an ABAP session of
 its own, outside the batch.
 
-Compact `HandlerUpdate` is one request for every other type, in batch mode and outside it alike: the
+Compact `HandlerWrite` `update` is one request for every other type, in batch mode and outside it alike: the
 write of the type under the `lock_handle` the caller passes (required) — the `PUT` of the source,
 of the class include (`LOCAL_*`, `UNIT_TEST`, `CDS_UNIT_TEST`, `BEHAVIOR_IMPLEMENTATION`) or of
 the metadata document, and for `SERVICE_BINDING` its publication request. For PACKAGE, DOMAIN,
 DATA_ELEMENT, FUNCTION_GROUP and TABLE_TYPE, and for INCLUDE with `part: 'metadata'`, `source_code`
 is the whole metadata document, sent byte for byte:
 nothing is read before the write or after it. Locking, unlocking and activating are their own
-calls (`HandlerLock`, `HandlerLock` `action: unlock`, `HandlerActivate`); for `LOCAL_*`, `UNIT_TEST` and
-`CDS_UNIT_TEST` the lock is the class's — `HandlerLock` with `object_type: CLASS`. A `PACKAGE` update is recorded over HTTP
+calls (`HandlerWrite` `lock`, `HandlerWrite` `action: unlock`, `HandlerWrite` `activate`); for `LOCAL_*`, `UNIT_TEST` and
+`CDS_UNIT_TEST` the lock is the class's — `HandlerWrite` `lock` with `object_type: CLASS`. A `PACKAGE` update is recorded over HTTP
 only: over RFC the package lock is held in an ABAP session of its own, outside the batch.
 
-Compact `HandlerDelete` is one request for every other type, in batch mode and outside it alike: the
+Compact `HandlerWrite` `delete` is one request for every other type, in batch mode and outside it alike: the
 deletion request alone, as adt-clients' `delete()` sends it — no lock, no deletion check; SAP's
-answer is the result, as it came. `HandlerDeletionCheck` sends the one deletion check
+answer is the result, as it came. `HandlerWrite` `delete_check` sends the one deletion check
 (`POST /sap/bc/adt/deletion/check`) and answers SAP's verdict as it came: `deletable: true` with
 SAP's message when it carries one (a permitted check whose message says the object does not exist
 included), or SAP's refusal in its words.
-For `LOCAL_*` and `UNIT_TEST` (a `DELETE` on an include answers `405`), `HandlerDelete` is one
+For `LOCAL_*` and `UNIT_TEST` (a `DELETE` on an include answers `405`), `HandlerWrite` `delete` is one
 `PUT` of empty content under the `lock_handle` given — the class's lock; no lock, unlock or
 activation of its own. `CDS_UNIT_TEST` deletes its test class.
 
@@ -280,7 +280,7 @@ empty listing with `blank` stating both readings — `part: metadata` of the pac
 apart. `urls` (up to five requests, each built from an earlier answer) and `contents` (the package
 walk) are refused in batch mode (`batch_not_recordable`).
 
-Compact `HandlerActivate` is one request, in batch mode and outside it alike. One object of
+Compact `HandlerWrite` `activate` is one request, in batch mode and outside it alike. One object of
 CLASS, PROGRAM, INTERFACE, FUNCTION_GROUP, TABLE, STRUCTURE, DDL, DOMAIN, DATA_ELEMENT,
 BEHAVIOR_DEFINITION or METADATA_EXTENSION (by `object_type` or its ADT code) is the per-object
 `POST /sap/bc/adt/activation`, answering the verdict. Every other call is the one
@@ -334,16 +334,16 @@ client, with three objects — a class, an interface and a domain — in a packa
 request. Each phase was one `HandlerBatch` begin, the calls, end, then the answers by number:
 
 1. reads — `HandlerGet` part `metadata` of each object, each answering `404` (the names are free);
-2. create — `HandlerCreate` × 3;
+2. create — `HandlerWrite` `create` × 3;
 3. reads — `HandlerGet` part `metadata` of the domain, the document its write sends back whole;
-4. lock — `HandlerLock` × 3, the lock handles read from the answers;
-5. write — `HandlerUpdate` × 3 under those handles: the class's and the interface's sources, the
+4. lock — `HandlerWrite` `lock` × 3, the lock handles read from the answers;
+5. write — `HandlerWrite` `update` × 3 under those handles: the class's and the interface's sources, the
    domain's whole document in `source_code`;
-6. unlock — `HandlerLock` `action: unlock` × 3;
-7. activate — `HandlerActivate` × 3, one object each, each answering `activated: true`;
+6. unlock — `HandlerWrite` `action: unlock` × 3;
+7. activate — `HandlerWrite` `activate` × 3, one object each, each answering `activated: true`;
 8. reads — `HandlerGet` × 3: the sources and the document as written;
-9. deletion check — `HandlerDeletionCheck` × 3, each answering `deletable: true`;
-10. delete — `HandlerDelete` × 3;
+9. deletion check — `HandlerWrite` `delete_check` × 3, each answering `deletable: true`;
+10. delete — `HandlerWrite` `delete` × 3;
 11. reads — `HandlerGet` part `metadata` of each object, each answering `404`.
 
 | Destination | Result | Runs |
@@ -391,7 +391,7 @@ Within those rules, the tools below send a phase of one read — and, in some, t
 object — as single requests rather than as an envelope of one part. That is an implementation
 choice, not a rule: an envelope of one part would be as correct.
 
-- **Function module group checks.** A group activation (`ActivateObjects`, `HandlerActivate` with
+- **Function module group checks.** A group activation (`ActivateObjects`, `HandlerWrite` `activate` with
   `objects`) and `GetWhereUsed` with several `GROUP|FM` targets check, before anything else, that
   each function module is in the group its reference names, from the module's metadata. Two or
   more modules have their metadata reads in one envelope; the answer is the one read one after
@@ -531,7 +531,7 @@ measured on a system.
 The tools that read several independent things inside one call (the package walks,
 `GetObjectInfo`, `SearchSource`, `GetStructuresList`, `GetEnhancements`,
 `DescribeByList`, `GetWhereUsed`, `RuntimeListFeeds`, and the function module group checks of a
-group activation — `ActivateObjects`, `HandlerActivate` with `objects`)
+group activation — `ActivateObjects`, `HandlerWrite` `activate` with `objects`)
 send them in envelopes to `/sap/bc/adt/communication/batch`.
 Whether a destination has that endpoint is learned only from the outer status of its first
 envelope: `2xx` means served, for good; `404` means not served, and from then on that
@@ -683,26 +683,15 @@ one envelope cannot hold a request built from another's answer. Each is refused
 
 <!-- batch-handlers:start -->
 
-110 entries, rendered from `tools/batch-handlers.json`. A tool that is not listed is refused in batch mode. A set serves an entry when it serves the tool.
+111 entries, rendered from `tools/batch-handlers.json`. A tool that is not listed is refused in batch mode. A set serves an entry when it serves the tool.
 
 ### Compact sets (`mcp-abap-adt-compact`, `-compact-http`; with `--set ro` the reads)
 
 | Tool | Recorded | Sends |
 |---|---|---|
-| `HandlerActivate` | when objects is absent and object_adt_type is absent and object_type is one of DOMAIN, DATA_ELEMENT, TABLE, STRUCTURE, DDL, CLASS, PROGRAM, INTERFACE, FUNCTION_GROUP, BEHAVIOR_DEFINITION, METADATA_EXTENSION, BEHAVIOR_IMPLEMENTATION | POST /sap/bc/adt/activation?method=activate&preauditRequested=true for the one object (a type the per-object activation maps) |
-| `HandlerActivate` | when objects is given and the type of every objects item is any value but FUGR/FF, function, functionmodule, function_module, func | one request: POST /sap/bc/adt/activation/runs?method=activate&preauditRequested=… for the objects listed, answering { run_id } (one object of a type the per-object activation maps: POST /sap/bc/adt/activation?method=activate) |
-| `HandlerActivate` | when objects is absent and object_adt_type is given and object_adt_type is any value but FUGR/FF, function, functionmodule, function_module, func | one request: POST /sap/bc/adt/activation/runs?method=activate&preauditRequested=… for the one object, answering { run_id } (a code the per-object activation maps: POST /sap/bc/adt/activation?method=activate) |
-| `HandlerActivate` | when objects is absent and object_adt_type is absent and object_type is one of PACKAGE, SERVICE_DEFINITION, SERVICE_BINDING, INCLUDE, TYPE_GROUP, ADOBE_FORM, TABLE_TYPE, PROGRAM_TEXT_ELEMENTS, FUNCTION_GROUP_TEXT_ELEMENTS, CLASS_TEXT_ELEMENTS | POST /sap/bc/adt/activation/runs?method=activate&preauditRequested=true for the one object, answering { run_id } (PROGRAM_TEXT_ELEMENTS on premise only) |
 | `HandlerCdsUnitTestResult` | when run_id is given | GET /sap/bc/adt/abapunit/results/{run_id}[?withNavigationUris=false] |
 | `HandlerCdsUnitTestStatus` | every call | GET /sap/bc/adt/abapunit/runs/{id}?withLongPolling=true |
 | `HandlerCheckRun` | when object_type is any value but FUNCTION_MODULE | POST /sap/bc/adt/checkruns?reporters=abapCheckRun for the one object (/checkruns for a package) |
-| `HandlerCreate` | when object_type is one of DOMAIN, DATA_ELEMENT, TABLE, STRUCTURE, DDL, SERVICE_DEFINITION, SERVICE_BINDING, CLASS, PROGRAM, INTERFACE, FUNCTION_GROUP, FUNCTION_MODULE, BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION, INCLUDE, TYPE_GROUP, ADOBE_FORM, TABLE_TYPE, MESSAGE_CLASS | POST the create request of the type's create() alone ({collection uri}[?corrNr=…]) — no validate, lock, write, unlock, check or activate |
-| `HandlerCreate` | when object_type is PACKAGE and the connection is HTTP | POST /sap/bc/adt/packages[?corrNr=…], the package create alone; over RFC a package is created in an ABAP session of its own, outside the batch |
-| `HandlerDelete` | when object_type is one of PACKAGE, DOMAIN, DATA_ELEMENT, TABLE, STRUCTURE, DDL, SERVICE_DEFINITION, SERVICE_BINDING, CLASS, CDS_UNIT_TEST, PROGRAM, INTERFACE, FUNCTION_GROUP, BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION, INCLUDE, TABLE_TYPE | the deletion request alone: POST /sap/bc/adt/deletion/delete (a metadata extension: DELETE /sap/bc/adt/ddic/ddlx/sources/{name}[?corrNr=…]) |
-| `HandlerDelete` | when lock_handle is given and object_type is one of LOCAL_TEST_CLASS, LOCAL_TYPES, LOCAL_DEFINITIONS, LOCAL_MACROS, UNIT_TEST | PUT of empty content to the class include under the lock_handle given ({class uri}/includes/{include}?lockHandle=…[&corrNr=…]) |
-| `HandlerDelete` | when lock_handle is given and object_type is TYPE_GROUP | DELETE /sap/bc/adt/ddic/typegroups/{name}?lockHandle=…[&corrNr=…], the type group under the lock_handle given |
-| `HandlerDelete` | when lock_handle is given and object_type is ADOBE_FORM | DELETE /sap/bc/adt/formobjects/sfpf5f/{name}?lockHandle=…[&corrNr=…], the Adobe form under the lock_handle given |
-| `HandlerDeletionCheck` | when object_type is any value but FUNCTION_MODULE | POST /sap/bc/adt/deletion/check for the one object |
 | `HandlerFeed` | when action is view | GET /sap/bc/adt/runtime/dump/{id} (the view asked), or a Gateway error's own document GET /sap/bc/adt/gw/errorlog/{kind}/{opid} |
 | `HandlerFeed` | when action is list and feed_type is any value but gateway_errors | GET /sap/bc/adt/runtime/dumps (feed_type system_messages: /sap/bc/adt/runtime/systemmessages) with $top (1 to 100), to, from and the dump filters: one page, SAP's next link answered as next_to |
 | `HandlerFeed` | when action is list and feed_type is gateway_errors and from is absent and to is absent | feed_type gateway_errors without from and to: GET /sap/bc/adt/gw/errorlog with $top (1 to 100), one page; with from or to the log tables may be read after the feed's answer, so it is not an entry |
@@ -718,17 +707,11 @@ one envelope cannot hold a request built from another's answer. Each is refused
 | `HandlerGet` | when part is draft and a FUNCTION_MODULE, if read, is named GROUP\|MODULE or with function_group_name | as the full set's draft read: for each part of the object, GET its source or metadata ?version=active, ?version=inactive and ?version=workingArea, all sent together |
 | `HandlerGet` | when the call reads a table's or a structure's components | one request: GET the object's element info (as the full set's GetDdicFields) |
 | `HandlerGetData` | every call | POST /sap/bc/adt/datapreview/freestyle with sql_query, or with SELECT * FROM object_name, as the body |
-| `HandlerLock` | when action is lock (absent reads as lock) and object_type is one of CLASS, PROGRAM, INTERFACE, FUNCTION_GROUP, TABLE, STRUCTURE, DDL, DOMAIN, DATA_ELEMENT, BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION, SERVICE_DEFINITION, SERVICE_BINDING, INCLUDE, TYPE_GROUP, ADOBE_FORM, TABLE_TYPE, TABLE_SETTINGS, PROGRAM_TEXT_ELEMENTS, FUNCTION_GROUP_TEXT_ELEMENTS, CLASS_TEXT_ELEMENTS | POST {object uri}?_action=LOCK&accessMode=MODIFY, stateful |
-| `HandlerLock` | when action is lock (absent reads as lock) and object_type is PACKAGE and the connection is HTTP | POST /sap/bc/adt/packages/{name}?_action=LOCK&accessMode=MODIFY, stateful; over RFC the package lock is held in an ABAP session of its own, outside the batch |
-| `HandlerLock` | when action is unlock and object_type is one of CLASS, PROGRAM, INTERFACE, FUNCTION_GROUP, TABLE, STRUCTURE, DDL, DOMAIN, DATA_ELEMENT, BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION, SERVICE_DEFINITION, SERVICE_BINDING, INCLUDE, TYPE_GROUP, ADOBE_FORM, TABLE_TYPE, TABLE_SETTINGS, PROGRAM_TEXT_ELEMENTS, FUNCTION_GROUP_TEXT_ELEMENTS, CLASS_TEXT_ELEMENTS and lock_handle is given | POST {object uri}?_action=UNLOCK&lockHandle=…, stateful |
-| `HandlerLock` | when action is unlock and object_type is PACKAGE and lock_handle is given and the connection is HTTP | POST /sap/bc/adt/packages/{name}?_action=UNLOCK&lockHandle=…, stateful; over RFC the package lock is held in an ABAP session of its own, outside the batch |
 | `HandlerProfileList` | every call | GET /sap/bc/adt/runtime/traces/abaptraces |
 | `HandlerProfileRun` | every call | POST /sap/bc/adt/oo/classrun/{name} or /sap/bc/adt/programs/programrun/{name}; with profiler_id, ?profilerId={profiler_id} |
 | `HandlerProfileSchedule` | every call | POST /sap/bc/adt/runtime/traces/abaptraces/parameters: schedules a trace and answers its profiler_id |
 | `HandlerProfileView` | every call | GET …/runtime/traces/abaptraces/{id}/hitlist, /statements or /dbAccesses (mode analyze: summarised locally) |
 | `HandlerRepository` | when action is one of inactive_objects, transaction, adt_types | one request: GET inactive objects, a transaction's properties, or the repository type list, as selected |
-| `HandlerServiceBindingListTypes` | every call | GET /sap/bc/adt/businessservices/bindings/bindingtypes |
-| `HandlerServiceBindingValidate` | every call | POST /sap/bc/adt/cts/transportchecks |
 | `HandlerSystem` | when action is search_object | search_object: GET /sap/bc/adt/repository/informationsystem/search?operation=quickSearch&query=…&maxResults=…[&objectType=…] |
 | `HandlerSystem` | when action is where_used and objects is absent and enable_all_types is any value but true and enable_only_types is absent and disable_types is absent and in_object is absent and object_identifiers is absent and object_type is any value but FUGR/FF, function, functionmodule, function_module, func | where_used of one object without a type filter and without in_object: POST /sap/bc/adt/repository/informationsystem/usageReferences?uri=… with the default scope; with in_object its code lines are read with the identifiers that answer returns, and with object_identifiers a usage that came without a line is asked again alone, so neither is an entry |
 | `HandlerSystem` | when action is atc_status | atc_status: GET /sap/bc/adt/atc/runs/{id} |
@@ -742,12 +725,30 @@ one envelope cannot hold a request built from another's answer. Each is refused
 | `HandlerUnitTestRun` | when runner is sync | POST /sap/bc/adt/abapunit/testruns: runs every test class of each container named and answers the finished result |
 | `HandlerUnitTestRun` | when runner is async (absent reads as async) | POST /sap/bc/adt/abapunit/runs: starts the run and answers its id; the result is read with HandlerUnitTestStatus / HandlerUnitTestResult |
 | `HandlerUnitTestStatus` | every call | GET /sap/bc/adt/abapunit/runs/{id}?withLongPolling=true |
-| `HandlerUpdate` | when lock_handle is given and object_type is one of DOMAIN, DATA_ELEMENT, FUNCTION_GROUP, TABLE, STRUCTURE, DDL, SERVICE_DEFINITION, SERVICE_BINDING, CLASS, LOCAL_TEST_CLASS, LOCAL_TYPES, LOCAL_DEFINITIONS, LOCAL_MACROS, UNIT_TEST, CDS_UNIT_TEST, PROGRAM, INTERFACE, BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION, INCLUDE, TYPE_GROUP, TABLE_TYPE, CLASS_TEXT_ELEMENTS | one request under the lock_handle given: PUT of the source, the class include or the metadata document as given ({object uri}…?lockHandle=…[&corrNr=…]); for SERVICE_BINDING its publication request |
-| `HandlerUpdate` | when lock_handle is given and object_type is PACKAGE and the connection is HTTP | PUT /sap/bc/adt/packages/{name}?lockHandle=…[&corrNr=…], the metadata document as given; over RFC the package lock is held in an ABAP session of its own, outside the batch |
-| `HandlerUpdate` | when lock_handle is given and object_type is ADOBE_FORM and part is metadata | PUT /sap/bc/adt/formobjects/sfpf5f/{name}?lockHandle=…[&corrNr=…], the Adobe form's metadata document as given (its layout and data provider are a write and its read-back each) |
-| `HandlerValidate` | every call | POST the type's validation endpoint (…/validation?objname=…, /cts/transportchecks for a service binding) |
 | `HandlerVersionHistory` | when action is list and object_type is any value but function_module, enhancement | one request: GET the object's version feed; function modules and enhancements can need dependent requests |
 | `HandlerVersionHistory` | when action is one of source, diff and object_type is any value but domain, data_element, table_type | one request for source or two independent requests for diff: GET each content URI given |
+| `HandlerWrite` | when action is binding_types | GET /sap/bc/adt/businessservices/bindings/bindingtypes |
+| `HandlerWrite` | when action is create and object_type is one of DOMAIN, DATA_ELEMENT, TABLE, STRUCTURE, DDL, SERVICE_DEFINITION, SERVICE_BINDING, CLASS, PROGRAM, INTERFACE, FUNCTION_GROUP, FUNCTION_MODULE, BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION, INCLUDE, TYPE_GROUP, ADOBE_FORM, TABLE_TYPE, MESSAGE_CLASS | POST the create request of the type's create() alone ({collection uri}[?corrNr=…]) — no validate, lock, write, unlock, check or activate |
+| `HandlerWrite` | when action is create and object_type is PACKAGE and the connection is HTTP | POST /sap/bc/adt/packages[?corrNr=…], the package create alone; over RFC a package is created in an ABAP session of its own, outside the batch |
+| `HandlerWrite` | when action is lock and object_type is one of CLASS, PROGRAM, INTERFACE, FUNCTION_GROUP, TABLE, STRUCTURE, DDL, DOMAIN, DATA_ELEMENT, BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION, SERVICE_DEFINITION, SERVICE_BINDING, INCLUDE, TYPE_GROUP, ADOBE_FORM, TABLE_TYPE, TABLE_SETTINGS, PROGRAM_TEXT_ELEMENTS, FUNCTION_GROUP_TEXT_ELEMENTS, CLASS_TEXT_ELEMENTS | POST {object uri}?_action=LOCK&accessMode=MODIFY, stateful |
+| `HandlerWrite` | when action is lock and object_type is PACKAGE and the connection is HTTP | POST /sap/bc/adt/packages/{name}?_action=LOCK&accessMode=MODIFY, stateful; over RFC the package lock is held in an ABAP session of its own, outside the batch |
+| `HandlerWrite` | when action is unlock and object_type is one of CLASS, PROGRAM, INTERFACE, FUNCTION_GROUP, TABLE, STRUCTURE, DDL, DOMAIN, DATA_ELEMENT, BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION, SERVICE_DEFINITION, SERVICE_BINDING, INCLUDE, TYPE_GROUP, ADOBE_FORM, TABLE_TYPE, TABLE_SETTINGS, PROGRAM_TEXT_ELEMENTS, FUNCTION_GROUP_TEXT_ELEMENTS, CLASS_TEXT_ELEMENTS and lock_handle is given | POST {object uri}?_action=UNLOCK&lockHandle=…, stateful |
+| `HandlerWrite` | when action is unlock and object_type is PACKAGE and lock_handle is given and the connection is HTTP | POST /sap/bc/adt/packages/{name}?_action=UNLOCK&lockHandle=…, stateful; over RFC the package lock is held in an ABAP session of its own, outside the batch |
+| `HandlerWrite` | when action is update and lock_handle is given and object_type is one of DOMAIN, DATA_ELEMENT, FUNCTION_GROUP, TABLE, STRUCTURE, DDL, SERVICE_DEFINITION, SERVICE_BINDING, CLASS, CDS_UNIT_TEST, PROGRAM, INTERFACE, BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION, INCLUDE, TYPE_GROUP, TABLE_TYPE, CLASS_TEXT_ELEMENTS | one request under the lock_handle given: PUT of the source, the class include or the metadata document as given ({object uri}…?lockHandle=…[&corrNr=…]); for SERVICE_BINDING its publication request |
+| `HandlerWrite` | when action is update and lock_handle is given and object_type is PACKAGE and the connection is HTTP | PUT /sap/bc/adt/packages/{name}?lockHandle=…[&corrNr=…], the metadata document as given; over RFC the package lock is held in an ABAP session of its own, outside the batch |
+| `HandlerWrite` | when action is delete and object_type is one of PACKAGE, DOMAIN, DATA_ELEMENT, TABLE, STRUCTURE, DDL, SERVICE_DEFINITION, SERVICE_BINDING, CLASS, CDS_UNIT_TEST, PROGRAM, INTERFACE, FUNCTION_GROUP, BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION, INCLUDE, TABLE_TYPE | the deletion request alone: POST /sap/bc/adt/deletion/delete (a metadata extension: DELETE /sap/bc/adt/ddic/ddlx/sources/{name}[?corrNr=…]) |
+| `HandlerWrite` | when action is delete and lock_handle is given and object_type is CLASS and include is given | PUT of empty content to the class include under the lock_handle given ({class uri}/includes/{include}?lockHandle=…[&corrNr=…]) |
+| `HandlerWrite` | when action is delete and lock_handle is given and object_type is TYPE_GROUP | DELETE /sap/bc/adt/ddic/typegroups/{name}?lockHandle=…[&corrNr=…], the type group under the lock_handle given |
+| `HandlerWrite` | when action is delete and lock_handle is given and object_type is ADOBE_FORM | DELETE /sap/bc/adt/formobjects/sfpf5f/{name}?lockHandle=…[&corrNr=…], the Adobe form under the lock_handle given |
+| `HandlerWrite` | when action is update and lock_handle is given and object_type is ADOBE_FORM and part is metadata | PUT /sap/bc/adt/formobjects/sfpf5f/{name}?lockHandle=…[&corrNr=…], the Adobe form's metadata document as given (its layout and data provider are a write and its read-back each) |
+| `HandlerWrite` | when action is activate and objects is absent and object_adt_type is absent and object_type is one of DOMAIN, DATA_ELEMENT, TABLE, STRUCTURE, DDL, CLASS, PROGRAM, INTERFACE, FUNCTION_GROUP, BEHAVIOR_DEFINITION, METADATA_EXTENSION, BEHAVIOR_IMPLEMENTATION | POST /sap/bc/adt/activation?method=activate&preauditRequested=true for the one object (a type the per-object activation maps) |
+| `HandlerWrite` | when action is activate and objects is given and the object_adt_type of every objects item is any value but FUGR/FF, function, functionmodule, function_module, func | one request: POST /sap/bc/adt/activation/runs?method=activate&preauditRequested=… for the objects listed, answering { run_id } (one object of a type the per-object activation maps: POST /sap/bc/adt/activation?method=activate) |
+| `HandlerWrite` | when action is activate and objects is absent and object_adt_type is given and object_adt_type is any value but FUGR/FF, function, functionmodule, function_module, func | one request: POST /sap/bc/adt/activation/runs?method=activate&preauditRequested=… for the one object, answering { run_id } (a code the per-object activation maps: POST /sap/bc/adt/activation?method=activate) |
+| `HandlerWrite` | when action is activate and objects is absent and object_adt_type is absent and object_type is one of PACKAGE, SERVICE_DEFINITION, SERVICE_BINDING, INCLUDE, TYPE_GROUP, ADOBE_FORM, TABLE_TYPE, PROGRAM_TEXT_ELEMENTS, FUNCTION_GROUP_TEXT_ELEMENTS, CLASS_TEXT_ELEMENTS | POST /sap/bc/adt/activation/runs?method=activate&preauditRequested=true for the one object, answering { run_id } (PROGRAM_TEXT_ELEMENTS on premise only) |
+| `HandlerWrite` | when action is delete_check and object_type is any value but FUNCTION_MODULE | POST /sap/bc/adt/deletion/check for the one object |
+| `HandlerWrite` | when action is validate | POST the type's validation endpoint (…/validation?objname=…, /cts/transportchecks for a service binding) |
+| `HandlerWrite` | when action is activation_status and run_id is given | GET /sap/bc/adt/activation/runs/{run_id}; with with_long_polling true, GET /sap/bc/adt/activation/runs/{run_id}?withLongPolling=true, which SAP holds until the run ends |
+| `HandlerWrite` | when action is activation_results and run_id is given | GET /sap/bc/adt/activation/results/{run_id} |
 
 ### Core sets (`mcp-abap-adt`, `-http`): envelopes
 

@@ -1933,19 +1933,9 @@
         "schema": "ef581b96c69cc5541942747acdb39b46dd3d992b1057102f660f8ddf6bb2d84a"
       },
       {
-        "name": "HandlerValidate",
-        "description": "[read-only] Validates the name of a new repository object of the type object_type names.",
-        "schema": "d96fdaf72a44bef07a7903b189e18439481bf387e67e5affe5a11b9b5bcb9ceb"
-      },
-      {
         "name": "HandlerCheckRun",
         "description": "[read-only] Checks the syntax of a repository object of the type object_type names.",
         "schema": "ca6fbdfaa21ce73a89a4c8b5335800931a5e09c14711c6782d43a782fcb2a8bd"
-      },
-      {
-        "name": "HandlerDeletionCheck",
-        "description": "[read-only] Checks whether a repository object of the type object_type names can be deleted.",
-        "schema": "f1dacaee20677a6e52bbd80bfb027b3dc4f70b7aa53a1a9360120f1c435d3d32"
       },
       {
         "name": "HandlerUnitTestStatus",
@@ -1983,49 +1973,14 @@
         "schema": "1e4aee75f2c82a651bb95f63370f70ce33728159f7f11ef4091a3b68a9cb4d30"
       },
       {
-        "name": "HandlerServiceBindingListTypes",
-        "description": "[read-only] Lists the service binding (SRVB) types the system offers, such as OData V2 and OData V4, in the format asked.",
-        "schema": "3987c8d1927c8d8f135cff19d41bd4e6140be321f5a2c2636721ecd8171ae01f"
-      },
-      {
-        "name": "HandlerServiceBindingValidate",
-        "description": "[read-only] Validates a new OData service binding (SRVB) for a service definition (SRVD), in the package (DEVC) and version given, by SAP's transport check of its name and package.",
-        "schema": "39db2c879767b15e1622ac7ca793a2858765411e2c300133af8d723a9fb48119"
-      },
-      {
-        "name": "HandlerCreate",
-        "description": "Creates a repository object of the type object_type names.",
-        "schema": "8748fa9c9246990b9893c00614d9d1f2cc194a1411af3792402058941b067361"
-      },
-      {
-        "name": "HandlerUpdate",
-        "description": "Updates a repository object of the type object_type names. Over Streamable HTTP it runs under the lock's state_handle: send it as the state_handle argument of every call under the lock (or in the x-mcp-state-handle header).",
-        "schema": "0d966e3e4f73d41195200ef80f65c7b37b32f3d16373df0704f20a3c67ba913b"
-      },
-      {
-        "name": "HandlerUpdatePartial",
-        "description": "Updates part of a source object under the lock object_type names, by a unified diff relative to the part or to the whole source it lies in. Copy include, source_hash and include-relative first_line/last_line from the source-part read; for inactive use the last update's hash; reread on source_changed. A diff holds the bare code: the read's numbers are left out. Over Streamable HTTP it runs under the lock's state_handle: send it as the state_handle argument of every call under the lock (or in the x-mcp-state-handle header).",
-        "schema": "934002df8ce050a88325764b3c48f8926f14c71d15dfb128c3d5daa6a2ae11df"
-      },
-      {
-        "name": "HandlerDelete",
-        "description": "Deletes a repository object of the type object_type names. Over Streamable HTTP it runs under the lock's state_handle: send it as the state_handle argument of every call under the lock (or in the x-mcp-state-handle header).",
-        "schema": "298c43c28ac2d6cceb36062373dc13468a7696114e45f3dd1215591c4330a810"
-      },
-      {
-        "name": "HandlerActivate",
-        "description": "Activates a repository object of the type object_type names, another object by its ADT type, or several objects together.",
-        "schema": "3304f87eb1efe87443e8d9bc118d2f3fdda8a02e5d39648fc1d5a10b58ce48c4"
+        "name": "HandlerWrite",
+        "description": "Creates a repository object, writes a repository object under its lock, deletes a repository object, checks whether a repository object can be deleted, locks a repository object for editing, releases a lock, activates repository objects, validates a new repository object's name, lists the OData binding types the system offers, reads an activation run's status, reads an activation run's results. Over Streamable HTTP a lock is taken inside a long session, and a lock that gives a non-empty lock_handle gives the state_handle of that session: send it as the state_handle argument of every call under the lock, the lock itself included (or in the x-mcp-state-handle header). Over Streamable HTTP it runs under the lock's state_handle: send it as the state_handle argument of every call under the lock (or in the x-mcp-state-handle header). Over Streamable HTTP an unlock runs under the state_handle the lock gave: send it as the state_handle argument (or in the x-mcp-state-handle header). With part edits, send the source_hash and the first_line/last_line the source-part read gave; for inactive use the last update's hash; reread on source_changed. A diff holds the bare code: the read's numbers are left out.",
+        "schema": "cfe4f789a447545e62b937eb345de7430a4c22c2303e71024a9f7f61724855d8"
       },
       {
         "name": "HandlerTransport",
         "description": "Creates a workbench or customizing transport with its first task, of the type asked, creates a task of the type asked under an existing transport, owned by the SAP user named, adds an existing ABAP object to a transport task, so it travels with the task's transport, removes a named object from a transport task, at its position among the task's objects, moves objects from one transport task to another, each at its position in the task it leaves, sorts the objects of a transport task and merges its duplicates.",
         "schema": "a18961c16dd29abebfd06d7bad9d1b58b9e2a56fcfd0dbefbbd9471bb9c3d181"
-      },
-      {
-        "name": "HandlerLock",
-        "description": "Locks or unlocks a repository object of the type object_type names for editing. Over Streamable HTTP a lock is taken inside a long session, and a lock that gives a non-empty lock_handle gives the state_handle of that session: send it as the state_handle argument of every call under the lock, the lock itself included (or in the x-mcp-state-handle header). Over Streamable HTTP an unlock runs under the state_handle the lock gave: send it as the state_handle argument (or in the x-mcp-state-handle header).",
-        "schema": "5ecdd68ebab77268a9e8378cdf892c1ed7099dcf3414cc1a6c55d3c3c47df117"
       },
       {
         "name": "HandlerUnitTestRun",
@@ -2090,7 +2045,7 @@
       {
         "name": "FindTool",
         "description": "[read-only] Finds the tools this server serves by action, object or a few words of the task, with each tool's purpose and tool hint, and a script-only tool's call.",
-        "schema": "f09d2488a33c17a17a608cf53d0ea7545f70f072b89dd352c3dbe1e6ff1d8de7"
+        "schema": "ed29299dda81e63ba36ad653f83c876a02dcab566ca37b4571a1cb1dffde4732"
       },
       {
         "name": "FindScript",

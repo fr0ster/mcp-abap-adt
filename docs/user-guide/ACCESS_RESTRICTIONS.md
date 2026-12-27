@@ -104,8 +104,8 @@ SAP's authorization of the connected user stays the boundary under all three.
 restrictions:
   deny-actions:
     - Delete*
-    - HandlerDelete
-    - HandlerActivate.CLAS/OC
+    - HandlerWrite delete
+    - HandlerWrite.activate.CLAS/OC
     - HandlerGetData.sql
   allowed-packages:
     - ZTEAM/**
@@ -125,7 +125,7 @@ YAML key alike. One message names every fault of all three lists and of the conf
 ```
 
 - An entry is judged against everything the four binaries serve: core and compact, either set, either transport, every
-  system type, the data tools on or off. A real tool that only this launch does not serve is no mistake: `HandlerDelete`
+  system type, the data tools on or off. A real tool that only this launch does not serve is no mistake: `HandlerWrite` `delete`
   on a core binary, `UpdateClass` under `--set ro`, `SessionOpen` over stdio, `RuntimeRunProgram` on
   ABAP Cloud. The entry changes nothing here, and [the start line](#the-start-line) names it. Read that line where a list
   seems to have no effect: a name of the other family shows there.
@@ -134,7 +134,7 @@ YAML key alike. One message names every fault of all three lists and of the conf
   stop the start first, each in words of its own, before the entries are read.
 - The config file is checked whole: a list in it is checked also where a flag or a variable overrides it.
 - The 23.x name `HandlerUnlock` still works in `deny-actions` and `script-only-actions` of the compact binaries
-  ([below](#denied-actions)); a core binary names it in the start line. In `allow-actions` it opened nothing and stops the start: write `HandlerLock.unlock`.
+  ([below](#denied-actions)); a core binary names it in the start line. In `allow-actions` it opened nothing and stops the start: write `HandlerWrite.unlock`.
 - `GetIncludesList` and `HandlerRepository.include_tree` were removed in 26.6.0. An entry naming either stops the start in any of
   the three lists, as an entry that names nothing among the core or the compact tools. A program's includes are the elements of type `PROG/I` in its outline
   (`GetObjectOutline`, or `HandlerGetPartial` on compact), each then read on its own.
@@ -164,8 +164,8 @@ The allowlist takes exact `Tool` or `Tool.value` entries, including exact suppor
 --allow-actions=HandlerGet.PROGRAM`, `HandlerGet` is listed with `object_type` `PROGRAM` alone; a
 call naming another value is refused, nothing sent. `HandlerGetData.sql` alone leaves the SQL
 mode, with `sql_query` required. A tool with two dispatching arguments needs a value of each:
-`HandlerLock.lock` alone lists no `HandlerLock`; `HandlerLock.CLASS,HandlerLock.lock` lists it for
-`CLASS` with both actions; `HandlerLock.CLASS,HandlerLock.unlock` lets an unlock of another type
+`HandlerWrite.lock` alone lists no `HandlerWrite` `lock`; `HandlerWrite.lock.CLASS,HandlerWrite.lock` lists it for
+`CLASS` with both actions; `HandlerWrite.lock.CLASS,HandlerWrite.unlock` lets an unlock of another type
 through and refuses a new lock on it. A tool the allowlist leaves out does not come back through
 another form: with the background-run tools not granted, a long read lists no `background`.
 
@@ -409,16 +409,16 @@ does not see it and cannot call it. No call checks a deny list.
 | `*` | every tool and action in the binary |
 | `Tool` | the tool (`DeleteClass`) |
 | `Prefix*` | every tool whose name starts with `Prefix` (`Delete*`) |
-| `Tool.value` | one value of a compact tool's dispatching argument: `object_type` (HandlerActivate, HandlerCheckRun, HandlerCreate, HandlerDelete, HandlerDeletionCheck, HandlerGet, HandlerGetPartial, HandlerVersionHistory, HandlerLock (and its `action`: `HandlerLock.lock`, `HandlerLock.unlock`), HandlerUpdate, HandlerUpdatePartial, HandlerValidate), `target_type` (HandlerProfileRun), `action` (HandlerAbapGit, HandlerBatch, HandlerDebug, HandlerRepository, HandlerSession, HandlerSystem, HandlerVersionHistory); and `HandlerGetData.sql`, the `sql_query` mode |
-| `Tool.CODE` | on HandlerActivate and HandlerGet, an ADT type code as the ADT tables write it (`HandlerActivate.CLAS/OC`, `HandlerGet.DDLS/DF`) |
-| `Tool.prefix*` | every value (and, on HandlerActivate and HandlerGet, every code) starting with `prefix` (`HandlerDebug.get_*`; `HandlerActivate.CLAS*` names `CLASS` and `CLAS/OC`) |
+| `Tool.value` | one value of a compact tool's dispatching argument: `object_type` (HandlerWrite activate, HandlerCheckRun, HandlerWrite create, HandlerWrite delete, HandlerWrite delete_check, HandlerGet, HandlerGetPartial, HandlerVersionHistory, HandlerWrite lock (and its `action`: `HandlerWrite.lock`, `HandlerWrite.unlock`), HandlerWrite update, HandlerWrite update (part edits), HandlerWrite validate), `target_type` (HandlerProfileRun), `action` (HandlerAbapGit, HandlerBatch, HandlerDebug, HandlerRepository, HandlerSession, HandlerSystem, HandlerVersionHistory); and `HandlerGetData.sql`, the `sql_query` mode |
+| `Tool.CODE` | on HandlerWrite activate and HandlerGet, an ADT type code as the ADT tables write it (`HandlerWrite.activate.CLAS/OC`, `HandlerGet.DDLS/DF`) |
+| `Tool.prefix*` | every value (and, on HandlerWrite activate and HandlerGet, every code) starting with `prefix` (`HandlerDebug.get_*`; `HandlerWrite.activate.CLAS*` names `CLASS` and `CLAS/OC`) |
 
 - Names match exactly, case included. Malformed: `*` other than at the end, `*.value`,
   more than one `.`, an empty part, a tool part with anything but ASCII letters and digits, a
   value with anything but ASCII letters, digits, `_` and `/`.
 - **Each entry denies exactly what it names.** A denied value is removed from the tool's
   schema and its description; every other value stays, even one that reaches the same ADT
-  endpoint (`HandlerActivate.CLASS` leaves `BEHAVIOR_IMPLEMENTATION` and the code `CLAS/OC`).
+  endpoint (`HandlerWrite.activate.CLASS` leaves `BEHAVIOR_IMPLEMENTATION` and the code `CLAS/OC`).
   An administrator who wants a whole object kind out denies every value that names it.
 - **A hidden value leaves the tool's search text too**
   ([TOOL_SEARCH.md](TOOL_SEARCH.md#texts-per-system-type)): on every compact tool narrowed by
@@ -438,29 +438,27 @@ does not see it and cannot call it. No call checks a deny list.
   share, and its sentence keeps only that value's items beside the wording all values share
   (`HandlerDebug.set_stack_position` alone: "select a stack frame", no stepping;
   `HandlerDebug.delete_debuggee` alone: "cancel an AMDP debuggee", no ending the session).
-  Shared wording stays as written: `HandlerUpdatePartial` narrowed to `INTERFACE` still opens
+  Shared wording stays as written: `HandlerWrite` `update` with `part: "edits"` narrowed to `INTERFACE` still opens
   with "Change one method, form, module or a few lines of".
-- **An ADT code is a value of its own.** Denying a name leaves its code; `HandlerActivate.CLAS/OC`
+- **An ADT code is a value of its own.** Denying a name leaves its code; `HandlerWrite.activate.CLAS/OC`
   closes the code. While any code of the tool is denied, its code arguments (`objects[].type`
-  and `object_adt_type` on HandlerActivate, `object_adt_type` on HandlerGet) take codes as
+  and `object_adt_type` on HandlerWrite activate, `object_adt_type` on HandlerGet) take codes as
   written in upper case only; without a denied code they take every spelling as before.
-- A compact tool stays while any value of any form is left: HandlerActivate is removed only
+- A compact tool stays while any value of any form is left: HandlerWrite activate is removed only
   when every name and every code is denied; HandlerGet and HandlerGetData only by their tool
-  entry. A tool with every name denied but codes left (HandlerActivate, HandlerGet's address
+  entry. A tool with every name denied but codes left (HandlerWrite activate, HandlerGet's address
   parts) loses `object_type`; a variant with nothing left drops out of the tool's
   `available_in`.
 - **HandlerGetPartial is narrowed by object type.** `HandlerGetPartial.CLASS`
   removes class outlines and class source parts from the tool. Existing
   `HandlerGet` denials carry over: `HandlerGet` removes the new tool and
   `HandlerGet.CLASS` or `HandlerGet.CLAS/OC` removes its class reads.
-- **HandlerUpdatePartial is narrowed by object type, and `HandlerUpdate` denials carry over.**
-  `HandlerUpdatePartial.CLASS` removes the partial write of classes. `HandlerUpdate` removes
-  HandlerUpdatePartial too, and `HandlerUpdate.<TYPE>` its `<TYPE>`: each object is written there
-  under its own type (a program include as `INCLUDE`, a function module as `FUNCTION_MODULE`,
-  a function group's includes as `FUNCTION_GROUP`). A class's local includes and the classes
-  written as class includes have no type of their own there, so a denial of `HandlerUpdate.LOCAL_TYPES`,
-  `.LOCAL_DEFINITIONS`, `.LOCAL_MACROS`, `.LOCAL_TEST_CLASS`, `.BEHAVIOR_IMPLEMENTATION`,
-  `.UNIT_TEST` or `.CDS_UNIT_TEST` removes HandlerUpdatePartial's `CLASS`.
+- **A partial update is HandlerWrite's `update`, narrowed by object type.**
+  `HandlerWrite.update.CLASS` closes the update of classes, whole or by `part: "edits"`;
+  `HandlerWrite.update` closes every update. Each object is written there under its own type
+  (a program include as `INCLUDE`, a function module as `FUNCTION_MODULE`, a function group's
+  includes as `FUNCTION_GROUP`); a class's local includes are the class's `update` with its
+  `include`, so `HandlerWrite.update.CLASS` closes them too.
 - **`UpdateSourcePart` inherits the full sets' `Update<Type>` denials, include by include.** An
   entry naming `UpdateSourcePart` (or a prefix such as `Update*`) removes it. An entry naming
   another `Update<Type>` closes exactly the includes that tool writes:
@@ -485,17 +483,17 @@ does not see it and cannot call it. No call checks a deny list.
   before any request: `include_denied`, with `include` and the denied `tool`. A variant with
   every row closed drops out of the tool's `available_in`; with every row closed on both, the
   tool is left out.
-- **`HandlerLock.FUNCTION_INCLUDE` is new in 26.1.0.** No `HandlerLock.<TYPE>` denial written
-  before it closes it: a list that denies lock types one by one adds `HandlerLock.FUNCTION_INCLUDE`.
+- **`HandlerWrite.lock.FUNCTION_INCLUDE` is new in 26.1.0.** No `HandlerWrite.lock.<TYPE>` denial written
+  before it closes it: a list that denies lock types one by one adds `HandlerWrite.lock.FUNCTION_INCLUDE`.
 - **Acquiring a lock requires permission to release it on the same type.** Denying
-  `HandlerLock.unlock` also removes `lock` wherever no exact grant restores the unlock.
-  A policy that allows only `HandlerLock.lock` exposes no lock actions. Denying `HandlerLock.lock`
-  alone leaves `action: unlock` available to release a held lock. `HandlerLock.<TYPE>`
+  `HandlerWrite.unlock` also removes `lock` wherever no exact grant restores the unlock.
+  A policy that allows only `HandlerWrite.lock` exposes no lock actions. Denying `HandlerWrite.lock`
+  alone leaves `action: unlock` available to release a held lock. `HandlerWrite.lock.<TYPE>`
   applies to both actions on that type.
 - **The 23.x `HandlerUnlock` entries never fail open.** `HandlerUnlock` and a prefix naming it
-  (`HandlerUn*`) deny HandlerLock's action unlock and therefore remove unpaired locks.
-  A value entry such as `HandlerUnlock.CLASS` stops the start and points to `HandlerLock.unlock`
-  and `HandlerLock.<TYPE>`.
+  (`HandlerUn*`) deny HandlerWrite lock's action unlock and therefore remove unpaired locks.
+  A value entry such as `HandlerUnlock.CLASS` stops the start and points to `HandlerWrite.unlock`
+  and `HandlerWrite.lock.<TYPE>`.
 - **A name that moved stops the start.** An entry that names a compact tool now an action of
   another tool (`HandlerTransportCreate`) names no tool and is refused in every list, as any entry that names
   nothing; write the new entry ([the names that moved](../MIGRATION-26.6.md#compact-transport-writes-under-one-name)).
@@ -514,11 +512,11 @@ does not see it and cannot call it. No call checks a deny list.
   model ([Script runs](#script-runs)).
 - **The prompts follow the tool policy.** Compact prompts that acquire a lock require both
   `lock` and `unlock` for that target. A prompt lists the `object_type` values whose tools are
-  registered: `CreateClass` or `HandlerCreate.CLASS` removes `class` from `create`;
-  `HandlerLock.CLASS` removes `class` (and every class include) from compact `update`;
+  registered: `CreateClass` or `HandlerWrite.create.CLASS` removes `class` from `create`;
+  `HandlerWrite.lock.CLASS` removes `class` (and every class include) from compact `update`;
   `HandlerSystem.where_used` removes compact `where_used`; `HandlerSystem.transports` removes
   `list` from compact `transport`. A prompt with no value left is not listed, and `Create*` or
-  `HandlerCreate` removes the `create` prompt. No prompt reads a deny entry itself; a value
+  `HandlerWrite` `create` removes the `create` prompt. No prompt reads a deny entry itself; a value
   outside the served set is refused by `prompts/get`
   ([PROMPTS.md](PROMPTS.md)).
 
@@ -531,7 +529,7 @@ checked call that names a package (`package_name`; with
 `object_type` `PACKAGE`, the `object_name` of a lock or an unlock; on a package create, the parent
 `super_package`; the `target.name` of a unit run whose `target.kind` is `package`: `RunAbapUnit`,
 compact `HandlerUnitTestRun`; the `name` of each `objects[]` entry an activation reads as a package,
-and compact `HandlerActivate`'s `object_name` with `object_type` `PACKAGE` or an `object_adt_type`
+and compact `HandlerWrite` `activate`'s `object_name` with `object_type` `PACKAGE` or an `object_adt_type`
 read so; the `object_name` of each transport entry whose type starts with `DEVC`) or a request (`transport_request`,
 `transport_number`, `target_number`) in its arguments runs only when each name matches its own
 list. A call that names several is refused whole when one is outside.
@@ -557,7 +555,7 @@ list. A call that names several is refused whole when one is outside.
   `include_subpackages` covers are not checked one by one. An object target (a class, a program)
   is not checked.
 - **An activation's package entries** (`ActivateObjects`, `ActivateObjectLow`, compact
-  `HandlerActivate`): an entry is a package when the activation reads its type as `DEVC/K` — the
+  `HandlerWrite` `activate`): an entry is a package when the activation reads its type as `DEVC/K` — the
   code in either case, the main type `DEVC`, or the name `package`; any other entry is not checked.
 - **A transport entry whose type starts with `DEVC`**, `DEVC/K` included (`MoveTransportObjects` for each `objects[]` entry,
   `AddTransportObject` and `RemoveTransportObject` for the one object, and compact
@@ -720,7 +718,7 @@ Each server writes one line on stderr at start (a pooled http server once):
 
 ```
 [MCP] Access restrictions: none
-[MCP] Access restrictions: deny-actions 4 (matching nothing here: HandlerDelete), allowed-packages 3 (package tree read), allowed-requests 2
+[MCP] Access restrictions: deny-actions 4 (matching nothing here: HandlerWrite delete), allowed-packages 3 (package tree read), allowed-requests 2
 [MCP] Access restrictions: script-only-actions 3 (matching nothing here: GetSqlQuery; closed for everyone: 2)
 ```
 
@@ -891,7 +889,7 @@ profile: my-reads
 
 **On compact a value brings the calls that name none.** A profile that holds any value of `HandlerGet` also serves its
 parts that name no object (the result of an activation run, by `run_id`). In `objects` and `object_adt_type`
-`HandlerActivate` takes the ADT codes of the values the profile holds (`HandlerActivate.CLASS` opens `CLAS/OC`) and the
+`HandlerWrite` `activate` takes the ADT codes of the values the profile holds (`HandlerWrite.activate.CLASS` opens `CLAS/OC`) and the
 codes the profile names itself, no others. `restrictions` still decide: an `allow-actions` list there opens only what it names.
 
 **Your own profile serves exactly what it lists** beside that, and `UseProfile` beside it. The server adds no script, guide or
@@ -954,7 +952,7 @@ every faulty profile, its key and its entries, with the faults of the `restricti
 ```
 
 - An entry that names no tool, or no value of its tool. `GetClass` in a compact binary's file is one, and so is
-  `HandlerGet` in a core one's. The 23.x name `HandlerUnlock` is one too: write `HandlerLock.unlock`.
+  `HandlerGet` in a core one's. The 23.x name `HandlerUnlock` is one too: write `HandlerWrite.unlock`.
 - A malformed entry (`Get*`), a list that is not one, any key but `allow-actions` and `purpose`, a `purpose` that is not one
   line of text.
 - No `allow-actions`, or an empty list: a profile lists what it serves.
@@ -962,7 +960,7 @@ every faulty profile, its key and its entries, with the faults of the `restricti
 
 An entry is judged against everything the family (core or compact) serves: either set, either transport, every system
 type, the data tools on or off. A real tool that only this launch does not serve, such as `UpdateClass` under `--set ro`,
-is no mistake: it is left out, so one file serves several launches. `HandlerLock.lock` is served only together with `HandlerLock.unlock` for the same type: list both.
+is no mistake: it is left out, so one file serves several launches. `HandlerWrite.lock` is served only together with `HandlerWrite.unlock` for the same type: list both.
 
 #### A profile with no tool left
 
@@ -1117,11 +1115,11 @@ the schema cannot drop) is refused at the call, as for any caller.
 The script library (`mcp-abap://library/…`, [its README](../../script-library/README.md)) follows the
 same decision, by tool and by the values a script names. A library script declares in its header
 (`@calls`) the tools it calls and, for a compact tool it calls with one dispatch value, that value
-(`@calls HandlerCreate CLASS`):
+(`@calls HandlerWrite create CLASS`):
 
 - it is shown in its group's catalog only where every one of those tools is among the tools scripts
   may call on this server, every value it names is offered by the tool's schema (a denied value is
-  cut from it, so `HandlerCreate.CLASS` denied hides the compact workaround scripts), and where it
+  cut from it, so `HandlerWrite.create.CLASS` denied hides the compact workaround scripts), and where it
   can be run by its URI — by the model, or by a script;
 - a hidden script is named nowhere in its catalog, and `ReadResource` or a run of its URI answers
   `resource_not_available`, from the model and from a script; a catalog with no script left is

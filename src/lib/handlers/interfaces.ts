@@ -50,7 +50,7 @@ export interface ToolDefinition<S extends z.ZodObject = z.ZodObject> {
   /**
    * The members it offers where no variant is stated, or on every variant
    * when it has no variants — the values a deny entry narrows (its
-   * `object_type`, `target_type`, `action` or `operation`; HandlerLock's
+   * `object_type`, `target_type`, `action` or `operation`; HandlerWrite lock's
    * `action` beside its `object_type`; HandlerGetData's modes `sql` and
    * `table`): set only on a definition an access list narrowed, so its
    * search texts name only the members left.
@@ -78,7 +78,7 @@ export interface VariantToolDefinition<S extends z.ZodObject = z.ZodObject> {
   readonly outputSchema?: z.ZodObject;
   /**
    * The members it offers there — the values of its `object_type`,
-   * `target_type`, `action` or `operation` (HandlerLock: its object types
+   * `target_type`, `action` or `operation` (HandlerWrite lock: its object types
    * and its actions): its search texts name only these.
    */
   readonly members?: readonly string[];
@@ -157,7 +157,7 @@ export interface HandlerEntry<R extends ToolResultLike = ToolResultLike> {
    */
   readonly heldLockOf?: (args: ToolArgs) => string | undefined;
   /**
-   * Whether the call takes a lock that outlives it (compact `HandlerLock`'s
+   * Whether the call takes a lock that outlives it (compact `HandlerWrite` lock's
    * lock), read from its arguments as the SDK parsed them: a script run's
    * cleanup waits for such a call in flight before its session's logoff, so
    * the lock it records is released first.
@@ -215,7 +215,7 @@ export interface StateCreatingCalls {
   readonly values: readonly string[];
   /**
    * What a call that states no value reads as — the handler's own default
-   * (`HandlerLock`: `lock`); absent: such a call creates none.
+   * (`HandlerWrite` lock: `lock`); absent: such a call creates none.
    */
   readonly absent?: string | undefined;
   /**

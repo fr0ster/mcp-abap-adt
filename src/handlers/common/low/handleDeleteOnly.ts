@@ -1,12 +1,12 @@
 /**
- * Compact `HandlerDelete`: one request per call (spec §4.6; the owner's rule —
+ * Compact `HandlerWrite` delete: one request per call (spec §4.6; the owner's rule —
  * compact is one ADT request per tool call).
  *
  * - The types a deletion request removes: that request alone, as
  *   adt-clients' `delete()` sends it. A deletion takes no lock — a lock held on
  *   the object is what makes ADT refuse it (`handleDeleteClass.ts`) — and the
  *   deletion check is a call of its own (`handleDeletionCheck`, compact's
- *   `HandlerDeletionCheck`). SAP's answer is the result, as it came.
+ *   `HandlerWrite` delete_check). SAP's answer is the result, as it came.
  * - A class's local includes (LOCAL_TEST_CLASS, LOCAL_TYPES,
  *   LOCAL_DEFINITIONS, LOCAL_MACROS) and its unit tests (UNIT_TEST, the
  *   test classes include): a `DELETE` on an include answers `405` (measured
@@ -67,7 +67,7 @@ import { DELETION_TARGETS } from './deletionTargets';
 import { CLASS_INCLUDES } from './handleUpdateUnderLock';
 
 /**
- * HandlerDelete's arguments, as its schema parses them; `object_type` as any
+ * HandlerWrite delete's arguments, as its schema parses them; `object_type` as any
  * string, since the boundary below reads the value as given (`acceptedOf`).
  */
 type Args = Omit<z.output<typeof compactDeleteSchema>, 'object_type'> & {
@@ -77,7 +77,7 @@ type Args = Omit<z.output<typeof compactDeleteSchema>, 'object_type'> & {
 const text = (value: string | undefined): string | undefined =>
   typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined;
 
-const ANSWER = { tool: 'HandlerDelete', detail: 'terse' } as const;
+const ANSWER = { tool: 'HandlerWrite', detail: 'terse' } as const;
 
 export async function handleDeleteOnly(
   context: HandlerContext,

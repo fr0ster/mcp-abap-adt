@@ -77,7 +77,7 @@ import {
 export interface LibraryCall {
   readonly tool: string;
   readonly value?: string;
-  /** The type sent with the action `value` (`@calls HandlerObject create CLASS`). */
+  /** The type sent with the action `value` (`@calls HandlerWrite create CLASS`). */
   readonly type?: string;
 }
 
@@ -116,7 +116,7 @@ export interface LibraryHeader {
   readonly script: ScriptHeader;
   /**
    * The tools the script calls, each with the dispatch value it sends
-   * (`@calls HandlerCreate CLASS`) where it sends one.
+   * (`@calls HandlerGet CLASS`) where it sends one.
    */
   readonly calls: readonly LibraryCall[];
   /**
@@ -274,7 +274,7 @@ function purposeProblems(text: string): string[] {
 /** The tools that create and delete a class, by family: what `temporary-class` needs declared. */
 const CLASS_TOOLS = {
   core: ['CreateClass', 'DeleteClass'],
-  compact: ['HandlerCreate', 'HandlerDelete'],
+  compact: ['HandlerWrite'],
 } as const;
 
 /** The tools that read tables with SQL, by family: what `@tables` needs declared. */

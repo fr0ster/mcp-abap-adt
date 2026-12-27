@@ -98,7 +98,7 @@ async function lockAction(context: HandlerContext, args: HandlerLockArgs) {
   return lockObjectAnswering(
     context,
     { object_name: name, object_type: COMPACT_LOCK_KINDS[member] },
-    'HandlerLock',
+    'HandlerWrite',
     (lockHandle): HeldLockAnswer =>
       lockHandle !== '' && context.state !== undefined
         ? { lock_handle: lockHandle, state_handle: context.state.handle }

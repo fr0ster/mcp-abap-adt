@@ -396,7 +396,7 @@ function patchCloud(
 }
 
 /**
- * The settings' write under a lock the caller holds (compact HandlerUpdate):
+ * The settings' write under a lock the caller holds (compact HandlerWrite update):
  * the read, the patch and the write alone, no lock, unlock or activation of
  * its own; the change set typed by the variant the client was built for.
  */

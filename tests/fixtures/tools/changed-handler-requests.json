@@ -880,7 +880,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDelete\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDelete\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "onprem HandlerDelete DOMAIN": {
     "requests": [
@@ -894,7 +894,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDelete\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDelete\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "onprem HandlerDelete DATA_ELEMENT": {
     "requests": [
@@ -908,7 +908,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDelete\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDelete\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "onprem HandlerDelete TABLE": {
     "requests": [
@@ -922,7 +922,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDelete\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDelete\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "onprem HandlerDelete STRUCTURE": {
     "requests": [
@@ -936,7 +936,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDelete\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDelete\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "onprem HandlerDelete TABLE_TYPE": {
     "requests": [
@@ -950,7 +950,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDelete\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDelete\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "onprem HandlerDelete DDL": {
     "requests": [
@@ -964,7 +964,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDelete\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDelete\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "onprem HandlerDelete SERVICE_DEFINITION": {
     "requests": [
@@ -978,7 +978,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDelete\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDelete\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "onprem HandlerDelete SERVICE_BINDING": {
     "requests": [
@@ -992,7 +992,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDelete\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDelete\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "onprem HandlerDelete CLASS": {
     "requests": [
@@ -1006,7 +1006,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDelete\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDelete\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "onprem HandlerDelete CDS_UNIT_TEST": {
     "requests": [
@@ -1020,7 +1020,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDelete\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDelete\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "onprem HandlerDelete PROGRAM": {
     "requests": [
@@ -1034,7 +1034,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDelete\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDelete\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "onprem HandlerDelete INCLUDE": {
     "requests": [
@@ -1048,7 +1048,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDelete\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDelete\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "onprem HandlerDelete TYPE_GROUP": {
     "requests": [],
@@ -1079,7 +1079,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDelete\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDelete\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "onprem HandlerDelete FUNCTION_GROUP": {
     "requests": [
@@ -1093,7 +1093,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDelete\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDelete\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "onprem HandlerDelete FUNCTION_MODULE": {
     "requests": [
@@ -1114,7 +1114,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDelete\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDelete\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "onprem HandlerDelete BEHAVIOR_DEFINITION": {
     "requests": [
@@ -1128,7 +1128,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDelete\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDelete\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "onprem HandlerDelete BEHAVIOR_IMPLEMENTATION": {
     "requests": [
@@ -1142,7 +1142,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDelete\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDelete\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "onprem HandlerDelete METADATA_EXTENSION": {
     "requests": [
@@ -1304,7 +1304,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDeletionCheck\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDeletionCheck\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "onprem HandlerDeletionCheck DOMAIN": {
     "requests": [
@@ -1318,7 +1318,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDeletionCheck\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDeletionCheck\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "onprem HandlerDeletionCheck DATA_ELEMENT": {
     "requests": [
@@ -1332,7 +1332,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDeletionCheck\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDeletionCheck\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "onprem HandlerDeletionCheck TABLE": {
     "requests": [
@@ -1346,7 +1346,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDeletionCheck\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDeletionCheck\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "onprem HandlerDeletionCheck STRUCTURE": {
     "requests": [
@@ -1360,7 +1360,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDeletionCheck\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDeletionCheck\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "onprem HandlerDeletionCheck TABLE_TYPE": {
     "requests": [
@@ -1374,7 +1374,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDeletionCheck\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDeletionCheck\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "onprem HandlerDeletionCheck DDL": {
     "requests": [
@@ -1388,7 +1388,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDeletionCheck\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDeletionCheck\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "onprem HandlerDeletionCheck SERVICE_DEFINITION": {
     "requests": [
@@ -1402,7 +1402,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDeletionCheck\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDeletionCheck\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "onprem HandlerDeletionCheck SERVICE_BINDING": {
     "requests": [
@@ -1416,7 +1416,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDeletionCheck\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDeletionCheck\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "onprem HandlerDeletionCheck CLASS": {
     "requests": [
@@ -1430,7 +1430,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDeletionCheck\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDeletionCheck\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "onprem HandlerDeletionCheck CDS_UNIT_TEST": {
     "requests": [
@@ -1444,7 +1444,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDeletionCheck\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDeletionCheck\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "onprem HandlerDeletionCheck PROGRAM": {
     "requests": [
@@ -1458,7 +1458,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDeletionCheck\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDeletionCheck\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "onprem HandlerDeletionCheck INCLUDE": {
     "requests": [
@@ -1472,7 +1472,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDeletionCheck\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDeletionCheck\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "onprem HandlerDeletionCheck INTERFACE": {
     "requests": [
@@ -1486,7 +1486,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDeletionCheck\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDeletionCheck\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "onprem HandlerDeletionCheck FUNCTION_GROUP": {
     "requests": [
@@ -1500,7 +1500,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDeletionCheck\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDeletionCheck\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "onprem HandlerDeletionCheck FUNCTION_MODULE": {
     "requests": [
@@ -1521,7 +1521,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDeletionCheck\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDeletionCheck\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "onprem HandlerDeletionCheck BEHAVIOR_DEFINITION": {
     "requests": [
@@ -1535,7 +1535,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDeletionCheck\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDeletionCheck\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "onprem HandlerDeletionCheck BEHAVIOR_IMPLEMENTATION": {
     "requests": [
@@ -1549,7 +1549,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDeletionCheck\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDeletionCheck\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "onprem HandlerDeletionCheck METADATA_EXTENSION": {
     "requests": [
@@ -1563,7 +1563,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDeletionCheck\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDeletionCheck\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "onprem HandlerDeletionCheck MESSAGE_CLASS": {
     "requests": [
@@ -1577,7 +1577,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDeletionCheck\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDeletionCheck\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "onprem HandlerGet PACKAGE part=source": {
     "requests": [],
@@ -5487,7 +5487,7 @@
   },
   "onprem HandlerUpdate TABLE_SETTINGS": {
     "requests": [],
-    "ended": "error answer: {\"error\":\"client_threw\",\"tool\":\"HandlerUpdate\",\"detail\":\"terse\",\"message\":\"Name at least one setting to write\"}"
+    "ended": "error answer: {\"error\":\"client_threw\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"Name at least one setting to write\"}"
   },
   "onprem HandlerUpdate PROGRAM_TEXT_ELEMENTS": {
     "requests": [],
@@ -6739,7 +6739,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDelete\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDelete\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "cloud HandlerDelete DOMAIN": {
     "requests": [
@@ -6753,7 +6753,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDelete\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDelete\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "cloud HandlerDelete DATA_ELEMENT": {
     "requests": [
@@ -6767,7 +6767,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDelete\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDelete\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "cloud HandlerDelete TABLE": {
     "requests": [
@@ -6781,7 +6781,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDelete\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDelete\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "cloud HandlerDelete STRUCTURE": {
     "requests": [
@@ -6795,7 +6795,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDelete\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDelete\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "cloud HandlerDelete TABLE_TYPE": {
     "requests": [
@@ -6809,7 +6809,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDelete\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDelete\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "cloud HandlerDelete DDL": {
     "requests": [
@@ -6823,7 +6823,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDelete\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDelete\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "cloud HandlerDelete SERVICE_DEFINITION": {
     "requests": [
@@ -6837,7 +6837,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDelete\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDelete\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "cloud HandlerDelete SERVICE_BINDING": {
     "requests": [
@@ -6851,7 +6851,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDelete\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDelete\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "cloud HandlerDelete CLASS": {
     "requests": [
@@ -6865,7 +6865,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDelete\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDelete\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "cloud HandlerDelete CDS_UNIT_TEST": {
     "requests": [
@@ -6879,7 +6879,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDelete\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDelete\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "cloud HandlerDelete INTERFACE": {
     "requests": [
@@ -6893,7 +6893,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDelete\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDelete\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "cloud HandlerDelete FUNCTION_GROUP": {
     "requests": [
@@ -6907,7 +6907,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDelete\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDelete\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "cloud HandlerDelete FUNCTION_MODULE": {
     "requests": [
@@ -6928,7 +6928,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDelete\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDelete\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "cloud HandlerDelete BEHAVIOR_DEFINITION": {
     "requests": [
@@ -6942,7 +6942,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDelete\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDelete\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "cloud HandlerDelete BEHAVIOR_IMPLEMENTATION": {
     "requests": [
@@ -6956,7 +6956,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDelete\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDelete\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "cloud HandlerDelete METADATA_EXTENSION": {
     "requests": [
@@ -7118,7 +7118,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDeletionCheck\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDeletionCheck\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "cloud HandlerDeletionCheck DOMAIN": {
     "requests": [
@@ -7132,7 +7132,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDeletionCheck\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDeletionCheck\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "cloud HandlerDeletionCheck DATA_ELEMENT": {
     "requests": [
@@ -7146,7 +7146,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDeletionCheck\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDeletionCheck\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "cloud HandlerDeletionCheck TABLE": {
     "requests": [
@@ -7160,7 +7160,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDeletionCheck\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDeletionCheck\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "cloud HandlerDeletionCheck STRUCTURE": {
     "requests": [
@@ -7174,7 +7174,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDeletionCheck\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDeletionCheck\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "cloud HandlerDeletionCheck TABLE_TYPE": {
     "requests": [
@@ -7188,7 +7188,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDeletionCheck\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDeletionCheck\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "cloud HandlerDeletionCheck DDL": {
     "requests": [
@@ -7202,7 +7202,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDeletionCheck\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDeletionCheck\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "cloud HandlerDeletionCheck SERVICE_DEFINITION": {
     "requests": [
@@ -7216,7 +7216,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDeletionCheck\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDeletionCheck\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "cloud HandlerDeletionCheck SERVICE_BINDING": {
     "requests": [
@@ -7230,7 +7230,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDeletionCheck\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDeletionCheck\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "cloud HandlerDeletionCheck CLASS": {
     "requests": [
@@ -7244,7 +7244,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDeletionCheck\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDeletionCheck\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "cloud HandlerDeletionCheck CDS_UNIT_TEST": {
     "requests": [
@@ -7258,7 +7258,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDeletionCheck\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDeletionCheck\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "cloud HandlerDeletionCheck PROGRAM": {
     "requests": [
@@ -7272,7 +7272,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDeletionCheck\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDeletionCheck\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "cloud HandlerDeletionCheck INCLUDE": {
     "requests": [
@@ -7286,7 +7286,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDeletionCheck\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDeletionCheck\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "cloud HandlerDeletionCheck INTERFACE": {
     "requests": [
@@ -7300,7 +7300,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDeletionCheck\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDeletionCheck\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "cloud HandlerDeletionCheck FUNCTION_GROUP": {
     "requests": [
@@ -7314,7 +7314,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDeletionCheck\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDeletionCheck\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "cloud HandlerDeletionCheck FUNCTION_MODULE": {
     "requests": [
@@ -7335,7 +7335,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDeletionCheck\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDeletionCheck\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "cloud HandlerDeletionCheck BEHAVIOR_DEFINITION": {
     "requests": [
@@ -7349,7 +7349,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDeletionCheck\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDeletionCheck\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "cloud HandlerDeletionCheck BEHAVIOR_IMPLEMENTATION": {
     "requests": [
@@ -7363,7 +7363,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDeletionCheck\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDeletionCheck\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "cloud HandlerDeletionCheck METADATA_EXTENSION": {
     "requests": [
@@ -7377,7 +7377,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDeletionCheck\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDeletionCheck\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "cloud HandlerDeletionCheck MESSAGE_CLASS": {
     "requests": [
@@ -7391,7 +7391,7 @@
         }
       }
     ],
-    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDeletionCheck\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDeletionCheck\"}"
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerWrite\"}"
   },
   "cloud HandlerGet PACKAGE part=source": {
     "requests": [],
@@ -10740,7 +10740,7 @@
   },
   "cloud HandlerUpdate TABLE_SETTINGS": {
     "requests": [],
-    "ended": "error answer: {\"error\":\"client_threw\",\"tool\":\"HandlerUpdate\",\"detail\":\"terse\",\"message\":\"Name at least one setting to write\"}"
+    "ended": "error answer: {\"error\":\"client_threw\",\"tool\":\"HandlerWrite\",\"detail\":\"terse\",\"message\":\"Name at least one setting to write\"}"
   },
   "cloud HandlerUpdate FUNCTION_GROUP_TEXT_ELEMENTS": {
     "requests": [],

@@ -1,5 +1,5 @@
 /**
- * Compact `HandlerCreate`: the create request alone, one `POST`, for every
+ * Compact `HandlerWrite` create: the create request alone, one `POST`, for every
  * type (spec §4.6; the owner's rule — compact is one ADT request per tool
  * call, the consumer chains lock, update, unlock and activate as calls of
  * their own). The full sets' `Create<Type>` keep their chains.
@@ -127,7 +127,7 @@ const ALWAYS = ['object_type', 'detail'] as const;
  * arguments its create request carries — measured: each string argument's
  * value found in the request sent, each boolean or enum read off the
  * adt-clients create that builds it (`COMPACT_CREATE_TAKES`, the data
- * `HandlerCreate`'s schema is projected from).
+ * `HandlerWrite` create's schema is projected from).
  */
 const COMMON: readonly string[] = COMPACT_CREATE_TAKES.every;
 const CREATE_CARRIES: Readonly<Record<string, readonly string[] | undefined>> =
@@ -158,19 +158,19 @@ function notSentRefusal(names: string[]) {
       : `${names.join(', ')} are not sent`;
   return return_error(
     new Error(
-      `HandlerCreate sends the create request alone: ${named} — leave it out; then HandlerLock, HandlerUpdate with the lock_handle, HandlerLock with action unlock and HandlerActivate`,
+      `HandlerWrite create sends the create request alone: ${named} — leave it out; then HandlerWrite lock, update with the lock_handle, unlock and activate`,
     ),
   );
 }
 
-/** HandlerCreate's arguments, as its schema parses them. */
+/** HandlerWrite create's arguments, as its schema parses them. */
 type Args = z.output<typeof compactCreateSchema>;
 
 /**
- * A target tool's call over the arguments it declares. `HandlerCreate`'s
+ * A target tool's call over the arguments it declares. `HandlerWrite` create's
  * own schema has refused every argument it does not declare, and `notSent`
  * every one the type's create does not carry; what is left that the target
- * does not declare is `HandlerCreate`'s alone (`object_type`, an argument
+ * does not declare is `HandlerWrite` create's alone (`object_type`, an argument
  * every type accepts but this create does not send). The target's schema is
  * strict, so it is handed only its own.
  */
@@ -213,7 +213,7 @@ const create = {
 const text = (value: string | undefined): string | undefined =>
   value !== undefined && value.length > 0 ? value : undefined;
 
-/** The arguments of HandlerCreate whose value is text. */
+/** The arguments of HandlerWrite create whose value is text. */
 type TextField = {
   [K in keyof Args]-?: Args[K] extends string | undefined ? K : never;
 }[keyof Args];
@@ -245,7 +245,7 @@ function unsupportedCreate(objectType: string) {
 function chainRefusal(objectType: string, fullTool: string) {
   return return_error(
     new Error(
-      `HandlerCreate does not create ${objectType}: its create is a chain of requests, not one — use ${fullTool} of the full set`,
+      `HandlerWrite create does not create ${objectType}: its create is a chain of requests, not one — use ${fullTool} of the full set`,
     ),
   );
 }
@@ -336,7 +336,7 @@ export async function handleCreateOnly(
       });
     case 'ADOBE_FORM':
       // CreateAdobeForm with neither a data provider nor a layout sends its
-      // create alone (the form is created inactive); both are HandlerUpdate's
+      // create alone (the form is created inactive); both are HandlerWrite update's
       // writes under the caller's lock.
       return create.ADOBE_FORM(context, {
         adobe_form_name: text(args.adobe_form_name),

@@ -7,7 +7,7 @@ import { DETAIL_SHAPE } from '../../../lib/strategies/detail';
  * from @mcp-abap-adt/adt-clients 19, through `withLock`: the handler locks,
  * writes and unlocks itself, the lock held for the whole write and released
  * on every path out. It takes no `lock_handle`: on the full set no tool
- * issues one (compact `HandlerUpdate` writes under a held lock).
+ * issues one (compact `HandlerWrite` update writes under a held lock).
  *
  * The wait between the write and `activate` is the pre-migration handler's
  * long-polling `read({withLongPolling: true})`, discarded for its result

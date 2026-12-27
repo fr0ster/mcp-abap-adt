@@ -586,6 +586,36 @@ binary (`mcp-abap-adt-compact`) serves the leftover sessions, `mcp-abap-adt-comp
 An access entry with an old name stops the start: it names nothing among the compact tools; write the new entry from
 the table. `HandlerSession` alone covers every action of the transport.
 
+## Compact object writes under HandlerWrite
+
+Ten compact tools are one, `HandlerWrite`, by `action`. A model reads the tool list on every connection, so it needs
+nothing; an old name matters where a person wrote it down: in an access list or a tool profile, and in a script of your
+own that calls the tool.
+
+| Old call | `HandlerWrite` with | Access entry |
+| --- | --- | --- |
+| `HandlerCreate` | `action: "create"` | `HandlerWrite.create.<TYPE>` |
+| `HandlerUpdate` | `action: "update"` | `HandlerWrite.update.<TYPE>` |
+| `HandlerUpdatePartial` | `action: "update"`, `part: "edits"`, a class's `include` or a program's `program_include` | `HandlerWrite.update.<TYPE>` |
+| `HandlerDelete` | `action: "delete"` | `HandlerWrite.delete.<TYPE>` |
+| `HandlerDeletionCheck` | `action: "delete_check"` | `HandlerWrite.delete_check.<TYPE>` |
+| `HandlerLock` | `action: "lock"`; with `action: "unlock"` and `lock_handle`, `action: "unlock"` | `HandlerWrite.lock.<TYPE>`, `HandlerWrite.unlock.<TYPE>` |
+| `HandlerActivate` | `action: "activate"`; a list as `objects` items `{ object_name, object_adt_type }` | `HandlerWrite.activate.<TYPE>` |
+| `HandlerValidate`, `HandlerServiceBindingValidate` | `action: "validate"` (a binding as `object_type: "SERVICE_BINDING"`) | `HandlerWrite.validate.<TYPE>` |
+| `HandlerServiceBindingListTypes` | `action: "binding_types"` | `HandlerWrite.binding_types` |
+| an activation run's status or results | `action: "activation_status"` / `"activation_results"`, `run_id` | `HandlerWrite.activation_status` / `.activation_results` |
+
+The object is `object_type` + `object_name`; its holder is `parent_name` (a function module's or include's group, a
+behaviour implementation's definition), in place of the per-type name fields (`class_name`, `function_group_name`,
+…). The local parts of a class (`LOCAL_TYPES`, `LOCAL_DEFINITIONS`, `LOCAL_MACROS`, `LOCAL_TEST_CLASS`) and
+`UNIT_TEST` are no `object_type` any more: write them as the class's `update` (or `delete`) with its `include`
+(`definitions`, `implementations`, `macros`, `testclasses`). Under `--set ro` the reads stay served and the writes are
+closed.
+
+An access entry with an old name (`--deny-actions`, `--allow-actions`, `--script-only-actions`, a profile of the YAML
+file) stops the start: it names nothing among the compact tools; write the new entry from the table. `HandlerWrite`
+alone covers every action; `HandlerWrite.<action>` every type of it.
+
 ## The includes of a program (removed tools)
 
 `GetIncludesList` and the `include_tree` action of compact `HandlerRepository` are gone. A program's includes are the

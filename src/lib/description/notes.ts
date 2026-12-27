@@ -48,13 +48,13 @@ export const underLock: Note = new Note(
   "Over Streamable HTTP it runs under the lock's state_handle: send it as the state_handle argument of every call under the lock (or in the x-mcp-state-handle header).",
 );
 
-/** HandlerLock's lock: the state handle a lock with a lock handle answers. */
+/** HandlerWrite lock's lock: the state handle a lock with a lock handle answers. */
 export const lockAnswersStateHandle: Note = new Note(
   minted,
   'Over Streamable HTTP a lock is taken inside a long session, and a lock that gives a non-empty lock_handle gives the state_handle of that session: send it as the state_handle argument of every call under the lock, the lock itself included (or in the x-mcp-state-handle header).',
 );
 
-/** HandlerLock's unlock: it runs under the state handle the lock gave. */
+/** HandlerWrite lock's unlock: it runs under the state handle the lock gave. */
 export const unlockUnderLock: Note = new Note(
   minted,
   'Over Streamable HTTP an unlock runs under the state_handle the lock gave: send it as the state_handle argument (or in the x-mcp-state-handle header).',
@@ -142,6 +142,17 @@ export const sourcePartTargets: Note = new Note(
 export const sourcePartUpdate: Note = new Note(
   minted,
   "Copy include, source_hash and include-relative first_line/last_line from the source-part read; for inactive use the last update's hash; reread on source_changed. A diff holds the bare code: the read's numbers are left out.",
+);
+
+/**
+ * HandlerWrite's update with `part` `edits`: where the numbers and the hash
+ * come from. The object's own source is the default; a class's local part
+ * and an include of a program or a function group are named by the fields
+ * that name them, not by the read's link.
+ */
+export const editsUpdate: Note = new Note(
+  minted,
+  "With part edits, send the source_hash and the first_line/last_line the source-part read gave; for inactive use the last update's hash; reread on source_changed. A diff holds the bare code: the read's numbers are left out.",
 );
 
 /**

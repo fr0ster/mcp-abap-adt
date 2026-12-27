@@ -361,7 +361,7 @@ destination — a replacement after a lost session, a new logon after a gone lef
 keeps its parameters (`destinationSystems`), known per credential object and target system. The tool wrapper applies them (`withKnownSystemContext`) and sends nothing; a host's
 injected connection has them made by its first call (`systemBeforeTool`), inside the main flow.
 
-- **Compact's `HandlerLock`** keeps the lock across calls until `HandlerLock` `action: unlock` —
+- **Compact's `HandlerWrite` `lock`** keeps the lock across calls until `HandlerWrite` `action: unlock` —
   the consumer's choice — where the connection lives across calls (stdio): the
   lock's ABAP context stays in the session (its `sap-contextid` cookie is kept), the
   calls between run stateless and outside it, and the `UNLOCK` reaches it. At the
@@ -545,7 +545,7 @@ view reads the includes of many elements before the analyzer (`onceAnalyzerOf`'s
 includes the buffer holds no entry for go in one ADT batch and each answer is kept as a read alone
 keeps it; only the includes it holds go alone, conditionally (a batch refuses a conditional part).
 The partial
-update (`UpdateSourcePart`, compact `HandlerUpdatePartial`) never reads through the buffer: under
+update (`UpdateSourcePart`, compact `HandlerWrite` `update` with `part: "edits"`) never reads through the buffer: under
 the lock SAP's text is the authority its hash is compared with.
 
 | Host | Owner | Lifetime |
@@ -872,7 +872,7 @@ call an analyzer through lib's `CodeAnalyzer` contract; the shipped one is
 own factory as the `codeAnalyzer` option of `BaseMcpServer` or
 `HandlerExporter` (an example: `HANDLER_EXPORTER.md`, "The source-parts
 analyzer"); the design is `SOURCE_PARTS.md`. The partial update
-(`UpdateSourcePart`, compact `HandlerUpdatePartial`) calls no analyzer: it
+(`UpdateSourcePart`, compact `HandlerWrite` `update` with `part: "edits"`) calls no analyzer: it
 applies the model's diffs at the lines the read answered (`SOURCE_PARTS.md` §7).
 
 ### 5.2 Custom Authentication Logic

@@ -7,7 +7,7 @@
  * the table's own for the members offered there (`toolSearchText`; the
  * abapGit actions differ by kind). The members a tool's entry groups its
  * words under, and its semantic items name, are its own (the values an
- * access list narrows: object types, actions, operations, HandlerLock's
+ * access list narrows: object types, actions, operations, HandlerWrite's
  * actions, HandlerGetData's modes), and each grouped keyword is one of its
  * keywords. A compact tool's keywords name no member word (a word the table
  * groups under a member, in any entry) that none of its members is.
@@ -215,7 +215,7 @@ describe('a compact tool’s search texts name only the members its variant offe
           }
         }
       }
-      assert.ok(checked >= (kind === 'compact' ? 7 : 1));
+      assert.ok(checked >= (kind === 'compact' ? 4 : 1), `checked ${checked}`);
       assert.deepStrictEqual(naming, []);
     });
 

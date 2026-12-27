@@ -8,13 +8,8 @@ import { ACTION_FACTS } from '../compact/actionFacts';
  * both families, so one restriction list can serve all four.
  */
 export const COMPACT_MODIFY_TOOL_NAMES: readonly string[] = [
-  'HandlerCreate',
-  'HandlerUpdate',
-  'HandlerUpdatePartial',
-  'HandlerDelete',
-  'HandlerActivate',
+  'HandlerWrite',
   'HandlerTransport',
-  'HandlerLock',
   'HandlerUnitTestRun',
   'HandlerProfileSchedule',
   'HandlerProfileRun',

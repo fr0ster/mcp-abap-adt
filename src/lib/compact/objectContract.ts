@@ -4,7 +4,7 @@
  * object holds it (`parent_name`), which include field addresses a part of
  * its source (`include` / `program_include`), the qualifiers that stay
  * beside the name, and the ADT code it is addressed as where a code field
- * takes one. HandlerGet (T16) and HandlerObject (T21) import it; no group
+ * takes one. HandlerGet (T16) and HandlerWrite (T21) import it; no group
  * re-decides a row.
  *
  * The listed exceptions of the shared fields (Feed's filters, AbapGit's

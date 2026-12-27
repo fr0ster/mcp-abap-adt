@@ -448,7 +448,7 @@ of the hosting server: a factory `(client, connection) => CodeAnalyzer`, called
 once per call. `client` builds the members the analyzer calls over any
 connection it is given (the call's, or an ADT batch envelope over it);
 `connection` is the call's. The partial update (`UpdateSourcePart`, Compact
-`HandlerUpdatePartial`) calls no analyzer, so a replaced one changes nothing
+`HandlerWrite` `update` with `part: "edits"`) calls no analyzer, so a replaced one changes nothing
 of it.
 
 ```ts
@@ -553,7 +553,7 @@ whole), so calls on different connections share what the session kept.
 `BaseMcpServer`'s `readBuffer` option takes that scope
 (`ReadBufferScope`, `@mcp-abap-adt/lib/embeddable`). Absent: no buffer,
 every read is whole. The partial update (`UpdateSourcePart`, Compact
-`HandlerUpdatePartial`) reads past it: under the lock SAP's text is what its
+`HandlerWrite` `update` with `part: "edits"`) reads past it: under the lock SAP's text is what its
 hash is compared with.
 
 ```typescript

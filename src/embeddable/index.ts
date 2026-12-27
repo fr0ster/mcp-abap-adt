@@ -25,6 +25,7 @@ export {
   ApprovedEndpointError,
 } from '../lib/abapGit/approvedEndpoints.js';
 /** Who calls a tool: the model or a script. */
+export { servesPairOn } from '../lib/access/narrowing.js';
 export type { Caller } from '../lib/access/toolAccess.js';
 export { type ActiveTool, activeTools } from '../lib/activeTools.js';
 /**

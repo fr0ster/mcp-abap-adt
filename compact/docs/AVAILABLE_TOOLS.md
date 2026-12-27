@@ -3,7 +3,7 @@
 Generated from the built packages, not from source text: these are the tool
 definitions a client receives.
 
-- Tools: 33
+- Tools: 25
 - Read-only half: `@mcp-abap-adt/compact-readonly-entries`
 - Modifying half: `@mcp-abap-adt/compact-modify`
 - Debugger verbs: `@mcp-abap-adt/compact`, served under `--set ro` and `--set rw` alike
@@ -14,8 +14,8 @@ definitions a client receives.
 
 ## How it works
 
-One tool per OPERATION, with the object in `object_type`: `HandlerCreate` with
-`object_type: "CLASS"` rather than a `CreateClass` tool. 33 schemas instead of
+One tool per OPERATION, with the object in `object_type`: `HandlerWrite` `create` with
+`object_type: "CLASS"` rather than a `CreateClass` tool. 25 schemas instead of
 the object-oriented surface's hundreds, for a host that cannot select tools
 per request.
 
@@ -329,28 +329,6 @@ per request.
 - `content_uri_from` — diff: Content address of the OLD/base version from the object's version history on the connected system.
 - `content_uri_to` — diff: Content address of the NEW/compare version from the object's version history on the connected system.
 
-### HandlerValidate
-
-**Half:** `@mcp-abap-adt/compact-readonly-entries`
-
-**Description:** [read-only] Validates the name of a new repository object of the type object_type names.
-
-**Available in:** cloud, onprem
-
-**Parameters:**
-
-- `object_type` (required) — Type of the new object whose name is validated. FUNCTION_MODULE requires description. BEHAVIOR_DEFINITION requires package_name and description. BEHAVIOR_IMPLEMENTATION requires package_name. METADATA_EXTENSION requires package_name and description. SERVICE_BINDING requires package_name.
-- `object_name` (required) — Required object name; a function module is named GROUP|MODULE. For SERVICE_BINDING, the service binding name.
-- `package_name` — Package of the object to validate; object_type says which types require it.
-- `super_package` — Super package of the package to validate (PACKAGE).
-- `superclass` — Superclass of the class to validate (CLASS).
-- `description` — Object description used during validation; object_type says which types require it.
-- `behavior_definition` — Behavior definition the behavior implementation is for (BEHAVIOR_IMPLEMENTATION).
-- `root_entity` — CDS root entity of the behavior definition to validate. Required for BEHAVIOR_DEFINITION.
-- `implementation_type` — Implementation type of the behavior definition to validate (Managed, Unmanaged, Abstract or Projection). Required for BEHAVIOR_DEFINITION.
-- `service_definition_name` — Required when object_type=SERVICE_BINDING. Service definition paired with the binding.
-- `service_binding_version` — Optional service binding version for SERVICE_BINDING.
-
 ### HandlerCheckRun
 
 **Half:** `@mcp-abap-adt/compact-readonly-entries`
@@ -365,19 +343,6 @@ per request.
 - `object_name` (required) — Object name. A function module is named GROUP|MODULE, its function group first, or alone: then the group the repository search names.
 - `version` — Version to syntax-check.
 - `source_code` — Source to check instead of the saved one; nothing is saved; object_type says which types take it.
-
-### HandlerDeletionCheck
-
-**Half:** `@mcp-abap-adt/compact-readonly-entries`
-
-**Description:** [read-only] Checks whether a repository object of the type object_type names can be deleted.
-
-**Available in:** cloud, onprem
-
-**Parameters:**
-
-- `object_type` (required) — Object type. CDS_UNIT_TEST checks the CDS view's global test class. MESSAGE_CLASS checks it with all its messages.
-- `object_name` (required) — Object name. A function module is named GROUP|MODULE, its function group first, or alone: then the group the repository search names.
 
 ### HandlerUnitTestStatus
 
@@ -500,33 +465,32 @@ per request.
 - `detail` — "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
 - `background` — Default false: the result comes in the call, however long it takes. true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; HandlerScript run_get answers its result once, run_discard cancels the background run while it runs. Over Streamable HTTP, true needs the state_handle of a long session.
 
-### HandlerServiceBindingListTypes
+### HandlerWrite
 
 **Half:** `@mcp-abap-adt/compact-readonly-entries`
 
-**Description:** [read-only] Lists the service binding (SRVB) types the system offers, such as OData V2 and OData V4, in the format asked.
+**Description:** [read-only] Checks whether a repository object can be deleted, validates a new repository object's name, lists the OData binding types the system offers, reads an activation run's status, reads an activation run's results.
 
 **Available in:** cloud, onprem
 
 **Parameters:**
 
-- `response_format` — Response format for protocol types list.
-
-### HandlerServiceBindingValidate
-
-**Half:** `@mcp-abap-adt/compact-readonly-entries`
-
-**Description:** [read-only] Validates a new OData service binding (SRVB) for a service definition (SRVD), in the package (DEVC) and version given, by SAP's transport check of its name and package.
-
-**Available in:** cloud, onprem
-
-**Parameters:**
-
-- `service_binding_name` (required) — Service binding name to validate.
-- `service_definition_name` (required) — Service definition name to pair with binding.
-- `service_binding_version` — Service binding version.
-- `package_name` (required) — The binding's package, which the validation checks.
-- `description` — Binding description.
+- `action` (required) — The operation, required: delete_check (whether an object can be deleted), validate (check a new object's name), binding_types (the OData binding types the system offers), activation_status (an activation run's status), activation_results (an activation run's results).
+- `package_name` — validate: The package of the new object.
+- `description` — validate: The object's description; of a message class its short text, of a message its long text.
+- `super_package` — validate: The package a new package belongs to, which must exist (SAP creates the package with no super package when the named one is missing). Without one the package is top level, which SAP allows for a structure package or a package in software component LOCAL ($ or TEST names, no transport layer); in an ABAP Cloud software component the top level is a structure package (SAP answers TR 462 to any other). lock: accepted for compatibility; the lock uses the package's name.
+- `superclass` — validate: Superclass of the new class.
+- `behavior_definition` — validate: The behavior definition a behavior implementation is for.
+- `implementation_type` — validate: A behavior definition's implementation type.
+- `root_entity` — validate: The CDS root entity of the behavior definition validated.
+- `service_definition_name` — validate: The service definition a service binding binds.
+- `service_binding_version` — validate: The binding's version, for its validation.
+- `response_format` — binding_types: The format of the list of binding types.
+- `with_long_polling` — activation_status: When true, the status read is held by SAP until the activation run ends, and answers its final status.
+- `object_type` — delete_check, validate: required. The object's type.
+- `object_name` — delete_check, validate: required. The exact name of the object.
+- `parent_name` — delete_check, validate: The name of the object that holds it: the function group of a function module or include, the message class of a message, the program of a variant, the owner of text elements.
+- `run_id` — activation_status, activation_results: required. The id the run action answered.
 
 ### HandlerGetData
 
@@ -544,322 +508,74 @@ per request.
 - `max_rows` (required) — Most records to read, required. SAP refuses 0, and the largest count it accepts is 2147483646.
 - `detail` — "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
 
-### HandlerCreate
+### HandlerWrite
 
 **Half:** `@mcp-abap-adt/compact-modify`
 
-**Description:** Creates a repository object of the type object_type names.
+**Description:** Creates a repository object, writes a repository object under its lock, deletes a repository object, locks a repository object for editing, releases a lock, activates repository objects. Over Streamable HTTP a lock is taken inside a long session, and a lock that gives a non-empty lock_handle gives the state_handle of that session: send it as the state_handle argument of every call under the lock, the lock itself included (or in the x-mcp-state-handle header). Over Streamable HTTP it runs under the lock's state_handle: send it as the state_handle argument of every call under the lock (or in the x-mcp-state-handle header). Over Streamable HTTP an unlock runs under the state_handle the lock gave: send it as the state_handle argument (or in the x-mcp-state-handle header). With part edits, send the source_hash and the first_line/last_line the source-part read gave; for inactive use the last update's hash; reread on source_changed. A diff holds the bare code: the read's numbers are left out.
 
 **Available in:** cloud, onprem
 
 **Parameters:**
 
-- `object_type` (required) — ABAP object type.
-- `message_class_name` — Message class name (for a message, the class holding it).
-- `msgno` — Message number, as SAP writes it, such as "001".
-- `msgtext` — Message text. May contain placeholders &1 &2 &3 &4 (or &).
-- `self_explanatory` — Mark the message as self-explanatory (no long text needed).
-- `class_name` — ABAP class name. A behavior implementation is named by its behavior pool class.
-- `behavior_definition` — Behavior definition the implementation is for (BEHAVIOR_IMPLEMENTATION, required there).
-- `program_name` — ABAP program name.
-- `domain_name` — ABAP domain name.
-- `function_module_name` — ABAP function module name.
-- `function_group_name` — ABAP function group name. For a function module, its function group.
-- `package_name` — ABAP package name.
-- `ddl_name` — DDL source name (CDS view, AMDP table function, etc.).
-- `description` — Human-readable object description.
-- `transport_request` — Transport request id (if required by system).
-- `master_language` — Original language of the created object (e.g. EN, DE). Absent, the session language (SAP_LANGUAGE or x-sap-language) is used; with none, SAP's logon language applies.
-- `super_package` — PACKAGE create. Optional: the package this package belongs to, which must exist (SAP creates the package with no super package when the named one is missing). Without one the package is top level, which SAP allows for a structure package or a package in software component LOCAL ($ or TEST names, no transport layer); in an ABAP Cloud software component the top level is a structure package (SAP answers TR 462 to any other).
-- `package_type` — Package type (PACKAGE create).
-- `software_component` — Software component (PACKAGE create).
-- `transport_layer` — Transport layer (PACKAGE create).
-- `record_changes` — Record changes (PACKAGE create).
-- `application_component` — Application component (PACKAGE create).
-- `superclass` — Superclass name (CLASS create).
-- `final` — Mark the class final (CLASS create).
-- `create_protected` — Protected constructor (CLASS create).
-- `application` — Application area (PROGRAM create).
-- `table_name` — Table name.
-- `structure_name` — Structure name.
-- `data_element_name` — Data element name.
-- `interface_name` — Interface name.
-- `include_name` — Include name.
-- `type_group_name` — Type group name, up to 5 characters.
-- `adobe_form_name` — Adobe form name, up to 30 characters.
-- `abap_language_version` — The form's ABAP language version: "cloudDevelopment" for a form printed through the released form API, "standard" otherwise. Absent, SAP's default (standard). Taken by ADOBE_FORM create.
-- `table_type_name` — Table type name.
-- `service_definition_name` — Service definition name. For a service binding, the definition it binds.
-- `service_binding_name` — Service binding name.
-- `service_name` — Service name of the binding (SERVICE_BINDING create); the binding name when absent.
-- `service_version` — Service version of the binding (SERVICE_BINDING create); 0001 when absent.
-- `binding_variant` — Binding variant (SERVICE_BINDING create); ODATA_V4_UI when absent.
-- `name` — Object name for handlers that require a generic `name` (behavior definition, metadata extension).
-- `implementation_type` — Behavior definition implementation type.
-- `detail` — "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
-
-**On ABAP Cloud (`cloud`):** Creates a repository object of the type object_type names.
-
-**Parameters (`cloud`):**
-
-- `object_type` (required) — ABAP object type.
-- `message_class_name` — Message class name (for a message, the class holding it).
-- `msgno` — Message number, as SAP writes it, such as "001".
-- `msgtext` — Message text. May contain placeholders &1 &2 &3 &4 (or &).
-- `self_explanatory` — Mark the message as self-explanatory (no long text needed).
-- `class_name` — ABAP class name. A behavior implementation is named by its behavior pool class.
-- `behavior_definition` — Behavior definition the implementation is for (BEHAVIOR_IMPLEMENTATION, required there).
-- `domain_name` — ABAP domain name.
-- `function_module_name` — ABAP function module name.
-- `function_group_name` — ABAP function group name. For a function module, its function group.
-- `package_name` — ABAP package name.
-- `ddl_name` — DDL source name (CDS view, AMDP table function, etc.).
-- `description` — Human-readable object description.
-- `transport_request` — Transport request id (if required by system).
-- `master_language` — Original language of the created object (e.g. EN, DE). Absent, the session language (SAP_LANGUAGE or x-sap-language) is used; with none, SAP's logon language applies.
-- `super_package` — PACKAGE create. Optional: the package this package belongs to, which must exist (SAP creates the package with no super package when the named one is missing). Without one the package is top level, which SAP allows for a structure package or a package in software component LOCAL ($ or TEST names, no transport layer); in an ABAP Cloud software component the top level is a structure package (SAP answers TR 462 to any other).
-- `package_type` — Package type (PACKAGE create).
-- `software_component` — Software component (PACKAGE create).
-- `transport_layer` — Transport layer (PACKAGE create).
-- `record_changes` — Record changes (PACKAGE create).
-- `application_component` — Application component (PACKAGE create).
-- `superclass` — Superclass name (CLASS create).
-- `final` — Mark the class final (CLASS create).
-- `create_protected` — Protected constructor (CLASS create).
-- `table_name` — Table name.
-- `structure_name` — Structure name.
-- `data_element_name` — Data element name.
-- `interface_name` — Interface name.
-- `table_type_name` — Table type name.
-- `service_definition_name` — Service definition name. For a service binding, the definition it binds.
-- `service_binding_name` — Service binding name.
-- `service_name` — Service name of the binding (SERVICE_BINDING create); the binding name when absent.
-- `service_version` — Service version of the binding (SERVICE_BINDING create); 0001 when absent.
-- `binding_variant` — Binding variant (SERVICE_BINDING create); ODATA_V4_UI when absent.
-- `name` — Object name for handlers that require a generic `name` (behavior definition, metadata extension).
-- `implementation_type` — Behavior definition implementation type.
-- `detail` — "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
-
-### HandlerUpdate
-
-**Half:** `@mcp-abap-adt/compact-modify`
-
-**Description:** Updates a repository object of the type object_type names. Over Streamable HTTP it runs under the lock's state_handle: send it as the state_handle argument of every call under the lock (or in the x-mcp-state-handle header).
-
-**Available in:** cloud, onprem
-
-**Parameters:**
-
-- `object_type` (required) — ABAP object type. SERVICE_BINDING publishes or unpublishes the binding. MESSAGE_CLASS updates its description under a lock of its own. MESSAGE_CLASS_MESSAGE updates one message under locks of its own, creating it when the message class lacks it.
-- `message_class_name` — Message class name (for a message, the class holding it).
-- `msgno` — Message number, as SAP writes it, such as "001".
-- `msgtext` — Message text. May contain placeholders &1 &2 &3 &4 (or &).
-- `self_explanatory` — Mark the message as self-explanatory (no long text needed).
-- `description` — The new short description of a message class, or the long description of a message.
-- `detail` — "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
-- `lock_handle` — The lock handle of the object (for a class include, of the class): the write is sent under it. Required, except for a message class or a message, whose update takes its own locks.
-- `transport_request` — Transport request id, sent as the write's corrNr (the types whose description names it).
-- `class_name` — ABAP class name.
-- `program_name` — ABAP program name.
-- `domain_name` — ABAP domain name.
-- `function_module_name` — ABAP function module name.
-- `function_group_name` — ABAP function group name.
-- `package_name` — ABAP package name.
-- `ddl_name` — DDL source name (CDS view, AMDP table function, etc.).
-- `source_code` — The content written: the source, or the whole metadata document for a type written as one, or for an INCLUDE with part metadata its metadata document.
-- `part` — The part written: for an INCLUDE source (when absent) its source, metadata its metadata document; for an ADOBE_FORM (required) metadata its metadata document as read back (source_code), layout its XDP (layout), source its data provider (data_provider); SAP keeps a form's writes only in this order: metadata, layout, source. No other type takes it.
-- `ddl_source` — Complete DDL source code (for DDL update).
-- `table_name` — Table name.
-- `structure_name` — Structure name.
-- `data_element_name` — Data element name.
-- `interface_name` — Interface name.
-- `include_name` — Include name.
-- `type_group_name` — Type group name, up to 5 characters.
-- `adobe_form_name` — Adobe form name, up to 30 characters.
-- `data_provider` — The service definition the form reads its data from (its leading entity supports #OUTPUT_FORM_DATA_PROVIDER). The content of ADOBE_FORM part source: the tool sets it in the inactive source.
-- `layout` — The layout, a whole XDP document (UTF-8). The content of ADOBE_FORM part layout, replacing the form's.
-- `table_type_name` — Table type name.
-- `service_definition_name` — Service definition name.
-- `service_binding_name` — Service binding name.
-- `service_name` — Published service name (SERVICE_BINDING, an OData V2 binding).
-- `service_version` — Published service version (SERVICE_BINDING, an OData V2 binding). Default 0001.
-- `name` — Object name for handlers that require a generic `name` (behavior definition, metadata extension).
-- `ddl_code` — Complete DDL source code of the table or structure.
-- `implementation_code` — Behavior implementation methods source code. The main source of the behavior pool is written as CLASS.
-- `test_class_source` — ABAP source of the local test classes of a unit test.
-- `test_class_code` — Updated source for the local test class.
-- `local_types_code` — Updated source for class local types.
-- `definitions_code` — Updated source for class local definitions.
-- `macros_code` — Updated source for class local macros.
-- `binding_variant` — Service binding variant (service binding update).
-- `desired_publication_state` — Target publication state (service binding update).
-- `data_class` — Data class. The value help lists APPL0 (master data), APPL1 (transaction data), APPL2 (organization and customizing) and DDIM, DFACT, DODS; SAP checks the value when the table is activated.
-- `size_category` — Size category, a digit from 0 to 9.
-- `buffering` — Buffering; each field given replaces the stored one.
-- `storage_type` — Storage type.
-- `sharing_type` — Sharing type.
-- `load_unit` — Load unit.
-- `translation` — Translation value; the translation flags keep their stored values.
-- `logging_enabled` — Whether changes to the table data are logged.
-- `is_writable_by_amdp` — TABLE_SETTINGS on the cloud: true allows AMDP writes; activation then needs buffering N, logging off and no replacement object.
-- `symbols` — The text symbols: the whole list; symbols left out are deleted.
-- `selections` — The selection texts (programs and function groups): the whole list; texts left out are deleted.
-- `headings` — The list header and four column headers (programs and function groups); a heading given empty or left out is deleted.
-
-**On ABAP Cloud (`cloud`):** Updates a repository object of the type object_type names. Over Streamable HTTP it runs under the lock's state_handle: send it as the state_handle argument of every call under the lock (or in the x-mcp-state-handle header).
-
-**Parameters (`cloud`):**
-
-- `object_type` (required) — ABAP object type. SERVICE_BINDING publishes or unpublishes the binding. MESSAGE_CLASS updates its description under a lock of its own. MESSAGE_CLASS_MESSAGE updates one message under locks of its own, creating it when the message class lacks it.
-- `message_class_name` — Message class name (for a message, the class holding it).
-- `msgno` — Message number, as SAP writes it, such as "001".
-- `msgtext` — Message text. May contain placeholders &1 &2 &3 &4 (or &).
-- `self_explanatory` — Mark the message as self-explanatory (no long text needed).
-- `description` — The new short description of a message class, or the long description of a message.
-- `detail` — "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
-- `lock_handle` — The lock handle of the object (for a class include, of the class): the write is sent under it. Required, except for a message class or a message, whose update takes its own locks.
-- `transport_request` — Transport request id, sent as the write's corrNr (the types whose description names it).
-- `class_name` — ABAP class name.
-- `domain_name` — ABAP domain name.
-- `function_module_name` — ABAP function module name.
-- `function_group_name` — ABAP function group name.
-- `package_name` — ABAP package name.
-- `ddl_name` — DDL source name (CDS view, AMDP table function, etc.).
-- `source_code` — The content written: the source, or the whole metadata document for a type written as one, or for an INCLUDE with part metadata its metadata document.
-- `ddl_source` — Complete DDL source code (for DDL update).
-- `table_name` — Table name.
-- `structure_name` — Structure name.
-- `data_element_name` — Data element name.
-- `interface_name` — Interface name.
-- `table_type_name` — Table type name.
-- `service_definition_name` — Service definition name.
-- `service_binding_name` — Service binding name.
-- `service_name` — Published service name (SERVICE_BINDING, an OData V2 binding).
-- `service_version` — Published service version (SERVICE_BINDING, an OData V2 binding). Default 0001.
-- `name` — Object name for handlers that require a generic `name` (behavior definition, metadata extension).
-- `ddl_code` — Complete DDL source code of the table or structure.
-- `implementation_code` — Behavior implementation methods source code. The main source of the behavior pool is written as CLASS.
-- `test_class_source` — ABAP source of the local test classes of a unit test.
-- `test_class_code` — Updated source for the local test class.
-- `local_types_code` — Updated source for class local types.
-- `definitions_code` — Updated source for class local definitions.
-- `macros_code` — Updated source for class local macros.
-- `binding_variant` — Service binding variant (service binding update).
-- `desired_publication_state` — Target publication state (service binding update).
-- `data_class` — Data class. The value help lists APPL0 (master data), APPL1 (transaction data), APPL2 (organization and customizing) and DDIM, DFACT, DODS; SAP checks the value when the table is activated.
-- `size_category` — Size category, a digit from 0 to 9.
-- `buffering` — Buffering; each field given replaces the stored one.
-- `storage_type` — Storage type.
-- `sharing_type` — Sharing type.
-- `load_unit` — Load unit.
-- `translation` — Translation value; the translation flags keep their stored values.
-- `logging_enabled` — Whether changes to the table data are logged.
-- `is_writable_by_amdp` — TABLE_SETTINGS on the cloud: true allows AMDP writes; activation then needs buffering N, logging off and no replacement object.
-- `symbols` — The text symbols: the whole list; symbols left out are deleted.
-- `selections` — The selection texts (programs and function groups): the whole list; texts left out are deleted.
-- `headings` — The list header and four column headers (programs and function groups); a heading given empty or left out is deleted.
-
-### HandlerUpdatePartial
-
-**Half:** `@mcp-abap-adt/compact-modify`
-
-**Description:** Updates part of a source object under the lock object_type names, by a unified diff relative to the part or to the whole source it lies in. Copy include, source_hash and include-relative first_line/last_line from the source-part read; for inactive use the last update's hash; reread on source_changed. A diff holds the bare code: the read's numbers are left out. Over Streamable HTTP it runs under the lock's state_handle: send it as the state_handle argument of every call under the lock (or in the x-mcp-state-handle header).
-
-**Available in:** cloud, onprem
-
-**Parameters:**
-
-- `object_type` (required) — The type whose lock the write runs under. CLASS: a class or its local includes, under the lock of the class. FUNCTION_GROUP: an include of the group, under the lock of that include, locked as FUNCTION_INCLUDE. As the part was read.
-- `object_name` (required) — ABAP object name, as the part was read.
-- `function_group_name` — Enclosing function group of a function module; without it, the group the repository search names.
-- `include` (required) — The include HandlerGetPartial gave the part in (its include): of a class its main source or a local include; of an interface, a program or a function module its own source; of an include the include; of a function group one of its includes. A program's include and a function module are written under their own type.
-- `source_hash` (required) — The source_hash of the version the diff rests on: as HandlerGetPartial gave it, or as this tool gave it after a change not yet activated.
-- `version` — The version the diff rests on: active (default), or inactive for one's own unactivated change.
-- `edits` (required) — The edits to apply, at least one, each to its own place.
-- `lock_handle` (required) — The handle of the lock held on the include's object: the class for any of its includes; the program, interface, include or function module for its own source; for an include of a function group the include, locked as FUNCTION_INCLUDE with its function_group_name.
-- `transport_request` — Transport request number, not a task. Required for transportable packages.
-
-### HandlerDelete
-
-**Half:** `@mcp-abap-adt/compact-modify`
-
-**Description:** Deletes a repository object of the type object_type names. Over Streamable HTTP it runs under the lock's state_handle: send it as the state_handle argument of every call under the lock (or in the x-mcp-state-handle header).
-
-**Available in:** cloud, onprem
-
-**Parameters:**
-
-- `object_type` (required) — Object type. CDS_UNIT_TEST deletes the CDS view's global test class whole. MESSAGE_CLASS deletes its messages with it.
-- `message_class_name` — Message class name (for a message, the class holding it).
-- `msgno` — Message number, as SAP writes it, such as "001".
-- `detail` — "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
-- `lock_handle` — The lock handle of the class, for a class include or a unit test: the include is written empty under it. The lock handle of the type group (TYPE_GROUP): it is deleted under it. The lock handle of the Adobe form (ADOBE_FORM): it is deleted under it.
-- `package_name` — ABAP package name.
-- `class_name` — ABAP class name.
-- `program_name` — ABAP program name.
-- `domain_name` — ABAP domain name.
-- `function_module_name` — ABAP function module name.
-- `function_group_name` — ABAP function group name.
-- `ddl_name` — DDL source name (CDS view, AMDP table function, etc.).
-- `transport_request` — Transport request id, sent with the deletion (or the include write).
-- `table_name` — Table name.
-- `structure_name` — Structure name.
-- `data_element_name` — Data element name.
-- `interface_name` — Interface name.
-- `include_name` — Include name.
-- `type_group_name` — Type group name, up to 5 characters.
-- `adobe_form_name` — Adobe form name, up to 30 characters.
-- `table_type_name` — Table type name.
-- `service_definition_name` — Service definition name.
-- `service_binding_name` — Service binding name.
-- `behavior_definition_name` — Behavior definition name.
-- `behavior_implementation_name` — Behavior implementation name.
-- `metadata_extension_name` — Metadata extension name.
-
-**On ABAP Cloud (`cloud`):** Deletes a repository object of the type object_type names. Over Streamable HTTP it runs under the lock's state_handle: send it as the state_handle argument of every call under the lock (or in the x-mcp-state-handle header).
-
-**Parameters (`cloud`):**
-
-- `object_type` (required) — Object type. CDS_UNIT_TEST deletes the CDS view's global test class whole. MESSAGE_CLASS deletes its messages with it.
-- `message_class_name` — Message class name (for a message, the class holding it).
-- `msgno` — Message number, as SAP writes it, such as "001".
-- `detail` — "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
-- `lock_handle` — The lock handle of the class, for a class include or a unit test: the include is written empty under it. The lock handle of the type group (TYPE_GROUP): it is deleted under it. The lock handle of the Adobe form (ADOBE_FORM): it is deleted under it.
-- `package_name` — ABAP package name.
-- `class_name` — ABAP class name.
-- `domain_name` — ABAP domain name.
-- `function_module_name` — ABAP function module name.
-- `function_group_name` — ABAP function group name.
-- `ddl_name` — DDL source name (CDS view, AMDP table function, etc.).
-- `transport_request` — Transport request id, sent with the deletion (or the include write).
-- `table_name` — Table name.
-- `structure_name` — Structure name.
-- `data_element_name` — Data element name.
-- `interface_name` — Interface name.
-- `table_type_name` — Table type name.
-- `service_definition_name` — Service definition name.
-- `service_binding_name` — Service binding name.
-- `behavior_definition_name` — Behavior definition name.
-- `behavior_implementation_name` — Behavior implementation name.
-- `metadata_extension_name` — Metadata extension name.
-
-### HandlerActivate
-
-**Half:** `@mcp-abap-adt/compact-modify`
-
-**Description:** Activates a repository object of the type object_type names, another object by its ADT type, or several objects together.
-
-**Available in:** cloud, onprem
-
-**Parameters:**
-
-- `object_type` — ABAP object type, in the single form.
-- `object_name` — Object name (single form). A function module is named GROUP|MODULE, its function group first; or the module alone, with function_group_name or without it: then the group the repository search names.
-- `function_group_name` — A function module's function group (single form, FUNCTION_MODULE).
-- `object_adt_type` — ADT object type code of the object (single form).
-- `parentName` — With object_adt_type (single form): The function group the object belongs to; its address is built from it. Required for a function include and a function module. A function module may leave it out: then the group the repository search names. With PROG/PX, the function group whose text elements are activated.
-- `objects` — The objects activated together (list form).
-- `preaudit` — Run pre-audit checks before activation.
+- `action` (required) — The operation, required: create (a new object), update (write an object under its lock), delete (remove an object), lock (lock an object for editing), unlock (release the lock lock_handle names), activate (activate one object, or several together).
+- `part` — update: The part written: source (default) the source; metadata an include's or a form's metadata document (source_code); layout a form's XDP (layout); edits unified diffs of the source a part read gave (source_hash, edits). SAP keeps a form's writes only in this order: metadata, layout, source.
+- `lock_handle` — unlock: required. update, delete: optional. The handle the lock answered: update sends its write under it (a class include under the lock of its class; a message class and a message take their own locks and need none), delete empties an include or deletes a type group or a form under it, unlock releases it.
+- `transport_request` — create, update, delete: The transport request the change is recorded in, not a task. Required for a transportable package.
+- `package_name` — create: The package of the new object.
+- `description` — create, update: The object's description; of a message class its short text, of a message its long text.
+- `master_language` — create: Original language of the created object (e.g. EN, DE). Absent, the session language (SAP_LANGUAGE or x-sap-language) is used; with none, SAP's logon language applies.
+- `super_package` — create, lock: The package a new package belongs to, which must exist (SAP creates the package with no super package when the named one is missing). Without one the package is top level, which SAP allows for a structure package or a package in software component LOCAL ($ or TEST names, no transport layer); in an ABAP Cloud software component the top level is a structure package (SAP answers TR 462 to any other). lock: accepted for compatibility; the lock uses the package's name.
+- `package_type` — create: Package type of a new package.
+- `software_component` — create: Software component of a new package.
+- `transport_layer` — create: Transport layer of a new package.
+- `record_changes` — create: Record changes of a new package.
+- `application_component` — create: Application component of a new package.
+- `superclass` — create: Superclass of the new class.
+- `final` — create: Mark the new class final.
+- `create_protected` — create: Protected constructor of the new class.
+- `application` — create: Application area of a new program.
+- `abap_language_version` — create: The form's ABAP language version: "cloudDevelopment" for a form printed through the released form API, "standard" otherwise. Absent, SAP's default (standard).
+- `behavior_definition` — create: The behavior definition a behavior implementation is for.
+- `implementation_type` — create: A behavior definition's implementation type.
+- `service_definition_name` — create: The service definition a service binding binds.
+- `service_name` — create, update: The binding's service name; at create the binding's name when absent.
+- `service_version` — create, update: The binding's service version; 0001 when absent.
+- `binding_variant` — create, update: The binding's variant; at create ODATA_V4_UI when absent.
+- `desired_publication_state` — update: The binding's target publication state.
+- `msgtext` — create, update: Message text. May contain placeholders &1 &2 &3 &4 (or &).
+- `self_explanatory` — create, update: Mark the message as self-explanatory (no long text needed).
+- `source_code` — update: The content written: the source, or the whole metadata document for a type written as one, or an include's metadata document with part metadata.
+- `ddl_code` — update: Complete DDL source code of the table or structure.
+- `ddl_source` — update: Complete DDL source code of the DDL source.
+- `implementation_code` — update: Behavior implementation methods source code. The main source of the behavior pool is written as its class.
+- `test_class_source` — update: ABAP source of the local test classes of a unit test.
+- `data_provider` — update: The service definition the form reads its data from (its leading entity supports #OUTPUT_FORM_DATA_PROVIDER): a form's part source, set in the inactive source.
+- `layout` — update: The layout, a whole XDP document (UTF-8): a form's part layout, replacing the form's.
+- `data_class` — update: Data class. The value help lists APPL0 (master data), APPL1 (transaction data), APPL2 (organization and customizing) and DDIM, DFACT, DODS; SAP checks the value when the table is activated.
+- `size_category` — update: Size category, a digit from 0 to 9.
+- `buffering` — update: Buffering; each field given replaces the stored one.
+- `storage_type` — update: Storage type.
+- `sharing_type` — update: Sharing type.
+- `load_unit` — update: Load unit.
+- `translation` — update: Translation value; the translation flags keep their stored values.
+- `logging_enabled` — update: Whether changes to the table data are logged.
+- `is_writable_by_amdp` — update: On the cloud: true allows AMDP writes; activation then needs buffering N, logging off and no replacement object.
+- `symbols` — update: The text symbols: the whole list; symbols left out are deleted.
+- `selections` — update: The selection texts (programs and function groups): the whole list; texts left out are deleted.
+- `headings` — update: The list header and four column headers (programs and function groups); a heading given empty or left out is deleted.
+- `source_hash` — update: With part edits: the source_hash of the version the diff rests on, as the part read gave it, or as update gave it after a change not yet activated.
+- `edits` — update: With part edits: the edits to apply, at least one, each to its own place.
+- `object_adt_type` — activate: The ADT type code of one object to activate, for a type object_type does not name.
+- `preaudit` — activate: Run pre-audit checks before activation.
+- `object_type` — create, update, delete, lock, unlock: required. activate: optional. The object's type.
+- `object_name` — create, update, delete, lock, unlock: required. activate: optional. The exact name of the object.
+- `parent_name` — The name of the object that holds it: the function group of a function module or include, the message class of a message, the program of a variant, the owner of text elements.
+- `include` — update, delete: A class's local include; the main source when omitted.
+- `program_include` — update: An include by its name inside the program or function group; the object's own source when omitted.
+- `version` — update: "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
+- `detail` — create, update, delete: "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `objects` — activate: The objects activated together, each by its ADT type code.
 
 ### HandlerTransport
 
@@ -886,23 +602,6 @@ per request.
 - `objects` — move_objects: required. The entries to move, at least one, each with object_name, object_type, position (in the task they leave) and an optional pgmid.
 - `object_name` — add_object, remove_object: required. The exact name of the object.
 - `detail` — "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
-
-### HandlerLock
-
-**Half:** `@mcp-abap-adt/compact-modify`
-
-**Description:** Locks or unlocks a repository object of the type object_type names for editing. Over Streamable HTTP a lock is taken inside a long session, and a lock that gives a non-empty lock_handle gives the state_handle of that session: send it as the state_handle argument of every call under the lock, the lock itself included (or in the x-mcp-state-handle header). Over Streamable HTTP an unlock runs under the state_handle the lock gave: send it as the state_handle argument (or in the x-mcp-state-handle header).
-
-**Available in:** cloud, onprem
-
-**Parameters:**
-
-- `object_type` (required) — Object type. A behavior implementation is locked by the lock of its class.
-- `object_name` (required) — Object name. A function module is named GROUP|MODULE, its function group first, or alone: then the group the repository search names; a function include by the include alone, its function group in function_group_name.
-- `action` — lock (default): lock the object for editing; unlock: release the lock lock_handle names.
-- `lock_handle` — unlock: the lock handle the lock gave.
-- `super_package` — PACKAGE: accepted for compatibility; the lock uses the package's name.
-- `function_group_name` — FUNCTION_INCLUDE: the function group of the include. Required with it.
 
 ### HandlerUnitTestRun
 

@@ -5,9 +5,7 @@
   "HandlerSystem",
   "HandlerRepository",
   "HandlerVersionHistory",
-  "HandlerValidate",
   "HandlerCheckRun",
-  "HandlerDeletionCheck",
   "HandlerUnitTestStatus",
   "HandlerUnitTestResult",
   "HandlerCdsUnitTestStatus",
@@ -15,8 +13,7 @@
   "HandlerProfileList",
   "HandlerProfileView",
   "HandlerFeed",
-  "HandlerServiceBindingListTypes",
-  "HandlerServiceBindingValidate",
+  "HandlerWrite",
   "HandlerAbapGit",
   "HandlerScript",
   "HandlerBatch",
@@ -61,19 +58,9 @@
    "inputSchema": "5679c525434092fbcc33b7f34745728d2935bea141894d317af726efa9408020",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
-  "HandlerValidate": {
-   "description": "b895e5c8a6e6ab2d5e5df5cf5985aad7157a239371c8429cb85106a8470ae27e",
-   "inputSchema": "bbd0fbad7beb3e42a436847eb49bd43ce18bdf78f1f87480f6347de1d10e0b99",
-   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
-  },
   "HandlerCheckRun": {
    "description": "2d946f2ed13e89423bc8574723cd307c1d6ebfd5d6d818e4b86777a819a46dad",
    "inputSchema": "ca6fbdfaa21ce73a89a4c8b5335800931a5e09c14711c6782d43a782fcb2a8bd",
-   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
-  },
-  "HandlerDeletionCheck": {
-   "description": "163839d3cbfa911008d8de692fbef2144acd863797f279dd30dd2d56db00ef33",
-   "inputSchema": "f1dacaee20677a6e52bbd80bfb027b3dc4f70b7aa53a1a9360120f1c435d3d32",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "HandlerUnitTestStatus": {
@@ -111,14 +98,9 @@
    "inputSchema": "761ed47d9d01bd27df6115c4fb4f2aa5cbcb745a64a9f6395e8163c899ac8274",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
-  "HandlerServiceBindingListTypes": {
-   "description": "5854fca68c225a1e892baf1e30092fe9874464267aea9254489e42b26f71093a",
-   "inputSchema": "3987c8d1927c8d8f135cff19d41bd4e6140be321f5a2c2636721ecd8171ae01f",
-   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
-  },
-  "HandlerServiceBindingValidate": {
-   "description": "94743a8656f06dfe140e3985cd290281e49a5da1f7fd8d8ae2fef90555b6c9f7",
-   "inputSchema": "39db2c879767b15e1622ac7ca793a2858765411e2c300133af8d723a9fb48119",
+  "HandlerWrite": {
+   "description": "07bc966d959c9a39f3b4db1c11e4459b561754b67732d4a012bf879aa2908f3e",
+   "inputSchema": "8bf4b73f93c6a9b9625b0938a8debdd415721feb5011c0f7ab85043b2c4dfca6",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "HandlerAbapGit": {

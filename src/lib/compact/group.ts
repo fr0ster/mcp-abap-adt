@@ -18,10 +18,39 @@ import {
   type HandlerContext,
   type HandlerEntry,
   invalidArgumentsWords,
+  type StateCreatingCalls,
+  type ToolArgs,
   type ToolDefinition,
   type VariantToolDefinition,
 } from '../handlers/interfaces';
 import { hintOfActions } from './actionFacts';
+import {
+  HANDLER_WRITE,
+  handlerWriteToolDefinitionFor,
+  keptWriteActions,
+} from './write/definitions';
+
+/** The entry keys two halves' entries of one tool may carry: the flags are joined per action. */
+const JOINED_KEYS: ReadonlySet<string> = new Set([
+  'toolDefinition',
+  'call',
+  'heldLockOf',
+  'takesLock',
+  'createsState',
+]);
+
+/**
+ * The tools whose joined definition is stated by their own module, from the
+ * actions the halves serve, rather than as the union of the halves' (a
+ * contract group, spec §12: its shared fields' texts are scoped by the
+ * actions open, which no half alone knows).
+ */
+const JOINED_DEFINITIONS: Readonly<
+  Partial<Record<string, (actions: readonly string[]) => ToolDefinition>>
+> = {
+  [HANDLER_WRITE]: (actions) =>
+    handlerWriteToolDefinitionFor(keptWriteActions(actions)),
+};
 
 /** A half's entry builder: its tools, each taking the call's context at the call. */
 export type CompactEntryBuilder = () => HandlerEntry[];
@@ -127,14 +156,11 @@ function joined(tool: string, halves: readonly HandlerEntry[]): HandlerEntry {
   if (first === undefined) throw new Error(`${tool}: no half declares it`);
   const owner = new Map<string, HandlerEntry>();
   for (const half of halves) {
-    // Only these two are joined, and a half's entry type admits more
-    // (`heldLockOf`, `takesLock`, `createsState`, ...) because the same
-    // builders also return tools no other half shares: a type cannot say which.
-    if (
-      Object.keys(half).some(
-        (key) => key !== 'toolDefinition' && key !== 'call',
-      )
-    ) {
+    // These are joined (the flags per action, by the half that serves it),
+    // and a half's entry type admits more (`connectionless`, ...) because the
+    // same builders also return tools no other half shares: a type cannot
+    // say which.
+    if (Object.keys(half).some((key) => !JOINED_KEYS.has(key))) {
       throw new Error(`${tool}: a half's per-entry flags are not joined`);
     }
     for (const action of actionsOf(tool, half.toolDefinition.inputSchema)) {
@@ -146,6 +172,81 @@ function joined(tool: string, halves: readonly HandlerEntry[]): HandlerEntry {
       owner.set(action, half);
     }
   }
+  const stated = JOINED_DEFINITIONS[tool]?.([...owner.keys()]);
+  const toolDefinition = stated ?? unionDefinition(tool, halves, owner);
+  return {
+    toolDefinition,
+    call: async (context, args) => {
+      const parsed = toolDefinition.inputSchema.safeParse(args);
+      if (!parsed.success) {
+        throw new Error(invalidArgumentsWords(tool, parsed.error.issues));
+      }
+      const action = String(parsed.data.action);
+      const half = owner.get(action);
+      if (half === undefined)
+        throw new Error(`${tool}: no half serves ${action}`);
+      return half.call(context, args);
+    },
+    ...joinedFlags(halves, owner),
+  };
+}
+
+/** The half that serves the call's action. */
+const halfOf = (owner: ReadonlyMap<string, HandlerEntry>, args: ToolArgs) =>
+  owner.get(String(args.action));
+
+/**
+ * The halves' per-entry flags, each answered by the half that serves the
+ * call's action; the state-creating calls are every half's.
+ */
+function joinedFlags(
+  halves: readonly HandlerEntry[],
+  owner: ReadonlyMap<string, HandlerEntry>,
+): Pick<HandlerEntry, 'heldLockOf' | 'takesLock' | 'createsState'> {
+  const creating: StateCreatingCalls[] = [];
+  for (const half of halves) {
+    const state = half.createsState;
+    if (state === undefined) continue;
+    if (state === true) {
+      throw new Error(
+        `${half.toolDefinition.name}: a half's every call creates state`,
+      );
+    }
+    if (isCallList(state)) creating.push(...state);
+    else creating.push(state);
+  }
+  return {
+    ...(halves.some((half) => half.heldLockOf !== undefined)
+      ? {
+          heldLockOf: (args: ToolArgs) =>
+            halfOf(owner, args)?.heldLockOf?.(args),
+        }
+      : {}),
+    ...(halves.some((half) => half.takesLock !== undefined)
+      ? {
+          takesLock: (args: ToolArgs) =>
+            halfOf(owner, args)?.takesLock?.(args) ?? false,
+        }
+      : {}),
+    ...(creating.length === 0 ? {} : { createsState: creating }),
+  };
+}
+
+/** Whether a declaration of state-creating calls is a list of them. */
+function isCallList(
+  state: StateCreatingCalls | readonly StateCreatingCalls[],
+): state is readonly StateCreatingCalls[] {
+  return Array.isArray(state);
+}
+
+/** The halves' definitions joined: each field once, the descriptions in turn. */
+function unionDefinition(
+  tool: string,
+  halves: readonly HandlerEntry[],
+  owner: ReadonlyMap<string, HandlerEntry>,
+): ToolDefinition {
+  const first = halves[0];
+  if (first === undefined) throw new Error(`${tool}: no half declares it`);
   const definitions = halves.map((half) => half.toolDefinition);
   const own = unionVariant(tool, definitions);
   const stated = definitions.some((definition) => definition.variants);
@@ -165,27 +266,13 @@ function joined(tool: string, halves: readonly HandlerEntry[]): HandlerEntry {
     members: _members,
     ...rest
   } = first.toolDefinition;
-  const toolDefinition: ToolDefinition = {
+  return {
     ...rest,
     ...own,
     ...(stated
       ? { variants: { onprem: variant('onprem'), cloud: variant('cloud') } }
       : {}),
     ...(hinted ? { readOnlyHint: true as const } : {}),
-  };
-  return {
-    toolDefinition,
-    call: async (context, args) => {
-      const parsed = toolDefinition.inputSchema.safeParse(args);
-      if (!parsed.success) {
-        throw new Error(invalidArgumentsWords(tool, parsed.error.issues));
-      }
-      const action = String(parsed.data.action);
-      const half = owner.get(action);
-      if (half === undefined)
-        throw new Error(`${tool}: no half serves ${action}`);
-      return half.call(context, args);
-    },
   };
 }
 

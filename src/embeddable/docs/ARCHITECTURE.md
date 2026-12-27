@@ -587,7 +587,7 @@ which an embedder installs only to offer scripts (it installs on Node 22; script
   connection. A run's long read runs on its key's connection. A failed open leaves nothing: the
   key's next call opens again. Each run has its own keys: a server carries up to 16 runs per long
   session, each with up to `parallelCalls` sessions.
-- **Locks belong to their key.** A lock taken by compact `HandlerLock` lives in the SAP session of
+- **Locks belong to their key.** A lock taken by compact `HandlerWrite` lock lives in the SAP session of
   its key's connection. From the lock until its unlock that key takes any call, another lock of a
   different object included (SAP refuses a second lock of the same object, and its refusal reaches
   the script as it is; the server counts no locks); a handle held by another key is refused in its turn
@@ -595,18 +595,18 @@ which an embedder installs only to offer scripts (it installs on Node 22; script
   timer: every lock ends with the run at the latest.
 - **The cleanup releases what a script left locked**, each session on its own and all at once:
   each held lock through the release its tool registered (`HeldLocks.hold(handle, session,
-  release)` — compact `HandlerLock` passes its own unlock), in its own session, **only in that
+  release)` — compact `HandlerWrite` lock passes its own unlock), in its own session, **only in that
   session's turn** — after the call still in flight on it settles, as a routed call waits —, then
   that session is logged off. The cleanup waits for a session's call in flight only when that
   session holds a lock or is taking one (a call whose entry declares `takesLock`, compact
-  `HandlerLock`'s lock); every other session is logged off at once, whatever another session
+  `HandlerWrite` lock's lock); every other session is logged off at once, whatever another session
   waits for, which ends a call held at SAP there — a session's connection still connecting too
   (`openConnection(born)` hands it over once owned). The run's other connections are logged off
   once every session ended. Only the host's shutdown cuts that wait — its interruption, or your
   `owner.killAll()`, also when a stop's cleanup is already under way (the run keeps its
   `stopped_by`) — and it also cuts a release already running: the release is no longer awaited,
   and `LockRelease` receives the signal, checking it right before its UNLOCK is sent (compact
-  `HandlerLock`'s does, after its function module group check too); then nothing more is sent and
+  `HandlerWrite` lock's does, after its function module group check too); then nothing more is sent and
   the logoff ends the lock. A logoff the server sent itself (the process's shutdown) does not
   count as SAP ending the session: the lock left is recorded as not released. A release that fails or is
   not sent, and a lock held with no release (`hold(handle)`), is recorded in the run's
@@ -1300,7 +1300,7 @@ server.useRequestHandle(handle !== undefined);
 
 Some operations need an ABAP session of their own:
 
-- `CreatePackage` (high, and compact's `HandlerCreate` PACKAGE) and compact's `HandlerLock`
+- `CreatePackage` (high, and compact's `HandlerWrite` create PACKAGE) and compact's `HandlerWrite` lock
   PACKAGE over RFC;
 - the high `DeletePackage` with `force_new_connection`;
 - a debug session's own connections.

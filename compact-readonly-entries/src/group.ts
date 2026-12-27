@@ -17,10 +17,10 @@
  * **Where the line is: whether the call changes the system.** A lock is an
  * enqueue, so it is not here. `HandlerUnitTestRun` and `HandlerProfileRun` change
  * no repository object but they EXECUTE ABAP and leave traces, which is not
- * something a read-only surface may offer. `HandlerValidate` asks whether a name
- * would be admissible, `HandlerCheckRun` runs a syntax check and
- * `HandlerDeletionCheck` asks whether an object can be deleted; they answer
- * without writing, so they are here.
+ * something a read-only surface may offer. `HandlerWrite`'s validate asks
+ * whether a name would be admissible, `HandlerCheckRun` runs a syntax check
+ * and `HandlerWrite`'s delete_check asks whether an object can be deleted;
+ * they answer without writing, so they are here.
  */
 
 import {
@@ -40,10 +40,6 @@ import {
   TOOL_DEFINITION as HandlerCheckRun_Tool,
   handleHandlerCheckRun,
 } from './handlers/handleHandlerCheckRun';
-import {
-  TOOL_DEFINITION as HandlerDeletionCheck_Tool,
-  handleHandlerDeletionCheck,
-} from './handlers/handleHandlerDeletionCheck';
 import {
   TOOL_DEFINITION as HandlerFeed_Tool,
   handleHandlerFeed,
@@ -73,14 +69,6 @@ import {
   handleHandlerRepository,
 } from './handlers/handleHandlerRepository';
 import {
-  TOOL_DEFINITION as HandlerServiceBindingListTypes_Tool,
-  handleHandlerServiceBindingListTypes,
-} from './handlers/handleHandlerServiceBindingListTypes';
-import {
-  TOOL_DEFINITION as HandlerServiceBindingValidate_Tool,
-  handleHandlerServiceBindingValidate,
-} from './handlers/handleHandlerServiceBindingValidate';
-import {
   TOOL_DEFINITION as HandlerSystem_Tool,
   handleHandlerSystem,
 } from './handlers/handleHandlerSystem';
@@ -93,13 +81,13 @@ import {
   handleHandlerUnitTestStatus,
 } from './handlers/handleHandlerUnitTestStatus';
 import {
-  TOOL_DEFINITION as HandlerValidate_Tool,
-  handleHandlerValidate,
-} from './handlers/handleHandlerValidate';
-import {
   TOOL_DEFINITION as HandlerVersionHistory_Tool,
   handleHandlerVersionHistory,
 } from './handlers/handleHandlerVersionHistory';
+import {
+  TOOL_DEFINITION as HandlerWriteReads_Tool,
+  handleHandlerWriteReads,
+} from './handlers/handleHandlerWriteReads';
 
 /**
  * The entries: each takes the call's context at the call, from whichever
@@ -112,9 +100,7 @@ export function compactReadOnlyEntries(): HandlerEntry[] {
     defineTool(HandlerSystem_Tool, handleHandlerSystem),
     defineTool(HandlerRepository_Tool, handleHandlerRepository),
     defineTool(HandlerVersionHistory_Tool, handleHandlerVersionHistory),
-    defineTool(HandlerValidate_Tool, handleHandlerValidate),
     defineTool(HandlerCheckRun_Tool, handleHandlerCheckRun),
-    defineTool(HandlerDeletionCheck_Tool, handleHandlerDeletionCheck),
     defineTool(HandlerUnitTestStatus_Tool, handleHandlerUnitTestStatus),
     defineTool(HandlerUnitTestResult_Tool, handleHandlerUnitTestResult),
     defineTool(HandlerCdsUnitTestStatus_Tool, handleHandlerCdsUnitTestStatus),
@@ -122,14 +108,7 @@ export function compactReadOnlyEntries(): HandlerEntry[] {
     defineTool(HandlerProfileList_Tool, handleHandlerProfileList),
     defineTool(HandlerProfileView_Tool, handleHandlerProfileView),
     defineTool(HandlerFeed_Tool, handleHandlerFeed),
-    defineTool(
-      HandlerServiceBindingListTypes_Tool,
-      handleHandlerServiceBindingListTypes,
-    ),
-    defineTool(
-      HandlerServiceBindingValidate_Tool,
-      handleHandlerServiceBindingValidate,
-    ),
+    defineTool(HandlerWriteReads_Tool, handleHandlerWriteReads),
   ];
 }
 

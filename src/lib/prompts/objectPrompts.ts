@@ -5,6 +5,11 @@
  */
 import * as z from 'zod';
 import { EMPTIED_INCLUDE_TYPES } from '../compact/compactSchemas.js';
+import {
+  HANDLER_WRITE,
+  isWriteAction,
+  writeTypesOf,
+} from '../compact/write/definitions.js';
 import type { JsonValue } from '../json.js';
 import { askValue } from './askValue.js';
 import { closedOptionalArgument } from './completion.js';
@@ -55,6 +60,8 @@ export type ServedRow =
       readonly family: 'compact';
       readonly type: PromptObjectType;
       readonly tool: ListedPromptTool;
+      /** The tool's `action`, for a group of several (HandlerWrite). */
+      readonly action?: string | undefined;
       readonly name: string;
       readonly content: string | undefined;
       readonly token: string;
@@ -121,12 +128,28 @@ function compactRowOf<M extends PromptObjectType>(
   alsoNeeds: (type: M) => boolean,
 ): ServedRow | undefined {
   const tool = listed(source, compact.tool);
-  return offers(source, tool, member) && alsoNeeds(member)
+  const action = compact.action;
+  // A group's action takes its own types: of those the group offers, the
+  // action's (and, narrowed, the pair a profile leaves).
+  const allowsAction =
+    tool?.definition.variants?.[source.kind ?? 'onprem'].allowsMemberAction;
+  const takes =
+    action === undefined ||
+    ((!isWriteAction(action) ||
+      writeTypesOf(action, source.kind === 'cloud' ? 'cloud' : 'onprem').some(
+        (type) => type === member,
+      )) &&
+      (allowsAction === undefined || allowsAction(member, action)));
+  return offers(source, tool, member) && takes && alsoNeeds(member)
     ? {
         family: 'compact',
         type: member,
         tool,
-        name: compact.name[member],
+        action,
+        name:
+          typeof compact.name === 'string'
+            ? compact.name
+            : compact.name[member],
         content: compact.content?.[member],
         token: compact.token(member),
       }
@@ -272,7 +295,13 @@ export function compactNamed(
 ): (readonly [string, ArgumentValue])[] {
   const name = nameArguments(row.tool, row.type, row.name, named);
   return row.family === 'compact'
-    ? [['object_type', userValue(row.type)], ...name]
+    ? [
+        ...(row.action === undefined
+          ? []
+          : ([['action', userValue(row.action)]] as const)),
+        ['object_type', userValue(row.type)],
+        ...name,
+      ]
     : [...name];
 }
 
@@ -299,14 +328,14 @@ export interface LockTools {
 
 /**
  * The lock and unlock tools for a write of `type`, when listed and offering
- * its lock target: one tool, `HandlerLock`, whose `action` picks the unlock.
+ * its lock target: one tool, `HandlerWrite`, whose `action` picks the lock or the unlock.
  */
 export function lockToolsFor(
   source: PromptSource,
   type: PromptObjectType,
 ): LockTools | undefined {
   const target = lockTargetOf(type);
-  const lock = listed(source, 'HandlerLock');
+  const lock = listed(source, HANDLER_WRITE);
   if (!offers(source, lock, target)) return undefined;
   const allowsAction =
     lock.definition.variants?.[source.kind ?? 'onprem'].allowsMemberAction;
@@ -349,7 +378,7 @@ export function underLock(
     ['lock_handle', stepValue(first, 'lock_handle')],
   ];
   // A service binding open in an editing session answers an empty
-  // lock_handle alone (HandlerLock keeps no lock for it), so its
+  // lock_handle alone (HandlerWrite keeps no lock for it), so its
   // state_handle is carried when the lock answers one.
   const emptyHandle = locks.target === 'SERVICE_BINDING';
   const state: StepArguments = !source.stateHandle
@@ -366,6 +395,7 @@ export function underLock(
         ]
       : [['state_handle', stepValue(first, 'state_handle')]];
   const lockNamed: StepArguments = [
+    ['action', userValue('lock')],
     ['object_type', userValue(locks.target)],
     ...nameArguments(locks.lock, locks.target, 'object_name', named),
   ];

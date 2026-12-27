@@ -9,7 +9,7 @@
   "HandlerUnitTestStatus",
   "HandlerUnitTestResult",
   "HandlerFeed",
-  "HandlerServiceBindingListTypes",
+  "HandlerWrite",
   "HandlerScript",
   "HandlerBatch",
   "HandlerUnitTestRun",
@@ -72,9 +72,9 @@
    "inputSchema": "761ed47d9d01bd27df6115c4fb4f2aa5cbcb745a64a9f6395e8163c899ac8274",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
-  "HandlerServiceBindingListTypes": {
-   "description": "5854fca68c225a1e892baf1e30092fe9874464267aea9254489e42b26f71093a",
-   "inputSchema": "3987c8d1927c8d8f135cff19d41bd4e6140be321f5a2c2636721ecd8171ae01f",
+  "HandlerWrite": {
+   "description": "11d99fe451f6bb5071604567a6e9ccd9661dd17f099b75f835963472b71193b5",
+   "inputSchema": "a59bf31cb508efc1f5a6a33d8f424be012b41e0ccb1bf76649e510bc095aaf8d",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "HandlerScript": {

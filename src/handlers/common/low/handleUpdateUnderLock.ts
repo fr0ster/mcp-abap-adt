@@ -9,7 +9,7 @@ import type { AdtReading } from '../../../lib/strategies/reading';
 /**
  * The compact update: one write under the lock the caller holds (spec §4.6).
  *
- * The caller locked the object itself (`HandlerLock`) and passes the handle;
+ * The caller locked the object itself (`HandlerWrite` lock) and passes the handle;
  * this sends the one write of its type under that handle — the `PUT` of the
  * source, the metadata document or the class include, or for a service binding
  * its one publication request — and answers SAP's result. Locking, unlocking,
@@ -160,7 +160,7 @@ const NAME_FIELDS = {
 } as const;
 
 /**
- * The parts `HandlerUpdate` writes, per type that takes `part`: an
+ * The parts `HandlerWrite` update writes, per type that takes `part`: an
  * include's source or metadata, an Adobe form's metadata, layout or source
  * (its data provider) — the form's in the one order SAP keeps them.
  */
@@ -197,7 +197,7 @@ function partRefusal(args: Args): Error | undefined {
   return undefined;
 }
 
-/** HandlerUpdate's arguments, as its schema parses them. */
+/** HandlerWrite update's arguments, as its schema parses them. */
 type Args = z.output<typeof compactUpdateSchema>;
 
 /**
@@ -241,7 +241,7 @@ const requiredText = (
 const upper = (value: string | undefined): string =>
   (value ?? '').toUpperCase();
 
-const ANSWER = { tool: 'HandlerUpdate', detail: 'terse' } as const;
+const ANSWER = { tool: 'HandlerWrite', detail: 'terse' } as const;
 
 /** The one write's answer, as every compact write answers it. */
 const written = (
@@ -261,7 +261,7 @@ export type IncludeWriter = {
  * the object type of its `update`, and the accessor that writes it, under
  * the class's lock.
  */
-/** The arguments of HandlerUpdate whose value is text. */
+/** The arguments of HandlerWrite update whose value is text. */
 type TextField = {
   [K in keyof Args]-?: Args[K] extends string | undefined ? K : never;
 }[keyof Args];
@@ -321,7 +321,7 @@ export async function handleUpdateUnderLock(
   if (lockHandle === undefined) {
     return return_error(
       new Error(
-        'lock_handle is required: lock the object with HandlerLock first and pass the handle it answered.',
+        'lock_handle is required: lock the object with HandlerWrite lock first and pass the handle it answered.',
       ),
     );
   }

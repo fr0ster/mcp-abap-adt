@@ -22,12 +22,8 @@
  * }
  * @purpose Reads SAPscript texts, standard texts (SO10) and the long texts of business objects, by key or by name pattern.
  * @calls [HandlerGetData]
- * @calls [HandlerCreate]
- * @calls [HandlerLock]
- * @calls [HandlerUpdate]
- * @calls [HandlerActivate]
+ * @calls [HandlerWrite]
  * @calls [HandlerProfileRun]
- * @calls [HandlerDelete]
  * @rfc [RFC_READ_TABLE]
  * @rfc [RFC_READ_TEXT]
  * @route sql+rfc: tool HandlerGetData, rfc RFC_READ_TEXT
@@ -47,14 +43,14 @@
 /** The tools this script calls, by what it does with them: the one place core and compact differ. */
 const TOOLS = {
   sql: (statement, rows) => ['HandlerGetData', { sql_query: statement, max_rows: rows, detail: 'medium' }],
-  create: (className, pkg, description) => ['HandlerCreate', { object_type: 'CLASS', class_name: className, package_name: pkg, description, final: true }],
-  /** Writes the class's source under a lock it takes and releases (HandlerUpdate takes a lock handle). */
+  create: (className, pkg, description) => ['HandlerWrite', { action: 'create', object_type: 'CLASS', object_name: className, package_name: pkg, description, final: true }],
+  /** Writes the class's source under a lock it takes and releases (HandlerWrite's update takes a lock handle). */
   write: async (className, source) => {
-    const locked = await call(['HandlerLock', { object_type: 'CLASS', action: 'lock', object_name: className }]);
-    const unlock = ['HandlerLock', { object_type: 'CLASS', action: 'unlock', object_name: className, lock_handle: locked.lock_handle }];
+    const locked = await call(['HandlerWrite', { action: 'lock', object_type: 'CLASS', object_name: className }]);
+    const unlock = ['HandlerWrite', { action: 'unlock', object_type: 'CLASS', object_name: className, lock_handle: locked.lock_handle }];
     let failure;
     try {
-      await call(['HandlerUpdate', { object_type: 'CLASS', class_name: className, source_code: source, lock_handle: locked.lock_handle }]);
+      await call(['HandlerWrite', { action: 'update', object_type: 'CLASS', object_name: className, source_code: source, lock_handle: locked.lock_handle }]);
     } catch (error) {
       failure = error;
     }
@@ -66,9 +62,9 @@ const TOOLS = {
     }
     if (failure !== undefined) throw failure;
   },
-  activate: (className) => ['HandlerActivate', { object_type: 'CLASS', object_name: className }],
+  activate: (className) => ['HandlerWrite', { action: 'activate', object_type: 'CLASS', object_name: className }],
   run: (className) => ['HandlerProfileRun', { target_type: 'CLASS', class_name: className }],
-  remove: (className) => ['HandlerDelete', { object_type: 'CLASS', class_name: className }],
+  remove: (className) => ['HandlerWrite', { action: 'delete', object_type: 'CLASS', object_name: className }],
 };
 
 /** The SQL read, as the answer names it. */

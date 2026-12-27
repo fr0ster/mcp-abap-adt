@@ -185,7 +185,7 @@ const RETIRED_IN: Partial<
     program: 'parent_name (SC3)',
     program_name: 'object_name (SC2)',
   },
-  HandlerObject: { name: 'object_name (SC13)' },
+  HandlerWrite: { name: 'object_name (SC13)' },
 };
 
 /** Where a scoped rename is still checked once its group has moved. */
@@ -240,7 +240,7 @@ const SCOPED_RENAMES: Partial<
       },
     },
   },
-  HandlerObject: {
+  HandlerWrite: {
     include: {
       from: ['HandlerUpdatePartial'],
       retired: true,

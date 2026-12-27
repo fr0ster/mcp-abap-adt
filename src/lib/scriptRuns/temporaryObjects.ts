@@ -62,9 +62,36 @@ export function temporaryObjectsServed(
 /** What a call does to a class. */
 type Action = 'create' | 'change' | 'delete';
 
+/**
+ * What a compact HandlerWrite call does to a class, by its action: its
+ * reads (validate, delete_check, the activation run's) change nothing.
+ */
+function writeActionOf(action: string | undefined): Action | 'read' {
+  switch (action) {
+    case 'create':
+      return 'create';
+    case 'delete':
+      return 'delete';
+    case 'delete_check':
+    case 'validate':
+    case 'binding_types':
+    case 'activation_status':
+    case 'activation_results':
+      return 'read';
+    default:
+      // update, lock, unlock, activate, and anything not known to be a read.
+      return 'change';
+  }
+}
+
 /** A tool that works on a class, as the rule reads its call. */
 interface ClassTool {
-  readonly action: Action;
+  /**
+   * What the call does: one action for every call, or, on a tool of several
+   * actions (compact HandlerWrite), what each `action` does — `read` for
+   * one that changes nothing, which the rule lets go on.
+   */
+  readonly action: Action | ((action: string | undefined) => Action | 'read');
   /** The dispatch field naming the object type, on a compact tool. */
   readonly typeField?: 'object_type' | 'target_type';
 }
@@ -82,12 +109,8 @@ const CLASS_TOOLS: ReadonlyMap<string, ClassTool> = new Map<string, ClassTool>([
   ['ActivateClass', { action: 'change' }],
   ['RuntimeRunClass', { action: 'change' }],
   ['DeleteClass', { action: 'delete' }],
-  ['HandlerCreate', { action: 'create', typeField: 'object_type' }],
-  ['HandlerUpdate', { action: 'change', typeField: 'object_type' }],
-  ['HandlerLock', { action: 'change', typeField: 'object_type' }],
-  ['HandlerActivate', { action: 'change', typeField: 'object_type' }],
+  ['HandlerWrite', { action: writeActionOf, typeField: 'object_type' }],
   ['HandlerProfileRun', { action: 'change', typeField: 'target_type' }],
-  ['HandlerDelete', { action: 'delete', typeField: 'object_type' }],
 ]);
 
 /**
@@ -97,13 +120,7 @@ const CLASS_TOOLS: ReadonlyMap<string, ClassTool> = new Map<string, ClassTool>([
  */
 export const TEMPORARY_OBJECT_TOOLS = {
   core: ['CreateClass', 'UpdateClass', 'ActivateClass', 'DeleteClass'],
-  compact: [
-    'HandlerCreate',
-    'HandlerUpdate',
-    'HandlerLock',
-    'HandlerActivate',
-    'HandlerDelete',
-  ],
+  compact: ['HandlerWrite'],
 } as const;
 
 /** A text argument of a call, trimmed and upper case; absent where it is no text. */
@@ -137,11 +154,20 @@ interface ClassCall {
   readonly transport: boolean;
 }
 
-/** `name` with `args` read as a class tool's call; `undefined` for any other tool. */
-function classCallOf(name: string, args: JsonValue): ClassCall | undefined {
+/** `name` with `args` read as a class tool's call; `undefined` for any other tool, and `read` for a call that changes nothing. */
+function classCallOf(
+  name: string,
+  args: JsonValue,
+): ClassCall | 'read' | undefined {
   const tool = CLASS_TOOLS.get(name);
   if (tool === undefined) return undefined;
   const fields = isJsonObject(args) ? args : {};
+  const given = fields.action;
+  const action =
+    typeof tool.action === 'string'
+      ? tool.action
+      : tool.action(typeof given === 'string' ? given : undefined);
+  if (action === 'read') return 'read';
   const typed =
     tool.typeField === undefined || textOf(fields, tool.typeField) === 'CLASS';
   const className = typed
@@ -150,7 +176,7 @@ function classCallOf(name: string, args: JsonValue): ClassCall | undefined {
   const transport = textOf(fields, 'transport_request');
   return {
     tool: name,
-    action: tool.action,
+    action,
     className: className === '' ? undefined : className,
     packageName: textOf(fields, 'package_name'),
     transport: transport !== undefined && transport !== '',
@@ -217,6 +243,7 @@ export class RunTemporaryObjects {
   refusal(name: string, args: JsonValue): string | undefined {
     if (!this.permissionOnly(name)) return undefined;
     const call = classCallOf(name, args);
+    if (call === 'read') return undefined;
     if (call === undefined) return temporaryChangeWords(name);
     if (call.action === 'create') {
       return this.underRule(call) ? undefined : temporaryCreateWords(name);
@@ -230,7 +257,8 @@ export class RunTemporaryObjects {
   answered(name: string, args: JsonValue, answer: CallAnswer): void {
     if (answer.isError === true) return;
     const call = classCallOf(name, args);
-    if (call === undefined || call.className === undefined) return;
+    if (call === undefined || call === 'read' || call.className === undefined)
+      return;
     if (call.action === 'create' && this.underRule(call)) {
       this.created.set(call.className, deleteToolOf(name));
     } else if (call.action === 'delete') {
@@ -244,8 +272,8 @@ export class RunTemporaryObjects {
       className,
       tool,
       args:
-        tool === 'HandlerDelete'
-          ? { object_type: 'CLASS', class_name: className }
+        tool === 'HandlerWrite'
+          ? { action: 'delete', object_type: 'CLASS', object_name: className }
           : { class_name: className },
     }));
   }
@@ -263,7 +291,7 @@ export class RunTemporaryObjects {
 
 /** The tool of the family of `createTool` that deletes a class. */
 function deleteToolOf(createTool: string): string {
-  return createTool === 'HandlerCreate' ? 'HandlerDelete' : 'DeleteClass';
+  return createTool === 'HandlerWrite' ? 'HandlerWrite' : 'DeleteClass';
 }
 
 /**

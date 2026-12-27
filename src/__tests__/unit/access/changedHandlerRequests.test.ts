@@ -22,16 +22,24 @@ import {
   compactDataEntries,
   compactReadOnlyEntries,
 } from '@mcp-abap-adt/compact-readonly-entries';
+import * as activateRoute from '../../../../compact-modify/src/handlers/handleHandlerActivate';
+import * as createRoute from '../../../../compact-modify/src/handlers/handleHandlerCreate';
+import * as deleteRoute from '../../../../compact-modify/src/handlers/handleHandlerDelete';
+import * as lockRoute from '../../../../compact-modify/src/handlers/handleHandlerLock';
+import * as updateRoute from '../../../../compact-modify/src/handlers/handleHandlerUpdate';
+import * as deletionCheckRoute from '../../../../compact-readonly-entries/src/handlers/handleHandlerDeletionCheck';
+import * as validateRoute from '../../../../compact-readonly-entries/src/handlers/handleHandlerValidate';
 import {
   isObjectTypeTool,
   memberTokens,
 } from '../../../lib/compact/compactDescriptions';
 import { isMessageClassType } from '../../../lib/compact/compactObjectTypes';
 import { LOCK_ACTIONS } from '../../../lib/compact/compactSchemas';
-import type {
-  HandlerContext,
-  HandlerEntry,
-  ToolDefinition,
+import {
+  defineTool,
+  type HandlerContext,
+  type HandlerEntry,
+  type ToolDefinition,
 } from '../../../lib/handlers/interfaces';
 import { resetSystemContextCache } from '../../../lib/systemContext';
 import { declareSystemKind } from '../../../lib/systemKind';
@@ -151,12 +159,38 @@ interface Recorded {
   readonly ended: string;
 }
 
+/**
+ * The routes HandlerWrite delegates each action to (compact regroup,
+ * 2026-12-25), by the names the record keeps: HandlerWrite translates its
+ * call to the route's arguments and the route sends the requests, so the
+ * requests recorded per route are the ones HandlerWrite sends.
+ */
+const WRITE_ROUTES: readonly HandlerEntry[] = [
+  defineTool(createRoute.TOOL_DEFINITION, createRoute.handleHandlerCreate),
+  defineTool(updateRoute.TOOL_DEFINITION, updateRoute.handleHandlerUpdate),
+  defineTool(deleteRoute.TOOL_DEFINITION, deleteRoute.handleHandlerDelete),
+  defineTool(lockRoute.TOOL_DEFINITION, lockRoute.handleHandlerLock),
+  defineTool(
+    activateRoute.TOOL_DEFINITION,
+    activateRoute.handleHandlerActivate,
+  ),
+  defineTool(
+    deletionCheckRoute.TOOL_DEFINITION,
+    deletionCheckRoute.handleHandlerDeletionCheck,
+  ),
+  defineTool(
+    validateRoute.TOOL_DEFINITION,
+    validateRoute.handleHandlerValidate,
+  ),
+];
+
 function entries(): ReadonlyMap<string, HandlerEntry> {
   return new Map(
     [
       ...compactModifyEntries(),
       ...compactReadOnlyEntries(),
       ...compactDataEntries(),
+      ...WRITE_ROUTES,
     ].map((entry) => [entry.toolDefinition.name, entry]),
   );
 }

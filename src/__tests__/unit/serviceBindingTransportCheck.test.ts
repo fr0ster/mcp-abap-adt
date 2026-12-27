@@ -1,7 +1,7 @@
 /**
  * The service-binding validation's verdict is the CTS transport check's own
  * `RESULT` (#329, D4). `ValidateServiceBinding`, compact `HandlerValidate`
- * (`SERVICE_BINDING`) and compact `HandlerServiceBindingValidate` all post
+ * (`SERVICE_BINDING`) and compact `HandlerWrite` validate all post
  * `/sap/bc/adt/cts/transportchecks`; SAP answers a `checkData` document whose
  * verdict is `DATA/RESULT` and whose messages are `DATA/MESSAGES/CTS_MESSAGE`.
  *
@@ -18,18 +18,11 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { format } from 'node:util';
-import {
-  TOOL_DEFINITION as HandlerServiceBindingValidate_Tool,
-  handleHandlerServiceBindingValidate,
-} from '../../../compact-readonly-entries/src/handlers/handleHandlerServiceBindingValidate';
 import { handleHandlerValidate } from '../../../compact-readonly-entries/src/handlers/handleHandlerValidate';
-import {
-  handleValidateServiceBinding,
-  TOOL_DEFINITION as ValidateServiceBinding_Tool,
-} from '../../handlers/service_binding/high/handleValidateServiceBinding';
+import { handleHandlerWriteReads } from '../../../compact-readonly-entries/src/handlers/handleHandlerWriteReads';
+import { handleValidateServiceBinding } from '../../handlers/service_binding/high/handleValidateServiceBinding';
 import { compactValidateDescription } from '../../lib/compact/compactDescriptions';
 import { declareSystemKind } from '../../lib/systemKind';
-import { declaredRequired } from '../helpers/listedJson';
 import {
   type RecordingConnection,
   recordingConnection,
@@ -155,12 +148,14 @@ const TOOLS: readonly Tool[] = [
       ),
   },
   {
-    name: 'HandlerServiceBindingValidate',
+    name: 'HandlerWrite validate SERVICE_BINDING',
     call: (connection) =>
-      handleHandlerServiceBindingValidate(
+      handleHandlerWriteReads(
         { connection },
         {
-          service_binding_name: 'zsrvb_a',
+          action: 'validate',
+          object_type: 'SERVICE_BINDING',
+          object_name: 'zsrvb_a',
           service_definition_name: 'ZSRVD_A',
           package_name: 'zpkg_a',
         },
@@ -210,36 +205,17 @@ for (const variant of ['onprem', 'cloud'] as const) {
   });
 }
 
-describe("HandlerServiceBindingValidate states package_name, the binding's package, as required", () => {
-  it('states the transport check as its function', () => {
-    // The compact tool states the full tool's parts: its function alone.
-    assert.equal(
-      HandlerServiceBindingValidate_Tool.description,
-      ValidateServiceBinding_Tool.description,
-    );
-    assert.ok(
-      ValidateServiceBinding_Tool.description.includes(
-        "by SAP's transport check of its name and package",
-      ),
-    );
-  });
-
-  it('marks package_name required in the schema', () => {
-    assert.ok(
-      declaredRequired(HandlerServiceBindingValidate_Tool.inputSchema).includes(
-        'package_name',
-      ),
-    );
-  });
-
+describe("HandlerWrite validate SERVICE_BINDING takes package_name, the binding's package, as required", () => {
   it('refuses a call without package_name before anything is sent', async () => {
     const connection = recordingConnection([]);
-    const result = await handleHandlerServiceBindingValidate(
+    declareSystemKind(connection, 'onprem');
+    const result = await handleHandlerWriteReads(
       { connection },
       fromClient(
-        '{"service_binding_name":"zsrvb_a","service_definition_name":"zsrvd_a"}',
+        '{"action":"validate","object_type":"SERVICE_BINDING","object_name":"zsrvb_a","service_definition_name":"zsrvd_a"}',
       ),
     );
+    if (!isAnswered(result)) throw new Error('no MCP answer');
     assert.equal(result.isError, true);
     assert.ok(result.content[0]?.text.includes('package_name is required'));
     assert.deepStrictEqual(connection.requests, []);

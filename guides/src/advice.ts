@@ -326,18 +326,8 @@ export const TOOL_ADVICE: Readonly<Record<string, Advice>> = {
       },
     ],
   },
-  HandlerUpdate: {
-    text: 'Replaces the whole source: for a change to one method or range, `HandlerUpdatePartial` sends less.',
-    names: ['HandlerUpdatePartial'],
-  },
-  HandlerUpdatePartial: {
-    text: 'Prefer it for a small change: it sends only the changed part.',
-  },
-  HandlerLock: {
-    text: 'Unlock also after a failed update: a held lock blocks the object for others until the session ends.',
-  },
-  HandlerActivate: {
-    text: 'Give related objects in one call: they are activated together, in the order their dependencies need.',
+  HandlerWrite: {
+    text: 'An update replaces the whole source: for a change to one method or range, `part` `edits` sends only the changed part. Unlock also after a failed update: a held lock blocks the object for others until the session ends. Give related objects to one activation: they are activated together, in the order their dependencies need.',
   },
   HandlerVersionHistory: {
     text: 'List versions first. Use the content URIs from the list to read or compare versions. Use the repository kind the list gives for the version.',

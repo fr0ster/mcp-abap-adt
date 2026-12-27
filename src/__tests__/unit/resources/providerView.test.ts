@@ -484,15 +484,17 @@ describe('the provider view', () => {
 
   it('offersValue: a dispatch value the registered schema offers, none once denied', async () => {
     const full = await viewOf(compactSet, { owner: {} });
-    const create = full.modelTools.get('HandlerCreate');
-    assert.ok(create !== undefined);
-    assert.equal(offersValue(create, 'CLASS'), true);
-    assert.equal(offersValue(create, 'NOT_A_TYPE'), false);
+    const write = full.modelTools.get('HandlerWrite');
+    assert.ok(write !== undefined);
+    assert.equal(offersValue(write, 'CLASS'), true);
+    assert.equal(offersValue(write, 'create'), true);
+    assert.equal(offersValue(write, 'NOT_A_TYPE'), false);
+    // A type denied for every action is cut.
     const denied = await viewOf(compactSet, {
       owner: {},
-      denied: ['HandlerCreate.CLASS'],
+      denied: ['HandlerWrite.CLASS'],
     });
-    const cut = denied.modelTools.get('HandlerCreate');
+    const cut = denied.modelTools.get('HandlerWrite');
     assert.ok(cut !== undefined);
     assert.equal(offersValue(cut, 'CLASS'), false);
     assert.equal(offersValue(cut, 'PROGRAM'), true);

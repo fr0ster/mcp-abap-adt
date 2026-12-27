@@ -50,7 +50,7 @@ every set (core and compact, `ro` and `rw`).
 A compact tool whose `object_type` (or `target_type`) picks the object offers
 on each system type the members that type's ADT table serves (ABAP cloud: no
 `PROGRAM`, no `INCLUDE` for a write). Its search texts follow its enum: a
-server declared `SAP_SYSTEM_TYPE=cloud` lists `HandlerCreate` without the
+server declared `SAP_SYSTEM_TYPE=cloud` lists `HandlerWrite` `create` without the
 keywords `program` and `report`, and its semantic sentence without
 `program`. With no system type declared the texts are the table's own, as listed without an
 access list (a deny or script-only list still narrows them); on premise they are
@@ -86,7 +86,7 @@ the members the tool offers on the server's declared system type.
 Every compact tool an access list narrows by value groups the same way, its
 members the values a deny entry names: the `action` of `HandlerSystem`, `HandlerRepository` and `HandlerVersionHistory`,
 `HandlerAbapGit`, `HandlerBatch`, `HandlerDebug` and
-`HandlerSession`; `HandlerLock`'s `lock` and
+`HandlerSession`; `HandlerWrite` `lock`'s `lock` and
 `unlock` beside its object types; and `HandlerGetData`'s two modes, `sql` and
 `table` (the table read, a name only the search table uses). Each keyword sits
 under the value it names, and the `semantic` sentence is a list of one item per

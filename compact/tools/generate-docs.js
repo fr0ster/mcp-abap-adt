@@ -233,7 +233,7 @@ function page(entries, surfaces) {
     '- Command: `mcp-abap-adt-compact` (`@mcp-abap-adt/compact`) with `--set rw` serves every tool under Tools; with `--set ro` (the default) those that change no development object: the read-only half, the runs (`HandlerUnitTestRun`, `HandlerProfileSchedule`, `HandlerProfileRun`), the debugger, `HandlerBatch`, `HandlerScript` and `HandlerSession` (its `leftover_list` and `leftover_logoff`). The profile `full` shows the model all of them, `tiny` (the default) its scripts. `mcp-abap-adt-compact-http` serves the same without the leftover-session actions, with what [Streamable HTTP Binaries](#streamable-http-binaries) adds\n\n';
   md += '## How it works\n\n';
   md +=
-    'One tool per OPERATION, with the object in `object_type`: `HandlerCreate` with\n';
+    'One tool per OPERATION, with the object in `object_type`: `HandlerWrite` `create` with\n';
   md += `\`object_type: "CLASS"\` rather than a \`CreateClass\` tool. ${entries.length} schemas instead of\n`;
   md +=
     "the object-oriented surface's hundreds, for a host that cannot select tools\n";

@@ -104,6 +104,16 @@ export function nameArguments(
   if (type !== 'FUNCTION_MODULE') {
     return [[key, { from: 'user', value: named.name }]];
   }
+  // SC2, SC3: the module in object_name, its group in parent_name (the
+  // repository search names it when absent).
+  if (key === 'object_name' && hasProperty(tool, 'parent_name')) {
+    return named.group === undefined
+      ? [[key, { from: 'user', value: named.name }]]
+      : [
+          [key, { from: 'user', value: named.name }],
+          ['parent_name', { from: 'user', value: named.group }],
+        ];
+  }
   if (
     key === 'function_module_name' &&
     hasProperty(tool, 'function_group_name')

@@ -227,7 +227,7 @@ describe('HandlerLock FUNCTION_INCLUDE: the requests of UpdateFunctionInclude', 
 });
 
 describe('the compact chain over a function group include', () => {
-  it('HandlerLock FUNCTION_INCLUDE, HandlerUpdatePartial with its handle, HandlerLock unlock', async () => {
+  it('HandlerWrite lock FUNCTION_INCLUDE, update with part edits under its handle, unlock', async () => {
     const connection = recordingConnection([
       undefined,
       { data: T },
@@ -254,35 +254,40 @@ describe('the compact chain over a function group include', () => {
       return { isError: answer.isError === true, text: textOf(answer) };
     };
 
-    const locked = await call('HandlerLock', {
+    const locked = await call('HandlerWrite', {
+      action: 'lock',
       object_type: 'FUNCTION_INCLUDE',
       object_name: 'lzfgtop',
-      function_group_name: 'zfg',
+      parent_name: 'zfg',
     });
     assert.equal(locked.isError, false, locked.text);
     assert.ok(locked.text.includes(ISSUED), locked.text);
-    const written = await call('HandlerUpdatePartial', {
+    const written = await call('HandlerWrite', {
+      action: 'update',
+      part: 'edits',
       object_type: 'FUNCTION_GROUP',
       object_name: 'zfg',
-      include: SOURCE,
+      program_include: 'lzfgtop',
       source_hash: sourceHash(T),
       edits: [{ relative_to: 'include', diff: '@@ -3,1 +3,1 @@\n-L3\n+X3\n' }],
       lock_handle: ISSUED,
     });
     assert.equal(written.isError, false, written.text);
-    const unlocked = await call('HandlerLock', {
+    const unlocked = await call('HandlerWrite', {
       action: 'unlock',
       object_type: 'FUNCTION_INCLUDE',
       object_name: 'lzfgtop',
-      function_group_name: 'zfg',
+      parent_name: 'zfg',
       lock_handle: ISSUED,
     });
     assert.equal(unlocked.isError, false, unlocked.text);
     // The handle is held no more: a second write under it is refused.
-    const after = await call('HandlerUpdatePartial', {
+    const after = await call('HandlerWrite', {
+      action: 'update',
+      part: 'edits',
       object_type: 'FUNCTION_GROUP',
       object_name: 'zfg',
-      include: SOURCE,
+      program_include: 'lzfgtop',
       source_hash: sourceHash(M),
       edits: [{ relative_to: 'include', diff: '@@ -3,1 +3,1 @@\n-X3\n+Y3\n' }],
       lock_handle: ISSUED,

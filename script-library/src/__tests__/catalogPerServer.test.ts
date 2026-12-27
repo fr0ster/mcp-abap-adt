@@ -361,7 +361,7 @@ describe('what a run of a script does on this server', () => {
 
   it('keeps the temporary class out on the set rw without the permission, though its tools are served: a script none of whose routes runs is not listed', async () => {
     const view = await viewOf({ set: compactSet, dataTools: true, library });
-    assert.ok(view.scriptTools.has('HandlerCreate'));
+    assert.ok(view.scriptTools.has('HandlerWrite'));
     assert.equal(view.temporaryObjects.allowed, false);
     // Its routes are RPY_PROGRAM_READ over RFC and the temporary class: neither runs here.
     assert.equal(

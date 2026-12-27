@@ -1,5 +1,5 @@
 /**
- * Compact `HandlerDeletionCheck`: the deletion check alone, one request
+ * Compact `HandlerWrite` delete_check: the deletion check alone, one request
  * (`POST /sap/bc/adt/deletion/check`, adt-clients' `checkDeletion`), read by
  * `analyseDeletion` — SAP's verdict as it came: permitted (`deletable: true`,
  * with SAP's message when it carries one — a permitted check whose message
@@ -27,10 +27,10 @@ import type { ToolResultLike } from '../../../lib/toolResult';
 import { return_error } from '../../../lib/utils';
 import { DELETION_TARGETS } from './deletionTargets';
 
-/** HandlerDeletionCheck's arguments, as its schema parses them: the one caller's. */
+/** HandlerWrite delete_check's arguments, as its schema parses them: the one caller's. */
 type Args = z.output<typeof compactDeletionCheckSchema>;
 
-const ANSWER = { tool: 'HandlerDeletionCheck', detail: 'terse' } as const;
+const ANSWER = { tool: 'HandlerWrite', detail: 'terse' } as const;
 
 export async function handleDeletionCheck(
   context: HandlerContext,

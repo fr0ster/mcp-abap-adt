@@ -17,7 +17,7 @@ const text = (value: ToolArgValue): string | undefined =>
   typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined;
 
 /**
- * `HandlerLock`: an unlock's handle, except a service binding's empty one
+ * `HandlerWrite` lock: an unlock's handle, except a service binding's empty one
  * (nothing to unlock); a lock is sent under none.
  */
 export function lockHeldLockOf(args: ToolArgs): string | undefined {
@@ -31,7 +31,7 @@ export function lockHeldLockOf(args: ToolArgs): string | undefined {
   return type === 'SERVICE_BINDING' && handle === '' ? undefined : handle;
 }
 
-/** `HandlerUpdate`: its handle, except a service binding's empty one (a publication under none). */
+/** `HandlerWrite` update: its handle, except a service binding's empty one (a publication under none). */
 export function updateHeldLockOf(args: ToolArgs): string | undefined {
   if (args.object_type === 'SERVICE_BINDING' && args.lock_handle === '') {
     return undefined;
@@ -39,7 +39,7 @@ export function updateHeldLockOf(args: ToolArgs): string | undefined {
   return text(args.lock_handle);
 }
 
-/** `HandlerDelete`: an emptied include's handle; every other type deletes under none. */
+/** `HandlerWrite` delete: an emptied include's handle; every other type deletes under none. */
 export function deleteHeldLockOf(args: ToolArgs): string | undefined {
   const emptied =
     typeof args.object_type === 'string'

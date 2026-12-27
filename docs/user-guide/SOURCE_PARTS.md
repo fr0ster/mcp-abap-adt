@@ -238,7 +238,7 @@ anything is sent; `range_outside` names the element's line count.
 
 ## Changing a part
 
-`UpdateSourcePart` (core) and compact `HandlerUpdatePartial`, both served under `--set rw` alone,
+`UpdateSourcePart` (core) and compact `HandlerWrite` `update` with `part: "edits"`, both served under `--set rw` alone,
 change part of the source of a class (its main
 source or a local include), an interface, a program or a program include (on
 premise only), a function group's include or a function module. On a stated legacy system they are refused before anything is
@@ -383,20 +383,20 @@ and another hunk of the same edit adding after it). SAP's own refusals
 (the lock, the check, the write, the activation) are answered as the object's
 `Update<Type>` answers them.
 
-### Compact: `HandlerUpdatePartial`
+### Compact: `HandlerWrite` `update` with `part: "edits"`
 
 Compact writes under the lock the model holds; the handler never locks,
 unlocks, checks or activates by itself:
 
-1. `HandlerLock` the include's object (table below);
-2. `HandlerUpdatePartial` with the `lock_handle` the lock answered, the fields
+1. `HandlerWrite` `lock` the include's object (table below);
+2. `HandlerWrite` `update` with `part: "edits"` with the `lock_handle` the lock answered, the fields
    above (`function_group_name` for a `FUNCTION_MODULE`) and no `activate`;
-3. `HandlerLock` `action: unlock`;
-4. `HandlerActivate` when the change is to be active.
+3. `HandlerWrite` `action: unlock`;
+4. `HandlerWrite` `activate` when the change is to be active.
 
 Each object is written under its own type:
 
-| `object_type` | Writes | Lock with `HandlerLock` |
+| `object_type` | Writes | Lock with `HandlerWrite` `lock` |
 |---|---|---|
 | `CLASS` | the class's main source and its local includes | `CLASS` |
 | `INTERFACE` | the interface | `INTERFACE` |
@@ -408,26 +408,26 @@ Each object is written under its own type:
 A program's include sent as `PROGRAM`, or a function module sent as
 `FUNCTION_GROUP`, is `include_not_member`: send it under its own type, which
 the refusal names in `write_as` (`INCLUDE` or `FUNCTION_MODULE`).
-`HandlerLock` takes `FUNCTION_INCLUDE` (lock and unlock, on premise and cloud)
+`HandlerWrite` `lock` takes `FUNCTION_INCLUDE` (lock and unlock, on premise and cloud)
 for this write.
 
 ```jsonc
-HandlerLock { "object_type": "FUNCTION_INCLUDE", "object_name": "LZFGRF01",
+HandlerWrite lock { "object_type": "FUNCTION_INCLUDE", "object_name": "LZFGRF01",
               "function_group_name": "ZFGR" }
 // → { "lock_handle": "…" }
-HandlerUpdatePartial { "object_type": "FUNCTION_GROUP", "object_name": "ZFGR",
+HandlerWrite update (part edits) { "object_type": "FUNCTION_GROUP", "object_name": "ZFGR",
                        "include": "/sap/bc/adt/functions/groups/zfgr/includes/lzfgrf01/source/main",
                        "source_hash": "…", "lock_handle": "…",
                        "edits": [{ "relative_to": "include", "diff": "@@ …" }] }
-HandlerLock { "object_type": "FUNCTION_INCLUDE", "object_name": "LZFGRF01",
+HandlerWrite lock { "object_type": "FUNCTION_INCLUDE", "object_name": "LZFGRF01",
               "function_group_name": "ZFGR", "action": "unlock", "lock_handle": "…" }
 ```
 
 ### Access restrictions
 
 Only `transport_request` is checked against the allowed requests, as for
-every `Update<Type>`; no package is checked. In compact, a `HandlerUpdate`
-denial — the whole tool or one type — closes `HandlerUpdatePartial` for the
+every `Update<Type>`; no package is checked. In compact, a `HandlerWrite` `update`
+denial — the whole tool or one type — closes `HandlerWrite` `update` with `part: "edits"` for the
 same type, and a denial of `LOCAL_TYPES`, `LOCAL_DEFINITIONS`, `LOCAL_MACROS`,
 `LOCAL_TEST_CLASS`, `BEHAVIOR_IMPLEMENTATION`, `UNIT_TEST` or `CDS_UNIT_TEST`
 closes its `CLASS`. In the full sets a denial of an `Update<Type>` tool closes,
@@ -437,6 +437,6 @@ in `UpdateSourcePart`, the includes that tool writes
 ## Batch mode
 
 `GetSourcePart`, `HandlerGetPartial`, the outline's views, `UpdateSourcePart`
-and `HandlerUpdatePartial` need one answer before the next request, so they
+and `HandlerWrite` `update` with `part: "edits"` need one answer before the next request, so they
 run outside batch mode. A source read with `part: "size"` is recordable as its
 whole read is.

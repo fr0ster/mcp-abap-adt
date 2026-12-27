@@ -48,18 +48,18 @@ describe('the facts of each action', () => {
       'HandlerDebug',
       'HandlerFeed',
       'HandlerHelp',
-      'HandlerObject',
       'HandlerProfile',
       'HandlerScript',
       'HandlerSearch',
       'HandlerSession',
       'HandlerTest',
       'HandlerTransport',
+      'HandlerWrite',
     ]);
   });
 
-  it('HandlerObject: the checks and status reads are reads, the lock chain ordered', () => {
-    const { reads, ordered, writes } = kinds('HandlerObject');
+  it('HandlerWrite: the checks and status reads are reads, the lock chain ordered', () => {
+    const { reads, ordered, writes } = kinds('HandlerWrite');
     assert.deepEqual(reads.sort(), [
       'activation_results',
       'activation_status',
@@ -120,7 +120,7 @@ describe('the facts of each action', () => {
     for (const group of ACTION_FACTS.keys()) {
       for (const action of kinds(group).ordered) {
         assert.ok(
-          (group === 'HandlerObject' &&
+          (group === 'HandlerWrite' &&
             ['lock', 'unlock', 'update'].includes(action)) ||
             group === 'HandlerBatch',
           `${group}.${action}`,
@@ -155,7 +155,7 @@ describe('the hint of the actions a group serves', () => {
 
   it('is not set for one write, one ordered action, an unknown one or none', () => {
     assert.equal(hintOfActions('HandlerProfile', [['list', 'run']]), false);
-    assert.equal(hintOfActions('HandlerObject', [['validate', 'lock']]), false);
+    assert.equal(hintOfActions('HandlerWrite', [['validate', 'lock']]), false);
     assert.equal(hintOfActions('HandlerTest', [['syntax', 'nothing']]), false);
     assert.equal(hintOfActions('HandlerSession', [[]]), false);
   });

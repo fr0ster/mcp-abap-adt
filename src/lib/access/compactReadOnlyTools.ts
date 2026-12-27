@@ -13,9 +13,7 @@ export const COMPACT_READ_ONLY_TOOL_NAMES: readonly string[] = [
   'HandlerSystem',
   'HandlerRepository',
   'HandlerVersionHistory',
-  'HandlerValidate',
   'HandlerCheckRun',
-  'HandlerDeletionCheck',
   'HandlerUnitTestStatus',
   'HandlerUnitTestResult',
   'HandlerCdsUnitTestStatus',
@@ -23,8 +21,7 @@ export const COMPACT_READ_ONLY_TOOL_NAMES: readonly string[] = [
   'HandlerProfileList',
   'HandlerProfileView',
   'HandlerFeed',
-  'HandlerServiceBindingListTypes',
-  'HandlerServiceBindingValidate',
+  'HandlerWrite',
   'HandlerGetData',
 ];
 

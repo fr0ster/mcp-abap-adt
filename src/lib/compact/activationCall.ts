@@ -1,5 +1,5 @@
 /**
- * What a `HandlerActivate` call names its objects by, in the order the tool
+ * What a `HandlerWrite` activate call names its objects by, in the order the tool
  * reads its arguments: a list of objects, else an ADT code, else the name of
  * a kind. An empty list names nothing. The handler dispatches on it, and the
  * guides' build reads the use cases' examples by it.

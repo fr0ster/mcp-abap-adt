@@ -43,6 +43,7 @@ import { format } from 'node:util';
 import { compactModifyEntries } from '@mcp-abap-adt/compact-modify';
 import { compactReadOnlyEntries } from '@mcp-abap-adt/compact-readonly-entries';
 import { handleActivateObject } from '../../handlers/common/low/handleActivateObject';
+import { isWriteRead, WRITE_ACTIONS } from '../../lib/compact';
 import type {
   HandlerContext,
   HandlerEntry,
@@ -202,10 +203,26 @@ const LOW_TOOLS_BEFORE_REMOVAL = [
   'GetObjectStructureLow',
 ];
 
-/** The compact tools, each given the stand-in's context at the call. */
-function compactTools(): Map<string, HandlerEntry> {
-  const entries = [...compactModifyEntries(), ...compactReadOnlyEntries()];
-  return new Map(entries.map((e) => [e.toolDefinition.name, e]));
+/**
+ * The compact tools, each given the stand-in's context at the call. Each
+ * half holds its own HandlerWrite: the modify half its writes, the read-only
+ * half its reads; a call goes to the half that serves its action.
+ */
+function compactTools(): {
+  readonly get: (tool: string, action: unknown) => HandlerEntry | undefined;
+} {
+  const byName = (entries: readonly HandlerEntry[]) =>
+    new Map(entries.map((e) => [e.toolDefinition.name, e]));
+  const modify = byName(compactModifyEntries());
+  const read = byName(compactReadOnlyEntries());
+  const isRead = (action: unknown) =>
+    WRITE_ACTIONS.some((each) => each === action && isWriteRead(each));
+  return {
+    get: (tool, action) =>
+      tool === 'HandlerWrite'
+        ? (isRead(action) ? read : modify).get(tool)
+        : (modify.get(tool) ?? read.get(tool)),
+  };
 }
 
 /** The arguments the SDK lets through: those the schema declares. */
@@ -233,7 +250,7 @@ async function compactRequests(row: LowToCompactRow): Promise<ParityRequest[]> {
   } as unknown as HandlerContext;
   const tools = compactTools();
   for (const call of row.compact) {
-    const entry = tools.get(call.tool);
+    const entry = tools.get(call.tool, call.args.action);
     if (!entry) throw new Error(`no compact tool ${call.tool}`);
     await entry.call(
       { ...context, heldLocks: holdingLockOf(call.args) },

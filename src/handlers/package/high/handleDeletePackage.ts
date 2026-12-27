@@ -7,7 +7,7 @@ import { DETAIL_SHAPE } from '../../../lib/strategies/detail';
  * DeletePackageLow did. Like every other high delete it asks the deletion
  * check first (`deleteIfDeletable`): a refusal is answered as it came and an
  * object the check reports absent gets no delete. The low tool sent the
- * delete alone, as compact's `HandlerDelete` PACKAGE does
+ * delete alone, as compact's `HandlerWrite` delete PACKAGE does
  * (`handleDeleteOnly`).
  *
  * Uses AdtClient.getPackage().delete from @mcp-abap-adt/adt-clients 19.

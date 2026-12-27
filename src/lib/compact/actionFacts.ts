@@ -60,7 +60,7 @@ export const ACTION_FACTS: ReadonlyMap<
   ReadonlyMap<string, ActionFacts>
 > = new Map([
   [
-    'HandlerObject',
+    'HandlerWrite',
     group(
       all(['create', 'delete', 'activate'], WRITE),
       // The chain from lock to unlock: `update` takes the lock's handle.

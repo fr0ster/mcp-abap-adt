@@ -18,10 +18,11 @@
       },
       "compact": [
         {
-          "tool": "HandlerCreate",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "create",
             "object_type": "PACKAGE",
-            "package_name": "PKG_A",
+            "object_name": "PKG_A",
             "super_package": "PKG_SUPER",
             "description": "Text",
             "package_type": "development",
@@ -60,8 +61,9 @@
       },
       "compact": [
         {
-          "tool": "HandlerValidate",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "validate",
             "object_type": "PACKAGE",
             "object_name": "PKG_A",
             "super_package": "PKG_SUPER"
@@ -88,8 +90,9 @@
       },
       "compact": [
         {
-          "tool": "HandlerLock",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "lock",
             "object_type": "PACKAGE",
             "object_name": "PKG_A",
             "super_package": "PKG_SUPER"
@@ -118,7 +121,7 @@
       },
       "compact": [
         {
-          "tool": "HandlerLock",
+          "tool": "HandlerWrite",
           "args": {
             "action": "unlock",
             "object_type": "PACKAGE",
@@ -184,10 +187,11 @@
           }
         },
         {
-          "tool": "HandlerUpdate",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "update",
             "object_type": "PACKAGE",
-            "package_name": "PKG_A",
+            "object_name": "PKG_A",
             "source_code": "<?xml version=\"1.0\" encoding=\"utf-8\"?><pak:package adtcore:responsible=\"SAPUSER01\" adtcore:masterLanguage=\"EN\" adtcore:masterSystem=\"SYSTEM_PLACEHOLDER\" adtcore:name=\"ZMCP_SHR_PKG\" adtcore:type=\"DEVC/K\" adtcore:changedAt=\"2026-09-10T00:00:00Z\" adtcore:version=\"active\" adtcore:createdAt=\"2026-09-10T00:00:00Z\" adtcore:changedBy=\"SAPUSER01\" adtcore:createdBy=\"SAPUSER01\" adtcore:description=\"New text\" adtcore:descriptionTextLimit=\"60\" adtcore:language=\"EN\" xmlns:pak=\"http://www.sap.com/adt/packages\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><atom:link href=\"versions\" rel=\"http://www.sap.com/adt/relations/versions\" title=\"Historic versions\" xmlns:atom=\"http://www.w3.org/2005/Atom\"/><atom:link href=\"/sap/bc/adt/vit/wb/object_type/devck/object_name/ZMCP_SHR_PKG\" rel=\"self\" type=\"application/vnd.sap.sapgui\" title=\"Representation in SAP Gui\" xmlns:atom=\"http://www.w3.org/2005/Atom\"/><atom:link href=\"/sap/bc/adt/packages/valuehelps/applicationcomponents\" rel=\"applicationcomponents\" type=\"application/vnd.sap.adt.nameditems.v1+xml\" title=\"Application Components Value Help\" xmlns:atom=\"http://www.w3.org/2005/Atom\"/><atom:link href=\"/sap/bc/adt/packages/valuehelps/softwarecomponents\" rel=\"softwarecomponents\" type=\"application/vnd.sap.adt.nameditems.v1+xml\" title=\"Software Components Value Help\" xmlns:atom=\"http://www.w3.org/2005/Atom\"/><atom:link href=\"/sap/bc/adt/packages/valuehelps/softwarecomponents{?name,data}\" rel=\"allowedsoftwarecomponents\" type=\"application/vnd.sap.adt.nameditems.v1+xml\" title=\"Software Components Value Help based on Package Constrains\" xmlns:atom=\"http://www.w3.org/2005/Atom\"/><atom:link href=\"/sap/bc/adt/packages/valuehelps/transportlayers\" rel=\"transportlayers\" type=\"application/vnd.sap.adt.nameditems.v1+xml\" title=\"Transport Layers Value Help\" xmlns:atom=\"http://www.w3.org/2005/Atom\"/><atom:link href=\"/sap/bc/adt/packages/valuehelps/abaplanguageversions\" rel=\"abaplanguageversions\" type=\"application/vnd.sap.adt.nameditems.v1+xml\" title=\"ABAP Language Version Value Help\" xmlns:atom=\"http://www.w3.org/2005/Atom\"/><atom:link href=\"/sap/bc/adt/checkruns{?reporters}\" rel=\"supportsPackageCheckActions\" type=\"application/vnd.sap.adt.checkobjects+xml\" title=\"Supports Package Check actions\" xmlns:atom=\"http://www.w3.org/2005/Atom\"/><atom:link href=\"./zmcp_shr_pkg\" rel=\"http://www.sap.com/adt/relations/source\" type=\"text/html\" title=\"Landing Page (HTML)\" xmlns:atom=\"http://www.w3.org/2005/Atom\"/><adtcore:packageRef adtcore:uri=\"/sap/bc/adt/packages/zmcp_shr_pkg\" adtcore:type=\"DEVC/K\" adtcore:name=\"ZMCP_SHR_PKG\" adtcore:description=\"Shared test dependencies package\"/><pak:attributes pak:packageType=\"development\" pak:isPackageTypeEditable=\"false\" pak:isAddingObjectsAllowed=\"false\" pak:isAddingObjectsAllowedEditable=\"true\" pak:isEncapsulated=\"false\" pak:isEncapsulationEditable=\"true\" pak:isEncapsulationVisible=\"true\" pak:recordChanges=\"false\" pak:isRecordChangesEditable=\"false\" pak:isSwitchVisible=\"false\" pak:languageVersion=\"5\" pak:isLanguageVersionVisible=\"true\" pak:isLanguageVersionEditable=\"true\"/><pak:superPackage adtcore:uri=\"/sap/bc/adt/packages/zadt_bld_pkg03\" adtcore:type=\"DEVC/K\" adtcore:name=\"ZADT_BLD_PKG03\" adtcore:description=\"baseline package probe\"/><pak:applicationComponent pak:name=\"\" pak:description=\"No application component assigned\" pak:isVisible=\"false\" pak:isEditable=\"false\"/><pak:transport><pak:softwareComponent pak:name=\"ZLOCAL\" pak:description=\"Software Component for local development\" pak:type=\"J\" pak:typeDescription=\"Local Developer Extensibility\" pak:isVisible=\"true\" pak:isEditable=\"false\"/><pak:transportLayer pak:name=\"\" pak:description=\"\" pak:isVisible=\"true\" pak:isEditable=\"false\"/></pak:transport><pak:useAccesses pak:isVisible=\"true\"/><pak:packageInterfaces pak:isVisible=\"true\"/><pak:subPackages/></pak:package>",
             "lock_handle": "LOCK_HANDLE_PLACEHOLDER",
             "transport_request": "XXXK900001"
@@ -224,10 +228,11 @@
       },
       "compact": [
         {
-          "tool": "HandlerDelete",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "delete",
             "object_type": "PACKAGE",
-            "package_name": "PKG_A",
+            "object_name": "PKG_A",
             "transport_request": "XXXK900001"
           }
         }
@@ -258,10 +263,11 @@
       },
       "compact": [
         {
-          "tool": "HandlerCreate",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "create",
             "object_type": "DOMAIN",
-            "domain_name": "DOM_A",
+            "object_name": "DOM_A",
             "description": "Text",
             "package_name": "PKG_TARGET",
             "transport_request": "XXXK900001"
@@ -296,8 +302,9 @@
       },
       "compact": [
         {
-          "tool": "HandlerValidate",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "validate",
             "object_type": "DOMAIN",
             "object_name": "DOM_A",
             "description": "Text",
@@ -324,8 +331,9 @@
       },
       "compact": [
         {
-          "tool": "HandlerLock",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "lock",
             "object_type": "DOMAIN",
             "object_name": "DOM_A"
           }
@@ -352,7 +360,7 @@
       },
       "compact": [
         {
-          "tool": "HandlerLock",
+          "tool": "HandlerWrite",
           "args": {
             "action": "unlock",
             "object_type": "DOMAIN",
@@ -409,8 +417,9 @@
       },
       "compact": [
         {
-          "tool": "HandlerActivate",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "activate",
             "object_type": "DOMAIN",
             "object_name": "DOM_A"
           }
@@ -454,10 +463,11 @@
           }
         },
         {
-          "tool": "HandlerUpdate",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "update",
             "object_type": "DOMAIN",
-            "domain_name": "DOM_A",
+            "object_name": "DOM_A",
             "source_code": "<?xml version=\"1.0\" encoding=\"utf-8\"?><doma:domain adtcore:responsible=\"SAPUSER01\" adtcore:masterLanguage=\"EN\" adtcore:masterSystem=\"SYSTEM_PLACEHOLDER\" adtcore:abapLanguageVersion=\"cloudDevelopment\" adtcore:name=\"ZMCP_BLD_CRT_DOM\" adtcore:type=\"DOMA/DD\" adtcore:changedAt=\"2026-09-11T08:57:16Z\" adtcore:version=\"inactive\" adtcore:createdAt=\"2026-09-11T08:57:16Z\" adtcore:changedBy=\"SAPUSER01\" adtcore:createdBy=\"SAPUSER01\" adtcore:description=\"New text\" adtcore:language=\"EN\" xmlns:doma=\"http://www.sap.com/dictionary/domain\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><atom:link href=\"versions\" rel=\"http://www.sap.com/adt/relations/versions\" title=\"Historic versions\" xmlns:atom=\"http://www.w3.org/2005/Atom\"/><atom:link href=\"/sap/bc/adt/vit/wb/object_type/domadd/object_name/ZMCP_BLD_CRT_DOM\" rel=\"self\" type=\"application/vnd.sap.sapgui\" title=\"Representation in SAP Gui\" xmlns:atom=\"http://www.w3.org/2005/Atom\"/><atom:link xmlns:atom=\"http://www.w3.org/2005/Atom\"/><atom:link href=\"./zmcp_bld_crt_dom\" rel=\"http://www.sap.com/adt/relations/source\" type=\"text/html\" title=\"Landing Page (HTML)\" xmlns:atom=\"http://www.w3.org/2005/Atom\"/><adtcore:packageRef adtcore:uri=\"/sap/bc/adt/packages/zadt_bld_pkg03\" adtcore:type=\"DEVC/K\" adtcore:name=\"ZADT_BLD_PKG03\" adtcore:description=\"baseline package probe\"/><doma:content><doma:typeInformation><doma:datatype/><doma:length>000000</doma:length><doma:decimals>000000</doma:decimals></doma:typeInformation><doma:outputInformation><doma:length>000000</doma:length><doma:style>00</doma:style><doma:conversionExit/><doma:signExists>false</doma:signExists><doma:lowercase>false</doma:lowercase><doma:ampmFormat>false</doma:ampmFormat></doma:outputInformation><doma:valueInformation><doma:valueTableRef/><doma:appendExists>false</doma:appendExists><doma:fixValues/></doma:valueInformation></doma:content></doma:domain>",
             "lock_handle": "LOCK_HANDLE_PLACEHOLDER"
           }
@@ -493,10 +503,11 @@
       },
       "compact": [
         {
-          "tool": "HandlerDelete",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "delete",
             "object_type": "DOMAIN",
-            "domain_name": "DOM_A",
+            "object_name": "DOM_A",
             "transport_request": "XXXK900001"
           }
         }
@@ -525,10 +536,11 @@
       },
       "compact": [
         {
-          "tool": "HandlerCreate",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "create",
             "object_type": "DATA_ELEMENT",
-            "data_element_name": "DTEL_A",
+            "object_name": "DTEL_A",
             "description": "Text",
             "package_name": "PKG_TARGET",
             "transport_request": "XXXK900001"
@@ -563,8 +575,9 @@
       },
       "compact": [
         {
-          "tool": "HandlerValidate",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "validate",
             "object_type": "DATA_ELEMENT",
             "object_name": "DTEL_A",
             "description": "Text",
@@ -591,8 +604,9 @@
       },
       "compact": [
         {
-          "tool": "HandlerLock",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "lock",
             "object_type": "DATA_ELEMENT",
             "object_name": "DTEL_A"
           }
@@ -618,7 +632,7 @@
       },
       "compact": [
         {
-          "tool": "HandlerLock",
+          "tool": "HandlerWrite",
           "args": {
             "action": "unlock",
             "object_type": "DATA_ELEMENT",
@@ -674,8 +688,9 @@
       },
       "compact": [
         {
-          "tool": "HandlerActivate",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "activate",
             "object_type": "DATA_ELEMENT",
             "object_name": "DTEL_A"
           }
@@ -719,10 +734,11 @@
           }
         },
         {
-          "tool": "HandlerUpdate",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "update",
             "object_type": "DATA_ELEMENT",
-            "data_element_name": "DTEL_A",
+            "object_name": "DTEL_A",
             "source_code": "<?xml version=\"1.0\" encoding=\"utf-8\"?><blue:wbobj adtcore:responsible=\"SAPUSER01\" adtcore:masterLanguage=\"EN\" adtcore:masterSystem=\"SYSTEM_PLACEHOLDER\" adtcore:abapLanguageVersion=\"cloudDevelopment\" adtcore:name=\"ZMCP_BLD_CRT_DTEL\" adtcore:type=\"DTEL/DE\" adtcore:changedAt=\"2026-09-11T08:59:37Z\" adtcore:version=\"inactive\" adtcore:createdAt=\"2026-09-11T08:59:37Z\" adtcore:changedBy=\"SAPUSER01\" adtcore:createdBy=\"SAPUSER01\" adtcore:description=\"New text\" adtcore:language=\"EN\" xmlns:blue=\"http://www.sap.com/wbobj/dictionary/dtel\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><atom:link href=\"versions\" rel=\"http://www.sap.com/adt/relations/versions\" title=\"Historic versions\" xmlns:atom=\"http://www.w3.org/2005/Atom\"/><atom:link href=\"/sap/bc/adt/vit/wb/object_type/dtelde/object_name/ZMCP_BLD_CRT_DTEL\" rel=\"self\" type=\"application/vnd.sap.sapgui\" title=\"Representation in SAP Gui\" xmlns:atom=\"http://www.w3.org/2005/Atom\"/><atom:link xmlns:atom=\"http://www.w3.org/2005/Atom\"/><atom:link href=\"./zmcp_bld_crt_dtel\" rel=\"http://www.sap.com/adt/relations/source\" type=\"text/html\" title=\"Landing Page (HTML)\" xmlns:atom=\"http://www.w3.org/2005/Atom\"/><adtcore:packageRef adtcore:uri=\"/sap/bc/adt/packages/zadt_bld_pkg03\" adtcore:type=\"DEVC/K\" adtcore:name=\"ZADT_BLD_PKG03\" adtcore:description=\"baseline package probe\"/></blue:wbobj>",
             "lock_handle": "LOCK_HANDLE_PLACEHOLDER"
           }
@@ -758,10 +774,11 @@
       },
       "compact": [
         {
-          "tool": "HandlerDelete",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "delete",
             "object_type": "DATA_ELEMENT",
-            "data_element_name": "DTEL_A",
+            "object_name": "DTEL_A",
             "transport_request": "XXXK900001"
           }
         }
@@ -819,10 +836,11 @@
       },
       "compact": [
         {
-          "tool": "HandlerCreate",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "create",
             "object_type": "TABLE",
-            "table_name": "TAB_A",
+            "object_name": "TAB_A",
             "package_name": "PKG_TARGET",
             "transport_request": "XXXK900001"
           }
@@ -856,8 +874,9 @@
       },
       "compact": [
         {
-          "tool": "HandlerValidate",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "validate",
             "object_type": "TABLE",
             "object_name": "TAB_A",
             "package_name": "PKG_TARGET",
@@ -884,8 +903,9 @@
       },
       "compact": [
         {
-          "tool": "HandlerLock",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "lock",
             "object_type": "TABLE",
             "object_name": "TAB_A"
           }
@@ -912,7 +932,7 @@
       },
       "compact": [
         {
-          "tool": "HandlerLock",
+          "tool": "HandlerWrite",
           "args": {
             "action": "unlock",
             "object_type": "TABLE",
@@ -970,8 +990,9 @@
       },
       "compact": [
         {
-          "tool": "HandlerActivate",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "activate",
             "object_type": "TABLE",
             "object_name": "TAB_A"
           }
@@ -1001,10 +1022,11 @@
       },
       "compact": [
         {
-          "tool": "HandlerUpdate",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "update",
             "object_type": "TABLE",
-            "table_name": "TAB_A",
+            "object_name": "TAB_A",
             "ddl_code": "source text",
             "lock_handle": "LOCK_HANDLE_PLACEHOLDER",
             "transport_request": "XXXK900001"
@@ -1033,10 +1055,11 @@
       },
       "compact": [
         {
-          "tool": "HandlerDelete",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "delete",
             "object_type": "TABLE",
-            "table_name": "TAB_A",
+            "object_name": "TAB_A",
             "transport_request": "XXXK900001"
           }
         }
@@ -1065,10 +1088,11 @@
       },
       "compact": [
         {
-          "tool": "HandlerCreate",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "create",
             "object_type": "STRUCTURE",
-            "structure_name": "STRU_A",
+            "object_name": "STRU_A",
             "description": "Text",
             "package_name": "PKG_TARGET",
             "transport_request": "XXXK900001"
@@ -1104,8 +1128,9 @@
       },
       "compact": [
         {
-          "tool": "HandlerValidate",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "validate",
             "object_type": "STRUCTURE",
             "object_name": "STRU_A",
             "package_name": "PKG_TARGET",
@@ -1132,8 +1157,9 @@
       },
       "compact": [
         {
-          "tool": "HandlerLock",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "lock",
             "object_type": "STRUCTURE",
             "object_name": "STRU_A"
           }
@@ -1160,7 +1186,7 @@
       },
       "compact": [
         {
-          "tool": "HandlerLock",
+          "tool": "HandlerWrite",
           "args": {
             "action": "unlock",
             "object_type": "STRUCTURE",
@@ -1219,8 +1245,9 @@
       },
       "compact": [
         {
-          "tool": "HandlerActivate",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "activate",
             "object_type": "STRUCTURE",
             "object_name": "STRU_A"
           }
@@ -1250,10 +1277,11 @@
       },
       "compact": [
         {
-          "tool": "HandlerUpdate",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "update",
             "object_type": "STRUCTURE",
-            "structure_name": "STRU_A",
+            "object_name": "STRU_A",
             "ddl_code": "source text",
             "lock_handle": "LOCK_HANDLE_PLACEHOLDER",
             "transport_request": "XXXK900001"
@@ -1282,10 +1310,11 @@
       },
       "compact": [
         {
-          "tool": "HandlerDelete",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "delete",
             "object_type": "STRUCTURE",
-            "structure_name": "STRU_A",
+            "object_name": "STRU_A",
             "transport_request": "XXXK900001"
           }
         }
@@ -1314,10 +1343,11 @@
       },
       "compact": [
         {
-          "tool": "HandlerCreate",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "create",
             "object_type": "DDL",
-            "ddl_name": "DDL_A",
+            "object_name": "DDL_A",
             "description": "Text",
             "package_name": "PKG_TARGET",
             "transport_request": "XXXK900001"
@@ -1352,8 +1382,9 @@
       },
       "compact": [
         {
-          "tool": "HandlerValidate",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "validate",
             "object_type": "DDL",
             "object_name": "DDL_A",
             "package_name": "PKG_TARGET",
@@ -1380,8 +1411,9 @@
       },
       "compact": [
         {
-          "tool": "HandlerLock",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "lock",
             "object_type": "DDL",
             "object_name": "DDL_A"
           }
@@ -1408,7 +1440,7 @@
       },
       "compact": [
         {
-          "tool": "HandlerLock",
+          "tool": "HandlerWrite",
           "args": {
             "action": "unlock",
             "object_type": "DDL",
@@ -1467,8 +1499,9 @@
       },
       "compact": [
         {
-          "tool": "HandlerActivate",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "activate",
             "object_type": "DDL",
             "object_name": "DDL_A"
           }
@@ -1498,10 +1531,11 @@
       },
       "compact": [
         {
-          "tool": "HandlerUpdate",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "update",
             "object_type": "DDL",
-            "ddl_name": "DDL_A",
+            "object_name": "DDL_A",
             "ddl_source": "source text",
             "lock_handle": "LOCK_HANDLE_PLACEHOLDER",
             "transport_request": "XXXK900001"
@@ -1530,10 +1564,11 @@
       },
       "compact": [
         {
-          "tool": "HandlerDelete",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "delete",
             "object_type": "DDL",
-            "ddl_name": "DDL_A",
+            "object_name": "DDL_A",
             "transport_request": "XXXK900001"
           }
         }
@@ -1566,10 +1601,11 @@
       },
       "compact": [
         {
-          "tool": "HandlerCreate",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "create",
             "object_type": "CLASS",
-            "class_name": "CLAS_A",
+            "object_name": "CLAS_A",
             "description": "Text",
             "package_name": "PKG_TARGET",
             "transport_request": "XXXK900001",
@@ -1608,8 +1644,9 @@
       },
       "compact": [
         {
-          "tool": "HandlerValidate",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "validate",
             "object_type": "CLASS",
             "object_name": "CLAS_A",
             "package_name": "PKG_TARGET",
@@ -1637,8 +1674,9 @@
       },
       "compact": [
         {
-          "tool": "HandlerLock",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "lock",
             "object_type": "CLASS",
             "object_name": "CLAS_A"
           }
@@ -1665,7 +1703,7 @@
       },
       "compact": [
         {
-          "tool": "HandlerLock",
+          "tool": "HandlerWrite",
           "args": {
             "action": "unlock",
             "object_type": "CLASS",
@@ -1724,8 +1762,9 @@
       },
       "compact": [
         {
-          "tool": "HandlerActivate",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "activate",
             "object_type": "CLASS",
             "object_name": "CLAS_A"
           }
@@ -1755,10 +1794,11 @@
       },
       "compact": [
         {
-          "tool": "HandlerUpdate",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "update",
             "object_type": "CLASS",
-            "class_name": "CLAS_A",
+            "object_name": "CLAS_A",
             "source_code": "source text",
             "lock_handle": "LOCK_HANDLE_PLACEHOLDER",
             "transport_request": "XXXK900001"
@@ -1787,10 +1827,11 @@
       },
       "compact": [
         {
-          "tool": "HandlerDelete",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "delete",
             "object_type": "CLASS",
-            "class_name": "CLAS_A",
+            "object_name": "CLAS_A",
             "transport_request": "XXXK900001"
           }
         }
@@ -1821,10 +1862,11 @@
       },
       "compact": [
         {
-          "tool": "HandlerCreate",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "create",
             "object_type": "PROGRAM",
-            "program_name": "PROG_A",
+            "object_name": "PROG_A",
             "description": "Text",
             "package_name": "PKG_TARGET",
             "transport_request": "XXXK900001",
@@ -1860,8 +1902,9 @@
       },
       "compact": [
         {
-          "tool": "HandlerValidate",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "validate",
             "object_type": "PROGRAM",
             "object_name": "PROG_A",
             "package_name": "PKG_TARGET",
@@ -1888,8 +1931,9 @@
       },
       "compact": [
         {
-          "tool": "HandlerLock",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "lock",
             "object_type": "PROGRAM",
             "object_name": "PROG_A"
           }
@@ -1916,7 +1960,7 @@
       },
       "compact": [
         {
-          "tool": "HandlerLock",
+          "tool": "HandlerWrite",
           "args": {
             "action": "unlock",
             "object_type": "PROGRAM",
@@ -1973,8 +2017,9 @@
       },
       "compact": [
         {
-          "tool": "HandlerActivate",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "activate",
             "object_type": "PROGRAM",
             "object_name": "PROG_A"
           }
@@ -2004,10 +2049,11 @@
       },
       "compact": [
         {
-          "tool": "HandlerUpdate",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "update",
             "object_type": "PROGRAM",
-            "program_name": "PROG_A",
+            "object_name": "PROG_A",
             "source_code": "source text",
             "lock_handle": "LOCK_HANDLE_PLACEHOLDER",
             "transport_request": "XXXK900001"
@@ -2036,10 +2082,11 @@
       },
       "compact": [
         {
-          "tool": "HandlerDelete",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "delete",
             "object_type": "PROGRAM",
-            "program_name": "PROG_A",
+            "object_name": "PROG_A",
             "transport_request": "XXXK900001"
           }
         }
@@ -2068,10 +2115,11 @@
       },
       "compact": [
         {
-          "tool": "HandlerCreate",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "create",
             "object_type": "INTERFACE",
-            "interface_name": "INTF_A",
+            "object_name": "INTF_A",
             "description": "Text",
             "package_name": "PKG_TARGET",
             "transport_request": "XXXK900001"
@@ -2106,8 +2154,9 @@
       },
       "compact": [
         {
-          "tool": "HandlerValidate",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "validate",
             "object_type": "INTERFACE",
             "object_name": "INTF_A",
             "package_name": "PKG_TARGET",
@@ -2134,8 +2183,9 @@
       },
       "compact": [
         {
-          "tool": "HandlerLock",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "lock",
             "object_type": "INTERFACE",
             "object_name": "INTF_A"
           }
@@ -2162,7 +2212,7 @@
       },
       "compact": [
         {
-          "tool": "HandlerLock",
+          "tool": "HandlerWrite",
           "args": {
             "action": "unlock",
             "object_type": "INTERFACE",
@@ -2221,8 +2271,9 @@
       },
       "compact": [
         {
-          "tool": "HandlerActivate",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "activate",
             "object_type": "INTERFACE",
             "object_name": "INTF_A"
           }
@@ -2252,10 +2303,11 @@
       },
       "compact": [
         {
-          "tool": "HandlerUpdate",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "update",
             "object_type": "INTERFACE",
-            "interface_name": "INTF_A",
+            "object_name": "INTF_A",
             "source_code": "source text",
             "lock_handle": "LOCK_HANDLE_PLACEHOLDER",
             "transport_request": "XXXK900001"
@@ -2284,10 +2336,11 @@
       },
       "compact": [
         {
-          "tool": "HandlerDelete",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "delete",
             "object_type": "INTERFACE",
-            "interface_name": "INTF_A",
+            "object_name": "INTF_A",
             "transport_request": "XXXK900001"
           }
         }
@@ -2316,10 +2369,11 @@
       },
       "compact": [
         {
-          "tool": "HandlerCreate",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "create",
             "object_type": "FUNCTION_GROUP",
-            "function_group_name": "FUGR_A",
+            "object_name": "FUGR_A",
             "description": "Text",
             "package_name": "PKG_TARGET",
             "transport_request": "XXXK900001"
@@ -2355,8 +2409,9 @@
       },
       "compact": [
         {
-          "tool": "HandlerValidate",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "validate",
             "object_type": "FUNCTION_GROUP",
             "object_name": "FUGR_A",
             "package_name": "PKG_TARGET",
@@ -2383,8 +2438,9 @@
       },
       "compact": [
         {
-          "tool": "HandlerLock",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "lock",
             "object_type": "FUNCTION_GROUP",
             "object_name": "FUGR_A"
           }
@@ -2410,7 +2466,7 @@
       },
       "compact": [
         {
-          "tool": "HandlerLock",
+          "tool": "HandlerWrite",
           "args": {
             "action": "unlock",
             "object_type": "FUNCTION_GROUP",
@@ -2466,8 +2522,9 @@
       },
       "compact": [
         {
-          "tool": "HandlerActivate",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "activate",
             "object_type": "FUNCTION_GROUP",
             "object_name": "FUGR_A"
           }
@@ -2495,10 +2552,11 @@
       },
       "compact": [
         {
-          "tool": "HandlerDelete",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "delete",
             "object_type": "FUNCTION_GROUP",
-            "function_group_name": "FUGR_A",
+            "object_name": "FUGR_A",
             "transport_request": "XXXK900001"
           }
         }
@@ -2528,11 +2586,12 @@
       },
       "compact": [
         {
-          "tool": "HandlerCreate",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "create",
             "object_type": "FUNCTION_MODULE",
-            "function_module_name": "FM_A",
-            "function_group_name": "FUGR_A",
+            "object_name": "FM_A",
+            "parent_name": "FUGR_A",
             "description": "Text",
             "transport_request": "XXXK900001"
           }
@@ -2561,8 +2620,9 @@
       },
       "compact": [
         {
-          "tool": "HandlerValidate",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "validate",
             "object_type": "FUNCTION_MODULE",
             "object_name": "FUGR_A|FM_A",
             "description": "Text"
@@ -2590,8 +2650,9 @@
       },
       "compact": [
         {
-          "tool": "HandlerLock",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "lock",
             "object_type": "FUNCTION_MODULE",
             "object_name": "FUGR_A|FM_A"
           }
@@ -2624,7 +2685,7 @@
       },
       "compact": [
         {
-          "tool": "HandlerLock",
+          "tool": "HandlerWrite",
           "args": {
             "action": "unlock",
             "object_type": "FUNCTION_MODULE",
@@ -2696,13 +2757,14 @@
       },
       "compact": [
         {
-          "tool": "HandlerActivate",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "activate",
             "objects": [
               {
-                "name": "FM_A",
-                "type": "FUGR/FF",
-                "parentName": "FUGR_A"
+                "object_name": "FM_A",
+                "object_adt_type": "FUGR/FF",
+                "parent_name": "FUGR_A"
               }
             ]
           }
@@ -2737,11 +2799,12 @@
       },
       "compact": [
         {
-          "tool": "HandlerUpdate",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "update",
             "object_type": "FUNCTION_MODULE",
-            "function_module_name": "FM_A",
-            "function_group_name": "FUGR_A",
+            "object_name": "FM_A",
+            "parent_name": "FUGR_A",
             "source_code": "source text",
             "lock_handle": "LOCK_HANDLE_PLACEHOLDER",
             "transport_request": "XXXK900001"
@@ -2776,11 +2839,12 @@
       },
       "compact": [
         {
-          "tool": "HandlerDelete",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "delete",
             "object_type": "FUNCTION_MODULE",
-            "function_module_name": "FM_A",
-            "function_group_name": "FUGR_A",
+            "object_name": "FM_A",
+            "parent_name": "FUGR_A",
             "transport_request": "XXXK900001"
           }
         }
@@ -2816,10 +2880,11 @@
       },
       "compact": [
         {
-          "tool": "HandlerCreate",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "create",
             "object_type": "BEHAVIOR_DEFINITION",
-            "name": "BDEF_A",
+            "object_name": "BDEF_A",
             "description": "Text",
             "package_name": "PKG_TARGET",
             "transport_request": "XXXK900001",
@@ -2857,8 +2922,9 @@
       },
       "compact": [
         {
-          "tool": "HandlerValidate",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "validate",
             "object_type": "BEHAVIOR_DEFINITION",
             "object_name": "BDEF_A",
             "root_entity": "BDEF_A",
@@ -2888,8 +2954,9 @@
       },
       "compact": [
         {
-          "tool": "HandlerLock",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "lock",
             "object_type": "BEHAVIOR_DEFINITION",
             "object_name": "BDEF_A"
           }
@@ -2917,7 +2984,7 @@
       },
       "compact": [
         {
-          "tool": "HandlerLock",
+          "tool": "HandlerWrite",
           "args": {
             "action": "unlock",
             "object_type": "BEHAVIOR_DEFINITION",
@@ -2973,8 +3040,9 @@
       },
       "compact": [
         {
-          "tool": "HandlerActivate",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "activate",
             "object_type": "BEHAVIOR_DEFINITION",
             "object_name": "BDEF_A"
           }
@@ -3004,10 +3072,11 @@
       },
       "compact": [
         {
-          "tool": "HandlerUpdate",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "update",
             "object_type": "BEHAVIOR_DEFINITION",
-            "name": "BDEF_A",
+            "object_name": "BDEF_A",
             "source_code": "source text",
             "lock_handle": "LOCK_HANDLE_PLACEHOLDER",
             "transport_request": "XXXK900001"
@@ -3036,10 +3105,11 @@
       },
       "compact": [
         {
-          "tool": "HandlerDelete",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "delete",
             "object_type": "BEHAVIOR_DEFINITION",
-            "behavior_definition_name": "BDEF_A",
+            "object_name": "BDEF_A",
             "transport_request": "XXXK900001"
           }
         }
@@ -3070,10 +3140,11 @@
       },
       "compact": [
         {
-          "tool": "HandlerCreate",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "create",
             "object_type": "BEHAVIOR_IMPLEMENTATION",
-            "class_name": "BIMP_A",
+            "object_name": "BIMP_A",
             "behavior_definition": "BDEF_A",
             "description": "Text",
             "package_name": "PKG_TARGET",
@@ -3081,24 +3152,26 @@
           }
         },
         {
-          "tool": "HandlerLock",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "lock",
             "object_type": "BEHAVIOR_IMPLEMENTATION",
             "object_name": "BIMP_A"
           }
         },
         {
-          "tool": "HandlerUpdate",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "update",
             "object_type": "BEHAVIOR_IMPLEMENTATION",
-            "class_name": "BIMP_A",
+            "object_name": "BIMP_A",
             "implementation_code": "source text",
             "transport_request": "XXXK900001",
             "lock_handle": "B92E65858E83454C783181344F429D4BFD8E395D"
           }
         },
         {
-          "tool": "HandlerLock",
+          "tool": "HandlerWrite",
           "args": {
             "action": "unlock",
             "object_type": "BEHAVIOR_IMPLEMENTATION",
@@ -3159,8 +3232,9 @@
       },
       "compact": [
         {
-          "tool": "HandlerValidate",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "validate",
             "object_type": "BEHAVIOR_IMPLEMENTATION",
             "object_name": "BIMP_A",
             "behavior_definition": "BDEF_A",
@@ -3188,8 +3262,9 @@
       },
       "compact": [
         {
-          "tool": "HandlerLock",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "lock",
             "object_type": "BEHAVIOR_IMPLEMENTATION",
             "object_name": "BIMP_A"
           }
@@ -3219,10 +3294,11 @@
       },
       "compact": [
         {
-          "tool": "HandlerCreate",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "create",
             "object_type": "METADATA_EXTENSION",
-            "name": "DDLX_A",
+            "object_name": "DDLX_A",
             "description": "Text",
             "package_name": "PKG_TARGET",
             "transport_request": "XXXK900001",
@@ -3261,8 +3337,9 @@
       },
       "compact": [
         {
-          "tool": "HandlerValidate",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "validate",
             "object_type": "METADATA_EXTENSION",
             "object_name": "DDLX_A",
             "package_name": "PKG_TARGET",
@@ -3289,8 +3366,9 @@
       },
       "compact": [
         {
-          "tool": "HandlerLock",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "lock",
             "object_type": "METADATA_EXTENSION",
             "object_name": "DDLX_A"
           }
@@ -3316,7 +3394,7 @@
       },
       "compact": [
         {
-          "tool": "HandlerLock",
+          "tool": "HandlerWrite",
           "args": {
             "action": "unlock",
             "object_type": "METADATA_EXTENSION",
@@ -3371,8 +3449,9 @@
       },
       "compact": [
         {
-          "tool": "HandlerActivate",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "activate",
             "object_type": "METADATA_EXTENSION",
             "object_name": "DDLX_A"
           }
@@ -3402,10 +3481,11 @@
       },
       "compact": [
         {
-          "tool": "HandlerUpdate",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "update",
             "object_type": "METADATA_EXTENSION",
-            "name": "DDLX_A",
+            "object_name": "DDLX_A",
             "source_code": "source text",
             "lock_handle": "LOCK_HANDLE_PLACEHOLDER",
             "transport_request": "XXXK900001"
@@ -3434,10 +3514,11 @@
       },
       "compact": [
         {
-          "tool": "HandlerDelete",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "delete",
             "object_type": "METADATA_EXTENSION",
-            "metadata_extension_name": "DDLX_A",
+            "object_name": "DDLX_A",
             "transport_request": "XXXK900001"
           }
         }
@@ -3462,8 +3543,9 @@
       },
       "compact": [
         {
-          "tool": "HandlerActivate",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "activate",
             "object_type": "SERVICE_DEFINITION",
             "object_name": "SRVD_A"
           }
@@ -3494,8 +3576,9 @@
       },
       "compact": [
         {
-          "tool": "HandlerActivate",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "activate",
             "object_type": "SERVICE_BINDING",
             "object_name": "SRVB_A"
           }
@@ -3536,16 +3619,17 @@
       },
       "compact": [
         {
-          "tool": "HandlerActivate",
+          "tool": "HandlerWrite",
           "args": {
+            "action": "activate",
             "objects": [
               {
-                "name": "CLAS_A",
-                "type": "CLAS/OC"
+                "object_name": "CLAS_A",
+                "object_adt_type": "CLAS/OC"
               },
               {
-                "name": "INTF_A",
-                "type": "INTF/OI"
+                "object_name": "INTF_A",
+                "object_adt_type": "INTF/OI"
               }
             ],
             "preaudit": true

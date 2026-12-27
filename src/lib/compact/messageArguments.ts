@@ -2,7 +2,7 @@
  * The arguments that belong to the object type a call names, on compact's
  * CRUD tools: what is given and not taken is refused by name, never dropped.
  *
- * `HandlerUpdate` and `HandlerDelete` refuse it for every type, by the table
+ * `HandlerWrite` update and `HandlerWrite` delete refuse it for every type, by the table
  * their schema is projected from (`ownArgumentsRule`). A message-class member
  * (`MESSAGE_CLASS`, `MESSAGE_CLASS_MESSAGE`) takes exactly what its core tool
  * takes, read off that tool's own schema; on `HandlerGet` an argument only

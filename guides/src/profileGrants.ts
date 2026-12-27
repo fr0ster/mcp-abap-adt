@@ -69,7 +69,7 @@ export function heldBeside(family: 'core' | 'compact'): readonly string[] {
   ];
 }
 
-/** An include of a function group, its main program among them: no `object_type` of HandlerActivate stands for it. */
+/** An include of a function group, its main program among them: no `object_type` of HandlerWrite's activate stands for it. */
 const GROUP_INCLUDE: AdtCodes<'FUGR/I'> = 'FUGR/I';
 
 /**
@@ -77,7 +77,7 @@ const GROUP_INCLUDE: AdtCodes<'FUGR/I'> = 'FUGR/I';
  * them, and what is written needs them.
  */
 const GRANTED_CODES: ReadonlyMap<string, readonly string[]> = new Map([
-  ['HandlerActivate', [GROUP_INCLUDE]],
+  ['HandlerWrite.activate', [GROUP_INCLUDE]],
 ]);
 
 /**
@@ -102,7 +102,19 @@ export function servesGrant(view: ProviderView, grant: string): boolean {
   if (tool === undefined) return false;
   if (grant === name) return true;
   const value = grant.slice(name.length + 1);
-  return offersValue(tool, value) || grantedCodes(name).includes(value);
+  const dot = value.indexOf('.');
+  if (dot === -1) {
+    return offersValue(tool, value) || grantedCodes(name).includes(value);
+  }
+  // A pair (`HandlerWrite.activate.CLASS`): each value offered, the second
+  // a value or a code granted beside the first.
+  const first = value.slice(0, dot);
+  const second = value.slice(dot + 1);
+  return (
+    offersValue(tool, first) &&
+    (offersValue(tool, second) ||
+      grantedCodes(`${name}.${first}`).includes(second))
+  );
 }
 
 /** Whether a profile holds `grant` in `view`: `view` serves it, and the system does not refuse it. */

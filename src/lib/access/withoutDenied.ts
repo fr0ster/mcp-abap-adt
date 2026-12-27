@@ -51,7 +51,7 @@ const UPDATE_SOURCE_PART = 'UpdateSourcePart';
 
 /**
  * `denied` with each entry that names the 23.x unlock tool (`HandlerUnlock`,
- * `HandlerUn*`) read as HandlerLock's action unlock too: denying the old
+ * `HandlerUn*`) read as HandlerWrite's action unlock too: denying the old
  * tool closes the action it became, never leaving it open.
  */
 function withUnlockAction(denied: DeniedActions): DeniedActions {
@@ -64,7 +64,7 @@ function withUnlockAction(denied: DeniedActions): DeniedActions {
     .map(
       (entry): DeniedEntry => ({
         text: entry.text,
-        tool: 'HandlerLock',
+        tool: 'HandlerWrite',
         toolIsPrefix: false,
         value: 'unlock',
         valueIsPrefix: false,
@@ -115,37 +115,9 @@ function partialDenials(
   return inherited;
 }
 
-/**
- * The types written as a class's include have no partial type of their own:
- * a class's local includes, a behaviour pool (BEHAVIOR_IMPLEMENTATION, a
- * CLAS/OC), a class's ABAP Unit tests (UNIT_TEST) and a CDS view's global
- * test class (CDS_UNIT_TEST), both its test classes include, are written as
- * CLASS, so a denial of any of them closes
- * CLASS (coarse, safe).
- */
-const LOCAL_INCLUDES_CLOSE_CLASS: ReadonlyMap<string, string> = new Map([
-  ['LOCAL_TYPES', 'CLASS'],
-  ['LOCAL_DEFINITIONS', 'CLASS'],
-  ['LOCAL_MACROS', 'CLASS'],
-  ['LOCAL_TEST_CLASS', 'CLASS'],
-  ['UNIT_TEST', 'CLASS'],
-  ['BEHAVIOR_IMPLEMENTATION', 'CLASS'],
-  ['CDS_UNIT_TEST', 'CLASS'],
-]);
-
 /** Keep existing Compact read denials on the new partial-source route. */
 function partialReadDenials(denied: DeniedActions): DeniedActions {
   return partialDenials(denied, 'HandlerGet', 'HandlerGetPartial');
-}
-
-/** A Compact write denial closes the partial write of the same types too. */
-function partialUpdateDenials(denied: DeniedActions): DeniedActions {
-  return partialDenials(
-    denied,
-    'HandlerUpdate',
-    'HandlerUpdatePartial',
-    LOCAL_INCLUDES_CLOSE_CLASS,
-  );
 }
 
 /** Whether a `Tool` / `Prefix*` entry names the tool `name`. */
@@ -186,7 +158,7 @@ interface LeftOn {
   readonly values: readonly string[];
   /** The codes left, `undefined` when none was denied. */
   readonly codes: readonly string[] | undefined;
-  /** The actions left, where the tool's actions are narrowed (HandlerLock). */
+  /** The actions left, where the tool's actions are narrowed (HandlerWrite). */
   readonly actions: readonly string[] | undefined;
   /** Whether a call that names no value is left. */
   readonly unnamed: boolean;
@@ -249,6 +221,9 @@ function allowsCode(
   code: string,
 ): boolean {
   const { within, ...own } = selection;
+  const action = narrowing.codeAction;
+  const named = (value: string) =>
+    action === undefined ? [value] : [value, action];
   const held =
     selection.profile &&
     narrowing
@@ -256,10 +231,10 @@ function allowsCode(
       .some(
         (value) =>
           narrowing.codeOf?.(variant, value) === code &&
-          selects(selection.allowed, [value]),
+          selects(selection.allowed, named(value)),
       );
   return (
-    (held || allows(own, code)) &&
+    (held || allows(own, ...named(code))) &&
     (within === undefined || allowsCode(narrowing, variant, within, code))
   );
 }
@@ -290,7 +265,7 @@ function leftOn(
   const allowsPair = (type: string, action: string) =>
     (narrowing.servesPair?.(variant, type, action) ?? true) &&
     allows(selection, type, action) &&
-    (narrowing.tool !== 'HandlerLock' ||
+    (narrowing.tool !== 'HandlerWrite' ||
       action !== 'lock' ||
       allows(selection, type, 'unlock'));
   const values = all.filter((value) =>
@@ -332,7 +307,7 @@ function leftOnBoth(
 
 /**
  * Whether `left` (of `narrowing`, on one variant) offers `value`: a value of
- * its dispatching argument, an ADT code, an action (HandlerLock's `unlock`),
+ * its dispatching argument, an ADT code, an action (HandlerWrite's `unlock`),
  * or a `TYPE.action` pair the pair rule leaves.
  */
 function offersOn(
@@ -605,7 +580,6 @@ export function prepared(
     denied: [
       ...withUnlockAction(rules.denied),
       ...partialReadDenials(rules.denied),
-      ...partialUpdateDenials(rules.denied),
     ],
     // The full set's Update<Type> denials close UpdateSourcePart's rows.
     closed: closedRows(rules.denied),

@@ -259,10 +259,16 @@
     ]
   },
   {
-    "tool": "HandlerServiceBindingListTypes",
+    "tool": "HandlerWrite",
     "set": "compact",
-    "handler": "compact-readonly-entries/src/handlers/handleHandlerServiceBindingListTypes.ts#handleHandlerServiceBindingListTypes",
-    "sends": "GET /sap/bc/adt/businessservices/bindings/bindingtypes"
+    "handler": "compact-readonly-entries/src/handlers/handleHandlerWriteReads.ts#handleHandlerWriteReads",
+    "sends": "GET /sap/bc/adt/businessservices/bindings/bindingtypes",
+    "when": [
+      {
+        "argument": "action",
+        "equals": ["binding_types"]
+      }
+    ]
   },
   {
     "tool": "HandlerUnitTestStatus",
@@ -341,11 +347,15 @@
     ]
   },
   {
-    "tool": "HandlerCreate",
+    "tool": "HandlerWrite",
     "set": "compact",
-    "handler": "compact-modify/src/handlers/handleHandlerCreate.ts#handleHandlerCreate",
+    "handler": "compact-modify/src/handlers/handleHandlerWrite.ts#handleHandlerWrite",
     "sends": "POST the create request of the type's create() alone ({collection uri}[?corrNr=…]) — no validate, lock, write, unlock, check or activate",
     "when": [
+      {
+        "argument": "action",
+        "equals": ["create"]
+      },
       {
         "argument": "object_type",
         "equals": [
@@ -374,11 +384,15 @@
     ]
   },
   {
-    "tool": "HandlerCreate",
+    "tool": "HandlerWrite",
     "set": "compact",
-    "handler": "compact-modify/src/handlers/handleHandlerCreate.ts#handleHandlerCreate",
+    "handler": "compact-modify/src/handlers/handleHandlerWrite.ts#handleHandlerWrite",
     "sends": "POST /sap/bc/adt/packages[?corrNr=…], the package create alone; over RFC a package is created in an ABAP session of its own, outside the batch",
     "when": [
+      {
+        "argument": "action",
+        "equals": ["create"]
+      },
       {
         "argument": "object_type",
         "equals": ["PACKAGE"]
@@ -387,9 +401,9 @@
     "connection": "http"
   },
   {
-    "tool": "HandlerLock",
+    "tool": "HandlerWrite",
     "set": "compact",
-    "handler": "compact-modify/src/handlers/handleHandlerLock.ts#handleHandlerLock",
+    "handler": "compact-modify/src/handlers/handleHandlerWrite.ts#handleHandlerWrite",
     "sends": "POST {object uri}?_action=LOCK&accessMode=MODIFY, stateful",
     "when": [
       {
@@ -426,9 +440,9 @@
     ]
   },
   {
-    "tool": "HandlerLock",
+    "tool": "HandlerWrite",
     "set": "compact",
-    "handler": "compact-modify/src/handlers/handleHandlerLock.ts#handleHandlerLock",
+    "handler": "compact-modify/src/handlers/handleHandlerWrite.ts#handleHandlerWrite",
     "sends": "POST /sap/bc/adt/packages/{name}?_action=LOCK&accessMode=MODIFY, stateful; over RFC the package lock is held in an ABAP session of its own, outside the batch",
     "when": [
       {
@@ -443,9 +457,9 @@
     "connection": "http"
   },
   {
-    "tool": "HandlerLock",
+    "tool": "HandlerWrite",
     "set": "compact",
-    "handler": "compact-modify/src/handlers/handleHandlerLock.ts#handleHandlerLock",
+    "handler": "compact-modify/src/handlers/handleHandlerWrite.ts#handleHandlerWrite",
     "sends": "POST {object uri}?_action=UNLOCK&lockHandle=…, stateful",
     "when": [
       {
@@ -486,9 +500,9 @@
     ]
   },
   {
-    "tool": "HandlerLock",
+    "tool": "HandlerWrite",
     "set": "compact",
-    "handler": "compact-modify/src/handlers/handleHandlerLock.ts#handleHandlerLock",
+    "handler": "compact-modify/src/handlers/handleHandlerWrite.ts#handleHandlerWrite",
     "sends": "POST /sap/bc/adt/packages/{name}?_action=UNLOCK&lockHandle=…, stateful; over RFC the package lock is held in an ABAP session of its own, outside the batch",
     "when": [
       {
@@ -507,11 +521,15 @@
     "connection": "http"
   },
   {
-    "tool": "HandlerUpdate",
+    "tool": "HandlerWrite",
     "set": "compact",
-    "handler": "compact-modify/src/handlers/handleHandlerUpdate.ts#handleHandlerUpdate",
+    "handler": "compact-modify/src/handlers/handleHandlerWrite.ts#handleHandlerWrite",
     "sends": "one request under the lock_handle given: PUT of the source, the class include or the metadata document as given ({object uri}…?lockHandle=…[&corrNr=…]); for SERVICE_BINDING its publication request",
     "when": [
+      {
+        "argument": "action",
+        "equals": ["update"]
+      },
       {
         "argument": "lock_handle",
         "present": true
@@ -528,11 +546,6 @@
           "SERVICE_DEFINITION",
           "SERVICE_BINDING",
           "CLASS",
-          "LOCAL_TEST_CLASS",
-          "LOCAL_TYPES",
-          "LOCAL_DEFINITIONS",
-          "LOCAL_MACROS",
-          "UNIT_TEST",
           "CDS_UNIT_TEST",
           "PROGRAM",
           "INTERFACE",
@@ -548,11 +561,15 @@
     ]
   },
   {
-    "tool": "HandlerUpdate",
+    "tool": "HandlerWrite",
     "set": "compact",
-    "handler": "compact-modify/src/handlers/handleHandlerUpdate.ts#handleHandlerUpdate",
+    "handler": "compact-modify/src/handlers/handleHandlerWrite.ts#handleHandlerWrite",
     "sends": "PUT /sap/bc/adt/packages/{name}?lockHandle=…[&corrNr=…], the metadata document as given; over RFC the package lock is held in an ABAP session of its own, outside the batch",
     "when": [
+      {
+        "argument": "action",
+        "equals": ["update"]
+      },
       {
         "argument": "lock_handle",
         "present": true
@@ -565,11 +582,15 @@
     "connection": "http"
   },
   {
-    "tool": "HandlerDelete",
+    "tool": "HandlerWrite",
     "set": "compact",
-    "handler": "compact-modify/src/handlers/handleHandlerDelete.ts#handleHandlerDelete",
+    "handler": "compact-modify/src/handlers/handleHandlerWrite.ts#handleHandlerWrite",
     "sends": "the deletion request alone: POST /sap/bc/adt/deletion/delete (a metadata extension: DELETE /sap/bc/adt/ddic/ddlx/sources/{name}[?corrNr=…])",
     "when": [
+      {
+        "argument": "action",
+        "equals": ["delete"]
+      },
       {
         "argument": "object_type",
         "equals": [
@@ -596,33 +617,39 @@
     ]
   },
   {
-    "tool": "HandlerDelete",
+    "tool": "HandlerWrite",
     "set": "compact",
-    "handler": "compact-modify/src/handlers/handleHandlerDelete.ts#handleHandlerDelete",
+    "handler": "compact-modify/src/handlers/handleHandlerWrite.ts#handleHandlerWrite",
     "sends": "PUT of empty content to the class include under the lock_handle given ({class uri}/includes/{include}?lockHandle=…[&corrNr=…])",
     "when": [
+      {
+        "argument": "action",
+        "equals": ["delete"]
+      },
       {
         "argument": "lock_handle",
         "present": true
       },
       {
         "argument": "object_type",
-        "equals": [
-          "LOCAL_TEST_CLASS",
-          "LOCAL_TYPES",
-          "LOCAL_DEFINITIONS",
-          "LOCAL_MACROS",
-          "UNIT_TEST"
-        ]
+        "equals": ["CLASS"]
+      },
+      {
+        "argument": "include",
+        "present": true
       }
     ]
   },
   {
-    "tool": "HandlerDelete",
+    "tool": "HandlerWrite",
     "set": "compact",
-    "handler": "compact-modify/src/handlers/handleHandlerDelete.ts#handleHandlerDelete",
+    "handler": "compact-modify/src/handlers/handleHandlerWrite.ts#handleHandlerWrite",
     "sends": "DELETE /sap/bc/adt/ddic/typegroups/{name}?lockHandle=…[&corrNr=…], the type group under the lock_handle given",
     "when": [
+      {
+        "argument": "action",
+        "equals": ["delete"]
+      },
       {
         "argument": "lock_handle",
         "present": true
@@ -634,11 +661,15 @@
     ]
   },
   {
-    "tool": "HandlerDelete",
+    "tool": "HandlerWrite",
     "set": "compact",
-    "handler": "compact-modify/src/handlers/handleHandlerDelete.ts#handleHandlerDelete",
+    "handler": "compact-modify/src/handlers/handleHandlerWrite.ts#handleHandlerWrite",
     "sends": "DELETE /sap/bc/adt/formobjects/sfpf5f/{name}?lockHandle=…[&corrNr=…], the Adobe form under the lock_handle given",
     "when": [
+      {
+        "argument": "action",
+        "equals": ["delete"]
+      },
       {
         "argument": "lock_handle",
         "present": true
@@ -650,11 +681,15 @@
     ]
   },
   {
-    "tool": "HandlerUpdate",
+    "tool": "HandlerWrite",
     "set": "compact",
-    "handler": "compact-modify/src/handlers/handleHandlerUpdate.ts#handleHandlerUpdate",
+    "handler": "compact-modify/src/handlers/handleHandlerWrite.ts#handleHandlerWrite",
     "sends": "PUT /sap/bc/adt/formobjects/sfpf5f/{name}?lockHandle=…[&corrNr=…], the Adobe form's metadata document as given (its layout and data provider are a write and its read-back each)",
     "when": [
+      {
+        "argument": "action",
+        "equals": ["update"]
+      },
       {
         "argument": "lock_handle",
         "present": true
@@ -670,11 +705,15 @@
     ]
   },
   {
-    "tool": "HandlerActivate",
+    "tool": "HandlerWrite",
     "set": "compact",
-    "handler": "compact-modify/src/handlers/handleHandlerActivate.ts#handleHandlerActivate",
+    "handler": "compact-modify/src/handlers/handleHandlerWrite.ts#handleHandlerWrite",
     "sends": "POST /sap/bc/adt/activation?method=activate&preauditRequested=true for the one object (a type the per-object activation maps)",
     "when": [
+      {
+        "argument": "action",
+        "equals": ["activate"]
+      },
       {
         "argument": "objects",
         "present": false
@@ -703,18 +742,22 @@
     ]
   },
   {
-    "tool": "HandlerActivate",
+    "tool": "HandlerWrite",
     "set": "compact",
-    "handler": "compact-modify/src/handlers/handleHandlerActivate.ts#handleHandlerActivate",
+    "handler": "compact-modify/src/handlers/handleHandlerWrite.ts#handleHandlerWrite",
     "sends": "one request: POST /sap/bc/adt/activation/runs?method=activate&preauditRequested=… for the objects listed, answering { run_id } (one object of a type the per-object activation maps: POST /sap/bc/adt/activation?method=activate)",
     "when": [
+      {
+        "argument": "action",
+        "equals": ["activate"]
+      },
       {
         "argument": "objects",
         "present": true
       },
       {
         "argument": "objects",
-        "field": "type",
+        "field": "object_adt_type",
         "notEquals": [
           "FUGR/FF",
           "function",
@@ -726,11 +769,15 @@
     ]
   },
   {
-    "tool": "HandlerActivate",
+    "tool": "HandlerWrite",
     "set": "compact",
-    "handler": "compact-modify/src/handlers/handleHandlerActivate.ts#handleHandlerActivate",
+    "handler": "compact-modify/src/handlers/handleHandlerWrite.ts#handleHandlerWrite",
     "sends": "one request: POST /sap/bc/adt/activation/runs?method=activate&preauditRequested=… for the one object, answering { run_id } (a code the per-object activation maps: POST /sap/bc/adt/activation?method=activate)",
     "when": [
+      {
+        "argument": "action",
+        "equals": ["activate"]
+      },
       {
         "argument": "objects",
         "present": false
@@ -752,11 +799,15 @@
     ]
   },
   {
-    "tool": "HandlerActivate",
+    "tool": "HandlerWrite",
     "set": "compact",
-    "handler": "compact-modify/src/handlers/handleHandlerActivate.ts#handleHandlerActivate",
+    "handler": "compact-modify/src/handlers/handleHandlerWrite.ts#handleHandlerWrite",
     "sends": "POST /sap/bc/adt/activation/runs?method=activate&preauditRequested=true for the one object, answering { run_id } (PROGRAM_TEXT_ELEMENTS on premise only)",
     "when": [
+      {
+        "argument": "action",
+        "equals": ["activate"]
+      },
       {
         "argument": "objects",
         "present": false
@@ -795,11 +846,15 @@
     ]
   },
   {
-    "tool": "HandlerDeletionCheck",
+    "tool": "HandlerWrite",
     "set": "compact",
-    "handler": "compact-readonly-entries/src/handlers/handleHandlerDeletionCheck.ts#handleHandlerDeletionCheck",
+    "handler": "compact-readonly-entries/src/handlers/handleHandlerWriteReads.ts#handleHandlerWriteReads",
     "sends": "POST /sap/bc/adt/deletion/check for the one object",
     "when": [
+      {
+        "argument": "action",
+        "equals": ["delete_check"]
+      },
       {
         "argument": "object_type",
         "notEquals": ["FUNCTION_MODULE"]
@@ -807,16 +862,48 @@
     ]
   },
   {
-    "tool": "HandlerValidate",
+    "tool": "HandlerWrite",
     "set": "compact",
-    "handler": "compact-readonly-entries/src/handlers/handleHandlerValidate.ts#handleHandlerValidate",
-    "sends": "POST the type's validation endpoint (…/validation?objname=…, /cts/transportchecks for a service binding)"
+    "handler": "compact-readonly-entries/src/handlers/handleHandlerWriteReads.ts#handleHandlerWriteReads",
+    "sends": "POST the type's validation endpoint (…/validation?objname=…, /cts/transportchecks for a service binding)",
+    "when": [
+      {
+        "argument": "action",
+        "equals": ["validate"]
+      }
+    ]
   },
   {
-    "tool": "HandlerServiceBindingValidate",
+    "tool": "HandlerWrite",
     "set": "compact",
-    "handler": "compact-readonly-entries/src/handlers/handleHandlerServiceBindingValidate.ts#handleHandlerServiceBindingValidate",
-    "sends": "POST /sap/bc/adt/cts/transportchecks"
+    "handler": "compact-readonly-entries/src/handlers/handleHandlerWriteReads.ts#handleHandlerWriteReads",
+    "sends": "GET /sap/bc/adt/activation/runs/{run_id}; with with_long_polling true, GET /sap/bc/adt/activation/runs/{run_id}?withLongPolling=true, which SAP holds until the run ends",
+    "when": [
+      {
+        "argument": "action",
+        "equals": ["activation_status"]
+      },
+      {
+        "argument": "run_id",
+        "present": true
+      }
+    ]
+  },
+  {
+    "tool": "HandlerWrite",
+    "set": "compact",
+    "handler": "compact-readonly-entries/src/handlers/handleHandlerWriteReads.ts#handleHandlerWriteReads",
+    "sends": "GET /sap/bc/adt/activation/results/{run_id}",
+    "when": [
+      {
+        "argument": "action",
+        "equals": ["activation_results"]
+      },
+      {
+        "argument": "run_id",
+        "present": true
+      }
+    ]
   },
   {
     "tool": "HandlerTransport",

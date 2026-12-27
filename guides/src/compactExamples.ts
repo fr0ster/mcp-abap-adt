@@ -86,33 +86,35 @@ export const COMPACT_EXAMPLES: Readonly<Record<string, readonly Example[]>> = {
     { action: 'atc_results', created_by: '*' },
     { action: 'atc_result', display_id: '<display_id>' },
   ],
-  HandlerLock: [
-    { object_type: 'CLASS', action: 'lock', object_name: 'ZCL_DEMO' },
-    { object_type: 'PROGRAM', action: 'lock', object_name: 'ZDEMO' },
-  ],
-  HandlerUpdate: [
+  HandlerWrite: [
     {
+      action: 'create',
       object_type: 'CLASS',
-      class_name: 'ZCL_DEMO',
-      source_code: '<the whole source>',
-      lock_handle: '<lock_handle>',
-    },
-  ],
-  HandlerActivate: [
-    { object_type: 'CLASS', object_name: 'ZCL_DEMO' },
-    { object_type: 'PROGRAM', object_name: 'ZDEMO' },
-  ],
-  HandlerValidate: [{ object_type: 'CLASS', object_name: 'ZCL_DEMO' }],
-  HandlerCreate: [
-    {
-      object_type: 'CLASS',
-      class_name: 'ZCL_DEMO',
+      object_name: 'ZCL_DEMO',
       package_name: 'ZDEMO',
       description: 'Demo class',
     },
+    { action: 'lock', object_type: 'CLASS', object_name: 'ZCL_DEMO' },
+    {
+      action: 'update',
+      object_type: 'CLASS',
+      object_name: 'ZCL_DEMO',
+      source_code: '<the whole source>',
+      lock_handle: '<lock_handle>',
+    },
+    {
+      action: 'unlock',
+      object_type: 'CLASS',
+      object_name: 'ZCL_DEMO',
+      lock_handle: '<lock_handle>',
+    },
+    { action: 'activate', object_type: 'CLASS', object_name: 'ZCL_DEMO' },
+    { action: 'validate', object_type: 'CLASS', object_name: 'ZCL_DEMO' },
+    { action: 'delete_check', object_type: 'CLASS', object_name: 'ZCL_DEMO' },
+    { action: 'delete', object_type: 'CLASS', object_name: 'ZCL_DEMO' },
+    { action: 'binding_types' },
+    { action: 'activation_results', run_id: '<run_id>' },
   ],
-  HandlerDeletionCheck: [{ object_type: 'CLASS', object_name: 'ZCL_DEMO' }],
-  HandlerDelete: [{ object_type: 'CLASS', class_name: 'ZCL_DEMO' }],
   HandlerCheckRun: [
     { object_type: 'CLASS', object_name: 'ZCL_DEMO' },
     { object_type: 'PROGRAM', object_name: 'ZDEMO' },
@@ -121,7 +123,6 @@ export const COMPACT_EXAMPLES: Readonly<Record<string, readonly Example[]>> = {
   HandlerUnitTestResult: [{ run_id: '<run_id>' }],
   HandlerCdsUnitTestStatus: [{ run_id: '<run_id>' }],
   HandlerCdsUnitTestResult: [{ run_id: '<run_id>' }],
-  HandlerServiceBindingListTypes: [{}],
   HandlerTransport: [
     { action: 'create_request', description: 'Demo change' },
     {

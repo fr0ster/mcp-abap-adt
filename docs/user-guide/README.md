@@ -15,7 +15,7 @@ This directory contains documentation for end users of the MCP ABAP ADT Server.
 - **Core and compact binaries**: the four binaries and the tools each serves — [Handler sets](HANDLERS_MANAGEMENT.md), [Compact tools](../../compact/docs/AVAILABLE_TOOLS.md)
 - **MCP prompts**: the prompt catalog with the guides, your own prompts, and nine operation prompts only with `--tool-prompts=on` — [Prompts](PROMPTS.md)
 - **Batch mode**: independent calls sent to SAP together (compact binaries: `HandlerBatch`; core binaries, new in 25.0.0: read envelopes by `envelope_handle`) — [Batch Mode](BATCH_MODE.md)
-- **Source code in parts** (new in 25.0.0): an object's size, its outline with each piece's interface, one element at a time (`GetSourcePart`, or Compact `HandlerGetPartial`, new in 26.0.0), and a part changed by a unified diff (`UpdateSourcePart`, Compact `HandlerUpdatePartial`, new in 26.1.0) — [Source Parts](SOURCE_PARTS.md)
+- **Source code in parts** (new in 25.0.0): an object's size, its outline with each piece's interface, one element at a time (`GetSourcePart`, or Compact `HandlerGetPartial`, new in 26.0.0), and a part changed by a unified diff (`UpdateSourcePart`, Compact `HandlerWrite` `update` with `part: "edits"`, new in 26.1.0) — [Source Parts](SOURCE_PARTS.md)
 - **Background long reads**: with `background: true`, a handle at once, the result read or cancelled later (by default the result in the call) — [Background runs](README.md#background-runs-of-the-long-reads)
 - **Script runs** (new in 26.2.0): a model's JavaScript program calling the session's tools, started, read and stopped by its handle; not in a portable build — [Script runs](SCRIPT_RUNS.md)
 - **Terse answers**: TSV for a list, every row answered; `detail` (`terse`, `medium`, `full`, `raw`) chooses the reading — [Answers](../../README.md#answers)
@@ -84,7 +84,7 @@ mcp-abap-adt-http --port=3000 --system-type=<onprem|cloud>
 - **[OWN_PROFILES_PROMPTS_GUIDES.md](OWN_PROFILES_PROMPTS_GUIDES.md)** - Your own tool profiles, prompts and guides kept in the server: the formats with ready examples, scopes, what is checked and when
 - **[SCRIPT_RUNS.md](SCRIPT_RUNS.md)** - Run inline or saved scripts, pass data by resource URI, and check or stop a run.
 - **[BATCH_MODE.md](BATCH_MODE.md)** - Batch mode (the compact binaries, `HandlerBatch`) and the read envelopes (the core binaries, `CreateReadEnvelope` / `ExecuteReadEnvelope`): independent calls recorded, sent together, answered by number; which calls are recorded
-- **[SOURCE_PARTS.md](SOURCE_PARTS.md)** - Source code in parts: `part: "size"`, `GetObjectOutline`'s views, `GetSourcePart`, `HandlerGetPartial`, the partial update (`UpdateSourcePart`, `HandlerUpdatePartial`), and their refusals
+- **[SOURCE_PARTS.md](SOURCE_PARTS.md)** - Source code in parts: `part: "size"`, `GetObjectOutline`'s views, `GetSourcePart`, `HandlerGetPartial`, the partial update (`UpdateSourcePart`, `HandlerWrite` `update` with `part: "edits"`), and their refusals
 - **[TOOL_SEARCH.md](TOOL_SEARCH.md)** - Tool search: the three texts per tool (`description`, `keywords` for BM25, `semantic` for vectors), where a client reads them
 - **[DEBUGGER.md](DEBUGGER.md)** - The debugger: debug sessions, the SAP ids, transports, what ends a session
 - **abapGit** - The git loop on a package, full and compact, on premise and on ABAP Cloud: the tools per system, long runs, what an import writes ([README](../../README.md#abapgit-the-git-loop-on-a-package)); git credentials bound to approved endpoints — stdio's `<name>.abapgit.yaml`, the `x-abapgit-*` headers over HTTP — for any git host over HTTPS ([AUTHENTICATION.md](AUTHENTICATION.md#abapgit-remotes-approved-endpoints)); link and pull refused under access restrictions ([ACCESS_RESTRICTIONS.md](ACCESS_RESTRICTIONS.md#abapgit))
@@ -217,7 +217,7 @@ takes; otherwise SAP ends it on its own timeout, which releases its locks. Detai
 ## Activation and check messages
 
 An activation (`ActivateObjects`, `ActivateObjectLow`, each `Activate…Low`, compact
-`HandlerActivate`) and a check (`Check…`, compact `HandlerCheckRun`) answer SAP's messages, in a
+`HandlerWrite` `activate`) and a check (`Check…`, compact `HandlerCheckRun`) answer SAP's messages, in a
 success and in a refusal alike. Each message carries what SAP states of it:
 
 | Field | What it is |
@@ -251,9 +251,9 @@ A write of text elements (`UpdateTextElements` with `activate: false`) lands ina
 object, and an activation naming the object alone activates nothing: its answer lists the text
 elements in `still_inactive` (measured on premise). Name both: `PROG/PX` is a program's text
 elements, or with `parentName` a function group's; `CLAS/OCX` is a class's. Compact
-`HandlerActivate` names them `PROGRAM_TEXT_ELEMENTS` (on premise only), `FUNCTION_GROUP_TEXT_ELEMENTS` and
-`CLASS_TEXT_ELEMENTS`; in compact the sequence is `HandlerLock`, `HandlerUpdate` (under the
-handle), `HandlerLock` `action: unlock`, `HandlerActivate`, the same for `TABLE_SETTINGS` with the table
+`HandlerWrite` `activate` names them `PROGRAM_TEXT_ELEMENTS` (on premise only), `FUNCTION_GROUP_TEXT_ELEMENTS` and
+`CLASS_TEXT_ELEMENTS`; in compact the sequence is `HandlerWrite` `lock`, `HandlerWrite` `update` (under the
+handle), `HandlerWrite` `action: unlock`, `HandlerWrite` `activate`, the same for `TABLE_SETTINGS` with the table
 activated as `TABLE`. `UpdateTextElements` with `activate: true` names both itself. Where-used of
 text elements is `GetWhereUsed` with `object_type: PROG/PX` and `container` (`program` or
 `function_group`).

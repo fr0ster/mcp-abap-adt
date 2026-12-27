@@ -43,10 +43,6 @@ import {
   handleHandlerServiceBindingListTypes,
 } from '../../handlers/handleHandlerServiceBindingListTypes';
 import {
-  TOOL_DEFINITION as HandlerServiceBindingValidate,
-  handleHandlerServiceBindingValidate,
-} from '../../handlers/handleHandlerServiceBindingValidate';
-import {
   TOOL_DEFINITION as HandlerSystem,
   handleHandlerSystem,
 } from '../../handlers/handleHandlerSystem';
@@ -62,6 +58,10 @@ import {
   TOOL_DEFINITION as HandlerValidate,
   handleHandlerValidate,
 } from '../../handlers/handleHandlerValidate';
+import {
+  TOOL_DEFINITION as HandlerWriteReads,
+  handleHandlerWriteReads,
+} from '../../handlers/handleHandlerWriteReads';
 
 /** The arguments `H` takes. */
 type ArgsOf<H> = H extends (context: HandlerContext, args: infer A) => unknown
@@ -88,12 +88,9 @@ export const pairings = [
     HandlerServiceBindingListTypes,
     handleHandlerServiceBindingListTypes,
   ),
-  defineTool(
-    HandlerServiceBindingValidate,
-    handleHandlerServiceBindingValidate,
-  ),
   defineTool(HandlerUnitTestResult, handleHandlerUnitTestResult),
   defineTool(HandlerUnitTestStatus, handleHandlerUnitTestStatus),
+  defineTool(HandlerWriteReads, handleHandlerWriteReads),
 ];
 
 export const handlerCheckRunOnprem: Accepts<

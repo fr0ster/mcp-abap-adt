@@ -1,7 +1,7 @@
 # Compact in 14 domain tools — design (26.6.0)
 
 
-> Naming (owner 2026-12-26): the read group is `HandlerRead` (until now `HandlerGet` in this text) and the write group `HandlerWrite` (until now `HandlerWrite`). Wave 2 builds them under the new names; where this document says `HandlerGet` as a *group* or `HandlerWrite`, read `HandlerRead` / `HandlerWrite`. Today's compact tool `HandlerGet` is one of HandlerRead's sources.
+> Naming (owner 2026-12-26): the read group is `HandlerRead` (until now `HandlerGet` in this text) and the write group `HandlerWrite` (until now `HandlerObject`; this text was renamed). Wave 2 builds them under the new names and renames the `HandlerObject` key in code (`ACTION_FACTS`, `objectContract.ts`, test helpers); where this document says `HandlerGet` as a *group*, read `HandlerRead`. Today's compact tool `HandlerGet` is one of HandlerRead's sources.
 Status: draft for the owner. Source: the analyst's report `agent-compact14/report.md` (cited "R§n") and the
 owner's decisions of 2026-12-25, which are binding. Worktree read: `.worktrees/bf-compact` (HEAD 5999f586f plus
 the staged trims).
@@ -340,6 +340,7 @@ field definitions are imported, never re-declared, and one test runs every group
   refused, not ignored).
 
 ### 12.4 Narrowing by profile
+- A name no action of the tool declares is refused as `<field> is not an argument of <tool>`. In a narrowed tool a field of an action the profile does not serve counts as such a name (controller 2026-12-27, wave-1 review M2).
 - A profile opens actions, types and parts (`Tool.action`, `Tool.action.TYPE`, `Tool.TYPE.part`).
 - The narrowed definition carries only what the open actions use: the action, type and part enums shrink; a
   field no open action uses is absent; an enum value no open action takes is absent.

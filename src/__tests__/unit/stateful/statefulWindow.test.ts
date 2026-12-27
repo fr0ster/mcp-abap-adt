@@ -51,7 +51,7 @@ beforeEach(async () => {
     'SearchObject',
     'GetWhereUsed',
     'RuntimeRunClass',
-    'HandlerLock',
+    'HandlerWrite',
   ]);
 });
 
@@ -111,7 +111,11 @@ for (const [_label, tool, args] of [
 it("compact's HandlerLock leaves the window open until HandlerUnlock: the calls between are stateless", async () => {
   const locked = toolRequests(
     await s.during(() =>
-      s.call('HandlerLock', { object_type: 'CLASS', object_name: NAME }),
+      s.call('HandlerWrite', {
+        action: 'lock',
+        object_type: 'CLASS',
+        object_name: NAME,
+      }),
     ),
   );
   assert.equal(locked.filter(isLock).length, 1);
@@ -129,7 +133,7 @@ it("compact's HandlerLock leaves the window open until HandlerUnlock: the calls 
 
   const unlocked = toolRequests(
     await s.during(() =>
-      s.call('HandlerLock', {
+      s.call('HandlerWrite', {
         action: 'unlock',
         object_type: 'CLASS',
         object_name: NAME,
@@ -148,7 +152,11 @@ it("compact's HandlerLock leaves the window open until HandlerUnlock: the calls 
 it("compact's HandlerLock without HandlerUnlock: the instance's logoff ends the window", async () => {
   const locked = toolRequests(
     await s.during(() =>
-      s.call('HandlerLock', { object_type: 'CLASS', object_name: NAME }),
+      s.call('HandlerWrite', {
+        action: 'lock',
+        object_type: 'CLASS',
+        object_name: NAME,
+      }),
     ),
   );
   const lockSession = locked.filter(isLock)[0]?.session;

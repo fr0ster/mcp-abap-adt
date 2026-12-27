@@ -126,7 +126,7 @@ describe('test 4: the deny list, through the listed tools', () => {
 
   for (const [set, family, entry] of [
     [fullToolSet, 'core', 'CreateClass'],
-    [compactToolSet, 'compact', 'HandlerCreate.CLASS'],
+    [compactToolSet, 'compact', 'HandlerWrite.create.CLASS'],
   ] as const) {
     it(`${entry} takes class out of ${family}'s create`, async () => {
       const allowed = await served(await open(set, []), 'create');
@@ -146,49 +146,45 @@ describe('test 4: the deny list, through the listed tools', () => {
     });
   }
 
-  it("HandlerLock.CLASS takes the class and its includes out of compact's update and the class-include delete", async () => {
-    const lockedAsClass = new Set(
-      ['CLASS', ...Object.keys(LOCKED_AS)].map((type) => type.toLowerCase()),
-    );
-    const includes = new Set(
-      EMPTIED_INCLUDE_TYPES.map((type) => type.toLowerCase()),
-    );
+  it("HandlerWrite's lock and unlock of CLASS take the class and what is locked as it out of compact's update; the delete keeps them", async () => {
     const allowed = await open(compactToolSet, []);
     const updates = await served(allowed, 'update');
     const deletes = await served(allowed, 'delete');
-    for (const type of [...lockedAsClass, ...includes]) {
-      assert.ok(updates.includes(type), `update serves ${type}`);
+    // The types locked as the class that the update serves.
+    const lockedAsClass = new Set(
+      ['CLASS', ...Object.keys(LOCKED_AS)]
+        .map((type) => type.toLowerCase())
+        .filter((type) => updates.includes(type)),
+    );
+    assert.ok(lockedAsClass.has('class'));
+    assert.ok(lockedAsClass.has('behavior_implementation'));
+    // A class's local include is no prompt type: its include argument
+    // names it on a CLASS write.
+    for (const type of EMPTIED_INCLUDE_TYPES) {
+      assert.ok(!updates.includes(type.toLowerCase()), type);
+      assert.ok(!deletes.includes(type.toLowerCase()), type);
     }
-    for (const type of includes) {
-      assert.ok(deletes.includes(type), `delete serves ${type}`);
-    }
-    const denied = await open(compactToolSet, ['HandlerLock.CLASS']);
+    const denied = await open(compactToolSet, [
+      'HandlerWrite.lock.CLASS',
+      'HandlerWrite.unlock.CLASS',
+    ]);
     const updatesLeft = await served(denied, 'update');
-    const deletesLeft = await served(denied, 'delete');
     assert.deepEqual(
       updatesLeft,
       updates.filter((type) => !lockedAsClass.has(type)),
     );
-    assert.deepEqual(
-      deletesLeft,
-      deletes.filter((type) => !includes.has(type)),
-    );
+    // A delete takes no lock: the pair leaves it whole.
+    assert.deepEqual(await served(denied, 'delete'), deletes);
     await assertAsked(
       denied,
       'update',
-      { object_type: 'local_types', name: 'SOME_CLASS' },
+      { object_type: 'class', name: 'SOME_CLASS' },
       updatesLeft,
-    );
-    await assertAsked(
-      denied,
-      'delete',
-      { object_type: 'local_types', name: 'SOME_CLASS' },
-      deletesLeft,
     );
   });
 
   it('omits compact update when its lock cannot be released', async () => {
-    const client = await open(compactToolSet, ['HandlerLock.unlock']);
+    const client = await open(compactToolSet, ['HandlerWrite.unlock']);
     const prompts = await names(client);
     assert.ok(prompts.includes('get'));
     assert.ok(!prompts.includes('update'));
@@ -201,10 +197,11 @@ describe('test 4: the deny list, through the listed tools', () => {
       [
         'HandlerGet.CLASS',
         'HandlerGet.PROGRAM',
-        'HandlerUpdate.CLASS',
-        'HandlerUpdate.PROGRAM',
-        'HandlerLock.CLASS',
-        'HandlerLock.lock',
+        'HandlerWrite.update.CLASS',
+        'HandlerWrite.update.PROGRAM',
+        'HandlerWrite.lock.CLASS',
+        'HandlerWrite.unlock.CLASS',
+        'HandlerWrite.lock',
       ],
     );
     assert.deepEqual(await served(client, 'update'), ['class']);
@@ -212,7 +209,7 @@ describe('test 4: the deny list, through the listed tools', () => {
 
   for (const [set, family, entry] of [
     [fullToolSet, 'core', 'Create*'],
-    [compactToolSet, 'compact', 'HandlerCreate'],
+    [compactToolSet, 'compact', 'HandlerWrite'],
   ] as const) {
     it(`${entry} takes the create prompt out of ${family}`, async () => {
       assert.ok((await names(await open(set, []))).includes('create'));

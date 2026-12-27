@@ -86,7 +86,11 @@ type Handler = (context: HandlerContext, args: never) => Promise<unknown>;
 function tool(
   name: string,
   handler: Handler,
-  inputSchema: z.ZodObject = z.object({ name: z.string().optional() }),
+  // A HandlerWrite stand-in is recorded by its action: the schema keeps it.
+  inputSchema: z.ZodObject = z.object({
+    action: z.string().optional(),
+    name: z.string().optional(),
+  }),
   extra: Partial<HandlerEntry> = {},
 ): HandlerEntry {
   return {
@@ -242,7 +246,7 @@ describe('recording in batch mode', () => {
     const s = await stand(
       [
         groupOf([
-          tool('HandlerServiceBindingListTypes', async (context, args) => {
+          tool('HandlerWrite', async (context, args) => {
             seen.push(context);
             return oneGet('/program')(context, args);
           }),
@@ -250,7 +254,7 @@ describe('recording in batch mode', () => {
       ],
       { sqlLineBreak: 'lf' },
     );
-    await s.call('HandlerServiceBindingListTypes', { name: 'Z' });
+    await s.call('HandlerWrite', { action: 'binding_types', name: 'Z' });
     assert.deepStrictEqual(s.recorded, ['/program']);
     assert.equal(seen.length, 1);
     assert.equal(seen[0]?.sqlLineBreak, 'lf');
@@ -259,9 +263,10 @@ describe('recording in batch mode', () => {
 
   it('an eligible call in batch mode answers { content: [] } before execute runs', async () => {
     const s = await stand([
-      groupOf([tool('HandlerServiceBindingListTypes', oneGet('/program'))]),
+      groupOf([tool('HandlerWrite', oneGet('/program'))]),
     ]);
-    const answer = await s.call('HandlerServiceBindingListTypes', {
+    const answer = await s.call('HandlerWrite', {
+      action: 'binding_types',
       name: 'Z',
     });
     assert.deepStrictEqual(answer, { content: [] });
@@ -273,10 +278,10 @@ describe('recording in batch mode', () => {
 
   it("the instance's connection receives no makeAdtRequest while recording", async () => {
     const s = await stand([
-      groupOf([tool('HandlerServiceBindingListTypes', oneGet('/program'))]),
+      groupOf([tool('HandlerWrite', oneGet('/program'))]),
       shipped('HandlerGet'),
     ]);
-    await s.call('HandlerServiceBindingListTypes', { name: 'Z' });
+    await s.call('HandlerWrite', { action: 'binding_types', name: 'Z' });
     await s.call('HandlerGet', {
       object_type: 'CLASS',
       class_name: 'ZCL_PLACEHOLDER',
@@ -290,12 +295,12 @@ describe('recording in batch mode', () => {
     const delayed = () => new Promise<void>((r) => setTimeout(r, 30));
     const s = await stand([
       groupOf([
-        tool('HandlerServiceBindingListTypes', oneGet('/first', delayed)),
+        tool('HandlerWrite', oneGet('/first', delayed)),
         tool('HandlerProfileList', oneGet('/second')),
       ]),
     ]);
     const answers = await Promise.all([
-      s.call('HandlerServiceBindingListTypes', { name: 'Z' }),
+      s.call('HandlerWrite', { action: 'binding_types', name: 'Z' }),
       s.call('HandlerProfileList', { name: 'Z' }),
     ]);
     assert.deepStrictEqual(answers, [{ content: [] }, { content: [] }]);
@@ -307,7 +312,7 @@ describe('recording in batch mode', () => {
   it('a call sending independent parts (HandlerGet part draft) takes one number for all', async () => {
     const s = await stand([
       shipped('HandlerGet'),
-      groupOf([tool('HandlerServiceBindingListTypes', oneGet('/program'))]),
+      groupOf([tool('HandlerWrite', oneGet('/program'))]),
     ]);
     assert.deepStrictEqual(
       await s.call('HandlerGet', {
@@ -324,7 +329,7 @@ describe('recording in batch mode', () => {
       true,
     );
     assert.deepStrictEqual(recordedCalls(s), [1]);
-    await s.call('HandlerServiceBindingListTypes', { name: 'Z' });
+    await s.call('HandlerWrite', { action: 'binding_types', name: 'Z' });
     assert.deepStrictEqual(recordedCalls(s), [1, 2]);
     await s.close();
   });
@@ -349,12 +354,12 @@ describe('recording in batch mode', () => {
     };
     const s = await stand([
       groupOf([
-        tool('HandlerServiceBindingListTypes', twoParts),
+        tool('HandlerWrite', twoParts),
         tool('HandlerProfileList', oneGet('/b')),
       ]),
     ]);
     await Promise.all([
-      s.call('HandlerServiceBindingListTypes', { name: 'Z' }),
+      s.call('HandlerWrite', { action: 'binding_types', name: 'Z' }),
       s.call('HandlerProfileList', { name: 'Z' }),
     ]);
     assert.deepStrictEqual(s.recorded, ['/a-1', '/a-2', '/b']);
@@ -402,7 +407,7 @@ describe('recording in batch mode', () => {
     const s = await stand([
       groupOf([
         tool('UpdateDomain', update as Handler),
-        tool('HandlerServiceBindingListTypes', oneGet('/program')),
+        tool('HandlerWrite', oneGet('/program')),
       ]),
     ]);
     const refused = refusalOf(await s.call('UpdateDomain', { name: 'Z' }));
@@ -412,7 +417,7 @@ describe('recording in batch mode', () => {
     });
     assert.equal(update.mock.callCount(), 0);
     assert.deepStrictEqual(s.recorded, []);
-    await s.call('HandlerServiceBindingListTypes', { name: 'Z' });
+    await s.call('HandlerWrite', { action: 'binding_types', name: 'Z' });
     assert.deepStrictEqual(recordedCalls(s), [1]);
     await s.close();
   });
@@ -422,20 +427,23 @@ describe('recording in batch mode', () => {
     const s = await stand([
       groupOf([
         tool(
-          'HandlerUpdate',
+          'HandlerWrite',
           update as Handler,
           z.object({ object_type: z.string() }),
         ),
       ]),
     ]);
     for (const object_type of ['MESSAGE_CLASS', 'MESSAGE_CLASS_MESSAGE']) {
-      const refused = refusalOf(await s.call('HandlerUpdate', { object_type }));
-      const message = batchWholeChainWords('HandlerUpdate', object_type);
+      const refused = refusalOf(
+        await s.call('HandlerWrite', { action: 'update', object_type }),
+      );
+      const message = batchWholeChainWords('HandlerWrite', object_type);
       assert.deepStrictEqual(refused, {
         error: 'batch_not_recordable',
         message,
       });
-      assert.ok(!message.includes('HandlerLock'));
+      // No lock step is advised: a message class takes its own locks.
+      assert.ok(!message.includes('lock'), message);
     }
     assert.equal(update.mock.callCount(), 0);
     await s.close();
@@ -448,7 +456,7 @@ describe('recording in batch mode', () => {
           isError: true,
           content: [{ type: 'text', text: 'class_name is required' }],
         })),
-        tool('HandlerServiceBindingListTypes', oneGet('/program')),
+        tool('HandlerWrite', oneGet('/program')),
       ]),
     ]);
     const answer = await s.call('HandlerProfileList', { name: '' });
@@ -457,7 +465,7 @@ describe('recording in batch mode', () => {
       content: [{ type: 'text', text: 'class_name is required' }],
     });
     assert.deepStrictEqual(recordedCalls(s), []);
-    await s.call('HandlerServiceBindingListTypes', { name: 'Z' });
+    await s.call('HandlerWrite', { action: 'binding_types', name: 'Z' });
     assert.deepStrictEqual(recordedCalls(s), [1]);
     await s.close();
   });
@@ -557,13 +565,13 @@ describe('recording in batch mode', () => {
     let seen: AbortSignal | undefined;
     const s = await stand([
       groupOf([
-        tool('HandlerServiceBindingListTypes', async (context, args) => {
+        tool('HandlerWrite', async (context, args) => {
           seen = currentRequestSignal();
           return oneGet('/program')(context, args);
         }),
       ]),
     ]);
-    await s.call('HandlerServiceBindingListTypes', { name: 'Z' });
+    await s.call('HandlerWrite', { action: 'binding_types', name: 'Z' });
     await s.server.idle();
     assert.equal(seen, s.owner.signal());
     assert.equal(seen?.aborted, false);
@@ -576,7 +584,7 @@ describe('recording in batch mode', () => {
     const s = await stand([
       groupOf([
         tool(
-          'HandlerServiceBindingListTypes',
+          'HandlerWrite',
           async (context, args) => {
             seen = callTransportRequest();
             return oneGet('/program')(context, args);
@@ -588,7 +596,8 @@ describe('recording in batch mode', () => {
         ),
       ]),
     ]);
-    const answered = await s.call('HandlerServiceBindingListTypes', {
+    const answered = await s.call('HandlerWrite', {
+      action: 'binding_types',
       name: 'Z',
       transport_request: 'SIDK900001',
     });
@@ -602,14 +611,14 @@ describe('recording in batch mode', () => {
     let settled = false;
     const s = await stand([
       groupOf([
-        tool('HandlerServiceBindingListTypes', async (context, args) => {
+        tool('HandlerWrite', async (context, args) => {
           const answer = await oneGet('/program')(context, args);
           settled = true;
           return answer;
         }),
       ]),
     ]);
-    await s.call('HandlerServiceBindingListTypes', { name: 'Z' });
+    await s.call('HandlerWrite', { action: 'binding_types', name: 'Z' });
     const idle = await Promise.race([
       s.server.idle().then(() => 'idle'),
       new Promise((r) => setTimeout(() => r('held'), 1000)),
@@ -626,7 +635,7 @@ describe('recording in batch mode', () => {
     const reached: number[] = [];
     const s = await stand([
       groupOf([
-        tool('HandlerServiceBindingListTypes', async (context, args) => {
+        tool('HandlerWrite', async (context, args) => {
           const before = s.instance.connection.getBaseUrl.mock.callCount();
           await context.connection.getBaseUrl();
           reached.push(
@@ -636,7 +645,7 @@ describe('recording in batch mode', () => {
         }),
       ]),
     ]);
-    await s.call('HandlerServiceBindingListTypes', { name: 'Z' });
+    await s.call('HandlerWrite', { action: 'binding_types', name: 'Z' });
     assert.deepStrictEqual(reached, [1]);
     await assertRejects(s.target.getBaseUrl(), LATE_BOUND_UNPOINTED_WORDS);
     await s.close();
@@ -716,12 +725,13 @@ describe('recording in batch mode', () => {
 
   it('with no batch open nothing changes: the call goes to the instance connection', async () => {
     const s = await stand(
-      [groupOf([tool('HandlerServiceBindingListTypes', oneGet('/program'))])],
+      [groupOf([tool('HandlerWrite', oneGet('/program'))])],
       {
         open: false,
       },
     );
-    const answer = await s.call('HandlerServiceBindingListTypes', {
+    const answer = await s.call('HandlerWrite', {
+      action: 'binding_types',
       name: 'Z',
     });
     assert.deepStrictEqual(answer, {

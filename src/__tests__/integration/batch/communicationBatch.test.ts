@@ -21,15 +21,15 @@
  * then the answers by number):
  * 1. reads — `HandlerGet` part metadata of each of the N objects: each
  *    answers `404`, so every name is free (nothing is created otherwise);
- * 2. create — compact `HandlerCreate` × N into the configured package and
+ * 2. create — compact HandlerWrite `create` × N into the configured package and
  *    transport request;
  * 3. reads — `HandlerGet` part metadata of the domain: the document its write
  *    sends whole;
- * 4. lock — `HandlerLock` × N, the lock handles read from the answers;
- * 5. write — `HandlerUpdate` × N under those handles: the class's and the
+ * 4. lock — HandlerWrite `lock` × N, the lock handles read from the answers;
+ * 5. write — HandlerWrite `update` × N under those handles: the class's and the
  *    interface's sources, the domain's whole document in `source_code`;
- * 6. unlock — `HandlerUnlock` × N;
- * 7. activate — `HandlerActivate` × N, one object each, each answering
+ * 6. unlock — HandlerWrite `unlock` × N;
+ * 7. activate — HandlerWrite `activate` × N, one object each, each answering
  *    `activated: true`;
  * 8. reads — `HandlerGet` × N: the sources and the document as written.
  *
@@ -39,7 +39,7 @@
  * its own.
  *
  * Cleanup, in `finally`, whatever happened: a lock still held is released;
- * `HandlerDeletionCheck` × created objects, then `HandlerDelete` × the ones
+ * HandlerWrite `delete_check` × created objects, then `delete` × the ones
  * it permits, each a batch; then a read of each answers `404` — every
  * deletion proven. Then the client ends the server's stdin: the server logs
  * every session off and exits `0`, which the test asserts.
@@ -431,10 +431,11 @@ async function runOn(kind: Kind, testCase: any): Promise<void> {
 
     // 2. Create.
     const createCalls = objects.map((object) => ({
-      tool: 'HandlerCreate',
+      tool: 'HandlerWrite',
       args: {
+        action: 'create',
         object_type: object.type,
-        ...nameArg(object),
+        object_name: object.name,
         package_name: packageName,
         description: `Batch live ${object.type.toLowerCase()}`,
         ...withTransport,
@@ -473,8 +474,12 @@ async function runOn(kind: Kind, testCase: any): Promise<void> {
 
     // 4. Lock.
     const lockCalls = objects.map((object) => ({
-      tool: 'HandlerLock',
-      args: { object_type: object.type, object_name: object.name },
+      tool: 'HandlerWrite',
+      args: {
+        action: 'lock',
+        object_type: object.type,
+        object_name: object.name,
+      },
     }));
     const lock = await phase(served, kind, 'lock', lockCalls);
     for (const entry of lock.entries) {
@@ -493,10 +498,11 @@ async function runOn(kind: Kind, testCase: any): Promise<void> {
 
     // 5. Write under the locks.
     const writeCalls = objects.map((object) => ({
-      tool: 'HandlerUpdate',
+      tool: 'HandlerWrite',
       args: {
+        action: 'update',
         object_type: object.type,
-        ...nameArg(object),
+        object_name: object.name,
         lock_handle: handleOf(object),
         source_code:
           object.type === 'DOMAIN' ? domainDocument : sourceOf(object),
@@ -508,7 +514,7 @@ async function runOn(kind: Kind, testCase: any): Promise<void> {
 
     // 6. Unlock.
     const unlockCalls = objects.map((object) => ({
-      tool: 'HandlerLock',
+      tool: 'HandlerWrite',
       args: {
         action: 'unlock',
         object_type: object.type,
@@ -526,8 +532,12 @@ async function runOn(kind: Kind, testCase: any): Promise<void> {
 
     // 7. Activate, one object each.
     const activateCalls = objects.map((object) => ({
-      tool: 'HandlerActivate',
-      args: { object_type: object.type, object_name: object.name },
+      tool: 'HandlerWrite',
+      args: {
+        action: 'activate',
+        object_type: object.type,
+        object_name: object.name,
+      },
     }));
     const activate = await phase(served, kind, 'activate', activateCalls);
     expectAllAnswered('activate', activateCalls, activate);
@@ -611,7 +621,7 @@ async function cleanUp(
   for (const object of created) {
     const handle = held.get(object.name);
     if (handle === undefined) continue;
-    const answer = await served.call('HandlerLock', {
+    const answer = await served.call('HandlerWrite', {
       action: 'unlock',
       object_type: object.type,
       object_name: object.name,
@@ -628,8 +638,12 @@ async function cleanUp(
   if (created.length === 0) return;
 
   const checkCalls = created.map((object) => ({
-    tool: 'HandlerDeletionCheck',
-    args: { object_type: object.type, object_name: object.name },
+    tool: 'HandlerWrite',
+    args: {
+      action: 'delete_check',
+      object_type: object.type,
+      object_name: object.name,
+    },
   }));
   const check = await phase(served, kind, 'deletion check', checkCalls);
   const deletable = created.filter((object, index) => {
@@ -645,8 +659,13 @@ async function cleanUp(
   });
   if (deletable.length > 0) {
     const deleteCalls = deletable.map((object) => ({
-      tool: 'HandlerDelete',
-      args: { object_type: object.type, ...nameArg(object), ...withTransport },
+      tool: 'HandlerWrite',
+      args: {
+        action: 'delete',
+        object_type: object.type,
+        object_name: object.name,
+        ...withTransport,
+      },
     }));
     const removed = await phase(served, kind, 'delete', deleteCalls);
     removed.entries.forEach((entry, index) => {

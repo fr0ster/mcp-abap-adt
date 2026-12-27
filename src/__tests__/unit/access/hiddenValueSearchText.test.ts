@@ -76,6 +76,89 @@ function searchOf(
   return text;
 }
 
+/** HandlerWrite's search keywords with nothing hidden (`tools/tool-search.json`). */
+const HANDLER_WRITE_KEYWORDS = [
+  'activate',
+  'activation',
+  'mass activation',
+  'inactive objects',
+  'several objects',
+  'class',
+  'interface',
+  'program',
+  'report',
+  'table',
+  'structure',
+  'CDS view',
+  'DDL',
+  'domain',
+  'data element',
+  'function module',
+  'function group',
+  'BAPI',
+  'behavior definition',
+  'metadata extension',
+  'service definition',
+  'service binding',
+  'package',
+  'create',
+  'new',
+  'add',
+  'generate',
+  'message class',
+  'MSAG',
+  'T100',
+  'message text',
+  'message number',
+  'update',
+  'change',
+  'modify',
+  'edit',
+  'write',
+  'fix',
+  'save',
+  'source code',
+  'patch',
+  'unified diff',
+  'change one method',
+  'edit part of the source',
+  'source part',
+  'partial update',
+  'large class',
+  'large program',
+  'delete',
+  'drop',
+  'erase',
+  'deletion check',
+  'can it be deleted',
+  'before delete',
+  'deletable',
+  'dependencies',
+  'lock',
+  'lock object',
+  'lock handle',
+  'enqueue',
+  'edit lock',
+  'unlock',
+  'release lock',
+  'dequeue',
+  'validate',
+  'check name',
+  'before create',
+  'name check',
+  'service binding types',
+  'binding types',
+  'OData V2',
+  'OData V4',
+  'validate service binding',
+  'check before create',
+  'activation run status',
+  'activation results',
+];
+
+const HANDLER_WRITE_SEMANTIC =
+  "Change ABAP objects by action: create a new object, write an object's source or one part of it by a diff, under its lock, delete an object, ask whether an object can be deleted, lock an object before changing it, release its lock by the handle after changing it, activate one object or several together, check a new object's name before creating it, list the service binding types, and read an activation run's status and results.";
+
 /** One tool: its texts with nothing hidden, and with `entries` hidden. */
 interface HiddenCase {
   readonly tool: string;
@@ -356,30 +439,20 @@ const CASES: readonly HiddenCase[] = [
       "The debugger of an ABAP program or AMDP method: check whether another debugger holds it, start it, wait for its debuggee, set the debugger settings, set breakpoints, list the breakpoints, remove a breakpoint, create a watchpoint, list watchpoints, remove a watchpoint, step through the stopped program, select a stack frame, show the call stack, show its variables, show the memory sizes, take a memory snapshot, preview a variable's data, change a variable, cancel an AMDP debuggee, stop listening for a debuggee, or end it.",
   },
   {
-    tool: 'HandlerLock',
+    tool: 'HandlerWrite',
     environment: 'onprem',
     whole: {
-      keywords: [
-        'lock',
-        'lock object',
-        'lock handle',
-        'enqueue',
-        'edit lock',
-        'unlock',
-        'release lock',
-        'dequeue',
-      ],
-      semantic:
-        "An object's edit lock: lock the object before changing it and get its lock handle or release the lock by its handle after changing it.",
+      keywords: HANDLER_WRITE_KEYWORDS,
+      semantic: HANDLER_WRITE_SEMANTIC,
     },
-    // A lock needs its unlock: denying unlock leaves no lock either, so the
-    // tool is left out. Denying lock leaves the unlock alone.
-    entries: ['HandlerLock.lock'],
-    label: 'HandlerLock.lock denied',
+    // A lock needs its unlock: denying unlock leaves no lock either. Denying
+    // lock leaves the unlock alone.
+    entries: ['HandlerWrite.lock'],
+    label: 'HandlerWrite.lock denied',
     absent: ['lock', 'lock object', 'enqueue', 'edit lock'],
-    phrases: ['lock the object before changing it'],
+    phrases: ['lock an object before changing it'],
     semantic:
-      "An object's edit lock: release the lock by its handle after changing it.",
+      "Change ABAP objects by action: create a new object, write an object's source or one part of it by a diff, under its lock, delete an object, ask whether an object can be deleted, release its lock by the handle after changing it, activate one object or several together, check a new object's name before creating it, list the service binding types, and read an activation run's status and results.",
   },
 ];
 
@@ -411,19 +484,19 @@ describe('a hidden value leaves the tool search texts', () => {
     });
   }
 
-  it('HandlerLock with nothing denied keeps its lock and unlock words on both variants', () => {
-    const definition = definitionOf(compact(), 'HandlerLock');
+  it('HandlerWrite with nothing denied keeps its lock and unlock words on both variants', () => {
+    const definition = definitionOf(compact(), 'HandlerWrite');
     for (const environment of ['onprem', 'cloud'] as const) {
       const { keywords, semantic } = searchOf(definition, environment);
       for (const word of ['lock', 'enqueue', 'unlock', 'dequeue']) {
         assert.ok(
           keywords.includes(word),
-          `HandlerLock ${environment} ${word}`,
+          `HandlerWrite ${environment} ${word}`,
         );
       }
       assert.ok(
-        semantic.includes('release the lock by its handle'),
-        `HandlerLock ${environment} unlock phrase`,
+        semantic.includes('release its lock by the handle'),
+        `HandlerWrite ${environment} unlock phrase`,
       );
     }
   });
@@ -453,16 +526,19 @@ describe('the members a narrowing names', () => {
     );
   });
 
-  it('HandlerLock names the actions left beside its object types', () => {
-    const definition = definitionOf(compact('HandlerLock.lock'), 'HandlerLock');
+  it('HandlerWrite names the actions left beside its object types', () => {
+    const definition = definitionOf(
+      compact('HandlerWrite.lock'),
+      'HandlerWrite',
+    );
     const onprem = definition.variants?.onprem.members ?? [];
-    assert.ok(onprem.includes('unlock'), 'HandlerLock.lock: unlock stays');
+    assert.ok(onprem.includes('unlock'), 'HandlerWrite.lock: unlock stays');
     assert.equal(
       onprem.includes('lock'),
       false,
-      'HandlerLock.lock: lock leaves',
+      'HandlerWrite.lock: lock leaves',
     );
-    assert.ok(onprem.includes('CLASS'), 'HandlerLock.lock: CLASS stays');
+    assert.ok(onprem.includes('CLASS'), 'HandlerWrite.lock: CLASS stays');
   });
 });
 
@@ -552,7 +628,7 @@ describe('a tool narrowed to one action promises only that action', () => {
   });
 
   it('HandlerUpdatePartial with CLASS hidden drops "large class" and keeps "large program"', () => {
-    const text = toolSearchText('HandlerUpdatePartial', [
+    const text = toolSearchText('HandlerWrite', [
       'INTERFACE',
       'PROGRAM',
       'INCLUDE',
@@ -566,7 +642,7 @@ describe('a tool narrowed to one action promises only that action', () => {
   });
 
   it('HandlerUpdatePartial with CLASS offered keeps "large class"', () => {
-    const text = toolSearchText('HandlerUpdatePartial', ['CLASS']);
+    const text = toolSearchText('HandlerWrite', ['CLASS']);
     assert.ok(text);
     assert.ok(text.keywords.includes('large class'));
     assert.equal(text.keywords.includes('large program'), false);

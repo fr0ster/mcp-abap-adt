@@ -20,15 +20,16 @@ import type { SapConfig } from '@mcp-abap-adt/connection';
 import type { IAuthProvider } from '@mcp-abap-adt/interfaces-auth';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import { CompactModifyHandlersGroup } from '../../../../compact-modify/src/group';
+import { compactModifyEntries } from '../../../../compact-modify/src/group';
 import {
   CompactDataHandlersGroup,
-  CompactReadOnlyHandlersGroup,
+  compactReadOnlyEntries,
 } from '../../../../compact-readonly-entries/src/group';
 import { BaseMcpServer } from '../../../embeddable/BaseMcpServer';
 import type { DestinationSystemContext } from '../../../lib/auth/destinationSystemContext';
 import type { IBackgroundRuns } from '../../../lib/backgroundRuns/contract';
 import type { BackgroundRunOwner } from '../../../lib/backgroundRuns/owner';
+import { CompactHandlersGroup } from '../../../lib/compact/group';
 import { CompactScriptHandlersGroup } from '../../../lib/compact/scriptRuns/group';
 import { credentialFromDestination } from '../../../lib/credentialSources';
 import { BackgroundRunHandlersGroup } from '../../../lib/handlers/groups/BackgroundRunHandlersGroup';
@@ -110,8 +111,11 @@ export function shippedGroups(): CompositeHandlersRegistry {
     new DataHandlersGroup(placeholderContext),
     new RuntimeRunHandlersGroup(placeholderContext),
     new BackgroundRunHandlersGroup(placeholderContext),
-    new CompactModifyHandlersGroup(placeholderContext),
-    new CompactReadOnlyHandlersGroup(placeholderContext),
+    // The halves joined, as production serves them: one HandlerWrite.
+    new CompactHandlersGroup(placeholderContext, [
+      compactReadOnlyEntries,
+      compactModifyEntries,
+    ]),
     new CompactDataHandlersGroup(placeholderContext),
     new CompactScriptHandlersGroup(placeholderContext),
   ]);

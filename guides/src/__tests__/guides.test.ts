@@ -154,7 +154,7 @@ describe('a tool hint on compact', () => {
   it('keeps a tool’s other dispatch field whole', async () => {
     const block = blockOf(
       textOf(await compact(), hintOf('class-interface')),
-      'HandlerLock',
+      'HandlerWrite',
     );
     const actions = lineOf(block, '- action:');
     assert.ok(actions?.includes('`lock`') && actions.includes('`unlock`'));
@@ -476,10 +476,10 @@ describe('fixed words name a tool only where the caller has it', () => {
   });
 
   it('a compact tool with nothing to say is named in the closing line only', async () => {
-    const text = textOf(await compact(), hintOf('rap'));
-    assert.equal(text.includes('### HandlerServiceBindingValidate'), false);
+    const text = textOf(await compact(), hintOf('runtime-trace'));
+    assert.equal(text.includes('### HandlerProfileSchedule'), false);
     const also = lineOf(text, 'Also in this group:');
-    assert.ok(also?.includes('`HandlerServiceBindingValidate`'), text);
+    assert.ok(also?.includes('`HandlerProfileSchedule`'), text);
   });
 });
 

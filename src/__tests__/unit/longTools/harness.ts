@@ -14,12 +14,13 @@ import { BasicAuthProvider } from '@mcp-abap-adt/auth-providers';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import { CompactModifyHandlersGroup } from '../../../../compact-modify/src/group';
+import { compactModifyEntries } from '../../../../compact-modify/src/group';
 import {
   CompactDataHandlersGroup,
-  CompactReadOnlyHandlersGroup,
+  compactReadOnlyEntries,
 } from '../../../../compact-readonly-entries/src/group';
 import type { IBackgroundRuns } from '../../../lib/backgroundRuns/contract';
+import { CompactHandlersGroup } from '../../../lib/compact/group';
 import { CompactScriptHandlersGroup } from '../../../lib/compact/scriptRuns/group';
 import { createAbapConnection } from '../../../lib/connectionFactory';
 import { credentialFromDestination } from '../../../lib/credentialSources';
@@ -119,9 +120,12 @@ function shippedEntry(tool: string): {
     new DataHandlersGroup(placeholder),
     new RuntimeRunHandlersGroup(placeholder),
     new SearchHandlersGroup(placeholder),
-    new CompactReadOnlyHandlersGroup(placeholder),
+    // The halves joined, as production serves them: one HandlerWrite.
+    new CompactHandlersGroup(placeholder, [
+      compactReadOnlyEntries,
+      compactModifyEntries,
+    ]),
     new CompactDataHandlersGroup(placeholder),
-    new CompactModifyHandlersGroup(placeholder),
   ];
   for (const group of groups) {
     const entry = group

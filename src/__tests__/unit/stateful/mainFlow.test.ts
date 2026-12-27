@@ -198,7 +198,7 @@ describe('one main flow per instance', () => {
         });
         return { armed: false, open, opened };
       })();
-    const s = await statefulStand(['HandlerLock'], {
+    const s = await statefulStand(['HandlerWrite'], {
       credential: (basic: IAuthProvider): IAuthProvider => ({
         kind: basic.kind,
         prepare: () => basic.prepare(),
@@ -214,18 +214,20 @@ describe('one main flow per instance', () => {
     try {
       // A's lock first: the unlock is sent only under a handle the instance
       // holds, checked when the call comes in (#4).
-      await s.call('HandlerLock', {
+      await s.call('HandlerWrite', {
+        action: 'lock',
         object_type: 'CLASS',
         object_name: 'ZCL_A',
       });
       const held = s.standIn.hold((r) => isLock(r) && of('ZCL_B')(r));
-      const lock = s.call('HandlerLock', {
+      const lock = s.call('HandlerWrite', {
+        action: 'lock',
         object_type: 'CLASS',
         object_name: 'ZCL_B',
       });
       await held.arrived;
       gate.armed = true;
-      const unlock = s.call('HandlerLock', {
+      const unlock = s.call('HandlerWrite', {
         action: 'unlock',
         object_type: 'CLASS',
         object_name: 'ZCL_A',

@@ -573,10 +573,11 @@ describe("a script run's sessions by key", () => {
   /** Every request the run's connections sent. */
   const allSent = (s: Stand) => s.opened.flatMap((c) => c.requests);
 
-  const lock = { object_type: 'CLASS', object_name: 'ZCL_A' };
+  const lock = { action: 'lock', object_type: 'CLASS', object_name: 'ZCL_A' };
   const update = {
+    action: 'update',
     object_type: 'CLASS',
-    class_name: 'ZCL_A',
+    object_name: 'ZCL_A',
     source_code: 'source text',
     lock_handle: HANDLE,
   };
@@ -584,7 +585,7 @@ describe("a script run's sessions by key", () => {
 
   /** A lock taken on session `session` by call `id`, answered. */
   async function locked(child: FakeChild, id: number, session = 0) {
-    child.call(id, 'HandlerLock', lock, [], session);
+    child.call(id, 'HandlerWrite', lock, [], session);
     const answer = await answerOf(child, id);
     assert.notEqual(answer.isError, true, answer.content[0]?.text);
     assert.equal(JSON.parse(answer.content[0]?.text ?? '').lock_handle, HANDLE);
@@ -647,10 +648,10 @@ describe("a script run's sessions by key", () => {
     });
     const read = await answerOf(child, 2);
     assert.notEqual(read.isError, true, read.content[0]?.text);
-    child.call(3, 'HandlerUpdate', update);
+    child.call(3, 'HandlerWrite', update);
     const updated = await answerOf(child, 3);
     assert.notEqual(updated.isError, true, updated.content[0]?.text);
-    child.call(4, 'HandlerLock', unlock);
+    child.call(4, 'HandlerWrite', unlock);
     const unlocked = await answerOf(child, 4);
     assert.notEqual(unlocked.isError, true, unlocked.content[0]?.text);
     // One connection, the run's main one: everything ran on session 0,
@@ -793,15 +794,17 @@ describe("a script run's sessions by key", () => {
     // session (adt-clients sends them stateless, outside the lock's
     // context), refused by no gate.
     const sentBefore = main.requests.length;
-    child.call(2, 'HandlerCreate', {
+    child.call(2, 'HandlerWrite', {
+      action: 'create',
       object_type: 'CLASS',
-      class_name: 'ZCL_NEW',
+      object_name: 'ZCL_NEW',
       description: 'new',
       package_name: '$TMP',
     });
     await answerOf(child, 2);
-    child.call(3, 'HandlerActivate', {
-      objects: [{ name: 'ZCL_A', type: 'CLAS/OC' }],
+    child.call(3, 'HandlerWrite', {
+      action: 'activate',
+      objects: [{ object_name: 'ZCL_A', object_adt_type: 'CLAS/OC' }],
     });
     await answerOf(child, 3);
     assert.ok(
@@ -813,7 +816,11 @@ describe("a script run's sessions by key", () => {
     assert.equal(s.opened.length, 1);
     // A lock of another object on the same session: sent there (SAP alone
     // refuses a second lock of the same object).
-    child.call(4, 'HandlerLock', { ...lock, object_name: 'ZCL_B' });
+    child.call(4, 'HandlerWrite', {
+      ...lock,
+      action: 'lock',
+      object_name: 'ZCL_B',
+    });
     const second = await answerOf(child, 4);
     assert.notEqual(second.isError, true, textOf(second));
     assert.ok(
@@ -825,9 +832,9 @@ describe("a script run's sessions by key", () => {
     );
     assert.equal(s.opened.length, 1);
     // The calls naming the handle still run.
-    child.call(5, 'HandlerUpdate', update);
+    child.call(5, 'HandlerWrite', update);
     assert.notEqual((await answerOf(child, 5)).isError, true);
-    child.call(6, 'HandlerLock', unlock);
+    child.call(6, 'HandlerWrite', unlock);
     assert.notEqual((await answerOf(child, 6)).isError, true);
     await s.owner.stop(handle, s.runs, 'stop');
   });
@@ -835,7 +842,13 @@ describe("a script run's sessions by key", () => {
   it('another session takes any call while one session holds a lock', async () => {
     const { s, handle, child } = await running({ parallelCalls: 2 });
     await locked(child, 1);
-    child.call(2, 'HandlerLock', { ...lock, object_name: 'ZCL_B' }, [], 1);
+    child.call(
+      2,
+      'HandlerWrite',
+      { ...lock, action: 'lock', object_name: 'ZCL_B' },
+      [],
+      1,
+    );
     const other = await answerOf(child, 2);
     assert.notEqual(other.isError, true, other.content[0]?.text);
     assert.equal(s.opened.length, 2);
@@ -846,8 +859,8 @@ describe("a script run's sessions by key", () => {
     const { s, handle, child } = await running({ parallelCalls: 2 });
     await locked(child, 1);
     const before = allSent(s).length;
-    child.call(2, 'HandlerUpdate', update, [], 1);
-    child.call(3, 'HandlerLock', unlock, [], 1);
+    child.call(2, 'HandlerWrite', update, [], 1);
+    child.call(3, 'HandlerWrite', unlock, [], 1);
     for (const id of [2, 3]) {
       const refused = await answerOf(child, id);
       assert.equal(refused.isError, true, `call ${id}`);
@@ -863,7 +876,7 @@ describe("a script run's sessions by key", () => {
 
   it("a call under a handle the run does not hold is refused in the session's turn, sent on no connection", async () => {
     const { s, handle, child } = await running({ parallelCalls: 2 });
-    child.call(1, 'HandlerUpdate', update);
+    child.call(1, 'HandlerWrite', update);
     const refused = await answerOf(child, 1);
     assert.equal(refused.isError, true);
     assert.ok(refused.content[0]?.text.includes(LOCK_NOT_HELD_HERE_WORDS));
@@ -875,7 +888,7 @@ describe("a script run's sessions by key", () => {
     const a = await running({ parallelCalls: 2 });
     await locked(a.child, 1);
     const b = await running({ parallelCalls: 2 });
-    b.child.call(1, 'HandlerUpdate', update);
+    b.child.call(1, 'HandlerWrite', update);
     const refused = await answerOf(b.child, 1);
     assert.equal(refused.isError, true);
     assert.ok(refused.content[0]?.text.includes(LOCK_NOT_HELD_HERE_WORDS));
@@ -898,7 +911,7 @@ describe("a script run's sessions by key", () => {
         }
       },
     });
-    child.call(1, 'HandlerLock', lock);
+    child.call(1, 'HandlerWrite', lock);
     const refused = await answerOf(child, 1);
     assert.equal(refused.isError, true);
     assert.ok(
@@ -981,14 +994,14 @@ describe("a script run's sessions by key", () => {
     assert.equal(s.opened.length, 3);
     assert.equal(s.seen.at(-1)?.context.connection, s.opened[2]);
     // The lock is still held, on session 0.
-    child.call(4, 'HandlerUpdate', update);
+    child.call(4, 'HandlerWrite', update);
     const updated = await answerOf(child, 4);
     assert.notEqual(updated.isError, true, updated.content[0]?.text);
     assert.deepEqual(sentOn(s, `lockHandle=${HANDLE}`), [main.name]);
     // Session 0's own SAP session ends (SAP reports it gone): replaced, and
     // the lock went with it.
     main.isConnected = () => false;
-    child.call(5, 'HandlerLock', unlock);
+    child.call(5, 'HandlerWrite', unlock);
     const unlocked = await answerOf(child, 5);
     assert.equal(unlocked.isError, true);
     assert.ok(unlocked.content[0]?.text.includes(LOCK_NOT_HELD_HERE_WORDS));
@@ -1055,7 +1068,7 @@ describe("a script run's sessions by key", () => {
         }
       },
     });
-    child.call(1, 'HandlerLock', lock, [], 1);
+    child.call(1, 'HandlerWrite', lock, [], 1);
     await until(() => locking);
     const [, locker] = s.opened;
     assert.ok(locker !== undefined);
@@ -1211,8 +1224,8 @@ describe("a run's sessions on an instance's own source", () => {
     await context.connect();
     const signal = new AbortController().signal;
     const lock = await context.dispatch(
-      'HandlerLock',
-      { object_type: 'CLASS', object_name: 'ZCL_A' },
+      'HandlerWrite',
+      { action: 'lock', object_type: 'CLASS', object_name: 'ZCL_A' },
       signal,
       0,
     );
@@ -1229,8 +1242,8 @@ describe("a run's sessions on an instance's own source", () => {
     assert.notEqual(echo.isError, true, textOf(echo));
     assert.ok(events.includes('tool Echo a write'));
     const second = await context.dispatch(
-      'HandlerLock',
-      { object_type: 'CLASS', object_name: 'ZCL_B' },
+      'HandlerWrite',
+      { action: 'lock', object_type: 'CLASS', object_name: 'ZCL_B' },
       signal,
       0,
     );

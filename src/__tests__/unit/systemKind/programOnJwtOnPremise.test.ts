@@ -15,6 +15,10 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import type { SapConfig } from '@mcp-abap-adt/connection';
+import {
+  WRITE_ACTIONS,
+  writeTypesOf,
+} from '../../../lib/compact/write/definitions';
 import { listedTool, statedEnvironment } from '../../../lib/listedTool';
 import { resetSystemContextCache } from '../../../lib/systemContext';
 import { sessionContext } from '../../../lib/utils';
@@ -149,12 +153,13 @@ const onPremiseWrites: PinCase[] = [
     expected: ACTIVATE_ZPIN_PROGRAM,
   },
   {
-    tool: 'HandlerCreate',
+    tool: 'HandlerWrite',
     variant: 'onprem',
     stand: 'recording',
     args: {
+      action: 'create',
       object_type: 'PROGRAM',
-      program_name: 'ZPIN_PROGRAM',
+      object_name: 'ZPIN_PROGRAM',
       package_name: '$TMP',
       description: 'Pin program',
     },
@@ -171,12 +176,13 @@ const onPremiseWrites: PinCase[] = [
     ],
   },
   {
-    tool: 'HandlerUpdate',
+    tool: 'HandlerWrite',
     variant: 'onprem',
     stand: 'recording',
     args: {
+      action: 'update',
       object_type: 'PROGRAM',
-      program_name: 'ZPIN_PROGRAM',
+      object_name: 'ZPIN_PROGRAM',
       source_code: 'REPORT zpin_program.',
       lock_handle: 'PIN_LOCK_HANDLE',
     },
@@ -195,10 +201,14 @@ const onPremiseWrites: PinCase[] = [
   // A regression pin: the compact activate never went through the removed
   // credential check, so this row passed before the fix as well.
   {
-    tool: 'HandlerActivate',
+    tool: 'HandlerWrite',
     variant: 'onprem',
     stand: 'recording',
-    args: { object_type: 'PROGRAM', object_name: 'ZPIN_PROGRAM' },
+    args: {
+      action: 'activate',
+      object_type: 'PROGRAM',
+      object_name: 'ZPIN_PROGRAM',
+    },
     answers: ACTIVATED,
     expected: ACTIVATE_ZPIN_PROGRAM,
   },
@@ -226,7 +236,7 @@ describe('an on-premise system with a JWT credential', () => {
         },
       );
     }
-    for (const tool of ['HandlerCreate', 'HandlerUpdate', 'HandlerActivate']) {
+    for (const tool of ['HandlerWrite', 'HandlerWrite', 'HandlerWrite']) {
       assert.ok(objectTypes(tool, 'onprem').includes('PROGRAM'));
     }
   });
@@ -272,27 +282,19 @@ describe('a cloud system with a basic credential', () => {
         },
       );
     }
-    for (const tool of [
-      'HandlerCreate',
-      'HandlerUpdate',
-      'HandlerActivate',
-      'HandlerLock',
-      'HandlerValidate',
-      'HandlerDelete',
-    ]) {
+    // HandlerWrite lists PROGRAM on the cloud for its delete_check alone,
+    // as HandlerDeletionCheck did: no create, update, lock, activate,
+    // validate or delete takes it.
+    for (const action of WRITE_ACTIONS) {
       assert.deepStrictEqual(
         {
-          tool,
-          program: objectTypes(tool, 'cloud').includes('PROGRAM'),
+          action,
+          program: writeTypesOf(action, 'cloud').includes('PROGRAM'),
         },
-        { tool, program: false },
+        { action, program: action === 'delete_check' },
       );
     }
-    for (const tool of [
-      'HandlerGet',
-      'HandlerCheckRun',
-      'HandlerDeletionCheck',
-    ]) {
+    for (const tool of ['HandlerGet', 'HandlerCheckRun', 'HandlerWrite']) {
       assert.deepStrictEqual(
         {
           tool,
@@ -306,14 +308,15 @@ describe('a cloud system with a basic credential', () => {
   // Through the server's dispatch (`pinServer`: basic settings, `cloud`
   // declared): the listed cloud schema refuses it. The SDK answers its
   // schema refusal as an error result, not a throw.
-  it('a compact HandlerCreate of a PROGRAM on the cloud is refused by its schema, nothing sent', async () => {
+  it('a compact HandlerWrite create of a PROGRAM on the cloud is refused by its schema, nothing sent', async () => {
     await runPinCase({
-      tool: 'HandlerCreate',
+      tool: 'HandlerWrite',
       variant: 'cloud',
       stand: 'server',
       args: {
+        action: 'create',
         object_type: 'PROGRAM',
-        program_name: 'ZPIN_PROGRAM',
+        object_name: 'ZPIN_PROGRAM',
         package_name: 'ZPIN_PACKAGE',
         description: 'Pin program',
       },
@@ -323,7 +326,7 @@ describe('a cloud system with a basic credential', () => {
         const text = answer.content[0]?.text ?? '';
         assert.ok(
           text.includes(
-            'Input validation error: Invalid arguments for tool HandlerCreate: ',
+            'Input validation error: Invalid arguments for tool HandlerWrite: ',
           ),
         );
         assert.ok(text.includes('at object_type'));

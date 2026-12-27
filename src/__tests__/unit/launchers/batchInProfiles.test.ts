@@ -533,8 +533,8 @@ describe('a read offers recording only where a batch can be opened and sent', ()
 describe('under a restriction no compact description says whether it records', () => {
   for (const [allowed, tool] of [
     ['HandlerCheckRun.FUNCTION_MODULE', 'HandlerCheckRun'],
-    ['HandlerActivate.PACKAGE', 'HandlerActivate'],
-    ['HandlerActivate.FUNCTION_MODULE', 'HandlerActivate'],
+    ['HandlerWrite.activate.PACKAGE', 'HandlerWrite'],
+    ['HandlerWrite.activate.FUNCTION_MODULE', 'HandlerWrite'],
     ['HandlerVersionHistory.table_type', 'HandlerVersionHistory'],
   ] as const) {
     it(allowed, async () => {
@@ -561,7 +561,7 @@ describe('a goal is offered where a call of its own reaches it', () => {
     [
       'compact',
       ['HandlerSystem.keyword_documentation', 'HandlerRepository.describe'],
-      ['HandlerGet.PACKAGE', 'HandlerCreate.PACKAGE'],
+      ['HandlerGet.PACKAGE', 'HandlerWrite.create.PACKAGE'],
     ],
   ] as const) {
     it(`${family}: the keyword documentation and a list of names alone offer none`, async () => {

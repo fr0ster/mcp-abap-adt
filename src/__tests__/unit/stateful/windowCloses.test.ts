@@ -37,7 +37,7 @@ beforeEach(async () => {
     'UpdateClass',
     'ActivateClass',
     'GetClass',
-    'HandlerLock',
+    'HandlerWrite',
     'HandlerCheckRun',
   ]);
 });
@@ -109,17 +109,21 @@ it('after an activation', async () => {
 
 it("after compact's HandlerLock", async () => {
   await ran(
-    'HandlerLock',
-    { object_type: 'CLASS', object_name: NAME },
+    'HandlerWrite',
+    { action: 'lock', object_type: 'CLASS', object_name: NAME },
     statefulLock,
   );
   await expectTheNextReadStateless();
 });
 
 it("after compact's HandlerUnlock", async () => {
-  await s.call('HandlerLock', { object_type: 'CLASS', object_name: NAME });
+  await s.call('HandlerWrite', {
+    action: 'lock',
+    object_type: 'CLASS',
+    object_name: NAME,
+  });
   await ran(
-    'HandlerLock',
+    'HandlerWrite',
     {
       action: 'unlock',
       object_type: 'CLASS',

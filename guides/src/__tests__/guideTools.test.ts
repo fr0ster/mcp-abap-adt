@@ -539,12 +539,7 @@ describe('FindGuide, ReadGuide and FindTool', () => {
         await served.close();
       }
     };
-    const tools = [
-      'HandlerGet',
-      'HandlerCreate',
-      'HandlerUpdate',
-      'HandlerDelete',
-    ];
+    const tools = ['HandlerGet', 'HandlerWrite'];
     const types = ['MESSAGE_CLASS', 'MESSAGE_CLASS_MESSAGE'];
     for (const args of [
       { query: 'MSAG' },
@@ -554,16 +549,22 @@ describe('FindGuide, ReadGuide and FindTool', () => {
       const words = Object.values(args).join(' ');
       const open = await found([], args);
       for (const tool of tools) assert.ok(open.includes(tool), open.join(' '));
+      // The delete of a type denied: HandlerWrite still writes it otherwise.
       const narrowed = await found(
         types.flatMap((type) => [
           `HandlerGet.${type}`,
-          `HandlerDelete.${type}`,
+          `HandlerWrite.delete.${type}`,
         ]),
         args,
       );
       assert.equal(narrowed.includes('HandlerGet'), false, words);
-      assert.equal(narrowed.includes('HandlerDelete'), false, words);
-      assert.ok(narrowed.includes('HandlerUpdate'), narrowed.join(' '));
+      assert.ok(narrowed.includes('HandlerWrite'), narrowed.join(' '));
+      // The type denied for every action: HandlerWrite is not found by it.
+      const closed = await found(
+        types.map((type) => `HandlerWrite.${type}`),
+        args,
+      );
+      assert.equal(closed.includes('HandlerWrite'), false, words);
     }
   });
 

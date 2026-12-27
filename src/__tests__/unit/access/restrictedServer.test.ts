@@ -133,9 +133,10 @@ describe('closing the in-process server leaves an injected connection to its own
     const server = await inProcessServer('onprem', { injected: connection });
     await server.call('GetPackage', { package_name: 'ZANY' });
     await server.call('HandlerBatch', { action: 'begin' });
-    await server.call('HandlerCreate', {
+    await server.call('HandlerWrite', {
+      action: 'create',
       object_type: 'CLASS',
-      class_name: 'ZANY_CLASS',
+      object_name: 'ZANY_CLASS',
       package_name: 'ZANY',
       description: 'recorded, never sent',
     });

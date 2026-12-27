@@ -71,9 +71,9 @@ const facadeDefinition = (name: string) => {
 };
 
 const FACADE = {
-  create: facadeDefinition('HandlerCreate'),
-  update: facadeDefinition('HandlerUpdate'),
-  delete: facadeDefinition('HandlerDelete'),
+  create: facadeDefinition('HandlerWrite'),
+  update: facadeDefinition('HandlerWrite'),
+  delete: facadeDefinition('HandlerWrite'),
 } as const;
 
 for (const op of ['create', 'update', 'delete'] as const) {

@@ -200,6 +200,46 @@ function textsOf(tools: readonly Frozen[]): string[] {
   return texts;
 }
 
+/**
+ * HandlerWrite's routes: tools no more, their definitions still built for
+ * HandlerWrite to route through (`handleHandlerWrite`), each with its words.
+ */
+const WRITE_ROUTES = [
+  'HandlerActivate',
+  'HandlerCreate',
+  'HandlerDelete',
+  'HandlerDeletionCheck',
+  'HandlerLock',
+  'HandlerServiceBindingListTypes',
+  'HandlerServiceBindingValidate',
+  'HandlerUpdate',
+  'HandlerUpdatePartial',
+  'HandlerValidate',
+];
+
+/** The routes' message fields, declared once for the create and update routes. */
+const ROUTE_FIELDS = [
+  'FIELD_TEXTS.common.msgtext',
+  'FIELD_TEXTS.common.self_explanatory',
+];
+
+/** Whether the mark at `where` is a word of a route alone (`WRITE_ROUTES`). */
+function routeOwn(where: string): boolean {
+  if (ROUTE_FIELDS.includes(where)) return true;
+  const [table, tool] = where.split('.');
+  return (
+    table !== undefined &&
+    [
+      'FIELD_TEXTS',
+      'OBJECT_TYPE_TEXTS',
+      'PURPOSE_TEXTS',
+      'ROUTED_PURPOSE_TEXTS',
+    ].includes(table) &&
+    tool !== undefined &&
+    WRITE_ROUTES.includes(tool)
+  );
+}
+
 describe('a compact text edited in its table moves compact, never core', () => {
   it('the table is marked before any module read it', () => {
     assert.ok(MARKS.size > 100, `${MARKS.size} texts marked`);
@@ -277,6 +317,7 @@ describe('a compact text edited in its table moves compact, never core', () => {
     const missing = [...MARKS].filter(
       ([where, token]) =>
         !notYetUsed(where, token) &&
+        !routeOwn(where) &&
         !shown.some((text) => text.includes(token)),
     );
     assert.deepStrictEqual(

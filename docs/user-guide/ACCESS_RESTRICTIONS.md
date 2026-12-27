@@ -104,7 +104,7 @@ SAP's authorization of the connected user stays the boundary under all three.
 restrictions:
   deny-actions:
     - Delete*
-    - HandlerWrite delete
+    - HandlerWrite.delete
     - HandlerWrite.activate.CLAS/OC
     - HandlerGetData.sql
   allowed-packages:
@@ -718,7 +718,7 @@ Each server writes one line on stderr at start (a pooled http server once):
 
 ```
 [MCP] Access restrictions: none
-[MCP] Access restrictions: deny-actions 4 (matching nothing here: HandlerWrite delete), allowed-packages 3 (package tree read), allowed-requests 2
+[MCP] Access restrictions: deny-actions 4 (matching nothing here: HandlerWrite.delete), allowed-packages 3 (package tree read), allowed-requests 2
 [MCP] Access restrictions: script-only-actions 3 (matching nothing here: GetSqlQuery; closed for everyone: 2)
 ```
 

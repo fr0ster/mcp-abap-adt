@@ -21,11 +21,18 @@ import {
 
 describe('facts by tool and action', () => {
   it('read and modify: no action answers by name, an action by its fact', () => {
+    // HandlerWrite is in both sets, a half each: its actions decide.
     for (const name of COMPACT_READ_ONLY_TOOL_NAMES) {
+      if (name === 'HandlerWrite') continue;
       assert.equal(isCompactRead(name), true);
       assert.equal(isCompactModify(name), false);
     }
-    assert.equal(isCompactModify('HandlerCreate'), true);
+    assert.equal(isCompactModify('HandlerWrite'), true);
+    assert.equal(isCompactRead('HandlerWrite'), true);
+    assert.equal(isCompactRead('HandlerWrite', 'validate'), true);
+    assert.equal(isCompactModify('HandlerWrite', 'validate'), false);
+    assert.equal(isCompactRead('HandlerWrite', 'create'), false);
+    assert.equal(isCompactModify('HandlerWrite', 'create'), true);
     assert.equal(isCompactRead('HandlerTransport'), false);
     assert.equal(isCompactRead('HandlerAbapGit', 'repos'), true);
     assert.equal(isCompactRead('HandlerAbapGit', 'pull'), false);

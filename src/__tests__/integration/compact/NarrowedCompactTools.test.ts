@@ -6,10 +6,10 @@
  *
  * - `HandlerGet.CLAS/OC`: `object_structure` of an interface runs; of a
  *   class by `CLAS/OC`, refused.
- * - `HandlerActivate.CLASS`: a class is activated by `CLAS/OC`;
+ * - `HandlerWrite.activate.CLASS`: a class is activated by `CLAS/OC`;
  *   `object_type: 'CLASS'` refused.
  * - one value of each compact write and check denied (`DOMAIN`, or
- *   `INTERFACE` for the lock tools and the update): each refused; the class
+ *   `INTERFACE` for the lock actions and the update): each refused; the class
  *   created, locked, written, unlocked, validated, checked, its deletion
  *   checked and deleted, all by `CLASS`.
  * - `HandlerBatch.end`: `begin` runs, `end` refused.
@@ -109,8 +109,8 @@ liveSuite(['onprem', 'cloud'], 'compact tools with values denied', () => {
 
   const activated = `ZCL_MNC${S}_A`;
   withRestriction(
-    'HandlerActivate with CLASS denied',
-    denied('HandlerActivate.CLASS'),
+    'HandlerWrite activate with CLASS denied',
+    denied('HandlerWrite.activate.CLASS'),
     () => {
       it('activates a class by CLAS/OC with CLASS denied', async () => {
         recordCreated('DeleteClass', { class_name: activated, ...onRequest() });
@@ -133,8 +133,9 @@ liveSuite(['onprem', 'cloud'], 'compact tools with values denied', () => {
           }),
         );
         succeeded(
-          'HandlerActivate by CLAS/OC',
-          await livePrepare('HandlerActivate', {
+          'HandlerWrite activate by CLAS/OC',
+          await livePrepare('HandlerWrite', {
+            action: 'activate',
             object_adt_type: 'CLAS/OC',
             object_name: activated,
           }),
@@ -142,7 +143,8 @@ liveSuite(['onprem', 'cloud'], 'compact tools with values denied', () => {
       });
 
       it('object_type CLASS refused at the parse', async () => {
-        await refusedAtParse('HandlerActivate', {
+        await refusedAtParse('HandlerWrite', {
+          action: 'activate',
           object_type: 'CLASS',
           object_name: activated,
         });
@@ -154,32 +156,35 @@ liveSuite(['onprem', 'cloud'], 'compact tools with values denied', () => {
   withRestriction(
     'one value of each compact write and check denied',
     denied(
-      'HandlerCreate.DOMAIN',
-      'HandlerDelete.DOMAIN',
-      'HandlerDeletionCheck.DOMAIN',
-      'HandlerValidate.DOMAIN',
+      'HandlerWrite.create.DOMAIN',
+      'HandlerWrite.delete.DOMAIN',
+      'HandlerWrite.delete_check.DOMAIN',
+      'HandlerWrite.validate.DOMAIN',
       'HandlerCheckRun.DOMAIN',
-      'HandlerLock.INTERFACE',
-      // Both actions of HandlerLock: the lock and the unlock of INTERFACE
-      // (24.0.0: a HandlerUnlock.<TYPE> entry stops the start).
-      'HandlerUpdate.INTERFACE',
+      // Both lock actions of INTERFACE: the unlock denied, the lock with it.
+      'HandlerWrite.unlock.INTERFACE',
+      'HandlerWrite.update.INTERFACE',
     ),
     () => {
       it('each denied value refused at the parse', async () => {
-        await refusedAtParse('HandlerCreate', {
+        await refusedAtParse('HandlerWrite', {
+          action: 'create',
           object_type: 'DOMAIN',
-          domain_name: 'ZMNC_DENIED',
+          object_name: 'ZMNC_DENIED',
           package_name: packageName(),
         });
-        await refusedAtParse('HandlerDelete', {
-          object_type: 'DOMAIN',
-          domain_name: 'ZMNC_DENIED',
-        });
-        await refusedAtParse('HandlerDeletionCheck', {
+        await refusedAtParse('HandlerWrite', {
+          action: 'delete',
           object_type: 'DOMAIN',
           object_name: 'ZMNC_DENIED',
         });
-        await refusedAtParse('HandlerValidate', {
+        await refusedAtParse('HandlerWrite', {
+          action: 'delete_check',
+          object_type: 'DOMAIN',
+          object_name: 'ZMNC_DENIED',
+        });
+        await refusedAtParse('HandlerWrite', {
+          action: 'validate',
           object_type: 'DOMAIN',
           object_name: 'ZMNC_DENIED',
         });
@@ -187,17 +192,19 @@ liveSuite(['onprem', 'cloud'], 'compact tools with values denied', () => {
           object_type: 'DOMAIN',
           object_name: 'ZMNC_DENIED',
         });
-        await refusedAtParse('HandlerLock', {
+        await refusedAtParse('HandlerWrite', {
+          action: 'lock',
           object_type: 'INTERFACE',
           object_name: 'ZIF_MCP_SHARED',
         });
-        await refusedAtParse('HandlerUpdate', {
+        await refusedAtParse('HandlerWrite', {
+          action: 'update',
           object_type: 'INTERFACE',
-          interface_name: 'ZIF_MCP_SHARED',
+          object_name: 'ZIF_MCP_SHARED',
           source_code: 'x',
           lock_handle: 'NONE',
         });
-        await refusedAtParse('HandlerLock', {
+        await refusedAtParse('HandlerWrite', {
           action: 'unlock',
           object_type: 'INTERFACE',
           object_name: 'ZIF_MCP_SHARED',
@@ -207,36 +214,39 @@ liveSuite(['onprem', 'cloud'], 'compact tools with values denied', () => {
 
       it('another value runs: a class created, locked, written, unlocked, validated, checked, read for usages, its deletion checked, deleted', async () => {
         succeeded(
-          'HandlerValidate CLASS',
-          await livePrepare('HandlerValidate', {
+          'HandlerWrite validate CLASS',
+          await livePrepare('HandlerWrite', {
+            action: 'validate',
             object_type: 'CLASS',
             object_name: written,
             package_name: packageName(),
           }),
         );
-        // Deleted by HandlerDelete below; by DeleteClass when the case fails first.
+        // Deleted by HandlerWrite below; by DeleteClass when the case fails first.
         let deleted = false;
         try {
           succeeded(
-            'HandlerCreate CLASS',
-            await livePrepare('HandlerCreate', {
+            'HandlerWrite create CLASS',
+            await livePrepare('HandlerWrite', {
+              action: 'create',
               object_type: 'CLASS',
-              class_name: written,
+              object_name: written,
               package_name: packageName(),
               description: 'Narrowed live',
               ...onRequest(),
             }),
           );
           const locked = succeeded(
-            'HandlerLock CLASS',
-            await livePrepare('HandlerLock', {
+            'HandlerWrite lock CLASS',
+            await livePrepare('HandlerWrite', {
+              action: 'lock',
               object_type: 'CLASS',
               object_name: written,
             }),
           );
           const handle = answerField(locked, 'lock_handle');
           if (typeof handle !== 'string' || handle === '') {
-            throw new Error('HandlerLock answered no lock_handle');
+            throw new Error('HandlerWrite lock answered no lock_handle');
           }
           // Owned until SAP answered its unlock, which is sent once (#394).
           holdLock({
@@ -246,10 +256,11 @@ liveSuite(['onprem', 'cloud'], 'compact tools with values denied', () => {
           });
           try {
             succeeded(
-              'HandlerUpdate CLASS',
-              await livePrepare('HandlerUpdate', {
+              'HandlerWrite update CLASS',
+              await livePrepare('HandlerWrite', {
+                action: 'update',
                 object_type: 'CLASS',
-                class_name: written,
+                object_name: written,
                 source_code: classSource(written),
                 lock_handle: handle,
                 ...onRequest(),
@@ -257,14 +268,14 @@ liveSuite(['onprem', 'cloud'], 'compact tools with values denied', () => {
             );
           } finally {
             unlockSending(handle);
-            const unlocked = await livePrepare('HandlerLock', {
+            const unlocked = await livePrepare('HandlerWrite', {
               action: 'unlock',
               object_type: 'CLASS',
               object_name: written,
               lock_handle: handle,
             });
             if (unlocked.isError !== true) lockReleased(handle);
-            succeeded('HandlerUnlock CLASS', unlocked);
+            succeeded('HandlerWrite unlock CLASS', unlocked);
           }
           succeeded(
             'HandlerCheckRun CLASS',
@@ -274,17 +285,19 @@ liveSuite(['onprem', 'cloud'], 'compact tools with values denied', () => {
             }),
           );
           succeeded(
-            'HandlerDeletionCheck CLASS',
-            await livePrepare('HandlerDeletionCheck', {
+            'HandlerWrite delete_check CLASS',
+            await livePrepare('HandlerWrite', {
+              action: 'delete_check',
               object_type: 'CLASS',
               object_name: written,
             }),
           );
           succeeded(
-            'HandlerDelete CLASS',
-            await livePrepare('HandlerDelete', {
+            'HandlerWrite delete CLASS',
+            await livePrepare('HandlerWrite', {
+              action: 'delete',
               object_type: 'CLASS',
-              class_name: written,
+              object_name: written,
               ...onRequest(),
             }),
           );

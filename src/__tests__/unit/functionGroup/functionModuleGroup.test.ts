@@ -482,12 +482,13 @@ const CASES: readonly GroupCase[] = [
     ],
   },
   {
-    label: 'HandlerUpdate',
-    tool: 'HandlerUpdate',
+    label: 'HandlerWrite',
+    tool: 'HandlerWrite',
     args: {
+      action: 'update',
       object_type: 'FUNCTION_MODULE',
-      function_group_name: 'ZPIN_FG',
-      function_module_name: 'ZPIN_FM',
+      parent_name: 'ZPIN_FG',
+      object_name: 'ZPIN_FM',
       source_code: 'FUNCTION zpin_fm.\nENDFUNCTION.',
       lock_handle: 'H',
     },
@@ -509,8 +510,12 @@ const CASES: readonly GroupCase[] = [
   },
   {
     label: 'HandlerActivate single',
-    tool: 'HandlerActivate',
-    args: { object_type: 'FUNCTION_MODULE', object_name: 'ZPIN_FG|ZPIN_FM' },
+    tool: 'HandlerWrite',
+    args: {
+      action: 'activate',
+      object_type: 'FUNCTION_MODULE',
+      object_name: 'ZPIN_FG|ZPIN_FM',
+    },
     matched: [inGroup('ZPIN_FM', 'ZPIN_FG')],
     mismatched: [inGroup('ZPIN_FM', 'ZPIN_OTHER')],
     matchRefused: true,
@@ -529,11 +534,12 @@ const CASES: readonly GroupCase[] = [
   },
   {
     label: 'HandlerActivate code',
-    tool: 'HandlerActivate',
+    tool: 'HandlerWrite',
     args: {
+      action: 'activate',
       object_adt_type: 'FUGR/FF',
       object_name: 'ZPIN_FM',
-      parentName: 'ZPIN_FG',
+      parent_name: 'ZPIN_FG',
     },
     matched: [inGroup('ZPIN_FM', 'ZPIN_FG')],
     mismatched: [inGroup('ZPIN_FM', 'ZPIN_OTHER')],
@@ -553,11 +559,20 @@ const CASES: readonly GroupCase[] = [
   },
   {
     label: 'HandlerActivate list with two FUGR/FF entries',
-    tool: 'HandlerActivate',
+    tool: 'HandlerWrite',
     args: {
+      action: 'activate',
       objects: [
-        { name: 'ZPIN_FM', type: 'FUGR/FF', parentName: 'ZPIN_FG' },
-        { name: 'ZPIN_FM2', type: 'FUGR/FF', parentName: 'ZPIN_FG' },
+        {
+          object_name: 'ZPIN_FM',
+          object_adt_type: 'FUGR/FF',
+          parent_name: 'ZPIN_FG',
+        },
+        {
+          object_name: 'ZPIN_FM2',
+          object_adt_type: 'FUGR/FF',
+          parent_name: 'ZPIN_FG',
+        },
       ],
     },
     matched: [inGroups(['ZPIN_FM', 'ZPIN_FG'], ['ZPIN_FM2', 'ZPIN_FG'])],
@@ -565,7 +580,7 @@ const CASES: readonly GroupCase[] = [
     matchRefused: true,
     // Two modules: their metadata reads in one envelope.
     checks: [
-      checksEnvelope('batch_db29826f-31b6-491e-acfa-04e6a09b707b', [
+      checksEnvelope('batch_6dec7e63-5a66-4bfa-ac2b-ad0d05265962', [
         META('ZPIN_FM', 'workingArea'),
         META('ZPIN_FM2', 'workingArea'),
       ]),
@@ -583,12 +598,13 @@ const CASES: readonly GroupCase[] = [
     ],
   },
   {
-    label: 'HandlerDelete',
-    tool: 'HandlerDelete',
+    label: 'HandlerWrite',
+    tool: 'HandlerWrite',
     args: {
+      action: 'delete',
       object_type: 'FUNCTION_MODULE',
-      function_group_name: 'ZPIN_FG',
-      function_module_name: 'ZPIN_FM',
+      parent_name: 'ZPIN_FG',
+      object_name: 'ZPIN_FM',
     },
     matched: [inGroup('ZPIN_FM', 'ZPIN_FG')],
     mismatched: [inGroup('ZPIN_FM', 'ZPIN_OTHER')],
@@ -607,9 +623,13 @@ const CASES: readonly GroupCase[] = [
     ],
   },
   {
-    label: 'HandlerDeletionCheck',
-    tool: 'HandlerDeletionCheck',
-    args: { object_type: 'FUNCTION_MODULE', object_name: 'ZPIN_FG|ZPIN_FM' },
+    label: 'HandlerWrite',
+    tool: 'HandlerWrite',
+    args: {
+      action: 'delete_check',
+      object_type: 'FUNCTION_MODULE',
+      object_name: 'ZPIN_FG|ZPIN_FM',
+    },
     matched: [inGroup('ZPIN_FM', 'ZPIN_FG')],
     mismatched: [inGroup('ZPIN_FM', 'ZPIN_OTHER')],
     matchRefused: true,
@@ -648,9 +668,13 @@ const CASES: readonly GroupCase[] = [
     ],
   },
   {
-    label: 'HandlerLock',
-    tool: 'HandlerLock',
-    args: { object_type: 'FUNCTION_MODULE', object_name: 'ZPIN_FG|ZPIN_FM' },
+    label: 'HandlerWrite',
+    tool: 'HandlerWrite',
+    args: {
+      action: 'lock',
+      object_type: 'FUNCTION_MODULE',
+      object_name: 'ZPIN_FG|ZPIN_FM',
+    },
     matched: [inGroup('ZPIN_FM', 'ZPIN_FG')],
     mismatched: [inGroup('ZPIN_FM', 'ZPIN_OTHER')],
     matchRefused: false,
@@ -669,7 +693,7 @@ const CASES: readonly GroupCase[] = [
   },
   {
     label: 'HandlerUnlock',
-    tool: 'HandlerLock',
+    tool: 'HandlerWrite',
     args: {
       action: 'unlock',
       object_type: 'FUNCTION_MODULE',

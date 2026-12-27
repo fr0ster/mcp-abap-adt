@@ -33,6 +33,35 @@ const parent = { message_class_name: 'zmy_msgs' };
 const message = { ...parent, msgno: '001' };
 const write = { ...message, msgtext: 'Replacement &1', self_explanatory: true };
 const metadata = { part: 'metadata' };
+/** HandlerWrite's names: a class by object_name, a message by its number under the class. */
+const writeClass = { object_name: 'zmy_msgs' };
+const writeMessage = { object_name: '001', parent_name: 'zmy_msgs' };
+const writeText = { msgtext: 'Replacement &1', self_explanatory: true };
+const writeOfClassArgs = { object_type: 'MESSAGE_CLASS', ...writeClass };
+
+/**
+ * A core call's arguments as HandlerWrite takes them: the action its core
+ * tool names, the class or the message number as object_name, the class a
+ * message is in as parent_name.
+ */
+function asWrite(
+  core: string,
+  args: Readonly<Record<string, unknown>>,
+): Record<string, unknown> {
+  const { message_class_name, msgno, ...rest } = args;
+  const action = core.startsWith('Create')
+    ? 'create'
+    : core.startsWith('Update')
+      ? 'update'
+      : 'delete';
+  return {
+    action,
+    ...rest,
+    ...(msgno === undefined
+      ? { object_name: message_class_name }
+      : { object_name: msgno, parent_name: message_class_name }),
+  };
+}
 const methods = {
   read: ['GET'],
   create: ['POST'],
@@ -61,7 +90,7 @@ const cases = [
     methods.read,
   ],
   [
-    'HandlerCreate',
+    'HandlerWrite',
     'CreateMessageClass',
     'MESSAGE_CLASS',
     { ...parent, package_name: '$TMP', master_language: 'EN' },
@@ -70,7 +99,7 @@ const cases = [
     methods.create,
   ],
   [
-    'HandlerCreate',
+    'HandlerWrite',
     'CreateMessageClassMessage',
     'MESSAGE_CLASS_MESSAGE',
     { ...write, msgno: '003' },
@@ -79,7 +108,7 @@ const cases = [
     methods.writeMessage,
   ],
   [
-    'HandlerUpdate',
+    'HandlerWrite',
     'UpdateMessageClass',
     'MESSAGE_CLASS',
     { ...parent, description: 'Revised class description', detail: 'full' },
@@ -88,7 +117,7 @@ const cases = [
     methods.updateClass,
   ],
   [
-    'HandlerUpdate',
+    'HandlerWrite',
     'UpdateMessageClassMessage',
     'MESSAGE_CLASS_MESSAGE',
     write,
@@ -97,7 +126,7 @@ const cases = [
     methods.writeMessage,
   ],
   [
-    'HandlerDelete',
+    'HandlerWrite',
     'DeleteMessageClass',
     'MESSAGE_CLASS',
     parent,
@@ -106,7 +135,7 @@ const cases = [
     methods.deleteClass,
   ],
   [
-    'HandlerDelete',
+    'HandlerWrite',
     'DeleteMessageClassMessage',
     'MESSAGE_CLASS_MESSAGE',
     message,
@@ -169,7 +198,7 @@ describe('Compact message class parity', () => {
           ),
         );
         const compactResult = await compactTool.call(compactContext, {
-          ...args,
+          ...(compact === 'HandlerWrite' ? asWrite(core, args) : args),
           ...extra,
           object_type,
         });
@@ -200,23 +229,19 @@ describe('Compact message class parity', () => {
 
   it('refuses a denied message update before sending any requests', async () => {
     const denied = withoutDenied(groupsOf(compactToolSet), [
-      parseDeniedEntry('HandlerUpdate.MESSAGE_CLASS_MESSAGE', 'test'),
+      parseDeniedEntry('HandlerWrite.update.MESSAGE_CLASS_MESSAGE', 'test'),
     ]);
     const update = denied
       .flatMap((group) => group.getHandlers())
-      .find(({ toolDefinition }) => toolDefinition.name === 'HandlerUpdate');
+      .find(({ toolDefinition }) => toolDefinition.name === 'HandlerWrite');
     assert.ok(update);
     for (const variant of ['onprem', 'cloud'] as const) {
-      assert.equal(
-        update.toolDefinition.variants?.[variant].members?.includes(
-          'MESSAGE_CLASS_MESSAGE',
-        ),
-        false,
-      );
       const context = record(variant);
       await assert.rejects(
         update.call(context, {
-          ...write,
+          action: 'update',
+          ...writeMessage,
+          ...writeText,
           object_type: 'MESSAGE_CLASS_MESSAGE',
         }),
         /Input validation error/,
@@ -228,12 +253,13 @@ describe('Compact message class parity', () => {
   it('requires a message number for a message update', async () => {
     const context = record('cloud');
     await assert.rejects(
-      toolOf(compactToolSet, 'HandlerUpdate').call(context, {
-        ...parent,
+      toolOf(compactToolSet, 'HandlerWrite').call(context, {
+        action: 'update',
+        parent_name: 'zmy_msgs',
         object_type: 'MESSAGE_CLASS_MESSAGE',
         msgtext: 'Changed',
       }),
-      /msgno/,
+      /object_name/,
     );
     assert.deepEqual(context.connection.requests, []);
   });
@@ -256,60 +282,89 @@ describe('Compact message class parity', () => {
       'msgno',
     ],
     [
-      'HandlerCreate',
+      'HandlerWrite',
       {
+        action: 'create',
         object_type: 'MESSAGE_CLASS_MESSAGE',
-        ...write,
+        ...writeMessage,
+        ...writeText,
         package_name: '$TMP',
       },
       'package_name',
     ],
     [
-      'HandlerCreate',
+      'HandlerWrite',
       {
+        action: 'create',
         object_type: 'MESSAGE_CLASS',
-        ...parent,
+        ...writeClass,
         package_name: '$TMP',
         msgtext: 'Hello',
       },
       'msgtext',
     ],
     [
-      'HandlerUpdate',
-      { object_type: 'MESSAGE_CLASS_MESSAGE', ...write, lock_handle: 'LH' },
+      'HandlerWrite',
+      {
+        action: 'update',
+        object_type: 'MESSAGE_CLASS_MESSAGE',
+        ...writeMessage,
+        ...writeText,
+        lock_handle: 'LH',
+      },
       'lock_handle',
     ],
     [
-      'HandlerUpdate',
+      'HandlerWrite',
       {
+        action: 'update',
         object_type: 'MESSAGE_CLASS',
-        ...parent,
+        ...writeClass,
         description: 'New',
         source_code: 'x',
       },
       'source_code',
     ],
     [
-      'HandlerUpdate',
+      'HandlerWrite',
       {
+        action: 'update',
         object_type: 'CLASS',
-        class_name: 'ZCL_A',
+        object_name: 'ZCL_A',
         source_code: 'x',
         lock_handle: 'LH',
         description: 'New',
       },
       'description',
     ],
-    ['HandlerDelete', { object_type: 'MESSAGE_CLASS', ...message }, 'msgno'],
     [
-      'HandlerDelete',
-      { object_type: 'CLASS', class_name: 'ZCL_A', msgno: '001' },
-      'msgno',
+      'HandlerWrite',
+      {
+        action: 'delete',
+        object_type: 'MESSAGE_CLASS',
+        ...writeClass,
+        parent_name: 'ZOTHER',
+      },
+      'parent_name',
+    ],
+    [
+      'HandlerWrite',
+      {
+        action: 'delete',
+        object_type: 'CLASS',
+        object_name: 'ZCL_A',
+        msgtext: 'T',
+      },
+      'msgtext',
     ],
   ] as const) {
     it(`${tool} ${args.object_type} refuses ${name}, sending nothing`, async () => {
       const context = record('onprem');
-      const words = `${name} is not an argument of object_type ${args.object_type}`;
+      // HandlerWrite names the action or the placement that does not take it.
+      const words =
+        tool === 'HandlerWrite'
+          ? `${name} is not`
+          : `${name} is not an argument of object_type ${args.object_type}`;
       const said = await toolOf(compactToolSet, tool)
         .call(context, args)
         .then(
@@ -338,20 +393,22 @@ describe('Compact message class parity', () => {
         [MESSAGE_CLASS_XML],
       ],
       [
-        'HandlerCreate',
+        'HandlerWrite',
         {
+          action: 'create',
           object_type: 'MESSAGE_CLASS',
-          ...parent,
+          ...writeClass,
           package_name: '$TMP',
           self_explanatory: false,
         },
         [],
       ],
       [
-        'HandlerCreate',
+        'HandlerWrite',
         {
+          action: 'create',
           object_type: 'INTERFACE',
-          interface_name: 'ZIF_A',
+          object_name: 'ZIF_A',
           package_name: '$TMP',
           self_explanatory: false,
         },
@@ -390,11 +447,15 @@ describe('Compact message class parity', () => {
   });
 
   for (const variant of ['onprem', 'cloud'] as const) {
-    it(`${variant} HandlerDeletionCheck asks about the class the delete removes, with the delete's own check request`, async () => {
+    it(`${variant} HandlerWrite's delete_check asks about the class the delete removes, with the delete's own check request`, async () => {
       const checked = record(variant, [deletionCheck]);
-      const result = await toolOf(compactToolSet, 'HandlerDeletionCheck').call(
+      const result = await toolOf(compactToolSet, 'HandlerWrite').call(
         checked,
-        { object_type: 'MESSAGE_CLASS', object_name: 'zmy_msgs' },
+        {
+          action: 'delete_check',
+          object_type: 'MESSAGE_CLASS',
+          object_name: 'zmy_msgs',
+        },
       );
       assert.equal(result.isError, false, JSON.stringify(result.content));
       const deleted = record(variant, [deletionCheck, deletionResult]);
@@ -423,9 +484,10 @@ describe('Compact message class parity', () => {
     const context = record('onprem', [
       deletionCheck.replace('isDeletable="true"', 'isDeletable="false"'),
     ]);
-    const result = await toolOf(compactToolSet, 'HandlerDelete').call(context, {
+    const result = await toolOf(compactToolSet, 'HandlerWrite').call(context, {
+      action: 'delete',
       object_type: 'MESSAGE_CLASS',
-      ...parent,
+      ...writeClass,
     });
     assert.equal(result.isError, true);
     assert.equal(context.connection.requests.length, 1);
@@ -462,24 +524,39 @@ describe('Compact message class parity', () => {
   }
 
   const ofClass = { object_type: 'MESSAGE_CLASS', ...parent };
+  const writeOfClass = writeOfClassArgs;
   for (const variant of ['onprem', 'cloud'] as const) {
     for (const [tool, args, name] of [
-      ['HandlerDelete', { ...ofClass, msgno: '001' }, 'msgno'],
       [
-        'HandlerUpdate',
-        { ...ofClass, description: 'D', msgno: '001' },
-        'msgno',
+        'HandlerWrite',
+        { action: 'delete', ...writeOfClass, parent_name: 'ZOTHER' },
+        'parent_name',
       ],
       [
-        'HandlerUpdate',
-        { ...ofClass, description: 'D', msgtext: 'T' },
+        'HandlerWrite',
+        {
+          action: 'update',
+          ...writeOfClass,
+          description: 'D',
+          parent_name: 'ZOTHER',
+        },
+        'parent_name',
+      ],
+      [
+        'HandlerWrite',
+        { action: 'update', ...writeOfClass, description: 'D', msgtext: 'T' },
         'msgtext',
       ],
       ['HandlerGet', { ...ofClass, msgno: '001' }, 'msgno'],
       [
-        'HandlerCreate',
-        { ...ofClass, package_name: '$TMP', msgno: '001' },
-        'msgno',
+        'HandlerWrite',
+        {
+          action: 'create',
+          ...writeOfClass,
+          package_name: '$TMP',
+          msgtext: 'T',
+        },
+        'msgtext',
       ],
     ] as const) {
       it(`${variant} ${tool} of a class refuses ${name} with the single message denied, sending nothing`, async () => {
@@ -492,9 +569,13 @@ describe('Compact message class parity', () => {
         const members =
           toolOf(compactToolSet, tool).toolDefinition.variants?.[variant]
             .members ?? [];
+        // Its types alone: the actions stay.
         const entry = leftWith(
           tool,
-          members.filter((member) => member !== 'MESSAGE_CLASS'),
+          members.filter(
+            (member) =>
+              member !== 'MESSAGE_CLASS' && member === member.toUpperCase(),
+          ),
         );
         const said = await refusedWords(entry, variant, args);
         assert.ok(said.includes(`${name} is not`), said);
@@ -504,28 +585,40 @@ describe('Compact message class parity', () => {
 
   it('with every type but the class denied, its update refuses a lock_handle', async () => {
     const members =
-      toolOf(compactToolSet, 'HandlerUpdate').toolDefinition.variants?.onprem
+      toolOf(compactToolSet, 'HandlerWrite').toolDefinition.variants?.onprem
         .members ?? [];
     const said = await refusedWords(
       leftWith(
-        'HandlerUpdate',
-        members.filter((member) => member !== 'MESSAGE_CLASS'),
+        'HandlerWrite',
+        members.filter(
+          (member) =>
+            member !== 'MESSAGE_CLASS' && member === member.toUpperCase(),
+        ),
       ),
       'onprem',
-      { ...ofClass, description: 'D', lock_handle: 'LH' },
+      {
+        action: 'update',
+        ...writeOfClass,
+        description: 'D',
+        lock_handle: 'LH',
+      },
     );
     assert.ok(said.includes('lock_handle is not'), said);
   });
 
   for (const [tool, args] of [
-    ['HandlerDelete', ofClass],
-    ['HandlerDelete', { object_type: 'CLASS', class_name: 'ZCL_A' }],
-    ['HandlerUpdate', { ...ofClass, description: 'D' }],
+    ['HandlerWrite', { action: 'delete', ...writeOfClass }],
     [
-      'HandlerUpdate',
+      'HandlerWrite',
+      { action: 'delete', object_type: 'CLASS', object_name: 'ZCL_A' },
+    ],
+    ['HandlerWrite', { action: 'update', ...writeOfClass, description: 'D' }],
+    [
+      'HandlerWrite',
       {
+        action: 'update',
         object_type: 'CLASS',
-        class_name: 'ZCL_A',
+        object_name: 'ZCL_A',
         source_code: 'X',
         lock_handle: 'LH',
       },
@@ -542,12 +635,14 @@ describe('Compact message class parity', () => {
         });
         assert.ok(said.includes(`${undeclared} is not an argument of`), said);
       }
+      // HandlerWrite names its object by object_name alone: a core name
+      // beside it is not its argument.
       if (tool !== 'HandlerGet') {
         const said = await refusedWords(entry, 'onprem', {
           ...args,
-          object_name: 'ZOTHER',
+          class_name: 'ZOTHER',
         });
-        assert.ok(said.includes('object_name is not an argument of'), said);
+        assert.ok(said.includes('class_name is not an argument of'), said);
       }
     });
   }
@@ -555,20 +650,31 @@ describe('Compact message class parity', () => {
   it("refuses another type's argument on every type, sending nothing", async () => {
     for (const [tool, args, name] of [
       [
-        'HandlerDelete',
-        { object_type: 'DOMAIN', domain_name: 'ZD', class_name: 'ZCL_A' },
+        'HandlerWrite',
+        {
+          action: 'delete',
+          object_type: 'DOMAIN',
+          object_name: 'ZD',
+          class_name: 'ZCL_A',
+        },
         'class_name',
       ],
       [
-        'HandlerDelete',
-        { object_type: 'DOMAIN', domain_name: 'ZD', lock_handle: 'LH' },
+        'HandlerWrite',
+        {
+          action: 'delete',
+          object_type: 'DOMAIN',
+          object_name: 'ZD',
+          lock_handle: 'LH',
+        },
         'lock_handle',
       ],
       [
-        'HandlerUpdate',
+        'HandlerWrite',
         {
+          action: 'update',
           object_type: 'CLASS',
-          class_name: 'ZCL_A',
+          object_name: 'ZCL_A',
           source_code: 'X',
           lock_handle: 'LH',
           program_name: 'ZP',
@@ -576,10 +682,11 @@ describe('Compact message class parity', () => {
         'program_name',
       ],
       [
-        'HandlerUpdate',
+        'HandlerWrite',
         {
+          action: 'update',
           object_type: 'SERVICE_BINDING',
-          service_binding_name: 'ZSB',
+          object_name: 'ZSB',
           desired_publication_state: 'published',
           binding_variant: 'ODATA_V4_UI',
           lock_handle: 'LH',
@@ -593,47 +700,54 @@ describe('Compact message class parity', () => {
         'onprem',
         args,
       );
-      assert.ok(
-        said.includes(
-          `${name} is not an argument of object_type ${args.object_type}`,
-        ),
-        said,
-      );
+      assert.ok(said.includes(`${name} is not`), said);
     }
   });
 
-  it('an explicit false and an omitted value pass, declared, misplaced or narrowed away', async () => {
+  it('an omitted value passes, declared, misplaced or narrowed away', async () => {
     for (const entry of [
-      toolOf(compactToolSet, 'HandlerDelete'),
-      leftWith('HandlerDelete', ['MESSAGE_CLASS_MESSAGE']),
+      toolOf(compactToolSet, 'HandlerWrite'),
+      leftWith('HandlerWrite', ['MESSAGE_CLASS_MESSAGE']),
     ]) {
       const result = await entry.call(
         record('onprem', [deletionCheck, deletionResult]),
-        { ...ofClass, msgno: undefined, self_explanatory: false },
+        {
+          action: 'delete',
+          ...writeOfClass,
+          parent_name: undefined,
+          msgtext: undefined,
+        },
       );
       assert.equal(result.isError, false, JSON.stringify(result.content));
     }
-    const updated = await leftWith('HandlerUpdate', [
+    const updated = await leftWith('HandlerWrite', [
       'MESSAGE_CLASS_MESSAGE',
     ]).call(record('onprem', [MESSAGE_CLASS_XML]), {
-      ...ofClass,
+      action: 'update',
+      ...writeOfClass,
       description: 'D',
-      self_explanatory: false,
       msgtext: undefined,
     });
     assert.equal(updated.isError, false, JSON.stringify(updated.content));
   });
 
-  it('lists HandlerUpdate and HandlerDelete as taking no further argument, a state_handle added or not', () => {
-    for (const tool of ['HandlerUpdate', 'HandlerDelete']) {
-      const { inputSchema } = toolOf(compactToolSet, tool).toolDefinition;
-      for (const schema of [inputSchema, withStateHandle(inputSchema)]) {
-        assert.equal(listedJson(schema).additionalProperties, false);
-      }
+  it('lists HandlerWrite as taking no further argument, a state_handle added or not', () => {
+    const { inputSchema } = toolOf(
+      compactToolSet,
+      'HandlerWrite',
+    ).toolDefinition;
+    // Listed as a catch-all that takes nothing: no further property.
+    for (const schema of [inputSchema, withStateHandle(inputSchema)]) {
+      const further = listedJson(schema).additionalProperties;
+      assert.ok(
+        further === false ||
+          JSON.stringify(further) === JSON.stringify({ not: {} }),
+        JSON.stringify(further),
+      );
     }
   });
 
-  for (const [tool, , object_type, args, , bodies] of cases) {
+  for (const [tool, core, object_type, args, , bodies] of cases) {
     if (tool === 'HandlerGet') continue;
     for (const ending of ['answered', 'thrown'] as const) {
       it(`${tool} ${object_type} runs in one critical section, ended when ${ending}`, async () => {
@@ -655,7 +769,7 @@ describe('Compact message class parity', () => {
           return send(request);
         };
         await toolOf(compactToolSet, tool)
-          .call(context, { ...args, object_type })
+          .call(context, { ...asWrite(core, args), object_type })
           .catch(() => undefined);
         assert.equal(begun, 1);
         assert.equal(open, 0);
@@ -663,31 +777,18 @@ describe('Compact message class parity', () => {
     }
   }
 
-  it('HandlerUpdate lists lock_handle by what is left: required, optional or absent', () => {
-    const shapeLeft = (denied: readonly string[]) => {
-      const update = withoutDenied(
-        groupsOf(compactToolSet),
-        denied.map((type) => parseDeniedEntry(`HandlerUpdate.${type}`, 'test')),
-      )
-        .flatMap((group) => group.getHandlers())
-        .find(({ toolDefinition }) => toolDefinition.name === 'HandlerUpdate');
-      const left = update?.toolDefinition.variants?.onprem;
-      assert.ok(left);
-      return { fields: left.inputSchema.shape, members: left.members ?? [] };
-    };
-    const messages = ['MESSAGE_CLASS', 'MESSAGE_CLASS_MESSAGE'];
-    const all = shapeLeft([]);
-    assert.equal(all.fields.lock_handle?.safeParse(undefined).success, true);
-    const sources = shapeLeft(messages).fields;
-    assert.equal(sources.lock_handle?.safeParse(undefined).success, false);
-    for (const name of ['message_class_name', 'msgno', 'msgtext', 'detail']) {
-      assert.equal(sources[name], undefined, name);
-    }
-    const own = shapeLeft(
-      all.members.filter((member) => !messages.includes(member)),
-    ).fields;
-    assert.equal(own.lock_handle, undefined);
-    assert.ok(own.message_class_name);
+  it("HandlerWrite's update of a message class refuses a lock_handle, sending nothing: it takes its own locks", async () => {
+    const said = await refusedWords(
+      toolOf(compactToolSet, 'HandlerWrite'),
+      'onprem',
+      {
+        action: 'update',
+        ...writeOfClassArgs,
+        description: 'D',
+        lock_handle: 'LH',
+      },
+    );
+    assert.ok(said.includes('lock_handle is not'), said);
   });
 
   it('releases both locks when a message PUT fails', async () => {
@@ -698,9 +799,14 @@ describe('Compact message class parity', () => {
       { status: 400 },
     ]);
     declareSystemKind(connection, 'onprem');
-    const result = await toolOf(compactToolSet, 'HandlerUpdate').call(
+    const result = await toolOf(compactToolSet, 'HandlerWrite').call(
       { connection, logger: silentLogger },
-      { ...write, object_type: 'MESSAGE_CLASS_MESSAGE' },
+      {
+        action: 'update',
+        ...writeMessage,
+        ...writeText,
+        object_type: 'MESSAGE_CLASS_MESSAGE',
+      },
     );
     assert.equal(result.isError, true);
     assert.deepEqual(

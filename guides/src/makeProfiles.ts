@@ -418,7 +418,7 @@ function codesOf(call: UseCaseCall): readonly string[] {
   const named = activationOf(call);
   const codes =
     named.by === 'list'
-      ? named.objects.map((each) => argMember(each, 'type'))
+      ? named.objects.map((each) => argMember(each, 'object_adt_type'))
       : named.by === 'code'
         ? [named.code]
         : [];
@@ -613,7 +613,10 @@ export function makeProfile(
   for (const useCase of own) {
     for (const call of useCase[family.name]) {
       const called = grantOf(family, useCase, call);
-      const says = `the use case ${useCase.name} calls ${called}`;
+      // An activation by a list or a code is asked by its codes, as a call
+      // naming no value of its tool: granted nothing of its own.
+      const byCodes = codesOf(call).length > 0;
+      const says = `the use case ${useCase.name} calls ${byCodes ? call.tool : called}`;
       if (call.inScript === true) {
         if (profile !== 'support' && clusters.supportOnly.includes(called)) {
           throw new Error(
@@ -622,7 +625,7 @@ export function makeProfile(
         }
         continue;
       }
-      if (family.tools.get(called)?.field !== undefined) {
+      if (family.tools.get(called)?.field !== undefined || byCodes) {
         unnamed.push({ call, says });
         continue;
       }

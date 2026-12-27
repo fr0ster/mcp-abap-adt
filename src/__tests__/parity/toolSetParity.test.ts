@@ -674,16 +674,7 @@ async function observe(transportName: TransportName, set: SetName) {
  */
 const USER_REFUSED = { ok: false };
 
-const COMPACT_RW = [
-  'HandlerActivate',
-  'HandlerCreate',
-  'HandlerDelete',
-  'HandlerGet',
-  'HandlerLock',
-  'HandlerTransport',
-  'HandlerUpdate',
-  'HandlerUpdatePartial',
-];
+const COMPACT_RW = ['HandlerWrite', 'HandlerGet', 'HandlerTransport'];
 const COMPACT_DEBUG = ['HandlerDebug'];
 
 for (const transportName of [
@@ -940,16 +931,17 @@ for (const transportName of [
             },
           );
         }
-        // compact: 29 entries (HandlerUnlock is HandlerLock's action unlock), the debugger tool (HandlerDebug, its batch among its actions),
+        // compact: 20 entries (HandlerWrite holds every object write and its
+        // reads, 2026-12-27: nine fewer), the debugger tool (HandlerDebug, its batch among its actions),
         // HandlerBatch, and HandlerSession (on stdio the leftover-session
         // list and logoff, on http the long session; no set serves a resume);
-        // without --enable-data-tools, not HandlerGetData: 28 of the 29;
+        // without --enable-data-tools, not HandlerGetData: 19 of the 20;
         // HandlerAbapGit, always listed; HandlerScript
         // (the script runs and the background runs) and the five resource tools
         // (WriteScript 26.5.8); FindGuide, ReadGuide, FindTool
         // and FindScript (26.6.0). HandlerFeed in place of HandlerDumpList
         // and HandlerDumpView (26.6.0): one fewer.
-        assert.equal(compact.tools.length, 27 + 1 + 1 + 1 + 6 + 4 + 1);
+        assert.equal(compact.tools.length, 18 + 1 + 1 + 1 + 6 + 4 + 1);
         {
           const actual = compact.tools;
           for (const expected of [
@@ -960,21 +952,22 @@ for (const transportName of [
             assert.ok(actual.some((e) => isDeepStrictEqual(e, expected)));
           }
         }
-        // compact-ro: the 19 that change nothing, the three run tools, the
+        // compact-ro: the 16 that change nothing (HandlerWrite's reads in
+        // one tool, 2026-12-27: three fewer), the three run tools, the
         // debugger tool HandlerDebug (2026-12-19; one tool 2026-12-25),
         // HandlerBatch, and HandlerSession (on stdio the leftover-session list
         // and logoff, on http the long session); without --enable-data-tools, not
-        // HandlerGetData: 18 of the 19; HandlerAbapGit (its reads), always listed;
+        // HandlerGetData: 15 of the 16; HandlerAbapGit (its reads), always listed;
         // HandlerScript (the script runs and the background runs of the long
         // reads) and the five resource
         // tools (WriteScript 26.5.8); FindGuide, ReadGuide, FindTool
         // and FindScript (26.6.0). HandlerFeed in place of HandlerDumpList
         // and HandlerDumpView (26.6.0): one fewer.
-        assert.equal(compactRo.tools.length, 17 + 3 + 1 + 1 + 1 + 6 + 4 + 1);
+        assert.equal(compactRo.tools.length, 14 + 3 + 1 + 1 + 1 + 6 + 4 + 1);
         assert.ok(compactRo.tools.includes('HandlerScript'));
         assert.ok(compactRo.tools.includes('HandlerGet'));
         assert.ok(compactRo.tools.includes('HandlerGetPartial'));
-        assert.ok(compactRo.tools.includes('HandlerDeletionCheck'));
+        assert.ok(compactRo.tools.includes('HandlerWrite'));
         assert.ok(compactRo.tools.includes('HandlerBatch'));
         assert.ok(compact.tools.includes('HandlerScript'));
         assert.ok(full.tools.includes('RunScripts'));
@@ -998,7 +991,10 @@ for (const transportName of [
           );
         }
         for (const name of [
-          ...COMPACT_RW.filter((n) => n !== 'HandlerGet'),
+          // HandlerWrite's reads are served under ro: its writes are not.
+          ...COMPACT_RW.filter(
+            (n) => n !== 'HandlerGet' && n !== 'HandlerWrite',
+          ),
           'HandlerLeftoverSessionResume',
         ]) {
           assert.deepStrictEqual(
@@ -1473,17 +1469,18 @@ const writeCall = (
   return set === 'full'
     ? { name: 'UpdateClass', arguments: { class_name: className, source_code } }
     : {
-        name: 'HandlerUpdate',
+        name: 'HandlerWrite',
         arguments: {
+          action: 'update',
           object_type: 'CLASS',
-          class_name: className,
+          object_name: className,
           source_code,
           lock_handle: 'LOCK_HANDLE_PLACEHOLDER',
         },
       };
 };
 
-/** The lock_handle a `HandlerLock` answer's text carries. */
+/** The lock_handle a HandlerWrite `lock` answer's text carries. */
 function lockHandleOf(text: string): string {
   const read: unknown = JSON.parse(text);
   if (
@@ -1598,8 +1595,12 @@ async function shutdownCase(transportName: TransportName, set: SetName) {
     let write = writeCall(set, className);
     if (set === 'compact') {
       const locked = await client.callTool({
-        name: 'HandlerLock',
-        arguments: { object_type: 'CLASS', object_name: className },
+        name: 'HandlerWrite',
+        arguments: {
+          action: 'lock',
+          object_type: 'CLASS',
+          object_name: className,
+        },
       });
       const content = locked.content;
       const first = Array.isArray(content) ? content[0] : undefined;
@@ -1667,8 +1668,12 @@ async function shutdownCase(transportName: TransportName, set: SetName) {
           id: 0,
           method: 'tools/call',
           params: {
-            name: 'HandlerLock',
-            arguments: { object_type: 'CLASS', object_name: className },
+            name: 'HandlerWrite',
+            arguments: {
+              action: 'lock',
+              object_type: 'CLASS',
+              object_name: className,
+            },
           },
         }),
       });

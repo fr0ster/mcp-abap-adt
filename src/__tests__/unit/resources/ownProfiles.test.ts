@@ -391,7 +391,7 @@ describe('the rules a host gives none of', () => {
     });
     const list = [
       entry('HandlerGet', 'CLASS'),
-      entry('HandlerUpdate'),
+      entry('HandlerWrite'),
       entry('HandlerGetData'),
       entry('RunScript'),
       entry('HandlerScript', 'run'),

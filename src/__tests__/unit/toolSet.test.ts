@@ -29,7 +29,6 @@ import * as path from 'node:path';
 import { describe, it } from 'node:test';
 import { format, isDeepStrictEqual } from 'node:util';
 import {
-  CompactModifyHandlersGroup,
   compactModifyEntries,
   compactRunEntries,
 } from '@mcp-abap-adt/compact-modify';
@@ -39,7 +38,12 @@ import {
   compactReadOnlyEntries,
 } from '@mcp-abap-adt/compact-readonly-entries';
 import { compactDebugEntries } from '../../lib/compact/debug/group';
+import { CompactHandlersGroup } from '../../lib/compact/group';
 import { compactScriptEntries } from '../../lib/compact/scriptRuns/group';
+import {
+  isWriteRead,
+  WRITE_ACTIONS,
+} from '../../lib/compact/write/definitions';
 import {
   ParameterRefusal,
   refuseRemovedParameters,
@@ -187,12 +191,15 @@ describe('the four tool sets', () => {
   });
 
   it('compact: both halves in one group, the debugger, the debugger batch, background runs, the script runs, the leftover-session list and logoff, HandlerBatch', () => {
+    // The halves joined: HandlerWrite's two registrations are one tool.
     const both = namesOf([
-      new CompactReadOnlyHandlersGroup(context),
-      new CompactModifyHandlersGroup(context),
+      new CompactHandlersGroup(context, [
+        compactReadOnlyEntries,
+        compactModifyEntries,
+      ]),
     ]);
-    // The 28 compact tools but the data tool (HandlerGetData, opt-in).
-    assert.equal(both.length, 27);
+    // The 19 compact tools but the data tool (HandlerGetData, opt-in).
+    assert.equal(both.length, 18);
     assert.deepStrictEqual(
       shape(compact.groups(context, 'stdio', { dataTools: false })),
       [
@@ -211,8 +218,9 @@ describe('the four tool sets', () => {
 
   it('compact-ro: the reads, the runs, the debugger and its batch, background runs, the script runs, the leftover-session list and logoff, HandlerBatch', () => {
     const half = namesOf([new CompactReadOnlyHandlersGroup(context)]);
-    // The 18 that change nothing but the data tool (HandlerGetData, opt-in).
-    assert.equal(half.length, 17);
+    // The 15 that change nothing but the data tool (HandlerGetData, opt-in);
+    // HandlerWrite there serves its reads alone.
+    assert.equal(half.length, 14);
     assert.deepStrictEqual(
       shape(compactRo.groups(context, 'stdio', { dataTools: false })),
       [
@@ -461,7 +469,12 @@ describe('a -ro set holds no write, the debugger and the background-run tools; a
       assert.deepStrictEqual(
         {
           kind,
-          write: names.filter((n) => KINDS.write.includes(n)),
+          // HandlerWrite under ro is its read half: checked by its actions.
+          write: names.filter(
+            (n) =>
+              KINDS.write.includes(n) &&
+              !(kind === 'compact-ro' && n === 'HandlerWrite'),
+          ),
           debug: names.filter((n) => KINDS.debug.includes(n)).sort(),
         },
         {
@@ -473,6 +486,21 @@ describe('a -ro set holds no write, the debugger and the background-run tools; a
             .sort(),
         },
       );
+      if (kind === 'compact-ro') {
+        const write = compactReadOnlyEntries().find(
+          (entry) => entry.toolDefinition.name === 'HandlerWrite',
+        );
+        // The actions its schema takes, of HandlerWrite's every action.
+        const action = write?.toolDefinition.inputSchema.shape.action;
+        const actions = WRITE_ACTIONS.filter(
+          (each) => action?.safeParse(each).success === true,
+        );
+        assert.ok(actions.length > 0);
+        assert.deepStrictEqual(
+          actions.filter((each) => !isWriteRead(each)),
+          [],
+        );
+      }
     });
   }
 
@@ -670,7 +698,7 @@ describe('the full and the compact binaries duplicate no tool', () => {
         assert.ok(actual.some((e) => isDeepStrictEqual(e, expected)));
       }
     }
-    assert.ok(compactNames.size > 27);
+    assert.ok(compactNames.size > 18);
     assert.ok(highNames.length > 0);
   });
 

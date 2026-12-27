@@ -39,8 +39,8 @@ describe('no listed schema names abstract or program_type', () => {
     ['CreateClass', 'onprem', 'abstract'],
     ['CreateClass', 'cloud', 'abstract'],
     ['CreateProgram', 'onprem', 'program_type'],
-    ['HandlerCreate', 'onprem', 'program_type'],
-    ['HandlerCreate', 'cloud', 'program_type'],
+    ['HandlerWrite', 'onprem', 'program_type'],
+    ['HandlerWrite', 'cloud', 'program_type'],
   ] as const) {
     it(format('%s (%s) lists no %s', tool, variant, removed), () => {
       const properties = listedProperties(tool, variant);
@@ -75,11 +75,12 @@ const GIVEN = [
     option: 'program_type',
   },
   {
-    tool: 'HandlerCreate',
+    tool: 'HandlerWrite',
     variant: 'onprem',
     args: {
+      action: 'create',
       object_type: 'PROGRAM',
-      program_name: 'ZPIN_PROG',
+      object_name: 'ZPIN_PROG',
       package_name: 'ZPIN_PKG',
       program_type: 'module_pool',
     },

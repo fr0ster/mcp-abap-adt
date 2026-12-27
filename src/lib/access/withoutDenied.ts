@@ -273,12 +273,16 @@ function leftOn(
       ? allows(selection, value)
       : allActions.some((action) => allowsPair(value, action)),
   );
-  const actions = allActions?.filter((action) =>
-    all.some((value) => allowsPair(value, action)),
-  );
   const allCodes = narrowing.codes?.(variant);
   const codes = allCodes?.filter((code) =>
     allowsCode(narrowing, variant, selection, code),
+  );
+  // The action that takes codes (HandlerWrite's activate) stays while a
+  // code is left, its names all denied: it activates by code alone.
+  const actions = allActions?.filter(
+    (action) =>
+      all.some((value) => allowsPair(value, action)) ||
+      (action === narrowing.codeAction && (codes?.length ?? 0) > 0),
   );
   const unnamed = opensUnnamed(narrowing, variant, selection);
   const keepsUnnamed =
@@ -394,6 +398,17 @@ function narrowed(
     served === undefined ? given : { ...given, values: () => served };
   const { onprem, cloud } = leftOnBoth(narrowing, selection);
   if (onprem.empty && cloud.empty) return undefined;
+  // A registration serving only some actions (HandlerWrite's read-only
+  // half) with none of them left is left out.
+  const servesAction = narrowing.servesActionOf;
+  if (
+    servesAction !== undefined &&
+    [onprem, cloud].every(
+      (left) => !servesAction(entry.toolDefinition, left.actions),
+    )
+  ) {
+    return undefined;
+  }
   // A value list that matched nothing narrows nothing: the original entry
   // stays, unmarked, so a registry accepts a wrapper of it as of any tool.
   if (
@@ -818,23 +833,37 @@ function namesPairOf(
   entry: DeniedEntry,
   narrowing: Narrowing,
   variants: readonly ProjectionVariant[],
+  servedActions: readonly string[] | undefined,
 ): boolean {
   const value = entry.value;
   const second = entry.second;
   if (value === undefined || second === undefined) return false;
   const seconds = entry.secondIsPrefix === true;
+  const actions = servedActions ?? narrowing.actions ?? [];
   return variants.some((variant) => {
     const types = narrowing.values(variant);
-    const names = [
-      ...types,
-      ...(narrowing.codes?.(variant) ?? []),
-      ...(narrowing.actions ?? []),
-    ];
+    const names = [...types, ...(narrowing.codes?.(variant) ?? []), ...actions];
+    // A type and an action name a pair only where the tool serves it
+    // (HandlerWrite's create takes no PROGRAM on cloud).
+    const served = (first: string, other: string) => {
+      const servesPair = narrowing.servesPair;
+      if (servesPair === undefined) return true;
+      if (types.includes(first) && actions.includes(other)) {
+        return servesPair(variant, first, other);
+      }
+      if (actions.includes(first) && types.includes(other)) {
+        return servesPair(variant, other, first);
+      }
+      return true;
+    };
     return names.some(
       (first) =>
         namesText(value, false, first) &&
         (names.some(
-          (other) => other !== first && namesText(second, seconds, other),
+          (other) =>
+            other !== first &&
+            namesText(second, seconds, other) &&
+            served(first, other),
         ) ||
           (narrowing.parts?.(variant, first) ?? []).some((part) =>
             namesText(second, seconds, part),
@@ -855,12 +884,13 @@ function matches(
   }
   const narrowing = NARROWINGS.get(entry.tool);
   if (narrowing === undefined || !tools.includes(entry.tool)) return false;
+  const servedActions = served?.actions.get(entry.tool);
   if (entry.second !== undefined)
-    return namesPairOf(entry, narrowing, variants);
-  const actions = narrowing.actions ?? [];
+    return namesPairOf(entry, narrowing, variants, servedActions);
+  const actions = servedActions ?? narrowing.actions ?? [];
   if (leftOf(actions, [entry]).length < actions.length) return true;
   const valuesOn = (variant: ProjectionVariant) =>
-    served?.get(entry.tool) ?? narrowing.values(variant);
+    served?.values.get(entry.tool) ?? narrowing.values(variant);
   return variants.some(
     (variant) =>
       leftOf(valuesOn(variant), [entry]).length < valuesOn(variant).length ||
@@ -869,24 +899,41 @@ function matches(
   );
 }
 
-/**
- * The values a tool of `groups` serves where they depend on its launch
- * (`Narrowing.servedBy`: compact's HandlerSession, by transport), by name.
- */
-export type ServedValues = ReadonlyMap<string, readonly string[]>;
+/** What the tools of a launch serve where it depends on the launch, by name. */
+export interface ServedValues {
+  /**
+   * The values a tool serves where they depend on its launch
+   * (`Narrowing.servedBy`: compact's HandlerSession, by transport).
+   */
+  readonly values: ReadonlyMap<string, readonly string[]>;
+  /**
+   * The actions its registrations serve together, where one serves only
+   * some (`Narrowing.servesActionOf`: HandlerWrite's read-only half).
+   */
+  readonly actions: ReadonlyMap<string, readonly string[]>;
+}
 
 /** {@link ServedValues} of `groups`. */
 export function servedValuesOf(groups: readonly IHandlerGroup[]): ServedValues {
-  const served = new Map<string, readonly string[]>();
+  const values = new Map<string, readonly string[]>();
+  const actions = new Map<string, readonly string[]>();
   for (const group of groups) {
     for (const { toolDefinition } of group.getHandlers()) {
-      const values = NARROWINGS.get(toolDefinition.name)?.servedBy?.(
-        toolDefinition,
-      );
-      if (values !== undefined) served.set(toolDefinition.name, values);
+      const narrowing = NARROWINGS.get(toolDefinition.name);
+      const own = narrowing?.servedBy?.(toolDefinition);
+      if (own !== undefined) values.set(toolDefinition.name, own);
+      const servesActionOf = narrowing?.servesActionOf;
+      if (servesActionOf !== undefined && narrowing?.actions !== undefined) {
+        const before = actions.get(toolDefinition.name) ?? [];
+        const now = narrowing.actions.filter(
+          (action) =>
+            before.includes(action) || servesActionOf(toolDefinition, [action]),
+        );
+        actions.set(toolDefinition.name, now);
+      }
     }
   }
-  return served;
+  return { values, actions };
 }
 
 /** The names of the tools of `groups` listed on `environment`; on none stated, all. */

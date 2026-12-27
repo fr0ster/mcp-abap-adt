@@ -107,11 +107,13 @@ describe('onprem', () => {
       ],
     },
     {
-      tool: 'HandlerServiceBindingValidate',
+      tool: 'HandlerWrite',
       variant: 'onprem',
       stand: 'recording',
       args: {
-        service_binding_name: 'ZMCP_PIN_SRVB',
+        action: 'validate',
+        object_type: 'SERVICE_BINDING',
+        object_name: 'ZMCP_PIN_SRVB',
         service_definition_name: 'ZMCP_PIN_SRVD',
         package_name: '$TMP',
         description: 'pin',
@@ -149,10 +151,10 @@ describe('onprem', () => {
       ],
     },
     {
-      tool: 'HandlerServiceBindingListTypes',
+      tool: 'HandlerWrite',
       variant: 'onprem',
       stand: 'recording',
-      args: { response_format: 'json' },
+      args: { action: 'binding_types', response_format: 'json' },
       expected: [
         {
           method: 'GET',
@@ -444,11 +446,13 @@ describe('cloud', () => {
       ],
     },
     {
-      tool: 'HandlerServiceBindingValidate',
+      tool: 'HandlerWrite',
       variant: 'cloud',
       stand: 'recording',
       args: {
-        service_binding_name: 'ZMCP_PIN_SRVB',
+        action: 'validate',
+        object_type: 'SERVICE_BINDING',
+        object_name: 'ZMCP_PIN_SRVB',
         service_definition_name: 'ZMCP_PIN_SRVD',
         package_name: '$TMP',
         description: 'pin',
@@ -486,10 +490,10 @@ describe('cloud', () => {
       ],
     },
     {
-      tool: 'HandlerServiceBindingListTypes',
+      tool: 'HandlerWrite',
       variant: 'cloud',
       stand: 'recording',
-      args: { response_format: 'json' },
+      args: { action: 'binding_types', response_format: 'json' },
       expected: [
         {
           method: 'GET',

@@ -4031,8 +4031,12 @@
           "text": "ask whether an object can be deleted"
         },
         {
-          "members": ["lock", "unlock"],
-          "text": "lock an object before changing it and unlock it after"
+          "member": "lock",
+          "text": "lock an object before changing it"
+        },
+        {
+          "member": "unlock",
+          "text": "release its lock by the handle after changing it"
         },
         {
           "member": "activate",

@@ -293,16 +293,18 @@ describe('path 1: a server instance', () => {
     const begun = await client.call('HandlerBatch', { action: 'begin' });
     assert.equal(begun.isError, false);
     const numbered = mock.method(batch, 'nextNumber');
-    const answer = await client.call('HandlerCreate', {
+    const answer = await client.call('HandlerWrite', {
+      action: 'create',
       object_type: 'CLASS',
-      class_name: 'ZC',
+      object_name: 'ZC',
       package_name: 'YFOO',
     });
     assert.equal(answer.body.error, 'package_not_allowed');
     assert.equal(numbered.mock.callCount(), 0);
-    await client.call('HandlerCreate', {
+    await client.call('HandlerWrite', {
+      action: 'create',
       object_type: 'CLASS',
-      class_name: 'ZC',
+      object_name: 'ZC',
       package_name: 'ZFOO',
       description: 'D',
     });
@@ -372,19 +374,24 @@ describe('a package is checked by its own name', () => {
   > = [
     [
       'a lock without super_package',
-      'HandlerLock',
-      { object_type: 'PACKAGE', object_name: 'YFOO' },
+      'HandlerWrite',
+      { action: 'lock', object_type: 'PACKAGE', object_name: 'YFOO' },
       OBJECT_WORDS,
     ],
     [
       'a lock with an allowed super_package',
-      'HandlerLock',
-      { object_type: 'PACKAGE', object_name: 'YFOO', super_package: 'ZROOT' },
+      'HandlerWrite',
+      {
+        action: 'lock',
+        object_type: 'PACKAGE',
+        object_name: 'YFOO',
+        super_package: 'ZROOT',
+      },
       OBJECT_WORDS,
     ],
     [
       'an unlock',
-      'HandlerLock',
+      'HandlerWrite',
       {
         action: 'unlock',
         object_type: 'PACKAGE',
@@ -395,14 +402,15 @@ describe('a package is checked by its own name', () => {
     ],
     [
       'an update',
-      'HandlerUpdate',
+      'HandlerWrite',
       {
+        action: 'update',
         object_type: 'PACKAGE',
-        package_name: 'YFOO',
+        object_name: 'YFOO',
         source_code: '<pak:package/>',
         lock_handle: HELD,
       },
-      PACKAGE_WORDS,
+      OBJECT_WORDS,
     ],
   ];
 
@@ -413,7 +421,8 @@ describe('a package is checked by its own name', () => {
         compactInstance(connection, allowedPackages('Z*')),
       );
       // A handle this instance holds: the lock of an allowed package.
-      const locked = await client.call('HandlerLock', {
+      const locked = await client.call('HandlerWrite', {
+        action: 'lock',
         object_type: 'PACKAGE',
         object_name: 'ZHELD',
       });
@@ -445,7 +454,8 @@ describe('a package is checked by its own name', () => {
     const client = await clientOf(
       compactInstance(connection, allowedPackages('Z*')),
     );
-    const answer = await client.call('HandlerLock', {
+    const answer = await client.call('HandlerWrite', {
+      action: 'lock',
       object_type: 'PACKAGE',
       object_name: 'ZFOO',
       super_package: 'YROOT',
@@ -464,7 +474,8 @@ describe('a package is checked by its own name', () => {
     const client = await clientOf(
       compactInstance(connection, allowedPackages('Z*')),
     );
-    const answer = await client.call('HandlerLock', {
+    const answer = await client.call('HandlerWrite', {
+      action: 'lock',
       object_type: 'CLASS',
       object_name: 'YCL_FOO',
     });

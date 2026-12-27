@@ -138,6 +138,12 @@ const READ_TABLE: UseCaseCall = {
   args: { object_type: 'TABLE', table_name: 'ZDEMO_TAB' },
 };
 
+/** What reads an activation run's result: a profile that activates holds it. */
+const RESULTS: UseCaseCall = {
+  tool: 'HandlerWrite',
+  args: { action: 'activation_results', run_id: 'RUN1' },
+};
+
 /** What `run` fails with. */
 function failureOf(run: () => unknown): string {
   try {
@@ -277,7 +283,7 @@ describe('the shipped use cases', () => {
   }
 
   /** What its server gives a call beside the connection: the debugger, the held locks, the batches, abapGit's admission, the resource store and the script runs. */
-  const beside = (tool: string): boolean =>
+  const beside = (tool: string, args: UseCaseCall['args']): boolean =>
     tool.endsWith('Resource') ||
     tool === 'WriteScript' ||
     tool === 'RunScript' ||
@@ -286,7 +292,8 @@ describe('the shipped use cases', () => {
     tool.includes('ReadEnvelope') ||
     tool === 'HandlerBatch' ||
     tool.includes('AbapGit') ||
-    tool === 'HandlerLock';
+    (tool === 'HandlerWrite' &&
+      (args.action === 'lock' || args.action === 'unlock'));
 
   /** `args` with each placeholder filled, a lock handle and a stored URI with one of its form. */
   const filled = (args: UseCaseCall['args']) =>
@@ -320,7 +327,7 @@ describe('the shipped use cases', () => {
   /** The tools of those calls, per family: no other call goes unsent, and these say why in `answeredOnly`. */
   const UNSENT = {
     core: ['GetObjectVersionSource', 'GetSourcePart', 'UpdateSourcePart'],
-    compact: ['HandlerUpdate', 'HandlerUpdatePartial', 'HandlerVersionHistory'],
+    compact: ['HandlerVersionHistory', 'HandlerWrite'],
   } as const;
 
   for (const { name } of FAMILIES) {
@@ -339,7 +346,7 @@ describe('the shipped use cases', () => {
       let sent = 0;
       for (const useCase of SHIPPED_USE_CASES) {
         for (const { tool, args, system } of useCase[name]) {
-          if (beside(tool)) continue;
+          if (beside(tool, args)) continue;
           const connection = recordingConnection();
           declareSystemKind(connection, system ?? 'onprem');
           const entry = entries.get(tool);
@@ -393,8 +400,16 @@ describe('the shipped use cases', () => {
   it('call a tool once, and again on compact only with a value of its own', () => {
     for (const { name: family, family: tools } of FAMILIES) {
       for (const useCase of SHIPPED_USE_CASES) {
+        // HandlerWrite's update names what it writes beside its type: the
+        // part edits (`part`) and a class's local include (`include`), once
+        // tools and types of their own.
         const grants = useCase[family].map((call) =>
-          grantOf(tools, useCase, call),
+          [
+            grantOf(tools, useCase, call),
+            ...(call.tool === 'HandlerWrite'
+              ? [call.args.part, call.args.include]
+              : []),
+          ].join(' '),
         );
         assert.equal(
           new Set(grants).size,
@@ -515,7 +530,7 @@ describe('what a profile holds on one family it holds on the other', () => {
           'HandlerSystem.keyword_documentation',
           'HandlerGet.TYPE_GROUP',
           'HandlerSystem.package_tree',
-          'HandlerUpdate.CDS_UNIT_TEST',
+          'HandlerWrite.update.CDS_UNIT_TEST',
         ],
       ],
     ] as const) {
@@ -547,11 +562,12 @@ describe('what a profile holds on one family it holds on the other', () => {
     const CHANGES = {
       core: ['CheckPackage', 'CreatePackage', 'UpdatePackage'],
       compact: [
-        'HandlerActivate.PACKAGE',
         'HandlerCheckRun.PACKAGE',
-        'HandlerCreate.PACKAGE',
-        'HandlerLock.PACKAGE',
-        'HandlerUpdate.PACKAGE',
+        'HandlerWrite.activate.PACKAGE',
+        'HandlerWrite.create.PACKAGE',
+        'HandlerWrite.lock.PACKAGE',
+        'HandlerWrite.unlock.PACKAGE',
+        'HandlerWrite.update.PACKAGE',
       ],
     } as const;
     for (const family of ['core', 'compact'] as const) {
@@ -653,9 +669,10 @@ describe('what a profile holds on one family it holds on the other', () => {
           ...DEBUG.core,
         ],
         compact: [
-          'HandlerLock.FUNCTION_GROUP',
-          'HandlerUpdate.FUNCTION_GROUP',
-          'HandlerUpdate.MESSAGE_CLASS',
+          'HandlerWrite.lock.FUNCTION_GROUP',
+          'HandlerWrite.unlock.FUNCTION_GROUP',
+          'HandlerWrite.update.FUNCTION_GROUP',
+          'HandlerWrite.update.MESSAGE_CLASS',
           'HandlerTransport.sort_and_compress',
           'HandlerRepository.structures',
           ...DEBUG.compact,
@@ -698,21 +715,23 @@ describe('what a profile holds on one family it holds on the other', () => {
   it('the test class of a CDS view is one class from its creation to its activation', () => {
     const useCase = SHIPPED_USE_CASES.find(({ name }) => name === 'test-code');
     assert.ok(useCase);
-    const of = (tool: string, type?: string) =>
+    /** The args of the use case's HandlerWrite `action` call, of `type` where one is named. */
+    const of = (action: string, type?: string) =>
       useCase.compact.find(
         (call) =>
-          call.tool === tool &&
+          call.tool === 'HandlerWrite' &&
+          call.args.action === action &&
           (type === undefined || call.args.object_type === type),
       )?.args;
-    const name = of('HandlerCreate', 'CLASS')?.class_name;
+    const name = of('create', 'CLASS')?.object_name;
     assert.equal(name, 'ZCL_DEMO_TEST');
-    assert.equal(of('HandlerLock', 'CLASS')?.object_name, name);
-    const written = of('HandlerUpdate', 'CDS_UNIT_TEST');
-    assert.equal(written?.class_name, name);
+    assert.equal(of('lock', 'CLASS')?.object_name, name);
+    const written = of('update', 'CDS_UNIT_TEST');
+    assert.equal(written?.object_name, name);
     assert.equal(written?.lock_handle, '<lock_handle>');
-    assert.deepEqual(of('HandlerActivate')?.objects, [
-      { name, type: 'CLAS/OC' },
-      { name: 'ZCL_DEMO', type: 'CLAS/OC' },
+    assert.deepEqual(of('activate')?.objects, [
+      { object_name: name, object_adt_type: 'CLAS/OC' },
+      { object_name: 'ZCL_DEMO', object_adt_type: 'CLAS/OC' },
     ]);
   });
 
@@ -844,17 +863,14 @@ describe('the use cases of development', () => {
     it(`${of.name}: what it changes it reads, by the same kind`, () => {
       const made = profileOf(of.name);
       const reads = made.flatMap((grant) => {
-        if (grant.startsWith('HandlerUpdatePartial.')) {
-          return [grant.replace('HandlerUpdatePartial', 'HandlerGetPartial')];
-        }
         // The test class of a CDS view is read as a class's local test class is.
-        if (grant === 'HandlerUpdate.CDS_UNIT_TEST') {
+        if (grant === 'HandlerWrite.update.CDS_UNIT_TEST') {
           return ['HandlerGet.LOCAL_TEST_CLASS'];
         }
         // The metadata of an include is a part of its read.
         if (grant === 'UpdateIncludeMetadata') return ['GetInclude'];
-        if (grant.startsWith('HandlerUpdate.')) {
-          return [grant.replace('HandlerUpdate', 'HandlerGet')];
+        if (grant.startsWith('HandlerWrite.update.')) {
+          return [grant.replace('HandlerWrite.update', 'HandlerGet')];
         }
         return grant.startsWith('Update')
           ? [grant.replace('Update', 'Get')]
@@ -879,12 +895,12 @@ describe('the use cases of development', () => {
               'DebugDeleteBreakpoint',
             ]
           : [
-              'HandlerUpdate.LOCAL_MACROS',
-              'HandlerUpdatePartial.INTERFACE',
-              'HandlerUpdatePartial.FUNCTION_MODULE',
+              'HandlerWrite.update.CLASS',
+              'HandlerWrite.update.INTERFACE',
+              'HandlerWrite.update.FUNCTION_MODULE',
               'HandlerCheckRun.METADATA_EXTENSION',
               'HandlerCheckRun.FUNCTION_GROUP',
-              'HandlerActivate.BEHAVIOR_IMPLEMENTATION',
+              'HandlerWrite.activate.BEHAVIOR_IMPLEMENTATION',
             ]
         ).filter((grant) => !made.includes(grant)),
         [],
@@ -904,7 +920,11 @@ describe('the use cases of development', () => {
           [],
         );
         assert.deepEqual(
-          under.filter((grant) => grant.startsWith('HandlerLock')),
+          under.filter(
+            (grant) =>
+              grant.startsWith('HandlerWrite.lock.') ||
+              grant.startsWith('HandlerWrite.unlock.'),
+          ),
           [],
         );
         for (const kept of core
@@ -945,7 +965,9 @@ describe('the use cases of development', () => {
         .filter(({ members }) => members.some((each) => called.includes(each)))
         .flatMap(({ members }) => members);
       if (
-        ![...called, ...held].some((each) => each.startsWith('HandlerActivate'))
+        ![...called, ...held].some((each) =>
+          each.startsWith('HandlerWrite.activate'),
+        )
       ) {
         continue;
       }
@@ -953,7 +975,7 @@ describe('the use cases of development', () => {
       assert.ok(
         compact.some(
           ({ tool, args }) =>
-            tool === 'HandlerGet' && args.part === 'activation_results',
+            tool === 'HandlerWrite' && args.action === 'activation_results',
         ),
         name,
       );
@@ -1068,14 +1090,14 @@ describe('what compact development writes it activates', () => {
         launch.members.has(each),
       );
       const locked = allow
-        .filter((each) => each.startsWith('HandlerLock.'))
-        .map((each) => each.slice('HandlerLock.'.length));
+        .filter((each) => each.startsWith('HandlerWrite.lock.'))
+        .map((each) => each.slice('HandlerWrite.lock.'.length));
       assert.ok(locked.includes('FUNCTION_INCLUDE'));
       for (const kind of locked) {
         const opened = BESIDE[kind] ?? [codes.get(kind) ?? kind];
         for (const code of opened) {
           assert.ok(
-            profileOffers({ allow }, 'HandlerActivate', code),
+            profileOffers({ allow }, 'HandlerWrite', code),
             `${kind}: ${code}`,
           );
         }
@@ -1095,9 +1117,7 @@ describe('what compact development writes it activates', () => {
           }),
         )
         .flatMap((group) => group.getHandlers())
-        .find(
-          ({ toolDefinition }) => toolDefinition.name === 'HandlerActivate',
-        );
+        .find(({ toolDefinition }) => toolDefinition.name === 'HandlerWrite');
       assert.ok(entry);
       const connection = recordingConnection([
         {
@@ -1109,10 +1129,19 @@ describe('what compact development writes it activates', () => {
       await entry.call(
         { connection, logger: silentLogger },
         {
+          action: 'activate',
           objects: [
-            { name: 'LZDEMOT99', type: 'FUGR/I', parentName: 'ZDEMO' },
-            { name: 'ZDEMO', type: 'FUGR/F' },
-            { name: 'SAPLZDEMO', type: 'FUGR/I', parentName: 'ZDEMO' },
+            {
+              object_name: 'LZDEMOT99',
+              object_adt_type: 'FUGR/I',
+              parent_name: 'ZDEMO',
+            },
+            { object_name: 'ZDEMO', object_adt_type: 'FUGR/F' },
+            {
+              object_name: 'SAPLZDEMO',
+              object_adt_type: 'FUGR/I',
+              parent_name: 'ZDEMO',
+            },
           ],
         },
       );
@@ -1275,19 +1304,27 @@ describe('a cluster on each launch', () => {
     assert.deepEqual(
       madeOf(COMPACT, 'development', [
         {
-          tool: 'HandlerUpdate',
-          args: { object_type: 'TABLE_SETTINGS', table_name: 'ZDEMO_TAB' },
+          tool: 'HandlerWrite',
+          args: {
+            action: 'update',
+            object_type: 'TABLE_SETTINGS',
+            object_name: 'ZDEMO_TAB',
+          },
         },
         READ_TABLE,
+        RESULTS,
       ]),
       [
-        'HandlerActivate.TABLE',
         'HandlerCheckRun.TABLE',
         'HandlerGet.TABLE',
-        'HandlerLock.TABLE',
-        'HandlerLock.TABLE_SETTINGS',
-        'HandlerUpdate.TABLE',
-        'HandlerUpdate.TABLE_SETTINGS',
+        'HandlerWrite.activate.TABLE',
+        'HandlerWrite.activation_results',
+        'HandlerWrite.lock.TABLE',
+        'HandlerWrite.lock.TABLE_SETTINGS',
+        'HandlerWrite.unlock.TABLE',
+        'HandlerWrite.unlock.TABLE_SETTINGS',
+        'HandlerWrite.update.TABLE',
+        'HandlerWrite.update.TABLE_SETTINGS',
       ],
     );
   });
@@ -1342,8 +1379,8 @@ describe('a call on each launch', () => {
 
   it('is refused where a kind of system does not serve it and it does not say so', () => {
     const lock: UseCaseCall = {
-      tool: 'HandlerLock',
-      args: { object_type: 'PROGRAM', object_name: 'ZDEMO' },
+      tool: 'HandlerWrite',
+      args: { action: 'lock', object_type: 'PROGRAM', object_name: 'ZDEMO' },
     };
     const made = (call: UseCaseCall) => () =>
       makeProfiles(COMPACT.family, COMPACT.clusters, [
@@ -1351,7 +1388,7 @@ describe('a call on each launch', () => {
       ]);
     assert.equal(
       failureOf(made(lock)),
-      'the use case a-test-goal calls HandlerLock.PROGRAM, which the profile development does not serve on cloud stdio rw, cloud http rw',
+      'the use case a-test-goal calls HandlerWrite.lock.PROGRAM, which the profile development does not serve on cloud stdio rw, cloud http rw',
     );
     assert.ok(made({ ...lock, system: 'onprem' })());
   });
@@ -1472,22 +1509,30 @@ describe('the declared compact profiles', () => {
 
 describe('a compact call that names no value of its tool', () => {
   const RESULT: UseCaseCall = {
+    tool: 'HandlerWrite',
+    args: { action: 'activation_results', run_id: 'RUN1' },
+  };
+  /** A HandlerGet call that names no object type. */
+  const UNTYPED: UseCaseCall = {
     tool: 'HandlerGet',
-    args: { part: 'activation_results', run_id: 'RUN1' },
+    args: { object_name: 'ZDEMO_TAB' },
   };
   const LIST: UseCaseCall = {
-    tool: 'HandlerActivate',
-    args: { objects: [{ name: 'ZDEMO_TAB', type: 'TABL/DT' }] },
+    tool: 'HandlerWrite',
+    args: {
+      action: 'activate',
+      objects: [{ object_name: 'ZDEMO_TAB', object_adt_type: 'TABL/DT' }],
+    },
   };
   const UPDATE: UseCaseCall = {
-    tool: 'HandlerUpdate',
-    args: { object_type: 'TABLE', table_name: 'ZDEMO_TAB' },
+    tool: 'HandlerWrite',
+    args: { action: 'update', object_type: 'TABLE', object_name: 'ZDEMO_TAB' },
   };
 
   it('is accepted, and grants nothing beside the values the profile holds', () => {
     assert.deepEqual(
       madeOf(COMPACT, 'development', [UPDATE, READ_TABLE, LIST, RESULT]),
-      madeOf(COMPACT, 'development', [UPDATE, READ_TABLE]),
+      madeOf(COMPACT, 'development', [UPDATE, READ_TABLE, RESULT]),
     );
     checkCalls(COMPACT.family, [
       useCaseOf('development', 'compact', [LIST, RESULT]),
@@ -1496,48 +1541,53 @@ describe('a compact call that names no value of its tool', () => {
 
   it('is refused where the profile holds no value of the tool', () => {
     assert.equal(
-      failureOf(() => madeOf(COMPACT, 'development', [RESULT])),
+      failureOf(() => madeOf(COMPACT, 'development', [UNTYPED])),
       'the use case a-test-goal calls HandlerGet with no value, and development holds no value of it',
     );
   });
 
   it('is refused where it names an ADT code the profile does not open, with the code', () => {
     const list = (type: string, system?: 'onprem'): UseCaseCall => ({
-      tool: 'HandlerActivate',
+      tool: 'HandlerWrite',
       args: {
+        action: 'activate',
         objects: [
-          { name: 'ZDEMO_TAB', type: 'TABL/DT' },
-          { name: 'ZDEMO', type },
+          { object_name: 'ZDEMO_TAB', object_adt_type: 'TABL/DT' },
+          { object_name: 'ZDEMO', object_adt_type: type },
         ],
       },
       ...(system === undefined ? {} : { system }),
     });
     const single: UseCaseCall = {
-      tool: 'HandlerActivate',
-      args: { object_name: 'ZCL_DEMO', object_adt_type: 'CLAS/OC' },
+      tool: 'HandlerWrite',
+      args: {
+        action: 'activate',
+        object_name: 'ZCL_DEMO',
+        object_adt_type: 'CLAS/OC',
+      },
     };
     const everywhere =
       'onprem stdio rw, cloud stdio rw, onprem http rw, cloud http rw';
     for (const call of [list('CLAS/OC'), single]) {
       assert.equal(
         failureOf(() =>
-          madeOf(COMPACT, 'development', [UPDATE, READ_TABLE, call]),
+          madeOf(COMPACT, 'development', [UPDATE, READ_TABLE, RESULT, call]),
         ),
-        `the use case a-test-goal calls HandlerActivate for CLAS/OC, which development does not open on ${everywhere}`,
+        `the use case a-test-goal calls HandlerWrite for CLAS/OC, which development does not open on ${everywhere}`,
       );
     }
     // A program is activated on premise only, and the call has to say so.
     const program: UseCaseCall = {
-      tool: 'HandlerUpdate',
-      args: { object_type: 'PROGRAM', program_name: 'ZDEMO' },
+      tool: 'HandlerWrite',
+      args: { action: 'update', object_type: 'PROGRAM', object_name: 'ZDEMO' },
       system: 'onprem',
     };
-    const calls = [UPDATE, READ_TABLE, program];
+    const calls = [UPDATE, READ_TABLE, RESULT, program];
     assert.equal(
       failureOf(() =>
         madeOf(COMPACT, 'development', [...calls, list('PROG/P')]),
       ),
-      'the use case a-test-goal calls HandlerActivate for PROG/P, which development does not open on cloud stdio rw, cloud http rw',
+      'the use case a-test-goal calls HandlerWrite for PROG/P, which development does not open on cloud stdio rw, cloud http rw',
     );
     assert.ok(
       madeOf(COMPACT, 'development', [...calls, list('PROG/P', 'onprem')]),
@@ -1546,12 +1596,19 @@ describe('a compact call that names no value of its tool', () => {
 
   it('is read as the handler reads it: the list, then the code, then the name', () => {
     const classes: UseCaseCall = {
-      tool: 'HandlerUpdate',
-      args: { object_type: 'CLASS', class_name: 'ZCL_DEMO' },
+      tool: 'HandlerWrite',
+      args: { action: 'update', object_type: 'CLASS', object_name: 'ZCL_DEMO' },
     };
-    const single = { object_name: 'ZCL_DEMO', object_type: 'CLASS' };
+    const single = {
+      action: 'activate',
+      object_name: 'ZCL_DEMO',
+      object_type: 'CLASS',
+    };
     for (const args of [
-      { ...single, objects: [{ name: 'ZDEMO_DOM', type: 'DOMA/DD' }] },
+      {
+        ...single,
+        objects: [{ object_name: 'ZDEMO_DOM', object_adt_type: 'DOMA/DD' }],
+      },
       { ...single, object_adt_type: 'DOMA/DD' },
     ]) {
       assert.match(
@@ -1559,11 +1616,12 @@ describe('a compact call that names no value of its tool', () => {
           madeOf(COMPACT, 'development', [
             UPDATE,
             READ_TABLE,
+            RESULT,
             classes,
-            { tool: 'HandlerActivate', args },
+            { tool: 'HandlerWrite', args },
           ]),
         ),
-        /HandlerActivate for DOMA\/DD, which development does not open/,
+        /HandlerWrite for DOMA\/DD, which development does not open/,
       );
       // The name beside them decides nothing, so it grants nothing.
       assert.match(
@@ -1571,7 +1629,8 @@ describe('a compact call that names no value of its tool', () => {
           madeOf(COMPACT, 'development', [
             UPDATE,
             READ_TABLE,
-            { tool: 'HandlerActivate', args },
+            RESULT,
+            { tool: 'HandlerWrite', args },
           ]),
         ),
         /DOMA\/DD/,
@@ -1581,26 +1640,35 @@ describe('a compact call that names no value of its tool', () => {
       madeOf(COMPACT, 'development', [
         UPDATE,
         READ_TABLE,
+        RESULT,
         classes,
-        { tool: 'HandlerActivate', args: { ...single, objects: [] } },
+        { tool: 'HandlerWrite', args: { ...single, objects: [] } },
       ]),
     );
   });
 
   it('is refused where the name of a kind stands in the place of a code', () => {
     for (const args of [
-      { objects: [{ name: 'ZDEMO_TAB', type: 'TABLE' }] },
-      { object_name: 'ZDEMO_TAB', object_adt_type: 'TABLE' },
+      {
+        action: 'activate',
+        objects: [{ object_name: 'ZDEMO_TAB', object_adt_type: 'TABLE' }],
+      },
+      {
+        action: 'activate',
+        object_name: 'ZDEMO_TAB',
+        object_adt_type: 'TABLE',
+      },
     ]) {
       assert.equal(
         failureOf(() =>
           madeOf(COMPACT, 'development', [
             UPDATE,
             READ_TABLE,
-            { tool: 'HandlerActivate', args },
+            RESULT,
+            { tool: 'HandlerWrite', args },
           ]),
         ),
-        'the use case a-test-goal calls HandlerActivate for TABLE, which is no ADT code it activates',
+        'the use case a-test-goal calls HandlerWrite for TABLE, which is no ADT code it activates',
       );
     }
   });
@@ -1608,7 +1676,7 @@ describe('a compact call that names no value of its tool', () => {
   it('an activation without the tool that reads its result is refused', () => {
     assert.equal(
       failureOf(() => madeOf(COMPACT, 'development', [UPDATE])),
-      'the profile development holds HandlerActivate and no value of HandlerGet, which reads its result',
+      'the profile development holds HandlerWrite.activate and no value of HandlerWrite.activation_results, which reads its result',
     );
   });
 
@@ -1618,13 +1686,13 @@ describe('a compact call that names no value of its tool', () => {
     const view = await viewOf(compact, {
       profile: toolProfileOf(
         'mine',
-        { allow: ['HandlerGet.TABLE', 'HandlerActivate.TABLE'] },
+        { allow: ['HandlerGet.TABLE', 'HandlerWrite.activate.TABLE'] },
         'a test',
       ),
     });
     for (const [tool, field] of [
       ['HandlerGet', 'part'],
-      ['HandlerActivate', 'objects'],
+      ['HandlerWrite', 'objects'],
     ] as const) {
       const listed = view.modelTools.get(tool);
       assert.ok(listed && toolFields(listed).has(field), tool);
@@ -1719,22 +1787,29 @@ describe('making a profile', () => {
     assert.deepEqual(
       madeOf(COMPACT, 'development', [
         {
-          tool: 'HandlerUpdate',
-          args: { object_type: 'DDL', ddl_name: 'ZI_DEMO' },
+          tool: 'HandlerWrite',
+          args: {
+            action: 'update',
+            object_type: 'DDL',
+            object_name: 'ZI_DEMO',
+          },
         },
         READ_TABLE,
+        RESULTS,
         {
           tool: 'HandlerSystem',
           args: { action: 'search_object', object_name: 'Z*' },
         },
       ]),
       [
-        'HandlerActivate.DDL',
         'HandlerCheckRun.DDL',
         'HandlerGet.TABLE',
-        'HandlerLock.DDL',
         'HandlerSystem.search_object',
-        'HandlerUpdate.DDL',
+        'HandlerWrite.activate.DDL',
+        'HandlerWrite.activation_results',
+        'HandlerWrite.lock.DDL',
+        'HandlerWrite.unlock.DDL',
+        'HandlerWrite.update.DDL',
       ],
     );
   });
@@ -1802,12 +1877,13 @@ describe('making a profile', () => {
     assert.equal(
       failureOf(() =>
         checkWhole(COMPACT.family, COMPACT.clusters, 'development', [
-          'HandlerLock.DDL',
+          'HandlerWrite.lock.DDL',
+          'HandlerWrite.unlock.DDL',
           'HandlerCheckRun.DDL',
           'HandlerGet.DDL',
         ]),
       ),
-      'the profile development holds a part of the cluster change-ddl of compact on onprem stdio rw, cloud stdio rw, onprem http rw, cloud http rw; missing: HandlerUpdate.DDL, HandlerActivate.DDL',
+      'the profile development holds a part of the cluster change-ddl of compact on onprem stdio rw, cloud stdio rw, onprem http rw, cloud http rw; missing: HandlerWrite.update.DDL, HandlerWrite.activate.DDL',
     );
     // What `ro` leaves out is the writing part: the rest has to be whole there too.
     assert.equal(
@@ -1917,8 +1993,15 @@ describe('a development profile under ro', () => {
     ],
     compact: [
       { tool: 'HandlerGet', args: { object_type: 'CLASS' } },
-      { tool: 'HandlerCreate', args: { object_type: 'CLASS' } },
-      { tool: 'HandlerUpdate', args: { object_type: 'CLASS' } },
+      {
+        tool: 'HandlerWrite',
+        args: { action: 'create', object_type: 'CLASS' },
+      },
+      {
+        tool: 'HandlerWrite',
+        args: { action: 'update', object_type: 'CLASS' },
+      },
+      RESULTS,
       { tool: 'HandlerUnitTestRun', args: {} },
       { tool: 'HandlerSystem', args: { action: 'atc_run' } },
       {
@@ -1940,7 +2023,7 @@ describe('a development profile under ro', () => {
         (cluster) => cluster.writes ?? [],
       );
       const creates =
-        of.name === 'core' ? 'CreateClass' : 'HandlerCreate.CLASS';
+        of.name === 'core' ? 'CreateClass' : 'HandlerWrite.create.CLASS';
       assert.ok(tools.includes(creates));
       assert.deepEqual(
         tools.filter((tool) => !under.includes(tool)),

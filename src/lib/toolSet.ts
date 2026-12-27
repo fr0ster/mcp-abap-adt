@@ -108,7 +108,11 @@ import {
   SESSION_ACTIONS_ON,
   sessionReadOnly,
 } from './compact/session/handleHandlerSession';
-import { HANDLER_WRITE } from './compact/write/definitions';
+import {
+  HANDLER_WRITE,
+  isWriteAction,
+  isWriteRead,
+} from './compact/write/definitions';
 import type { RemovedParameter } from './config/authParameters';
 import {
   BINARIES,
@@ -1314,17 +1318,21 @@ function valuesOnBoth(
  * the action-list check accepts for this family. A tool writes where its
  * definition is neither tagged `[read-only]` nor marked `readOnlyHint`; a
  * name with no definition writes where it is of the compact modify half.
+ * HandlerWrite writes, its read actions (`isWriteRead`) aside.
  */
 export function actionCatalogue(
   tools: ToolSets,
   transport?: ServedTransport | undefined,
 ): readonly CatalogueEntry[] {
   return servableTools(tools, transport).flatMap((tool) => {
+    // HandlerWrite's halves are one tool: it writes, its reads aside (by
+    // action, below), whichever half's definition is read.
     const writes =
-      tool.description === undefined
+      tool.name === HANDLER_WRITE ||
+      (tool.description === undefined
         ? tool.modifyHalf === true
         : tool.readOnlyHint !== true &&
-          !opensWithTag(tool.description, 'read-only');
+          !opensWithTag(tool.description, 'read-only'));
     const head: CatalogueEntry = {
       text: tool.name,
       writes,
@@ -1358,7 +1366,13 @@ export function actionCatalogue(
       .map(
         (action): CatalogueEntry => ({
           text: `${tool.name}.${action}`,
-          writes,
+          writes:
+            writes &&
+            !(
+              tool.name === HANDLER_WRITE &&
+              isWriteAction(action) &&
+              isWriteRead(action)
+            ),
           words: `${tool.name}, action ${action}`,
         }),
       );

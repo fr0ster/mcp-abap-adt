@@ -13,9 +13,9 @@ import type { StateCreation } from '../../../lib/handlers/interfaces';
 
 /** The tools some of whose calls create state, with the calls that do. */
 export const STATE_CREATING: Readonly<Record<string, StateCreation>> = {
-  // Lock acquisition: the lock answers its lock_handle to the caller; an
-  // unlock releases it. A call stating no action locks.
-  HandlerLock: { argument: 'action', values: ['lock'], absent: 'lock' },
+  // Lock acquisition: HandlerWrite's lock answers its lock_handle to the
+  // caller; an unlock releases it. Its action is required.
+  HandlerWrite: [{ argument: 'action', values: ['lock'] }],
   // Debugger start: every form that begins a debug session.
   DebugStartListener: true,
   DebugTakeOverListener: true,

@@ -59,10 +59,11 @@ const REQUEST_CREATED = [
 
 const CASES: readonly PinCase[] = [
   {
-    tool: 'HandlerValidate',
+    tool: 'HandlerWrite',
     variant: 'onprem',
     stand: 'recording',
     args: {
+      action: 'validate',
       object_type: 'DOMAIN',
       object_name: 'ZPIN_DOMA',
       package_name: 'ZPIN_PKG',
@@ -78,10 +79,11 @@ const CASES: readonly PinCase[] = [
     ],
   },
   {
-    tool: 'HandlerValidate',
+    tool: 'HandlerWrite',
     variant: 'onprem',
     stand: 'recording',
     args: {
+      action: 'validate',
       object_type: 'DATA_ELEMENT',
       object_name: 'ZPIN_DTEL',
       package_name: 'ZPIN_PKG',
@@ -97,10 +99,11 @@ const CASES: readonly PinCase[] = [
     ],
   },
   {
-    tool: 'HandlerValidate',
+    tool: 'HandlerWrite',
     variant: 'onprem',
     stand: 'recording',
     args: {
+      action: 'validate',
       object_type: 'FUNCTION_MODULE',
       object_name: 'ZPIN_FUGR|ZPIN_FM',
       description: 'Pin module',
@@ -119,10 +122,11 @@ const CASES: readonly PinCase[] = [
     ],
   },
   {
-    tool: 'HandlerValidate',
+    tool: 'HandlerWrite',
     variant: 'onprem',
     stand: 'recording',
     args: {
+      action: 'validate',
       object_type: 'FUNCTION_MODULE',
       object_name: 'ZPIN_FUGR|ZPIN_FM',
     },

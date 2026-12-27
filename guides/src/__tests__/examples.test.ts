@@ -148,7 +148,7 @@ describe('a compact guide’s example', () => {
 
   it('is absent where no verified example exists', async () => {
     const text = textOf(await viewOf(compactSet), 'tools/class-interface');
-    assert.equal(exampleOf(text, 'HandlerUpdatePartial'), undefined);
+    assert.equal(exampleOf(text, 'HandlerUnitTestRun'), undefined);
   });
 
   it('is a script’s call for a tool only a script reaches', async () => {

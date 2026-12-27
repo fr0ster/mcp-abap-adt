@@ -37,6 +37,7 @@ import {
 import type {
   HandlerEntry,
   StateCreatingCalls,
+  StateCreation,
   ToolArgs,
 } from '../../../lib/handlers/interfaces';
 import { noConnectionContext } from '../../../lib/handlers/registry/expositionRegistry';
@@ -189,7 +190,11 @@ function undeclaredOf(
   byName: ReadonlyMap<string, readonly HandlerEntry[]>,
 ): string[] {
   return tools.filter((name) =>
-    (byName.get(name) ?? []).some((entry) => entry.createsState === undefined),
+    (byName.get(name) ?? []).some(
+      (entry) =>
+        entry.createsState === undefined &&
+        !servesNoneOf(entry, STATE_CREATING[name]),
+    ),
   );
 }
 
@@ -217,6 +222,29 @@ function schemas(entry: HandlerEntry): z.ZodObject[] {
       ? []
       : Object.values(variants).map((variant) => variant.inputSchema)),
   ];
+}
+
+/**
+ * Whether `entry` lists none of the values `expected` declares on any of
+ * its schemas: a half of a joined tool that serves other actions (the
+ * read half of HandlerWrite takes no lock), so it declares no creation.
+ */
+function servesNoneOf(
+  entry: HandlerEntry,
+  expected: HandlerEntry['createsState'],
+): boolean {
+  if (expected === undefined) return false;
+  const calls = callsOf({ ...entry, createsState: expected });
+  if (calls.length === 0) return false;
+  return calls.every((declared) =>
+    schemas(entry).every((schema) => {
+      const members = enumMembers(schema, declared.argument);
+      return (
+        members.length > 0 &&
+        !declared.values.some((value) => members.includes(value))
+      );
+    }),
+  );
 }
 
 /** The members of an enum field of a schema; none when it is no enum. */
@@ -263,6 +291,9 @@ describe('which calls create state (spec §2.1)', () => {
     for (const [name, entries] of byName) {
       const expected = STATE_CREATING[name];
       for (const entry of entries) {
+        if (entry.createsState === undefined && servesNoneOf(entry, expected)) {
+          continue;
+        }
         try {
           assert.deepEqual(entry.createsState, expected);
         } catch {
@@ -302,9 +333,14 @@ describe('which calls create state (spec §2.1)', () => {
   });
 
   it('a tool whose handler answers a lock handle declares a creation, whatever its description says', () => {
-    const tools = lockAnsweringTools(productionSources());
+    // HandlerWrite's lock is its internal route's (handleHandlerLock.ts,
+    // whose route definition is still named HandlerLock): the tool served
+    // is HandlerWrite.
+    const tools = lockAnsweringTools(productionSources()).map((name) =>
+      name === 'HandlerLock' ? 'HandlerWrite' : name,
+    );
     assert.ok(
-      tools.includes('HandlerLock'),
+      tools.includes('HandlerWrite'),
       `the signal is gone: found ${tools.join(', ')}`,
     );
     assert.deepEqual(undeclaredOf(tools, byName), []);
@@ -424,7 +460,12 @@ describe('which calls create state (spec §2.1)', () => {
 });
 
 describe('a call that creates state', () => {
-  const lock = STATE_CREATING.HandlerLock;
+  // A declaration whose action may be absent, read as the lock.
+  const lock: StateCreation = {
+    argument: 'action',
+    values: ['lock'],
+    absent: 'lock',
+  };
   const entry = (createsState?: HandlerEntry['createsState']) =>
     ({
       toolDefinition: { name: 'Probe' },
@@ -434,7 +475,6 @@ describe('a call that creates state', () => {
     declaredStateCreation(e, args);
 
   it('a compact tool whose actions differ: the declared one creates state, the other does not, an absent one reads as its default', () => {
-    assert.ok(lock !== undefined);
     const e = entry(lock);
     assert.equal(of(e, { action: 'lock' }), true);
     assert.equal(of(e, { action: 'unlock' }), false);

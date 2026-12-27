@@ -111,7 +111,8 @@ const LOCK = { object_type: 'CLASS', object_name: 'ZCL_LOCKED' };
 
 it("a lock taken inside the session answers the session's handle and keeps the lock; the session outlives the UNLOCK", async () => {
   const session = handleOf((await s.call('SessionOpen', {})).text);
-  const locked = await s.call('HandlerLock', {
+  const locked = await s.call('HandlerWrite', {
+    action: 'lock',
     ...LOCK,
     state_handle: session,
   });
@@ -122,7 +123,7 @@ it("a lock taken inside the session answers the session's handle and keeps the l
   assert.equal(stateHandle, session);
   assert.equal(poolSize(), 1);
 
-  const unlocked = await s.call('HandlerLock', {
+  const unlocked = await s.call('HandlerWrite', {
     action: 'unlock',
     ...LOCK,
     lock_handle: lockHandle,

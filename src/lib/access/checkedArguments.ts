@@ -604,18 +604,24 @@ function queryValues(
 }
 
 /**
- * Whether the call creates the package `package_name` under
- * `super_package`: `CreatePackage`, or `HandlerWrite` create with `object_type`
- * `PACKAGE`. No other call: `CheckPackage` declares `super_package` and never
- * sends it.
+ * Whether the call creates a package under `super_package`: `CreatePackage`
+ * (the package its `package_name`), or `HandlerWrite` create with
+ * `object_type` `PACKAGE` (the package its `object_name`). No other call:
+ * `CheckPackage` declares `super_package` and never sends it. The action is
+ * read as the schema takes it, exactly; a type is read as given, upper-cased.
  */
 export function isPackageCreate(tool: string, args: ToolArgs): boolean {
   if (tool === 'CreatePackage') return true;
   return (
     tool === 'HandlerWrite' &&
-    named(args, 'action') === 'create' &&
+    args.action === 'create' &&
     named(args, 'object_type') === 'PACKAGE'
   );
+}
+
+/** The argument that names the package a package create creates, by tool. */
+export function createdPackageArgument(tool: string): string {
+  return tool === 'HandlerWrite' ? 'object_name' : 'package_name';
 }
 
 /**
@@ -640,8 +646,12 @@ export function accessCallOf(
     ...activationValues(args, checked.activation),
     ...transportEntryValues(args, checked.transportEntries),
   ];
+  // An activation names its packages as the activation reads them
+  // (`activationValues`): HandlerWrite's `activate` reads `objects[]` first,
+  // so an `object_name` beside it is not the package object.
   if (
     checked.packageObject !== undefined &&
+    !(checked.activation !== undefined && args.action === 'activate') &&
     named(args, OBJECT_TYPE) === 'PACKAGE'
   ) {
     packages.push(...namedValues(args, [checked.packageObject]));

@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 import { format } from 'node:util';
 import { compactModifyEntries } from '@mcp-abap-adt/compact-modify';
 import { compactReadOnlyEntries } from '@mcp-abap-adt/compact-readonly-entries';
+import { assembledFromHalves } from '../../lib/compact/group';
 import type {
   HandlerContext,
   HandlerEntry,
@@ -26,10 +27,10 @@ process.env.SAP_SYSTEM_TYPE = 'onprem';
 
 function tools(): Map<string, HandlerEntry> {
   return new Map(
-    [...compactModifyEntries(), ...compactReadOnlyEntries()].map((e) => [
-      e.toolDefinition.name,
-      e,
-    ]),
+    // The halves joined as the compact binaries serve them: one HandlerWrite.
+    assembledFromHalves([compactReadOnlyEntries(), compactModifyEntries()]).map(
+      (e) => [e.toolDefinition.name, e],
+    ),
   );
 }
 
@@ -66,27 +67,29 @@ describe('compact covers what the low set did', () => {
   afterEach(() => resetSystemContextCache());
 
   it('an update without lock_handle is refused before any request', async () => {
-    const answered = await call('HandlerUpdate', {
+    const answered = await call('HandlerWrite', {
+      action: 'update',
       object_type: 'CLASS',
-      class_name: 'CLAS_A',
+      object_name: 'CLAS_A',
       source_code: 'source text',
     });
     assert.equal(answered.isError, true);
     assert.ok(
-      answered.text.includes(
-        'Invalid arguments for tool HandlerUpdate: Invalid input: expected string, received undefined at lock_handle',
-      ),
+      answered.text.includes('Invalid arguments for tool HandlerWrite'),
+      answered.text,
     );
+    assert.ok(answered.text.includes('lock_handle'), answered.text);
     assert.equal(answered.sent, 0);
   });
 
   it('an update under lock_handle is the one write: no lock, no unlock', async () => {
     const connection = recordingConnection();
     await call(
-      'HandlerUpdate',
+      'HandlerWrite',
       {
+        action: 'update',
         object_type: 'CLASS',
-        class_name: 'CLAS_A',
+        object_name: 'CLAS_A',
         source_code: 'source text',
         lock_handle: 'LOCK_HANDLE_PLACEHOLDER',
       },
@@ -145,7 +148,8 @@ describe('compact covers what the low set did', () => {
   it('a new function module is named GROUP|MODULE for validate; check takes it alone and searches its group', async () => {
     // A validation names a module that does not exist yet: its group is the
     // caller's.
-    const validated = await call('HandlerValidate', {
+    const validated = await call('HandlerWrite', {
+      action: 'validate',
       object_type: 'FUNCTION_MODULE',
       object_name: 'FM_A',
       // A validation states a description (SAP answers 400 without one):
@@ -170,7 +174,7 @@ describe('compact covers what the low set did', () => {
     );
   });
 
-  it('HandlerCreate FUNCTION_GROUP sends no read-back after the interface 400 — the 400 is the answer', async () => {
+  it('HandlerWrite create FUNCTION_GROUP sends no read-back after the interface 400 — the 400 is the answer', async () => {
     const refusal =
       '<?xml version="1.0" encoding="utf-8"?><exc:exception xmlns:exc="http://www.sap.com/abapxml/types/communicationframework">' +
       '<namespace id="com.sap.adt"/><type id="ExceptionResourceCreationFailure"/>' +
@@ -179,10 +183,11 @@ describe('compact covers what the low set did', () => {
       { status: 400, statusText: 'Bad Request', data: refusal },
     ]);
     const answered = await call(
-      'HandlerCreate',
+      'HandlerWrite',
       {
+        action: 'create',
         object_type: 'FUNCTION_GROUP',
-        function_group_name: 'FUGR_A',
+        object_name: 'FUGR_A',
         package_name: 'PKG_TARGET',
         transport_request: 'XXXK900001',
         description: 'Text',
@@ -204,10 +209,11 @@ describe('compact covers what the low set did', () => {
       { status: 400, statusText: 'Bad Request', data: '' },
     ]);
     const answered = await call(
-      'HandlerCreate',
+      'HandlerWrite',
       {
+        action: 'create',
         object_type: 'FUNCTION_GROUP',
-        function_group_name: 'FUGR_A',
+        object_name: 'FUGR_A',
         package_name: 'PKG_TARGET',
         transport_request: 'XXXK900001',
         description: 'Text',
@@ -222,7 +228,8 @@ describe('compact covers what the low set did', () => {
   });
 
   it('HandlerActivate no longer names a low tool', async () => {
-    const answered = await call('HandlerActivate', {
+    const answered = await call('HandlerWrite', {
+      action: 'activate',
       object_type: 'FUNCTION_MODULE',
       object_name: 'FM_A/B|C|D',
     }).catch((error: Error) => ({ text: error.message }));

@@ -225,10 +225,11 @@ const OPERATIONS: Array<[string, string, Record<string, unknown>]> = [
   ],
   [
     'HandlerCreate PACKAGE over RFC',
-    'HandlerCreate',
+    'HandlerWrite',
     {
+      action: 'create',
       object_type: 'PACKAGE',
-      package_name: 'ZFRESH',
+      object_name: 'ZFRESH',
       super_package: 'ZROOT',
       description: 'd',
     },
@@ -240,8 +241,13 @@ const OPERATIONS: Array<[string, string, Record<string, unknown>]> = [
   ],
   [
     'HandlerLock PACKAGE over RFC',
-    'HandlerLock',
-    { object_type: 'PACKAGE', object_name: 'ZFRESH', super_package: 'ZROOT' },
+    'HandlerWrite',
+    {
+      action: 'lock',
+      object_type: 'PACKAGE',
+      object_name: 'ZFRESH',
+      super_package: 'ZROOT',
+    },
   ],
   [
     'DeletePackage (high) with force_new_connection',
@@ -279,7 +285,7 @@ describe('with the host’s freshConnection', () => {
   }
 
   for (const [_label, tool, args] of OPERATIONS.filter(
-    ([, tool]) => tool !== 'HandlerLock',
+    ([, tool]) => tool !== 'HandlerWrite',
   )) {
     it(
       format('%s disconnects the factory’s connection when it answers', _label),
@@ -301,8 +307,9 @@ describe('with the host’s freshConnection', () => {
     const client = await served(injected, factory);
 
     const locked = await client.callTool({
-      name: 'HandlerLock',
+      name: 'HandlerWrite',
       arguments: {
+        action: 'lock',
         object_type: 'PACKAGE',
         object_name: 'ZFRESH',
         super_package: 'ZROOT',
@@ -315,7 +322,7 @@ describe('with the host’s freshConnection', () => {
     const sentBeforeUnlock = fresh.requests.length;
 
     await client.callTool({
-      name: 'HandlerLock',
+      name: 'HandlerWrite',
       arguments: {
         action: 'unlock',
         object_type: 'PACKAGE',
@@ -340,7 +347,7 @@ describe('a handed-over connection that cannot connect', () => {
     const client = await served(rfcConnection(), async () => fresh);
 
     const result = await client.callTool({
-      name: 'HandlerCreate',
+      name: 'HandlerWrite',
       arguments: OPERATIONS[1][2],
     });
 
@@ -359,7 +366,7 @@ describe('the same connection injected again', () => {
     const second = await served(injected);
 
     const result = await second.callTool({
-      name: 'HandlerCreate',
+      name: 'HandlerWrite',
       arguments: OPERATIONS[1][2],
     });
 
@@ -381,7 +388,7 @@ describe('the same connection injected again', () => {
     const second = await served(injected, later);
 
     await first.callTool({
-      name: 'HandlerCreate',
+      name: 'HandlerWrite',
       arguments: OPERATIONS[1][2],
     });
 

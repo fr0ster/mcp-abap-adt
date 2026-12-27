@@ -9,6 +9,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { compactToolSet } from '../../../../compact/src/launcher';
+import {
+  isWriteAction,
+  writeTypesOf,
+} from '../../../lib/compact/write/definitions';
 import type { ToolDefinition } from '../../../lib/handlers/interfaces';
 import { noConnectionContext } from '../../../lib/handlers/registry/expositionRegistry';
 import {
@@ -98,9 +102,17 @@ describe('test 5: the rows are complete', () => {
       for (const kind of KINDS) {
         const members: readonly string[] = tool.variants?.[kind].members ?? [];
         assert.ok(members.length > 0, `${row.tool} states members on ${kind}`);
+        // HandlerWrite's members are every action's: the operation's own count.
+        const own = (member: string) =>
+          row.tool !== 'HandlerWrite' ||
+          !isWriteAction(operation) ||
+          writeTypesOf(operation, kind).some((each) => each === member);
         assert.deepEqual(
           members.filter(
-            (member) => types.includes(member) && !rowMembers.includes(member),
+            (member) =>
+              own(member) &&
+              types.includes(member) &&
+              !rowMembers.includes(member),
           ),
           [],
           `${row.tool} on ${kind}`,

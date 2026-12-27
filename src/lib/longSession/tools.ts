@@ -126,13 +126,13 @@ export type LockedObjectEntry =
   | {
       readonly object_type?: string;
       readonly object_name?: string;
-      readonly function_group_name?: string;
+      readonly parent_name?: string;
       readonly lock_handle: string;
     }
   | {
       readonly object_type?: string;
       readonly object_name?: string;
-      readonly function_group_name?: string;
+      readonly parent_name?: string;
       readonly run: string;
     }
   | { readonly run: string; readonly in_flight: true };
@@ -145,8 +145,8 @@ export function lockedObjects(locks: SessionLocks): LockedObjectEntry[] {
       : {
           object_type: entry.object.object_type,
           object_name: entry.object.object_name,
-          ...(entry.object.function_group_name !== undefined && {
-            function_group_name: entry.object.function_group_name,
+          ...(entry.object.parent_name !== undefined && {
+            parent_name: entry.object.parent_name,
           }),
         };
   return [

@@ -157,10 +157,14 @@ describe('onprem', () => {
       ],
     },
     {
-      tool: 'HandlerLock',
+      tool: 'HandlerWrite',
       variant: 'onprem',
       stand: 'recording',
-      args: { object_type: 'TABLE_SETTINGS', object_name: 'ZMCP_PIN_TS' },
+      args: {
+        action: 'lock',
+        object_type: 'TABLE_SETTINGS',
+        object_name: 'ZMCP_PIN_TS',
+      },
       answers: [{ status: 200, data: LOCK_SUCCESS_XML }],
       expected: [
         {
@@ -175,10 +179,11 @@ describe('onprem', () => {
       ],
     },
     {
-      tool: 'HandlerLock',
+      tool: 'HandlerWrite',
       variant: 'onprem',
       stand: 'recording',
       args: {
+        action: 'lock',
         object_type: 'PROGRAM_TEXT_ELEMENTS',
         object_name: 'ZMCP_PIN_TP',
       },
@@ -196,10 +201,11 @@ describe('onprem', () => {
       ],
     },
     {
-      tool: 'HandlerLock',
+      tool: 'HandlerWrite',
       variant: 'onprem',
       stand: 'recording',
       args: {
+        action: 'lock',
         object_type: 'FUNCTION_GROUP_TEXT_ELEMENTS',
         object_name: 'ZMCP_PIN_TG',
       },
@@ -217,10 +223,11 @@ describe('onprem', () => {
       ],
     },
     {
-      tool: 'HandlerLock',
+      tool: 'HandlerWrite',
       variant: 'onprem',
       stand: 'recording',
       args: {
+        action: 'lock',
         object_type: 'CLASS_TEXT_ELEMENTS',
         object_name: 'ZCL_MCP_PIN_TC',
       },
@@ -238,7 +245,7 @@ describe('onprem', () => {
       ],
     },
     {
-      tool: 'HandlerLock',
+      tool: 'HandlerWrite',
       variant: 'onprem',
       stand: 'recording',
       args: {
@@ -258,7 +265,7 @@ describe('onprem', () => {
       ],
     },
     {
-      tool: 'HandlerLock',
+      tool: 'HandlerWrite',
       variant: 'onprem',
       stand: 'recording',
       args: {
@@ -278,7 +285,7 @@ describe('onprem', () => {
       ],
     },
     {
-      tool: 'HandlerLock',
+      tool: 'HandlerWrite',
       variant: 'onprem',
       stand: 'recording',
       args: {
@@ -298,7 +305,7 @@ describe('onprem', () => {
       ],
     },
     {
-      tool: 'HandlerLock',
+      tool: 'HandlerWrite',
       variant: 'onprem',
       stand: 'recording',
       args: {
@@ -318,12 +325,13 @@ describe('onprem', () => {
       ],
     },
     {
-      tool: 'HandlerUpdate',
+      tool: 'HandlerWrite',
       variant: 'onprem',
       stand: 'recording',
       args: {
+        action: 'update',
         object_type: 'TABLE_SETTINGS',
-        table_name: 'ZMCP_PIN_TS',
+        object_name: 'ZMCP_PIN_TS',
         data_class: 'APPL1',
         lock_handle: HANDLE,
       },
@@ -351,12 +359,13 @@ describe('onprem', () => {
       ],
     },
     {
-      tool: 'HandlerUpdate',
+      tool: 'HandlerWrite',
       variant: 'onprem',
       stand: 'recording',
       args: {
+        action: 'update',
         object_type: 'FUNCTION_GROUP_TEXT_ELEMENTS',
-        function_group_name: 'ZMCP_PIN_TG',
+        object_name: 'ZMCP_PIN_TG',
         symbols: [SYMBOL],
         lock_handle: HANDLE,
       },
@@ -375,12 +384,13 @@ describe('onprem', () => {
       ],
     },
     {
-      tool: 'HandlerUpdate',
+      tool: 'HandlerWrite',
       variant: 'onprem',
       stand: 'recording',
       args: {
+        action: 'update',
         object_type: 'CLASS_TEXT_ELEMENTS',
-        class_name: 'ZCL_MCP_PIN_TC',
+        object_name: 'ZCL_MCP_PIN_TC',
         symbols: [SYMBOL],
         lock_handle: HANDLE,
       },
@@ -399,12 +409,13 @@ describe('onprem', () => {
       ],
     },
     {
-      tool: 'HandlerUpdate',
+      tool: 'HandlerWrite',
       variant: 'onprem',
       stand: 'recording',
       args: {
+        action: 'update',
         object_type: 'PROGRAM_TEXT_ELEMENTS',
-        program_name: 'ZMCP_PIN_TP',
+        object_name: 'ZMCP_PIN_TP',
         symbols: [SYMBOL],
         lock_handle: HANDLE,
       },
@@ -544,10 +555,14 @@ describe('cloud', () => {
       ],
     },
     {
-      tool: 'HandlerLock',
+      tool: 'HandlerWrite',
       variant: 'cloud',
       stand: 'recording',
-      args: { object_type: 'TABLE_SETTINGS', object_name: 'ZMCP_PIN_TS' },
+      args: {
+        action: 'lock',
+        object_type: 'TABLE_SETTINGS',
+        object_name: 'ZMCP_PIN_TS',
+      },
       answers: [{ status: 200, data: LOCK_SUCCESS_XML }],
       expected: [
         {
@@ -564,10 +579,11 @@ describe('cloud', () => {
     {
       // The cloud offers no lock of a program's text elements (T11): the
       // member is refused at the boundary, nothing sent.
-      tool: 'HandlerLock',
+      tool: 'HandlerWrite',
       variant: 'cloud',
       stand: 'recording',
       args: {
+        action: 'lock',
         object_type: 'PROGRAM_TEXT_ELEMENTS',
         object_name: 'ZMCP_PIN_TP',
       },
@@ -575,10 +591,11 @@ describe('cloud', () => {
       expected: 'nothing-sent',
     },
     {
-      tool: 'HandlerLock',
+      tool: 'HandlerWrite',
       variant: 'cloud',
       stand: 'recording',
       args: {
+        action: 'lock',
         object_type: 'FUNCTION_GROUP_TEXT_ELEMENTS',
         object_name: 'ZMCP_PIN_TG',
       },
@@ -596,10 +613,11 @@ describe('cloud', () => {
       ],
     },
     {
-      tool: 'HandlerLock',
+      tool: 'HandlerWrite',
       variant: 'cloud',
       stand: 'recording',
       args: {
+        action: 'lock',
         object_type: 'CLASS_TEXT_ELEMENTS',
         object_name: 'ZCL_MCP_PIN_TC',
       },
@@ -617,7 +635,7 @@ describe('cloud', () => {
       ],
     },
     {
-      tool: 'HandlerLock',
+      tool: 'HandlerWrite',
       variant: 'cloud',
       stand: 'recording',
       args: {
@@ -639,7 +657,7 @@ describe('cloud', () => {
     {
       // The cloud offers no lock of a program's text elements (T11): the
       // member is refused at the boundary, nothing sent.
-      tool: 'HandlerLock',
+      tool: 'HandlerWrite',
       variant: 'cloud',
       stand: 'recording',
       args: {
@@ -652,7 +670,7 @@ describe('cloud', () => {
       expected: 'nothing-sent',
     },
     {
-      tool: 'HandlerLock',
+      tool: 'HandlerWrite',
       variant: 'cloud',
       stand: 'recording',
       args: {
@@ -672,7 +690,7 @@ describe('cloud', () => {
       ],
     },
     {
-      tool: 'HandlerLock',
+      tool: 'HandlerWrite',
       variant: 'cloud',
       stand: 'recording',
       args: {
@@ -692,12 +710,13 @@ describe('cloud', () => {
       ],
     },
     {
-      tool: 'HandlerUpdate',
+      tool: 'HandlerWrite',
       variant: 'cloud',
       stand: 'recording',
       args: {
+        action: 'update',
         object_type: 'TABLE_SETTINGS',
-        table_name: 'ZMCP_PIN_TS',
+        object_name: 'ZMCP_PIN_TS',
         data_class: 'APPL1',
         lock_handle: HANDLE,
       },
@@ -725,12 +744,13 @@ describe('cloud', () => {
       ],
     },
     {
-      tool: 'HandlerUpdate',
+      tool: 'HandlerWrite',
       variant: 'cloud',
       stand: 'recording',
       args: {
+        action: 'update',
         object_type: 'FUNCTION_GROUP_TEXT_ELEMENTS',
-        function_group_name: 'ZMCP_PIN_TG',
+        object_name: 'ZMCP_PIN_TG',
         symbols: [SYMBOL],
         lock_handle: HANDLE,
       },
@@ -749,12 +769,13 @@ describe('cloud', () => {
       ],
     },
     {
-      tool: 'HandlerUpdate',
+      tool: 'HandlerWrite',
       variant: 'cloud',
       stand: 'recording',
       args: {
+        action: 'update',
         object_type: 'CLASS_TEXT_ELEMENTS',
-        class_name: 'ZCL_MCP_PIN_TC',
+        object_name: 'ZCL_MCP_PIN_TC',
         symbols: [SYMBOL],
         lock_handle: HANDLE,
       },

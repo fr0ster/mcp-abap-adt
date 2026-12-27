@@ -12,12 +12,13 @@ import type {
   IAbapConnection,
   IAbapRequestOptions,
 } from '@mcp-abap-adt/interfaces-adt-connection';
-import { CompactModifyHandlersGroup } from '../../../compact-modify/src/group';
+import { compactModifyEntries } from '../../../compact-modify/src/group';
 import {
   CompactDataHandlersGroup,
-  CompactReadOnlyHandlersGroup,
+  compactReadOnlyEntries,
 } from '../../../compact-readonly-entries/src/group';
 import { requestKind, type SessionKind } from '../../lib/batch/sessionKind';
+import { CompactHandlersGroup } from '../../lib/compact/group';
 import {
   DataHandlersGroup,
   HighLevelHandlersGroup,
@@ -219,9 +220,13 @@ export function servedTools(
     new DataHandlersGroup(context),
     new RuntimeRunHandlersGroup(context),
     new HighLevelHandlersGroup(context),
-    new CompactReadOnlyHandlersGroup(context),
+    // Both halves joined, as the compact binaries serve them: HandlerWrite
+    // whole, its reads and its writes.
+    new CompactHandlersGroup(context, [
+      compactReadOnlyEntries,
+      compactModifyEntries,
+    ]),
     new CompactDataHandlersGroup(context),
-    new CompactModifyHandlersGroup(context),
   ].flatMap((group) => group.getHandlers());
   return new Map(entries.map((e) => [e.toolDefinition.name, e]));
 }

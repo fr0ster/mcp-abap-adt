@@ -31,6 +31,7 @@ import {
 } from '@mcp-abap-adt/compact-readonly-entries';
 import { compactBatchEntries } from '../../../lib/compact/batch/group';
 import { compactDebugEntries } from '../../../lib/compact/debug/group';
+import { assembledFromHalves } from '../../../lib/compact/group';
 import type { ToolDefinition } from '../../../lib/handlers/interfaces';
 import { declaredRequired, listedJson } from '../../helpers/listedJson';
 import { repositoryRoot } from '../../helpers/repoRoot';
@@ -67,10 +68,10 @@ describe('the compact tool surface', () => {
   );
 
   const current = [
-    ...compactReadOnlyEntries(),
+    // The halves joined as the compact binaries serve them: one HandlerWrite.
+    ...assembledFromHalves([compactReadOnlyEntries(), compactModifyEntries()]),
     // The data tool, opt-in: on the surface, served only when asked for.
     ...compactDataEntries(),
-    ...compactModifyEntries(),
     ...compactDebugEntries(),
     ...compactBatchEntries(),
   ].map((entry) => ({
@@ -94,8 +95,9 @@ describe('the compact tool surface', () => {
     // and the repository and version history reads (35).
     // 26.6.0: HandlerFeed in place of HandlerDumpList and HandlerDumpView (34).
     // 26.6.0: HandlerDebug in place of the five debugger tools (30).
-    assert.equal(frozen.length, 30);
-    assert.equal(current.length, 30);
+    // 26.6.0: HandlerWrite in place of the ten write tools (21).
+    assert.equal(frozen.length, 21);
+    assert.equal(current.length, 21);
   });
 
   it('has the same tools', () => {
@@ -106,17 +108,7 @@ describe('the compact tool surface', () => {
   });
 
   /** The parameters a tool lost by decision, by tool. */
-  const REMOVED: Readonly<Record<string, readonly string[]>> = {
-    // 24.0.0, the owner (D2): SAP ignores the program type on create.
-    // 26.6.0, the owner: a request is created by HandlerTransport alone.
-    HandlerCreate: [
-      'program_type',
-      'transport_type',
-      'target_system',
-      'owner',
-      'task_type',
-    ],
-  };
+  const REMOVED: Readonly<Record<string, readonly string[]>> = {};
 
   /** The parameters that became required by decision, by tool. */
   const TIGHTENED: Readonly<Record<string, readonly string[]>> = {
@@ -125,11 +117,7 @@ describe('the compact tool surface', () => {
   };
 
   /** The parameters no longer required of every call by decision, by tool. */
-  const LOOSENED: Readonly<Record<string, readonly string[]>> = {
-    // 26.6.0: a message class's and a message's update takes its own locks;
-    // every other type's is refused without one.
-    HandlerUpdate: ['lock_handle'],
-  };
+  const LOOSENED: Readonly<Record<string, readonly string[]>> = {};
 
   it('loses no parameter and changes none from optional to required', () => {
     const byName = new Map(frozen.map((row) => [row.name, row]));

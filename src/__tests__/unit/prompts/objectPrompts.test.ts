@@ -101,45 +101,25 @@ describe('the worked examples', () => {
       }),
       [
         'Create the CLASS "SOME_CLASS".',
-        '1. Call HandlerCreate with object_type: "CLASS", class_name: "SOME_CLASS", package_name: "SOME_PACKAGE".',
-        'CLASS takes CLASS(class_name*, package_name*); * marks a required argument.',
+        '1. Call HandlerWrite with action: "create", object_type: "CLASS", object_name: "SOME_CLASS", package_name: "SOME_PACKAGE".',
+        'CLASS takes CLASS(object_name*, package_name*); * marks a required argument.',
       ].join('\n'),
     );
   });
 
-  it('compact stdio /delete local_types: under the class lock', () => {
-    assert.equal(
-      textOf(promptOf(deletePrompt, compactOnprem), {
-        object_type: 'local_types',
-        name: 'SOME_CLASS',
-      }),
-      [
-        'Delete the LOCAL_TYPES of "SOME_CLASS".',
-        '1. Lock the class: call HandlerLock with object_type: "CLASS", object_name: "SOME_CLASS"; keep the lock_handle it answers.',
-        '2. Call HandlerDelete with object_type: "LOCAL_TYPES", class_name: "SOME_CLASS", lock_handle: the lock_handle from step 1.',
-        '3. Unlock the class: call HandlerLock with action: "unlock", object_type: "CLASS", object_name: "SOME_CLASS", lock_handle: the lock_handle from step 1 — after step 2, whatever it answered.',
-        'LOCAL_TYPES takes LOCAL_TYPES(class_name*, lock_handle*, transport_request); * marks a required argument.',
-      ].join('\n'),
-    );
-  });
-
-  it('compact HTTP /delete local_types carries the lock state_handle', () => {
-    const http = promptSourceFor(compactToolSet, 'onprem', {
-      transport: 'http',
-      backgroundRuns: true,
+  // A class's local include is no type of HandlerWrite (its include
+  // argument names it on a CLASS delete); the delete prompt serves the
+  // types deleted whole, so it answers local_types as not served.
+  it('compact stdio /delete local_types: not a type the delete prompt serves', () => {
+    const text = textOf(promptOf(deletePrompt, compactOnprem), {
+      object_type: 'local_types',
+      name: 'SOME_CLASS',
     });
-    assert.equal(
-      textOf(promptOf(deletePrompt, http), {
-        object_type: 'local_types',
-        name: 'SOME_CLASS',
-      }),
-      [
-        'Delete the LOCAL_TYPES of "SOME_CLASS".',
-        '1. Lock the class: call HandlerLock with object_type: "CLASS", object_name: "SOME_CLASS"; keep the lock_handle and the state_handle it answers.',
-        '2. Call HandlerDelete with object_type: "LOCAL_TYPES", class_name: "SOME_CLASS", lock_handle: the lock_handle from step 1, state_handle: the state_handle from step 1.',
-        '3. Unlock the class: call HandlerLock with action: "unlock", object_type: "CLASS", object_name: "SOME_CLASS", lock_handle: the lock_handle from step 1, state_handle: the state_handle from step 1 — after step 2, whatever it answered.',
-        'LOCAL_TYPES takes LOCAL_TYPES(class_name*, lock_handle*, transport_request); * marks a required argument.',
-      ].join('\n'),
+    assert.ok(
+      text.startsWith(
+        'The object_type "local_types" is not served by this server.',
+      ),
+      text,
     );
   });
 
@@ -178,7 +158,7 @@ describe('the worked examples', () => {
       }),
       [
         'Activate the CLASS "SOME_CLASS".',
-        '1. Call HandlerActivate with object_type: "CLASS", object_name: "SOME_CLASS".',
+        '1. Call HandlerWrite with action: "activate", object_type: "CLASS", object_name: "SOME_CLASS".',
         'CLASS takes object_type* and object_name*; * marks a required argument.',
       ].join('\n'),
     );
@@ -302,13 +282,14 @@ describe('served counts (spec §6)', () => {
         'compact',
         compactToolSet,
         'onprem',
-        { create: 20, get: 26, delete: 26, activate: 20, check: 14 },
+        // The class's local includes left the types (a CLASS delete's include).
+        { create: 20, get: 26, delete: 21, activate: 20, check: 14 },
       ],
       [
         'compact',
         compactToolSet,
         'cloud',
-        { create: 16, get: 25, delete: 22, activate: 16, check: 14 },
+        { create: 16, get: 25, delete: 17, activate: 16, check: 14 },
       ],
       [
         'compact-ro',

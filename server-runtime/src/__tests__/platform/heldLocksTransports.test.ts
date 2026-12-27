@@ -1,14 +1,14 @@
 /**
  * Held locks on every transport (#4): stdio and Streamable HTTP. Each
  * instance owns a `HeldLocks`, so a write, a delete or an unlock under a
- * `lock_handle` is sent only when that instance's own `HandlerLock` issued
+ * `lock_handle` is sent only when that instance's own HandlerWrite `lock` issued
  * the handle. SAP releases the session's lock on an UNLOCK whatever handle
  * it names (measured on premise), so the refusal is the server's to make:
  * a handle this instance did not issue is refused before any request.
  *
  * Every transport runs over its real server and the ADT stand-in; the tools
- * under test are compact `HandlerLock` / `HandlerUnlock` / `HandlerUpdate` /
- * `HandlerDelete`. An unknown handle and another instance's get one answer:
+ * under test are compact HandlerWrite's `lock` / `unlock` / `update` /
+ * `delete`. An unknown handle and another instance's get one answer:
  * on Streamable HTTP it names the `state_handle` that routes a call to its
  * instance; on stdio, which routes nothing by it, it says a lock
  * handle works only in the instance that issued it.
@@ -31,9 +31,9 @@ import { stand as stdioStand } from '../../stdio/__tests__/helpers/loginStand';
 // answers, copied here, never imported: the test is the copy. Streamable
 // HTTP routes by the state_handle, stdio does not.
 const NOT_HELD_ROUTED =
-  'lock_handle is not held by this instance: send the state_handle HandlerLock answered as the state_handle argument (or in the x-mcp-state-handle header)';
+  'lock_handle is not held by this instance: send the state_handle HandlerWrite lock answered as the state_handle argument (or in the x-mcp-state-handle header)';
 const NOT_HELD_HERE =
-  'lock_handle is not held by this instance: a lock handle works only in the server instance whose HandlerLock issued it';
+  'lock_handle is not held by this instance: a lock handle works only in the server instance whose HandlerWrite lock issued it';
 
 /** The handle the stand-in's every LOCK answers. */
 const ISSUED = 'B92E65858E83454C783181344F429D4BFD8E395D';
@@ -144,9 +144,10 @@ interface UnderLock {
 
 const SOURCE = 'placeholder source';
 
+/** Each action of HandlerWrite that writes under a lock, by its label. */
 const UNDER_LOCK: Array<[string, UnderLock]> = [
   [
-    'HandlerLock',
+    'HandlerWrite unlock',
     {
       lock: { object_type: 'CLASS', object_name: 'ZCL_HELD' },
       args: (lock_handle) => ({
@@ -161,12 +162,13 @@ const UNDER_LOCK: Array<[string, UnderLock]> = [
     },
   ],
   [
-    'HandlerUpdate',
+    'HandlerWrite update',
     {
       lock: { object_type: 'CLASS', object_name: 'ZCL_HELD' },
       args: (lock_handle) => ({
+        action: 'update',
         object_type: 'CLASS',
-        class_name: 'ZCL_HELD',
+        object_name: 'ZCL_HELD',
         source_code: SOURCE,
         lock_handle,
       }),
@@ -176,12 +178,14 @@ const UNDER_LOCK: Array<[string, UnderLock]> = [
     },
   ],
   [
-    'HandlerDelete',
+    'HandlerWrite delete',
     {
       lock: { object_type: 'CLASS', object_name: 'ZCL_HELD' },
       args: (lock_handle) => ({
-        object_type: 'LOCAL_TYPES',
-        class_name: 'ZCL_HELD',
+        action: 'delete',
+        object_type: 'CLASS',
+        include: 'implementations',
+        object_name: 'ZCL_HELD',
         lock_handle,
       }),
       requests: [
@@ -191,12 +195,15 @@ const UNDER_LOCK: Array<[string, UnderLock]> = [
   ],
 ];
 
-/** Locks through `HandlerLock`: answers the handle it issued. */
+/** Locks through HandlerWrite's `lock`: answers the handle it issued. */
 async function lock(
   session: Session,
   target: { object_type: string; object_name: string },
 ): Promise<string> {
-  const locked = await session.call('HandlerLock', target);
+  const locked = await session.call('HandlerWrite', {
+    action: 'lock',
+    ...target,
+  });
   assert.equal(locked.isError, false);
   const read: unknown = JSON.parse(locked.text);
   if (
@@ -235,7 +242,7 @@ for (const [_transport, standOf] of TRANSPORTS) {
       mock.restoreAll();
     });
 
-    it('HandlerLock registers its handle', async () => {
+    it("HandlerWrite's lock registers its handle", async () => {
       const session = await s.session();
       const handle = await lock(session, {
         object_type: 'CLASS',
@@ -257,7 +264,10 @@ for (const [_transport, standOf] of TRANSPORTS) {
           // The instance holds a lock of its own, so it is connected and kept.
           await lock(session, underLock.lock);
           const before = s.adt.requests.length;
-          const answered = await session.call(tool, underLock.args(FOREIGN));
+          const answered = await session.call(
+            'HandlerWrite',
+            underLock.args(FOREIGN),
+          );
           assert.equal(answered.isError, true);
           assert.ok(answered.text.includes(s.notHeld));
           assert.deepStrictEqual(sent(s.adt.requests.slice(before)), []);
@@ -274,7 +284,10 @@ for (const [_transport, standOf] of TRANSPORTS) {
         async () => {
           const before = s.adt.requests.length;
           const session = await s.session();
-          const answered = await session.call(tool, underLock.args(FOREIGN));
+          const answered = await session.call(
+            'HandlerWrite',
+            underLock.args(FOREIGN),
+          );
           assert.equal(answered.isError, true);
           assert.ok(answered.text.includes(s.notHeld));
           assert.deepStrictEqual(sent(s.adt.requests.slice(before)), []);
@@ -284,12 +297,15 @@ for (const [_transport, standOf] of TRANSPORTS) {
 
     for (const [tool, underLock] of UNDER_LOCK) {
       it(
-        format('%s under the handle HandlerLock gave is sent', tool),
+        format('%s under the handle the lock gave is sent', tool),
         async () => {
           const session = await s.session();
           const handle = await lock(session, underLock.lock);
           const before = s.adt.requests.length;
-          const answered = await session.call(tool, underLock.args(handle));
+          const answered = await session.call(
+            'HandlerWrite',
+            underLock.args(handle),
+          );
           assert.equal(answered.isError, false);
           assert.deepStrictEqual(
             sent(s.adt.requests.slice(before)),
@@ -299,7 +315,7 @@ for (const [_transport, standOf] of TRANSPORTS) {
       );
     }
 
-    it('HandlerUnlock releases the handle, and a second unlock with it is refused', async () => {
+    it('unlock releases the handle, and a second unlock with it is refused', async () => {
       const session = await s.session();
       const handle = await lock(session, {
         object_type: 'CLASS',
@@ -310,7 +326,7 @@ for (const [_transport, standOf] of TRANSPORTS) {
         object_name: 'ZCL_HELD',
         lock_handle: handle,
       };
-      const first = await session.call('HandlerLock', {
+      const first = await session.call('HandlerWrite', {
         action: 'unlock',
         ...unlock,
       });
@@ -318,7 +334,7 @@ for (const [_transport, standOf] of TRANSPORTS) {
       assert.equal(owners[0]?.holds(handle), false);
       await s.afterRelease();
       const before = s.adt.requests.length;
-      const second = await session.call('HandlerLock', {
+      const second = await session.call('HandlerWrite', {
         action: 'unlock',
         ...unlock,
       });
@@ -348,8 +364,9 @@ describe("every transport's instance has its own held-lock owner", () => {
 
   const LOCKED = { object_type: 'CLASS', object_name: 'ZCL_HELD' };
   const UPDATE = (lock_handle: string) => ({
+    action: 'update',
     object_type: 'CLASS',
-    class_name: 'ZCL_HELD',
+    object_name: 'ZCL_HELD',
     source_code: SOURCE,
     lock_handle,
   });
@@ -383,11 +400,11 @@ describe("every transport's instance has its own held-lock owner", () => {
 
           const second = await s.session();
           const before = s.adt.requests.length;
-          const refused = await second.call('HandlerUpdate', UPDATE(handle));
+          const refused = await second.call('HandlerWrite', UPDATE(handle));
           assert.equal(refused.isError, true);
           assert.ok(refused.text.includes(s.notHeld));
           // An unknown handle gets the same answer as another instance's.
-          const unknown = await second.call('HandlerUpdate', UPDATE(FOREIGN));
+          const unknown = await second.call('HandlerWrite', UPDATE(FOREIGN));
           assert.deepStrictEqual(unknown, refused);
           // Refused before a connection is taken: nothing sent, no logon of
           // the second instance either.

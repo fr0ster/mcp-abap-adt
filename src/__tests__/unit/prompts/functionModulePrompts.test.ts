@@ -75,26 +75,21 @@ describe('compact /update function_module: each tool its own form', () => {
     assert.deepEqual(read.stillToFill, []);
   });
 
-  it('locks and unlocks with HandlerLock / HandlerUnlock by object_name GROUP|MODULE', () => {
-    const lock = steps[1];
-    const unlock = steps[3];
-    assert.ok(lock && unlock);
-    assert.equal(lock.tool, 'HandlerLock');
-    assert.equal(unlock.tool, 'HandlerLock');
-    for (const step of [lock, unlock]) {
+  it('locks, writes and unlocks with HandlerWrite by object_name MODULE and parent_name GROUP', () => {
+    const [, lock, write, unlock] = steps;
+    assert.ok(lock && write && unlock);
+    for (const [step, action] of [
+      [lock, 'lock'],
+      [write, 'update'],
+      [unlock, 'unlock'],
+    ] as const) {
+      assert.equal(step.tool, 'HandlerWrite');
       const sent = userArguments(step);
-      assert.equal(sent.object_name, 'ZFG|ZFM');
+      assert.equal(sent.action, action);
+      assert.equal(sent.object_name, 'ZFM');
+      assert.equal(sent.parent_name, 'ZFG');
       assert.equal(sent.function_group_name, undefined);
     }
-  });
-
-  it('writes with HandlerUpdate by function_module_name and function_group_name', () => {
-    const write = steps[2];
-    assert.ok(write);
-    assert.equal(write.tool, 'HandlerUpdate');
-    const sent = userArguments(write);
-    assert.equal(sent.function_module_name, 'ZFM');
-    assert.equal(sent.function_group_name, 'ZFG');
   });
 });
 
@@ -105,9 +100,13 @@ describe('without function_group, each step needing it lists it still to fill', 
     ).steps;
     assert.equal(steps.length, 4);
     for (const step of steps) {
+      // HandlerWrite's parent_name is optional for a module: without it the
+      // write finds the group by SAP's repository search.
       assert.deepEqual(
         step.stillToFill.filter(({ name }) => name === 'function_group'),
-        [{ name: 'function_group', description: FUNCTION_GROUP_WORDS }],
+        step.tool === 'HandlerWrite'
+          ? []
+          : [{ name: 'function_group', description: FUNCTION_GROUP_WORDS }],
         step.tool,
       );
       assert.equal(
@@ -192,15 +191,23 @@ describe('the form per tool', () => {
     });
   }
 
-  for (const prompt of ['create', 'get', 'delete']) {
-    it(`compact ${prompt}: function_module_name and function_group_name`, () => {
-      const sent = userArguments(firstStep(compactOnprem, prompt));
-      assert.equal(sent.function_module_name, 'ZFM');
-      assert.equal(sent.function_group_name, 'ZFG');
+  it('compact get: function_module_name and function_group_name', () => {
+    const sent = userArguments(firstStep(compactOnprem, 'get'));
+    assert.equal(sent.function_module_name, 'ZFM');
+    assert.equal(sent.function_group_name, 'ZFG');
+  });
+
+  for (const prompt of ['create', 'delete', 'activate']) {
+    it(`compact ${prompt}: HandlerWrite's object_name MODULE and parent_name GROUP`, () => {
+      const step = firstStep(compactOnprem, prompt);
+      assert.equal(step.tool, 'HandlerWrite');
+      const sent = userArguments(step);
+      assert.equal(sent.object_name, 'ZFM');
+      assert.equal(sent.parent_name, 'ZFG');
     });
   }
 
-  for (const prompt of ['activate', 'check', 'where_used']) {
+  for (const prompt of ['check', 'where_used']) {
     it(`compact ${prompt}: object_name GROUP|MODULE`, () => {
       const sent = userArguments(firstStep(compactOnprem, prompt));
       assert.equal(sent.object_name, 'ZFG|ZFM');

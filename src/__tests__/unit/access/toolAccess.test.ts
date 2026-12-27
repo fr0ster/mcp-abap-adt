@@ -153,9 +153,10 @@ function accessOf(lists: Lists): ToolAccess {
 describe('a compact call that names no value, under a profile', () => {
   const RESULT = { part: 'activation_results', run_id: 'RUN0001' };
   const LIST = {
+    action: 'activate',
     objects: [
-      { name: 'ZI_DEMO', type: 'DDLS/DF' },
-      { name: 'ZCL_DEMO', type: 'CLAS/OC' },
+      { object_name: 'ZI_DEMO', object_adt_type: 'DDLS/DF' },
+      { object_name: 'ZCL_DEMO', object_adt_type: 'CLAS/OC' },
     ],
   };
 
@@ -168,7 +169,7 @@ describe('a compact call that names no value, under a profile', () => {
     const entry = entryIn(accessOf(lists).forModel(compactGroups()), tool);
     if (entry === undefined) return 'no tool';
     const connection = recordingConnection([
-      tool === 'HandlerActivate'
+      tool === 'HandlerWrite'
         ? {
             status: 202,
             headers: { location: '/sap/bc/adt/activation/runs/RUN0001' },
@@ -197,11 +198,11 @@ describe('a compact call that names no value, under a profile', () => {
   it('is served where the profile holds a value of the tool', async () => {
     const profile = [
       'HandlerGet.CLASS',
-      'HandlerActivate.CLASS',
-      'HandlerActivate.DDL',
+      'HandlerWrite.activate.CLASS',
+      'HandlerWrite.activate.DDL',
     ];
     assert.equal(await sent({ profile }, 'HandlerGet', RESULT), READS);
-    assert.equal(await sent({ profile }, 'HandlerActivate', LIST), ACTIVATES);
+    assert.equal(await sent({ profile }, 'HandlerWrite', LIST), ACTIVATES);
     // A value the profile does not hold stays closed.
     assert.equal(
       await sent({ profile }, 'HandlerGet', {
@@ -215,28 +216,35 @@ describe('a compact call that names no value, under a profile', () => {
   it('is not served where the profile holds none', async () => {
     const profile = ['HandlerSystem.search_object'];
     assert.equal(await sent({ profile }, 'HandlerGet', RESULT), 'no tool');
-    assert.equal(await sent({ profile }, 'HandlerActivate', LIST), 'no tool');
+    assert.equal(await sent({ profile }, 'HandlerWrite', LIST), 'no tool');
   });
 
   const single = (type: string) => ({
+    action: 'activate',
     object_name: 'ZDEMO',
     object_adt_type: type,
   });
-  const listed = (type: string) => ({ objects: [{ name: 'ZDEMO', type }] });
+  const listed = (type: string) => ({
+    action: 'activate',
+    objects: [{ object_name: 'ZDEMO', object_adt_type: type }],
+  });
 
   it('an activation names the codes of the values held and the codes held, no other', async () => {
-    const profile = ['HandlerActivate.PACKAGE', 'HandlerActivate.DCLS/DL'];
+    const profile = [
+      'HandlerWrite.activate.PACKAGE',
+      'HandlerWrite.activate.DCLS/DL',
+    ];
     for (const form of [single, listed]) {
       for (const code of ['DEVC/K', 'DCLS/DL']) {
         assert.equal(
-          await sent({ profile }, 'HandlerActivate', form(code)),
+          await sent({ profile }, 'HandlerWrite', form(code)),
           ACTIVATES,
           code,
         );
       }
       for (const code of ['DDLS/DF', 'CLAS/OC', 'XSLT/VT']) {
         assert.equal(
-          await sent({ profile }, 'HandlerActivate', form(code)),
+          await sent({ profile }, 'HandlerWrite', form(code)),
           'refused',
           code,
         );
@@ -244,18 +252,19 @@ describe('a compact call that names no value, under a profile', () => {
     }
     // One of the list that is not held refuses the list.
     assert.equal(
-      await sent({ profile }, 'HandlerActivate', {
+      await sent({ profile }, 'HandlerWrite', {
+        action: 'activate',
         objects: [...listed('DEVC/K').objects, ...listed('CLAS/OC').objects],
       }),
       'refused',
     );
   });
 
-  /** The codes the schema of `HandlerActivate` lists under `profile`, in each form. */
+  /** The codes the schema of HandlerWrite's activate lists under `profile`, in each form. */
   function codesListed(profile: readonly string[], variant: ProjectionVariant) {
     const entry = entryOf(
       accessOf({ profile }).forModel(compactGroups()),
-      'HandlerActivate',
+      'HandlerWrite',
     );
     // One code alone is listed as a constant.
     const codes = z.union([
@@ -268,7 +277,7 @@ describe('a compact call that names no value, under a profile', () => {
         objects: z.object({
           items: z.object({
             properties: z.object({
-              type: codes,
+              object_adt_type: codes,
             }),
           }),
         }),
@@ -278,14 +287,14 @@ describe('a compact call that names no value, under a profile', () => {
       z.toJSONSchema(schemaOn(entry.toolDefinition, variant), { io: 'input' }),
     );
     const one = properties.object_adt_type;
-    assert.deepEqual(properties.objects.items.properties.type, one);
+    assert.deepEqual(properties.objects.items.properties.object_adt_type, one);
     return new Set(one);
   }
 
   it('the schema lists the same codes', () => {
     assert.deepEqual(
       codesListed(
-        ['HandlerActivate.PACKAGE', 'HandlerActivate.DCLS/DL'],
+        ['HandlerWrite.activate.PACKAGE', 'HandlerWrite.activate.DCLS/DL'],
         'onprem',
       ),
       new Set(['DEVC/K', 'DCLS/DL']),
@@ -293,7 +302,7 @@ describe('a compact call that names no value, under a profile', () => {
     // One held value of two with the same code opens it.
     for (const value of ['CLASS', 'BEHAVIOR_IMPLEMENTATION']) {
       assert.deepEqual(
-        codesListed([`HandlerActivate.${value}`], 'onprem'),
+        codesListed([`HandlerWrite.activate.${value}`], 'onprem'),
         new Set(['CLAS/OC']),
         value,
       );
@@ -303,23 +312,24 @@ describe('a compact call that names no value, under a profile', () => {
   it('a profile with every value has all their codes, and they go out', async () => {
     for (const variant of ['onprem', 'cloud'] as const) {
       const values = COMPACT_ACTIVATE[variant];
-      const profile = values.map((value) => `HandlerActivate.${value}`);
+      const profile = values.map((value) => `HandlerWrite.activate.${value}`);
       assert.deepEqual(
         codesListed(profile, variant),
         new Set(values.map((value) => COMPACT_ACTIVATE_ROUTES[value])),
       );
     }
     const all = COMPACT_ACTIVATE.onprem;
-    const profile = all.map((value) => `HandlerActivate.${value}`);
+    const profile = all.map((value) => `HandlerWrite.activate.${value}`);
     // Two codes are named with their function group.
     for (const value of all.filter(
       (each) => each !== 'FUNCTION_MODULE' && each !== 'FUNCTION_GROUP',
     )) {
       const code = COMPACT_ACTIVATE_ROUTES[value];
-      const answer = await sent({ profile }, 'HandlerActivate', {
+      const answer = await sent({ profile }, 'HandlerWrite', {
+        action: 'activate',
         objects: [
-          { name: 'ZDEMO', type: code },
-          { name: 'ZDEMO2', type: code },
+          { object_name: 'ZDEMO', object_adt_type: code },
+          { object_name: 'ZDEMO2', object_adt_type: code },
         ],
       });
       assert.equal(answer, ACTIVATES, code);
@@ -327,11 +337,11 @@ describe('a compact call that names no value, under a profile', () => {
   });
 
   it('the restrictions stay the bound: a denied code, and an allow list, which opens what it names', async () => {
-    const profile = ['HandlerGet.CLASS', 'HandlerActivate.CLASS'];
+    const profile = ['HandlerGet.CLASS', 'HandlerWrite.activate.CLASS'];
     assert.equal(
       await sent(
-        { profile, deny: ['HandlerActivate.CLAS/OC'] },
-        'HandlerActivate',
+        { profile, deny: ['HandlerWrite.activate.CLAS/OC'] },
+        'HandlerWrite',
         listed('CLAS/OC'),
       ),
       'refused',
@@ -339,7 +349,7 @@ describe('a compact call that names no value, under a profile', () => {
     for (const lists of [{ allow: profile }, { allow: profile, profile }]) {
       assert.equal(await sent(lists, 'HandlerGet', RESULT), 'refused');
       assert.equal(
-        await sent(lists, 'HandlerActivate', listed('CLAS/OC')),
+        await sent(lists, 'HandlerWrite', listed('CLAS/OC')),
         'refused',
       );
     }
@@ -349,23 +359,23 @@ describe('a compact call that names no value, under a profile', () => {
 describe('a profile that holds less than the restrictions allow', () => {
   const activates = (profile: readonly string[], value: string) =>
     accessOf({
-      allow: ['HandlerActivate.CLASS', 'HandlerActivate.TABL/DT'],
+      allow: ['HandlerWrite.activate.CLASS', 'HandlerWrite.activate.TABL/DT'],
       profile,
-    }).may('model', 'HandlerActivate', value);
+    }).may('model', 'HandlerWrite', value);
 
   it('keeps the codes it does not hold closed', async () => {
-    const profile = ['HandlerActivate.CLASS'];
+    const profile = ['HandlerWrite.activate.CLASS'];
     assert.equal(activates(profile, 'TABL/DT'), false);
     assert.equal(
-      activates([...profile, 'HandlerActivate.TABL/DT'], 'TABL/DT'),
+      activates([...profile, 'HandlerWrite.activate.TABL/DT'], 'TABL/DT'),
       true,
     );
     const entry = entryOf(
       accessOf({
-        allow: ['HandlerActivate.CLASS', 'HandlerActivate.TABL/DT'],
+        allow: ['HandlerWrite.activate.CLASS', 'HandlerWrite.activate.TABL/DT'],
         profile,
       }).forModel(compactGroups()),
-      'HandlerActivate',
+      'HandlerWrite',
     );
     const connection = recordingConnection();
     declareSystemKind(connection, 'onprem');
@@ -724,13 +734,13 @@ describe('toolAccess', () => {
     assert.equal(entryIn(denyAll.forModel(groups), 'HandlerGet'), undefined);
   });
 
-  it('HandlerLock unlock script-only', () => {
+  it("HandlerWrite's unlock script-only", () => {
     const groups = compactGroups();
     const access = accessOf({
-      deny: ['HandlerLock'],
-      scriptOnly: ['HandlerLock.unlock'],
+      deny: ['HandlerWrite'],
+      scriptOnly: ['HandlerWrite.unlock'],
     });
-    const lock = entryOf(access.forScripts(groups), 'HandlerLock');
+    const lock = entryOf(access.forScripts(groups), 'HandlerWrite');
     const parses = (args: Record<string, unknown>) =>
       schemaOn(lock.toolDefinition, 'onprem').safeParse(args).success;
     assert.equal(
@@ -746,7 +756,7 @@ describe('toolAccess', () => {
       parses({ action: 'lock', object_type: 'CLASS', object_name: 'ZCL_A' }),
       false,
     );
-    assert.equal(entryIn(access.forModel(groups), 'HandlerLock'), undefined);
+    assert.equal(entryIn(access.forModel(groups), 'HandlerWrite'), undefined);
   });
 
   describe('derived routes per view', () => {
@@ -922,13 +932,13 @@ describe('toolAccess', () => {
       const full = fullGroups();
       const CONFIGS: readonly Lists[] = [
         {},
-        { deny: ['HandlerLock.unlock'] },
-        { deny: ['HandlerLock.lock'] },
+        { deny: ['HandlerWrite.unlock'] },
+        { deny: ['HandlerWrite.lock'] },
         { deny: ['HandlerUnlock'] },
-        { deny: ['HandlerGet.CLASS', 'HandlerActivate.CLAS/OC'] },
+        { deny: ['HandlerGet.CLASS', 'HandlerWrite.activate.CLAS/OC'] },
         { deny: ['*'], scriptOnly: ['HandlerGet.CLASS'] },
-        { deny: ['HandlerLock'], scriptOnly: ['HandlerLock.unlock'] },
-        { allow: ['HandlerLock.lock'] },
+        { deny: ['HandlerWrite'], scriptOnly: ['HandlerWrite.unlock'] },
+        { allow: ['HandlerWrite.lock'] },
         { scriptOnly: ['HandlerGet'] },
         { deny: Object.values(ROW_WRITERS).flat() },
         { deny: ['UpdateClass'] },
@@ -942,23 +952,24 @@ describe('toolAccess', () => {
       }
     });
 
-    it('deny HandlerLock.unlock drops HandlerLock for the model', () => {
+    it('deny HandlerWrite.unlock drops both lock actions for the model, the tool kept', () => {
       const groups = compactGroups();
-      const access = accessOf({ deny: ['HandlerLock.unlock'] });
-      assert.equal(entryIn(access.forModel(groups), 'HandlerLock'), undefined);
-      assert.equal(access.may('model', 'HandlerLock'), false);
-      assert.equal(access.may('model', 'HandlerLock', 'lock'), false);
-      assert.equal(access.may('script', 'HandlerLock'), false);
+      const access = accessOf({ deny: ['HandlerWrite.unlock'] });
+      assert.ok(entryIn(access.forModel(groups), 'HandlerWrite') !== undefined);
+      assert.equal(access.may('model', 'HandlerWrite'), true);
+      assert.equal(access.may('model', 'HandlerWrite', 'unlock'), false);
+      assert.equal(access.may('model', 'HandlerWrite', 'lock'), false);
+      assert.equal(access.may('model', 'HandlerWrite', 'create'), true);
     });
 
-    it('HandlerLock by value: a type, an action and a TYPE.action pair', () => {
-      const access = accessOf({ deny: ['HandlerLock.lock'] });
-      assert.equal(access.may('model', 'HandlerLock'), true);
-      assert.equal(access.may('model', 'HandlerLock', 'unlock'), true);
-      assert.equal(access.may('model', 'HandlerLock', 'lock'), false);
-      assert.equal(access.may('model', 'HandlerLock', 'CLASS'), true);
-      assert.equal(access.may('model', 'HandlerLock', 'CLASS.unlock'), true);
-      assert.equal(access.may('model', 'HandlerLock', 'CLASS.lock'), false);
+    it('HandlerWrite by value: a type, an action and a TYPE.action pair', () => {
+      const access = accessOf({ deny: ['HandlerWrite.lock'] });
+      assert.equal(access.may('model', 'HandlerWrite'), true);
+      assert.equal(access.may('model', 'HandlerWrite', 'unlock'), true);
+      assert.equal(access.may('model', 'HandlerWrite', 'lock'), false);
+      assert.equal(access.may('model', 'HandlerWrite', 'CLASS'), true);
+      assert.equal(access.may('model', 'HandlerWrite', 'CLASS.unlock'), true);
+      assert.equal(access.may('model', 'HandlerWrite', 'CLASS.lock'), false);
     });
 
     it('every UpdateSourcePart row closed: no UpdateSourcePart', () => {

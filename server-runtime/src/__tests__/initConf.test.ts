@@ -285,7 +285,7 @@ describe('the config file --init-conf writes', () => {
     );
     const compact = actionCatalogue(compactToolSets);
     assert.equal(
-      compact.find((each) => each.text === 'HandlerDelete.CLASS')?.writes,
+      compact.find((each) => each.text === 'HandlerWrite.delete')?.writes,
       true,
     );
     assert.equal(
@@ -591,7 +591,7 @@ describe('the --init-conf file names only what its binary serves', () => {
     for (const binary of [compact, compactHttp]) {
       assert.ok(
         oneSpaced(explained(textOf(binary))).includes(
-          'HandlerGet and HandlerActivate also take a value by its ADT code',
+          'HandlerGet and HandlerWrite also take a value by its ADT code',
         ),
         binary.name,
       );

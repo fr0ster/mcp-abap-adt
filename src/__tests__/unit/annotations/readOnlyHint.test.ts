@@ -169,7 +169,7 @@ describe('readOnlyHint: the default per set', () => {
     [
       'compact',
       ['HandlerGet', 'HandlerGetPartial', 'HandlerSystem', 'HandlerGetData'],
-      ['HandlerScript', 'HandlerLock', 'HandlerUpdate', 'HandlerBatch'],
+      ['HandlerScript', 'HandlerWrite', 'HandlerWrite', 'HandlerBatch'],
     ],
     [
       'compact-ro',

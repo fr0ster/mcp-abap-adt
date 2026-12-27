@@ -52,12 +52,13 @@ const fullOnprem = promptSourceFor(fullToolSet, 'onprem', {
 describe('renderInstruction', () => {
   it('renders a two-step instruction as its literal text', () => {
     const instruction: PromptInstruction = {
-      headline: 'Delete the LOCAL_TYPES of "SOME_CLASS".',
+      headline: 'Delete the local types of "SOME_CLASS".',
       steps: [
         {
-          tool: 'HandlerLock',
+          tool: 'HandlerWrite',
           lead: 'Lock the class',
           arguments: [
+            ['action', { from: 'user', value: 'lock' }],
             ['object_type', { from: 'user', value: 'CLASS' }],
             ['object_name', { from: 'user', value: 'SOME_CLASS' }],
           ],
@@ -65,26 +66,28 @@ describe('renderInstruction', () => {
           stillToFill: [],
         },
         {
-          tool: 'HandlerDelete',
+          tool: 'HandlerWrite',
           arguments: [
-            ['object_type', { from: 'user', value: 'LOCAL_TYPES' }],
-            ['class_name', { from: 'user', value: 'SOME_CLASS' }],
+            ['action', { from: 'user', value: 'delete' }],
+            ['object_type', { from: 'user', value: 'CLASS' }],
+            ['object_name', { from: 'user', value: 'SOME_CLASS' }],
+            ['include', { from: 'user', value: 'implementations' }],
             ['lock_handle', { from: 'step', step: 1, field: 'lock_handle' }],
           ],
           stillToFill: [],
         },
       ],
       notes: [
-        'LOCAL_TYPES takes LOCAL_TYPES(class_name*, lock_handle*, transport_request); * marks a required argument.',
+        'CLASS takes CLASS(object_name*, include, lock_handle, transport_request); * marks a required argument.',
       ],
     };
     assert.equal(
       renderInstruction(instruction),
       [
-        'Delete the LOCAL_TYPES of "SOME_CLASS".',
-        '1. Lock the class: call HandlerLock with object_type: "CLASS", object_name: "SOME_CLASS"; keep the lock_handle it answers.',
-        '2. Call HandlerDelete with object_type: "LOCAL_TYPES", class_name: "SOME_CLASS", lock_handle: the lock_handle from step 1.',
-        'LOCAL_TYPES takes LOCAL_TYPES(class_name*, lock_handle*, transport_request); * marks a required argument.',
+        'Delete the local types of "SOME_CLASS".',
+        '1. Lock the class: call HandlerWrite with action: "lock", object_type: "CLASS", object_name: "SOME_CLASS"; keep the lock_handle it answers.',
+        '2. Call HandlerWrite with action: "delete", object_type: "CLASS", object_name: "SOME_CLASS", include: "implementations", lock_handle: the lock_handle from step 1.',
+        'CLASS takes CLASS(object_name*, include, lock_handle, transport_request); * marks a required argument.',
       ].join('\n'),
     );
   });
@@ -100,23 +103,27 @@ describe('renderInstruction', () => {
           stillToFill: [],
         },
         {
-          tool: 'HandlerLock',
+          tool: 'HandlerWrite',
           lead: 'Lock it',
-          arguments: [['object_type', { from: 'user', value: 'CLASS' }]],
+          arguments: [
+            ['action', { from: 'user', value: 'lock' }],
+            ['object_type', { from: 'user', value: 'CLASS' }],
+          ],
           keeps: ['lock_handle', 'state_handle'],
           stillToFill: [],
         },
         {
-          tool: 'HandlerUpdate',
+          tool: 'HandlerWrite',
           lead: 'Write it',
           arguments: [
+            ['action', { from: 'user', value: 'update' }],
             ['lock_handle', { from: 'step', step: 2, field: 'lock_handle' }],
             ['source_code', { from: 'model', writes: 'the whole new source' }],
           ],
           stillToFill: [],
         },
         {
-          tool: 'HandlerLock',
+          tool: 'HandlerWrite',
           lead: 'Unlock it',
           arguments: [
             ['action', { from: 'user', value: 'unlock' }],
@@ -131,17 +138,17 @@ describe('renderInstruction', () => {
     assert.ok(text.includes('lock_handle: the lock_handle from step 2'));
     assert.ok(
       text.includes(
-        '2. Lock it: call HandlerLock with object_type: "CLASS"; keep the lock_handle and the state_handle it answers.',
+        '2. Lock it: call HandlerWrite with action: "lock", object_type: "CLASS"; keep the lock_handle and the state_handle it answers.',
       ),
     );
     assert.ok(
       text.includes(
-        '3. Write it: call HandlerUpdate with lock_handle: the lock_handle from step 2, source_code: the whole new source.',
+        '3. Write it: call HandlerWrite with action: "update", lock_handle: the lock_handle from step 2, source_code: the whole new source.',
       ),
     );
     assert.ok(
       text.includes(
-        '4. Unlock it: call HandlerLock with action: "unlock", lock_handle: the lock_handle from step 2 — after step 3, whatever it answered.',
+        '4. Unlock it: call HandlerWrite with action: "unlock", lock_handle: the lock_handle from step 2 — after step 3, whatever it answered.',
       ),
     );
     assert.ok(text.endsWith('\nThe change: "add a method"'));
@@ -325,21 +332,23 @@ describe('requiredArguments', () => {
 });
 
 describe('membersOn', () => {
-  it('reads a narrowed HandlerCreate with no kind stated from its on-premise members', () => {
+  // A type entry removes CLASS from every action; a pair entry would keep it
+  // in object_type for the other actions.
+  it('reads a narrowed HandlerWrite with no kind stated from its on-premise members', () => {
     const narrowed = toolOf(
       promptSourceFor(compactToolSet, undefined, {
         transport: 'stdio',
-        denied: ['HandlerCreate.CLASS'],
+        denied: ['HandlerWrite.CLASS'],
         backgroundRuns: false,
       }),
-      'HandlerCreate',
+      'HandlerWrite',
     );
     const whole = toolOf(
       promptSourceFor(compactToolSet, undefined, {
         transport: 'stdio',
         backgroundRuns: false,
       }),
-      'HandlerCreate',
+      'HandlerWrite',
     );
     assert.ok(membersOn(whole, undefined)?.includes('CLASS'));
     const left = membersOn(narrowed, undefined);
@@ -380,7 +389,7 @@ describe('state_handle', () => {
       backgroundRuns: false,
     });
     assert.equal(http.stateHandle, true);
-    assert.ok(hasProperty(toolOf(http, 'HandlerLock'), 'state_handle'));
+    assert.ok(hasProperty(toolOf(http, 'HandlerWrite'), 'state_handle'));
     assert.equal(fullOnprem.stateHandle, false);
     assert.ok(!hasProperty(toolOf(fullOnprem, 'GetClass'), 'state_handle'));
   });

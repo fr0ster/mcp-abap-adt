@@ -176,6 +176,17 @@ interface NarrowingBase {
     original?: { readonly description: string },
   ): VariantToolDefinition;
   /**
+   * Whether the registration `original` serves an action of `actions` (the
+   * actions a list leaves, `undefined`: every action), where a registration
+   * serves only some of the tool's actions (the read-only half of
+   * HandlerWrite, its reads alone): with none it is left out. Absent: it
+   * serves each action left.
+   */
+  servesActionOf?(
+    original: { readonly description: string },
+    actions: readonly string[] | undefined,
+  ): boolean;
+  /**
    * Whether the narrowed tool with `members` left is hinted read-only, where
    * its actions alone do not say it (`hintOfActions`): `original`, the
    * definition it narrows. Absent: by its actions.
@@ -302,6 +313,9 @@ const NARROWING_LIST: readonly Narrowing[] = [
       writeTypesOf(action, variant).some((each) => each === type),
     codes: (variant) => ACTIVATION_CODES[variant],
     codeAction: 'activate',
+    servesActionOf: (original, actions) =>
+      !opensWithTag(original.description, 'read-only') ||
+      keptWriteActions(actions ?? WRITE_ACTIONS).some(isWriteRead),
     codeOf(variant, value) {
       const member = acceptedOf(value, COMPACT_ACTIVATE[variant]);
       return member === undefined ? undefined : COMPACT_ACTIVATE_ROUTES[member];

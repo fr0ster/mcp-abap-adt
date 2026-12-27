@@ -572,10 +572,26 @@ const FAMILY_LABELS: readonly (readonly [string, readonly string[]])[] = [
 ];
 
 /** The deny list of the docs' example for all four binaries. */
+/** The members of a listed tool's `action` enum; none when it has none. */
+function actionEnumOf(tool: Surface['tools'][number]): readonly string[] {
+  // The listing is the server's answer: read as JSON, field by field.
+  const field = (value: unknown, key: string): unknown =>
+    typeof value === 'object' && value !== null && key in value
+      ? Object.entries(value).find(([name]) => name === key)?.[1]
+      : undefined;
+  const members = field(
+    field(field(tool.inputSchema, 'properties'), 'action'),
+    'enum',
+  );
+  return Array.isArray(members)
+    ? members.filter((each): each is string => typeof each === 'string')
+    : [];
+}
+
 const DOCS_SHARED_DENIALS = [
   'Delete*',
-  'HandlerDelete',
-  'HandlerActivate.CLAS/OC',
+  'HandlerWrite.delete',
+  'HandlerWrite.activate.CLAS/OC',
   'HandlerGetData.sql',
 ] as const;
 
@@ -888,7 +904,7 @@ for (const [label, start] of [
                   'GetClass',
                   // A deny of it closes HandlerLock's unlock; an allow opens nothing.
                   'HandlerUnlock',
-                  'HandlerLock.unlock',
+                  'HandlerWrite.unlock',
                 ],
               },
             },
@@ -902,7 +918,7 @@ for (const [label, start] of [
     it('a profile holds no deny-actions: the key stops the start like any unknown one', async () => {
       for (const [served, allow, deny] of [
         [CORE, 'GetClass', 'DeleteClass'],
-        [COMPACT, 'HandlerGet', 'HandlerDelete'],
+        [COMPACT, 'HandlerGet', 'HandlerWrite'],
       ] as const) {
         for (const argv of [['--profile=own'], []]) {
           assert.equal(
@@ -982,7 +998,7 @@ for (const [label, start] of [
             own: {
               'allow-actions': [
                 'HandlerGet.CLASS',
-                'HandlerCreate.CLASS',
+                'HandlerWrite.create.CLASS',
                 'HandlerGetData.sql',
               ],
             },
@@ -1082,48 +1098,48 @@ for (const [label, start] of [
     it('a lock left without its unlock: the refusal says the two go together', async () => {
       const lockAlone = await refusalOf(
         COMPACT,
-        { profiles: { own: { 'allow-actions': ['HandlerLock.lock'] } } },
+        { profiles: { own: { 'allow-actions': ['HandlerWrite.lock'] } } },
         ['--profile=own'],
       );
       assert.equal(
         lockAlone,
-        '[MCP] Tool profile "own": it leaves this tool set no tool: HandlerLock.lock is served only together with HandlerLock.unlock; the server did not start',
+        '[MCP] Tool profile "own": it leaves this tool set no tool: HandlerWrite.lock is served only together with HandlerWrite.unlock; the server did not start',
       );
       const besides = await refusalOf(
         COMPACT,
         {
           profiles: {
-            own: { 'allow-actions': ['HandlerLock.lock', 'HandlerGetData'] },
+            own: { 'allow-actions': ['HandlerWrite.lock', 'HandlerGetData'] },
           },
         },
         ['--profile=own'],
       );
       assert.ok(
         besides.includes(
-          'this launch does not serve HandlerGetData; HandlerLock.lock is served only together with HandlerLock.unlock;',
+          'this launch does not serve HandlerGetData; HandlerWrite.lock is served only together with HandlerWrite.unlock;',
         ),
         besides,
       );
       // Under ro the tool itself is not served: no unlock would bring it.
       const readOnly = await refusalOf(
         COMPACT,
-        { profiles: { own: { 'allow-actions': ['HandlerLock.lock'] } } },
+        { profiles: { own: { 'allow-actions': ['HandlerWrite.lock'] } } },
         ['--profile=own', '--set=ro'],
       );
       assert.ok(
-        readOnly.includes('this launch does not serve HandlerLock.lock;'),
+        readOnly.includes('this launch does not serve HandlerWrite.lock;'),
         readOnly,
       );
       const both = surface(
         await start(COMPACT, ['--profile=own'], {
           profiles: {
             own: {
-              'allow-actions': ['HandlerLock.lock', 'HandlerLock.unlock'],
+              'allow-actions': ['HandlerWrite.lock', 'HandlerWrite.unlock'],
             },
           },
         }),
       );
-      assert.ok(both.tools.some((tool) => tool.name === 'HandlerLock'));
+      assert.ok(both.tools.some((tool) => tool.name === 'HandlerWrite'));
     });
 
     /** A restriction list in each of its three forms. */
@@ -1188,7 +1204,7 @@ for (const [label, start] of [
 
     it('a pattern that matches nothing in either family stops the start', async () => {
       for (const [served, value, faults] of [
-        [CORE, '*,Delete*,HandlerDel*,Foo*', '"Foo*"'],
+        [CORE, '*,Delete*,HandlerWr*,Foo*', '"Foo*"'],
         [
           COMPACT,
           'Handler*,HandlerGet.C*,HandlerGet.Q*,Get*',
@@ -1235,11 +1251,15 @@ for (const [label, start] of [
       for (const [served, theirs, gone, kept] of [
         [
           CORE,
-          ['HandlerDelete', 'HandlerActivate.CLAS/OC', 'HandlerGetData.sql'],
+          [
+            'HandlerWrite.delete',
+            'HandlerWrite.activate.CLAS/OC',
+            'HandlerGetData.sql',
+          ],
           'DeleteClass',
           'UpdateClass',
         ],
-        [COMPACT, ['Delete*'], 'HandlerDelete', 'HandlerUpdate'],
+        [COMPACT, ['Delete*'], 'HandlerWrite.delete', 'HandlerWrite.update'],
       ] as const) {
         for (const [list, cli, env] of FORMS.slice(1)) {
           const ways: readonly (readonly [
@@ -1259,7 +1279,11 @@ for (const [label, start] of [
             for (const name of Object.keys(variables)) {
               delete process.env[name];
             }
-            const names = started.tools.map((tool) => tool.name);
+            // A tool by its name, and HandlerWrite's actions as `Tool.action`.
+            const names = started.tools.flatMap((tool) => [
+              tool.name,
+              ...actionEnumOf(tool).map((action) => `${tool.name}.${action}`),
+            ]);
             assert.equal(names.includes(gone), false, `${cli} ${gone}`);
             assert.ok(names.includes(kept), `${cli} ${kept}`);
             assert.ok(
@@ -1350,7 +1374,7 @@ for (const [label, start] of [
       for (const [served, entry, here] of [
         [CORE, 'RuntimeRunProgram', 'GetClass'],
         [COMPACT, 'HandlerProfileRun.PROGRAM', 'HandlerGet.CLASS'],
-        [COMPACT, 'HandlerCreate.PROGRAM', 'HandlerGet.CLASS'],
+        [COMPACT, 'HandlerWrite.create.PROGRAM', 'HandlerGet.CLASS'],
       ] as const) {
         for (const [list, cli] of FORMS) {
           for (const [kind, named] of [
@@ -1425,7 +1449,7 @@ for (const [label, start] of [
         [CORE, 'GetSqlQuery', [], 'none'],
         [CORE, 'SessionOpen', [], 'Streamable HTTP'],
         [CORE, 'LogoffLeftoverSession', [], 'stdio'],
-        [COMPACT, 'HandlerUpdate.CLASS', ['--set=ro'], 'none'],
+        [COMPACT, 'HandlerWrite.update.CLASS', ['--set=ro'], 'none'],
         [COMPACT, 'HandlerGetData.sql', [], 'none'],
         [COMPACT, 'HandlerSession.open', [], 'Streamable HTTP'],
         [COMPACT, 'HandlerSession.leftover_logoff', [], 'stdio'],
@@ -1446,17 +1470,24 @@ for (const [label, start] of [
     });
 
     it('compact: the 23.x HandlerUnlock keeps its effect in the lists that deny or hide, and is a fault in an allow list', async () => {
-      const actionsOf = (started: Surface) =>
-        JSON.stringify(
-          started.tools.find((tool) => tool.name === 'HandlerLock')
-            ?.inputSchema ?? null,
+      // The 23.x unlock tool is HandlerWrite's unlock now: denied, lock
+      // and unlock go together.
+      const actionsOf = (started: Surface) => {
+        const write = started.tools.find(
+          (tool) => tool.name === 'HandlerWrite',
         );
+        return write === undefined
+          ? 'none'
+          : actionEnumOf(write)
+              .filter((action) => action === 'lock' || action === 'unlock')
+              .join();
+      };
       for (const name of ['HandlerUnlock', 'HandlerUnl*']) {
         for (const cli of ['--deny-actions', '--script-only-actions']) {
           const started = surface(
             await start(COMPACT, [WHOLE, `${cli}=${name}`]),
           );
-          assert.equal(actionsOf(started), 'null', cli);
+          assert.equal(actionsOf(started), '', cli);
           assert.equal(
             started.lines.some((line) => line.includes('matching nothing')),
             false,

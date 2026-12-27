@@ -58,12 +58,7 @@ const CHANGING_VERBS = [
 
 /** The compact tools that change a repository object, named by a prefix and a verb. */
 const CHANGING_BY_NAME: ReadonlySet<string> = new Set([
-  'HandlerCreate',
-  'HandlerUpdate',
-  'HandlerUpdatePartial',
-  'HandlerDelete',
-  'HandlerActivate',
-  'HandlerLock',
+  'HandlerWrite',
   'HandlerTransport',
 ]);
 
@@ -166,9 +161,13 @@ function readOnlyByName(name: string): boolean {
 
 /**
  * The tools that serve their reads alone in a read-only set: there they
- * change nothing (compact's HandlerAbapGit, 2026-12-26).
+ * change nothing (compact's HandlerAbapGit, 2026-12-26; HandlerWrite's
+ * read half, its delete_check, validate, binding_types and activation reads).
  */
-const READS_ALONE_UNDER_RO: ReadonlySet<string> = new Set(['HandlerAbapGit']);
+const READS_ALONE_UNDER_RO: ReadonlySet<string> = new Set([
+  'HandlerAbapGit',
+  'HandlerWrite',
+]);
 
 /** The values of `tool`'s `action` enum as `tools/list` publishes it; none where it has no such enum. */
 function servedActions(tool: ServedTool): string[] {
@@ -344,8 +343,7 @@ describe('tool descriptions are purely functional', () => {
       'ActivateClass',
       'MoveTransportObjects',
       'RemoveTransportObject',
-      'HandlerUpdate',
-      'HandlerLock',
+      'HandlerWrite',
       'HandlerTransport',
       'RunUnitTest',
       'RunAbapUnit',

@@ -182,7 +182,8 @@ const call = async (name: string, args: Record<string, unknown>) => {
 };
 
 it("the idle bound of an embedder's instance holding a lock logs its session off; the instance lives on and its next call logs on afresh", async () => {
-  const locked = await call('HandlerLock', {
+  const locked = await call('HandlerWrite', {
+    action: 'lock',
     object_type: 'CLASS',
     object_name: 'ZCL_IDLE',
   });
@@ -196,7 +197,7 @@ it("the idle bound of an embedder's instance holding a lock logs its session off
   // The handle went with the session: an unlock under it is refused before
   // any connection is taken — nothing sent, no logon either.
   const before = standIn.requests.length;
-  const unlocked = await call('HandlerLock', {
+  const unlocked = await call('HandlerWrite', {
     action: 'unlock',
     object_type: 'CLASS',
     object_name: 'ZCL_IDLE',
@@ -206,7 +207,8 @@ it("the idle bound of an embedder's instance holding a lock logs its session off
   assert.deepStrictEqual(standIn.requests.slice(before), []);
 
   // The instance is still usable: the next lock logs on afresh.
-  const again = await call('HandlerLock', {
+  const again = await call('HandlerWrite', {
+    action: 'lock',
     object_type: 'CLASS',
     object_name: 'ZCL_IDLE',
   });
@@ -220,7 +222,8 @@ it("the idle bound of an embedder's instance holding a lock logs its session off
 it("the idle bound of an embedder's instance holding nothing it lets go of keeps the session", async () => {
   assert.equal(
     (
-      await call('HandlerLock', {
+      await call('HandlerWrite', {
+        action: 'lock',
         object_type: 'CLASS',
         object_name: 'ZCL_IDLE',
       })
@@ -229,7 +232,7 @@ it("the idle bound of an embedder's instance holding nothing it lets go of keeps
   );
   assert.equal(
     (
-      await call('HandlerLock', {
+      await call('HandlerWrite', {
         action: 'unlock',
         object_type: 'CLASS',
         object_name: 'ZCL_IDLE',
@@ -248,7 +251,8 @@ it("the idle bound of an embedder's instance holding a package lock logs that lo
   // The main session first: a call that logs it on.
   assert.equal(
     (
-      await call('HandlerLock', {
+      await call('HandlerWrite', {
+        action: 'lock',
         object_type: 'CLASS',
         object_name: 'ZCL_IDLE',
       })
@@ -257,7 +261,7 @@ it("the idle bound of an embedder's instance holding a package lock logs that lo
   );
   assert.equal(
     (
-      await call('HandlerLock', {
+      await call('HandlerWrite', {
         action: 'unlock',
         object_type: 'CLASS',
         object_name: 'ZCL_IDLE',

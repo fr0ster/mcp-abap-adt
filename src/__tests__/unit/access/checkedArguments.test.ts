@@ -190,11 +190,20 @@ const FULL: ReadonlyArray<readonly [readonly string[], readonly string[]]> = [
 ];
 
 const COMPACT: ReadonlyArray<readonly [string, readonly string[]]> = [
-  ['HandlerCreate', ['package_name', 'super_package', 'transport_request']],
-  ['HandlerUpdate', ['package_name', 'transport_request']],
-  ['HandlerUpdatePartial', ['transport_request']],
-  ['HandlerDelete', ['package_name', 'transport_request']],
-  ['HandlerLock', ['object_name']],
+  // HandlerWrite: create's, update's and delete's package and request,
+  // lock's package object (`object_name`, PACKAGE) and activate's entries
+  // and single form (`object_name` again).
+  [
+    'HandlerWrite',
+    [
+      'object_name',
+      'object_name',
+      'objects[].name',
+      'package_name',
+      'super_package',
+      'transport_request',
+    ],
+  ],
   [
     'HandlerTransport',
     [
@@ -205,7 +214,6 @@ const COMPACT: ReadonlyArray<readonly [string, readonly string[]]> = [
     ],
   ],
   ['HandlerUnitTestRun', ['target.name']],
-  ['HandlerActivate', ['object_name', 'objects[].name']],
 ];
 
 const argumentsOf = (checked: CheckedArguments): string[] =>
@@ -264,12 +272,7 @@ describe('the checked package and request arguments', () => {
   it('checks no read the -ro twins serve', () => {
     const full = checkedOf(fullToolSet);
     const compact = checkedOf(compactToolSet);
-    for (const tool of [
-      'GetPackage',
-      'GetTransport',
-      'HandlerGet',
-      'HandlerValidate',
-    ]) {
+    for (const tool of ['GetPackage', 'GetTransport', 'HandlerGet']) {
       assert.equal(full.has(tool) || compact.has(tool), false, tool);
     }
   });
@@ -393,23 +396,35 @@ describe('the checked SQL queries (#443)', () => {
 });
 
 describe('isPackageCreate', () => {
-  it('is true for exactly CreatePackage and HandlerCreate with PACKAGE', () => {
+  it("is true for exactly CreatePackage and HandlerWrite's create with PACKAGE", () => {
     assert.equal(isPackageCreate('CreatePackage', {}), true);
     assert.equal(
-      isPackageCreate('HandlerCreate', { object_type: 'PACKAGE' }),
+      isPackageCreate('HandlerWrite', {
+        action: 'create',
+        object_type: 'PACKAGE',
+      }),
       true,
     );
     assert.equal(
-      isPackageCreate('HandlerCreate', { object_type: 'package' }),
+      isPackageCreate('HandlerWrite', {
+        action: 'create',
+        object_type: 'package',
+      }),
       true,
     );
     assert.equal(isPackageCreate('CheckPackage', {}), false);
     assert.equal(
-      isPackageCreate('HandlerValidate', { object_type: 'PACKAGE' }),
+      isPackageCreate('HandlerWrite', {
+        action: 'validate',
+        object_type: 'PACKAGE',
+      }),
       false,
     );
     assert.equal(
-      isPackageCreate('HandlerCreate', { object_type: 'CLASS' }),
+      isPackageCreate('HandlerWrite', {
+        action: 'create',
+        object_type: 'CLASS',
+      }),
       false,
     );
   });
@@ -448,7 +463,7 @@ describe('accessCallOf', () => {
       { object_type: 'PACKAGE', object_name: 'zfoo' },
       { object_type: 'package', object_name: 'zfoo', super_package: 'ZROOT' },
     ]) {
-      assert.deepEqual(accessCallOf('HandlerLock', lock, args)?.packages, [
+      assert.deepEqual(accessCallOf('HandlerWrite', lock, args)?.packages, [
         { argument: 'object_name', value: 'ZFOO' },
       ]);
     }
@@ -456,7 +471,7 @@ describe('accessCallOf', () => {
 
   it('names nothing for a lock of an object that is not a package', () => {
     assert.equal(
-      accessCallOf('HandlerLock', lock, {
+      accessCallOf('HandlerWrite', lock, {
         object_type: 'CLASS',
         object_name: 'ZCL_FOO',
       }),
@@ -476,14 +491,15 @@ describe('accessCallOf', () => {
 
   it('names the string values, trimmed and upper-cased', () => {
     assert.deepEqual(
-      accessCallOf('HandlerCreate', checked, {
+      accessCallOf('HandlerWrite', checked, {
+        action: 'create',
         object_type: 'PACKAGE',
         package_name: ' zfoo ',
         super_package: 'ZROOT',
         transport_request: 'a4hk900123',
       }),
       {
-        tool: 'HandlerCreate',
+        tool: 'HandlerWrite',
         dispatch: 'PACKAGE',
         packages: [
           { argument: 'package_name', value: 'ZFOO' },
@@ -562,7 +578,7 @@ describe('readOnlyToolNames', () => {
     );
   });
 
-  it('is the tools of the ro sets, but those that debug, run code or log a session off', () => {
+  it('is the tools of the ro sets, but those that debug, run code, log a session off or also write', () => {
     const other = [...READ_ONLY].filter(
       (name) => !readOnlyToolNames().has(name),
     );
@@ -588,6 +604,8 @@ describe('readOnlyToolNames', () => {
         'HandlerUnitTestRun',
         'HandlerProfileSchedule',
         'HandlerProfileRun',
+        // Its reads are in the ro set, its writes beside them: it writes.
+        'HandlerWrite',
         'LogoffLeftoverSession',
       ].sort(),
     );

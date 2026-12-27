@@ -313,16 +313,18 @@ describe("a run's communication batch", () => {
   });
 
   it('records a write as it does for the model, under what the script may call', async () => {
-    const w = await world(compact, { denied: ['HandlerDelete'] });
+    const w = await world(compact, { denied: ['HandlerWrite.delete'] });
     const run = await w.run();
     await run.call('HandlerBatch', { action: 'begin' });
-    const locked = await run.call('HandlerLock', {
+    const locked = await run.call('HandlerWrite', {
+      action: 'lock',
       object_type: 'CLASS',
       object_name: 'ZCL_A',
     });
     assert.equal(locked.isError, false, locked.text);
     assert.equal(locked.text, '');
-    const denied = await run.call('HandlerDelete', {
+    const denied = await run.call('HandlerWrite', {
+      action: 'delete',
       object_type: 'CLASS',
       object_name: 'ZCL_A',
     });

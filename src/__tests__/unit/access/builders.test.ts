@@ -28,6 +28,10 @@ import {
   handlerSessionTool,
   SESSION_ACTIONS,
 } from '../../../lib/compact/session/handleHandlerSession';
+import {
+  HANDLER_WRITE,
+  handlerWriteToolDefinition,
+} from '../../../lib/compact/write/definitions';
 import type {
   ToolDefinition,
   VariantToolDefinition,
@@ -36,14 +40,21 @@ import { type JsonSchema, listedJson } from '../../helpers/listedJson';
 
 const VARIANTS: readonly ProjectionVariant[] = ['onprem', 'cloud'];
 
-/** Every registered definition of a narrowed tool, by name. */
+/**
+ * Every registered definition of a narrowed tool, by name. HandlerWrite's
+ * is the one a set serving both halves joins (its two halves register one
+ * each).
+ */
 const REGISTERED: ReadonlyMap<string, ToolDefinition> = new Map(
   [
     ...[
       ...compactModifyEntries(),
       ...compactReadOnlyEntries(),
       ...compactDataEntries(),
-    ].map((entry) => entry.toolDefinition),
+    ]
+      .map((entry) => entry.toolDefinition)
+      .filter((definition) => definition.name !== HANDLER_WRITE),
+    handlerWriteToolDefinition('all'),
     batch,
     debug,
     handlerSessionTool(SESSION_ACTIONS),
@@ -116,6 +127,7 @@ const tokenCharacter = (c: string | undefined): boolean =>
 
 /** Prose that holds a value's name as a plain word, not the value. */
 const PROSE: ReadonlyArray<readonly [string, string]> = [
+  ['DDL', 'Complete DDL source code of the DDL source'],
   ['DDL', 'Complete DDL source code'],
   ['open', 'an open batch'],
   // The host's state_handle words: where the handle comes from (HandlerSession).
@@ -190,7 +202,19 @@ for (const [tool, narrowing] of NARROWINGS) {
       for (const removed of all) {
         it(`${variant}: ${removed} removed leaves no trace of it`, () => {
           const left = all.filter((value) => value !== removed);
-          const definition = narrowing.definition(variant, left, undefined);
+          // HandlerWrite is narrowed by its pairs: a type gone from every
+          // action is the pair rule's, the values decide nothing.
+          const definition =
+            tool === HANDLER_WRITE
+              ? narrowing.definition(
+                  variant,
+                  left,
+                  undefined,
+                  undefined,
+                  undefined,
+                  (type) => type !== removed,
+                )
+              : narrowing.definition(variant, left, undefined);
           const listed = enumOf(definition, argument);
           assert.equal(listed.includes(removed), false, 'in the enum');
           for (const value of left) {
@@ -293,8 +317,8 @@ describe('the narrowed cases the plan names', () => {
     );
   });
 
-  it('HandlerActivate without CLAS/OC: the code arguments take the codes left, as written only', () => {
-    const activate = narrowing('HandlerActivate');
+  it("HandlerWrite's activate without CLAS/OC: the code arguments take the codes left, as written only", () => {
+    const activate = narrowing('HandlerWrite');
     const codes = activate.codes?.('onprem') ?? [];
     const definition = activate.definition(
       'onprem',
@@ -305,14 +329,18 @@ describe('the narrowed cases the plan names', () => {
     assert.ok(objectType.includes('CLASS'));
     assert.ok(objectType.includes('BEHAVIOR_IMPLEMENTATION'));
     for (const args of [
-      { object_adt_type: 'clas/oc', object_name: 'Z' },
-      { object_adt_type: 'CLAS/OC', object_name: 'Z' },
-      { objects: [{ name: 'Z', type: 'class' }] },
+      { action: 'activate', object_adt_type: 'clas/oc', object_name: 'Z' },
+      { action: 'activate', object_adt_type: 'CLAS/OC', object_name: 'Z' },
+      {
+        action: 'activate',
+        objects: [{ object_name: 'Z', object_adt_type: 'CLAS/OC' }],
+      },
     ]) {
       assert.equal(definition.inputSchema.safeParse(args).success, false);
     }
     assert.equal(
       definition.inputSchema.safeParse({
+        action: 'activate',
         object_adt_type: 'INTF/OI',
         object_name: 'Z',
       }).success,

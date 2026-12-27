@@ -140,7 +140,15 @@ function compactRowOf<M extends PromptObjectType>(
         (type) => type === member,
       )) &&
       (allowsAction === undefined || allowsAction(member, action)));
-  return offers(source, tool, member) && takes && alsoNeeds(member)
+  // A group's half may list the tool without the action (compact-ro's
+  // HandlerWrite serves its reads alone): the listed action enum decides.
+  const servesAction =
+    action === undefined ||
+    tool?.inputSchema.shape.action?.safeParse(action).success === true;
+  return offers(source, tool, member) &&
+    servesAction &&
+    takes &&
+    alsoNeeds(member)
     ? {
         family: 'compact',
         type: member,

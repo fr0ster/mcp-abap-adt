@@ -343,7 +343,7 @@ const METADATA_READS: Array<[string, Record<string, unknown>]> = [
   ['MESSAGE_CLASS', { message_class_name: 'MSAG_A' }],
 ];
 
-/** The object types `HandlerLock` / `HandlerUnlock` take but `PACKAGE`. */
+/** The object types HandlerWrite's `lock` / `unlock` take but `PACKAGE`. */
 const LOCKED_TYPES: Array<[string, string]> = [
   ['SERVICE_DEFINITION', 'SRVD_A'],
   ['SERVICE_BINDING', 'SRVB_A'],
@@ -372,65 +372,64 @@ const LOCKED_TYPES: Array<[string, string]> = [
 /** A metadata document as `HandlerGet` part `metadata` answers it. */
 const DOCUMENT = '<?xml version="1.0" encoding="utf-8"?><document/>';
 
-/** `HandlerUpdate` under `lock_handle`: every type but PACKAGE, one write each. */
+/** HandlerWrite's `update` under `lock_handle`: every type but PACKAGE, one write each. */
 const SOURCE_WRITES: Array<[string, Record<string, unknown>]> = [
   [
     'CLASS_TEXT_ELEMENTS',
     {
-      class_name: 'CLAS_A',
+      object_name: 'CLAS_A',
       symbols: [{ key: '001', text: 'Text', max_length: 10 }],
     },
   ],
-  ['DOMAIN', { domain_name: 'DOM_A', source_code: DOCUMENT }],
-  ['DATA_ELEMENT', { data_element_name: 'DTEL_A', source_code: DOCUMENT }],
-  ['FUNCTION_GROUP', { function_group_name: 'FUGR_A', source_code: DOCUMENT }],
-  ['TABLE_TYPE', { table_type_name: 'TTYP_A', source_code: DOCUMENT }],
-  ['INCLUDE', { include_name: 'INCL_A', source_code: 'source text' }],
-  ['TYPE_GROUP', { type_group_name: 'TG_A', source_code: 'source text' }],
+  ['DOMAIN', { object_name: 'DOM_A', source_code: DOCUMENT }],
+  ['DATA_ELEMENT', { object_name: 'DTEL_A', source_code: DOCUMENT }],
+  ['FUNCTION_GROUP', { object_name: 'FUGR_A', source_code: DOCUMENT }],
+  ['TABLE_TYPE', { object_name: 'TTYP_A', source_code: DOCUMENT }],
+  ['INCLUDE', { object_name: 'INCL_A', source_code: 'source text' }],
+  ['TYPE_GROUP', { object_name: 'TG_A', source_code: 'source text' }],
   [
     'ADOBE_FORM',
-    { adobe_form_name: 'AF_A', part: 'metadata', source_code: DOCUMENT },
+    { object_name: 'AF_A', part: 'metadata', source_code: DOCUMENT },
   ],
   [
     'INCLUDE',
-    { include_name: 'INCL_A', part: 'metadata', source_code: DOCUMENT },
+    { object_name: 'INCL_A', part: 'metadata', source_code: DOCUMENT },
   ],
-  ['TABLE', { table_name: 'TAB_A', ddl_code: 'source text' }],
-  ['STRUCTURE', { structure_name: 'STRU_A', ddl_code: 'source text' }],
-  ['DDL', { ddl_name: 'DDL_A', ddl_source: 'source text' }],
-  [
-    'SERVICE_DEFINITION',
-    { service_definition_name: 'SRVD_A', source_code: 'source text' },
-  ],
+  ['TABLE', { object_name: 'TAB_A', ddl_code: 'source text' }],
+  ['STRUCTURE', { object_name: 'STRU_A', ddl_code: 'source text' }],
+  ['DDL', { object_name: 'DDL_A', ddl_source: 'source text' }],
+  ['SERVICE_DEFINITION', { object_name: 'SRVD_A', source_code: 'source text' }],
   [
     'SERVICE_BINDING',
     {
-      service_binding_name: 'SRVB_A',
+      object_name: 'SRVB_A',
       desired_publication_state: 'published',
       binding_variant: 'ODATA_V4_UI',
     },
   ],
-  ['CLASS', { class_name: 'CLAS_A', source_code: 'source text' }],
+  ['CLASS', { object_name: 'CLAS_A', source_code: 'source text' }],
+  // A class include: the class's update with its `include`.
+  ...['testclasses', 'implementations', 'definitions', 'macros'].map(
+    (include): [string, Record<string, unknown>] => [
+      'CLASS',
+      { object_name: 'CLAS_A', include, source_code: 'source text' },
+    ],
+  ),
   [
-    'LOCAL_TEST_CLASS',
-    { class_name: 'CLAS_A', test_class_code: 'source text' },
+    'CDS_UNIT_TEST',
+    { object_name: 'CLAS_T', test_class_source: 'source text' },
   ],
-  ['LOCAL_TYPES', { class_name: 'CLAS_A', local_types_code: 'source text' }],
+  ['PROGRAM', { object_name: 'PROG_A', source_code: 'source text' }],
+  ['INTERFACE', { object_name: 'INTF_A', source_code: 'source text' }],
   [
-    'LOCAL_DEFINITIONS',
-    { class_name: 'CLAS_A', definitions_code: 'source text' },
+    'BEHAVIOR_DEFINITION',
+    { object_name: 'BDEF_A', source_code: 'source text' },
   ],
-  ['LOCAL_MACROS', { class_name: 'CLAS_A', macros_code: 'source text' }],
-  ['UNIT_TEST', { class_name: 'CLAS_A', test_class_source: 'source text' }],
-  ['CDS_UNIT_TEST', { class_name: 'CLAS_T', test_class_source: 'source text' }],
-  ['PROGRAM', { program_name: 'PROG_A', source_code: 'source text' }],
-  ['INTERFACE', { interface_name: 'INTF_A', source_code: 'source text' }],
-  ['BEHAVIOR_DEFINITION', { name: 'BDEF_A', source_code: 'source text' }],
   [
     'BEHAVIOR_IMPLEMENTATION',
-    { class_name: 'BIMP_A', implementation_code: 'source text' },
+    { object_name: 'BIMP_A', implementation_code: 'source text' },
   ],
-  ['METADATA_EXTENSION', { name: 'DDLX_A', source_code: 'source text' }],
+  ['METADATA_EXTENSION', { object_name: 'DDLX_A', source_code: 'source text' }],
 ];
 
 /** The compact set's single-request calls. */
@@ -539,6 +538,11 @@ const COMPACT: BatchEntryCase[] = [
   ...['activation_status', 'activation_results'].map((part) => ({
     tool: 'HandlerGet',
     args: { part, run_id: 'RUN_A' },
+  })),
+  // HandlerWrite reads the same runs by its actions.
+  ...['activation_status', 'activation_results'].map((action) => ({
+    tool: 'HandlerWrite',
+    args: { action, run_id: 'RUN_A' },
   })),
   ...[
     { object_type: 'TABLE', table_name: 'TAB_A' },
@@ -652,7 +656,7 @@ const COMPACT: BatchEntryCase[] = [
     args: { action: 'list', feed_type: 'gateway_errors', top: 10 },
     body: '<?xml version="1.0" encoding="utf-8"?><atom:feed xmlns:atom="http://www.w3.org/2005/Atom"/>',
   },
-  { tool: 'HandlerServiceBindingListTypes', args: {} },
+  { tool: 'HandlerWrite', args: { action: 'binding_types' } },
   { tool: 'HandlerUnitTestStatus', args: { run_id: 'RUN_A' } },
   { tool: 'HandlerCdsUnitTestStatus', args: { run_id: 'RUN_A' } },
   ...['HandlerUnitTestResult', 'HandlerCdsUnitTestResult'].map((tool) => ({
@@ -666,12 +670,13 @@ const COMPACT: BatchEntryCase[] = [
     body: UNIT_RESULT,
   })),
   ...LOCKED_TYPES.map(([object_type, object_name]) => ({
-    tool: 'HandlerLock',
-    args: { object_type, object_name },
+    tool: 'HandlerWrite',
+    args: { action: 'lock', object_type, object_name },
   })),
   {
-    tool: 'HandlerLock',
+    tool: 'HandlerWrite',
     args: {
+      action: 'lock',
       object_type: 'PACKAGE',
       object_name: 'PKG_A',
       super_package: 'PKG_SUPER',
@@ -679,7 +684,7 @@ const COMPACT: BatchEntryCase[] = [
     connection: 'http',
   },
   ...LOCKED_TYPES.map(([object_type, object_name]) => ({
-    tool: 'HandlerLock',
+    tool: 'HandlerWrite',
     args: {
       action: 'unlock',
       object_type,
@@ -688,7 +693,7 @@ const COMPACT: BatchEntryCase[] = [
     },
   })),
   {
-    tool: 'HandlerLock',
+    tool: 'HandlerWrite',
     args: {
       action: 'unlock',
       object_type: 'PACKAGE',
@@ -698,8 +703,9 @@ const COMPACT: BatchEntryCase[] = [
     connection: 'http',
   },
   ...SOURCE_WRITES.map(([object_type, fields]) => ({
-    tool: 'HandlerUpdate',
+    tool: 'HandlerWrite',
     args: {
+      action: 'update',
       object_type,
       ...fields,
       lock_handle: LOCK_HANDLE,
@@ -710,10 +716,11 @@ const COMPACT: BatchEntryCase[] = [
     },
   })),
   {
-    tool: 'HandlerUpdate',
+    tool: 'HandlerWrite',
     args: {
+      action: 'update',
       object_type: 'PACKAGE',
-      package_name: 'PKG_A',
+      object_name: 'PKG_A',
       source_code: DOCUMENT,
       lock_handle: LOCK_HANDLE,
       transport_request: TRANSPORT,
@@ -722,35 +729,34 @@ const COMPACT: BatchEntryCase[] = [
   },
 ];
 
-/** `HandlerDelete`: the deletion request alone, per type it removes. */
+/** HandlerWrite's `delete`: the deletion request alone, per type it removes. */
 const DELETIONS: Array<[string, Record<string, unknown>]> = [
-  ['PACKAGE', { package_name: 'PKG_A' }],
-  ['DOMAIN', { domain_name: 'DOM_A' }],
-  ['DATA_ELEMENT', { data_element_name: 'DTEL_A' }],
-  ['TABLE', { table_name: 'TAB_A' }],
-  ['STRUCTURE', { structure_name: 'STRU_A' }],
-  ['DDL', { ddl_name: 'DDL_A' }],
-  ['SERVICE_DEFINITION', { service_definition_name: 'SRVD_A' }],
-  ['SERVICE_BINDING', { service_binding_name: 'SRVB_A' }],
-  ['CLASS', { class_name: 'CLAS_A' }],
-  ['CDS_UNIT_TEST', { class_name: 'CLAS_T' }],
-  ['PROGRAM', { program_name: 'PROG_A' }],
-  ['INTERFACE', { interface_name: 'INTF_A' }],
-  ['FUNCTION_GROUP', { function_group_name: 'FUGR_A' }],
-  ['BEHAVIOR_DEFINITION', { behavior_definition_name: 'BDEF_A' }],
-  ['BEHAVIOR_IMPLEMENTATION', { behavior_implementation_name: 'BIMP_A' }],
-  ['METADATA_EXTENSION', { metadata_extension_name: 'DDLX_A' }],
-  ['INCLUDE', { include_name: 'INCL_A' }],
-  ['TABLE_TYPE', { table_type_name: 'TTYP_A' }],
+  ['PACKAGE', { object_name: 'PKG_A' }],
+  ['DOMAIN', { object_name: 'DOM_A' }],
+  ['DATA_ELEMENT', { object_name: 'DTEL_A' }],
+  ['TABLE', { object_name: 'TAB_A' }],
+  ['STRUCTURE', { object_name: 'STRU_A' }],
+  ['DDL', { object_name: 'DDL_A' }],
+  ['SERVICE_DEFINITION', { object_name: 'SRVD_A' }],
+  ['SERVICE_BINDING', { object_name: 'SRVB_A' }],
+  ['CLASS', { object_name: 'CLAS_A' }],
+  ['CDS_UNIT_TEST', { object_name: 'CLAS_T' }],
+  ['PROGRAM', { object_name: 'PROG_A' }],
+  ['INTERFACE', { object_name: 'INTF_A' }],
+  ['FUNCTION_GROUP', { object_name: 'FUGR_A' }],
+  ['BEHAVIOR_DEFINITION', { object_name: 'BDEF_A' }],
+  ['BEHAVIOR_IMPLEMENTATION', { object_name: 'BIMP_A' }],
+  ['METADATA_EXTENSION', { object_name: 'DDLX_A' }],
+  ['INCLUDE', { object_name: 'INCL_A' }],
+  ['TABLE_TYPE', { object_name: 'TTYP_A' }],
 ];
 
-/** `HandlerDelete` of a class include: its empty write under `lock_handle`. */
+/** HandlerWrite's `delete` of a class include: its empty write under `lock_handle`. */
 const EMPTIED_INCLUDES = [
-  'LOCAL_TEST_CLASS',
-  'LOCAL_TYPES',
-  'LOCAL_DEFINITIONS',
-  'LOCAL_MACROS',
-  'UNIT_TEST',
+  'testclasses',
+  'implementations',
+  'definitions',
+  'macros',
 ];
 
 /** The deletion check of every type a deletion request removes. */
@@ -760,111 +766,122 @@ const DELETION_CHECKS: Array<[string, string]> = DELETIONS.map(
 
 const DELETE_CASES: BatchEntryCase[] = [
   ...DELETIONS.map(([object_type, fields]) => ({
-    tool: 'HandlerDelete',
-    args: { object_type, ...fields, transport_request: TRANSPORT },
+    tool: 'HandlerWrite',
+    args: {
+      action: 'delete',
+      object_type,
+      ...fields,
+      transport_request: TRANSPORT,
+    },
     // The metadata extension's DELETE answers an empty 2xx.
     ...(object_type === 'METADATA_EXTENSION' ? {} : { body: DELETED }),
   })),
-  ...EMPTIED_INCLUDES.map((object_type) => ({
-    tool: 'HandlerDelete',
+  ...EMPTIED_INCLUDES.map((include) => ({
+    tool: 'HandlerWrite',
     args: {
-      object_type,
-      class_name: 'CLAS_A',
+      action: 'delete',
+      object_type: 'CLASS',
+      include,
+      object_name: 'CLAS_A',
       lock_handle: LOCK_HANDLE,
       transport_request: TRANSPORT,
     },
   })),
   // A type group: its DELETE under its own `lock_handle`.
   {
-    tool: 'HandlerDelete',
+    tool: 'HandlerWrite',
     args: {
+      action: 'delete',
       object_type: 'TYPE_GROUP',
-      type_group_name: 'TG_A',
+      object_name: 'TG_A',
       lock_handle: LOCK_HANDLE,
       transport_request: TRANSPORT,
     },
   },
   // An Adobe form: its DELETE under its own `lock_handle`.
   {
-    tool: 'HandlerDelete',
+    tool: 'HandlerWrite',
     args: {
+      action: 'delete',
       object_type: 'ADOBE_FORM',
-      adobe_form_name: 'AF_A',
+      object_name: 'AF_A',
       lock_handle: LOCK_HANDLE,
       transport_request: TRANSPORT,
     },
   },
   ...DELETION_CHECKS.map(([object_type, object_name]) => ({
-    tool: 'HandlerDeletionCheck',
-    args: { object_type, object_name },
+    tool: 'HandlerWrite',
+    args: { action: 'delete_check', object_type, object_name },
     body: DELETABLE,
   })),
 ];
 
-/** `HandlerCreate`: the create request alone, per type but PACKAGE and TRANSPORT. */
+/** HandlerWrite's `create`: the create request alone, per type but PACKAGE and TRANSPORT. */
 const CREATES: Array<[string, Record<string, unknown>]> = [
-  ['DOMAIN', { domain_name: 'DOM_A', package_name: 'PKG_A' }],
-  ['DATA_ELEMENT', { data_element_name: 'DTEL_A', package_name: 'PKG_A' }],
-  ['TABLE', { table_name: 'TAB_A', package_name: 'PKG_A' }],
-  ['STRUCTURE', { structure_name: 'STRU_A', package_name: 'PKG_A' }],
-  ['DDL', { ddl_name: 'DDL_A', package_name: 'PKG_A' }],
-  [
-    'SERVICE_DEFINITION',
-    { service_definition_name: 'SRVD_A', package_name: 'PKG_A' },
-  ],
+  ['DOMAIN', { object_name: 'DOM_A', package_name: 'PKG_A' }],
+  ['DATA_ELEMENT', { object_name: 'DTEL_A', package_name: 'PKG_A' }],
+  ['TABLE', { object_name: 'TAB_A', package_name: 'PKG_A' }],
+  ['STRUCTURE', { object_name: 'STRU_A', package_name: 'PKG_A' }],
+  ['DDL', { object_name: 'DDL_A', package_name: 'PKG_A' }],
+  ['SERVICE_DEFINITION', { object_name: 'SRVD_A', package_name: 'PKG_A' }],
   [
     'SERVICE_BINDING',
     {
-      service_binding_name: 'SRVB_A',
+      object_name: 'SRVB_A',
       service_definition_name: 'SRVD_A',
       package_name: 'PKG_A',
     },
   ],
-  ['CLASS', { class_name: 'CLAS_A', package_name: 'PKG_A' }],
-  ['PROGRAM', { program_name: 'PROG_A', package_name: 'PKG_A' }],
-  ['INTERFACE', { interface_name: 'INTF_A', package_name: 'PKG_A' }],
-  ['FUNCTION_GROUP', { function_group_name: 'FUGR_A', package_name: 'PKG_A' }],
+  ['CLASS', { object_name: 'CLAS_A', package_name: 'PKG_A' }],
+  ['PROGRAM', { object_name: 'PROG_A', package_name: 'PKG_A' }],
+  ['INTERFACE', { object_name: 'INTF_A', package_name: 'PKG_A' }],
+  ['FUNCTION_GROUP', { object_name: 'FUGR_A', package_name: 'PKG_A' }],
   [
     'FUNCTION_MODULE',
     {
-      function_module_name: 'FM_A',
-      function_group_name: 'FUGR_A',
+      object_name: 'FM_A',
+      parent_name: 'FUGR_A',
       package_name: 'PKG_A',
     },
   ],
   [
     'BEHAVIOR_DEFINITION',
-    { name: 'BDEF_A', package_name: 'PKG_A', implementation_type: 'Managed' },
+    {
+      object_name: 'BDEF_A',
+      package_name: 'PKG_A',
+      implementation_type: 'Managed',
+    },
   ],
   [
     'BEHAVIOR_IMPLEMENTATION',
     {
-      class_name: 'BP_A',
+      object_name: 'BP_A',
       behavior_definition: 'BDEF_A',
       package_name: 'PKG_A',
     },
   ],
-  ['METADATA_EXTENSION', { name: 'DDLX_A', package_name: 'PKG_A' }],
-  ['INCLUDE', { include_name: 'INCL_A', package_name: 'PKG_A' }],
-  ['TYPE_GROUP', { type_group_name: 'TG_A', package_name: 'PKG_A' }],
+  ['METADATA_EXTENSION', { object_name: 'DDLX_A', package_name: 'PKG_A' }],
+  ['INCLUDE', { object_name: 'INCL_A', package_name: 'PKG_A' }],
+  ['TYPE_GROUP', { object_name: 'TG_A', package_name: 'PKG_A' }],
   [
     'ADOBE_FORM',
-    { adobe_form_name: 'AF_A', package_name: 'PKG_A', description: 'A form' },
+    { object_name: 'AF_A', package_name: 'PKG_A', description: 'A form' },
   ],
-  ['TABLE_TYPE', { table_type_name: 'TTYP_A', package_name: 'PKG_A' }],
-  ['MESSAGE_CLASS', { message_class_name: 'MSAG_A', package_name: 'PKG_A' }],
+  ['TABLE_TYPE', { object_name: 'TTYP_A', package_name: 'PKG_A' }],
+  ['MESSAGE_CLASS', { object_name: 'MSAG_A', package_name: 'PKG_A' }],
 ];
 
 const CREATE_CASES: BatchEntryCase[] = [
   ...CREATES.map(([object_type, fields]) => ({
-    tool: 'HandlerCreate',
-    args: { object_type, ...fields },
+    tool: 'HandlerWrite',
+    args: { action: 'create', object_type, ...fields },
   })),
   {
-    tool: 'HandlerCreate',
+    tool: 'HandlerWrite',
     args: {
+      action: 'create',
       object_type: 'PACKAGE',
-      package_name: 'PKG_A',
+      object_name: 'PKG_A',
       super_package: 'PKG_SUPER',
     },
     connection: 'http',
@@ -947,8 +964,8 @@ const WRITES: BatchEntryCase[] = [
     'METADATA_EXTENSION',
     'BEHAVIOR_IMPLEMENTATION',
   ].map((object_type) => ({
-    tool: 'HandlerActivate',
-    args: { object_type, object_name: 'OBJ_A' },
+    tool: 'HandlerWrite',
+    args: { action: 'activate', object_type, object_name: 'OBJ_A' },
     body: ACTIVATED,
   })),
   // An activation run started: the one POST, answered { run_id }.
@@ -964,19 +981,24 @@ const WRITES: BatchEntryCase[] = [
     'FUNCTION_GROUP_TEXT_ELEMENTS',
     'CLASS_TEXT_ELEMENTS',
   ].map((object_type) => ({
-    tool: 'HandlerActivate',
-    args: { object_type, object_name: 'OBJ_A' },
+    tool: 'HandlerWrite',
+    args: { action: 'activate', object_type, object_name: 'OBJ_A' },
   })),
   {
-    tool: 'HandlerActivate',
-    args: { object_name: 'SRVB_A', object_adt_type: 'SRVB/SVB' },
+    tool: 'HandlerWrite',
+    args: {
+      action: 'activate',
+      object_name: 'SRVB_A',
+      object_adt_type: 'SRVB/SVB',
+    },
   },
   {
-    tool: 'HandlerActivate',
+    tool: 'HandlerWrite',
     args: {
+      action: 'activate',
       objects: [
-        { name: 'DDL_A', type: 'DDLS/DF' },
-        { name: 'BDEF_A', type: 'BDEF/BDO' },
+        { object_name: 'DDL_A', object_adt_type: 'DDLS/DF' },
+        { object_name: 'BDEF_A', object_adt_type: 'BDEF/BDO' },
       ],
     },
   },
@@ -1001,8 +1023,9 @@ const WRITES: BatchEntryCase[] = [
   },
   ...[...COMPACT_TYPES, 'BEHAVIOR_IMPLEMENTATION', 'SERVICE_BINDING'].map(
     (object_type) => ({
-      tool: 'HandlerValidate',
+      tool: 'HandlerWrite',
       args: {
+        action: 'validate',
         object_type,
         object_name: nameOf(object_type),
         package_name: 'PKG_A',
@@ -1016,18 +1039,17 @@ const WRITES: BatchEntryCase[] = [
       body: NAME_FREE,
     }),
   ),
-  ...['ValidateServiceBinding', 'HandlerServiceBindingValidate'].map(
-    (tool) => ({
-      tool,
-      args: {
-        service_binding_name: 'SRVB_A',
-        service_definition_name: 'SRVD_A',
-        package_name: 'PKG_A',
-        description: 'text',
-      },
-      body: NAME_FREE,
-    }),
-  ),
+  // Compact validates a binding through HandlerWrite's `validate` above.
+  {
+    tool: 'ValidateServiceBinding',
+    args: {
+      service_binding_name: 'SRVB_A',
+      service_definition_name: 'SRVD_A',
+      package_name: 'PKG_A',
+      description: 'text',
+    },
+    body: NAME_FREE,
+  },
   {
     tool: 'CreateClass',
     args: {

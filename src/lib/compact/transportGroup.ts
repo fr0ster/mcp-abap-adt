@@ -141,9 +141,9 @@ export const TRANSPORT_CONTRACT = groupContract({
 });
 
 /**
- * `HandlerTransport`'s input schema with `actions`: built by the contract,
- * which refuses a name no action takes by name, never dropping it (§12.3),
- * as the tool refused it before the contract.
+ * `HandlerTransport`'s input schema with `actions`: built by the generic
+ * contract, which refuses a name no action takes by name, never dropping
+ * it (§12.3), as it does for every contract tool.
  */
 function schemaFor(actions: readonly TransportAction[]) {
   return contractSchema(TRANSPORT_CONTRACT, actions);

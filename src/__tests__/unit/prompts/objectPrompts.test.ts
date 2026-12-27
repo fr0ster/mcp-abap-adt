@@ -107,19 +107,21 @@ describe('the worked examples', () => {
     );
   });
 
-  // A class's local include is no type of HandlerWrite (its include
-  // argument names it on a CLASS delete); the delete prompt serves the
-  // types deleted whole, so it answers local_types as not served.
-  it('compact stdio /delete local_types: not a type the delete prompt serves', () => {
-    const text = textOf(promptOf(deletePrompt, compactOnprem), {
-      object_type: 'local_types',
-      name: 'SOME_CLASS',
-    });
-    assert.ok(
-      text.startsWith(
-        'The object_type "local_types" is not served by this server.',
-      ),
-      text,
+  // A class's local include is no type of HandlerWrite: the delete prompt
+  // serves it as CLASS with its include, under the class's lock.
+  it('compact stdio /delete local_types: the class with its include, under its lock', () => {
+    assert.equal(
+      textOf(promptOf(deletePrompt, compactOnprem), {
+        object_type: 'local_types',
+        name: 'SOME_CLASS',
+      }),
+      [
+        'Delete the LOCAL_TYPES of "SOME_CLASS".',
+        '1. Lock the class: call HandlerWrite with action: "lock", object_type: "CLASS", object_name: "SOME_CLASS"; keep the lock_handle it answers.',
+        '2. Call HandlerWrite with action: "delete", object_type: "CLASS", include: "implementations", object_name: "SOME_CLASS", lock_handle: the lock_handle from step 1.',
+        '3. Unlock the class: call HandlerWrite with action: "unlock", object_type: "CLASS", object_name: "SOME_CLASS", lock_handle: the lock_handle from step 1 — after step 2, whatever it answered.',
+        'LOCAL_TYPES takes CLASS(object_name*, transport_request, include implementations); * marks a required argument.',
+      ].join('\n'),
     );
   });
 
@@ -174,8 +176,8 @@ describe('the compact read', () => {
       }),
       [
         'Get the PACKAGE "SOME_PACKAGE".',
-        '1. Call HandlerGet with object_type: "PACKAGE", package_name: "SOME_PACKAGE", part: "metadata", background: false.',
-        'PACKAGE takes PACKAGE(package_name*; part contents: package_name* or package_names*); * marks a required argument.',
+        '1. Call HandlerRead with object_type: "PACKAGE", object_name: "SOME_PACKAGE", part: "metadata", background: false.',
+        'PACKAGE takes PACKAGE(object_name*); * marks a required argument.',
       ].join('\n'),
     );
   });
@@ -188,7 +190,7 @@ describe('the compact read', () => {
     assert.ok(step);
     assert.deepEqual(
       step.arguments.map(([name]) => name),
-      ['object_type', 'class_name', 'background'],
+      ['object_type', 'object_name', 'background'],
     );
   });
 
@@ -204,7 +206,7 @@ describe('the compact read', () => {
     assert.ok(step);
     assert.deepEqual(
       step.arguments.map(([name]) => name),
-      ['object_type', 'class_name'],
+      ['object_type', 'object_name'],
     );
   });
 });
@@ -282,15 +284,16 @@ describe('served counts (spec §6)', () => {
         'compact',
         compactToolSet,
         'onprem',
-        // A class's local includes are deleted as CLASS with their include:
-        // the prompt serves them as before (typing never cuts functionality).
-        { create: 20, get: 26, delete: 26, activate: 20, check: 14 },
+        // A class's local includes are deleted as CLASS with their include,
+        // as before (typing never cuts functionality); UNIT_TEST, the same
+        // test include as LOCAL_TEST_CLASS, is HandlerTest's (D5).
+        { create: 20, get: 26, delete: 25, activate: 20, check: 14 },
       ],
       [
         'compact',
         compactToolSet,
         'cloud',
-        { create: 16, get: 25, delete: 22, activate: 16, check: 14 },
+        { create: 16, get: 25, delete: 21, activate: 16, check: 14 },
       ],
       [
         'compact-ro',

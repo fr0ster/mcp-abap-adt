@@ -29,6 +29,7 @@ import { HANDLER_GET_DRAFT_TYPES } from '../draft/draftTypes';
 import { isMessageClassType } from './compactObjectTypes';
 import { LOCK_ACTIONS } from './compactSchemas';
 import { ROUTED_PURPOSE_TEXTS } from './fieldTexts';
+import { READ_TYPES, type ReadType } from './readGroup';
 import { isEnhancementHost } from './readParts';
 
 /** Each member as the description names it, with the arguments it takes. */
@@ -95,8 +96,7 @@ export function compactCreateDescription(
 type ReadMember = (typeof COMPACT_READ.onprem)[number];
 
 const READ_TOKENS: Tokens<ReadMember> = {
-  PACKAGE:
-    'PACKAGE(object_name*; part contents: object_name* or package_names*)',
+  PACKAGE: 'PACKAGE(object_name*)',
   DOMAIN: 'DOMAIN(object_name*)',
   DATA_ELEMENT: 'DATA_ELEMENT(object_name*)',
   TABLE: 'TABLE(object_name*)',
@@ -139,6 +139,45 @@ const READ_TOKENS: Tokens<ReadMember> = {
     'APPLICATION_LOG(log_object* or object_name*; or log_subobject, log_external_id, log_program, log_transaction, log_user, log_date_from, log_date_to; one at least)',
   PROGRAM_VARIANT: 'PROGRAM_VARIANT(parent_name*, object_name)',
 };
+
+/** The types HandlerRead gained (26.6.0), with the arguments each takes. */
+const GAINED_READ_TOKENS: Tokens<Exclude<ReadType, ReadMember>> = {
+  TRANSACTION: 'TRANSACTION(object_name*)',
+  TRANSFORMATION: 'TRANSFORMATION(object_name*)',
+  ACCESS_CONTROL: 'ACCESS_CONTROL(object_name*)',
+};
+
+/** HandlerRead's member token of `type`: today's table, else a gained type's. */
+function readTypeToken(type: ReadType): string {
+  switch (type) {
+    case 'TRANSACTION':
+    case 'TRANSFORMATION':
+    case 'ACCESS_CONTROL':
+      return GAINED_READ_TOKENS[type];
+    default:
+      return READ_TOKENS[type];
+  }
+}
+
+/** The class local includes HandlerRead reads on `variant` (as CLASS with include). */
+function classIncludeReads(variant: ProjectionVariant): ReadMember[] {
+  return COMPACT_READ[variant].filter(
+    (member) =>
+      member === 'LOCAL_TEST_CLASS' ||
+      member === 'LOCAL_TYPES' ||
+      member === 'LOCAL_DEFINITIONS' ||
+      member === 'LOCAL_MACROS',
+  );
+}
+
+/** HandlerRead's member tokens on `variant`, as its member table lists them. */
+export function readTokens(variant: ProjectionVariant): string[] {
+  return READ_TYPES[variant].flatMap((type) =>
+    type === 'CLASS'
+      ? [readTypeToken(type), ...classIncludeReads(variant).map(readToken)]
+      : [readTypeToken(type)],
+  );
+}
 
 /** A HandlerRead member with the arguments it takes (SC2), as a prompt names it. */
 export function readToken(member: ReadMember): string {
@@ -539,7 +578,9 @@ export function memberTokens(
 ): string {
   const tokens: Record<ObjectTypeTool, () => readonly string[]> = {
     HandlerCreate: () => COMPACT_CREATE[variant].map(createToken),
-    HandlerRead: () => COMPACT_READ[variant].map(readToken),
+    // HandlerRead's types, a class followed by its local includes (read as
+    // CLASS with include).
+    HandlerRead: () => readTokens(variant),
     HandlerUpdate: () => COMPACT_UPDATE[variant].map(updateToken),
     HandlerDelete: () => COMPACT_DELETE[variant].map(deleteToken),
     HandlerLock: () => COMPACT_LOCK[variant].map(lockToken),

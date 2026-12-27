@@ -17,13 +17,18 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { compactToolSet } from '../../../../compact/src/launcher';
 import { StdioServer } from '../../../../server-runtime/src/stdio/StdioServer';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
-import { COMPACT_READ, type VariantValues } from '../../../lib/adtProjections';
 import type { ServerVariant } from '../../../lib/clients';
 import {
   isObjectTypeTool,
   memberTokens,
 } from '../../../lib/compact/compactDescriptions';
-import { COMPACT_READ_TAKES } from '../../../lib/compact/compactSchemas';
+import {
+  READ_FIELD_TAKES,
+  READ_TYPE_PARTS,
+  READ_TYPES,
+  type Takes as ReadTakes,
+  readPartsOn,
+} from '../../../lib/compact/readGroup';
 import { registryOf, type ToolSet } from '../../../lib/toolSet';
 import { compactReadOnlyToolSet as compactRoSet } from '../../helpers/readOnlySets';
 
@@ -35,13 +40,63 @@ interface Takes {
   };
 }
 
-/** The tools whose members pick what they take: their takes and members. */
-const TOOLS: Readonly<
-  Record<string, { readonly takes: Takes; readonly members: VariantValues }>
-> = {
-  // HandlerWrite's takes are per action (its contract's refinement), not
-  // one table: its own tests check them.
-  HandlerGet: { takes: COMPACT_READ_TAKES, members: COMPACT_READ },
+/** One tool's takes and members on a variant. */
+interface Declared {
+  readonly takes: Takes;
+  readonly members: readonly string[];
+}
+
+/**
+ * HandlerRead's takes on `variant`, from its field table: a field with no
+ * part and no type taken by every call, any other by each type it names
+ * (or every type) that reads one of its parts there.
+ */
+function handlerReadOn(variant: ServerVariant): Declared {
+  const fields = Object.entries(READ_FIELD_TAKES);
+  // A part no type reads (object_structure) is read by a call with no
+  // type: a field taken there is taken by every call.
+  const typeless = (takes: ReadTakes): boolean =>
+    takes.types === undefined &&
+    (takes.parts ?? []).some(
+      (part) => !READ_TYPE_PARTS.some((typed) => typed === part),
+    );
+  const restricted = (takes: ReadTakes): boolean =>
+    (takes.parts !== undefined || takes.types !== undefined) &&
+    !typeless(takes);
+  const members = [...READ_TYPES[variant]];
+  return {
+    takes: {
+      every: fields
+        .filter(([, takes]) => !restricted(takes))
+        .map(([field]) => field),
+      members: Object.fromEntries(
+        members.map((type) => [
+          type,
+          fields
+            .filter(
+              ([, takes]) =>
+                restricted(takes) &&
+                (takes.types === undefined || takes.types.includes(type)) &&
+                (takes.parts === undefined ||
+                  takes.parts.some((part) =>
+                    readPartsOn(variant, type).includes(part),
+                  )),
+            )
+            .map(([field]) => field),
+        ]),
+      ),
+    },
+    members,
+  };
+}
+
+/**
+ * The tools whose members pick what they take, on a variant. HandlerWrite's
+ * takes are per action (its contract's refinement), not one table: its own
+ * tests check them.
+ */
+const TOOLS: Readonly<Record<string, (variant: ServerVariant) => Declared>> = {
+  HandlerRead: handlerReadOn,
 };
 
 const SETS: Readonly<Record<string, ToolSet>> = {
@@ -171,10 +226,10 @@ describe('a compact tool offers on each variant the properties its offered membe
         const missing: Record<string, string[]> = {};
         let checked = 0;
         for (const tool of tools) {
-          const declared = TOOLS[tool.name];
+          const declared = TOOLS[tool.name]?.(variant);
           if (declared === undefined) continue;
           checked += 1;
-          const taken = takenOn(declared.takes, declared.members[variant]);
+          const taken = takenOn(declared.takes, declared.members);
           const properties = Object.keys(tool.inputSchema.properties ?? {});
           const extra = properties.filter((property) => !taken.has(property));
           if (extra.length > 0) untaken[tool.name] = extra;
@@ -183,7 +238,8 @@ describe('a compact tool offers on each variant the properties its offered membe
           );
           if (absent.length > 0) missing[tool.name] = absent;
         }
-        assert.ok(checked >= (kind === 'compact' ? 3 : 2));
+        // HandlerRead, on every set (2026-12-27).
+        assert.equal(checked, 1);
         assert.deepStrictEqual(
           { untaken, missing },
           { untaken: {}, missing: {} },
@@ -194,17 +250,18 @@ describe('a compact tool offers on each variant the properties its offered membe
         const tools = await listed(set, variant);
         let read = 0;
         for (const tool of tools) {
-          const declared = TOOLS[tool.name];
-          if (declared === undefined) continue;
+          const declared = TOOLS[tool.name]?.(variant);
+          const onprem = TOOLS[tool.name]?.('onprem');
+          if (declared === undefined || onprem === undefined) continue;
           read += 1;
           // Every property the tool takes on any variant, so a description
           // naming one its variant does not offer is caught too.
-          const properties = takenOn(declared.takes, declared.members.onprem);
+          const properties = takenOn(onprem.takes, onprem.members);
           // The description as served: a purpose of pairs names no
           // argument today, and any it comes to name is checked here.
           for (const [member, argument] of namedArguments(
             tool.description ?? '',
-            declared.members[variant],
+            declared.members,
             properties,
           )) {
             assert.deepStrictEqual(
@@ -218,21 +275,27 @@ describe('a compact tool offers on each variant the properties its offered membe
             );
           }
         }
-        assert.ok(read >= (kind === 'compact' ? 3 : 2));
+        assert.equal(read, 1);
       });
 
       it(`${kind} on ${variant}: every argument the member table names for a member is one that member takes`, async () => {
         const tools = await listed(set, variant);
         let named = 0;
         for (const tool of tools) {
-          const declared = TOOLS[tool.name];
-          if (declared === undefined || !isObjectTypeTool(tool.name)) continue;
-          const properties = takenOn(declared.takes, declared.members.onprem);
+          const declared = TOOLS[tool.name]?.(variant);
+          const onprem = TOOLS[tool.name]?.('onprem');
+          if (
+            declared === undefined ||
+            onprem === undefined ||
+            !isObjectTypeTool(tool.name)
+          )
+            continue;
+          const properties = takenOn(onprem.takes, onprem.members);
           // The members' table (`memberTokens`): each member with the
           // arguments it takes, as the prompts and tool search read it.
           for (const [member, argument] of namedArguments(
             memberTokens(tool.name, variant),
-            declared.members[variant],
+            declared.members,
             properties,
           )) {
             named += 1;

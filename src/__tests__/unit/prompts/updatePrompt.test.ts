@@ -62,7 +62,7 @@ describe('the worked examples', () => {
       ),
       [
         'Update the CLASS "SOME_CLASS".',
-        '1. Read it: call HandlerGet with object_type: "CLASS", class_name: "SOME_CLASS", background: false.',
+        '1. Read it: call HandlerRead with object_type: "CLASS", object_name: "SOME_CLASS", background: false.',
         '2. Lock it: call HandlerWrite with action: "lock", object_type: "CLASS", object_name: "SOME_CLASS"; keep the lock_handle and the state_handle it answers.',
         '3. Write it: call HandlerWrite with action: "update", object_type: "CLASS", object_name: "SOME_CLASS", lock_handle: the lock_handle from step 2, source_code: the whole new source, state_handle: the state_handle from step 2.',
         '4. Unlock it: call HandlerWrite with action: "unlock", object_type: "CLASS", object_name: "SOME_CLASS", lock_handle: the lock_handle from step 2, state_handle: the state_handle from step 2 — after step 3, whatever it answered.',
@@ -80,9 +80,9 @@ describe('the worked examples', () => {
       }),
       [
         'Update the ADOBE_FORM "ZFORM".',
-        '1. Read it: call HandlerGet with object_type: "ADOBE_FORM", adobe_form_name: "ZFORM", part: "layout", background: false.',
+        '1. Read it: call HandlerRead with object_type: "ADOBE_FORM", object_name: "ZFORM", part: "layout", background: false.',
         '2. Lock it: call HandlerWrite with action: "lock", object_type: "ADOBE_FORM", object_name: "ZFORM"; keep the lock_handle it answers.',
-        '3. Read its metadata: call HandlerGet with object_type: "ADOBE_FORM", adobe_form_name: "ZFORM", part: "metadata", background: false.',
+        '3. Read its metadata: call HandlerRead with object_type: "ADOBE_FORM", object_name: "ZFORM", part: "metadata", background: false.',
         '4. Write the metadata back as read: call HandlerWrite with action: "update", object_type: "ADOBE_FORM", object_name: "ZFORM", lock_handle: the lock_handle from step 2, source_code: the metadata from step 3, part: "metadata".',
         '5. Write it: call HandlerWrite with action: "update", object_type: "ADOBE_FORM", object_name: "ZFORM", lock_handle: the lock_handle from step 2, layout: the whole new layout (the XDP), part: "layout".',
         '6. Unlock it: call HandlerWrite with action: "unlock", object_type: "ADOBE_FORM", object_name: "ZFORM", lock_handle: the lock_handle from step 2 — after step 5, whatever it answered.',
@@ -114,7 +114,7 @@ describe('the worked examples', () => {
       }),
       [
         'Update the CLASS "SOME_CLASS".',
-        '1. Read it: call HandlerGet with object_type: "CLASS", class_name: "SOME_CLASS", background: false.',
+        '1. Read it: call HandlerRead with object_type: "CLASS", object_name: "SOME_CLASS", background: false.',
         '2. Lock it: call HandlerWrite with action: "lock", object_type: "CLASS", object_name: "SOME_CLASS"; keep the lock_handle it answers.',
         '3. Write it: call HandlerWrite with action: "update", object_type: "CLASS", object_name: "SOME_CLASS", lock_handle: the lock_handle from step 2, source_code: the whole new source.',
         '4. Unlock it: call HandlerWrite with action: "unlock", object_type: "CLASS", object_name: "SOME_CLASS", lock_handle: the lock_handle from step 2 — after step 3, whatever it answered.',
@@ -148,7 +148,7 @@ describe('the read and the lock per type', () => {
     const lines = text.split('\n');
     assert.equal(
       lines[1],
-      '1. Read it: call HandlerGet with object_type: "PACKAGE", package_name: "SOME_PACKAGE", part: "metadata", background: false.',
+      '1. Read it: call HandlerRead with object_type: "PACKAGE", object_name: "SOME_PACKAGE", part: "metadata", background: false.',
     );
     assert.ok(
       lines[3]?.includes('source_code: the whole new metadata document'),
@@ -219,10 +219,11 @@ describe('served counts (spec §6)', () => {
   for (const [family, set, kind, count] of [
     ['core', fullToolSet, 'onprem', 26],
     ['core', fullToolSet, 'cloud', 22],
-    // A class's local includes are written as CLASS with their include:
-    // the prompt serves them as before (typing never cuts functionality).
-    ['compact', compactToolSet, 'onprem', 26],
-    ['compact', compactToolSet, 'cloud', 22],
+    // A class's local includes are written as CLASS with their include,
+    // as before (typing never cuts functionality); UNIT_TEST, the same test
+    // include as LOCAL_TEST_CLASS, is HandlerTest's (D5).
+    ['compact', compactToolSet, 'onprem', 25],
+    ['compact', compactToolSet, 'cloud', 21],
   ] as const) {
     it(`${family} ${kind}: ${count}`, async () => {
       assert.equal(

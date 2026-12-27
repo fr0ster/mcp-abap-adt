@@ -42,7 +42,16 @@ const TOOLS: readonly ToolTokens[] = [
   {
     tool: 'HandlerRead',
     description: (v) => memberTokens('HandlerRead', v),
-    tokens: (v) => COMPACT_READ[v].map(readToken),
+    // Its types (each one's token, the gained ones too) and a class's local
+    // includes (2026-12-27); a unit test's run is HandlerTest's.
+    tokens: (v) => [
+      ...COMPACT_READ[v]
+        .filter((type) => type !== 'UNIT_TEST' && type !== 'CDS_UNIT_TEST')
+        .map(readToken),
+      'TRANSACTION(object_name*)',
+      'TRANSFORMATION(object_name*)',
+      'ACCESS_CONTROL(object_name*)',
+    ],
   },
   {
     tool: 'HandlerUpdate',
@@ -75,6 +84,10 @@ for (const variant of ['onprem', 'cloud'] as const) {
         assert.ok(listed.length > 0);
         for (const token of listed) {
           assert.ok(text.includes(token), `${tool} lacks ${token}`);
+        }
+        if (tool === 'HandlerRead') {
+          // A unit test's run is no HandlerRead member (2026-12-27).
+          assert.ok(!text.includes('UNIT_TEST('), text);
         }
       });
     }

@@ -49,14 +49,13 @@ import {
 import { handleHandlerDeletionCheck } from '../../../../compact-readonly-entries/src/handlers/handleHandlerDeletionCheck';
 import {
   TOOL_DEFINITION as HandlerRead,
-  handleHandlerGet,
-} from '../../../../compact-readonly-entries/src/handlers/handleHandlerGet';
+  handleHandlerRead,
+} from '../../../../compact-readonly-entries/src/handlers/handleHandlerRead';
 import { handleHandlerTest } from '../../../../compact-readonly-entries/src/handlers/handleHandlerTest';
 import {
   TOOL_DEFINITION as HandlerValidate,
   handleHandlerValidate,
 } from '../../../../compact-readonly-entries/src/handlers/handleHandlerValidate';
-import { handleHandlerVersionHistory } from '../../../../compact-readonly-entries/src/handlers/handleHandlerVersionHistory';
 import { handleActivateObjects } from '../../../handlers/common/high/handleActivateObjects';
 import { handleGetObjectVersionDiff } from '../../../handlers/common/readonly/handleGetObjectVersionDiff';
 import { handleGetObjectVersionSource } from '../../../handlers/common/readonly/handleGetObjectVersionSource';
@@ -79,7 +78,6 @@ import {
   COMPACT_LOCK_ROUTES,
   COMPACT_PROFILE,
   COMPACT_PROFILE_ROUTES,
-  COMPACT_READ,
   COMPACT_READ_ROUTES,
   COMPACT_UNLOCK,
   COMPACT_UNLOCK_ROUTES,
@@ -107,6 +105,7 @@ import {
   memberTokens,
 } from '../../../lib/compact/compactDescriptions';
 import { isMessageClassType } from '../../../lib/compact/compactObjectTypes';
+import { READ_TYPES } from '../../../lib/compact/readGroup';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { resetSystemContextCache } from '../../../lib/systemContext';
 import { declareSystemKind } from '../../../lib/systemKind';
@@ -292,6 +291,7 @@ const VALUES: Readonly<Record<string, string>> = {
   run_id: 'RUN0001',
   transport_number: 'XXXK900001',
   object_name: 'ZOBJ_A',
+  parent_name: 'ZPARENT_A',
   message_class_name: 'ZMSAG_A',
   msgno: '001',
   msgtext: 'X',
@@ -435,10 +435,12 @@ const WALKS: Readonly<Record<string, Walk>> = {
     routes: routesOf(COMPACT_CREATE_ROUTES),
   }),
   'HandlerRead.object_type': walk({
-    values: COMPACT_READ,
+    values: READ_TYPES,
     send: (context, value, variant) =>
-      handleHandlerGet(context, {
+      handleHandlerRead(context, {
         ...compactArguments(stated(HandlerRead, variant), value),
+        // A function module's group, named: no search for it.
+        ...(value === 'FUNCTION_MODULE' ? { parent_name: 'ZFG_A' } : {}),
         // The types whose one part is their metadata (the description's
         // "Parts per type").
         ...(METADATA_ONLY.has(value) ? { part: 'metadata' } : {}),
@@ -451,6 +453,18 @@ const WALKS: Readonly<Record<string, Walk>> = {
       ...LONG_TEXT_READS.map((type): [string, Route] => [type, PREVIEW_ROUTE]),
       // The application logs too (BALHDR, BALDAT, T100; `pins/applicationLog.pins.test.ts`).
       ...TABLE_READS.map((type): [string, Route] => [type, PREVIEW_ROUTE]),
+      // The types HandlerRead gained (26.6.0), by their ADT codes.
+      // A transaction is read by its properties (`pins/repositoryCompact.pins.test.ts`).
+      [
+        'TRANSACTION',
+        {
+          collection: () =>
+            '/sap/bc/adt/repository/informationsystem/objectproperties/values',
+          addressed: true,
+        },
+      ],
+      ['TRANSFORMATION', codeRoute('XSLT/VT')],
+      ['ACCESS_CONTROL', codeRoute('DCLS/DL')],
     ]),
   }),
   'HandlerUpdate.object_type': walk({
@@ -625,16 +639,19 @@ const WALKS: Readonly<Record<string, Walk>> = {
       }),
     routes: routesOf(SINGLE_ACTIVATION_ROUTES),
   }),
-  'HandlerRead.OBJECT_TYPE': walk({
+  // HandlerRead's versions part (26.6.0): each versioned kind, read
+  // through the type HandlerRead names it by.
+  'HandlerRead versions.object_type': walk({
     values: VERSIONED_KINDS,
     send: (context, value) =>
-      handleHandlerVersionHistory(context, {
-        action: 'list',
-        object_type: value,
+      handleHandlerRead(context, {
+        part: 'versions',
+        object_type:
+          value === 'enhancement'
+            ? 'ENHANCEMENT_IMPLEMENTATION'
+            : value.toUpperCase(),
         object_name: 'ZOBJ_A',
-        ...(value === 'function_module'
-          ? { function_group_name: 'ZFG_A' }
-          : {}),
+        ...(value === 'function_module' ? { parent_name: 'ZFG_A' } : {}),
       }),
     routes: routesOf(VERSIONED_ROUTES),
   }),
@@ -754,8 +771,9 @@ describe('every projected value reaches a served path', () => {
         );
       }
     }
-    // Every projected argument walked, and the unlock action of HandlerLock.
-    assert.equal(Object.keys(WALKS).length, PROJECTED_ARGUMENTS.length + 1);
+    // Every projected argument walked, the unlock action of HandlerLock and
+    // HandlerRead's versions part (its kinds, 2026-12-27).
+    assert.equal(Object.keys(WALKS).length, PROJECTED_ARGUMENTS.length + 2);
     assert.ok(cases.length > 400);
   });
 

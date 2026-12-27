@@ -103,7 +103,11 @@ import {
 } from './compact/scriptRuns/group';
 import { HANDLER_SCRIPT } from './compact/scriptRuns/handleHandlerScript';
 import { CompactSessionHandlersGroup } from './compact/session/group';
-import { SESSION_ACTIONS_ON } from './compact/session/handleHandlerSession';
+import {
+  HANDLER_SESSION,
+  SESSION_ACTIONS_ON,
+  sessionReadOnly,
+} from './compact/session/handleHandlerSession';
 import type { RemovedParameter } from './config/authParameters';
 import {
   BINARIES,
@@ -956,12 +960,20 @@ export function readOnlyToolNames(): ReadonlySet<string> {
   };
   return new Set([
     ...COMPACT_READ_ONLY_TOOL_NAMES,
-    // The list alone: a logoff ends a session, so it is no read. Compact's
-    // HandlerSession is named by its read groups.
+    // The list alone: a logoff ends a session, so it is no read.
     ...namesIn([new LeftoverSessionListHandlersGroup(context)]),
     ...(['stdio', 'http'] as const).flatMap((transport) => [
       ...namesIn(coreReadGroups(context, transport, served)),
-      ...namesIn(compactReadGroups(compactReads, context, transport, served)),
+      // Compact's HandlerSession only where the actions its transport
+      // serves hold the read-only tag (`sessionReadOnly`): stdio's
+      // leftover_logoff ends a session, so it is no read there.
+      ...[
+        ...namesIn(compactReadGroups(compactReads, context, transport, served)),
+      ].filter(
+        (name) =>
+          name !== HANDLER_SESSION ||
+          sessionReadOnly(SESSION_ACTIONS_ON[transport]),
+      ),
     ]),
   ]);
 }

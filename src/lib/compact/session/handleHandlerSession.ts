@@ -89,17 +89,36 @@ export const SESSION_CONTRACT = groupContract({
 });
 
 /**
+ * The actions a `[read-only]` tag holds for: the leftover list (a read), and
+ * the long session's `open` / `close`, which keep or end this server's own
+ * instance and change no development object, as the tools they replaced
+ * were tagged. `leftover_logoff` is not: it ends SAP sessions and frees
+ * their locks.
+ */
+const TAGGED_ACTIONS: ReadonlySet<SessionAction> = new Set([
+  'leftover_list',
+  'open',
+  'close',
+]);
+
+/** Whether `HandlerSession` serving `actions` is tagged `[read-only]`: every one of them in {@link TAGGED_ACTIONS}. */
+export function sessionReadOnly(actions: readonly SessionAction[]): boolean {
+  return (
+    actions.length > 0 && actions.every((action) => TAGGED_ACTIONS.has(action))
+  );
+}
+
+/**
  * `HandlerSession`'s description parts with `actions`: each action by its
  * function, the logoff mark explained where the list is served. Tagged
- * read-only: no action changes a development object (a logoff ends a
- * session at SAP, which frees its locks), as an ordered tool is tagged
- * (`ORDERED_TOOLS`).
+ * read-only only where every action served is one the tag holds for
+ * ({@link sessionReadOnly}); never hinted (`ORDERED_TOOLS`).
  */
 export function handlerSessionParts(
   actions: readonly SessionAction[],
 ): DescriptionParts {
   return {
-    tag: 'read-only',
+    ...(sessionReadOnly(actions) ? { tag: 'read-only' as const } : {}),
     purpose: pairsPurpose(actions.map((action) => TEXTS.pairs[action])),
     ...(actions.includes('leftover_list')
       ? { notes: [ownNote(SCRIPT_NOTE_TEXTS.leftoverLogoffMark)] }

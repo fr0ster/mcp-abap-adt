@@ -2064,7 +2064,7 @@
       },
       {
         "name": "HandlerSession",
-        "description": "[read-only] Lists the SAP sessions of this server's destination that an ended server process left behind, which may still hold locks, logs off a leftover SAP session by its handle, releasing every lock it holds and deleting its record. Each session's logoff is written-unanswered when its ended process wrote the logoff before SAP's answer arrived, so SAP has very probably ended it, and unwritten otherwise.",
+        "description": "Lists the SAP sessions of this server's destination that an ended server process left behind, which may still hold locks, logs off a leftover SAP session by its handle, releasing every lock it holds and deleting its record. Each session's logoff is written-unanswered when its ended process wrote the logoff before SAP's answer arrived, so SAP has very probably ended it, and unwritten otherwise.",
         "schema": "9d4963035b958004bfd96953e87534ad0a5c29d371616876ec0cf5fb48910e72"
       },
       {

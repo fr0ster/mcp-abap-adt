@@ -205,6 +205,10 @@ describe('readOnlyHint: the default per set', () => {
       // Compact's HandlerScript is tagged in the reads scope alone (the
       // exporter's, a stated scope), its hint its mark's (handlerScript.test).
       if (name === 'HandlerScript') continue;
+      // Compact's HandlerSession is tagged by the actions it serves: on
+      // stdio its leftover_logoff is no read, so it is not
+      // (handlerSessionTag.test).
+      if (name === 'HandlerSession') continue;
       const description = served.get(name);
       if (description === undefined) absent.push(name);
       else assert.ok(description.startsWith('[read-only]'), name);

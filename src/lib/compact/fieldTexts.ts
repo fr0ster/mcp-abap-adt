@@ -206,8 +206,6 @@ export const FIELD_TEXTS = {
     headings:
       'The list header and four column headers (programs and function groups); a heading given empty or left out is deleted.',
 
-    include_part:
-      'The part of an INCLUDE written: source (when absent) its source, metadata its metadata document. Taken by INCLUDE alone.',
     description:
       'The new short description of a message class, or the long description of a message.',
     lock_handle:
@@ -303,7 +301,6 @@ export const FIELD_TEXTS = {
       'With it start_line and end_line are include lines, as list gives them.',
     read_of_group: 'its group with name the module',
     read_group: 'with name the module',
-    name_bare: "With read: the unit's name.",
     name_lead: 'With a read that names its unit',
     name_units: {
       method: 'a method',
@@ -918,8 +915,6 @@ export const FIELD_TEXTS = {
     with_versions: 'Include versions (virtual_folders).',
     ignore_short_descriptions:
       'Leave out short descriptions (virtual_folders).',
-    part_allowed:
-      'The part served for an explicitly allowed object type or ADT code.',
     include:
       'Include of a CLASS to read in place of its main source, with part source or size: definitions (local definitions), implementations (local types and implementations), macros, testclasses (local test classes). start_line and end_line then count in that include.',
     objects:
@@ -962,14 +957,12 @@ export const FIELD_TEXTS = {
     part_each:
       '; each object type answers the parts it has, and a part outside them is answered with the list of its parts.',
     part_coded: 'Three parts read the repository by ADT address:',
-    part_folder: 'One part reads the repository by ADT address:',
     part_activation:
       'Two parts read an activation run by run_id*: activation_status (its status) and activation_results (the messages it produced).',
     part_size:
       'Size returns the source address, bytes, lines, source_hash and etag without its text.',
     part_absent_sourceless:
       'Absent: the object itself — its source, or its metadata for a type with no source.',
-    part_absent_source: 'Absent: the object itself — its source.',
     part_action_log:
       'action_log: the events of a request or task, its objects added and taken out among them.',
     part_enhancements:
@@ -1103,13 +1096,6 @@ export const FIELD_TEXTS = {
   HandlerServiceBindingListTypes: {
     response_format: 'Response format for protocol types list.',
   },
-  HandlerServiceBindingValidate: {
-    service_binding_name: 'Service binding name to validate.',
-    service_definition_name: 'Service definition name to pair with binding.',
-    service_binding_version: 'Service binding version.',
-    package_name: "The binding's package, which the validation checks.",
-    description: 'Binding description.',
-  },
   HandlerTransport: {
     /** The `action` field's lead; each open action's words follow. */
     action: 'The write',
@@ -1198,8 +1184,6 @@ export const FIELD_TEXTS = {
       'FUNCTION_INCLUDE: the function group of the include. Required with it.',
     object_name:
       'Object name. A function module is named GROUP|MODULE, its function group first, or alone: then the group the repository search names; a function include by the include alone, its function group in function_group_name.',
-    lock_action: 'lock (default): lock the object for editing.',
-    unlock_action: 'unlock: release the lock lock_handle names.',
 
     pool: 'A behavior implementation is locked by the lock of its class.',
   },
@@ -1332,7 +1316,6 @@ export const FIELD_TEXTS = {
     kind_enhancement: 'The list reads an enhancement as a source code plug-in.',
     kind_class_includes:
       'Read the versions of class-enhancement includes as include.',
-    kind_includes: 'Read enhancement versions listed by include as include.',
     kind_content: 'For content reads, use the kind named in the list.',
     statement:
       'Lists an object’s historical versions, reads one version or compares two versions.',
@@ -1387,7 +1370,6 @@ export const FIELD_TEXTS = {
       find_tool: 'Or a schema_uri find_tool answers.',
     },
     name: 'The tool profile to switch to.',
-    at_least_one: 'find_tool takes at least one of task, object, query',
   },
 
   HandlerTest: {
@@ -1448,8 +1430,6 @@ export const PURPOSE_TEXTS = {
   },
   HandlerServiceBindingListTypes:
     'Lists the service binding types the system offers, such as OData V2 and OData V4, in the format asked.',
-  HandlerServiceBindingValidate:
-    "Validates a new OData service binding for a service definition, in the package and version given, by SAP's transport check of its name and package.",
 };
 
 /**

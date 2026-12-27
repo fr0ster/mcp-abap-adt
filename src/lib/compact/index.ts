@@ -106,7 +106,6 @@ export {
   compactLockSchemaFor,
   compactProfileScheduleSchema,
   compactServiceBindingListTypesSchema,
-  compactServiceBindingValidateSchema,
   compactTransportSchema,
   compactUnitTestRunSchema,
   compactUpdateSchema,
@@ -205,6 +204,7 @@ export {
 } from './runGroup.js';
 export {
   HANDLER_SEARCH,
+  type HandlerSearchArgs,
   handlerSearchDefinition,
   handlerSearchDefinitionFor,
   handlerSearchParts,

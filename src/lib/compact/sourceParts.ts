@@ -218,7 +218,7 @@ function granularFields(kept: readonly string[]) {
       ),
     name: nonBlankText('name must not be blank').describe(
       named.length === 0
-        ? T.name_bare
+        ? `${T.name_lead}${T.name_tail}.`
         : `${T.name_lead} (${units.join(', ')})${T.name_tail}${when(kept.includes('FUNCTION_MODULE') && named.some((read) => PARTIAL_READS[read].name === 'group'), T.name_module)}.`,
     ),
     occurrence: z

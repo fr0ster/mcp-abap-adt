@@ -312,10 +312,8 @@ export function versionHistoryDefinitionFor(
   const kindWords = [V.kind];
   if (listsEnhancements) {
     kindWords.push(V.kind_enhancement);
-    if (readsIncludes) {
-      kindWords.push(
-        keptKinds.includes('class') ? V.kind_class_includes : V.kind_includes,
-      );
+    if (readsIncludes && keptKinds.includes('class')) {
+      kindWords.push(V.kind_class_includes);
     }
   }
   if (actions.some((action) => action !== 'list')) {

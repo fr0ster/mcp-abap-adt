@@ -112,7 +112,7 @@ export const SHARED_FIELD_NAMES: readonly SharedFieldName[] =
 
 /** The type each shared field declares, by name. */
 type SharedSchemas = {
-  readonly [K in SharedEnumName]: z.ZodEnum;
+  readonly [K in SharedEnumName]: z.ZodEnum<Readonly<Record<string, string>>>;
 } & {
   readonly [K in keyof typeof COUNTS]: z.ZodNumber;
 } & {
@@ -335,6 +335,41 @@ export interface ObjectItem<
       : ItemField;
   };
 }
+
+/** The names `item` lists optional. */
+type OptionalOf<I> = I extends { readonly optional: readonly (infer N)[] }
+  ? N
+  : never;
+
+/** The output of a shared declaration's type. */
+type SharedOutput<F> =
+  F extends SharedField<infer N> ? z.output<SharedSchemaOf<N>> : never;
+
+/**
+ * One `objects` item as `item` (an {@link ObjectItem}, kept as typed)
+ * declares it: its shared fields' outputs, those it lists optional given or
+ * absent, and its own fields' outputs.
+ */
+export type ObjectItemArgs<I> = I extends {
+  readonly shared: infer Shared;
+  readonly own: infer Own;
+}
+  ? {
+      readonly [K in keyof Shared as K extends OptionalOf<I>
+        ? never
+        : K]: SharedOutput<Shared[K]>;
+    } & {
+      readonly [K in keyof Shared as K extends OptionalOf<I> ? K : never]?:
+        | SharedOutput<Shared[K]>
+        | undefined;
+    } & {
+      readonly [K in keyof Own]: Own[K] extends {
+        readonly schema: infer T extends z.ZodType;
+      }
+        ? z.output<T>
+        : never;
+    }
+  : never;
 
 /** `text`, then each open action's own words of `facts`, in the order the actions are open. */
 export function withFacts(

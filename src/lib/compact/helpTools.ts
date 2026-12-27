@@ -27,7 +27,6 @@ import {
 import { findScript } from '../resources/scriptTools.js';
 import { schemaFields } from '../schemaFields.js';
 import type { ToolResultLike } from '../toolResult.js';
-import { FIELD_TEXTS } from './fieldTexts.js';
 import {
   HANDLER_HELP,
   HELP_ACTIONS,
@@ -38,7 +37,9 @@ import {
   type UseProfileWords,
 } from './helpGroup.js';
 
-const TEXTS = FIELD_TEXTS.HandlerHelp;
+/** find_tool's refusal of a call with none of its filters: a run-time word, not a listed text. */
+const AT_LEAST_ONE_WORDS =
+  'find_tool takes at least one of task, object, query';
 
 /** `HandlerHelp`'s arguments, each field given or absent. */
 interface HandlerHelpArgs {
@@ -121,7 +122,7 @@ export function handlerHelpEntry(
           ...(given.query === undefined ? {} : { query: given.query }),
         };
         if (Object.keys(filters).length === 0) {
-          throw new Error(TEXTS.at_least_one);
+          throw new Error(AT_LEAST_ONE_WORDS);
         }
         return find.call(context, filters);
       }

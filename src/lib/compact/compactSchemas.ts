@@ -81,7 +81,7 @@ import {
   sharedEnum,
   sharedString,
 } from './sharedFields';
-import { isSourceless, isSourcelessName, SOURCELESS } from './sourceless';
+import { isSourceless } from './sourceless';
 
 /**
  * A compact tool's `object_type`: the members it routes on its variant (a
@@ -498,14 +498,6 @@ const CODED_PART_WORDS = FIELD_TEXTS.HandlerGet.coded_part_words;
 /** The part that reads the repository by a search of its own. */
 const FOLDER_PART_WORDS = FIELD_TEXTS.HandlerGet.folder_part_words;
 
-/** What a narrowed HandlerGet can still read a part of. */
-interface PartsLeft {
-  /** The objects named by `object_type`. */
-  readonly members: readonly ReadMember[];
-  /** An object named by its ADT code. */
-  readonly codes: boolean;
-}
-
 /** Whether a type of `members` is among the ones a part reads. */
 function anyOf(
   members: readonly ReadMember[],
@@ -549,8 +541,8 @@ function hasNamedPart(
   }
 }
 
-/** The parts `part` lists, in words, where what `left` says can be read. */
-function readPartWords({ members, codes }: PartsLeft): string {
+/** The parts `part` lists, in words, where `members` are left. */
+function readPartWords(members: readonly ReadMember[]): string {
   const T = FIELD_TEXTS.HandlerGet;
   const named = NAMED_PARTS.filter((part) => hasNamedPart(members, part)).map(
     (part) => T.named_parts[part],
@@ -559,29 +551,21 @@ function readPartWords({ members, codes }: PartsLeft): string {
     ...(named.length > 0
       ? [`${T.part_lead} ${named.join(', ')}${T.part_each}`]
       : []),
-    codes
-      ? `${T.part_coded} ${CODED_PART_WORDS} and ${FOLDER_PART_WORDS}`
-      : `${T.part_folder} ${FOLDER_PART_WORDS}`,
+    `${T.part_coded} ${CODED_PART_WORDS} and ${FOLDER_PART_WORDS}`,
     T.part_activation,
     ...(hasNamedPart(members, 'size') ? [T.part_size] : []),
   ].join(' ');
 }
 
-/** What an absent part reads: the metadata of a type with no source, where one is offered. */
-function absentPartWords(types: readonly string[]): string {
-  return types.some(isSourcelessName)
-    ? FIELD_TEXTS.HandlerGet.part_absent_sourceless
-    : FIELD_TEXTS.HandlerGet.part_absent_source;
-}
+/** What an absent part reads: the object's source, or the metadata of a type with no source. */
+const ABSENT_PART_WORDS = FIELD_TEXTS.HandlerGet.part_absent_sourceless;
 
 // No schema default: the part a call names none of is the type's
 // (`defaultReadPart`), decided where the type is known.
 const readPartSchema = z
   .enum(READ_PARTS)
   .optional()
-  .describe(
-    `${readPartWords({ members: COMPACT_READ.onprem, codes: true })} ${absentPartWords([...SOURCELESS])}`,
-  );
+  .describe(`${readPartWords(COMPACT_READ.onprem)} ${ABSENT_PART_WORDS}`);
 
 /** The read types a background read applies to, as its description lists them. */
 const BACKGROUND_READS = [
@@ -910,8 +894,6 @@ function readPartFor(
   draftTypes: readonly ReadMember[],
   enhancementHosts: readonly ReadMember[],
   actionLog: readonly ReadMember[],
-  codes: boolean,
-  allowUnnamed: boolean,
 ) {
   const extra = [
     ...(enhancementHosts.length > 0 ? (['enhancements'] as const) : []),
@@ -924,11 +906,10 @@ function readPartFor(
     switch (part) {
       case 'object_structure':
       case 'node_structure':
-        return codes;
       case 'virtual_folders':
       case 'activation_status':
       case 'activation_results':
-        return allowUnnamed;
+        return true;
       case 'source':
       case 'metadata':
       case 'urls':
@@ -947,12 +928,6 @@ function readPartFor(
     }
   };
   const served = choices.filter(serves);
-  if (!allowUnnamed) {
-    return z
-      .enum(served)
-      .optional()
-      .describe(FIELD_TEXTS.HandlerGet.part_allowed);
-  }
   const T = FIELD_TEXTS.HandlerGet;
   const words = [
     ...(actionLog.length > 0 ? [T.part_action_log] : []),
@@ -969,8 +944,8 @@ function readPartFor(
     .optional()
     .describe(
       [
-        readPartWords({ members, codes }),
-        ...(members.length > 0 ? [absentPartWords(members)] : []),
+        readPartWords(members),
+        ...(members.length > 0 ? [ABSENT_PART_WORDS] : []),
         ...words,
       ].join(' '),
     );
@@ -1199,7 +1174,6 @@ export function compactGetSchemaWithNamesFor<
   codes?: readonly string[],
   full: readonly ReadMember[] = members,
   draftTypes: readonly ReadMember[] = [],
-  allowUnnamed = true,
 ) {
   const { properties, codeArgument, offeredProperties } = getParts(
     members,
@@ -1218,8 +1192,6 @@ export function compactGetSchemaWithNamesFor<
       members.filter((member) =>
         COMPACT_ACTION_LOG_MEMBERS.some((each) => each === member),
       ),
-      codes?.length !== 0,
-      allowUnnamed,
     ),
     ...codeArgument,
   });
@@ -1234,7 +1206,6 @@ export function compactGetSchemaWithoutNamesFor(
   codes?: readonly string[],
   full: readonly ReadMember[] = [],
   draftTypes: readonly ReadMember[] = [],
-  allowUnnamed = true,
 ) {
   const { properties, codeArgument, offeredProperties } = getParts(
     [],
@@ -1245,15 +1216,7 @@ export function compactGetSchemaWithoutNamesFor(
   return z.object({
     ...rest,
     background: properties.background,
-    part: readPartFor(
-      [],
-      mainPrograms,
-      draftTypes,
-      [],
-      [],
-      codes?.length !== 0,
-      allowUnnamed,
-    ),
+    part: readPartFor([], mainPrograms, draftTypes, [], []),
     ...codeArgument,
   });
 }
@@ -1265,7 +1228,6 @@ export function compactGetSchemaFor<const M extends readonly ReadMember[]>(
   codes?: readonly string[],
   full: readonly ReadMember[] = members,
   draftTypes: readonly ReadMember[] = [],
-  allowUnnamed = true,
 ) {
   return members.length > 0
     ? compactGetSchemaWithNamesFor(
@@ -1274,15 +1236,8 @@ export function compactGetSchemaFor<const M extends readonly ReadMember[]>(
         codes,
         full,
         draftTypes,
-        allowUnnamed,
       )
-    : compactGetSchemaWithoutNamesFor(
-        mainPrograms,
-        codes,
-        full,
-        draftTypes,
-        allowUnnamed,
-      );
+    : compactGetSchemaWithoutNamesFor(mainPrograms, codes, full, draftTypes);
 }
 
 export const compactGetSchema = compactGetSchemaWithNamesFor(
@@ -1315,10 +1270,7 @@ function updatePartField(
   const words = `${T.part_lead} ${[...(include ? [T.part_include] : []), ...(form ? [T.part_form] : [])].join('; ')}.${T.part_alone}`;
   return form
     ? z.enum(ADOBE_FORM_LOCKED_PARTS).optional().describe(words)
-    : z
-        .enum(['source', 'metadata'])
-        .optional()
-        .describe(FIELD_TEXTS.HandlerUpdate.include_part);
+    : z.enum(['source', 'metadata']).optional().describe(words);
 }
 
 const UPDATE_PROPERTIES = {
@@ -2340,30 +2292,6 @@ export const compactServiceBindingListTypesSchema = z.object({
     .describe(FIELD_TEXTS.HandlerServiceBindingListTypes.response_format),
 });
 
-export const compactServiceBindingValidateSchema = z.object({
-  service_binding_name: z
-    .string()
-    .describe(FIELD_TEXTS.HandlerServiceBindingValidate.service_binding_name),
-  service_definition_name: z
-    .string()
-    .describe(
-      FIELD_TEXTS.HandlerServiceBindingValidate.service_definition_name,
-    ),
-  service_binding_version: z
-    .string()
-    .optional()
-    .describe(
-      FIELD_TEXTS.HandlerServiceBindingValidate.service_binding_version,
-    ),
-  package_name: z
-    .string()
-    .describe(FIELD_TEXTS.HandlerServiceBindingValidate.package_name),
-  description: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerServiceBindingValidate.description),
-});
-
 export {
   compactTransportSchema,
   handlerTransportDefinition,
@@ -2604,37 +2532,6 @@ export function compactLockSchemaFor<const M extends readonly LockMember[]>(
   members: M,
 ) {
   return lockObject(members).superRefine(unlockNamesItsLock);
-}
-
-/**
- * HandlerLock's schema with `actions` left by a deny list: the lock alone
- * takes no lock_handle; the unlock alone states its action and requires its
- * lock_handle.
- */
-export function compactLockSchemaOf(
-  members: readonly LockMember[],
-  actions: readonly LockAction[],
-): z.ZodObject {
-  if (actions.includes('lock') && actions.includes('unlock')) {
-    return compactLockSchemaFor(members);
-  }
-  if (actions.includes('lock')) {
-    return lockObject(members)
-      .omit({ lock_handle: true })
-      .extend({
-        action: z
-          .enum(['lock'])
-          .default('lock')
-          .optional()
-          .describe(FIELD_TEXTS.HandlerLock.lock_action),
-      });
-  }
-  return lockObject(members).extend({
-    action: z.enum(['unlock']).describe(FIELD_TEXTS.HandlerLock.unlock_action),
-    lock_handle: requiredText(UNLOCK_NEEDS_HANDLE_WORDS).describe(
-      FIELD_TEXTS.HandlerLock.lock_handle,
-    ),
-  });
 }
 
 export const compactLockSchema = compactLockSchemaFor(COMPACT_LOCK.onprem);

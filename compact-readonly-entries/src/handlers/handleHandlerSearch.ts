@@ -19,6 +19,7 @@
 
 import {
   HANDLER_SEARCH,
+  type HandlerSearchArgs,
   handlerSearchDefinition,
   isFlatTree,
   SEARCH_ACTIONS,
@@ -118,8 +119,8 @@ export const TOOL_DEFINITION = {
   ...handlerSearchDefinition(),
 } as const;
 
-/** `HandlerSearch`'s arguments: `action` one of its actions, every other field as its schema typed it. */
-export type HandlerSearchArgs = ToolArgs & { readonly action: SearchAction };
+/** `HandlerSearch`'s arguments, as its contract's declarations type them. */
+export type { HandlerSearchArgs };
 
 /** The actions whose answer keeps its structured form (`compactSearchOutputSchema`). */
 const STRUCTURED: ReadonlySet<SearchAction> = new Set([

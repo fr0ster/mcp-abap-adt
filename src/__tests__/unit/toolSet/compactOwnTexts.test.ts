@@ -37,8 +37,8 @@ interface Loaded {
   readonly narrowedTexts: () => string[];
   /** The texts a moved group's contract (`MOVED_CONTRACTS`) renders, over its open-action subsets: every `common.contract` word it uses. */
   readonly contractRendered: readonly string[];
-  /** The texts of the definitions HandlerRead routes through (`READ_ROUTES`). */
-  readonly readRouteTexts: readonly string[];
+  /** The texts of the definitions HandlerRead and HandlerWrite route through (`ROUTES`). */
+  readonly routeTexts: readonly string[];
 }
 
 const TRANSPORTS: readonly Transport[] = ['stdio', 'http'];
@@ -70,7 +70,6 @@ before(async () => {
   const modify = await import('@mcp-abap-adt/compact-modify');
   const readOnly = await import('@mcp-abap-adt/compact-readonly-entries');
   const resources = await import('../../../lib/resources/group.js');
-  const guides = await import('../../../lib/resources/guideTools.js');
   const scripts = await import('../../../lib/resources/scriptTools.js');
   const { NARROWINGS } = await import('../../../lib/access/narrowing.js');
   const z = await import('zod');
@@ -87,13 +86,12 @@ before(async () => {
       textsIn(z.toJSONSchema(moved.schemaOf(open)), contractRendered);
     }
   }
-  // HandlerRead's routes: tools no more, their definitions still built for
-  // HandlerRead to route through (`handleHandlerRead`), each with its words
-  // (26.6.0), as HandlerWrite's (`WRITE_ROUTES`).
-  const readRouteTexts: string[] = [];
-  for (const route of READ_ROUTES) {
+  // The routes' words: their definitions, built for HandlerRead and
+  // HandlerWrite to route through (`ROUTES`).
+  const routeTexts: string[] = [];
+  for (const [entries, route] of ROUTES) {
     const { TOOL_DEFINITION: definition } = await import(
-      `../../../../compact-readonly-entries/src/handlers/handle${route}.js`
+      `../../../../${entries}/src/handlers/handle${route}.js`
     );
     for (const each of [
       definition,
@@ -101,13 +99,13 @@ before(async () => {
       definition.variants?.cloud,
     ]) {
       if (each === undefined) continue;
-      readRouteTexts.push(each.description);
-      textsIn(z.toJSONSchema(each.inputSchema), readRouteTexts);
+      routeTexts.push(each.description);
+      textsIn(z.toJSONSchema(each.inputSchema), routeTexts);
     }
   }
   loaded = {
     contractRendered,
-    readRouteTexts,
+    routeTexts,
     core: sets.coreToolSets,
     compact: sets.compactToolSetsOf({
       readOnly: readOnly.compactReadOnlyEntries,
@@ -155,9 +153,8 @@ before(async () => {
       resources.LIST_RESOURCES,
       resources.DISCARD_RESOURCE,
       resources.WRITE_SCRIPT,
-      guides.FIND_GUIDE,
-      guides.READ_GUIDE,
-      guides.FIND_TOOL,
+      // FindGuide, ReadGuide and FindTool are HandlerHelp's actions on
+      // compact (2026-12-25): no longer served alike.
       scripts.FIND_SCRIPT,
     ],
   };
@@ -222,62 +219,24 @@ function textsOf(tools: readonly Frozen[]): string[] {
 }
 
 /**
- * HandlerWrite's routes: tools no more, their definitions still built for
- * HandlerWrite to route through (`handleHandlerWrite`), each with its words.
+ * The routes: tools no more, their definitions still built for HandlerRead
+ * (`handleHandlerRead`) and HandlerWrite (`handleHandlerWrite`) to route
+ * through, each with its words; by the package that holds its entry.
  */
-const WRITE_ROUTES = [
-  'HandlerActivate',
-  'HandlerCreate',
-  'HandlerDelete',
-  'HandlerDeletionCheck',
-  'HandlerLock',
-  'HandlerServiceBindingListTypes',
-  'HandlerServiceBindingValidate',
-  'HandlerUpdate',
-  'HandlerUpdatePartial',
-  'HandlerValidate',
-];
-
-/** HandlerRead's routes: tools no more, whose definitions HandlerRead routes through. */
-const READ_ROUTES = [
-  'HandlerGet',
-  'HandlerGetPartial',
-  'HandlerVersionHistory',
+const ROUTES = [
+  ['compact-readonly-entries', 'HandlerGet'],
+  ['compact-readonly-entries', 'HandlerGetPartial'],
+  ['compact-readonly-entries', 'HandlerVersionHistory'],
+  ['compact-readonly-entries', 'HandlerDeletionCheck'],
+  ['compact-readonly-entries', 'HandlerServiceBindingListTypes'],
+  ['compact-readonly-entries', 'HandlerValidate'],
+  ['compact-modify', 'HandlerActivate'],
+  ['compact-modify', 'HandlerCreate'],
+  ['compact-modify', 'HandlerDelete'],
+  ['compact-modify', 'HandlerLock'],
+  ['compact-modify', 'HandlerUpdate'],
+  ['compact-modify', 'HandlerUpdatePartial'],
 ] as const;
-
-/** The routes' message fields, declared once for the create and update routes. */
-const ROUTE_FIELDS = [
-  'FIELD_TEXTS.common.msgtext',
-  'FIELD_TEXTS.common.self_explanatory',
-  // The lock and deletion-check routes' object_name (lifecycleObjectSchema).
-  'FIELD_TEXTS.common.object_name',
-  // HandlerRead's routes' words built only where a deny list narrows the
-  // route's own definition (no part named, no folder part, no type with a
-  // source, no class among the version kinds, no element read): HandlerRead
-  // is narrowed by its own contract, so no compact start shows them (26.6.0).
-  'FIELD_TEXTS.HandlerGet.part_allowed',
-  'FIELD_TEXTS.HandlerGet.part_folder',
-  'FIELD_TEXTS.HandlerGet.part_absent_source',
-  'FIELD_TEXTS.HandlerGetPartial.name_bare',
-  'FIELD_TEXTS.HandlerVersionHistoryActions.kind_includes',
-];
-
-/** Whether the mark at `where` is a word of a route alone (`WRITE_ROUTES`). */
-function routeOwn(where: string): boolean {
-  if (ROUTE_FIELDS.includes(where)) return true;
-  const [table, tool] = where.split('.');
-  return (
-    table !== undefined &&
-    [
-      'FIELD_TEXTS',
-      'OBJECT_TYPE_TEXTS',
-      'PURPOSE_TEXTS',
-      'ROUTED_PURPOSE_TEXTS',
-    ].includes(table) &&
-    tool !== undefined &&
-    WRITE_ROUTES.includes(tool)
-  );
-}
 
 describe('a compact text edited in its table moves compact, never core', () => {
   it('the table is marked before any module read it', () => {
@@ -357,8 +316,7 @@ describe('a compact text edited in its table moves compact, never core', () => {
     const missing = [...MARKS].filter(
       ([where, token]) =>
         !notYetUsed(where, token) &&
-        !routeOwn(where) &&
-        !loaded.readRouteTexts.some((text) => text.includes(token)) &&
+        !loaded.routeTexts.some((text) => text.includes(token)) &&
         !shown.some((text) => text.includes(token)),
     );
     assert.deepStrictEqual(

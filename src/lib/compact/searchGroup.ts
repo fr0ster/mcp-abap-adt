@@ -43,9 +43,15 @@ import {
 } from '../structuredAnswers/compact';
 import { byVariant } from '../variantDefinition';
 import { FACTS } from './actionFacts';
-import { contractSchema, groupContract } from './contract';
+import {
+  contractSchema,
+  groupContract,
+  type OwnArgs,
+  type SharedArgs,
+} from './contract';
 import { FIELD_TEXTS } from './fieldTexts';
 import {
+  type ObjectItemArgs,
   PARENT_TYPES,
   sharedBackground,
   sharedCount,
@@ -125,9 +131,9 @@ const TEXTS = FIELD_TEXTS.HandlerSearch;
 const SHARED = FIELD_TEXTS.common.contract;
 
 /** A string field of the group's own, with its words for one action where it has any. */
-const own = (
+const own = <T extends z.ZodType>(
   text: string,
-  schema: z.ZodType = z.string(),
+  schema: T,
   facts?: Readonly<Record<string, string>>,
 ) => ({
   schema,
@@ -139,7 +145,7 @@ const own = (
 const SEARCH_OWN = {
   // The system's vocabulary: a code set wider than the compact types (SC1, the shared table).
   object_type: own(TEXTS.object_type, z.string(), TEXTS.facts.object_type),
-  query2: own(TEXTS.query2),
+  query2: own(TEXTS.query2, z.string()),
   exclude: own(TEXTS.exclude, z.array(z.string())),
   packages: own(TEXTS.packages, z.array(z.string().min(1)).min(1)),
   // ADT codes under a name of their own (SC1): the scan's types.
@@ -161,7 +167,7 @@ const SEARCH_OWN = {
     z.boolean(),
     TEXTS.facts.include_subpackages,
   ),
-  object_filter: own(TEXTS.object_filter),
+  object_filter: own(TEXTS.object_filter, z.string()),
   object_types: own(TEXTS.object_types, z.array(z.enum(SCAN_OBJECT_TYPES))),
   search_object_types: own(
     TEXTS.search_object_types,
@@ -185,28 +191,28 @@ const SEARCH_OWN = {
     TEXTS.object_identifiers,
     z.array(z.string().min(1)).min(1),
   ),
-  package_name: own(TEXTS.package_name),
+  package_name: own(TEXTS.package_name, z.string()),
   package_names: own(TEXTS.package_names, z.array(z.string())),
   max_depth: own(TEXTS.max_depth, z.number().int()),
   include_descriptions: own(TEXTS.include_descriptions, z.boolean()),
   debug: own(TEXTS.debug, z.boolean()),
   flat: own(TEXTS.flat, z.boolean()),
-  user: own(TEXTS.user),
+  user: own(TEXTS.user, z.string()),
   modifiable_only: own(TEXTS.modifiable_only, z.boolean()),
-  topic: own(TEXTS.topic),
-  topic_version: own(TEXTS.topic_version),
-  language: own(TEXTS.language),
+  topic: own(TEXTS.topic, z.string()),
+  topic_version: own(TEXTS.topic_version, z.string()),
+  language: own(TEXTS.language, z.string()),
   max_item_count: own(TEXTS.max_item_count, z.number().int()),
   with_short_descriptions: own(TEXTS.with_short_descriptions, z.boolean()),
-  structure_name: own(TEXTS.structure_name),
+  structure_name: own(TEXTS.structure_name, z.string()),
   structure_names: own(TEXTS.structure_names, z.array(z.string())),
   include_extensions: own(TEXTS.include_extensions, z.boolean()),
-  type_name: own(TEXTS.type_name),
+  type_name: own(TEXTS.type_name, z.string()),
   include_structure_fallback: own(
     TEXTS.include_structure_fallback,
     z.boolean(),
   ),
-  object_search_pattern: own(TEXTS.object_search_pattern),
+  object_search_pattern: own(TEXTS.object_search_pattern, z.string()),
   preselection: own(
     TEXTS.preselection,
     z.array(
@@ -222,23 +228,28 @@ const SEARCH_OWN = {
 };
 
 /** An `objects` item (SC9): one shape for where_used, describe and object_list. */
-const SEARCH_OBJECTS = sharedObjects(
-  {
-    tool: HANDLER_SEARCH,
-    shared: {
-      object_name: sharedString('object_name'),
-      parent_type: sharedEnum('parent_type'),
-      parent_name: sharedString('parent_name'),
-    },
-    optional: ['parent_type', 'parent_name'],
-    own: {
-      // Optional: describe names an object of unknown type by its name alone.
-      object_type: {
-        schema: z.string().optional(),
-        text: TEXTS.item_object_type,
-      },
+const SEARCH_OBJECT_ITEM = {
+  tool: HANDLER_SEARCH,
+  shared: {
+    object_name: sharedString('object_name'),
+    parent_type: sharedEnum('parent_type'),
+    parent_name: sharedString('parent_name'),
+  },
+  optional: ['parent_type', 'parent_name'] as const,
+  own: {
+    // Optional: describe names an object of unknown type by its name alone.
+    object_type: {
+      schema: z.string().optional(),
+      text: TEXTS.item_object_type,
     },
   },
+} as const;
+
+/** One `objects` item, as its declaration types it. */
+type SearchObjectItem = ObjectItemArgs<typeof SEARCH_OBJECT_ITEM>;
+
+const SEARCH_OBJECTS = sharedObjects(
+  SEARCH_OBJECT_ITEM,
   TEXTS.objects,
   TEXTS.facts.objects,
 );
@@ -254,6 +265,18 @@ const SEARCH_SHARED = {
   detail: sharedEnum('detail'),
   objects: SEARCH_OBJECTS,
 };
+
+/**
+ * `HandlerSearch`'s arguments as its contract's declarations type them,
+ * each given or absent: `action` one of its actions, `objects` its items.
+ */
+export type HandlerSearchArgs = { readonly action: SearchAction } & OwnArgs<
+  typeof SEARCH_OWN
+> &
+  SharedArgs<Omit<typeof SEARCH_SHARED, 'objects'>> & {
+    readonly objects?: readonly SearchObjectItem[] | undefined;
+    readonly background?: boolean | undefined;
+  };
 
 /** What each action takes but `background` (each its full tool's arguments, by the compact names). */
 const SEARCH_TAKES = {
@@ -475,47 +498,32 @@ const CONTAINER_OF: Readonly<Record<ParentType, 'program' | 'function_group'>> =
   };
 
 /** The call's `parent_type` as a holder type, or none. */
-function holderOf(value: unknown): ParentType | undefined {
+function holderOf(value: string | undefined): ParentType | undefined {
   return PARENT_TYPES.find((each) => each === value);
 }
 
 /** The full tool's `container` for a call's `parent_type`, or nothing. */
-function containerOf(value: unknown) {
+function containerOf(value: string | undefined) {
   const holder = holderOf(value);
   return holder === undefined ? {} : { container: CONTAINER_OF[holder] };
 }
 
 /** A where-used name with its holder: the full tool's `HOLDER|NAME` (SC2). */
-function heldName(name: unknown, parent: unknown): unknown {
-  return typeof parent === 'string' &&
-    stated(parent) &&
-    typeof name === 'string'
-    ? `${parent}|${name}`
-    : name;
-}
-
-/** A value of the call as a list of its items (each a record), or none. */
-function itemsOf(
-  value: unknown,
-): readonly Readonly<Record<string, unknown>>[] | undefined {
-  if (!Array.isArray(value)) return undefined;
-  return value.map((item: unknown) =>
-    typeof item === 'object' && item !== null ? { ...item } : {},
-  );
+function heldName(name: string, parent: string | undefined): string {
+  return stated(parent) ? `${parent}|${name}` : name;
 }
 
 /** A where-used `objects` item in the full tool's form. */
-function whereUsedItem(item: Readonly<Record<string, unknown>>) {
-  const { object_type, object_name, parent_type, parent_name } = item;
+function whereUsedItem(item: SearchObjectItem) {
   return {
-    object_type,
-    object_name: heldName(object_name, parent_name),
-    ...containerOf(parent_type),
+    object_type: item.object_type,
+    object_name: heldName(item.object_name, item.parent_name),
+    ...containerOf(item.parent_type),
   };
 }
 
 /** The call's arguments `action` takes, `background` left to the wrapper. */
-function takenOf(action: SearchAction, args: ToolArgs): ToolArgs {
+function takenOf(action: SearchAction, args: HandlerSearchArgs): ToolArgs {
   const taken: readonly string[] = SEARCH_TAKES[action];
   return Object.fromEntries(
     Object.entries(args).filter(
@@ -527,13 +535,13 @@ function takenOf(action: SearchAction, args: ToolArgs): ToolArgs {
 /** What `action`'s full tool reads, from the call's arguments: the compact names mapped to its (SC2, SC3, SC7, SC9). */
 export function searchTargetArgs(
   action: SearchAction,
-  args: ToolArgs,
+  args: HandlerSearchArgs,
 ): ToolArgs {
   const given = takenOf(action, args);
   switch (action) {
     case 'search_source': {
-      const { source_objects, ...rest } = given;
-      const items = itemsOf(source_objects);
+      const { source_objects: _items, ...rest } = given;
+      const items = args.source_objects;
       return items === undefined
         ? rest
         : {
@@ -556,15 +564,23 @@ export function searchTargetArgs(
       };
     }
     case 'where_used': {
-      const { object_name, parent_name, parent_type, objects, ...rest } = given;
-      const items = itemsOf(objects);
+      const {
+        object_name: _name,
+        parent_name: _parent,
+        parent_type: _holder,
+        objects: _items,
+        ...rest
+      } = given;
+      const { object_name, parent_name, parent_type, objects } = args;
       return {
         ...rest,
         ...(object_name === undefined
           ? {}
           : { object_name: heldName(object_name, parent_name) }),
         ...containerOf(parent_type),
-        ...(items === undefined ? {} : { objects: items.map(whereUsedItem) }),
+        ...(objects === undefined
+          ? {}
+          : { objects: objects.map(whereUsedItem) }),
       };
     }
     case 'package_tree': {
@@ -575,7 +591,7 @@ export function searchTargetArgs(
         : rest;
     }
     case 'describe': {
-      const items = itemsOf(given.objects);
+      const items = args.objects;
       return {
         ...given,
         ...(items === undefined
@@ -589,8 +605,13 @@ export function searchTargetArgs(
       };
     }
     case 'object_list': {
-      const { object_type, object_name, objects, ...rest } = given;
-      const items = itemsOf(objects);
+      const {
+        object_type: _type,
+        object_name: _name,
+        objects: _items,
+        ...rest
+      } = given;
+      const { object_type, object_name, objects: items } = args;
       return {
         ...rest,
         ...(object_type === undefined ? {} : { parent_type: object_type }),
@@ -618,14 +639,14 @@ export type SearchTargetTool =
   | 'GetPackageContents';
 
 /** Whether a call of `package_tree` asks for its flat list (GetPackageContents). */
-export function isFlatTree(args: ToolArgs): boolean {
+export function isFlatTree(args: HandlerSearchArgs): boolean {
   return args.action === 'package_tree' && args.flat === true;
 }
 
 /** The full tool `args` call: package_tree's flat list is GetPackageContents' answer. */
 export function searchTargetOf(
   action: SearchAction,
-  args: ToolArgs,
+  args: HandlerSearchArgs,
 ): SearchTargetTool {
   return action === 'package_tree' && args.flat === true
     ? 'GetPackageContents'
@@ -686,16 +707,15 @@ const HELD_NAME_WORDS =
 function ownRules(
   variant: ProjectionVariant | undefined,
   action: SearchAction,
-  args: ToolArgs,
+  args: HandlerSearchArgs,
   ctx: z.RefinementCtx,
 ): void {
   const refuse = (message: string, path: PropertyKey[]) =>
     ctx.addIssue({ code: 'custom', message, path });
-  const items = itemsOf(args.objects) ?? [];
+  const items = args.objects ?? [];
   if (action === 'where_used') {
     // One name: the object alone; its holder goes in parent_name (SC2).
-    const joined = (name: unknown) =>
-      typeof name === 'string' && name.includes('|');
+    const joined = (name: string | undefined) => name?.includes('|') === true;
     if (joined(args.object_name)) {
       refuse(HELD_NAME_WORDS, ['object_name']);
     }
@@ -719,8 +739,8 @@ function ownRules(
     });
   }
   if (action === 'object_list') {
-    const isPackage = (value: unknown) =>
-      typeof value === 'string' &&
+    const isPackage = (value: string | undefined) =>
+      value !== undefined &&
       tableTypeOf(value, variant ?? 'onprem') === TYPE_NAMES.package;
     if (isPackage(args.object_type)) {
       refuse(
@@ -737,7 +757,7 @@ function ownRules(
       }
       if (
         variant !== undefined &&
-        typeof item.object_type === 'string' &&
+        item.object_type !== undefined &&
         tableTypeOf(item.object_type, variant) === undefined
       ) {
         refuse(
@@ -748,7 +768,7 @@ function ownRules(
     });
     if (
       variant !== undefined &&
-      typeof args.object_type === 'string' &&
+      args.object_type !== undefined &&
       tableTypeOf(args.object_type, variant) === undefined
     ) {
       refuse(notATableType('object_type', args.object_type, variant), [
@@ -773,17 +793,19 @@ function searchTargetRule(variant: ProjectionVariant | undefined) {
   return (args: ToolArgs, ctx: z.RefinementCtx): void => {
     const action = SEARCH_ACTIONS.find((each) => each === args.action);
     if (action === undefined) return;
+    // The contract's schema parsed every field by its declaration.
+    const called: HandlerSearchArgs = { ...args, action };
     const before = ctx.issues?.length ?? 0;
-    ownRules(variant, action, args, ctx);
+    ownRules(variant, action, called, ctx);
     if ((ctx.issues?.length ?? 0) > before) return;
     const definition: ToolDefinition =
-      READ_DEFINITIONS[searchTargetOf(action, args)];
+      READ_DEFINITIONS[searchTargetOf(action, called)];
     const schema =
       variant === undefined
         ? definition.inputSchema
         : (definition.variants?.[variant].inputSchema ??
           definition.inputSchema);
-    const parsed = schema.safeParse(searchTargetArgs(action, args));
+    const parsed = schema.safeParse(searchTargetArgs(action, called));
     if (parsed.success) return;
     for (const issue of parsed.error.issues) {
       const path = compactPath(action, issue.path);

@@ -34,6 +34,7 @@ import {
   requiredForWords,
   type SharedField,
   type SharedFieldName,
+  type SharedSchemaOf,
   withFacts,
 } from './sharedFields';
 
@@ -61,6 +62,28 @@ export interface ActionFields<F extends string> {
   readonly takes: readonly F[];
   readonly needs: readonly F[];
 }
+
+/**
+ * The arguments a group's own fields declare, each given or absent: the
+ * output of each field's schema, read from the declarations (`own` kept as
+ * typed, not as {@link OwnFields}).
+ */
+export type OwnArgs<Own> = {
+  readonly [K in keyof Own]?:
+    | (Own[K] extends { readonly schema: infer T extends z.ZodType }
+        ? z.output<T>
+        : never)
+    | undefined;
+};
+
+/** The arguments a group's shared fields declare, each given or absent: each the output of its shared declaration's type. */
+export type SharedArgs<Shared> = {
+  readonly [K in keyof Shared]?:
+    | (Shared[K] extends SharedField<infer N>
+        ? z.output<SharedSchemaOf<N>>
+        : never)
+    | undefined;
+};
 
 /** One compact group, as every group task states it. */
 export interface CompactGroupContract<

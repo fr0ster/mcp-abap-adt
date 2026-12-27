@@ -115,3 +115,25 @@ export function nameArguments(
   }
   return [[key, groupedValue(named)]];
 }
+
+/**
+ * The arguments naming the function module `named` where its group is an
+ * argument of its own, `parent_name` (`HandlerSearch`, SC2): the module in
+ * `object_name`; a name given as `GROUP|MODULE` with no group beside it is
+ * split there.
+ */
+export function heldNameArguments(
+  named: ObjectName,
+): readonly (readonly [string, ArgumentValue])[] {
+  const bar = named.group === undefined ? named.name.indexOf('|') : -1;
+  return [
+    [
+      'parent_name',
+      groupValue(bar < 0 ? named.group : named.name.slice(0, bar)),
+    ],
+    [
+      'object_name',
+      { from: 'user', value: bar < 0 ? named.name : named.name.slice(bar + 1) },
+    ],
+  ];
+}

@@ -16,10 +16,11 @@
  * library the host registers beside the guides serves it.
  */
 import {
-  COMPACT_SYSTEM_TAKES,
+  isSearchAction,
   PARTIAL_LISTS,
   PARTIAL_READS,
   readArgumentsForAction,
+  searchArgumentsOf,
 } from '@mcp-abap-adt/lib/compact-shared';
 import {
   GUIDE_TOOL_NAMES,
@@ -566,9 +567,6 @@ const partialReads = new Map<string, { readonly types: readonly string[] }>(
   Object.entries(PARTIAL_READS),
 );
 const partialLists = new Map<string, string>(Object.entries(PARTIAL_LISTS));
-const systemArguments = new Map<string, readonly string[]>(
-  Object.entries(COMPACT_SYSTEM_TAKES.members),
-);
 
 function partialTypes(field: string, value: string): readonly string[] {
   if (field === 'read') return partialReads.get(value)?.types ?? [];
@@ -584,9 +582,7 @@ function compactRoutes(
 ): Route[] {
   if (view.setKind !== 'compact') return [];
   const fields =
-    name === 'HandlerSystem' ||
-    name === 'HandlerRepository' ||
-    name === 'HandlerVersionHistory'
+    name === 'HandlerSearch' || name === 'HandlerVersionHistory'
       ? ['action']
       : name === 'HandlerGet'
         ? ['part']
@@ -622,8 +618,10 @@ function compactRoutes(
               : groupOfRoute(hints, groups, name, 'object_type', type);
           const keys =
             field === 'action'
-              ? name === 'HandlerSystem'
-                ? (systemArguments.get(value) ?? [])
+              ? name === 'HandlerSearch'
+                ? isSearchAction(value)
+                  ? searchArgumentsOf(value)
+                  : []
                 : readArgumentsForAction(name, value, view.systemKind)
               : [];
           routes.push({

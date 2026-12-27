@@ -115,7 +115,7 @@ const LIST_FORMS = listOf('ListProgramForms', 'FORMS');
 const TRANSPORTS = {
   tool: {
     core: 'ListTransports',
-    compact: 'HandlerSystem',
+    compact: 'HandlerSearch',
     compactValue: 'transports',
   },
 };

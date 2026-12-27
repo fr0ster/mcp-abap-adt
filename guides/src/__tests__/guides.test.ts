@@ -184,25 +184,25 @@ describe('a tool hint on compact', () => {
   it('counts a restricted entry with none of its values left as absent', async () => {
     const view = await compact({
       denied: [
-        'HandlerSystem.search_object',
-        'HandlerSystem.search_source',
-        'HandlerSystem.where_used',
-        'HandlerSystem.keyword_documentation',
-        'HandlerRepository.inactive_objects',
-        'HandlerRepository.adt_types',
-        'HandlerRepository.describe',
+        'HandlerSearch.search_object',
+        'HandlerSearch.search_source',
+        'HandlerSearch.where_used',
+        'HandlerSearch.keyword_documentation',
+        'HandlerSearch.inactive_objects',
+        'HandlerSearch.adt_types',
+        'HandlerSearch.describe',
         'HandlerVersionHistory',
       ],
     });
-    assert.ok(view.modelTools.has('HandlerSystem'));
-    assert.ok(view.modelTools.has('HandlerRepository'));
+    assert.ok(view.modelTools.has('HandlerSearch'));
+    assert.ok(view.modelTools.has('HandlerSearch'));
     assert.equal(listed(view).includes(uriOf(hintOf('search'))), false);
   });
 
   it('lists only the group’s values of a restricted entry', async () => {
     const block = blockOf(
       textOf(await compact(), hintOf('search')),
-      'HandlerSystem',
+      'HandlerSearch',
     );
     for (const value of ['search_object', 'search_source', 'where_used']) {
       assert.ok(block.includes(`\`${value}\``), value);
@@ -399,13 +399,13 @@ describe('fixed words name a tool only where the caller has it', () => {
 
   it('a compact tool with dispatch values carries its advice and values, no description sentence', async () => {
     const view = await compact({
-      denied: ['HandlerSystem.search_source', 'HandlerSystem.where_used'],
+      denied: ['HandlerSearch.search_source', 'HandlerSearch.where_used'],
     });
-    const tool = view.modelTools.get('HandlerSystem');
+    const tool = view.modelTools.get('HandlerSearch');
     assert.ok(tool !== undefined);
-    const block = blockOf(textOf(view, hintOf('search')), 'HandlerSystem');
+    const block = blockOf(textOf(view, hintOf('search')), 'HandlerSearch');
     const lines = block.split('\n').filter((line) => line !== '');
-    assert.equal(lines[0], '### HandlerSystem');
+    assert.equal(lines[0], '### HandlerSearch');
     for (const line of lines.slice(1)) assert.ok(line.startsWith('- '), line);
     assert.equal(block.includes(firstSentence(tool.description)), false);
     assert.equal(block.includes('package'), false, block);

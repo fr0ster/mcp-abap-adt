@@ -798,7 +798,7 @@ const compactLines = (transport: ServedTransport): readonly string[] => [
 const compactReadOnlyLines = (
   transport: ServedTransport,
 ): readonly string[] => [
-  'the compact reads, one per operation with the object in object_type: HandlerGet, HandlerValidate, HandlerDeletionCheck, ..., HandlerSystem, the system-wide reads by action, and HandlerTest, the checks, ATC and unit tests by action; no create, update, delete, activate, lock or unlock',
+  'the compact reads, one per operation with the object in object_type: HandlerGet, HandlerValidate, HandlerDeletionCheck, ..., HandlerSearch, the searches and repository reads by action, and HandlerTest, the checks, ATC and unit tests by action; no create, update, delete, activate, lock or unlock',
   "the runs: HandlerTest (action 'unit_run'), HandlerProfile schedule and run",
   COMPACT_DEBUG_LINE,
   COMPACT_DEBUG_BATCH_LINE,

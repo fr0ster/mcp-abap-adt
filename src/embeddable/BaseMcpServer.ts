@@ -4532,7 +4532,7 @@ export abstract class BaseMcpServer extends McpServer {
                       whenHolds(
                         name,
                         entry.when?.filter((rule) =>
-                          name === 'HandlerSystem'
+                          name === 'HandlerSearch'
                             ? rule.argument === 'action'
                             : rule.argument === 'part' ||
                               rule.argument === 'object_type',

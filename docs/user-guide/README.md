@@ -135,8 +135,8 @@ the call. `HandlerGet`'s run-reading parts (the `UNIT_TEST` / `CDS_UNIT_TEST` re
 take no `background`. In batch mode a long read is recorded; `background: true` there is refused
 `batch_no_background`. Details: [MIGRATION-24.0](../MIGRATION-24.0.md#callers-of-the-long-tools-background-by-default-no-timeout).
 
-The object list, description and recursive include and structure
-walks in `HandlerRepository` can run in the background. See
+The searches, the object list, the description and the structure walks
+in `HandlerSearch` can run in the background. See
 [Compact repository reads](COMPACT_REPOSITORY_READS.md).
 
 ## Background runs of a class or a program

@@ -33,7 +33,7 @@ const CORE_TRANSPORT: readonly UseCaseCall[] = [
 ];
 const COMPACT_TRANSPORT: readonly UseCaseCall[] = [
   {
-    tool: 'HandlerSystem',
+    tool: 'HandlerSearch',
     args: { action: 'transports', user: 'DEVELOPER' },
   },
   {
@@ -401,15 +401,15 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
     ],
     compact: [
       {
-        tool: 'HandlerSystem',
-        args: { action: 'search_object', object_name: 'ZDEMO*' },
+        tool: 'HandlerSearch',
+        args: { action: 'search_object', query: 'ZDEMO*' },
       },
       {
         tool: 'HandlerGet',
         args: { object_type: 'PACKAGE', package_name: 'ZDEMO' },
       },
       {
-        tool: 'HandlerSystem',
+        tool: 'HandlerSearch',
         args: { action: 'package_tree', package_name: 'ZDEMO' },
       },
       {
@@ -433,7 +433,7 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         when: 'a package changes',
       },
       {
-        tool: 'HandlerSystem',
+        tool: 'HandlerSearch',
         args: {
           action: 'search_source',
           query: 'zcl_demo=>',
@@ -442,7 +442,7 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
       },
       COMPACT_KEYWORD,
       {
-        tool: 'HandlerSystem',
+        tool: 'HandlerSearch',
         args: {
           action: 'where_used',
           object_name: 'ZCL_DEMO',
@@ -957,11 +957,11 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
     ],
     compact: [
       {
-        tool: 'HandlerSystem',
-        args: { action: 'search_object', object_name: 'ZDEMO*' },
+        tool: 'HandlerSearch',
+        args: { action: 'search_object', query: 'ZDEMO*' },
       },
       {
-        tool: 'HandlerSystem',
+        tool: 'HandlerSearch',
         args: {
           action: 'search_source',
           query: 'cl_salv_table',
@@ -1212,7 +1212,7 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         args: { object_type: 'INTERFACE', interface_name: 'ZIF_EX_DEMO' },
       },
       {
-        tool: 'HandlerSystem',
+        tool: 'HandlerSearch',
         args: {
           action: 'where_used',
           object_name: 'ZIF_EX_DEMO',
@@ -1239,7 +1239,7 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         system: 'onprem',
       },
       {
-        tool: 'HandlerSystem',
+        tool: 'HandlerSearch',
         args: {
           action: 'search_source',
           query: 'GET BADI',
@@ -1413,7 +1413,7 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         system: 'onprem',
       },
       {
-        tool: 'HandlerSystem',
+        tool: 'HandlerSearch',
         args: {
           action: 'search_source',
           query: 'ENHANCEMENT-POINT',
@@ -1618,7 +1618,7 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         system: 'onprem',
       },
       {
-        tool: 'HandlerSystem',
+        tool: 'HandlerSearch',
         args: {
           action: 'search_source',
           query: 'FP_FUNCTION_MODULE_NAME',
@@ -1809,7 +1809,7 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         system: 'onprem',
       },
       {
-        tool: 'HandlerSystem',
+        tool: 'HandlerSearch',
         args: {
           action: 'search_source',
           query: 'OPEN_FORM',
@@ -1934,7 +1934,7 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
     ],
     compact: [
       {
-        tool: 'HandlerSystem',
+        tool: 'HandlerSearch',
         args: {
           action: 'search_source',
           query: 'CALL CUSTOMER-FUNCTION',
@@ -2180,14 +2180,14 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
     ],
     compact: [
       {
-        tool: 'HandlerRepository',
+        tool: 'HandlerSearch',
         args: { action: 'structures', structure_name: 'ZDEMO_S' },
       },
       {
-        tool: 'HandlerSystem',
+        tool: 'HandlerSearch',
         args: {
           action: 'search_object',
-          object_name: 'ZDEMO*',
+          query: 'ZDEMO*',
           object_type: 'table',
         },
       },
@@ -2196,7 +2196,7 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         args: { object_type: 'PACKAGE', package_name: 'ZDEMO' },
       },
       {
-        tool: 'HandlerSystem',
+        tool: 'HandlerSearch',
         args: {
           action: 'where_used',
           object_name: 'ZDEMO_TAB',
@@ -2611,11 +2611,11 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
     ],
     compact: [
       {
-        tool: 'HandlerSystem',
-        args: { action: 'search_object', object_name: 'ZDEMO*' },
+        tool: 'HandlerSearch',
+        args: { action: 'search_object', query: 'ZDEMO*' },
       },
       {
-        tool: 'HandlerSystem',
+        tool: 'HandlerSearch',
         args: {
           action: 'where_used',
           object_name: 'ZI_DEMO',
@@ -3324,7 +3324,7 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
           display_id: '<display_id from the list>',
         },
       },
-      { tool: 'HandlerRepository', args: { action: 'inactive_objects' } },
+      { tool: 'HandlerSearch', args: { action: 'inactive_objects' } },
       {
         tool: 'HandlerGet',
         args: {
@@ -3416,7 +3416,7 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         },
       },
       {
-        tool: 'HandlerSystem',
+        tool: 'HandlerSearch',
         args: {
           action: 'where_used',
           object_name: 'ZCL_DEMO',
@@ -3548,7 +3548,7 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
     ],
     compact: [
       {
-        tool: 'HandlerSystem',
+        tool: 'HandlerSearch',
         args: { action: 'transports', user: 'DEVELOPER' },
       },
       {
@@ -3622,13 +3622,13 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         when: 'a customizing entry, where table data may be read',
         system: 'onprem',
       },
-      { tool: 'HandlerRepository', args: { action: 'inactive_objects' } },
+      { tool: 'HandlerSearch', args: { action: 'inactive_objects' } },
       {
-        tool: 'HandlerSystem',
-        args: { action: 'search_object', object_name: 'ZDEMO*' },
+        tool: 'HandlerSearch',
+        args: { action: 'search_object', query: 'ZDEMO*' },
       },
       {
-        tool: 'HandlerSystem',
+        tool: 'HandlerSearch',
         args: {
           action: 'where_used',
           object_name: 'ZCL_DEMO',
@@ -4156,12 +4156,12 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
     ],
     compact: [
       {
-        tool: 'HandlerSystem',
-        args: { action: 'search_object', object_name: 'ZDEMO*' },
+        tool: 'HandlerSearch',
+        args: { action: 'search_object', query: 'ZDEMO*' },
         inScript: true,
       },
       {
-        tool: 'HandlerSystem',
+        tool: 'HandlerSearch',
         args: {
           action: 'where_used',
           object_name: 'ZCL_DEMO',

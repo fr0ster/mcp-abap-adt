@@ -32,6 +32,11 @@ import {
   SCRIPT_CONTRACT,
 } from '../../lib/compact/scriptRuns/handleHandlerScript';
 import {
+  handlerSearchDefinitionFor,
+  isSearchAction,
+  SEARCH_CONTRACT,
+} from '../../lib/compact/searchGroup';
+import {
   handlerSessionDefinition,
   isSessionAction,
   SESSION_CONTRACT,
@@ -166,6 +171,15 @@ export const MOVED_CONTRACTS: ReadonlyMap<CompactGroup, MovedGroup> = new Map([
         onprem: PROFILE_CONTRACTS.onprem,
         cloud: PROFILE_CONTRACTS.cloud,
       },
+    },
+  ],
+  [
+    'HandlerSearch',
+    {
+      contract: SEARCH_CONTRACT,
+      schemaOf: (open) =>
+        handlerSearchDefinitionFor(undefined, open.filter(isSearchAction))
+          .inputSchema,
     },
   ],
 ]);

@@ -1,5 +1,5 @@
 /**
- * `HandlerSystem` `package_tree`, live, on both systems, read only: the
+ * `HandlerSearch` `package_tree`, live, on both systems, read only: the
  * tree of the shared package the configuration names (`shared_dependencies`
  * `package`), through the server's dispatch (`throughServer`) — with
  * `background: false` in the call, and with `background: true` as a run read
@@ -35,7 +35,7 @@ function sharedPackage(): string {
  * `type\tname` rows, the package itself first, its children indented below.
  */
 function expectSharedTree(answer: LiveAnswer): void {
-  const rows = succeeded('HandlerSystem package_tree', answer).text.split('\n');
+  const rows = succeeded('HandlerSearch package_tree', answer).text.split('\n');
   assert.equal(
     rows[0],
     `DEVC/K\t${sharedPackage()}`,
@@ -47,12 +47,12 @@ function expectSharedTree(answer: LiveAnswer): void {
   );
 }
 
-liveSuite(['onprem', 'cloud'], 'HandlerSystem package_tree', () => {
+liveSuite(['onprem', 'cloud'], 'HandlerSearch package_tree', () => {
   describe('through the server', () => {
     throughServer();
 
     it('background false answers the shared package tree in the call', async () => {
-      const answer = await liveCall('HandlerSystem', {
+      const answer = await liveCall('HandlerSearch', {
         action: 'package_tree',
         package_name: sharedPackage(),
         background: false,
@@ -61,7 +61,7 @@ liveSuite(['onprem', 'cloud'], 'HandlerSystem package_tree', () => {
     });
 
     it('with background true it starts a run, whose answer HandlerScript run_get reads once', async () => {
-      const started = await liveCall('HandlerSystem', {
+      const started = await liveCall('HandlerSearch', {
         action: 'package_tree',
         package_name: sharedPackage(),
         background: true,

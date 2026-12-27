@@ -91,8 +91,8 @@ name: class-review
 purpose: Find who uses a class and read the code that does.
 tools: compact
 allow-actions:
-  - HandlerSystem.search_object
-  - HandlerSystem.where_used
+  - HandlerSearch.search_object
+  - HandlerSearch.where_used
   - HandlerGet.CLASS
   - HandlerScript.run
   - HandlerScript.get
@@ -149,7 +149,7 @@ For compact:
 name: class-change-rules
 description: How a change of a public class method is examined here. Read it before such a method is changed.
 ---
-1. Find the users of the class with HandlerSystem (where_used).
+1. Find the users of the class with HandlerSearch (where_used).
 2. Read the code of each with HandlerGet, and look for the parameters that change.
 3. Name the users the change breaks, the ones outside the package first.
 ```

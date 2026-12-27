@@ -45,8 +45,7 @@ const KIND_OF: Readonly<Record<string, typeof WRITES | typeof READS>> = {
   HandlerGetPartial: READS,
   HandlerServiceBindingListTypes: READS,
   HandlerServiceBindingValidate: READS,
-  HandlerRepository: READS,
-  HandlerSystem: READS,
+  HandlerSearch: READS,
   HandlerVersionHistory: READS,
   // Its checks, ATC and unit-test reads, and the unit-test run of the
   // modify half beside them.

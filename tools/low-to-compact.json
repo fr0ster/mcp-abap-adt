@@ -3609,9 +3609,9 @@
       },
       "compact": [
         {
-          "tool": "HandlerGet",
+          "tool": "HandlerSearch",
           "args": {
-            "part": "virtual_folders",
+            "action": "browse",
             "object_search_pattern": "OBJ*",
             "preselection": [
               {

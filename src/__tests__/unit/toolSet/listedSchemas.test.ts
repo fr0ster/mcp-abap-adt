@@ -21,7 +21,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { after, before, describe, it, mock } from 'node:test';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
-import { SYSTEM_ACTIONS } from '../../../lib/compact';
+import { SEARCH_ACTIONS } from '../../../lib/compact';
 import { type AdtStandIn, adtStandIn } from '../../helpers/adtStandIn';
 import {
   field,
@@ -194,12 +194,12 @@ describe('the input schema every binary lists, per system type', () => {
     );
   });
 
-  it('HandlerSystem’s member groups and semantic items in tools/tool-search.json name only SYSTEM_ACTIONS', () => {
+  it('HandlerSearch’s member groups and semantic items in tools/tool-search.json name only SEARCH_ACTIONS', () => {
     const parsed: unknown = JSON.parse(
       fs.readFileSync(TOOL_SEARCH_FILE, 'utf8'),
     );
-    const entry = field(parsed, 'HandlerSystem');
-    const actions: readonly string[] = SYSTEM_ACTIONS;
+    const entry = field(parsed, 'HandlerSearch');
+    const actions: readonly string[] = SEARCH_ACTIONS;
     const groups = keysOf(field(entry, 'members'));
     const items = field(field(entry, 'semantic'), 'items');
     const named = (Array.isArray(items) ? items : []).flatMap((item) => {

@@ -7,7 +7,7 @@
  * - a search name only the cloud table offers (`SIA1`) and one only the
  *   on-premise table offers each pass on their own variant and are refused
  *   on the other — on the server, on a plain McpServer, through compact
- *   `HandlerSystem`'s target and through `HandlerExporter`;
+ *   `HandlerSearch`'s target and through `HandlerExporter`;
  * - with no kind stated and none recorded on the connection, every
  *   variant-dependent long tool is refused `system_type_required` before
  *   the fresh-connection factory is called, on the server and on a plain
@@ -120,7 +120,14 @@ for (const [variant, owner, refused] of TYPE_CASES) {
     const words = notASearchType('object_type', type);
     const calls = [
       ['SearchObject', searchArgs(type)],
-      ['HandlerSystem', { action: 'search_object', ...searchArgs(type) }],
+      [
+        'HandlerSearch',
+        {
+          action: 'search_object',
+          query: 'Z*',
+          object_type: type,
+        },
+      ],
     ] as const;
 
     for (const [tool, args] of calls) {
@@ -184,7 +191,7 @@ for (const [variant, owner, refused] of TYPE_CASES) {
       });
     }
 
-    it('compact HandlerSystem’s target, called through its entry', async () => {
+    it('compact HandlerSearch’s target, called through its entry', async () => {
       const { connection } = recording();
       declareSystemKind(connection, variant);
       const context = {
@@ -193,11 +200,14 @@ for (const [variant, owner, refused] of TYPE_CASES) {
       } as unknown as HandlerContext;
       const entry = new CompactReadOnlyHandlersGroup(context)
         .getHandlers()
-        .find((e) => e.toolDefinition.name === 'HandlerSystem');
-      if (entry === undefined) throw new Error('HandlerSystem');
-      const { background: _b, ...args } = searchArgs(type);
+        .find((e) => e.toolDefinition.name === 'HandlerSearch');
+      if (entry === undefined) throw new Error('HandlerSearch');
       const thrown = await entry
-        .call(context, { action: 'search_object', ...args })
+        .call(context, {
+          action: 'search_object',
+          query: 'Z*',
+          object_type: type,
+        })
         .then(
           (answer) => textOf(answer),
           (error: Error) => error.message,
@@ -239,7 +249,7 @@ const NO_KIND: ReadonlyArray<readonly [string, Record<string, unknown>]> = [
   ['GetWhereUsed', { object_name: 'ZTEST', object_type: 'INVALID' }],
   ['SearchObject', { object_name: 'Z*', object_type: 'INVALID' }],
   ['HandlerGet', { object_type: 'CLASS', class_name: 'ZCL_A' }],
-  ['HandlerSystem', { action: 'search_object', object_name: 'Z*' }],
+  ['HandlerSearch', { action: 'search_object', query: 'Z*' }],
 ];
 
 describe('no kind stated or recorded: system_type_required before anything', () => {
@@ -263,7 +273,10 @@ describe('no kind stated or recorded: system_type_required before anything', () 
         const text = textOf(
           (await client.callTool({
             name: tool,
-            arguments: { ...args, background: false },
+            // A contract tool listed without background runs takes no
+            // `background` at all: it is not an argument there.
+            arguments:
+              tool === 'HandlerSearch' ? args : { ...args, background: false },
           })) as { content?: Array<{ text?: string }> },
         );
         assert.ok(text.includes('system_type_required'));

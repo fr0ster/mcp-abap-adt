@@ -513,10 +513,10 @@ describe('recording in batch mode', () => {
   it('a long read with independent requests is recorded: runLongCall and openFreshConnection not called', async (t) => {
     const run = t.mock.method(longCall, 'runLongCall');
     const fresh = t.mock.method(packageSessions, 'openFreshConnection');
-    const s = await stand([shipped('HandlerSystem')]);
-    const answer = await s.call('HandlerSystem', {
+    const s = await stand([shipped('HandlerSearch')]);
+    const answer = await s.call('HandlerSearch', {
       action: 'search_object',
-      object_name: 'ZPLACEHOLDER*',
+      query: 'ZPLACEHOLDER*',
     });
     assert.deepStrictEqual(answer, { content: [] });
     assert.equal(run.mock.callCount(), 0);
@@ -532,15 +532,15 @@ describe('recording in batch mode', () => {
     // A server that lists `background`: a strategy and the tool reading its runs.
     const s = await stand(
       [
-        shipped('HandlerSystem'),
+        shipped('HandlerSearch'),
         new BackgroundRunHandlersGroup(noConnectionContext()),
       ],
       { backgroundRuns: true },
     );
     const refused = refusalOf(
-      await s.call('HandlerSystem', {
+      await s.call('HandlerSearch', {
         action: 'search_object',
-        object_name: 'ZPLACEHOLDER*',
+        query: 'ZPLACEHOLDER*',
         background: true,
       }),
     );
@@ -682,7 +682,7 @@ describe('recording in batch mode', () => {
     const fresh = t.mock.method(packageSessions, 'openFreshConnection');
     // The batch opens while the call is past its entry: during its system
     // lookup, which it makes in a turn of its own (it holds none).
-    const s = await stand([shipped('HandlerSystem')], {
+    const s = await stand([shipped('HandlerSearch')], {
       open: false,
       onLookup: (stand) => {
         if (stand.owner.mode() === 'off') {
@@ -696,14 +696,14 @@ describe('recording in batch mode', () => {
     });
     assert.deepStrictEqual(
       refusalOf(
-        await s.call('HandlerSystem', {
+        await s.call('HandlerSearch', {
           action: 'search_object',
-          object_name: 'ZPLACEHOLDER*',
+          query: 'ZPLACEHOLDER*',
         }),
       ),
       {
         error: 'batch_not_recordable',
-        message: batchNotServedWords('HandlerSystem'),
+        message: batchNotServedWords('HandlerSearch'),
       },
     );
     assert.equal(s.owner.mode(), 'communication');

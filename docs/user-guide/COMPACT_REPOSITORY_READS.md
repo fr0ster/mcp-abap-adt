@@ -1,18 +1,28 @@
 # Compact repository reads
 
-`HandlerRepository` and `HandlerVersionHistory` are read-only tools. They
+`HandlerSearch` and `HandlerVersionHistory` are read-only tools. They
 use the corresponding core reads and answer in the same format at each
 supported detail level.
 
-## Repository navigation
+## Searches and repository navigation
 
-| `HandlerRepository` action | Core tool | What to supply |
+`HandlerSearch` takes one `action`; a field the action does not take is
+refused as `<field> is not an argument of action <action>`, a field it needs
+and is not given as `<field> is required for <action>`.
+
+| `HandlerSearch` action | Core tool | What to supply |
 | --- | --- | --- |
-| `inactive_objects` | `GetInactiveObjects` | No object selector. Lists the system’s inactive objects. |
-| `transaction` | `GetTransaction` | `transaction_name`, the transaction code (TCODE). |
-| `adt_types` | `GetAdtTypes` | Optional `max_item_count` |
-| `describe` | `DescribeByList` | Known names in `objects`, each with `name` and optional `type`. |
-| `object_list` | `GetObjectsList` | `parent_type` and `parent_name`, or `objects`, each with those fields. Lists every object inside a program, class or function group. Optional `with_short_descriptions`. |
+| `search_object` | `SearchObject` | `query`, the name or a mask. Optional `object_type`, or several types in `search_object_types`, and `max_results`. |
+| `search_source` | `SearchSource` | `query`, and `packages` or `source_objects` (each `object_adt_type` and `object_name`). |
+| `where_used` | `GetWhereUsed` | `object_type` and `object_name`, or `objects`. A function module or a message names its function group or message class in `parent_name`; text elements name their holder in `parent_type` (`PROG` or `FUGR`) and `parent_name`. |
+| `package_tree` | `GetPackageTree` | `package_name` or `package_names`. With `flat: true`, the flat list of `GetPackageContents`. |
+| `transports` | `ListTransports` | Optional `user` and `modifiable_only`. |
+| `keyword_documentation` | `GetAbapKeywordDocumentation` | `query`, or a `topic`. |
+| `browse` | `GetVirtualFoldersLow` | Optional `object_search_pattern`, `preselection` and `facet_order`. |
+| `inactive_objects` | `GetInactiveObjects` | No object selector. Lists the system's inactive objects. |
+| `adt_types` | `GetAdtTypes` | Optional `max_item_count`. |
+| `describe` | `DescribeByList` | Known names in `objects`, each with `object_name` and optional `object_type`. |
+| `object_list` | `GetObjectsList` | `object_type` and `object_name`, or `objects`, each with those fields. Lists every object inside a program, class or function group. Optional `with_short_descriptions`. |
 | `structures` | `GetStructuresList` | `structure_name` or `structure_names`. Optional `version` and `include_extensions`. Shows which structures are nested or appended. |
 | `type_info` | `GetTypeInfo` | `type_name` when the DDIC kind is unknown. Optional `include_structure_fallback`. |
 
@@ -21,22 +31,21 @@ This lists the objects inside a program.
 ```json
 {
   "action": "object_list",
-  "parent_type": "program",
-  "parent_name": "Z_DEMO"
+  "object_type": "program",
+  "object_name": "Z_DEMO"
 }
 ```
 
 Use `detail` to choose the output level where the action supports it. When
-the server offers `background`, it applies to `describe`, `object_list`
-and `structures`. Retrieve the result with
-`HandlerScript` `run_get`.
+the server offers `background`, every action but `inactive_objects`,
+`adt_types` and `type_info` (one request each) takes it. Retrieve the result
+with `HandlerScript` `run_get`.
 
-Use `HandlerGet` for a repository node, ADT object structure, package
-contents, or the resolved field list of a table or structure. Use
-`HandlerGetPartial` for a source outline or one unit and `HandlerSystem`
-for a name search or a package hierarchy. A program's includes are the
-elements of type `PROG/I` in its `HandlerGetPartial` outline
-(`element_types`); read each one on its own.
+Use `HandlerGet` for a repository node, ADT object structure or the resolved
+field list of a table or structure, and `HandlerGetPartial` for a source
+outline or one unit. A program's includes are the elements of type `PROG/I`
+in its `HandlerGetPartial` outline (`element_types`); read each one on its
+own.
 
 ## Historical versions
 

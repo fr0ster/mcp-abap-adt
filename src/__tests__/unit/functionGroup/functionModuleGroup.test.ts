@@ -695,8 +695,8 @@ const CASES: readonly GroupCase[] = [
     ],
   },
   {
-    label: 'HandlerSystem where_used',
-    tool: 'HandlerSystem',
+    label: 'HandlerSearch where_used',
+    tool: 'HandlerSearch',
     args: {
       action: 'where_used',
       object_type: 'functionmodule',

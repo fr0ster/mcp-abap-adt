@@ -2,14 +2,14 @@
  * The nine fixed-enum compact tools whose definitions the deny list
  * rebuilds from a member set (`HandlerBatch`, `HandlerDebug`,
  * `HandlerSession`, `HandlerGetData`,
- * `HandlerSystem` — its on-premise rebuild): rebuilt with every value
+ * `HandlerSearch` — its on-premise rebuild): rebuilt with every value
  * present (`NARROWINGS`), each tool's description, every property's
  * description and every enum are the base definition's.
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { TOOL_DEFINITION as getData } from '../../../../compact-readonly-entries/src/handlers/handleHandlerGetData';
-import { TOOL_DEFINITION as system } from '../../../../compact-readonly-entries/src/handlers/handleHandlerSystem';
+import { TOOL_DEFINITION as system } from '../../../../compact-readonly-entries/src/handlers/handleHandlerSearch';
 import { NARROWINGS } from '../../../lib/access/narrowing';
 import { TOOL_DEFINITION as batch } from '../../../lib/compact/batch/handleHandlerBatch';
 import { TOOL_DEFINITION as debug } from '../../../lib/compact/debug/handleHandlerDebug';

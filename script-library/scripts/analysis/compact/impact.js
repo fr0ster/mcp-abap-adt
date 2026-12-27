@@ -53,9 +53,9 @@
  * }
  * @purpose Finds every user of an object, each use with its place in the code, and inside a development who uses the users.
  * @calls ReadResource
- * @calls HandlerSystem where_used
+ * @calls HandlerSearch where_used
  * @calls [HandlerBatch]
- * @calls HandlerSystem search_object
+ * @calls HandlerSearch search_object
  * @calls HandlerVersionHistory list
  * @calls HandlerGet PACKAGE
  * @calls [HandlerGet]
@@ -350,17 +350,17 @@ const CLASS_PARTS = new Set(['METH', 'CPUB', 'CPRO', 'CPRI', 'CLSD', 'CINC', 'CD
 async function resolveAll(searches) {
   const answers = await readMany(
     searches.map((search) => ({
-      tool: 'HandlerSystem',
+      tool: 'HandlerSearch',
       input: {
         action: 'search_object',
-        object_name: search.name,
+        query: search.name,
         ...(typeOfSearch(search) === undefined ? {} : { object_type: typeOfSearch(search) }),
         detail: 'full',
       },
     })),
   );
   return searches.map((search, at) => {
-    const { read, failed } = settled('HandlerSystem', answers[at]);
+    const { read, failed } = settled('HandlerSearch', answers[at]);
     if (read === undefined) return { wanted: search, failed };
     const hits = read.items.filter((item) => String(item.object_name ?? '').toUpperCase() === search.name);
     return { wanted: search, target: targetOfHit(search, hits) };
@@ -662,6 +662,20 @@ const TARGET_TYPES = {
   DDLS: 'DDLS/DF',
 };
 
+/**
+ * A target as HandlerSearch's where_used names it: a function module's
+ * group in `parent_name`, the holder of text elements in `parent_type`
+ * (PROG for a program, FUGR for a function group).
+ */
+const whereUsedItem = ({ object_type, object_name, container }) => {
+  const bar = String(object_name).indexOf('|');
+  return {
+    object_type,
+    ...(bar < 0 ? { object_name } : { parent_name: object_name.slice(0, bar), object_name: object_name.slice(bar + 1) }),
+    ...(container === undefined ? {} : { parent_type: container === 'program' ? 'PROG' : 'FUGR' }),
+  };
+};
+
 /** A where-used target: { object_type, object_name }, a function module as GROUP|FM, text elements with their `container`. */
 const targetKey = (target) => `${target.object_type} ${target.object_name}${target.container === undefined ? '' : ` (${target.container})`}`;
 /** Whose text elements a target PROG/PX names. */
@@ -940,7 +954,7 @@ async function linesOf(usages) {
   await inLanes(packs, async (pack, key) => {
     try {
       const found = await call(
-        'HandlerSystem',
+        'HandlerSearch',
         { action: 'where_used', object_identifiers: pack, detail: 'full' },
         key,
       );
@@ -1622,8 +1636,8 @@ for (let depth = 1; level.length > 0 && (depthLimit === undefined || depth <= de
   const answered = await inLanes(groups, async (group, key) => {
     try {
       const found = await call(
-        'HandlerSystem',
-        { action: 'where_used', objects: group.map(({ object_type, object_name, container }) => ({ object_type, object_name, ...(container === undefined ? {} : { container }) })), detail: 'full' },
+        'HandlerSearch',
+        { action: 'where_used', objects: group.map(whereUsedItem), detail: 'full' },
         key,
       );
       return { queries: found.queries };

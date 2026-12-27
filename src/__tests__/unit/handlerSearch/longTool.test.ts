@@ -1,5 +1,5 @@
 /**
- * `HandlerSystem` is a listed long tool (D25, D24's rules), one case per
+ * `HandlerSearch` is a listed long tool (D25, D24's rules), one case per
  * action, against the ADT stand-in, on a host that gave a background-run
  * strategy and on one that gave none:
  *
@@ -21,7 +21,7 @@ import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import { format } from 'node:util';
 import { InMemoryBackgroundRuns } from '@mcp-abap-adt/background-runs-memory';
 import { runToolsOf } from '../../../lib/backgroundRuns/tools';
-import { SYSTEM_ACTIONS, type SystemAction } from '../../../lib/compact';
+import { SEARCH_ACTIONS, type SearchAction } from '../../../lib/compact';
 import * as longCall from '../../../lib/longCall';
 import { isLongRead, isLongTool, LONG_TOOLS } from '../../../lib/longTools';
 import * as packageSessions from '../../../lib/packageSessions';
@@ -41,19 +41,27 @@ beforeEach(() => {
 
 afterEach(() => mock.restoreAll());
 
-const TOOL = 'HandlerSystem';
+const TOOL = 'HandlerSearch';
 
-type ReadAction = SystemAction;
-const READ_ACTIONS = SYSTEM_ACTIONS;
+/** The actions that send one request: ordinary calls in the call, no long reads. */
+const SINGLE_ACTIONS = ['inactive_objects', 'adt_types', 'type_info'] as const;
+type ReadAction = Exclude<SearchAction, (typeof SINGLE_ACTIONS)[number]>;
+const isRead = (action: SearchAction): action is ReadAction =>
+  !SINGLE_ACTIONS.some((single) => single === action);
+const READ_ACTIONS = SEARCH_ACTIONS.filter(isRead);
 
 /** Each action's arguments: valid, enough for its first request. Placeholder names only. */
 const ARGS: Readonly<Record<ReadAction, Record<string, unknown>>> = {
   search_source: { query: 'placeholder', packages: ['PLACEHOLDER_PACKAGE'] },
-  search_object: { object_name: 'PLACEHOLDER*' },
+  search_object: { query: 'PLACEHOLDER*' },
   where_used: { object_name: 'PLACEHOLDER_CLASS', object_type: 'class' },
   package_tree: { package_name: 'PLACEHOLDER_PACKAGE' },
   transports: {},
   keyword_documentation: { query: 'placeholder' },
+  describe: { objects: [{ object_name: 'PLACEHOLDER_CLASS' }] },
+  structures: { structure_name: 'PLACEHOLDER_STRUCTURE' },
+  object_list: { object_type: 'program', object_name: 'PLACEHOLDER_PROGRAM' },
+  browse: { object_search_pattern: 'PLACEHOLDER*' },
 };
 
 const argsOf = (action: ReadAction) => ({ action, ...ARGS[action] });
@@ -87,7 +95,7 @@ async function listedState(
   return undefined;
 }
 
-describe('HandlerSystem is a long tool', () => {
+describe('HandlerSearch is a long tool', () => {
   it('is on the approved list, its runs read and discarded by compact’s tools', () => {
     assert.equal(isLongTool(TOOL), true);
     assert.ok(LONG_TOOLS.includes(TOOL));
@@ -98,7 +106,7 @@ describe('HandlerSystem is a long tool', () => {
   });
 
   for (const action of READ_ACTIONS) {
-    it(format('a read of HandlerSystem is no run mode: %s', action), () => {
+    it(format('a read of HandlerSearch is no run mode: %s', action), () => {
       assert.equal(isLongRead(TOOL, argsOf(action)), true);
       assert.equal(
         isLongRead(TOOL, { ...argsOf(action), background: true }),
@@ -108,8 +116,40 @@ describe('HandlerSystem is a long tool', () => {
   }
 });
 
+describe('the single-request actions are no long reads', () => {
+  const calls = [
+    { action: 'inactive_objects' },
+    { action: 'adt_types' },
+    { action: 'type_info', type_name: 'PLACEHOLDER_TYPE' },
+  ];
+  for (const args of calls) {
+    it(
+      format('%s refuses background true, nothing sent', args.action),
+      async () => {
+        assert.equal(isLongRead(TOOL, args), false);
+        const stand = await longStand(TOOL, {
+          backgroundRuns: new InMemoryBackgroundRuns(),
+        });
+        try {
+          const before = stand.standIn.requests.filter(
+            stand.isToolRequest,
+          ).length;
+          const refused = await stand.call(TOOL, { ...args, background: true });
+          assert.equal(refused.isError, true);
+          assert.equal(
+            stand.standIn.requests.filter(stand.isToolRequest).length,
+            before,
+          );
+        } finally {
+          await stand.close();
+        }
+      },
+    );
+  }
+});
+
 for (const action of READ_ACTIONS) {
-  describe(format('HandlerSystem %s', action), () => {
+  describe(format('HandlerSearch %s', action), () => {
     const args = argsOf(action);
 
     it('a call with background: true answers a run_handle, the read on a session of its own, logged off after; HandlerScript run_get answers it once', async () => {
@@ -179,7 +219,7 @@ for (const action of READ_ACTIONS) {
           assert.equal(settled, false);
           hold.release();
           const answer = await pending;
-          assert.equal(payloadOf(answer).run_handle, undefined);
+          assert.ok(!(answer.content?.[0]?.text ?? '').includes('run_handle'));
           const own = stand.standIn.requests.filter(stand.isToolRequest);
           assert.ok(own.length > 0);
           const sessions = [...new Set(own.map((r) => r.session))];
@@ -264,7 +304,7 @@ for (const action of READ_ACTIONS) {
       }
     });
 
-    it('without a strategy, HandlerSystem is listed without background and answers in the call', async () => {
+    it('without a strategy, HandlerSearch is listed without background and answers in the call', async () => {
       const stand = await longStand(TOOL);
       try {
         assert.ok(!(await stand.inputs(TOOL)).includes('background'));
@@ -276,7 +316,7 @@ for (const action of READ_ACTIONS) {
         );
         assert.ok(!described.includes('run_handle'));
         const answer = await stand.call(TOOL, args);
-        assert.equal(payloadOf(answer).run_handle, undefined);
+        assert.ok(!(answer.content?.[0]?.text ?? '').includes('run_handle'));
         assert.ok(
           stand.standIn.requests.filter(stand.isToolRequest).length > 0,
         );

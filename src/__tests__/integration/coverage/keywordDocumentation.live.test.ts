@@ -10,7 +10,7 @@
  *   (`topic`, `topic_version`, `language`), answers a page with text whose
  *   version choices name the topic asked for;
  * - a query nothing matches answers the "Not found" page as a success;
- * - compact `HandlerSystem` `keyword_documentation` answers the same topic.
+ * - compact `HandlerSearch` `keyword_documentation` answers the same topic.
  *
  * Each read runs in the call (`background: false`); the background run of a
  * long read is the unit long-tool tests'.
@@ -126,11 +126,11 @@ liveSuite(['onprem', 'cloud'], 'The ABAP keyword documentation', () => {
     );
   });
 
-  it('HandlerSystem keyword_documentation answers the same topic', async () => {
+  it('HandlerSearch keyword_documentation answers the same topic', async () => {
     const link = followed.link;
     if (link === undefined)
       throw new Error('the query case found no topic link');
-    const answered = await liveCall('HandlerSystem', {
+    const answered = await liveCall('HandlerSearch', {
       action: 'keyword_documentation',
       topic: link.object,
       topic_version: given(link.version),
@@ -139,7 +139,7 @@ liveSuite(['onprem', 'cloud'], 'The ABAP keyword documentation', () => {
       background: false,
     });
     const page = payloadOf(
-      succeeded('HandlerSystem keyword_documentation', answered),
+      succeeded('HandlerSearch keyword_documentation', answered),
     );
     assert.ok(String(member(page, 'text')).length > 0);
   });

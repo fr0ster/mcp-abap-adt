@@ -2259,49 +2259,42 @@
       "cloud": "src/__tests__/integration/coverage/dumpsProfiles.live.test.ts"
     }
   },
-  "HandlerRepository#adt_types": {
+  "HandlerSearch#adt_types": {
     "unit": "src/__tests__/unit/pins/repositoryCompact.pins.test.ts",
     "live": {
       "onprem": "src/__tests__/integration/coverage/repositoryCompact.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/repositoryCompact.live.test.ts"
     }
   },
-  "HandlerRepository#describe": {
+  "HandlerSearch#describe": {
     "unit": "src/__tests__/unit/pins/repositoryCompact.pins.test.ts",
     "live": {
       "onprem": "src/__tests__/integration/coverage/repositoryCompact.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/repositoryCompact.live.test.ts"
     }
   },
-  "HandlerRepository#inactive_objects": {
+  "HandlerSearch#inactive_objects": {
     "unit": "src/__tests__/unit/pins/repositoryCompact.pins.test.ts",
     "live": {
       "onprem": "src/__tests__/integration/coverage/repositoryCompact.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/repositoryCompact.live.test.ts"
     }
   },
-  "HandlerRepository#object_list": {
+  "HandlerSearch#object_list": {
     "unit": "src/__tests__/unit/pins/repositoryCompact.pins.test.ts",
     "live": {
       "onprem": "src/__tests__/integration/coverage/repositoryCompact.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/repositoryCompact.live.test.ts"
     }
   },
-  "HandlerRepository#structures": {
+  "HandlerSearch#structures": {
     "unit": "src/__tests__/unit/pins/repositoryCompact.pins.test.ts",
     "live": {
       "onprem": "src/__tests__/integration/coverage/repositoryCompact.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/repositoryCompact.live.test.ts"
     }
   },
-  "HandlerRepository#transaction": {
-    "unit": "src/__tests__/unit/pins/repositoryCompact.pins.test.ts",
-    "live": {
-      "onprem": "src/__tests__/integration/coverage/repositoryCompact.live.test.ts",
-      "cloud": "src/__tests__/integration/coverage/repositoryCompact.live.test.ts"
-    }
-  },
-  "HandlerRepository#type_info": {
+  "HandlerSearch#type_info": {
     "unit": "src/__tests__/unit/pins/repositoryCompact.pins.test.ts",
     "live": {
       "onprem": "src/__tests__/integration/coverage/repositoryCompact.live.test.ts",
@@ -2385,43 +2378,43 @@
       "cloud": "src/__tests__/integration/coverage/leftoverSessions.live.test.ts"
     }
   },
-  "HandlerSystem#keyword_documentation": {
+  "HandlerSearch#keyword_documentation": {
     "unit": "src/__tests__/unit/pins/keywordDocumentation.pins.test.ts",
     "live": {
       "onprem": "src/__tests__/integration/coverage/keywordDocumentation.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/keywordDocumentation.live.test.ts"
     }
   },
-  "HandlerSystem#package_tree": {
-    "unit": "src/__tests__/unit/pins/handlerSystem.pins.test.ts",
+  "HandlerSearch#package_tree": {
+    "unit": "src/__tests__/unit/pins/handlerSearch.pins.test.ts",
     "live": {
       "onprem": "src/__tests__/integration/coverage/packageTree.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/packageTree.live.test.ts"
     }
   },
-  "HandlerSystem#search_object": {
-    "unit": "src/__tests__/unit/pins/handlerSystem.pins.test.ts",
+  "HandlerSearch#search_object": {
+    "unit": "src/__tests__/unit/pins/handlerSearch.pins.test.ts",
     "live": {
       "onprem": "src/__tests__/integration/coverage/reads.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/reads.live.test.ts"
     }
   },
-  "HandlerSystem#search_source": {
-    "unit": "src/__tests__/unit/pins/handlerSystem.pins.test.ts",
+  "HandlerSearch#search_source": {
+    "unit": "src/__tests__/unit/pins/handlerSearch.pins.test.ts",
     "live": {
       "onprem": "src/__tests__/integration/coverage/searchSource.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/searchSource.live.test.ts"
     }
   },
-  "HandlerSystem#transports": {
-    "unit": "src/__tests__/unit/pins/handlerSystem.pins.test.ts",
+  "HandlerSearch#transports": {
+    "unit": "src/__tests__/unit/pins/handlerSearch.pins.test.ts",
     "live": {
       "onprem": "src/__tests__/integration/coverage/transportsCompact.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/transportsCompact.live.test.ts"
     }
   },
-  "HandlerSystem#where_used": {
-    "unit": "src/__tests__/unit/pins/handlerSystem.pins.test.ts",
+  "HandlerSearch#where_used": {
+    "unit": "src/__tests__/unit/pins/handlerSearch.pins.test.ts",
     "live": {
       "onprem": "src/__tests__/integration/coverage/reads.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/reads.live.test.ts"

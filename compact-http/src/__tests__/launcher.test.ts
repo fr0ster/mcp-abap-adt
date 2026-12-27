@@ -63,7 +63,7 @@ describe('mcp-abap-adt-compact-http', () => {
       })
       .flatMap((group) => group.getHandlers());
     // HandlerTest in place of HandlerCheckRun and the five unit-test tools.
-    assert.equal(tools.length, 24);
+    assert.equal(tools.length, 23);
     assert.ok(
       tools.some((entry) => entry.toolDefinition.name === 'HandlerGetPartial'),
     );
@@ -106,8 +106,8 @@ describe('mcp-abap-adt-compact-http', () => {
     const reads = compactReadOnlyEntries().map(
       (entry) => entry.toolDefinition.name,
     );
-    assert.equal(reads.length, 12);
-    assert.ok(reads.includes('HandlerRepository'));
+    assert.equal(reads.length, 11);
+    assert.ok(reads.includes('HandlerSearch'));
     assert.ok(reads.includes('HandlerVersionHistory'));
     for (const name of reads) assert.ok(ro.includes(name), name);
     for (const name of modifying) {

@@ -82,8 +82,18 @@ describe('the texts (spec §2.4)', () => {
       }),
       [
         'List where the CLASS "SOME_CLASS" is used.',
-        '1. Call HandlerSystem with action: "where_used", object_name: "SOME_CLASS", object_type: "CLAS/OC", background: false.',
+        '1. Call HandlerSearch with action: "where_used", object_name: "SOME_CLASS", object_type: "CLAS/OC", background: false.',
       ].join('\n'),
+    );
+  });
+
+  it('compact /where_used function_module: the group in parent_name, the module in object_name', () => {
+    assert.equal(
+      textOf(promptOf(whereUsedPrompt, compactOnprem), {
+        object_type: 'function_module',
+        name: 'SOME_GROUP|SOME_MODULE',
+      }).split('\n')[1],
+      '1. Call HandlerSearch with action: "where_used", parent_name: "SOME_GROUP", object_name: "SOME_MODULE", object_type: "FUGR/FF", background: false.',
     );
   });
 
@@ -110,10 +120,10 @@ describe('the texts (spec §2.4)', () => {
     [
       'compact',
       compactOnprem,
-      "object_name: search_object: object name or mask (e.g. 'MARA*'). where_used: name of the object (with object_type), a function module as 'GROUP|FM_NAME' or its name alone, a message (MSAG/NN) as 'CLASS|NUMBER'; a use by a name held in a variable is not listed.",
+      'parent_name: where_used: The name of the object that holds it: the function group of a function module or include, the message class of a message, the program of a variant, the owner of text elements.',
     ],
   ] as const) {
-    it(`${family} function_module quotes the listed object_name description`, () => {
+    it(`${family} function_module quotes the listed description of where its group goes`, () => {
       const { notes } = promptOf(whereUsedPrompt, source).instruction({
         object_type: 'function_module',
         name: 'SOME_GROUP|SOME_MODULE',
@@ -286,11 +296,11 @@ describe('background', () => {
 });
 
 describe('the deny list', () => {
-  it('HandlerSystem.where_used removes the prompt from compact', () => {
+  it('HandlerSearch.where_used removes the prompt from compact', () => {
     assert.equal(
       whereUsedPrompt(
         sourceOf(compactToolSet, 'onprem', {
-          denied: ['HandlerSystem.where_used'],
+          denied: ['HandlerSearch.where_used'],
         }),
       ),
       undefined,

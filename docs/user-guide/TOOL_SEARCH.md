@@ -87,7 +87,7 @@ answer the table's own, every word kept. `tools/list` carries the texts of
 the members the tool offers on the server's declared system type.
 
 Every compact tool an access list narrows by value groups the same way, its
-members the values a deny entry names: the `action` of `HandlerSystem`, `HandlerRepository` and `HandlerVersionHistory`,
+members the values a deny entry names: the `action` of `HandlerSearch` and `HandlerVersionHistory`,
 `HandlerAbapGit`, `HandlerBatch`, `HandlerDebug` and
 `HandlerSession`; `HandlerLock`'s `lock` and
 `unlock` beside its object types; and `HandlerGetData`'s two modes, `sql` and

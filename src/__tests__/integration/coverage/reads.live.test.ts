@@ -8,7 +8,7 @@
  * - `GetPackage`: the shared package the configuration names;
  * - `GetBehaviorImplementation`: the shared behavior implementation's
  *   metadata and source;
- * - `HandlerSystem` `search_object`: the shared class by its name;
+ * - `HandlerSearch` `search_object`: the shared class by its name;
  *   `where_used`: the shared domain, used by the shared data element — each
  *   through the server's dispatch (`throughServer`), with `background: false`
  *   in the call and with `background: true` as a run read once with
@@ -86,7 +86,7 @@ function sharedDataElement(): string {
 
 /** The quick search's answer names the shared class, as a class. */
 function expectSharedClassFound(answer: LiveAnswer): void {
-  const text = succeeded('HandlerSystem search_object', answer).text;
+  const text = succeeded('HandlerSearch search_object', answer).text;
   assert.ok(
     text
       .split('\n')
@@ -99,7 +99,7 @@ function expectSharedClassFound(answer: LiveAnswer): void {
 
 /** The where-used answer of the shared domain names the shared data element. */
 function expectDomainUsed(answer: LiveAnswer): void {
-  const text = succeeded('HandlerSystem where_used', answer).text;
+  const text = succeeded('HandlerSearch where_used', answer).text;
   assert.ok(text.toUpperCase().includes(sharedDataElement()), text);
 }
 
@@ -169,13 +169,13 @@ liveSuite(['onprem', 'cloud'], 'Repository reads', () => {
         .includes('zbp_mcp_shr_i_root'),
     );
   });
-  describe('HandlerSystem through the server', () => {
+  describe('HandlerSearch through the server', () => {
     throughServer();
 
     it('search_object with background false finds the shared class in the call', async () => {
-      const answer = await liveCall('HandlerSystem', {
+      const answer = await liveCall('HandlerSearch', {
         action: 'search_object',
-        object_name: 'ZCL_MCP_SHARED_CLS',
+        query: 'ZCL_MCP_SHARED_CLS',
         object_type: 'CLAS',
         background: false,
       });
@@ -183,16 +183,16 @@ liveSuite(['onprem', 'cloud'], 'Repository reads', () => {
     });
 
     it('search_object with search_object_types finds the shared class among several types, and lists it at medium', async () => {
-      const answer = await liveCall('HandlerSystem', {
+      const answer = await liveCall('HandlerSearch', {
         action: 'search_object',
-        object_name: 'ZCL_MCP_SHARED_CLS',
+        query: 'ZCL_MCP_SHARED_CLS',
         search_object_types: ['PROG', 'CLAS'],
         background: false,
       });
       expectSharedClassFound(answer);
-      const medium = await liveCall('HandlerSystem', {
+      const medium = await liveCall('HandlerSearch', {
         action: 'search_object',
-        object_name: 'ZCL_MCP_SHARED_CLS',
+        query: 'ZCL_MCP_SHARED_CLS',
         search_object_types: ['CLAS'],
         detail: 'medium',
         background: false,
@@ -202,9 +202,9 @@ liveSuite(['onprem', 'cloud'], 'Repository reads', () => {
     });
 
     it('search_object with background true starts a run, whose answer HandlerScript run_get reads once', async () => {
-      const started = await liveCall('HandlerSystem', {
+      const started = await liveCall('HandlerSearch', {
         action: 'search_object',
-        object_name: 'ZCL_MCP_SHARED_CLS',
+        query: 'ZCL_MCP_SHARED_CLS',
         object_type: 'CLAS',
         background: true,
       });
@@ -212,7 +212,7 @@ liveSuite(['onprem', 'cloud'], 'Repository reads', () => {
     });
 
     it('where_used with background false names the shared data element as a user of the shared domain', async () => {
-      const answer = await liveCall('HandlerSystem', {
+      const answer = await liveCall('HandlerSearch', {
         action: 'where_used',
         object_name: sharedDomain(),
         object_type: 'DOMA/DD',
@@ -222,7 +222,7 @@ liveSuite(['onprem', 'cloud'], 'Repository reads', () => {
     });
 
     it('where_used with background true starts a run, whose answer HandlerScript run_get reads once', async () => {
-      const started = await liveCall('HandlerSystem', {
+      const started = await liveCall('HandlerSearch', {
         action: 'where_used',
         object_name: sharedDomain(),
         object_type: 'DOMA/DD',

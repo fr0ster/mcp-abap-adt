@@ -2,7 +2,7 @@
  * The source search's cost (owner, 2026-12-21; bench enhancement-graph,
  * compact: five scans of standard packages took 78 s of a 98 s run, the
  * same answer reached by where-used and reads alone): core `SearchSource`
- * and compact `HandlerSystem` serve the same sentence.
+ * and compact `HandlerSearch` serve the same sentence.
  *
  * Runs in the unit suite: nothing leaves the process.
  */
@@ -17,8 +17,8 @@ describe('the source search states its cost', () => {
   for (const [kind, tool] of [
     ['core', 'SearchSource'],
     ['core-ro', 'SearchSource'],
-    ['compact', 'HandlerSystem'],
-    ['compact-ro', 'HandlerSystem'],
+    ['compact', 'HandlerSearch'],
+    ['compact-ro', 'HandlerSearch'],
   ] as const) {
     it(`${kind} serves the sentence on ${tool}`, async () => {
       const served = (await servedCatalog(setOf(kind))).find(

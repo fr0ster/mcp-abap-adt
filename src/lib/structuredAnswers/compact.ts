@@ -82,7 +82,7 @@ export function isCompactOutputSchema(schema: z.ZodObject): boolean {
   return compactSchemas.has(schema);
 }
 
-export function compactSystemOutputSchema(actions: readonly string[]) {
+export function compactSearchOutputSchema(actions: readonly string[]) {
   return compactSchema(
     actions.flatMap((action) => {
       if (action === 'search_object')
@@ -300,7 +300,7 @@ export function compactDispatches(
   tool: string,
   schema: z.ZodObject,
 ): ToolArgs[] | undefined {
-  if (tool !== 'HandlerGet' && tool !== 'HandlerSystem') return undefined;
+  if (tool !== 'HandlerGet' && tool !== 'HandlerSearch') return undefined;
   const typed: z.ZodObject<Record<string, z.ZodType>> = schema;
   const answer = typed.shape.answer;
   if (!(answer instanceof z.ZodUnion)) return undefined;
@@ -316,7 +316,7 @@ export function compactDispatches(
     }
   }
   return [...operations].map((operation) => {
-    if (tool === 'HandlerSystem') return { action: operation };
+    if (tool === 'HandlerSearch') return { action: operation };
     const [memberOrPart, part] = operation.split('.');
     return part === undefined
       ? { part: memberOrPart }

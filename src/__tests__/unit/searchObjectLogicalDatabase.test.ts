@@ -4,7 +4,7 @@
  * quickSearch typed PROG answers nothing for it, one typed LDBA or untyped
  * answers it as PROG/P. SearchObject sends exactly the request it is asked
  * for — a PROG search is one request, SAP's empty answer answered as it is
- * — and its type argument (core, and compact HandlerSystem search_object)
+ * — and its type argument (core, and compact HandlerSearch search_object)
  * says to search such a program with LDBA or untyped.
  */
 import assert from 'node:assert/strict';
@@ -41,7 +41,7 @@ describe("SearchObject and a logical database's program", () => {
     const core = JSON.stringify(z.toJSONSchema(TOOL_DEFINITION.inputSchema));
     assert.ok(core.includes(WORDS), 'SearchObject');
     for (const variant of ['onprem', 'cloud'] as const) {
-      const entry = servedEntries(variant).get('HandlerSystem');
+      const entry = servedEntries(variant).get('HandlerSearch');
       assert.ok(entry !== undefined);
       const input = servedDefinition(
         entry.toolDefinition,
@@ -50,7 +50,7 @@ describe("SearchObject and a logical database's program", () => {
       assert.ok(input !== undefined);
       assert.ok(
         JSON.stringify(z.toJSONSchema(input, { io: 'input' })).includes(WORDS),
-        `HandlerSystem on ${variant}`,
+        `HandlerSearch on ${variant}`,
       );
     }
   });

@@ -19419,7 +19419,8 @@ return {
  * @calls HandlerGet FUNCTION_GROUP
  * @calls HandlerGet ENHANCEMENT_IMPLEMENTATION
  * @calls HandlerGetPartial
- * @calls HandlerSystem search_object
+ * @calls HandlerSearch package_tree
+ * @calls HandlerSearch search_object
  * @calls HandlerVersionHistory list
  * @calls ReadResource
  * @calls WriteResource
@@ -20177,10 +20178,10 @@ if (args.root !== undefined) {
   const pkg = String(args.package).toUpperCase();
   corpus = args.name ?? \`DEVC \${pkg}\`;
   const contents = await call(
-    'HandlerGet',
+    'HandlerSearch',
     {
-      object_type: 'PACKAGE',
-      part: 'contents',
+      action: 'package_tree',
+      flat: true,
       package_name: pkg,
       include_subpackages: args.subpackages === true,
       detail: 'full',
@@ -21177,17 +21178,17 @@ async function packagesOf(objects) {
 async function resolveAll(searches) {
   const answers = await readMany(
     searches.map((search) => ({
-      tool: 'HandlerSystem',
+      tool: 'HandlerSearch',
       input: {
         action: 'search_object',
-        object_name: search.name,
+        query: search.name,
         ...(typeOfSearch(search) === undefined ? {} : { object_type: typeOfSearch(search) }),
         detail: 'full',
       },
     })),
   );
   return searches.map((search, at) => {
-    const { read, failed } = settled('HandlerSystem', answers[at]);
+    const { read, failed } = settled('HandlerSearch', answers[at]);
     if (read === undefined) return { wanted: search, failed };
     const hits = read.items.filter((item) => String(item.object_name ?? '').toUpperCase() === search.name);
     return { wanted: search, target: targetOfHit(search, hits) };
@@ -22074,8 +22075,8 @@ async function developmentEnhancements() {
       const before = modificationGaps.length;
       try {
         const contents = await call(
-        'HandlerGet',
-        { object_type: 'PACKAGE', part: 'contents', package_names: [...development.packages], detail: 'full' },
+        'HandlerSearch',
+        { action: 'package_tree', flat: true, package_names: [...development.packages], detail: 'full' },
           0,
         );
         for (const item of contentsOf(contents, modificationGaps)) {
@@ -23744,7 +23745,8 @@ return {
  * @calls HandlerGet INCLUDE
  * @calls HandlerGet TRANSPORT
  * @calls HandlerGet ENHANCEMENT_IMPLEMENTATION
- * @calls HandlerSystem search_object
+ * @calls HandlerSearch package_tree
+ * @calls HandlerSearch search_object
  * @calls HandlerVersionHistory list
  * @calls WriteResource
  * @calls [HandlerBatch]
@@ -23983,17 +23985,17 @@ function sourceIn(tool, answer) {
 async function resolveAll(searches) {
   const answers = await readMany(
     searches.map((search) => ({
-      tool: 'HandlerSystem',
+      tool: 'HandlerSearch',
       input: {
         action: 'search_object',
-        object_name: search.name,
+        query: search.name,
         ...(typeOfSearch(search) === undefined ? {} : { object_type: typeOfSearch(search) }),
         detail: 'full',
       },
     })),
   );
   return searches.map((search, at) => {
-    const { read, failed } = settled('HandlerSystem', answers[at]);
+    const { read, failed } = settled('HandlerSearch', answers[at]);
     if (read === undefined) return { wanted: search, failed };
     const hits = read.items.filter((item) => String(item.object_name ?? '').toUpperCase() === search.name);
     return { wanted: search, target: targetOfHit(search, hits) };
@@ -24669,8 +24671,8 @@ function addMember(type, name, pkg, request) {
 // The package hierarchy's objects, in one read of its packages' contents.
 if (development.packages.size > 0) {
   const contents = await call(
-        'HandlerGet',
-        { object_type: 'PACKAGE', part: 'contents', package_names: [...development.packages], detail: 'full' },
+        'HandlerSearch',
+        { action: 'package_tree', flat: true, package_names: [...development.packages], detail: 'full' },
     0,
   );
   for (const item of contentsOf(contents, developmentGaps)) {
@@ -26446,9 +26448,9 @@ return await answer({
  * }
  * @purpose Finds every user of an object, each use with its place in the code, and inside a development who uses the users.
  * @calls ReadResource
- * @calls HandlerSystem where_used
+ * @calls HandlerSearch where_used
  * @calls [HandlerBatch]
- * @calls HandlerSystem search_object
+ * @calls HandlerSearch search_object
  * @calls HandlerVersionHistory list
  * @calls HandlerGet PACKAGE
  * @calls [HandlerGet]
@@ -26743,17 +26745,17 @@ const CLASS_PARTS = new Set(['METH', 'CPUB', 'CPRO', 'CPRI', 'CLSD', 'CINC', 'CD
 async function resolveAll(searches) {
   const answers = await readMany(
     searches.map((search) => ({
-      tool: 'HandlerSystem',
+      tool: 'HandlerSearch',
       input: {
         action: 'search_object',
-        object_name: search.name,
+        query: search.name,
         ...(typeOfSearch(search) === undefined ? {} : { object_type: typeOfSearch(search) }),
         detail: 'full',
       },
     })),
   );
   return searches.map((search, at) => {
-    const { read, failed } = settled('HandlerSystem', answers[at]);
+    const { read, failed } = settled('HandlerSearch', answers[at]);
     if (read === undefined) return { wanted: search, failed };
     const hits = read.items.filter((item) => String(item.object_name ?? '').toUpperCase() === search.name);
     return { wanted: search, target: targetOfHit(search, hits) };
@@ -27055,6 +27057,20 @@ const TARGET_TYPES = {
   DDLS: 'DDLS/DF',
 };
 
+/**
+ * A target as HandlerSearch's where_used names it: a function module's
+ * group in \`parent_name\`, the holder of text elements in \`parent_type\`
+ * (PROG for a program, FUGR for a function group).
+ */
+const whereUsedItem = ({ object_type, object_name, container }) => {
+  const bar = String(object_name).indexOf('|');
+  return {
+    object_type,
+    ...(bar < 0 ? { object_name } : { parent_name: object_name.slice(0, bar), object_name: object_name.slice(bar + 1) }),
+    ...(container === undefined ? {} : { parent_type: container === 'program' ? 'PROG' : 'FUGR' }),
+  };
+};
+
 /** A where-used target: { object_type, object_name }, a function module as GROUP|FM, text elements with their \`container\`. */
 const targetKey = (target) => \`\${target.object_type} \${target.object_name}\${target.container === undefined ? '' : \` (\${target.container})\`}\`;
 /** Whose text elements a target PROG/PX names. */
@@ -27333,7 +27349,7 @@ async function linesOf(usages) {
   await inLanes(packs, async (pack, key) => {
     try {
       const found = await call(
-        'HandlerSystem',
+        'HandlerSearch',
         { action: 'where_used', object_identifiers: pack, detail: 'full' },
         key,
       );
@@ -28015,8 +28031,8 @@ for (let depth = 1; level.length > 0 && (depthLimit === undefined || depth <= de
   const answered = await inLanes(groups, async (group, key) => {
     try {
       const found = await call(
-        'HandlerSystem',
-        { action: 'where_used', objects: group.map(({ object_type, object_name, container }) => ({ object_type, object_name, ...(container === undefined ? {} : { container }) })), detail: 'full' },
+        'HandlerSearch',
+        { action: 'where_used', objects: group.map(whereUsedItem), detail: 'full' },
         key,
       );
       return { queries: found.queries };
@@ -40473,7 +40489,7 @@ return stored({
  * @calls [HandlerProfile]
  * @calls [HandlerDelete]
  * @calls [HandlerGetData]
- * @calls HandlerSystem where_used
+ * @calls HandlerSearch where_used
  * @calls WriteResource
  * @rfc [RPY_PROGRAM_READ]
  * @route rfc: rfc RPY_PROGRAM_READ
@@ -40837,7 +40853,7 @@ function readOutput(output) {
 const READER = 'RPY_PROGRAM_READ';
 
 /** The tool that lists the class's users: its where-used list. */
-const WHERE_USED = 'HandlerSystem';
+const WHERE_USED = 'HandlerSearch';
 const WHERE_USED_ACTION = { action: 'where_used' };
 
 /**
@@ -41649,16 +41665,16 @@ return stored({ documents, route: 'helper-class', ...helper });
  * @calls [HandlerDelete]
  * @calls [HandlerGetData]
  * @calls HandlerGet ENHANCEMENT_IMPLEMENTATION
- * @calls HandlerSystem search_object
+ * @calls HandlerSearch search_object
  * @calls HandlerGet ENHANCEMENT_SPOT
- * @calls HandlerSystem where_used
+ * @calls HandlerSearch where_used
  * @calls HandlerGet FUNCTION_MODULE
  * @calls HandlerGet INCLUDE
  * @calls ReadResource
  * @calls WriteResource
  * @route sql: tool HandlerGetData
  * @route helper-class: temporary-class
- * @route adt: tool HandlerGet, tool HandlerSystem
+ * @route adt: tool HandlerGet, tool HandlerSearch
  * @kind onprem
  * @tables BADI_IMPL, BADI_MAIN, BADI_SPOT, CROSS, D010INC, ENHHEADER, ENHOBJ, MODACT, MODATTR, MODSAP, SXC_ATTR, SXC_CLASS, SXC_EXIT, SXS_ATTR, SXS_INTER
  * @set compact
@@ -41995,9 +42011,9 @@ function deletion(failure) {
 /** Each ADT read the script makes: the tool and its input. */
 const TOOL = {
   metadata: (name) => ['HandlerGet', { object_type: 'ENHANCEMENT_IMPLEMENTATION', enhancement_name: name, part: 'metadata' }],
-  definition: (name) => ['HandlerSystem', { action: 'search_object', object_name: name, object_type: 'ENHS/XB', detail: 'full' }],
+  definition: (name) => ['HandlerSearch', { action: 'search_object', query: name, object_type: 'ENHS/XB', detail: 'full' }],
   spot: (name) => ['HandlerGet', { object_type: 'ENHANCEMENT_SPOT', enhancement_spot: name }],
-  whereUsed: (type, name) => ['HandlerSystem', { action: 'where_used', objects: [{ object_type: type, object_name: name }], detail: 'full' }],
+  whereUsed: (type, name) => ['HandlerSearch', { action: 'where_used', objects: [{ object_type: type, object_name: name }], detail: 'full' }],
   functionModule: (name) => ['HandlerGet', { object_type: 'FUNCTION_MODULE', function_module_name: name }],
   include: (name) => ['HandlerGet', { object_type: 'INCLUDE', include_name: name }],
 };

@@ -138,16 +138,10 @@
     "sends": "one GET per mode; part 'contents' of a package (or package_names) runs the nodestructure walk in ADT batch envelopes (with include_descriptions as single requests, several at a time), as GetPackageContents; background applies to its reads only — UNIT_TEST / CDS_UNIT_TEST and the parts activation_status / activation_results read a run in SAP, run as an ordinary call on the instance's connection, and refuse a background"
   },
   {
-    "tool": "HandlerSystem",
+    "tool": "HandlerSearch",
     "set": "compact",
-    "handler": "compact-readonly-entries/src/handlers/handleHandlerSystem.ts#handleHandlerSystem",
-    "sends": "as the full tool its action names: search_source as SearchSource, search_object as SearchObject, where_used as GetWhereUsed, package_tree as GetPackageTree, transports as ListTransports"
-  },
-  {
-    "tool": "HandlerRepository",
-    "set": "compact",
-    "handler": "compact-readonly-entries/src/handlers/handleHandlerRepository.ts#handleHandlerRepository",
-    "sends": "as the Core read its action selects, including repository and include tree walks"
+    "handler": "compact-readonly-entries/src/handlers/handleHandlerSearch.ts#handleHandlerSearch",
+    "sends": "as the full tool its action names: search_source as SearchSource, search_object as SearchObject, where_used as GetWhereUsed, package_tree as GetPackageTree (with flat as GetPackageContents), transports as ListTransports, keyword_documentation as GetAbapKeywordDocumentation, describe as DescribeByList, structures as GetStructuresList, object_list as GetObjectsList, browse as GetVirtualFoldersLow, including repository and include tree walks; inactive_objects, adt_types and type_info are single requests in the call and refuse a background true"
   },
   {
     "tool": "HandlerTest",

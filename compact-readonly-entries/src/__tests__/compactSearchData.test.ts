@@ -1,7 +1,8 @@
 /**
  * The read operations compact gained for issue #259: data and a package's
- * contents (search and where-used are `HandlerSystem`'s actions, pinned in
- * `handlerSystem.test.ts`). Each is a routing onto a core reader; these pin
+ * contents (search and where-used are `HandlerSearch`'s actions, pinned in
+ * `handlerSearch.test.ts`; its package_tree flat list is proven equal to
+ * the contents below). Each is a routing onto a core reader; these pin
  * which reader and with which arguments, and what the facade adds of its own.
  */
 
@@ -35,6 +36,7 @@ import {
   handleGetPackageContents,
   READ_DEFINITIONS,
 } from '@mcp-abap-adt/lib/handlers/read';
+import { corpusBody } from '../../../src/__tests__/helpers/adtCorpus';
 import { assertRejects } from '../../../src/__tests__/helpers/assertions';
 import { recordingConnection } from '../../../src/__tests__/helpers/recordingConnection';
 import { checkedAnswer } from '../../../src/__tests__/unit/structuredAnswers/checkAnswer';
@@ -52,6 +54,10 @@ import {
   TOOL_DEFINITION as GetData_Tool,
   handleHandlerGetData,
 } from '../handlers/handleHandlerGetData';
+import {
+  TOOL_DEFINITION as CompactSearch,
+  handleHandlerSearch,
+} from '../handlers/handleHandlerSearch';
 
 // The process declares its system type, as every launcher requires: the
 // type argument is checked against the declared variant's projection.
@@ -206,5 +212,103 @@ describe('HandlerGet PACKAGE part contents', () => {
       answered.content?.[0]?.text?.includes('part=contents is not available'),
     );
     assert.equal(calls.length, 0);
+  });
+});
+
+/**
+ * HandlerSearch package_tree with `flat` is the flat list of a package's
+ * objects: the same request and the same answer, text and structured, as
+ * HandlerGet PACKAGE part `contents`, over every recorded package node
+ * structure of the corpus and every level (the regroup moves the scripts
+ * from contents to it).
+ */
+describe('HandlerSearch package_tree flat answers what PACKAGE contents answers', () => {
+  const CASES = [
+    'read-empty-package-contents--01-nodestructure',
+    'read-object-tree-structure--01-nodestructure',
+    'read-object-tree-structure--02-nodestructure',
+    'read-object-tree-structure--03-nodestructure',
+    'read-object-tree-structure--04-nodestructure',
+    'read-object-tree-structure--05-nodestructure',
+    'read-object-tree-structure--06-nodestructure',
+    'read-object-tree-structure--07-nodestructure',
+    'read-object-tree-structure--08-nodestructure',
+  ];
+  const get = defineTool(CompactGet, handleHandlerGet);
+  const search = defineTool(CompactSearch, handleHandlerSearch);
+  /** A connection answering every request with the recorded body. */
+  function fresh(body: string) {
+    const connection = recordingConnection(
+      Array.from({ length: 8 }, () => ({ data: body })),
+    );
+    declareSystemKind(connection, 'onprem');
+    const batchAvailability = createBatchAvailability();
+    batchAvailability.noteOuterStatus(NO_BATCH_ENDPOINT_STATUS);
+    return { connection, batchAvailability };
+  }
+
+  for (const name of CASES) {
+    for (const detail of ['terse', 'medium', 'full', 'raw'] as const) {
+      it(`${name} at detail ${detail}`, async () => {
+        const body = corpusBody(name);
+        const a = fresh(body);
+        const b = fresh(body);
+        const args = { package_name: 'PACKAGE', detail };
+        const contents = await get.call(b, {
+          ...args,
+          object_type: 'PACKAGE',
+          part: 'contents',
+        });
+        const flat = await search.call(a, {
+          ...args,
+          action: 'package_tree',
+          flat: true,
+        });
+        assert.deepEqual(flat.content, contents.content);
+        assert.equal(flat.isError, contents.isError);
+        assert.deepEqual(a.connection.requests, b.connection.requests);
+        const answer = contents.structuredContent?.answer;
+        if (answer === undefined || !isJsonObject(answer)) {
+          assert.equal(flat.structuredContent, undefined);
+          return;
+        }
+        assert.deepEqual(flat.structuredContent, {
+          answer: { ...answer, operation: 'package_tree' },
+        });
+      });
+    }
+  }
+
+  it('several packages: one list each, as contents gives them', async () => {
+    const body = corpusBody('read-object-tree-structure--01-nodestructure');
+    const a = fresh(body);
+    const b = fresh(body);
+    const args = { package_names: ['PACKAGE_A', 'PACKAGE_B'], detail: 'full' };
+    const contents = await get.call(b, {
+      ...args,
+      object_type: 'PACKAGE',
+      part: 'contents',
+    });
+    const flat = await search.call(a, {
+      ...args,
+      action: 'package_tree',
+      flat: true,
+    });
+    assert.deepEqual(flat.content, contents.content);
+    assert.deepEqual(a.connection.requests, b.connection.requests);
+  });
+
+  it('refuses debug beside flat, before anything is sent', async () => {
+    const a = fresh('');
+    await assertRejects(
+      search.call(a, {
+        action: 'package_tree',
+        package_name: 'PACKAGE',
+        flat: true,
+        debug: true,
+      }),
+      'debug is not taken with flat',
+    );
+    assert.deepEqual(a.connection.requests, []);
   });
 });

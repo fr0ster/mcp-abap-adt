@@ -21,7 +21,7 @@ Nine changes in 26.6.0 can break what you have. The first one touches every inst
   `--allow-temporary-objects`. See [Workaround scripts and temporary objects](#workaround-scripts-and-temporary-objects-changed).
 - **`GetWhereUsed` refuses the main type `MSAG`**: it now names a message class and a message. Send `MSAG/N` for a
   class. See [Where-used of a message](#where-used-of-a-message-changed).
-- **`GetIncludesList` and compact `HandlerRepository` `include_tree` are removed**: a program's includes are its
+- **`GetIncludesList` and compact `HandlerRepository` `include_tree` are removed** (`HandlerRepository` itself is now part of `HandlerSearch`): a program's includes are its
   outline's elements of type `PROG/I`. See [The includes of a program](#the-includes-of-a-program-removed-tools).
 
 The release also adds the MCP 2026-07-28 era. If an access list or a profile of yours names a
@@ -139,10 +139,12 @@ mcp-abap-adt-compact --set ro --profile full --deny-actions='HandlerDebug*,Handl
 ```
 
 - The core line serves exactly the tools `mcp-abap-adt-ro` served. The compact line serves those of
-  `mcp-abap-adt-compact-ro` and the reads compact has gained since: the tools `HandlerRepository` and
-  `HandlerVersionHistory`, new values of `HandlerGet` (message classes, a transport's action log), and `HandlerTest`'s
-  `atc_run`, which starts an ATC check, and `atc_status`. To leave them out too, add
-  `HandlerRepository,HandlerVersionHistory,HandlerTest.atc_run` to the list.
+  `mcp-abap-adt-compact-ro` and the reads compact has gained since: the repository reads of `HandlerSearch`
+  (`inactive_objects`, `adt_types`, `describe`, `structures`, `type_info`, `object_list`) and `HandlerVersionHistory`,
+  new values of `HandlerGet` (message classes, a transport's action log), and `HandlerTest`'s `atc_run`, which starts
+  an ATC check, and `atc_status`. To leave them out too, add
+  `HandlerSearch.inactive_objects,HandlerSearch.adt_types,HandlerSearch.describe,HandlerSearch.structures,HandlerSearch.type_info,HandlerSearch.object_list,HandlerVersionHistory,HandlerTest.atc_run`
+  to the list.
 - The names are written out because a shorter pattern takes too much: `Run*` would also deny `RunATC` and `RunScript`,
   which the `-ro` command served, and `Runtime*` the reads of dumps and traces.
 - Over HTTP the session logoff is not served at all. The entry that names it matches nothing there, and the start line
@@ -396,7 +398,7 @@ Only with structured delivery on (`--structured-content`), and for direct calls 
 - **At `full`, `GetWhereUsed` (compact `where_used`) and the standard `GetObjectOutline` answer structured content
   larger than their text, by design**: the typed records carry the resolved using objects and counts, and each
   outline element's record, which no text level carries as JSON.
-- **`HandlerGet` and `HandlerSystem` publish no output schema**: they serve routes with no structured form, which
+- **`HandlerGet` and `HandlerSearch` (was `HandlerSystem`) publish no output schema**: they serve routes with no structured form, which
   now answer their text alone (no `kind: "unstructured"` stub), and MCP requires structured content on every
   success of a tool that declares a schema. Their structured routes still send the direct read's structured
   content with `operation`; their background and batch acknowledgments are text. `HandlerGetPartial` keeps its schema.
@@ -631,6 +633,32 @@ binary (`mcp-abap-adt-compact`) serves the leftover sessions, `mcp-abap-adt-comp
 An access entry with an old name stops the start: it names nothing among the compact tools; write the new entry from
 the table. `HandlerSession` alone covers every action of the transport.
 
+## Compact searches and repository reads under one name
+
+`HandlerSystem` and `HandlerRepository` are one tool, `HandlerSearch`, by `action`, and HandlerGet's part
+`virtual_folders` is its `browse`. A model reads the tool list on every connection, so it needs nothing; an old name
+matters where a person wrote it down: in an access list or a tool profile, and in a script of your own that calls the
+tool. The ATC actions and the transaction read are not in `HandlerSearch`: they move to the test and the read groups of
+the compact regroup.
+
+| Old call | `HandlerSearch` with | Access entry |
+| --- | --- | --- |
+| `HandlerSystem` `search_source`, `where_used`, `package_tree`, `transports`, `keyword_documentation` | the same `action` | `HandlerSearch.<action>` |
+| `HandlerSystem` `search_object` with `object_name`, `maxResults`, `object_types` | `query`, `max_results`, `search_object_types` | `HandlerSearch.search_object` |
+| `HandlerSystem` `search_source` `source_objects[]` `{object_type, object_name}` | `source_objects[]` `{object_adt_type, object_name}` (the ADT code under its own name) | `HandlerSearch.search_source` |
+| `HandlerSystem` `where_used` `object_name: "<group>\|<module>"`, `container: "program"` / `"function_group"` | `parent_name: "<group>"`, `object_name: "<module>"`; `parent_type: "PROG"` / `"FUGR"` (also in `objects[]`) | `HandlerSearch.where_used` |
+| `HandlerRepository` `inactive_objects`, `adt_types`, `structures`, `type_info` | the same `action` and arguments | `HandlerSearch.<action>` |
+| `HandlerRepository` `describe` with `objects[]` `{name, type}` | `objects[]` `{object_name, object_type}` | `HandlerSearch.describe` |
+| `HandlerRepository` `object_list` with `parent_type`, `parent_name`, `parent_tech_name`, `objects[]` `{parent_type, parent_name}` | `object_type`, `object_name`, `objects[]` `{object_type, object_name}` | `HandlerSearch.object_list` |
+| `HandlerGet` part `virtual_folders` | `action: "browse"`, the same arguments | `HandlerSearch.browse` |
+| `HandlerGet` `PACKAGE` part `contents` | `action: "package_tree"`, `flat: true` (the same list) | `HandlerSearch.package_tree` |
+
+A field one action needs is refused as `<field> is required for <action>`, a field the action does not take as
+`<field> is not an argument of action <action>`, and an old name (`maxResults`, `container`) as
+`<field> is not an argument of HandlerSearch`. `inactive_objects`, `adt_types` and `type_info` send one request and
+take no `background`. An access entry naming `HandlerSystem` or `HandlerRepository` stops the start: it names nothing
+among the compact tools; write the new entry from the table.
+
 ## The includes of a program (removed tools)
 
 `GetIncludesList` and the `include_tree` action of compact `HandlerRepository` are gone. A program's includes are the
@@ -646,7 +674,7 @@ file) stops the start: it names nothing among the core or the compact tools, and
 
 ## Where-used of a message (changed)
 
-`GetWhereUsed` (compact `HandlerSystem` `where_used`) reads where one message is used: `object_type` `MSAG/NN`,
+`GetWhereUsed` (compact `HandlerSearch` `where_used`, the class in `parent_name`) reads where one message is used: `object_type` `MSAG/NN`,
 `object_name` `<class>|<number>` — the message class, a pipe, its number of one to three digits — the way a function
 module is named `GROUP|FM_NAME`. The answer is SAP's where-used list of that message, like any other.
 

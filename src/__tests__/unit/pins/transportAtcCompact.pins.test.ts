@@ -1,6 +1,6 @@
 /**
- * The compact calls of Core's transport task, transport object, action log
- * and ATC run tools, pinned on each variant on `recordingConnection` with
+ * The compact calls of Core's transport task, transport object and action
+ * log tools, pinned on each variant on `recordingConnection` with
  * real adt-clients code: `HandlerTransport` `create_task` (the task
  * created, then typed),  its `add_object` and `remove_object` (one
  * request each), `HandlerGet` `TRANSPORT` part `action_log`, and

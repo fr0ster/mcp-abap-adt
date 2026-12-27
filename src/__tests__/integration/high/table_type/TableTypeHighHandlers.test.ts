@@ -27,7 +27,7 @@
  *   -> compact: HandlerCreate, HandlerGet, HandlerLock, HandlerUpdate with the
  *      read document, HandlerUnlock, HandlerValidate (a free name),
  *      HandlerTest (syntax), HandlerDeletionCheck, HandlerActivate (its run read by
- *      HandlerGet activation_status until it ends), HandlerSystem where_used,
+ *      HandlerGet activation_status until it ends), HandlerSearch where_used,
  *      HandlerDelete
  *   -> ActivateObjects TTYP/DA (the sorted version becomes active) -> DeleteTableType
  *   -> afterAll: whatever is left deleted, the package last; SearchObject by
@@ -50,7 +50,7 @@ import {
 import { handleHandlerUpdate } from '../../../../../compact-modify/src/handlers/handleHandlerUpdate';
 import { handleHandlerDeletionCheck } from '../../../../../compact-readonly-entries/src/handlers/handleHandlerDeletionCheck';
 import { handleHandlerGet } from '../../../../../compact-readonly-entries/src/handlers/handleHandlerGet';
-import { handleHandlerSystem } from '../../../../../compact-readonly-entries/src/handlers/handleHandlerSystem';
+import { handleHandlerSearch } from '../../../../../compact-readonly-entries/src/handlers/handleHandlerSearch';
 import { handleHandlerTest } from '../../../../../compact-readonly-entries/src/handlers/handleHandlerTest';
 import { handleHandlerValidate } from '../../../../../compact-readonly-entries/src/handlers/handleHandlerValidate';
 import { handleActivateObjects } from '../../../../handlers/common/high/handleActivateObjects';
@@ -223,7 +223,7 @@ const describe = servedSuite([
   'HandlerDeletionCheck',
   'HandlerGet',
   'HandlerLock',
-  'HandlerSystem',
+  'HandlerSearch',
   'HandlerUpdate',
   'HandlerValidate',
   'SearchObject',
@@ -724,8 +724,8 @@ describe('TableType High-Level Handlers Integration', () => {
         key_definition: 'standard',
         key_kind: 'nonUnique',
       });
-      await must(`HandlerSystem where_used TTYP/DA ${COMPACT_TABLE_TYPE}`, () =>
-        handleHandlerSystem(context, {
+      await must(`HandlerSearch where_used TTYP/DA ${COMPACT_TABLE_TYPE}`, () =>
+        handleHandlerSearch(context, {
           action: 'where_used',
           object_type: 'TTYP/DA',
           object_name: COMPACT_TABLE_TYPE,

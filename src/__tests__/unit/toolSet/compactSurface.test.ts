@@ -19,8 +19,12 @@
  * `HandlerDumpList` and `HandlerDumpView`, whose calls are `HandlerFeed`'s
  * `list` and `view`; the fixture holds `HandlerFeed` in their place. Six
  * more by decision (26.6.0): `HandlerCheckRun` and the five unit-test tools,
- * whose calls are `HandlerTest`'s actions, with `HandlerSystem`'s ATC
- * actions and their arguments; the fixture holds `HandlerTest` in their place.
+ * whose calls are `HandlerTest`'s actions, with the ATC actions and their
+ * arguments; the fixture holds `HandlerTest` in their place. Two more by
+ * decision (compact regroup, 2026-12-25): `HandlerSystem` and
+ * `HandlerRepository`, whose calls are `HandlerSearch`'s actions (the
+ * transaction read goes to its group); the fixture holds `HandlerSearch` in
+ * their place.
  */
 
 import assert from 'node:assert/strict';
@@ -118,8 +122,10 @@ describe('the compact tool surface', () => {
     // 26.6.0: HandlerProfile in place of the four profiler tools (27).
     // 26.6.0: HandlerTest in place of HandlerCheckRun and the five unit-test
     // tools, one entry in each half (23).
-    assert.equal(frozen.length, 23);
-    assert.equal(current.length, 23);
+    // Compact regroup: HandlerSearch in place of HandlerSystem and
+    // HandlerRepository (22).
+    assert.equal(frozen.length, 22);
+    assert.equal(current.length, 22);
   });
 
   it('has the same tools', () => {

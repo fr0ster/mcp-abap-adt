@@ -1,7 +1,7 @@
 /**
  * The compact tools a deny list narrows value by value (spec §3.1): the
  * twelve whose `object_type` / `target_type` is projected per variant, the
- * ones with a fixed `action` (`HandlerSystem` among them), and
+ * ones with a fixed `action` (`HandlerSearch` among them), and
  * `HandlerGetData` (`sql`).
  * Each states its values per variant, its ADT codes where a code argument
  * takes them (HandlerActivate, HandlerGet), and its definition for the
@@ -62,10 +62,8 @@ import {
   handlerFeedDefinition,
   handlerGetDataDefinition,
   handlerGetDataSqlOnlyDefinition,
-  handlerSystemDefinitionFor,
   handlerTransportDefinition,
   LOCK_ACTIONS,
-  SYSTEM_ACTIONS,
   TRANSPORT_ACTIONS,
 } from '../compact/compactSchemas';
 import { DEBUG_ACTIONS } from '../compact/debug/actions';
@@ -78,8 +76,6 @@ import {
   targetsOn,
 } from '../compact/profileGroup';
 import {
-  repositoryActionsOn,
-  repositoryDefinitionFor,
   VERSION_HISTORY_ACTIONS,
   versionHistoryDefinitionFor,
   versionHistoryKindOn,
@@ -88,6 +84,10 @@ import {
   handlerScriptDefinition,
   SCRIPT_ACTIONS,
 } from '../compact/scriptRuns/handleHandlerScript';
+import {
+  handlerSearchDefinitionFor,
+  SEARCH_ACTIONS,
+} from '../compact/searchGroup';
 import {
   handlerSessionDefinition,
   SESSION_ACTIONS,
@@ -248,11 +248,6 @@ function profileValuesOf(
 }
 
 const NARROWING_LIST: readonly Narrowing[] = [
-  {
-    tool: 'HandlerRepository',
-    values: repositoryActionsOn,
-    definition: repositoryDefinitionFor,
-  },
   {
     tool: 'HandlerVersionHistory',
     values: (variant) => VERSIONED_KINDS[variant],
@@ -510,13 +505,13 @@ const NARROWING_LIST: readonly Narrowing[] = [
   fixed('HandlerFeed', FEED_ACTIONS, (values) =>
     handlerFeedDefinition(keptOf(FEED_ACTIONS, values)),
   ),
-  // HandlerSystem's actions are the same on both variants; its words of
-  // where_used's object_type are the variant's, so its definition takes it.
+  // HandlerSearch's actions are the same on both variants; its full tools'
+  // rules are the variant's, so its definition takes it.
   {
-    tool: 'HandlerSystem',
-    values: () => SYSTEM_ACTIONS,
+    tool: 'HandlerSearch',
+    values: () => SEARCH_ACTIONS,
     definition: (variant, values) =>
-      handlerSystemDefinitionFor(variant, keptOf(SYSTEM_ACTIONS, values)),
+      handlerSearchDefinitionFor(variant, keptOf(SEARCH_ACTIONS, values)),
   },
   // The abapGit actions differ by kind: each variant's enum holds what that
   // system serves. The read-only set's definition (tagged, its reads alone)

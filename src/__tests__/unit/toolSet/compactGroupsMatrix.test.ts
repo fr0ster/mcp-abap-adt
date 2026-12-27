@@ -456,7 +456,6 @@ const SERVED_UNDER_RO: Partial<
   ),
 };
 
-
 /** Whether `action` (absent: the tool whole) of `tool` may be served under `ro` although it changes something. */
 function servedUnderRo(tool: string, action?: string): boolean {
   const group = compactGroupOf(tool);

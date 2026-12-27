@@ -48,13 +48,9 @@ function objectTools(
   return tools.map((tool) => ({ tool, field: 'object_type', values: types }));
 }
 
-/** `HandlerSystem` restricted to `actions`. */
-function system(actions: readonly string[]): GroupTool {
-  return { tool: 'HandlerSystem', field: 'action', values: actions };
-}
-
-function repository(values: readonly string[]): GroupTool {
-  return { tool: 'HandlerRepository', field: 'action', values };
+/** `HandlerSearch` restricted to `actions`. */
+function search(actions: readonly string[]): GroupTool {
+  return { tool: 'HandlerSearch', field: 'action', values: actions };
 }
 
 /** `HandlerTest` restricted to `actions`. */
@@ -104,7 +100,6 @@ export const COMPACT_GROUP_TOOLS: Readonly<
   'program-include': [
     ...objectTools(['PROGRAM', 'INCLUDE', 'PROGRAM_TEXT_ELEMENTS']),
     ...objectTools(['PROGRAM_VARIANT'], ['HandlerGet']),
-    repository(['transaction']),
     ...ENHANCEMENTS,
     CHECKS_AND_TESTS,
   ],
@@ -123,7 +118,7 @@ export const COMPACT_GROUP_TOOLS: Readonly<
     { tool: 'HandlerGetData' },
   ],
   ddic: [
-    repository(['structures', 'type_info']),
+    search(['structures', 'type_info']),
     ...objectTools(
       [
         'DOMAIN',
@@ -177,28 +172,29 @@ export const COMPACT_GROUP_TOOLS: Readonly<
   package: [
     ...objectTools(['PACKAGE'], WHOLE_TOOLS),
     SYNTAX,
-    system(['package_tree']),
-    repository(['object_list']),
+    search(['package_tree', 'object_list', 'browse']),
     { tool: 'HandlerAbapGit' },
   ],
   transport: [
-    system(['transports']),
+    search(['transports']),
     ...objectTools(['TRANSPORT'], ['HandlerGet']),
     { tool: 'HandlerTransport' },
   ],
   search: [
-    repository(['inactive_objects', 'adt_types', 'describe']),
+    search([
+      'search_object',
+      'search_source',
+      'where_used',
+      'keyword_documentation',
+      'inactive_objects',
+      'adt_types',
+      'describe',
+    ]),
     {
       tool: 'HandlerVersionHistory',
       field: 'action',
       values: ['list', 'source', 'diff'],
     },
-    system([
-      'search_object',
-      'search_source',
-      'where_used',
-      'keyword_documentation',
-    ]),
   ],
   debugger: [{ tool: 'HandlerDebug' }],
   'runtime-trace': [

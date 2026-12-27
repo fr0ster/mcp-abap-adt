@@ -469,7 +469,7 @@ describe('the members a narrowing names', () => {
 describe('listedTool on a stated variant', () => {
   it('falls back to the definition’s own members where its variant states none', () => {
     const definition: ToolDefinition = {
-      name: 'HandlerSystem',
+      name: 'HandlerSearch',
       description: 'A tool.',
       inputSchema: z.object({}),
       members: ['where_used'],

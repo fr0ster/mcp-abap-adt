@@ -105,14 +105,21 @@ export const OBJECT_TYPES: Readonly<Record<string, string>> = {
   TRANSPORT: 'transport',
 };
 
-/** `HandlerSystem`'s actions and what each does. */
-export const SYSTEM_ACTIONS: Readonly<Record<string, string>> = {
+/** `HandlerSearch`'s actions and what each does. */
+export const SEARCH_ACTIONS: Readonly<Record<string, string>> = {
   search_object: 'search',
   search_source: 'search',
   keyword_documentation: 'search',
   where_used: 'where-used',
   package_tree: 'read',
   transports: 'transport',
+  inactive_objects: 'read',
+  adt_types: 'read',
+  describe: 'read',
+  structures: 'read',
+  type_info: 'read',
+  object_list: 'read',
+  browse: 'read',
 };
 
 /** `HandlerTest`'s actions and what each does. */
@@ -145,14 +152,13 @@ function bare(name: string): string {
 
 /**
  * What `name` does, by its name family; `[]` where none applies.
- * `HandlerSystem`'s and `HandlerTest`'s actions are their `action` values'
- * ({@link SYSTEM_ACTIONS}, {@link TEST_ACTIONS}).
+ * `HandlerSearch`'s and `HandlerTest`'s actions are their `action` values'
+ * ({@link SEARCH_ACTIONS}, {@link TEST_ACTIONS}).
  */
 export function actionsOf(name: string): string[] {
   if (GUIDE_TOOLS.has(name)) return ['guide'];
-  if (name === 'HandlerSystem' || name === 'HandlerTest') return [];
-  if (name === 'HandlerRepository' || name === 'HandlerVersionHistory')
-    return ['read'];
+  if (name === 'HandlerSearch' || name === 'HandlerTest') return [];
+  if (name === 'HandlerVersionHistory') return ['read'];
   const tool = bare(name);
   if (tool.includes('UnitTest') || tool === 'RunAbapUnit') {
     for (const [verb, action] of [

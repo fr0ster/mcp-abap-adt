@@ -332,6 +332,7 @@
   "HandlerLock#STRUCTURE",
   "HandlerLock#TABLE",
   "HandlerLock#TABLE_TYPE",
+  "HandlerSearch#browse",
   "HandlerSession#close",
   "HandlerSession#open",
   "HandlerTest#syntax#BEHAVIOR_DEFINITION",

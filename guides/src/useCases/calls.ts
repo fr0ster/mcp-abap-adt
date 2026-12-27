@@ -236,10 +236,13 @@ export const CORE_DESCRIBE: UseCaseCall = {
   beside: true,
 };
 export const COMPACT_DESCRIBE: UseCaseCall = {
-  tool: 'HandlerRepository',
+  tool: 'HandlerSearch',
   args: {
     action: 'describe',
-    objects: [{ name: 'ZCL_DEMO', type: 'class' }, { name: 'ZDEMO' }],
+    objects: [
+      { object_name: 'ZCL_DEMO', object_type: 'class' },
+      { object_name: 'ZDEMO' },
+    ],
   },
   beside: true,
 };
@@ -251,7 +254,7 @@ export const CORE_KEYWORD: UseCaseCall = {
   beside: true,
 };
 export const COMPACT_KEYWORD: UseCaseCall = {
-  tool: 'HandlerSystem',
+  tool: 'HandlerSearch',
   args: { action: 'keyword_documentation', query: 'READ TABLE' },
   beside: true,
 };

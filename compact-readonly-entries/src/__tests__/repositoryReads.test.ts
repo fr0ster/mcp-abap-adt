@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import * as z from 'zod';
 import { corpusBody } from '../../../src/__tests__/helpers/adtCorpus';
-import { jsonAt, listedJson } from '../../../src/__tests__/helpers/listedJson';
 import { setSystemContext } from '../../../src/__tests__/helpers/processSystemContext';
 import {
   type RecordingAnswer,
@@ -74,38 +73,6 @@ const requestedFeed: RecordingAnswer = ({ url }) => {
   return { data: versionFeed(...historicalContent(url)) };
 };
 
-const REPOSITORY_CASES = [
-  ['inactive_objects', 'GetInactiveObjects', {}],
-  ['transaction', 'GetTransaction', { transaction_name: 'ZDEMO' }],
-  ['adt_types', 'GetAdtTypes', { max_item_count: 10 }],
-  [
-    'describe',
-    'DescribeByList',
-    { objects: [{ name: 'TEST_MCP_SHR_PKG', type: 'DEVC/K' }] },
-  ],
-  [
-    'object_list',
-    'GetObjectsList',
-    {
-      objects: [{ parent_type: 'PROG/P', parent_name: 'ZDEMO' }],
-      with_short_descriptions: false,
-    },
-  ],
-  [
-    'structures',
-    'GetStructuresList',
-    {
-      structure_names: ['ZMCP_SHR_STRU'],
-      include_extensions: false,
-    },
-  ],
-  [
-    'type_info',
-    'GetTypeInfo',
-    { type_name: 'ZMCP_SHR_DTEL', include_structure_fallback: false },
-  ],
-] as const satisfies ReadonlyArray<readonly [string, string, ToolArgs]>;
-
 function contextOf(
   variant: (typeof VARIANTS)[number],
   bodies: readonly (string | RecordingAnswer)[] = [],
@@ -176,54 +143,10 @@ beforeEach(() => {
 
 afterEach(() => resetSystemContextCache());
 
-describe('Compact repository and version reads', () => {
-  it('publishes the supported repository actions and one shared detail enum', () => {
-    const context = contextOf('onprem');
-    const schema = entryOf(context, 'HandlerRepository').toolDefinition
-      .inputSchema;
-    assert.equal(schema.shape.parent_tech_name, undefined);
-    assert.equal(schema.safeParse({ action: 'object_info' }).success, false);
-    assert.equal(
-      schema.safeParse({
-        action: 'object_list',
-        parent_name: 'ZDEMO',
-        parent_type: 'package',
-      }).success,
-      false,
-    );
-    assert.deepEqual(jsonAt(listedJson(schema), 'detail').enum, [
-      'terse',
-      'medium',
-      'full',
-      'raw',
-    ]);
-    assert.match(schema.shape.parent_type?.description ?? '', /^object_list:/);
-    assert.match(schema.shape.action?.description ?? '', /transaction_name/);
-    assert.match(schema.shape.version?.description ?? '', /^structures:/);
-  });
-
-  it('uses the parent name for a single repository walk', async () => {
-    const body = corpusBody('read-object-tree-structure--01-nodestructure');
-    const core = contextOf('onprem', [body]);
-    const compact = contextOf('onprem', [body]);
-    const args = { parent_name: 'ZDEMO', parent_type: 'PROG/P' };
-    const expected = await entryOf(core, 'GetObjectsList').call(core, {
-      ...args,
-      parent_tech_name: args.parent_name,
-    });
-    const actual = await entryOf(compact, 'HandlerRepository').call(compact, {
-      action: 'object_list',
-      ...args,
-    });
-    assert.deepEqual(actual, expected);
-    assert.deepEqual(core.connection.requests, compact.connection.requests);
-    assert.ok(compact.connection.requests.length);
-  });
-
+describe('Compact version reads, and HandlerSearch beside them', () => {
   it('takes explicit terse for reads with a single output level', async () => {
     const context = contextOf('onprem');
     const cases = [
-      ['HandlerRepository', { action: 'type_info', type_name: 'ZPIN' }],
       [
         'HandlerVersionHistory',
         {
@@ -500,49 +423,6 @@ describe('Compact repository and version reads', () => {
         }
       });
     }
-    for (const [action, name, args] of REPOSITORY_CASES) {
-      it(`${variant} repository ${action} uses the same read as ${name}`, async () => {
-        const fixtures: Partial<Record<string, string>> = {
-          inactive_objects:
-            'activation-group-alone-s4-2025--02-inactiveobjects',
-          adt_types:
-            variant === 'onprem'
-              ? 'system-description-s4-2025--07-typestructure'
-              : 'system-description-abap-cloud--07-typestructure',
-          describe: 'read-package-quick-search-mask--01-quick-search',
-          object_list: 'read-object-tree-structure--01-nodestructure',
-          structures: 'read-metadata-structure--01-structures-zmcpshrstru',
-          type_info: 'read-metadata-data-element--01-ddic-dataelements',
-        };
-        const recorded = fixtures[action];
-        const bodies = recorded === undefined ? [] : [corpusBody(recorded)];
-        const details =
-          name === 'GetTypeInfo'
-            ? [undefined]
-            : ['terse', 'medium', 'full', 'raw'];
-        for (const detail of details) {
-          const core = contextOf(variant, bodies);
-          const compact = contextOf(variant, bodies);
-          const given = {
-            ...args,
-            ...(detail === undefined ? {} : { detail }),
-          };
-          const expected = await entryOf(core, name).call(core, given);
-          const actual = await entryOf(compact, 'HandlerRepository').call(
-            compact,
-            { action, ...given },
-          );
-          assert.deepEqual(actual, expected, detail);
-          assert.ok(core.connection.requests.length > 0, detail);
-          assert.deepEqual(
-            compact.connection.requests,
-            core.connection.requests,
-            detail,
-          );
-        }
-      });
-    }
-
     for (const [action, name, args, bodies] of [
       ['list', 'GetObjectVersions', { object_name: 'ZDEMO' }, [feed]],
       [
@@ -582,39 +462,6 @@ describe('Compact repository and version reads', () => {
 
     it(`${variant} refuses arguments for another action, including nested fields`, async () => {
       const context = contextOf(variant);
-      const repository = entryOf(context, 'HandlerRepository');
-      for (const [args, argument] of [
-        [
-          { action: 'transaction', transaction_name: 'ZDEMO', maxDepth: 1 },
-          /maxDepth.*does not apply/,
-        ],
-        [
-          { action: 'inactive_objects', unexpected: 'ZDEMO' },
-          /unexpected.*does not apply/,
-        ],
-        [
-          {
-            action: 'describe',
-            objects: [{ name: 'ZDEMO', object_name: 'OTHER' }],
-          },
-          /object_name.*does not apply/,
-        ],
-        [
-          { action: 'adt_types', validate_type: 'CLAS' },
-          /validate_type.*does not apply/,
-        ],
-        [
-          {
-            action: 'object_list',
-            parent_type: 'package',
-            parent_name: 'FIRST',
-            parent_tech_name: 'SECOND',
-          },
-          /parent_tech_name.*does not apply/,
-        ],
-      ] as const) {
-        await assert.rejects(repository.call(context, args), argument);
-      }
       const version = entryOf(context, 'HandlerVersionHistory');
       await assert.rejects(
         version.call(context, {
@@ -635,20 +482,6 @@ describe('Compact repository and version reads', () => {
         /function_group_name.*does not apply/,
       );
       assert.deepEqual(context.connection.requests, []);
-    });
-
-    it(`${variant} accepts false for an option that has no effect on the selected action`, async () => {
-      const core = contextOf(variant);
-      const compact = contextOf(variant);
-      assert.deepEqual(
-        await entryOf(compact, 'HandlerRepository').call(compact, {
-          action: 'inactive_objects',
-          enrich: false,
-          background: false,
-        }),
-        await entryOf(core, 'GetInactiveObjects').call(core, {}),
-      );
-      assert.deepEqual(compact.connection.requests, core.connection.requests);
     });
   }
 
@@ -797,7 +630,7 @@ describe('Compact repository and version reads', () => {
 
   it('accepts the transport state handle when listed on a held session', () => {
     const context = contextOf('onprem');
-    const repository = entryOf(context, 'HandlerRepository').toolDefinition;
+    const repository = entryOf(context, 'HandlerSearch').toolDefinition;
     const history = entryOf(context, 'HandlerVersionHistory').toolDefinition;
     assert.ok(
       withStateHandle(repository.inputSchema).safeParse({
@@ -819,20 +652,21 @@ describe('Compact repository and version reads', () => {
     const context = contextOf('onprem');
     const [group] = withoutDenied(
       [new CompactReadOnlyHandlersGroup(context)],
-      [parseDeniedEntry('HandlerRepository.transaction', 'deny-actions')],
+      [parseDeniedEntry('HandlerSearch.describe', 'deny-actions')],
     );
     const entry = group
       ?.getHandlers()
-      .find(
-        ({ toolDefinition }) => toolDefinition.name === 'HandlerRepository',
-      );
+      .find(({ toolDefinition }) => toolDefinition.name === 'HandlerSearch');
     assert.ok(entry);
     assert.ok(
-      !entry.toolDefinition.variants?.onprem.members?.includes('transaction'),
+      !entry.toolDefinition.variants?.onprem.members?.includes('describe'),
     );
     await assert.rejects(
-      entry.call(context, { action: 'transaction', transaction_name: 'ZDEMO' }),
-      /Invalid arguments for tool HandlerRepository/,
+      entry.call(context, {
+        action: 'describe',
+        objects: [{ object_name: 'ZDEMO', object_type: 'DEVC/K' }],
+      }),
+      /Invalid arguments for tool HandlerSearch/,
     );
     assert.deepEqual(context.connection.requests, []);
   });

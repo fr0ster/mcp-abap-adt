@@ -50,19 +50,6 @@ export const COMPACT_EXAMPLES: Readonly<Record<string, readonly Example[]>> = {
     { object_name: 'ZDEMO_TAB', max_rows: 100 },
     { sql_query: 'SELECT * FROM zdemo_tab', max_rows: 100 },
   ],
-  HandlerRepository: [
-    { action: 'inactive_objects' },
-    { action: 'transaction', transaction_name: 'ZDEMO' },
-    { action: 'adt_types' },
-    { action: 'describe', objects: [{ name: 'ZCL_DEMO', type: 'class' }] },
-    {
-      action: 'object_list',
-      parent_type: 'program',
-      parent_name: 'ZDEMO',
-    },
-    { action: 'structures', structure_name: 'ZDEMO' },
-    { action: 'type_info', type_name: 'ZDEMO' },
-  ],
   HandlerVersionHistory: [
     { action: 'list', object_type: 'enhancement', object_name: 'ZDEMO' },
     { action: 'source', object_type: 'class', content_uri: '<content_uri>' },
@@ -73,13 +60,24 @@ export const COMPACT_EXAMPLES: Readonly<Record<string, readonly Example[]>> = {
       content_uri_to: '<comparison content_uri>',
     },
   ],
-  HandlerSystem: [
-    { action: 'search_object', object_name: 'ZCL_DEMO*' },
+  HandlerSearch: [
+    { action: 'search_object', query: 'ZCL_DEMO*' },
     { action: 'search_source', query: 'demo', packages: ['ZDEMO'] },
     { action: 'where_used', object_name: 'ZCL_DEMO', object_type: 'class' },
     { action: 'package_tree', package_name: 'ZDEMO' },
+    { action: 'package_tree', package_name: 'ZDEMO', flat: true },
     { action: 'keyword_documentation', query: 'SELECT' },
     { action: 'transports' },
+    { action: 'inactive_objects' },
+    { action: 'adt_types' },
+    {
+      action: 'describe',
+      objects: [{ object_type: 'class', object_name: 'ZCL_DEMO' }],
+    },
+    { action: 'object_list', object_type: 'program', object_name: 'ZDEMO' },
+    { action: 'structures', structure_name: 'ZDEMO' },
+    { action: 'type_info', type_name: 'ZDEMO' },
+    { action: 'browse', object_search_pattern: 'ZDEMO*' },
   ],
   HandlerLock: [
     { object_type: 'CLASS', action: 'lock', object_name: 'ZCL_DEMO' },

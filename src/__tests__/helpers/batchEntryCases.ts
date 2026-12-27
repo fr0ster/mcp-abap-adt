@@ -549,16 +549,11 @@ const COMPACT: BatchEntryCase[] = [
     body: TABLE_DOCUMENT,
   })),
   {
-    tool: 'HandlerRepository',
+    tool: 'HandlerSearch',
     args: { action: 'inactive_objects' },
     body: INACTIVE_OBJECTS,
   },
-  {
-    tool: 'HandlerRepository',
-    args: { action: 'transaction', transaction_name: 'TRAN_A' },
-    body: TRANSACTION_PROPERTIES,
-  },
-  { tool: 'HandlerRepository', args: { action: 'adt_types' } },
+  { tool: 'HandlerSearch', args: { action: 'adt_types' } },
   {
     tool: 'HandlerVersionHistory',
     args: { action: 'list', object_type: 'class', object_name: 'CLAS_A' },
@@ -580,24 +575,24 @@ const COMPACT: BatchEntryCase[] = [
       content_uri_to: versionUri(VERSION_PATHS.Class, '2'),
     },
   },
-  // HandlerSystem: each action whose full tool sends independent requests.
+  // HandlerSearch: each action whose full tool sends independent requests.
   {
-    tool: 'HandlerSystem',
-    args: { action: 'search_object', object_name: 'Z*' },
+    tool: 'HandlerSearch',
+    args: { action: 'search_object', query: 'Z*' },
   },
   {
-    tool: 'HandlerSystem',
-    args: { action: 'search_object', object_name: 'Z*', object_type: 'CLAS' },
+    tool: 'HandlerSearch',
+    args: { action: 'search_object', query: 'Z*', object_type: 'CLAS' },
   },
   {
-    tool: 'HandlerSystem',
+    tool: 'HandlerSearch',
     args: { action: 'where_used', object_name: 'CLAS_A', object_type: 'class' },
     // An answer naming a usage by its identifier: without in_object no
     // code-line read follows it, so the call stays one request.
     body: '<?xml version="1.0" encoding="utf-8"?><usagereferences:usageReferenceResult numberOfResults="1" xmlns:usagereferences="http://www.sap.com/adt/ris/usageReferences"><usagereferences:referencedObjects><usagereferences:referencedObject uri="/sap/bc/adt/programs/programs/prog_a" usageInformation="gradeDirect"><usagereferences:adtObject adtcore:name="PROG_A" adtcore:type="PROG/P" xmlns:adtcore="http://www.sap.com/adt/core"/><usagereferences:objectIdentifier>ABAPFullName;PROG_A;PROG_A;\\TY:CLAS_A</usagereferences:objectIdentifier></usagereferences:referencedObject></usagereferences:referencedObjects></usagereferences:usageReferenceResult>',
   },
   {
-    tool: 'HandlerSystem',
+    tool: 'HandlerSearch',
     args: {
       action: 'where_used',
       object_name: 'CLAS_A',

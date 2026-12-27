@@ -55,7 +55,8 @@
  * @calls HandlerGet FUNCTION_GROUP
  * @calls HandlerGet ENHANCEMENT_IMPLEMENTATION
  * @calls HandlerGetPartial
- * @calls HandlerSystem search_object
+ * @calls HandlerSearch package_tree
+ * @calls HandlerSearch search_object
  * @calls HandlerVersionHistory list
  * @calls ReadResource
  * @calls WriteResource
@@ -813,10 +814,10 @@ if (args.root !== undefined) {
   const pkg = String(args.package).toUpperCase();
   corpus = args.name ?? `DEVC ${pkg}`;
   const contents = await call(
-    'HandlerGet',
+    'HandlerSearch',
     {
-      object_type: 'PACKAGE',
-      part: 'contents',
+      action: 'package_tree',
+      flat: true,
       package_name: pkg,
       include_subpackages: args.subpackages === true,
       detail: 'full',
@@ -1813,17 +1814,17 @@ async function packagesOf(objects) {
 async function resolveAll(searches) {
   const answers = await readMany(
     searches.map((search) => ({
-      tool: 'HandlerSystem',
+      tool: 'HandlerSearch',
       input: {
         action: 'search_object',
-        object_name: search.name,
+        query: search.name,
         ...(typeOfSearch(search) === undefined ? {} : { object_type: typeOfSearch(search) }),
         detail: 'full',
       },
     })),
   );
   return searches.map((search, at) => {
-    const { read, failed } = settled('HandlerSystem', answers[at]);
+    const { read, failed } = settled('HandlerSearch', answers[at]);
     if (read === undefined) return { wanted: search, failed };
     const hits = read.items.filter((item) => String(item.object_name ?? '').toUpperCase() === search.name);
     return { wanted: search, target: targetOfHit(search, hits) };
@@ -2710,8 +2711,8 @@ async function developmentEnhancements() {
       const before = modificationGaps.length;
       try {
         const contents = await call(
-        'HandlerGet',
-        { object_type: 'PACKAGE', part: 'contents', package_names: [...development.packages], detail: 'full' },
+        'HandlerSearch',
+        { action: 'package_tree', flat: true, package_names: [...development.packages], detail: 'full' },
           0,
         );
         for (const item of contentsOf(contents, modificationGaps)) {

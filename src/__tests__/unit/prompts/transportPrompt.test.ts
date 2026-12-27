@@ -156,7 +156,7 @@ describe('the texts (spec §2.5)', () => {
       }),
       [
         'List transport requests.',
-        '1. Call HandlerSystem with action: "transports", background: false.',
+        '1. Call HandlerSearch with action: "transports", background: false.',
       ].join('\n'),
     );
   });
@@ -328,9 +328,9 @@ describe('the deny list', () => {
     return prompt === undefined ? [] : completionOf(prompt, 'action');
   }
 
-  it('HandlerSystem.transports removes list', async () => {
+  it('HandlerSearch.transports removes list', async () => {
     assert.ok(
-      !(await actionsOf(compactToolSet, ['HandlerSystem.transports'])).includes(
+      !(await actionsOf(compactToolSet, ['HandlerSearch.transports'])).includes(
         'list',
       ),
     );

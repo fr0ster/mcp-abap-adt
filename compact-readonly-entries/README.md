@@ -1,8 +1,8 @@
 # @mcp-abap-adt/compact-readonly-entries
 
-Compact read-only tools that change nothing: 18 by default, 19 with the data tool `HandlerGetData` on (`--enable-data-tools`).
+Compact read-only tools that change nothing: 17 by default, 18 with the data tool `HandlerGetData` on (`--enable-data-tools`).
 
-`HandlerRepository` and `HandlerVersionHistory` are part of this read-only group. See [Compact repository reads](../docs/user-guide/COMPACT_REPOSITORY_READS.md).
+`HandlerSearch` and `HandlerVersionHistory` are part of this read-only group. See [Compact repository reads](../docs/user-guide/COMPACT_REPOSITORY_READS.md).
 
 > **A library, not a server.** To run the compact server, install [`@mcp-abap-adt/compact`](https://www.npmjs.com/package/@mcp-abap-adt/compact) (`mcp-abap-adt-compact`); with `--set ro`, its default, it serves these tools beside those that run and debug code; see [Installation variants](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/installation/INSTALLATION.md#installation-variants).
 >

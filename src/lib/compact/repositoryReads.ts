@@ -1,19 +1,16 @@
 import * as z from 'zod';
 import {
   type ProjectionVariant,
-  TYPE_NAMES,
   VERSION_LIST_KINDS,
   VERSION_SOURCE_KINDS,
   VERSIONED_KINDS,
 } from '../adtProjections';
-import { tableTypeOf } from '../adtTypeCode';
 import { longRunning, purpose, toolDescription } from '../description';
 import { routedListing } from '../detail/toolListing';
 import { withInCallSchema } from '../handlers/argumentRules';
 import { schemaOn, type ToolDefinition } from '../handlers/interfaces';
 import { listedValues } from '../handlers/listedValues';
 import { READ_DEFINITIONS as D } from '../handlers/readDefinitions';
-import { isStrictJsonObject } from '../json';
 import { isLongTool } from '../longTools';
 import { byVariant } from '../variantDefinition';
 import { FIELD_TEXTS } from './fieldTexts';
@@ -24,45 +21,6 @@ type ReadTarget = {
   readonly purpose: string;
   readonly requires?: string;
 };
-
-const REPOSITORY_TARGETS = {
-  inactive_objects: {
-    definition: D.GetInactiveObjects,
-    purpose:
-      FIELD_TEXTS.HandlerRepositoryActions.targets.inactive_objects.purpose,
-  },
-  transaction: {
-    definition: D.GetTransaction,
-    purpose: FIELD_TEXTS.HandlerRepositoryActions.targets.transaction.purpose,
-    requires: FIELD_TEXTS.HandlerRepositoryActions.targets.transaction.requires,
-  },
-  adt_types: {
-    definition: D.GetAdtTypes,
-    purpose: FIELD_TEXTS.HandlerRepositoryActions.targets.adt_types.purpose,
-  },
-  describe: {
-    definition: D.DescribeByList,
-    purpose: FIELD_TEXTS.HandlerRepositoryActions.targets.describe.purpose,
-    requires: FIELD_TEXTS.HandlerRepositoryActions.targets.describe.requires,
-  },
-  object_list: {
-    definition: D.GetObjectsList,
-    purpose: FIELD_TEXTS.HandlerRepositoryActions.targets.object_list.purpose,
-    requires: FIELD_TEXTS.HandlerRepositoryActions.targets.object_list.requires,
-  },
-  structures: {
-    definition: D.GetStructuresList,
-    purpose: FIELD_TEXTS.HandlerRepositoryActions.targets.structures.purpose,
-    requires: FIELD_TEXTS.HandlerRepositoryActions.targets.structures.requires,
-  },
-  type_info: {
-    definition: D.GetTypeInfo,
-    purpose: FIELD_TEXTS.HandlerRepositoryActions.targets.type_info.purpose,
-    requires: FIELD_TEXTS.HandlerRepositoryActions.targets.type_info.requires,
-  },
-} satisfies Readonly<Record<string, ReadTarget>>;
-
-export type RepositoryAction = keyof typeof REPOSITORY_TARGETS;
 
 const VERSION_TARGETS = {
   list: {
@@ -84,28 +42,11 @@ const VERSION_TARGETS = {
 
 export type VersionAction = keyof typeof VERSION_TARGETS;
 
-const REPOSITORY_ACTIONS = [
-  'inactive_objects',
-  'transaction',
-  'adt_types',
-  'describe',
-  'object_list',
-  'structures',
-  'type_info',
-] as const satisfies readonly RepositoryAction[];
-
 export const VERSION_HISTORY_ACTIONS = [
   'list',
   'source',
   'diff',
 ] as const satisfies readonly VersionAction[];
-
-const OBJECT_ITEM_FIELDS: Partial<
-  Readonly<Record<RepositoryAction, readonly string[]>>
-> = {
-  describe: ['name', 'type'],
-  object_list: ['parent_type', 'parent_name'],
-};
 
 /** The selected core schema supplies defaults, after arguments are routed. */
 function inputOf(field: z.core.$ZodType): z.core.$ZodType {
@@ -123,15 +64,6 @@ type Rule = (
   args: Readonly<Record<string, unknown>>,
   ctx: z.RefinementCtx,
 ) => void;
-
-export function repositoryCoreArguments(
-  action: RepositoryAction,
-  given: Readonly<Record<string, unknown>>,
-) {
-  return action === 'object_list'
-    ? { ...given, parent_tech_name: given.parent_name }
-    : given;
-}
 
 function rejectUnused(
   args: Readonly<Record<string, unknown>>,
@@ -345,105 +277,6 @@ function readStatement<A extends string>(
   };
 }
 
-export function repositoryActionsOn() {
-  return REPOSITORY_ACTIONS;
-}
-
-function repositoryTakes(key: string): boolean {
-  return (
-    key !== 'detailed' && key !== 'validate_type' && key !== 'parent_tech_name'
-  );
-}
-
-function repositoryRule(
-  variant: ProjectionVariant,
-  action: RepositoryAction,
-): Rule {
-  return (args, ctx) => {
-    const checkParent = (
-      parent: unknown,
-      path: readonly (string | number)[],
-    ) => {
-      if (
-        typeof parent === 'string' &&
-        tableTypeOf(parent, variant) === TYPE_NAMES.package
-      ) {
-        ctx.addIssue({
-          code: 'custom',
-          message:
-            'object_list takes a repository object other than a package.',
-          path: [...path, 'parent_type'],
-        });
-      }
-    };
-    if (action === 'object_list') checkParent(args.parent_type, []);
-    const fields = OBJECT_ITEM_FIELDS[action];
-    if (fields !== undefined && Array.isArray(args.objects)) {
-      args.objects.forEach((item: unknown, index: number) => {
-        if (isStrictJsonObject(item)) {
-          rejectUnused(item, (key) => fields.includes(key), ctx, [
-            'objects',
-            index,
-          ]);
-          if (action === 'object_list')
-            checkParent(item.parent_type, ['objects', index]);
-        }
-      });
-      if (action === 'object_list' && args.objects.length === 0) {
-        ctx.addIssue({
-          code: 'custom',
-          message: 'Give a non-empty list of parents.',
-          path: ['objects'],
-        });
-      }
-    }
-  };
-}
-
-export function repositoryDefinitionFor(
-  variant: ProjectionVariant,
-  kept: readonly string[],
-) {
-  const actions = REPOSITORY_ACTIONS.filter((action) => kept.includes(action));
-  const objectFields = actions.flatMap(
-    (action) => OBJECT_ITEM_FIELDS[action] ?? [],
-  );
-  const objects = z
-    .array(
-      z.looseObject(
-        Object.fromEntries(
-          objectFields.map((key) => [key, z.string().optional()]),
-        ),
-      ),
-    )
-    .describe(
-      actions
-        .flatMap((action) => {
-          const fields = OBJECT_ITEM_FIELDS[action];
-          return fields === undefined
-            ? []
-            : [
-                `${action}: ${FIELD_TEXTS.HandlerRepositoryActions.entries_with} ${fields.join(', ')}.`,
-              ];
-        })
-        .join(' '),
-    );
-  return {
-    ...readStatement(
-      actions,
-      REPOSITORY_TARGETS,
-      FIELD_TEXTS.HandlerRepositoryActions.statement,
-    ),
-    inputSchema: readSchema(variant, actions, REPOSITORY_TARGETS, {
-      fields: { objects },
-      texts: FIELD_TEXTS.HandlerRepository,
-      takes: (_action, key) => repositoryTakes(key),
-      rules: (action) => repositoryRule(variant, action),
-      coreArguments: repositoryCoreArguments,
-    }),
-  };
-}
-
 /** Source and diff also take kinds whose content core refuses in words. */
 export function versionHistoryKindOn(
   variant: ProjectionVariant,
@@ -546,15 +379,6 @@ function readListing<A extends string>(
   );
 }
 
-export function repositoryDefinition() {
-  return {
-    ...byVariant((variant) =>
-      repositoryDefinitionFor(variant, REPOSITORY_ACTIONS),
-    ),
-    listing: readListing(REPOSITORY_ACTIONS, REPOSITORY_TARGETS),
-  };
-}
-
 export function versionHistoryDefinition() {
   return {
     ...byVariant((variant) =>
@@ -574,13 +398,6 @@ export function readArgumentsForAction(
   action: string,
   variant: ProjectionVariant | undefined,
 ): string[] {
-  const repository = REPOSITORY_ACTIONS.find((value) => value === action);
-  if (tool === 'HandlerRepository' && repository !== undefined) {
-    return Object.keys(
-      schemaOn<z.ZodObject>(REPOSITORY_TARGETS[repository].definition, variant)
-        .shape,
-    ).filter(repositoryTakes);
-  }
   const version = VERSION_HISTORY_ACTIONS.find((value) => value === action);
   return tool === 'HandlerVersionHistory' && version !== undefined
     ? Object.keys(

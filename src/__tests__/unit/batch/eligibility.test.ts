@@ -599,11 +599,12 @@ describe('eligible', () => {
           'http',
           'compact',
         ),
-        'HandlerSystem where_used functionmodule': eligible(
-          'HandlerSystem',
+        'HandlerSearch where_used functionmodule': eligible(
+          'HandlerSearch',
           {
             action: 'where_used',
-            object_name: 'G|M',
+            parent_name: 'G',
+            object_name: 'M',
             object_type: 'functionmodule',
           },
           'http',
@@ -633,20 +634,20 @@ describe('eligible', () => {
         'objects function_module': no,
         'objects without a module': { ok: true },
         'object_adt_type FUGR/FF': no,
-        'HandlerSystem where_used functionmodule': no,
+        'HandlerSearch where_used functionmodule': no,
         'HandlerTest syntax FUNCTION_MODULE': no,
         'HandlerDeletionCheck FUNCTION_MODULE': no,
       },
     );
   });
 
-  it('HandlerSystem is eligible by its action: the reads whose requests do not chain', () => {
+  it('HandlerSearch is eligible by its action: the reads whose requests do not chain', () => {
     const no = { ok: false, reason: 'arguments' };
     const system = (args: Record<string, unknown>) =>
-      eligible('HandlerSystem', args, 'http', 'compact');
+      eligible('HandlerSearch', args, 'http', 'compact');
     assert.deepStrictEqual(
       {
-        search_object: system({ action: 'search_object', object_name: 'Z*' }),
+        search_object: system({ action: 'search_object', query: 'Z*' }),
         where_used: system({
           action: 'where_used',
           object_name: 'CLAS_A',
@@ -730,14 +731,19 @@ describe('eligible', () => {
   ]) {
     it(
       format(
-        'HandlerSystem where_used of a function module (%s) is not recorded: its group is read first (#2)',
+        'HandlerSearch where_used of a function module (%s) is not recorded: its group is read first (#2)',
         object_type,
       ),
       () => {
         assert.deepStrictEqual(
           eligible(
-            'HandlerSystem',
-            { action: 'where_used', object_name: 'G|M', object_type },
+            'HandlerSearch',
+            {
+              action: 'where_used',
+              parent_name: 'G',
+              object_name: 'M',
+              object_type,
+            },
             'http',
             'compact',
           ),

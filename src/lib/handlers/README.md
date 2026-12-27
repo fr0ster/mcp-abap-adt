@@ -306,7 +306,7 @@ for listings rather than interpreting rendered text.
 For plain registration pass `{ structuredContent: true }` to the registry or group; for `HandlerExporter.registerOnServer` use the exporter's constructor option. A registry passed to an embeddable server uses that server's option. All default to false. With delivery off neither the standard output schema nor structured content is exposed through MCP. With it on, the SDK validates the paired schema and successful answer. Recorded and background acknowledgments have explicit arms; retrieval tools retain associated structured results without changing legacy text.
 
 The compact read contracts add an `operation` literal to the inner answer. It
-is the action for `HandlerSystem`, the dispatched member and part (such as
+is the action for `HandlerSearch`, the dispatched member and part (such as
 `TABLE.source`) or address/run part for `HandlerGet`, and `targets`, `kinds`,
 `parts` or `index` for `HandlerGetPartial`. A route outside the structured
 migration answers its text alone, with no `structuredContent` — never a stub
@@ -314,6 +314,6 @@ in place of the text, since a client that shows `structuredContent` instead
 of the text (Claude Code does) would show the stub. A tool that declares an
 output schema must send structured content on every success, so a compact
 tool serving such a route declares none (`compactSchema` answers undefined:
-today `HandlerGet` and `HandlerSystem`); `HandlerGetPartial`'s union is
+today `HandlerGet` and `HandlerSearch`); `HandlerGetPartial`'s union is
 narrowed with the served routes. A background or recording acknowledgment retains its own
 kind and payload; the completed read carries the operation.

@@ -342,7 +342,7 @@ export const NOT_YET_SERVED = [
 export type NotYetServedCode = (typeof NOT_YET_SERVED)[number];
 
 // ---------------------------------------------------------------------------
-// Where-used (GetWhereUsed, HandlerSystem's where_used)
+// Where-used (GetWhereUsed, HandlerSearch's where_used)
 // ---------------------------------------------------------------------------
 
 /**

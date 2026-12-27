@@ -646,6 +646,36 @@ function plain(data: { [key: string]: JsonValue }): McpResult {
   return { content: [{ type: 'text', text: JSON.stringify(data) }] };
 }
 
+/**
+ * HandlerSearch where_used's arguments in GetWhereUsed's form: a holder in
+ * `parent_name` joined to the name as `PARENT|NAME`, on the call and on
+ * each `objects` item.
+ */
+function fullNames(args: JsonValue): JsonValue {
+  const joined = (value: JsonValue): JsonValue => {
+    if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+      return value;
+    }
+    const { parent_name, parent_type: _type, ...rest } = value;
+    if (typeof parent_name !== 'string') return rest;
+    return {
+      ...rest,
+      object_name: `${parent_name}|${text(value, 'object_name') ?? ''}`,
+    };
+  };
+  const given = joined(args);
+  const objects = member(args, 'objects');
+  if (
+    !Array.isArray(objects) ||
+    given === null ||
+    typeof given !== 'object' ||
+    Array.isArray(given)
+  ) {
+    return given;
+  }
+  return { ...given, objects: objects.map(joined) };
+}
+
 function refused(words: string): McpResult {
   return { content: [{ type: 'text', text: words }], isError: true };
 }
@@ -871,10 +901,12 @@ function followsDetail(name: string, args: JsonValue): boolean {
     case 'SearchObject':
     case 'GetNodeStructureLow':
       return true;
-    case 'HandlerSystem':
+    case 'HandlerSearch':
       return (
         text(args, 'action') === 'where_used' ||
-        text(args, 'action') === 'search_object'
+        text(args, 'action') === 'search_object' ||
+        (text(args, 'action') === 'package_tree' &&
+          member(args, 'flat') === true)
       );
     case 'HandlerGet':
       return (
@@ -1137,13 +1169,27 @@ export class FixtureServer {
         return whereUsed(args);
       case 'DescribeByList':
         return described(args);
-      case 'HandlerSystem':
-        if (text(args, 'action') === 'where_used') return whereUsed(args);
-        return text(args, 'action') === 'search_object'
-          ? searched(args)
-          : refused(
-              'HandlerSystem: the fixture serves search_object and where_used only',
-            );
+      case 'HandlerSearch': {
+        const action = text(args, 'action');
+        if (action === 'where_used') return whereUsed(fullNames(args));
+        if (action === 'search_object') {
+          return searched({ object_name: text(args, 'query') ?? '' });
+        }
+        if (action === 'package_tree' && member(args, 'flat') === true) {
+          if (member(args, 'package_names') !== undefined) {
+            return hierarchyContents(member(args, 'package_names'));
+          }
+          if (text(args, 'package_name') === 'ZFIX_SUB') {
+            return hierarchyContents(['ZFIX_SUB']);
+          }
+          return text(args, 'package_name') === PACKAGE
+            ? packageContents()
+            : refused('no such package');
+        }
+        return refused(
+          'HandlerSearch: the fixture serves search_object, where_used and the flat package_tree only',
+        );
+      }
       case 'GetObjectOutline':
       case 'HandlerGetPartial':
       case 'GetSourcePart': {
@@ -1972,7 +2018,7 @@ function usageLines(identifiers: readonly JsonValue[]): McpResult {
 }
 
 /**
- * Where-used, as GetWhereUsed (and compact HandlerSystem where_used)
+ * Where-used, as GetWhereUsed (and compact HandlerSearch where_used)
  * answers it: `objects` read together, each a query of its usages; with
  * `object_identifiers`, the lines of those usages. The handler's own answers
  * are in `impactWhereUsed.test.ts`. A function module is named GROUP|FM; its

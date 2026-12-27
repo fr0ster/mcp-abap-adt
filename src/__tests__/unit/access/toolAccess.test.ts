@@ -213,7 +213,7 @@ describe('a compact call that names no value, under a profile', () => {
   });
 
   it('is not served where the profile holds none', async () => {
-    const profile = ['HandlerSystem.search_object'];
+    const profile = ['HandlerSearch.search_object'];
     assert.equal(await sent({ profile }, 'HandlerGet', RESULT), 'no tool');
     assert.equal(await sent({ profile }, 'HandlerActivate', LIST), 'no tool');
   });

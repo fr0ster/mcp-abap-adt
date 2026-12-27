@@ -70,7 +70,7 @@ describe('the guide on reading much', () => {
     const compact = await guideOf(compactSet);
     for (const named of [
       '`HandlerGetPartial`',
-      '`HandlerSystem`',
+      '`HandlerSearch`',
       '`object_identifiers`',
       "HandlerBatch({ action: 'begin' })",
       "HandlerBatch({ action: 'end' })",

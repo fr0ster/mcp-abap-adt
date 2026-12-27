@@ -287,7 +287,7 @@ describe('the prompts of the user’s own work', () => {
 
   it('where no example’s calls are served, none is shown', async () => {
     for (const [family, set] of FAMILIES) {
-      const calls = family === 'core' ? 'GetWhereUsed' : 'HandlerSystem';
+      const calls = family === 'core' ? 'GetWhereUsed' : 'HandlerSearch';
       for (const [denied, shown] of [
         [[calls], true],
         [[calls, 'ListResources'], false],
@@ -315,9 +315,9 @@ describe('the prompts of the user’s own work', () => {
             ['GetTable', []],
           ] as const)
         : ([
-            ['HandlerSystem.where_used', NAMES],
+            ['HandlerSearch.where_used', NAMES],
             ['HandlerGet.CLASS', others],
-            ['HandlerSystem.search_object', ['tiny-write-profile']],
+            ['HandlerSearch.search_object', ['tiny-write-profile']],
             ['HandlerGet.TABLE', []],
           ] as const)) {
         const prompts = await promptsOf(set, undefined, { denied: [denied] });

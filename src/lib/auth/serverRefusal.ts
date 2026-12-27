@@ -702,6 +702,10 @@ export function noConnectionWords(cause: ConnectionCauseCode): string {
  */
 export const STATE_ENDED_WORDS = 'the session this run belonged to has ended';
 
+/** `guide_not_available` on compact, whose guide finder is HandlerHelp's `find_guide`. */
+export const COMPACT_GUIDE_NOT_AVAILABLE_WORDS =
+  'no guide is available to you at this URI; HandlerHelp find_guide finds the URIs there are';
+
 /** A resource store that failed or cannot be read. */
 export const RESOURCE_STORE_UNAVAILABLE_WORDS =
   'resource storage is unavailable or refused the operation';
@@ -804,6 +808,11 @@ export class ServerRefusal extends Error {
     code: 'fresh_connection_unavailable',
     words: typeof NO_RUN_CONNECTION_SOURCE_WORDS,
   );
+  /** `guide_not_available` on compact, in its finder's words. */
+  constructor(
+    code: 'guide_not_available',
+    words: typeof COMPACT_GUIDE_NOT_AVAILABLE_WORDS,
+  );
   /** `no_connection`, its words built from the listed `cause` (`noConnectionWords`). */
   constructor(code: 'no_connection', cause: ConnectionCauseCode);
   /**
@@ -823,7 +832,9 @@ export class ServerRefusal extends Error {
         ? scriptItemRefusalWords(given.item, uriCode)
         : code === 'no_connection'
           ? noConnectionText(words ?? '')
-          : (code === 'fresh_connection_unavailable' && words !== undefined) ||
+          : ((code === 'fresh_connection_unavailable' ||
+                code === 'guide_not_available') &&
+                words !== undefined) ||
               code === 'destination_refused' ||
               code === 'system_type_conflict' ||
               code === 'background_run_limit' ||

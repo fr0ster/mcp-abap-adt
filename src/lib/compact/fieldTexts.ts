@@ -1123,7 +1123,7 @@ export const FIELD_TEXTS = {
     object_type:
       'The object-directory (TADIR) type of the entry, not an ADT type code.',
     position:
-      "The position of the object's entry in the task's object list, as HandlerGet with object_type TRANSPORT and the same transport_number lists it. SAP accepts a removal whose object and position match no entry and removes nothing: the task's objects read afterwards show the result.",
+      "The position of the object's entry in the task's object list, as HandlerRead with object_type TRANSPORT and this transport_number as object_name lists it. SAP accepts a removal whose object and position match no entry and removes nothing: the task's objects read afterwards show the result.",
     pgmid: "The program id; R3TR, a workbench object's, when omitted.",
     target_number: 'The number of the task the entries move to.',
     objects:
@@ -1134,7 +1134,7 @@ export const FIELD_TEXTS = {
       object_type:
         'The object-directory (TADIR) type of the entry, not an ADT type code.',
       position:
-        "The position of the object's entry in the task's object list, as HandlerGet with object_type TRANSPORT and the task as transport_number lists it.",
+        "The position of the object's entry in the task's object list, as HandlerRead with object_type TRANSPORT and the task as object_name lists it.",
       pgmid: "The program id; R3TR, a workbench object's, when omitted.",
     },
     transport_pairs: {

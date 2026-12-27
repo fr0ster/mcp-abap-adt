@@ -4,6 +4,8 @@
  * each answered by the guide tool core serves for it, and `use_profile` over
  * the server's switch. The contract and the definition are `helpGroup.ts`.
  */
+
+import { COMPACT_GUIDE_NOT_AVAILABLE_WORDS } from '../auth/serverRefusal.js';
 import type { LibraryScriptInterface } from '../description/librarySection.js';
 import { BaseHandlerGroup } from '../handlers/base/BaseHandlerGroup.js';
 import {
@@ -85,7 +87,12 @@ export function handlerHelpEntry(
 ): HandlerEntry | undefined {
   const guide =
     of.pages.length === 0 ? undefined : findGuide(of.pages, of.ownGuides);
-  const read = readGuide(of.pages);
+  // Where read_guide is left out, find_guide names no page of the
+  // providers: nothing reads one then (HandlerResource serves none). The
+  // user's own guides stay: HandlerResource reads them.
+  const unreadGuide =
+    guide === undefined ? undefined : findGuide([], of.ownGuides);
+  const read = readGuide(of.pages, COMPACT_GUIDE_NOT_AVAILABLE_WORDS);
   const find = findTool(of.cards, of.scripts);
   const switchTo = of.useProfile;
   const offered: Readonly<Record<HelpAction, boolean>> = {
@@ -104,51 +111,59 @@ export function handlerHelpEntry(
     { tasks, objects },
     switchTo?.words,
   );
-  const call = async (
-    context: HandlerContext,
-    args: ToolArgs,
-  ): Promise<ToolResultLike> => {
-    const parsed = definition.inputSchema.safeParse(args);
-    if (!parsed.success) {
-      throw new Error(invalidArgumentsWords(HANDLER_HELP, parsed.error.issues));
-    }
-    const given: HandlerHelpArgs = parsed.data;
-    switch (given.action) {
-      case 'find_tool': {
-        if (find === undefined) break;
-        const filters = {
-          ...(given.task === undefined ? {} : { action: given.task }),
-          ...(given.object === undefined ? {} : { object: given.object }),
-          ...(given.query === undefined ? {} : { query: given.query }),
-        };
-        if (Object.keys(filters).length === 0) {
-          throw new Error(AT_LEAST_ONE_WORDS);
-        }
-        return find.call(context, filters);
+  const callFor =
+    (readable: boolean) =>
+    async (
+      context: HandlerContext,
+      args: ToolArgs,
+    ): Promise<ToolResultLike> => {
+      const found = readable ? guide : unreadGuide;
+      const parsed = definition.inputSchema.safeParse(args);
+      if (!parsed.success) {
+        throw new Error(
+          invalidArgumentsWords(HANDLER_HELP, parsed.error.issues),
+        );
       }
-      case 'find_guide':
-        if (guide === undefined) break;
-        return guide.call(
-          context,
-          given.query === undefined ? {} : { query: given.query },
-        );
-      case 'read_guide':
-        if (read === undefined || given.uri === undefined) break;
-        return read.call(context, { uri: given.uri });
-      case 'use_profile':
-        if (switchTo === undefined || given.name === undefined) break;
-        return switchTo.call(
-          given.name,
-          currentRequestSignal() ?? new AbortController().signal,
-        );
-    }
-    throw new Error(`HandlerHelp does not serve ${given.action}`);
-  };
+      const given: HandlerHelpArgs = parsed.data;
+      switch (given.action) {
+        case 'find_tool': {
+          if (find === undefined) break;
+          const filters = {
+            ...(given.task === undefined ? {} : { action: given.task }),
+            ...(given.object === undefined ? {} : { object: given.object }),
+            ...(given.query === undefined ? {} : { query: given.query }),
+          };
+          if (Object.keys(filters).length === 0) {
+            throw new Error(AT_LEAST_ONE_WORDS);
+          }
+          return find.call(context, filters);
+        }
+        case 'find_guide':
+          if (found === undefined) break;
+          return found.call(
+            context,
+            given.query === undefined ? {} : { query: given.query },
+          );
+        case 'read_guide':
+          if (read === undefined || given.uri === undefined) break;
+          return read.call(context, { uri: given.uri });
+        case 'use_profile':
+          if (switchTo === undefined || given.name === undefined) break;
+          return switchTo.call(
+            given.name,
+            currentRequestSignal() ?? new AbortController().signal,
+          );
+      }
+      throw new Error(`HandlerHelp does not serve ${given.action}`);
+    };
   return {
     toolDefinition: definition,
-    call,
+    call: callFor(true),
+    callServing: (members) => callFor(members.includes('read_guide')),
     // No SAP connection: it reads the providers through the resource port.
     connectionless: true,
+    // The model's own help: no script calls it.
+    scriptExcluded: 'guidance',
   };
 }
 
@@ -271,5 +286,10 @@ function withSwitchAction(
       currentRequestSignal() ?? new AbortController().signal,
     );
   };
-  return { toolDefinition: definition, call, connectionless: true };
+  return {
+    toolDefinition: definition,
+    call,
+    connectionless: true,
+    scriptExcluded: 'guidance',
+  };
 }

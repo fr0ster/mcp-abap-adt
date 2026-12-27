@@ -401,7 +401,7 @@ per request.
 - `target_user` — create_task: required. The new task's owner, an SAP user id; none is assumed.
 - `task_type` — create_request, create_task: The task's type: S development/correction (when omitted), R repair, X unclassified, which takes no objects on premise.
 - `object_type` — add_object, remove_object: required. The object-directory (TADIR) type of the entry, not an ADT type code.
-- `position` — remove_object: required. The position of the object's entry in the task's object list, as HandlerGet with object_type TRANSPORT and the same transport_number lists it. SAP accepts a removal whose object and position match no entry and removes nothing: the task's objects read afterwards show the result.
+- `position` — remove_object: required. The position of the object's entry in the task's object list, as HandlerRead with object_type TRANSPORT and this transport_number as object_name lists it. SAP accepts a removal whose object and position match no entry and removes nothing: the task's objects read afterwards show the result.
 - `pgmid` — add_object, remove_object: The program id; R3TR, a workbench object's, when omitted.
 - `target_number` — move_objects: required. The number of the task the entries move to.
 - `objects` — move_objects: required. The entries to move, at least one, each with object_name, object_type, position (in the task they leave) and an optional pgmid.

@@ -532,9 +532,13 @@ function narrowed(
       deniedIn(selection, values),
     );
   };
-  const original = entry.call;
+  // A call whose answer follows what else is served (HandlerHelp's
+  // find_guide) is the one for the actions left; the narrowed entry is
+  // narrowed again over that call.
+  const { callServing, ...unserved } = entry;
+  const original = callServing?.(own.members ?? []) ?? entry.call;
   const result: HandlerEntry = {
-    ...entry,
+    ...unserved,
     toolDefinition,
     // The narrowed schema is the one check of the call's arguments: a
     // property it dropped (`sql_query`) never reaches the original call.

@@ -69,7 +69,7 @@ export async function handleGetActivationStatus(
     ourUtils,
   );
   return answer(
-    { tool: 'HandlerGet', detail: 'raw' },
+    { tool: 'HandlerWrite', detail: 'raw' },
     () =>
       utils.getActivationRun(runId, {
         analyse: analyseException,
@@ -106,7 +106,7 @@ export async function handleGetActivationResults(
     ourUtils,
   );
   return answer(
-    { tool: 'HandlerGet', detail: 'raw' },
+    { tool: 'HandlerWrite', detail: 'raw' },
     () => utils.getActivationResults(runId, { analyse: analyseException }),
     (value) => activationResultsAnswer(runId, value),
   );

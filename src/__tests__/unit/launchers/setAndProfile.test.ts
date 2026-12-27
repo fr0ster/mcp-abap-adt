@@ -474,7 +474,7 @@ function instructionsNow(kind: string, text: string): string {
               // FindScript is HandlerScript's find (2026-12-27).
               .replace(
                 'each claim; FindScript gives their arguments.',
-                'each claim; HandlerScript find gives their arguments.',
+                'each claim; HandlerScript find, where served, gives their arguments.',
               )
           : now,
       ];
@@ -510,7 +510,7 @@ function instructionsNow(kind: string, text: string): string {
             )
             .replace(
               'each claim; FindScript gives their arguments.',
-              'each claim; HandlerScript find gives their arguments.',
+              'each claim; HandlerScript find, where served, gives their arguments.',
             ),
         )
       : [...changed[1]];

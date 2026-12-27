@@ -7,14 +7,19 @@
  * front both read it.
  */
 import type { FailureAnswer } from '../auth/answerFailure';
-import type { HandlerEntry } from '../handlers/interfaces';
+import type { HandlerEntry, ScriptExclusion } from '../handlers/interfaces';
 import { isJsonObject, type JsonValue } from '../json';
 import { return_error } from '../utils';
 import { scriptEligible, scriptExcludedAction } from './eligibility';
 
-/** The words of a tool a script may not call (spec §6.2). */
-export function scriptExcludedWords(tool: string): string {
-  return `${tool} cannot be called from a script: it is bound to a session, the debugger's batch, the background runs or the script runs, which a script does not reach; nothing was sent`;
+/** The words of a tool a script may not call (spec §6.2), for its `reason` where it states one. */
+export function scriptExcludedWords(
+  tool: string,
+  reason?: ScriptExclusion | undefined,
+): string {
+  return reason === 'guidance'
+    ? `${tool} cannot be called from a script: it is the model’s guidance — finding tools and guides, switching the tool profile —, which a script does not use; nothing was sent`
+    : `${tool} cannot be called from a script: it is bound to a session, the debugger's batch, the background runs or the script runs, which a script does not reach; nothing was sent`;
 }
 
 /** The words of an argument a script's call may not give (spec §6.2). */
@@ -72,7 +77,7 @@ export function scriptExclusion(
   // `state_handle` were the fault.
   if (entry === undefined) return undefined;
   if (!scriptEligible(entry)) {
-    return refused(scriptExcludedWords(name));
+    return refused(scriptExcludedWords(name, entry.scriptExcluded));
   }
   // An action the tool's group excludes (the debugger's batch).
   if (

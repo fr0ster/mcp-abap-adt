@@ -430,12 +430,38 @@ describe('FindGuide, ReadGuide and FindTool', () => {
 
   it('compact: a read_guide deny closes every guide path; HandlerResource never serves a guide page', async () => {
     const guide = 'mcp-abap://guide/index';
+    /** The guide pages HandlerHelp find_guide answers for the words of a class task. */
+    const foundGuidePages = async (
+      client: Parameters<typeof call>[0],
+    ): Promise<readonly string[]> => {
+      const found = await call(client, 'HandlerHelp', {
+        action: 'find_guide',
+        query: 'class',
+      });
+      assert.equal(found.isError, false, found.text);
+      return listOf(found.json, 'matches')
+        .map((each) => stringOf(each, 'uri'))
+        .filter((uri) => uri.startsWith('mcp-abap://guide/'));
+    };
     const notAvailable = 'no resource is available to you at this URI';
     // Without the deny, read_guide reads the page; HandlerResource does not.
     const open = await connect(compactSet);
     try {
       const page = await call(open.client, 'ReadGuide', { uri: guide });
       assert.equal(page.isError, false, page.text);
+      // find_guide finds the pages read_guide reads.
+      assert.ok((await foundGuidePages(open.client)).length > 0);
+      // A page there is not is refused naming compact's finder.
+      const none = await call(open.client, 'HandlerHelp', {
+        action: 'read_guide',
+        uri: 'mcp-abap://guide/no-such-page',
+      });
+      assert.equal(none.isError, true, none.text);
+      assert.ok(
+        none.text.includes('HandlerHelp find_guide finds the URIs'),
+        none.text,
+      );
+      assert.equal(none.text.includes('FindGuide'), false, none.text);
       const read = await call(open.client, 'HandlerResource', {
         action: 'read',
         uri: guide,
@@ -455,6 +481,11 @@ describe('FindGuide, ReadGuide and FindTool', () => {
         enumOf(tools.get('HandlerHelp'), 'action').includes('read_guide'),
         false,
       );
+      // find_guide stays, and finds no page nothing can read.
+      assert.ok(
+        enumOf(tools.get('HandlerHelp'), 'action').includes('find_guide'),
+      );
+      assert.deepEqual(await foundGuidePages(served.client), []);
       // The model's tool: no read, no listing of a guide page.
       const read = await call(served.client, 'HandlerResource', {
         action: 'read',
@@ -505,6 +536,13 @@ describe('FindGuide, ReadGuide and FindTool', () => {
       child.call(2, 'HandlerHelp', { action: 'read_guide', uri: guide });
       const helped = await scriptAnswer(child, 2);
       assert.equal(helped.isError, true, helped.text);
+      // Refused for what it is: the model's guidance, no session or run.
+      assert.ok(
+        helped.text.includes(
+          'HandlerHelp cannot be called from a script: it is the model’s guidance',
+        ),
+        helped.text,
+      );
       child.done(1);
       // A batch records neither: the call is refused, nothing read.
       const begun = await call(served.client, 'HandlerBatch', {

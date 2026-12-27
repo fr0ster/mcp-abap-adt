@@ -131,6 +131,14 @@ describe('the script library: what a view serves', () => {
       ]) {
         assert.ok(lines[1]?.includes(piece), `${piece}\n${lines[1]}`);
       }
+      // The instructions are fixed before the access view: on compact,
+      // every line naming the finder says it may be denied (core keeps its
+      // released words).
+      if (setKind === 'compact') {
+        for (const line of lines.filter((each) => each.includes(finder))) {
+          assert.ok(line.includes(`${finder}, where served,`), line);
+        }
+      }
     }
   });
 

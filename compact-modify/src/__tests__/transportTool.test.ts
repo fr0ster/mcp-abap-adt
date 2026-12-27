@@ -565,7 +565,7 @@ it('a description of spaces alone is refused, nothing sent, in both sets', async
 });
 
 it('position says where it is read, of the object and of an entry to move', () => {
-  const words = 'HandlerGet with object_type TRANSPORT';
+  const words = 'HandlerRead with object_type TRANSPORT';
   for (const action of ['remove_object', 'move_objects'] as const) {
     const { properties } = listedJson(
       narrowedTo(action).toolDefinition.inputSchema,

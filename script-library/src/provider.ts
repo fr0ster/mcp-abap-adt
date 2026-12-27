@@ -203,7 +203,7 @@ export function scriptLibraryProvider(
               ),
             )
               ? [
-                  `An analysis starts with the analysis scripts, which read the code once into resources: ${LIBRARY_PREFIX}analysis/corpus.js from the object as its \`root\`, then call-graph.js and dependency-graph.js on the corpus index, then excerpt.js for the lines that prove each claim; ${setKind === 'compact' ? 'HandlerScript find' : 'FindScript'} gives their arguments. Read what their answers name instead of reading the same code again.`,
+                  `An analysis starts with the analysis scripts, which read the code once into resources: ${LIBRARY_PREFIX}analysis/corpus.js from the object as its \`root\`, then call-graph.js and dependency-graph.js on the corpus index, then excerpt.js for the lines that prove each claim; ${setKind === 'compact' ? 'HandlerScript find, where served,' : 'FindScript'} gives their arguments. Read what their answers name instead of reading the same code again.`,
                 ]
               : []),
           ],

@@ -14,7 +14,11 @@
  * call's session key, and nothing of it is kept.
  */
 import * as z from 'zod';
-import { ServerRefusal, serverRefusalOf } from '../auth/serverRefusal.js';
+import {
+  type COMPACT_GUIDE_NOT_AVAILABLE_WORDS,
+  ServerRefusal,
+  serverRefusalOf,
+} from '../auth/serverRefusal.js';
 import { purpose, toolDescription } from '../description/index.js';
 import type { LibraryScriptInterface } from '../description/librarySection.js';
 import { BaseHandlerGroup } from '../handlers/base/BaseHandlerGroup.js';
@@ -389,10 +393,12 @@ export function findGuide(
 /**
  * ReadGuide over `pages` and the own guides the caller reaches. `uri` is any
  * text: an own guide is read as soon as it is kept, and one that names
- * nothing is answered in words.
+ * nothing is answered in words — on compact (`refusalWords`) naming its
+ * finder, HandlerHelp's `find_guide`.
  */
 export function readGuide(
   pages: readonly GuidePage[],
+  refusalWords?: typeof COMPACT_GUIDE_NOT_AVAILABLE_WORDS | undefined,
 ): HandlerEntry | undefined {
   if (pages.every((page) => page.kind === 'tool')) return undefined;
   const toolPages = pages.some((page) => page.kind === 'tool');
@@ -432,7 +438,9 @@ export function readGuide(
           ? OWN_KIND
           : undefined);
       if (record === undefined || kind === undefined) {
-        throw new ServerRefusal('guide_not_available');
+        throw refusalWords === undefined
+          ? new ServerRefusal('guide_not_available')
+          : new ServerRefusal('guide_not_available', refusalWords);
       }
       return jsonAnswer({ uri, kind, text: record.text });
     },

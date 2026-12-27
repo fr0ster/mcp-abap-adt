@@ -119,6 +119,15 @@ export interface HandlerEntry<R extends ToolResultLike = ToolResultLike> {
    */
   readonly connectionless?: true | ((args: ToolArgs) => boolean);
   /**
+   * The call for the actions `members` a narrowing leaves, where one
+   * action's answer follows another's being served (`HandlerHelp`:
+   * `find_guide` names the guide pages only where `read_guide` reads them).
+   * Absent: `call`, whatever is left.
+   */
+  readonly callServing?: (
+    members: readonly string[],
+  ) => (context: HandlerContext, args: ToolArgs) => Promise<R>;
+  /**
    * A connectionless resource tool a script may call: its calls go under the
    * session key captured at the run's start, through the live-key port.
    */
@@ -275,12 +284,16 @@ export function stateCreatingCalls<
   };
 }
 
-/** The reasons a tool is not callable from a script run. */
+/**
+ * The reasons a tool is not callable from a script run: `guidance` is the
+ * model's own help (compact's `HandlerHelp`), which a script does not use.
+ */
 export type ScriptExclusion =
   | 'session'
   | 'debugger'
   | 'background_runs'
-  | 'script';
+  | 'script'
+  | 'guidance';
 
 /**
  * Pairs a tool definition with its handler, checked by the compiler: the

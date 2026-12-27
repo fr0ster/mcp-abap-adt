@@ -91,7 +91,7 @@ export async function handleStartUnitTestRun(
 
   if (runner === 'sync') {
     return answer(
-      { tool: 'HandlerTest', detail: 'terse' },
+      { tool: 'HandlerRun', detail: 'terse' },
       () =>
         runTestsSync(
           context,
@@ -111,7 +111,7 @@ export async function handleStartUnitTestRun(
     context.logger,
   ).getClassTestRunner(ourUnitTest);
   return answer(
-    { tool: 'HandlerTest', detail: 'terse' },
+    { tool: 'HandlerRun', detail: 'terse' },
     () =>
       asyncRunner.run(definitions, {
         analyse: analyseUnitTestStart,
@@ -147,7 +147,7 @@ async function startTargetRun(
     context.logger,
   ).getAbapUnitTestRunner(ourUnitTest);
   return answer(
-    { tool: 'HandlerTest', detail: 'terse' },
+    { tool: 'HandlerRun', detail: 'terse' },
     () =>
       generic.run(target, {
         analyse: analyseUnitTestStart,

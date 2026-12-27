@@ -163,7 +163,7 @@ describe('the approved list of long tools', () => {
       'HandlerCdsUnitTestResult',
       'RuntimeRunClass',
       'RuntimeRunProgram',
-      'HandlerProfileRun',
+      // HandlerProfile is listed for its view; its run is NOT_A_READ.
     ];
     for (const tool of notReads) {
       assert.deepStrictEqual(
@@ -252,16 +252,16 @@ describe('the approved list of long tools', () => {
           shipped: true,
         },
       );
-      for (const definition of found) {
-        assert.deepStrictEqual(
-          {
-            tool,
-            background: declaresBackground(definition),
-            advice: carriesAdvice(definition),
-          },
-          { tool, background: true, advice: true },
-        );
-      }
+      // A tool served by two halves (HandlerProfile: the view's read, the
+      // run's code run) carries the long-tool words on its long read's half.
+      assert.deepStrictEqual(
+        {
+          tool,
+          background: found.every(declaresBackground),
+          advice: found.some(carriesAdvice),
+        },
+        { tool, background: true, advice: true },
+      );
     }
   });
 

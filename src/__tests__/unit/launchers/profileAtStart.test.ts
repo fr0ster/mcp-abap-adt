@@ -1349,7 +1349,7 @@ for (const [label, start] of [
     it('the start line names what the stated system type does not serve, in each list', async () => {
       for (const [served, entry, here] of [
         [CORE, 'RuntimeRunProgram', 'GetClass'],
-        [COMPACT, 'HandlerProfileRun.PROGRAM', 'HandlerGet.CLASS'],
+        [COMPACT, 'HandlerProfile.PROGRAM', 'HandlerGet.CLASS'],
         [COMPACT, 'HandlerCreate.PROGRAM', 'HandlerGet.CLASS'],
       ] as const) {
         for (const [list, cli] of FORMS) {

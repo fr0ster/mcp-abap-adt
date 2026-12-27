@@ -235,16 +235,10 @@
     "sends": "POST /sap/bc/adt/datapreview/freestyle with sql_query, or with SELECT * FROM object_name, as the body"
   },
   {
-    "tool": "HandlerProfileList",
+    "tool": "HandlerProfile",
     "set": "compact",
-    "handler": "compact-readonly-entries/src/handlers/handleHandlerProfileList.ts#handleHandlerProfileList",
-    "sends": "GET /sap/bc/adt/runtime/traces/abaptraces"
-  },
-  {
-    "tool": "HandlerProfileView",
-    "set": "compact",
-    "handler": "compact-readonly-entries/src/handlers/handleHandlerProfileView.ts#handleHandlerProfileView",
-    "sends": "GET …/runtime/traces/abaptraces/{id}/hitlist, /statements or /dbAccesses (mode analyze: summarised locally)"
+    "handler": "compact-readonly-entries/src/handlers/handleHandlerProfileReads.ts#handleHandlerProfileReads",
+    "sends": "list: GET /sap/bc/adt/runtime/traces/abaptraces; view: GET …/runtime/traces/abaptraces/{id}/hitlist, /statements or /dbAccesses (mode analyze: summarised locally)"
   },
   {
     "tool": "HandlerFeed",
@@ -855,16 +849,10 @@
     ]
   },
   {
-    "tool": "HandlerProfileSchedule",
+    "tool": "HandlerProfile",
     "set": "compact",
-    "handler": "compact-modify/src/handlers/handleHandlerProfileSchedule.ts#handleHandlerProfileSchedule",
-    "sends": "POST /sap/bc/adt/runtime/traces/abaptraces/parameters: schedules a trace and answers its profiler_id"
-  },
-  {
-    "tool": "HandlerProfileRun",
-    "set": "compact",
-    "handler": "compact-modify/src/handlers/handleHandlerProfileRun.ts#handleHandlerProfileRun",
-    "sends": "POST /sap/bc/adt/oo/classrun/{name} or /sap/bc/adt/programs/programrun/{name}; with profiler_id, ?profilerId={profiler_id}"
+    "handler": "compact-modify/src/handlers/handleHandlerProfileRuns.ts#handleHandlerProfileRuns",
+    "sends": "schedule: POST /sap/bc/adt/runtime/traces/abaptraces/parameters: schedules a trace and answers its profiler_id; run: POST /sap/bc/adt/oo/classrun/{name} or /sap/bc/adt/programs/programrun/{name}; with profiler_id, ?profilerId={profiler_id}"
   },
   {
     "tool": "HandlerUnitTestRun",

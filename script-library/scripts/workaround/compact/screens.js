@@ -29,7 +29,7 @@
  * @calls [HandlerLock]
  * @calls [HandlerUpdate]
  * @calls [HandlerActivate]
- * @calls [HandlerProfileRun]
+ * @calls [HandlerProfile]
  * @calls [HandlerDelete]
  * @route sql: tool HandlerGetData; when read: the screens, their types, titles and element texts
  * @route temporary-class: temporary-class; when read: the header, containers, elements, flow logic and params, and the screen tables the SQL read left open
@@ -65,7 +65,7 @@ const TOOLS = {
     if (failure !== undefined) throw failure;
   },
   activate: (className) => ['HandlerActivate', { object_type: 'CLASS', object_name: className }],
-  run: (className) => ['HandlerProfileRun', { target_type: 'CLASS', class_name: className }],
+  run: (className) => ['HandlerProfile', { action: 'run', target_type: 'CLASS', class_name: className }],
   remove: (className) => ['HandlerDelete', { object_type: 'CLASS', class_name: className }],
 };
 

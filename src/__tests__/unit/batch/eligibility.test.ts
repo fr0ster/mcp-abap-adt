@@ -30,7 +30,7 @@ const LOCK = 'LOCK_HANDLE_PLACEHOLDER';
 describe('eligible', () => {
   it('a listed tool with no when is eligible', () => {
     assert.deepStrictEqual(
-      eligible('HandlerProfileList', {}, 'rfc', 'compact'),
+      eligible('HandlerServiceBindingValidate', {}, 'rfc', 'compact'),
       {
         ok: true,
       },
@@ -499,8 +499,13 @@ describe('eligible', () => {
     }
     assert.deepStrictEqual(
       eligible(
-        'HandlerProfileRun',
-        { target_type: 'CLASS', class_name: 'C', profiler_id: 'P' },
+        'HandlerProfile',
+        {
+          action: 'run',
+          target_type: 'CLASS',
+          class_name: 'C',
+          profiler_id: 'P',
+        },
         'http',
         'compact',
       ),
@@ -508,15 +513,15 @@ describe('eligible', () => {
     );
     assert.deepStrictEqual(
       eligible(
-        'HandlerProfileRun',
-        { target_type: 'CLASS', class_name: 'C' },
+        'HandlerProfile',
+        { action: 'run', target_type: 'CLASS', class_name: 'C' },
         'http',
         'compact',
       ),
       { ok: true },
     );
     assert.deepStrictEqual(
-      eligible('HandlerProfileSchedule', {}, 'http', 'compact'),
+      eligible('HandlerProfile', { action: 'schedule' }, 'http', 'compact'),
       {
         ok: true,
       },
@@ -752,10 +757,13 @@ describe('eligible', () => {
 
 describe('eligible by set', () => {
   it('a compact entry admits no core call', () => {
-    assert.deepStrictEqual(eligible('HandlerProfileList', {}, 'rfc', 'core'), {
-      ok: false,
-      reason: 'not-listed',
-    });
+    assert.deepStrictEqual(
+      eligible('HandlerServiceBindingValidate', {}, 'rfc', 'core'),
+      {
+        ok: false,
+        reason: 'not-listed',
+      },
+    );
     assert.deepStrictEqual(
       eligible(
         'HandlerGet',

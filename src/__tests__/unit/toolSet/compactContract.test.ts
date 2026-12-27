@@ -125,6 +125,14 @@ const stringsOf = (value: unknown): readonly string[] =>
     ? value.filter((each): each is string => typeof each === 'string')
     : [];
 
+/** The values a property lists: its `enum`, or its one `const` (a single open action). */
+const listedOf = (property: unknown): readonly string[] => {
+  const one = memberOf(property, 'const');
+  return typeof one === 'string'
+    ? [one]
+    : stringsOf(memberOf(property, 'enum'));
+};
+
 const textOf = (property: unknown): string => {
   const text = memberOf(property, 'description');
   return typeof text === 'string' ? text : '';
@@ -564,7 +572,7 @@ function listedFaults(
   const scoped = scopedRenamesIn(tool.name);
   const renamesAction = scoped.get('action')?.retired === true;
   const properties = recordOf(schema.properties);
-  const actions = stringsOf(memberOf(properties.action, 'enum'));
+  const actions = listedOf(properties.action);
   if (!renamesAction) {
     for (const action of actions) {
       if (!snakeCase(action)) {
@@ -696,7 +704,7 @@ function contractFaults(
   if (contract === undefined) return [];
   const schema = recordOf(tool.inputSchema);
   const properties = recordOf(schema.properties);
-  const open = stringsOf(memberOf(properties.action, 'enum'));
+  const open = listedOf(properties.action);
   const faults = listedFaults(tool, group, (field) =>
     open.filter((action) =>
       (contract.fields[action]?.needs ?? []).includes(field),

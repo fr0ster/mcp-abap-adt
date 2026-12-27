@@ -91,8 +91,7 @@ const CHANGES_THE_SYSTEM: ReadonlySet<string> = new Set([
   'RuntimeRunClass',
   'RuntimeRunProgram',
   'RuntimeCreateProfilerTraceParameters',
-  'HandlerProfileRun',
-  'HandlerProfileSchedule',
+  'HandlerProfile',
   // A leftover SAP session logged off.
   'LogoffLeftoverSession',
   // The debugger: a session opened, changed or ended, a debuggee moved.
@@ -332,7 +331,6 @@ describe('tool descriptions are purely functional', () => {
       'DebugBatchAnswers',
       'HandlerBatch',
       'HandlerFeed',
-      'HandlerProfileList',
       'Getaway',
     ]) {
       assert.deepEqual([name, marked(name)], [name, true]);
@@ -353,8 +351,7 @@ describe('tool descriptions are purely functional', () => {
       'RuntimeRunClass',
       'RuntimeRunProgram',
       'RuntimeCreateProfilerTraceParameters',
-      'HandlerProfileRun',
-      'HandlerProfileSchedule',
+      'HandlerProfile',
       'LogoffLeftoverSession',
       'DebugStep',
       'DebugSetBreakpoints',
@@ -533,8 +530,7 @@ const RUNS_CODE: ReadonlySet<string> = new Set([
   'RunScript',
   'RunScripts',
   'HandlerUnitTestRun',
-  'HandlerProfileSchedule',
-  'HandlerProfileRun',
+  'HandlerProfile',
   'HandlerScript',
   // A session ended at SAP, which frees its locks.
   'LogoffLeftoverSession',

@@ -1,10 +1,10 @@
 /**
- * `HandlerProfileRun`, `HandlerGetData`, `HandlerSession` and the five
+ * `HandlerProfile`'s run, `HandlerGetData`, `HandlerSession` and the five
  * debugger tools with a value denied, live (plan Task 14): an in-process
  * server started with denied actions (`withRestriction`) refuses the denied
  * value at the parse, sending nothing, and runs the values left end to end.
  *
- * - `HandlerProfileRun`: `CLASS` profiles the shared run class; on premise
+ * - `HandlerProfile` `run`: `CLASS` profiles the shared run class; on premise
  *   `PROGRAM` the shared program; with `PROGRAM` denied, `PROGRAM` refused
  *   and `CLASS` runs.
  * - `HandlerGetData`: a table read by `object_name` and by `sql_query`; with
@@ -68,20 +68,22 @@ liveSuite(
   'compact tools with a value denied, run end to end',
   () => {
     withRestriction(
-      'HandlerProfileRun with PROGRAM denied',
-      denied('HandlerProfileRun.PROGRAM'),
+      'HandlerProfile run with PROGRAM denied',
+      denied('HandlerProfile.run.PROGRAM'),
       () => {
         it('PROGRAM denied: refused at the parse, CLASS profiles a class run', async () => {
           if (onprem()) {
-            await refusedAtParse('HandlerProfileRun', {
+            await refusedAtParse('HandlerProfile', {
+              action: 'run',
               target_type: 'PROGRAM',
               program_name: RUN_PROGRAM,
               background: false,
             });
           }
           const ran = succeeded(
-            'HandlerProfileRun CLASS',
-            await livePrepare('HandlerProfileRun', {
+            'HandlerProfile run CLASS',
+            await livePrepare('HandlerProfile', {
+              action: 'run',
               target_type: 'CLASS',
               class_name: RUN_CLASS,
               background: false,
@@ -92,15 +94,16 @@ liveSuite(
       },
     );
 
-    withRestriction('HandlerProfileRun with nothing denied', {}, () => {
+    withRestriction('HandlerProfile run with nothing denied', {}, () => {
       it('PROGRAM profiles a program run', async () => {
         if (!onprem()) {
           skipRunningTest('ABAP cloud runs no program');
           return;
         }
         const ran = succeeded(
-          'HandlerProfileRun PROGRAM',
-          await livePrepare('HandlerProfileRun', {
+          'HandlerProfile run PROGRAM',
+          await livePrepare('HandlerProfile', {
+            action: 'run',
             target_type: 'PROGRAM',
             program_name: RUN_PROGRAM,
             background: false,
@@ -258,8 +261,9 @@ liveSuite(
               hold_seconds: 60,
             });
             succeeded(
-              'HandlerProfileRun in the background',
-              await livePrepare('HandlerProfileRun', {
+              'HandlerProfile run in the background',
+              await livePrepare('HandlerProfile', {
+                action: 'run',
                 target_type: 'CLASS',
                 class_name: RUN_CLASS,
                 background: true,

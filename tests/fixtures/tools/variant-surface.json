@@ -787,10 +787,7 @@
         "HandlerGetData",
         "HandlerGetPartial",
         "HandlerLock",
-        "HandlerProfileList",
-        "HandlerProfileRun",
-        "HandlerProfileSchedule",
-        "HandlerProfileView",
+        "HandlerProfile",
         "HandlerRepository",
         "HandlerScript",
         "HandlerServiceBindingListTypes",
@@ -998,7 +995,7 @@
           "FUNCTION_GROUP_TEXT_ELEMENTS",
           "CLASS_TEXT_ELEMENTS"
         ],
-        "HandlerProfileRun.target_type": [
+        "HandlerProfile.target_type": [
           "CLASS",
           "PROGRAM"
         ],
@@ -1088,7 +1085,7 @@
         "HandlerDeletionCheck.object_type": "Object type. CDS_UNIT_TEST checks the CDS view's global test class. MESSAGE_CLASS checks it with all its messages.",
         "HandlerGet.object_type": "ABAP object type. SERVICE_BINDING reads the binding definition, metadata and URLs, not source code. UNIT_TEST reads an ABAP Unit run's result. CDS_UNIT_TEST reads a CDS unit test run's result.",
         "HandlerLock.object_type": "Object type. A behavior implementation is locked by the lock of its class.",
-        "HandlerProfileRun.target_type": "Run target kind.",
+        "HandlerProfile.target_type": "run: required. Run target kind.",
         "HandlerUpdate.object_type": "ABAP object type. SERVICE_BINDING publishes or unpublishes the binding. MESSAGE_CLASS updates its description under a lock of its own. MESSAGE_CLASS_MESSAGE updates one message under locks of its own, creating it when the message class lacks it.",
         "HandlerValidate.object_type": "Type of the new object whose name is validated. FUNCTION_MODULE requires description. BEHAVIOR_DEFINITION requires package_name and description. BEHAVIOR_IMPLEMENTATION requires package_name. METADATA_EXTENSION requires package_name and description. SERVICE_BINDING requires package_name.",
         "HandlerVersionHistory.object_type": "Repository kind. The list reads an enhancement as a source code plug-in. Read the versions of class-enhancement includes as include. For content reads, use the kind named in the list."
@@ -1101,7 +1098,7 @@
         "HandlerDeletionCheck": "[read-only] Checks whether a repository object of the type object_type names can be deleted.",
         "HandlerGet": "[read-only] Reads a repository object of the type object_type names, or the part of it asked, reads the active enhancement bindings of a repository object, reads whether a repository object holds an unactivated change, and whose, reads a repository object's tree, reads a repository browser node, reads virtual folders, reads an activation run's status, reads an activation run's results. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives.",
         "HandlerLock": "Locks or unlocks a repository object of the type object_type names for editing. Over Streamable HTTP a lock is taken inside a long session, and a lock that gives a non-empty lock_handle gives the state_handle of that session: send it as the state_handle argument of every call under the lock, the lock itself included (or in the x-mcp-state-handle header). Over Streamable HTTP an unlock runs under the state_handle the lock gave: send it as the state_handle argument (or in the x-mcp-state-handle header).",
-        "HandlerProfileRun": "Runs an ABAP class (CLAS), runs an ABAP report (PROG).",
+        "HandlerProfile": "Lists the ABAP profiler traces recorded in the system, reads a profiler trace view, analyzes a profiler trace view, runs an ABAP class (CLAS), runs an ABAP report (PROG), schedules an ABAP profiler trace for a later profiled run of a class (CLAS) or a report (PROG), with the parameters given. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives.",
         "HandlerUpdate": "Updates a repository object of the type object_type names. Over Streamable HTTP it runs under the lock's state_handle: send it as the state_handle argument of every call under the lock (or in the x-mcp-state-handle header).",
         "HandlerValidate": "[read-only] Validates the name of a new repository object of the type object_type names.",
         "HandlerVersionHistory": "[read-only] Lists an object’s historical versions, reads one version or compares two versions."
@@ -1281,11 +1278,38 @@
           "super_package",
           "function_group_name"
         ],
-        "HandlerProfileRun": [
+        "HandlerProfile": [
+          "action",
+          "trace_id_or_uri",
+          "view",
+          "mode",
+          "with_system_events",
+          "id",
+          "with_details",
+          "auto_drill_down_threshold",
+          "name",
           "target_type",
           "class_name",
           "program_name",
           "profiler_id",
+          "description",
+          "all_procedural_units",
+          "all_misc_abap_statements",
+          "all_internal_table_events",
+          "all_dynpro_events",
+          "aggregate",
+          "explicit_on_off",
+          "with_rfc_tracing",
+          "all_system_kernel_events",
+          "sql_trace",
+          "all_db_events",
+          "max_size_for_trace_file",
+          "amdp_trace",
+          "max_time_for_tracing",
+          "detail",
+          "top",
+          "limit",
+          "offset",
           "background"
         ],
         "HandlerUpdate": [
@@ -1384,10 +1408,7 @@
         "HandlerGet",
         "HandlerGetData",
         "HandlerGetPartial",
-        "HandlerProfileList",
-        "HandlerProfileRun",
-        "HandlerProfileSchedule",
-        "HandlerProfileView",
+        "HandlerProfile",
         "HandlerRepository",
         "HandlerScript",
         "HandlerServiceBindingListTypes",
@@ -1486,7 +1507,7 @@
           "APPLICATION_LOG",
           "PROGRAM_VARIANT"
         ],
-        "HandlerProfileRun.target_type": [
+        "HandlerProfile.target_type": [
           "CLASS",
           "PROGRAM"
         ],
@@ -1538,7 +1559,7 @@
         "HandlerCheckRun.object_type": "Object type. CLASS takes source_code. STRUCTURE takes source_code. DDL takes source_code.",
         "HandlerDeletionCheck.object_type": "Object type. CDS_UNIT_TEST checks the CDS view's global test class. MESSAGE_CLASS checks it with all its messages.",
         "HandlerGet.object_type": "ABAP object type. SERVICE_BINDING reads the binding definition, metadata and URLs, not source code. UNIT_TEST reads an ABAP Unit run's result. CDS_UNIT_TEST reads a CDS unit test run's result.",
-        "HandlerProfileRun.target_type": "Run target kind.",
+        "HandlerProfile.target_type": "run: required. Run target kind.",
         "HandlerValidate.object_type": "Type of the new object whose name is validated. FUNCTION_MODULE requires description. BEHAVIOR_DEFINITION requires package_name and description. BEHAVIOR_IMPLEMENTATION requires package_name. METADATA_EXTENSION requires package_name and description. SERVICE_BINDING requires package_name.",
         "HandlerVersionHistory.object_type": "Repository kind. The list reads an enhancement as a source code plug-in. Read the versions of class-enhancement includes as include. For content reads, use the kind named in the list."
       },
@@ -1546,7 +1567,7 @@
         "HandlerCheckRun": "[read-only] Checks the syntax of a repository object of the type object_type names.",
         "HandlerDeletionCheck": "[read-only] Checks whether a repository object of the type object_type names can be deleted.",
         "HandlerGet": "[read-only] Reads a repository object of the type object_type names, or the part of it asked, reads the active enhancement bindings of a repository object, reads whether a repository object holds an unactivated change, and whose, reads a repository object's tree, reads a repository browser node, reads virtual folders, reads an activation run's status, reads an activation run's results. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives.",
-        "HandlerProfileRun": "Runs an ABAP class (CLAS), runs an ABAP report (PROG).",
+        "HandlerProfile": "Lists the ABAP profiler traces recorded in the system, reads a profiler trace view, analyzes a profiler trace view, runs an ABAP class (CLAS), runs an ABAP report (PROG), schedules an ABAP profiler trace for a later profiled run of a class (CLAS) or a report (PROG), with the parameters given. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives.",
         "HandlerValidate": "[read-only] Validates the name of a new repository object of the type object_type names.",
         "HandlerVersionHistory": "[read-only] Lists an object’s historical versions, reads one version or compares two versions."
       },
@@ -1635,11 +1656,38 @@
           "detailed",
           "include"
         ],
-        "HandlerProfileRun": [
+        "HandlerProfile": [
+          "action",
+          "trace_id_or_uri",
+          "view",
+          "mode",
+          "with_system_events",
+          "id",
+          "with_details",
+          "auto_drill_down_threshold",
+          "name",
           "target_type",
           "class_name",
           "program_name",
           "profiler_id",
+          "description",
+          "all_procedural_units",
+          "all_misc_abap_statements",
+          "all_internal_table_events",
+          "all_dynpro_events",
+          "aggregate",
+          "explicit_on_off",
+          "with_rfc_tracing",
+          "all_system_kernel_events",
+          "sql_trace",
+          "all_db_events",
+          "max_size_for_trace_file",
+          "amdp_trace",
+          "max_time_for_tracing",
+          "detail",
+          "top",
+          "limit",
+          "offset",
           "background"
         ],
         "HandlerValidate": [
@@ -2407,10 +2455,7 @@
         "HandlerGetData",
         "HandlerGetPartial",
         "HandlerLock",
-        "HandlerProfileList",
-        "HandlerProfileRun",
-        "HandlerProfileSchedule",
-        "HandlerProfileView",
+        "HandlerProfile",
         "HandlerRepository",
         "HandlerScript",
         "HandlerServiceBindingListTypes",
@@ -2599,7 +2644,7 @@
           "FUNCTION_GROUP_TEXT_ELEMENTS",
           "CLASS_TEXT_ELEMENTS"
         ],
-        "HandlerProfileRun.target_type": [
+        "HandlerProfile.target_type": [
           "CLASS"
         ],
         "HandlerUpdate.object_type": [
@@ -2675,7 +2720,7 @@
         "HandlerDeletionCheck.object_type": "Object type. CDS_UNIT_TEST checks the CDS view's global test class. MESSAGE_CLASS checks it with all its messages.",
         "HandlerGet.object_type": "ABAP object type. SERVICE_BINDING reads the binding definition, metadata and URLs, not source code. UNIT_TEST reads an ABAP Unit run's result. CDS_UNIT_TEST reads a CDS unit test run's result.",
         "HandlerLock.object_type": "Object type. A behavior implementation is locked by the lock of its class.",
-        "HandlerProfileRun.target_type": "Run target kind.",
+        "HandlerProfile.target_type": "run: required. Run target kind.",
         "HandlerUpdate.object_type": "ABAP object type. SERVICE_BINDING publishes or unpublishes the binding. MESSAGE_CLASS updates its description under a lock of its own. MESSAGE_CLASS_MESSAGE updates one message under locks of its own, creating it when the message class lacks it.",
         "HandlerValidate.object_type": "Type of the new object whose name is validated. FUNCTION_MODULE requires description. BEHAVIOR_DEFINITION requires package_name and description. BEHAVIOR_IMPLEMENTATION requires package_name. METADATA_EXTENSION requires package_name and description. SERVICE_BINDING requires package_name.",
         "HandlerVersionHistory.object_type": "Repository kind. The list reads an enhancement as a source code plug-in. For content reads, use the kind named in the list."
@@ -2688,7 +2733,7 @@
         "HandlerDeletionCheck": "[read-only] Checks whether a repository object of the type object_type names can be deleted.",
         "HandlerGet": "[read-only] Reads a repository object of the type object_type names, or the part of it asked, reads the active enhancement bindings of a repository object, reads whether a repository object holds an unactivated change, and whose, reads a repository object's tree, reads a repository browser node, reads virtual folders, reads an activation run's status, reads an activation run's results. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives.",
         "HandlerLock": "Locks or unlocks a repository object of the type object_type names for editing. Over Streamable HTTP a lock is taken inside a long session, and a lock that gives a non-empty lock_handle gives the state_handle of that session: send it as the state_handle argument of every call under the lock, the lock itself included (or in the x-mcp-state-handle header). Over Streamable HTTP an unlock runs under the state_handle the lock gave: send it as the state_handle argument (or in the x-mcp-state-handle header).",
-        "HandlerProfileRun": "Runs an ABAP class (CLAS).",
+        "HandlerProfile": "Lists the ABAP profiler traces recorded in the system, reads a profiler trace view, analyzes a profiler trace view, runs an ABAP class (CLAS), schedules an ABAP profiler trace for a later profiled run of a class (CLAS) or a report (PROG), with the parameters given. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives.",
         "HandlerUpdate": "Updates a repository object of the type object_type names. Over Streamable HTTP it runs under the lock's state_handle: send it as the state_handle argument of every call under the lock (or in the x-mcp-state-handle header).",
         "HandlerValidate": "[read-only] Validates the name of a new repository object of the type object_type names.",
         "HandlerVersionHistory": "[read-only] Lists an object’s historical versions, reads one version or compares two versions."
@@ -2857,10 +2902,37 @@
           "super_package",
           "function_group_name"
         ],
-        "HandlerProfileRun": [
+        "HandlerProfile": [
+          "action",
+          "trace_id_or_uri",
+          "view",
+          "mode",
+          "with_system_events",
+          "id",
+          "with_details",
+          "auto_drill_down_threshold",
+          "name",
           "target_type",
           "class_name",
           "profiler_id",
+          "description",
+          "all_procedural_units",
+          "all_misc_abap_statements",
+          "all_internal_table_events",
+          "all_dynpro_events",
+          "aggregate",
+          "explicit_on_off",
+          "with_rfc_tracing",
+          "all_system_kernel_events",
+          "sql_trace",
+          "all_db_events",
+          "max_size_for_trace_file",
+          "amdp_trace",
+          "max_time_for_tracing",
+          "detail",
+          "top",
+          "limit",
+          "offset",
           "background"
         ],
         "HandlerUpdate": [
@@ -2952,10 +3024,7 @@
         "HandlerGet",
         "HandlerGetData",
         "HandlerGetPartial",
-        "HandlerProfileList",
-        "HandlerProfileRun",
-        "HandlerProfileSchedule",
-        "HandlerProfileView",
+        "HandlerProfile",
         "HandlerRepository",
         "HandlerScript",
         "HandlerServiceBindingListTypes",
@@ -3053,7 +3122,7 @@
           "APPLICATION_LOG",
           "PROGRAM_VARIANT"
         ],
-        "HandlerProfileRun.target_type": [
+        "HandlerProfile.target_type": [
           "CLASS"
         ],
         "HandlerValidate.object_type": [
@@ -3096,7 +3165,7 @@
         "HandlerCheckRun.object_type": "Object type. CLASS takes source_code. STRUCTURE takes source_code. DDL takes source_code.",
         "HandlerDeletionCheck.object_type": "Object type. CDS_UNIT_TEST checks the CDS view's global test class. MESSAGE_CLASS checks it with all its messages.",
         "HandlerGet.object_type": "ABAP object type. SERVICE_BINDING reads the binding definition, metadata and URLs, not source code. UNIT_TEST reads an ABAP Unit run's result. CDS_UNIT_TEST reads a CDS unit test run's result.",
-        "HandlerProfileRun.target_type": "Run target kind.",
+        "HandlerProfile.target_type": "run: required. Run target kind.",
         "HandlerValidate.object_type": "Type of the new object whose name is validated. FUNCTION_MODULE requires description. BEHAVIOR_DEFINITION requires package_name and description. BEHAVIOR_IMPLEMENTATION requires package_name. METADATA_EXTENSION requires package_name and description. SERVICE_BINDING requires package_name.",
         "HandlerVersionHistory.object_type": "Repository kind. The list reads an enhancement as a source code plug-in. For content reads, use the kind named in the list."
       },
@@ -3104,7 +3173,7 @@
         "HandlerCheckRun": "[read-only] Checks the syntax of a repository object of the type object_type names.",
         "HandlerDeletionCheck": "[read-only] Checks whether a repository object of the type object_type names can be deleted.",
         "HandlerGet": "[read-only] Reads a repository object of the type object_type names, or the part of it asked, reads the active enhancement bindings of a repository object, reads whether a repository object holds an unactivated change, and whose, reads a repository object's tree, reads a repository browser node, reads virtual folders, reads an activation run's status, reads an activation run's results. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives.",
-        "HandlerProfileRun": "Runs an ABAP class (CLAS).",
+        "HandlerProfile": "Lists the ABAP profiler traces recorded in the system, reads a profiler trace view, analyzes a profiler trace view, runs an ABAP class (CLAS), schedules an ABAP profiler trace for a later profiled run of a class (CLAS) or a report (PROG), with the parameters given. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives.",
         "HandlerValidate": "[read-only] Validates the name of a new repository object of the type object_type names.",
         "HandlerVersionHistory": "[read-only] Lists an object’s historical versions, reads one version or compares two versions."
       },
@@ -3192,10 +3261,37 @@
           "detailed",
           "include"
         ],
-        "HandlerProfileRun": [
+        "HandlerProfile": [
+          "action",
+          "trace_id_or_uri",
+          "view",
+          "mode",
+          "with_system_events",
+          "id",
+          "with_details",
+          "auto_drill_down_threshold",
+          "name",
           "target_type",
           "class_name",
           "profiler_id",
+          "description",
+          "all_procedural_units",
+          "all_misc_abap_statements",
+          "all_internal_table_events",
+          "all_dynpro_events",
+          "aggregate",
+          "explicit_on_off",
+          "with_rfc_tracing",
+          "all_system_kernel_events",
+          "sql_trace",
+          "all_db_events",
+          "max_size_for_trace_file",
+          "amdp_trace",
+          "max_time_for_tracing",
+          "detail",
+          "top",
+          "limit",
+          "offset",
           "background"
         ],
         "HandlerValidate": [

@@ -571,13 +571,44 @@ describe('withoutDenied', () => {
     );
   });
 
-  it('HandlerProfileRun with every value denied is left out', () => {
+  it('HandlerProfile with every action denied is left out', () => {
     assert.equal(
       namesOf(
-        compact('HandlerProfileRun.CLASS', 'HandlerProfileRun.PROGRAM'),
-      ).includes('HandlerProfileRun'),
+        compact(
+          'HandlerProfile.list',
+          'HandlerProfile.view',
+          'HandlerProfile.run',
+          'HandlerProfile.schedule',
+        ),
+      ).includes('HandlerProfile'),
       false,
     );
+  });
+
+  it('HandlerProfile with both run targets denied keeps its other actions', () => {
+    const entry = entryOf(
+      compact('HandlerProfile.CLASS', 'HandlerProfile.PROGRAM'),
+      'HandlerProfile',
+    );
+    assert.deepEqual(enumOf(entry.toolDefinition, 'action'), [
+      'list',
+      'view',
+      'schedule',
+    ]);
+  });
+
+  it('HandlerProfile with run CLASS denied runs a program alone', async () => {
+    const entry = entryOf(
+      compact('HandlerProfile.run.CLASS'),
+      'HandlerProfile',
+    );
+    assert.deepEqual(enumOf(entry.toolDefinition, 'target_type'), ['PROGRAM']);
+    assert.ok(enumOf(entry.toolDefinition, 'action').includes('run'));
+    await refuses(entry, {
+      action: 'run',
+      target_type: 'CLASS',
+      class_name: 'ZCL_A',
+    });
   });
 
   it('HandlerGetData.sql: sql_query gone; the given query never reaches SAP', async () => {

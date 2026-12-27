@@ -24,7 +24,6 @@ import {
   COMPACT_DELETE,
   COMPACT_DELETION_CHECK,
   COMPACT_LOCK,
-  COMPACT_PROFILE,
   COMPACT_READ,
   COMPACT_UNLOCK,
   COMPACT_UPDATE,
@@ -43,7 +42,6 @@ import {
   COMPACT_DELETE_TAKES,
   COMPACT_DELETION_CHECK_TAKES,
   COMPACT_LOCK_TAKES,
-  COMPACT_PROFILE_TAKES,
   COMPACT_READ_TAKES,
   COMPACT_UPDATE_TAKES,
   COMPACT_VALIDATE_TAKES,
@@ -75,7 +73,6 @@ const TOOLS: Readonly<
     members: COMPACT_DELETION_CHECK,
   },
   HandlerActivate: { takes: COMPACT_ACTIVATE_TAKES, members: COMPACT_ACTIVATE },
-  HandlerProfileRun: { takes: COMPACT_PROFILE_TAKES, members: COMPACT_PROFILE },
 };
 
 const SETS: Readonly<Record<string, ToolSet>> = {
@@ -217,7 +214,7 @@ describe('a compact tool offers on each variant the properties its offered membe
           );
           if (absent.length > 0) missing[tool.name] = absent;
         }
-        assert.ok(checked >= (kind === 'compact' ? 10 : 4));
+        assert.ok(checked >= (kind === 'compact' ? 9 : 4));
         assert.deepStrictEqual(
           { untaken, missing },
           { untaken: {}, missing: {} },
@@ -252,7 +249,7 @@ describe('a compact tool offers on each variant the properties its offered membe
             );
           }
         }
-        assert.ok(read >= (kind === 'compact' ? 10 : 4));
+        assert.ok(read >= (kind === 'compact' ? 9 : 4));
       });
 
       it(`${kind} on ${variant}: every argument the member table names for a member is one that member takes`, async () => {

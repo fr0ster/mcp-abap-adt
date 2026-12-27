@@ -14,12 +14,13 @@ import { BasicAuthProvider } from '@mcp-abap-adt/auth-providers';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import { CompactModifyHandlersGroup } from '../../../../compact-modify/src/group';
+import { compactModifyEntries } from '../../../../compact-modify/src/group';
 import {
-  CompactDataHandlersGroup,
-  CompactReadOnlyHandlersGroup,
+  compactDataEntries,
+  compactReadOnlyEntries,
 } from '../../../../compact-readonly-entries/src/group';
 import type { IBackgroundRuns } from '../../../lib/backgroundRuns/contract';
+import { CompactHandlersGroup } from '../../../lib/compact/group';
 import { CompactScriptHandlersGroup } from '../../../lib/compact/scriptRuns/group';
 import { createAbapConnection } from '../../../lib/connectionFactory';
 import { credentialFromDestination } from '../../../lib/credentialSources';
@@ -84,7 +85,8 @@ export const LONG_TOOL_ARGS: Record<string, Record<string, unknown>> = {
   RuntimeAnalyzeProfilerTrace: { trace_id_or_uri: 'trace-placeholder-1' },
   HandlerFeed: { action: 'list' },
   HandlerGetData: { object_name: 'PLACEHOLDER_TABLE', max_rows: 5 },
-  HandlerProfileView: {
+  HandlerProfile: {
+    action: 'view',
     trace_id_or_uri: 'trace-placeholder-1',
     view: 'hitlist',
   },
@@ -119,9 +121,13 @@ function shippedEntry(tool: string): {
     new DataHandlersGroup(placeholder),
     new RuntimeRunHandlersGroup(placeholder),
     new SearchHandlersGroup(placeholder),
-    new CompactReadOnlyHandlersGroup(placeholder),
-    new CompactDataHandlersGroup(placeholder),
-    new CompactModifyHandlersGroup(placeholder),
+    // The halves in one group, as the compact binaries serve them: a
+    // tool both serve (HandlerProfile) is joined into one.
+    new CompactHandlersGroup(placeholder, [
+      compactReadOnlyEntries,
+      compactDataEntries,
+      compactModifyEntries,
+    ]),
   ];
   for (const group of groups) {
     const entry = group

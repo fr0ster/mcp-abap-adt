@@ -1,11 +1,12 @@
 /**
- * Compact profiling in two tools (spec §4.6, the owner's rule: compact is
- * one ADT request per tool call; the consumer chains and polls).
+ * Compact profiling in two actions of `HandlerProfile` (spec §4.6, the
+ * owner's rule: compact is one ADT request per tool call; the consumer
+ * chains and polls).
  *
- * - `HandlerProfileSchedule` is the one `POST
+ * - `schedule` is the one `POST
  *   /sap/bc/adt/runtime/traces/abaptraces/parameters`, answered
  *   `{ success, profiler_id }`: the id SAP gave in `Location`.
- * - `HandlerProfileRun` is the one run of a class or a program: under that
+ * - `run` is the one run of a class or a program: under that
  *   `profiler_id` when given (optional), plain when absent. No feed snapshot,
  *   no schedule, no trace search, no timer.
  *
@@ -26,13 +27,9 @@ import {
 import { declaredRequired } from '../../../src/__tests__/helpers/listedJson';
 import { SCHEDULE_WITHOUT_ID } from '../../../src/handlers/system/high/handleRuntimeCreateProfilerTraceParameters';
 import {
-  handleHandlerProfileRun,
-  TOOL_DEFINITION as runTool,
-} from '../handlers/handleHandlerProfileRun';
-import {
-  handleHandlerProfileSchedule,
-  TOOL_DEFINITION as scheduleTool,
-} from '../handlers/handleHandlerProfileSchedule';
+  handleHandlerProfileRuns,
+  TOOL_DEFINITION as runsTool,
+} from '../handlers/handleHandlerProfileRuns';
 
 // The process declares its system type, as every launcher requires: the ADT
 // client is the declared variant's (`variantOf`), never a default.
@@ -90,9 +87,15 @@ const schedule = (
   mode: Mode,
   args: Record<string, unknown>,
   headers?: Record<string, string>,
-) => runWith(handleHandlerProfileSchedule as never, mode, args, headers);
+) =>
+  runWith(
+    handleHandlerProfileRuns as never,
+    mode,
+    { action: 'schedule', ...args },
+    headers,
+  );
 const run = (mode: Mode, args: Record<string, unknown>) =>
-  runWith(handleHandlerProfileRun as never, mode, args);
+  runWith(handleHandlerProfileRuns as never, mode, { action: 'run', ...args });
 
 /**
  * The runs: the arguments under a profiler, the one request each sends, its
@@ -137,8 +140,8 @@ const RUN_CALLS: Array<
   ],
 ];
 
-describe('compact HandlerProfileSchedule', () => {
-  it('HandlerProfileSchedule: exactly one request, answers profilerId', async () => {
+describe('compact HandlerProfile schedule', () => {
+  it('schedule: exactly one request, answers profilerId', async () => {
     const args = { description: 'trace', sql_trace: true };
     const [held, documented, refused] = await Promise.all(
       MODES.map((mode) => schedule(mode, args, SCHEDULED)),
@@ -175,7 +178,7 @@ describe('compact HandlerProfileSchedule', () => {
   });
 });
 
-describe('compact HandlerProfileRun', () => {
+describe('compact HandlerProfile run', () => {
   for (const [
     _label,
     args,
@@ -186,7 +189,7 @@ describe('compact HandlerProfileRun', () => {
     profile,
   ] of RUN_CALLS) {
     describe(format('%s', _label), () => {
-      it('HandlerProfileRun with profilerId: exactly one request', async () => {
+      it('run with profilerId: exactly one request', async () => {
         const [held, documented, refused] = await Promise.all(
           MODES.map((mode) => run(mode, args)),
         );
@@ -205,7 +208,7 @@ describe('compact HandlerProfileRun', () => {
         assert.equal(jsonOf(refused.answer).step, 'run with profiler');
       });
 
-      it('HandlerProfileRun without profilerId: exactly one plain run request', async () => {
+      it('run without profilerId: exactly one plain run request', async () => {
         const { profiler_id: _absent, ...plain } = args;
         const [held, documented, refused] = await Promise.all(
           MODES.map((mode) => run(mode, plain)),
@@ -225,7 +228,7 @@ describe('compact HandlerProfileRun', () => {
         assert.equal(jsonOf(refused.answer).step, plainStep);
       });
 
-      it('HandlerProfileRun with an empty profilerId refused before any request', async () => {
+      it('run with an empty profilerId refused before any request', async () => {
         const { sent, answer } = await run('document', {
           ...args,
           profiler_id: '',
@@ -252,14 +255,31 @@ describe('compact HandlerProfileRun', () => {
     });
   }
 
-  it('declares profiler_id optional and the profiling flags on the schedule', () => {
-    assert.deepStrictEqual(declaredRequired(runTool.inputSchema), [
-      'target_type',
+  it('declares profiler_id optional, target_type required for run, the profiling flags for schedule alone', () => {
+    const schema = runsTool.inputSchema;
+    assert.deepStrictEqual(declaredRequired(schema), ['action']);
+    assert.ok(Object.keys(schema.shape).includes('profiler_id'));
+    const words = (args: Record<string, unknown>) => {
+      const parsed = schema.safeParse(args);
+      return parsed.success
+        ? []
+        : parsed.error.issues.map((issue) => issue.message);
+    };
+    assert.deepStrictEqual(words({ action: 'run' }), [
+      'target_type is required for run',
     ]);
-    assert.ok(Object.keys(runTool.inputSchema.shape).includes('profiler_id'));
-    assert.ok(!Object.keys(runTool.inputSchema.shape).includes('sql_trace'));
-    assert.ok(
-      Object.keys(scheduleTool.inputSchema.shape).includes('sql_trace'),
+    assert.deepStrictEqual(
+      words({
+        action: 'run',
+        target_type: 'CLASS',
+        class_name: 'ZCL_A',
+        sql_trace: true,
+      }),
+      ['sql_trace is not an argument of action run'],
     );
+    assert.deepStrictEqual(words({ action: 'schedule', sql_trace: true }), []);
+    assert.deepStrictEqual(words({ action: 'run', target_type: 'CLASS' }), [
+      'class_name is required for run of a CLASS',
+    ]);
   });
 });

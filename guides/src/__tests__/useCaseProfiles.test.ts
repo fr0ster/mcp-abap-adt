@@ -821,7 +821,7 @@ describe('the use cases of development', () => {
             ['DebugStartListener', 'DebugGetVariables', 'DebugStep'],
           ]
         : [
-            ['HandlerProfileRun', 'HandlerUnitTestRun'],
+            ['HandlerProfile.run', 'HandlerUnitTestRun'],
             [
               'HandlerDebug.listen',
               'HandlerDebug.get_variables',
@@ -920,7 +920,7 @@ describe('the use cases of development', () => {
             ]
           : [
               'HandlerGet.CLASS',
-              'HandlerProfileRun',
+              'HandlerProfile.run',
               'HandlerUnitTestRun',
               'HandlerUnitTestResult',
               'HandlerSystem.atc_run',
@@ -1026,9 +1026,9 @@ describe('the use cases of support', () => {
             'RuntimeGetGatewayErrorLog',
           ]
         : [
-            'HandlerProfileSchedule',
-            'HandlerProfileRun',
-            'HandlerProfileView',
+            'HandlerProfile.schedule',
+            'HandlerProfile.run',
+            'HandlerProfile.view',
             'HandlerFeed.view',
           ]) {
         assert.ok(grants.has(member), member);

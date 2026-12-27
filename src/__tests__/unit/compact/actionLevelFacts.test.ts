@@ -21,9 +21,20 @@ import {
 
 describe('facts by tool and action', () => {
   it('read and modify: no action answers by name, an action by its fact', () => {
-    for (const name of COMPACT_READ_ONLY_TOOL_NAMES) {
+    // HandlerProfile has a half in each list: its actions decide.
+    for (const name of COMPACT_READ_ONLY_TOOL_NAMES.filter(
+      (each) => each !== 'HandlerProfile',
+    )) {
       assert.equal(isCompactRead(name), true);
       assert.equal(isCompactModify(name), false);
+    }
+    for (const action of ['list', 'view']) {
+      assert.equal(isCompactRead('HandlerProfile', action), true);
+      assert.equal(isCompactModify('HandlerProfile', action), false);
+    }
+    for (const action of ['run', 'schedule']) {
+      assert.equal(isCompactRead('HandlerProfile', action), false);
+      assert.equal(isCompactModify('HandlerProfile', action), true);
     }
     assert.equal(isCompactModify('HandlerCreate'), true);
     assert.equal(isCompactRead('HandlerTransport'), false);
@@ -56,7 +67,7 @@ describe('facts by tool and action', () => {
 
   it('background: an action of HandlerAbapGit or HandlerProfile', () => {
     assert.equal(isBackgroundTool('HandlerAbapGit'), true);
-    assert.equal(isBackgroundTool('HandlerProfileRun'), true);
+    assert.equal(isBackgroundTool('HandlerProfile'), true);
     assert.equal(isBackgroundTool('HandlerAbapGit', 'pull'), true);
     assert.equal(isBackgroundTool('HandlerAbapGit', 'repos'), false);
     assert.equal(isBackgroundTool('HandlerProfile', 'run'), true);

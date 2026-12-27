@@ -259,10 +259,7 @@ export const ADMITTED: ReadonlySet<string> = new Set([
   'HandlerGetData',
   'HandlerGetPartial',
   'HandlerLock',
-  'HandlerProfileList',
-  'HandlerProfileRun',
-  'HandlerProfileSchedule',
-  'HandlerProfileView',
+  'HandlerProfile',
   // Its run; its other actions are excluded by action (EXCLUDED_ACTIONS).
   'HandlerScript',
   'HandlerServiceBindingListTypes',

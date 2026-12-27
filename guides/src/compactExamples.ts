@@ -157,11 +157,14 @@ export const COMPACT_EXAMPLES: Readonly<Record<string, readonly Example[]>> = {
     { action: 'sort_and_compress', transport_number: '<task number>' },
   ],
   HandlerAbapGit: [{ action: 'repos' }],
-  HandlerProfileList: [{}],
-  HandlerProfileView: [{ trace_id_or_uri: '<trace id>', view: 'hitlist' }],
-  HandlerProfileRun: [
-    { target_type: 'CLASS', class_name: 'ZCL_DEMO' },
-    { target_type: 'PROGRAM', program_name: 'ZDEMO' },
+  // The runs first: a hint shows the first its schema takes, and a run
+  // left on one target shows that target's.
+  HandlerProfile: [
+    { action: 'run', target_type: 'CLASS', class_name: 'ZCL_DEMO' },
+    { action: 'run', target_type: 'PROGRAM', program_name: 'ZDEMO' },
+    { action: 'list' },
+    { action: 'view', trace_id_or_uri: '<trace id>', view: 'hitlist' },
+    { action: 'schedule' },
   ],
   HandlerFeed: [
     { action: 'list' },

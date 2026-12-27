@@ -824,8 +824,8 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
       },
       ACTIVATION_RESULT,
       {
-        tool: 'HandlerProfileRun',
-        args: { target_type: 'CLASS', class_name: 'ZCL_DEMO' },
+        tool: 'HandlerProfile',
+        args: { action: 'run', target_type: 'CLASS', class_name: 'ZCL_DEMO' },
       },
       ...COMPACT_DUMPS,
       ...COMPACT_DEBUG,
@@ -2837,8 +2837,8 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
       },
       ACTIVATION_RESULT,
       {
-        tool: 'HandlerProfileRun',
-        args: { target_type: 'CLASS', class_name: 'ZCL_DEMO' },
+        tool: 'HandlerProfile',
+        args: { action: 'run', target_type: 'CLASS', class_name: 'ZCL_DEMO' },
       },
       ...COMPACT_DUMPS,
       ...COMPACT_DEBUG,

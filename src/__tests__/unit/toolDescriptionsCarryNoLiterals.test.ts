@@ -141,7 +141,7 @@ const parametersOf = (definition: ToolDefinition): string[] => {
 /**
  * The tools that take no parameter at all — a fixed, tiny list, so a schema
  * shape that stops being read shows up here as a new name rather than as
- * silence. This one answers a feed with no argument; `HandlerProfileList` was the
+ * silence. This one answers a feed with no argument; `HandlerProfile`'s list was the
  * other until the compact facade moved into `@mcp-abap-adt/compact-readonly-entries`.
  */
 const TAKES_NO_PARAMETERS = ['ListBackgroundRuns'];

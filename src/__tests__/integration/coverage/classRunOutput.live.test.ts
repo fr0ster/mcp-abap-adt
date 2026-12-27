@@ -2,7 +2,7 @@
  * A class run's console output, live, as the class wrote it: the probe — a
  * class run as a console application — writes `&`, `&&`, `<`, `>`, `"`, `'`,
  * a literal `&amp;` and all of them on one line; the compact
- * `HandlerProfileRun` (no profiler id) answers each line exactly as written.
+ * `HandlerProfile` `run` (no profiler id) answers each line exactly as written.
  * SAP sends every `&` as `&amp;` and escapes nothing else (measured on
  * premise, 2026-12-14); the server's reading of the run decodes it
  * (`classRunOutput`, `src/lib/strategies/resultSets.ts`), the one reading
@@ -83,7 +83,7 @@ liveSuite(
       await expectAbsent({ tool: 'GetClass', args: { class_name: PROBE } });
     });
 
-    it('HandlerProfileRun answers &, <, >, " and \' as the class wrote them', async () => {
+    it('HandlerProfile run answers &, <, >, " and \' as the class wrote them', async () => {
       await expectNameFree({ tool: 'GetClass', args: { class_name: PROBE } });
       recordCreated('DeleteClass', { class_name: PROBE, ...onRequest() });
       succeeded(
@@ -105,11 +105,12 @@ liveSuite(
         }),
       );
 
-      const profiled = await liveCall('HandlerProfileRun', {
+      const profiled = await liveCall('HandlerProfile', {
+        action: 'run',
         target_type: 'CLASS',
         class_name: PROBE,
       });
-      const compact = payloadOf(succeeded('HandlerProfileRun', profiled));
+      const compact = payloadOf(succeeded('HandlerProfile run', profiled));
       assert.deepEqual(linesOf(member(compact, 'output')), WRITTEN);
     });
   },

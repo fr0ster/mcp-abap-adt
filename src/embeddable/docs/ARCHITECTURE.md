@@ -471,7 +471,7 @@ two explicit tools; with several the server picks none.
 ### Background runs: the strategy contract
 
 A run of ABAP code cannot be cut (a running request dies with its socket or its session), so
-`RuntimeRunClass`, `RuntimeRunProgram` and compact `HandlerProfileRun` take `background: true`:
+`RuntimeRunClass`, `RuntimeRunProgram` and compact `HandlerProfile`'s `run` take `background: true`:
 the call answers at once with a handle and the run goes on (background-runs spec). Where runs and
 their answers are kept is the host's: a strategy.
 

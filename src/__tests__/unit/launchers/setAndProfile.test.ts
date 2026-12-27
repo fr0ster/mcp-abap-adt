@@ -117,7 +117,7 @@ interface Names {
  * (owner, 2026-12-19), and the dumps list and view of one, HandlerFeed
  * (2026-12-22), and the script runs and background runs of one,
  * HandlerScript (2026-12-26), and the debugger of one, HandlerDebug
- * (2026-12-25). The record keeps the old code's names; the
+ * (2026-12-25), and the profiler of one, HandlerProfile (2026-12-25). The record keeps the old code's names; the
  * comparison reads each as the tool that does its work now.
  */
 const RENAMED: ReadonlyMap<string, string> = new Map([
@@ -134,6 +134,10 @@ const RENAMED: ReadonlyMap<string, string> = new Map([
   ['HandlerBackgroundRunList', 'HandlerScript'],
   ['HandlerBackgroundRunDiscard', 'HandlerScript'],
   ['HandlerAbapGitGet', 'HandlerAbapGit'],
+  ['HandlerProfileList', 'HandlerProfile'],
+  ['HandlerProfileView', 'HandlerProfile'],
+  ['HandlerProfileRun', 'HandlerProfile'],
+  ['HandlerProfileSchedule', 'HandlerProfile'],
   ['HandlerDebugSession', 'HandlerDebug'],
   ['HandlerDebugStep', 'HandlerDebug'],
   ['HandlerDebugBreakpoints', 'HandlerDebug'],
@@ -145,12 +149,15 @@ const RENAMED: ReadonlyMap<string, string> = new Map([
 
 /**
  * The actions that were tools of their own in the record, by the access
- * entry naming them now (compact's HandlerSession, 2026-12-25): a deny entry
+ * entry naming them now (compact's HandlerSession and HandlerProfile,
+ * 2026-12-25): a deny entry
  * of one action is the former tool.
  */
 const FORMER_TOOL_OF: ReadonlyMap<string, string> = new Map([
   ['HandlerSession.leftover_list', 'HandlerLeftoverSessionList'],
   ['HandlerSession.leftover_logoff', 'HandlerLeftoverSessionLogoff'],
+  ['HandlerProfile.run', 'HandlerProfileRun'],
+  ['HandlerProfile.schedule', 'HandlerProfileSchedule'],
 ]);
 
 /** The names the record holds for the binary of `kind` on stdio onprem, as recorded. */
@@ -496,8 +503,7 @@ const RUN_TOOLS = [
   'RunFunctionModuleUnitTest',
   'RunAbapUnit',
   'HandlerUnitTestRun',
-  'HandlerProfileSchedule',
-  'HandlerProfileRun',
+  'HandlerProfile',
 ];
 /** A session ended at SAP, which frees its locks: no object changes. */
 const LOGOFFS = ['LogoffLeftoverSession', 'HandlerSession'];
@@ -1043,7 +1049,7 @@ for (const transport of TRANSPORTS) {
         const [write, kept] =
           family === 'core'
             ? ['CreateClass', ['RuntimeRunClass', 'RuntimeRunProgram']]
-            : ['HandlerCreate', ['HandlerProfileRun']];
+            : ['HandlerCreate', ['HandlerProfile']];
         for (const set of ['ro', 'rw']) {
           const started = await at(
             [`--set=${set}`, '--profile=development'],

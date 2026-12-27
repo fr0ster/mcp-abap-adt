@@ -11,7 +11,6 @@ import {
   COMPACT_DELETE,
   COMPACT_DELETION_CHECK,
   COMPACT_LOCK,
-  COMPACT_PROFILE,
   COMPACT_READ,
   COMPACT_UPDATE,
   COMPACT_VALIDATE,
@@ -30,7 +29,7 @@ import { purpose } from '../description/purpose';
 import { HANDLER_GET_DRAFT_TYPES } from '../draft/draftTypes';
 import { isMessageClassType } from './compactObjectTypes';
 import { LOCK_ACTIONS } from './compactSchemas';
-import { FIELD_TEXTS, PURPOSE_TEXTS, ROUTED_PURPOSE_TEXTS } from './fieldTexts';
+import { PURPOSE_TEXTS, ROUTED_PURPOSE_TEXTS } from './fieldTexts';
 import { isEnhancementHost } from './readParts';
 
 /** Each member as the description names it, with the arguments it takes. */
@@ -545,34 +544,6 @@ export function compactActivateDescription(
   members: readonly ActivateMember[] = COMPACT_ACTIVATE[variant],
 ): string {
   return toolDescription(compactActivateParts(variant, members));
-}
-
-/** HandlerProfileRun's parts on `variant`, naming `members` (default: all the variant's). */
-export function compactProfileRunParts(
-  variant: ProjectionVariant,
-  members: readonly (typeof COMPACT_PROFILE.onprem)[number][] = COMPACT_PROFILE[
-    variant
-  ],
-): DescriptionParts {
-  return {
-    purpose: pairsPurpose(
-      members.map((member) =>
-        member === 'CLASS'
-          ? FIELD_TEXTS.HandlerProfileRun.pairs.class
-          : FIELD_TEXTS.HandlerProfileRun.pairs.program,
-      ),
-    ),
-  };
-}
-
-/** HandlerProfileRun's description on `variant`. */
-export function compactProfileRunDescription(
-  variant: ProjectionVariant,
-  members: readonly (typeof COMPACT_PROFILE.onprem)[number][] = COMPACT_PROFILE[
-    variant
-  ],
-): string {
-  return toolDescription(compactProfileRunParts(variant, members));
 }
 
 /** The compact tools whose `object_type` picks the object. */

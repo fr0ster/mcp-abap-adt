@@ -94,13 +94,15 @@ describe('the compact tools read their needs from the call', () => {
     );
   });
 
-  it('HandlerProfileRun: the class run or the program run', () => {
-    assert.deepEqual(needsOf('HandlerProfileRun', { target_type: 'CLASS' }), [
-      'oo/classrun',
-    ]);
-    assert.deepEqual(needsOf('HandlerProfileRun', { target_type: 'PROGRAM' }), [
-      'programs/programrun',
-    ]);
+  it('HandlerProfile run: the class run or the program run', () => {
+    assert.deepEqual(
+      needsOf('HandlerProfile', { action: 'run', target_type: 'CLASS' }),
+      ['oo/classrun'],
+    );
+    assert.deepEqual(
+      needsOf('HandlerProfile', { action: 'run', target_type: 'PROGRAM' }),
+      ['programs/programrun'],
+    );
   });
 
   it('the compact debugger: AMDP for kind amdp, the ABAP debugger else', () => {

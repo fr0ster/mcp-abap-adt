@@ -136,7 +136,7 @@ const PROJECTED: ReadonlyArray<readonly [string, string]> = [
   ['HandlerLock', 'object_type'],
   ['HandlerUpdate', 'object_type'],
   ['HandlerValidate', 'object_type'],
-  ['HandlerProfileRun', 'target_type'],
+  ['HandlerProfile', 'target_type'],
 ];
 
 interface Case {
@@ -253,7 +253,7 @@ function argsFor(
     ...(member === 'FUNCTION_MODULE' || member === 'FUNCTION_INCLUDE'
       ? ['function_group_name']
       : []),
-    ...(tool === 'HandlerProfileRun'
+    ...(tool === 'HandlerProfile'
       ? [member === 'CLASS' ? 'class_name' : 'program_name']
       : []),
   ];
@@ -268,7 +268,9 @@ function argsFor(
       args[key] = firstEnum(definition, key) ?? ENUM_FREE[key];
     }
   }
-  return { ...args, [argument]: member, ...given };
+  // HandlerProfile's target is its run's.
+  const action = tool === 'HandlerProfile' ? { action: 'run' } : {};
+  return { ...args, ...action, [argument]: member, ...given };
 }
 
 /** The properties `definition` lists on `variant`, its own where it has variants. */

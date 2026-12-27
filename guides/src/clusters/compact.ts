@@ -531,7 +531,7 @@ export const COMPACT_CLUSTERS: FamilyClusters = {
     { name: 'read-dumps', members: ['HandlerFeed.list', 'HandlerFeed.view'] },
     {
       name: 'read-profiler-traces',
-      members: ['HandlerProfileList', 'HandlerProfileView'],
+      members: ['HandlerProfile.list', 'HandlerProfile.view'],
     },
     // The debugger: reading a stopped program, and interfering with it, are two.
     {
@@ -789,8 +789,8 @@ export const COMPACT_CLUSTERS: FamilyClusters = {
     'HandlerTransport.move_objects',
     'HandlerTransport.sort_and_compress',
     // Running a class or a report.
-    'HandlerProfileRun',
-    'HandlerProfileSchedule',
+    'HandlerProfile.run',
+    'HandlerProfile.schedule',
     // The debugger, beside its clusters.
     'HandlerDebug.set_variable_value',
     'HandlerDebug.terminate_debuggee',

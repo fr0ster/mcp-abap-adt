@@ -39447,7 +39447,7 @@ return logon === undefined ? answer : { summary: { ...answer.summary, logon }, d
  * @calls [HandlerLock]
  * @calls [HandlerUpdate]
  * @calls [HandlerActivate]
- * @calls [HandlerProfileRun]
+ * @calls [HandlerProfile]
  * @calls [HandlerDelete]
  * @calls [HandlerGetData]
  * @calls WriteResource
@@ -39741,7 +39741,7 @@ async function inHelperClass(className, source, description, read) {
     await call('HandlerLock', { object_type: 'CLASS', action: 'unlock', object_name: className, lock_handle: lockHandle });
     lockHandle = undefined;
     await call('HandlerActivate', { object_type: 'CLASS', object_name: className });
-    const ran = await call('HandlerProfileRun', { target_type: 'CLASS', class_name: className });
+    const ran = await call('HandlerProfile', { action: 'run', target_type: 'CLASS', class_name: className });
     result = read(String(ran.output ?? ''));
   } catch (error) {
     failure = error;
@@ -40470,7 +40470,7 @@ return stored({
  * @calls [HandlerLock]
  * @calls [HandlerUpdate]
  * @calls [HandlerActivate]
- * @calls [HandlerProfileRun]
+ * @calls [HandlerProfile]
  * @calls [HandlerDelete]
  * @calls [HandlerGetData]
  * @calls HandlerSystem where_used
@@ -41003,7 +41003,7 @@ try {
   await call('HandlerLock', { object_type: 'CLASS', action: 'unlock', object_name: className, lock_handle: lockHandle });
   lockHandle = undefined;
   await call('HandlerActivate', { object_type: 'CLASS', object_name: className });
-  const ran = await call('HandlerProfileRun', { target_type: 'CLASS', class_name: className });
+  const ran = await call('HandlerProfile', { action: 'run', target_type: 'CLASS', class_name: className });
   read = readOutput(ran.output ?? '');
   if (given !== undefined && read.includes.length === 0) {
     throw new Error(\`\${given}: no include of this class enhancement found (TRDIR has no \${given.padEnd(30, '=')}E)\`);
@@ -41089,7 +41089,7 @@ return stored({
  * @calls [HandlerLock]
  * @calls [HandlerUpdate]
  * @calls [HandlerActivate]
- * @calls [HandlerProfileRun]
+ * @calls [HandlerProfile]
  * @calls [HandlerDelete]
  * @calls [HandlerGetData]
  * @calls WriteResource
@@ -41389,7 +41389,7 @@ async function inHelperClass(className, source, description, read) {
     await call('HandlerLock', { object_type: 'CLASS', action: 'unlock', object_name: className, lock_handle: lockHandle });
     lockHandle = undefined;
     await call('HandlerActivate', { object_type: 'CLASS', object_name: className });
-    const ran = await call('HandlerProfileRun', { target_type: 'CLASS', class_name: className });
+    const ran = await call('HandlerProfile', { action: 'run', target_type: 'CLASS', class_name: className });
     result = read(String(ran.output ?? ''));
   } catch (error) {
     failure = error;
@@ -41645,7 +41645,7 @@ return stored({ documents, route: 'helper-class', ...helper });
  * @calls [HandlerLock]
  * @calls [HandlerUpdate]
  * @calls [HandlerActivate]
- * @calls [HandlerProfileRun]
+ * @calls [HandlerProfile]
  * @calls [HandlerDelete]
  * @calls [HandlerGetData]
  * @calls HandlerGet ENHANCEMENT_IMPLEMENTATION
@@ -41956,7 +41956,7 @@ async function inHelperClass(className, source, description, read) {
     await call('HandlerLock', { object_type: 'CLASS', action: 'unlock', object_name: className, lock_handle: lockHandle });
     lockHandle = undefined;
     await call('HandlerActivate', { object_type: 'CLASS', object_name: className });
-    const ran = await call('HandlerProfileRun', { target_type: 'CLASS', class_name: className });
+    const ran = await call('HandlerProfile', { action: 'run', target_type: 'CLASS', class_name: className });
     result = read(String(ran.output ?? ''));
   } catch (error) {
     failure = error;
@@ -42601,7 +42601,7 @@ return stored({
  * @calls [HandlerLock]
  * @calls [HandlerUpdate]
  * @calls [HandlerActivate]
- * @calls [HandlerProfileRun]
+ * @calls [HandlerProfile]
  * @calls [HandlerDelete]
  * @rfc [DDIF_FIELDINFO_GET]
  * @route sql: tool HandlerGet, tool HandlerGetData; when the components with their positions, domains, check tables, internal types and lengths, conversion exits, labels and fixed values
@@ -42639,7 +42639,7 @@ const TOOLS = {
     if (failure !== undefined) throw failure;
   },
   activate: (className) => ['HandlerActivate', { object_type: 'CLASS', object_name: className }],
-  run: (className) => ['HandlerProfileRun', { target_type: 'CLASS', class_name: className }],
+  run: (className) => ['HandlerProfile', { action: 'run', target_type: 'CLASS', class_name: className }],
   remove: (className) => ['HandlerDelete', { object_type: 'CLASS', class_name: className }],
 };
 
@@ -43847,7 +43847,7 @@ return stored({
  * @calls [HandlerLock]
  * @calls [HandlerUpdate]
  * @calls [HandlerActivate]
- * @calls [HandlerProfileRun]
+ * @calls [HandlerProfile]
  * @calls [HandlerDelete]
  * @rfc [RFC_READ_TABLE]
  * @rfc [RFC_READ_TEXT]
@@ -43888,7 +43888,7 @@ const TOOLS = {
     if (failure !== undefined) throw failure;
   },
   activate: (className) => ['HandlerActivate', { object_type: 'CLASS', object_name: className }],
-  run: (className) => ['HandlerProfileRun', { target_type: 'CLASS', class_name: className }],
+  run: (className) => ['HandlerProfile', { action: 'run', target_type: 'CLASS', class_name: className }],
   remove: (className) => ['HandlerDelete', { object_type: 'CLASS', class_name: className }],
 };
 
@@ -45045,7 +45045,7 @@ return { summary, data };
  * @calls [HandlerLock]
  * @calls [HandlerUpdate]
  * @calls [HandlerActivate]
- * @calls [HandlerProfileRun]
+ * @calls [HandlerProfile]
  * @calls [HandlerDelete]
  * @calls [HandlerGetData]
  * @calls WriteResource
@@ -45307,7 +45307,7 @@ async function inHelperClass(className, source, description, read) {
     await call('HandlerLock', { object_type: 'CLASS', action: 'unlock', object_name: className, lock_handle: lockHandle });
     lockHandle = undefined;
     await call('HandlerActivate', { object_type: 'CLASS', object_name: className });
-    const ran = await call('HandlerProfileRun', { target_type: 'CLASS', class_name: className });
+    const ran = await call('HandlerProfile', { action: 'run', target_type: 'CLASS', class_name: className });
     result = read(String(ran.output ?? ''));
   } catch (error) {
     failure = error;
@@ -45541,7 +45541,7 @@ return stored({ requests: answers, route: 'helper-class', ...helper });
  * @calls [HandlerLock]
  * @calls [HandlerUpdate]
  * @calls [HandlerActivate]
- * @calls [HandlerProfileRun]
+ * @calls [HandlerProfile]
  * @calls [HandlerDelete]
  * @calls [HandlerGetData]
  * @calls WriteResource
@@ -46506,7 +46506,7 @@ try {
   await call('HandlerLock', { object_type: 'CLASS', action: 'unlock', object_name: className, lock_handle: lockHandle });
   lockHandle = undefined;
   await call('HandlerActivate', { object_type: 'CLASS', object_name: className });
-  const ran = await call('HandlerProfileRun', { target_type: 'CLASS', class_name: className });
+  const ran = await call('HandlerProfile', { action: 'run', target_type: 'CLASS', class_name: className });
   read = readOutput(ran.output ?? '');
 } catch (error) {
   failure = error;
@@ -46574,7 +46574,7 @@ return stored({ ...answerOf(read.versions, read.code, read.enhancement, read.def
  * @calls [HandlerLock]
  * @calls [HandlerUpdate]
  * @calls [HandlerActivate]
- * @calls [HandlerProfileRun]
+ * @calls [HandlerProfile]
  * @calls [HandlerDelete]
  * @route sql: tool HandlerGetData; when read: the screens, their types, titles and element texts
  * @route temporary-class: temporary-class; when read: the header, containers, elements, flow logic and params, and the screen tables the SQL read left open
@@ -46610,7 +46610,7 @@ const TOOLS = {
     if (failure !== undefined) throw failure;
   },
   activate: (className) => ['HandlerActivate', { object_type: 'CLASS', object_name: className }],
-  run: (className) => ['HandlerProfileRun', { target_type: 'CLASS', class_name: className }],
+  run: (className) => ['HandlerProfile', { action: 'run', target_type: 'CLASS', class_name: className }],
   remove: (className) => ['HandlerDelete', { object_type: 'CLASS', class_name: className }],
 };
 

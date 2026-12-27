@@ -15,9 +15,10 @@
  * imports rather than of the intention.
  *
  * **Where the line is: whether the call changes the system.** A lock is an
- * enqueue, so it is not here. `HandlerUnitTestRun` and `HandlerProfileRun` change
+ * enqueue, so it is not here. `HandlerUnitTestRun` and `HandlerProfile`'s run change
  * no repository object but they EXECUTE ABAP and leave traces, which is not
- * something a read-only surface may offer. `HandlerValidate` asks whether a name
+ * something a read-only surface may offer: `HandlerProfile` is here with its
+ * reads alone. `HandlerValidate` asks whether a name
  * would be admissible, `HandlerCheckRun` runs a syntax check and
  * `HandlerDeletionCheck` asks whether an object can be deleted; they answer
  * without writing, so they are here.
@@ -61,13 +62,9 @@ import {
   handleHandlerGetPartial,
 } from './handlers/handleHandlerGetPartial';
 import {
-  TOOL_DEFINITION as HandlerProfileList_Tool,
-  handleHandlerProfileList,
-} from './handlers/handleHandlerProfileList';
-import {
-  TOOL_DEFINITION as HandlerProfileView_Tool,
-  handleHandlerProfileView,
-} from './handlers/handleHandlerProfileView';
+  TOOL_DEFINITION as HandlerProfile_Tool,
+  handleHandlerProfileReads,
+} from './handlers/handleHandlerProfileReads';
 import {
   TOOL_DEFINITION as HandlerRepository_Tool,
   handleHandlerRepository,
@@ -119,8 +116,8 @@ export function compactReadOnlyEntries(): HandlerEntry[] {
     defineTool(HandlerUnitTestResult_Tool, handleHandlerUnitTestResult),
     defineTool(HandlerCdsUnitTestStatus_Tool, handleHandlerCdsUnitTestStatus),
     defineTool(HandlerCdsUnitTestResult_Tool, handleHandlerCdsUnitTestResult),
-    defineTool(HandlerProfileList_Tool, handleHandlerProfileList),
-    defineTool(HandlerProfileView_Tool, handleHandlerProfileView),
+    // HandlerProfile's reads; the run half states its run and schedule.
+    defineTool(HandlerProfile_Tool, handleHandlerProfileReads),
     defineTool(HandlerFeed_Tool, handleHandlerFeed),
     defineTool(
       HandlerServiceBindingListTypes_Tool,

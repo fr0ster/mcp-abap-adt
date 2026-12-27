@@ -1968,14 +1968,9 @@
         "schema": "76b40d7915dab121dba72d022977cad10cfde0079a59b9c600107b600dac32e4"
       },
       {
-        "name": "HandlerProfileList",
-        "description": "[read-only] Lists the ABAP profiler traces recorded in the system.",
-        "schema": "bc05676eee186dac69fd13791fa946fef53c0e1e67a9bfa6b0bf754d0f906bc3"
-      },
-      {
-        "name": "HandlerProfileView",
-        "description": "[read-only] Reads a profiler trace view, analyzes a profiler trace view. Runs on an ABAP session of its own and answers its result in the call.",
-        "schema": "ac63511a88b1184c4dd30975d5877b90749e3a6fa79fa9371f11ffd82ea0cece"
+        "name": "HandlerProfile",
+        "description": "Lists the ABAP profiler traces recorded in the system, reads a profiler trace view, analyzes a profiler trace view, runs an ABAP class (CLAS), runs an ABAP report (PROG), schedules an ABAP profiler trace for a later profiled run of a class (CLAS) or a report (PROG), with the parameters given. Runs on an ABAP session of its own and answers its result in the call.",
+        "schema": "f256e97a9063d1f2c7fc24dc0c64c092667eb184b45d3bd452c9f3aacba83fe6"
       },
       {
         "name": "HandlerFeed",
@@ -2033,16 +2028,6 @@
         "schema": "5103d5a967100092d3ef24d79e9f51e8fceeb25cc9334f47725a4de68d60619d"
       },
       {
-        "name": "HandlerProfileSchedule",
-        "description": "Schedules an ABAP profiler trace for a later profiled run of a class (CLAS) or a report (PROG), with the parameters given.",
-        "schema": "1f5a4fdb7452ee08b6e5c32e6ff7ac7bf500f13b83b40a50bd31d26ddbcae7ee"
-      },
-      {
-        "name": "HandlerProfileRun",
-        "description": "Runs an ABAP class (CLAS), runs an ABAP report (PROG).",
-        "schema": "ecb37b9c6309eb98dd756e4d74326d7108afde8d1adbc47416fb3639be477894"
-      },
-      {
         "name": "HandlerDebug",
         "description": "[debug] Checks whether another debugger holds this identity's debugging, listens for an ABAP debuggee, stops the ABAP listener, attaches an ABAP debuggee, detaches the debugger from the debuggee, terminates the ABAP debuggee, terminates the debugger, sets the debugger settings, starts an AMDP debug session, gets the AMDP session's events, stops the AMDP debug session, deletes an AMDP debuggee, ends the debug state, steps into the call where the debuggee stands, steps over a statement, steps out of the current call, continues the debuggee to its next break, runs to a source position, jumps to a source position, sets the stack frame whose variables are read, sets the ABAP breakpoints of this debugging identity, syncs the ABAP or AMDP breakpoints, lists the ABAP breakpoints placed, deletes an ABAP breakpoint, creates a watchpoint on a variable, lists the watchpoints, deletes a watchpoint, gets the debuggee's call stack, gets variables by name, gets a variable's members, gets the debuggee's memory sizes, creates a memory snapshot, sets a variable's value, gets an AMDP table variable's records, begins recording the debugger calls at a stopped debuggee, ends the recording and sends the recorded debugger calls together, reads each recorded debugger call's outcome by its number. Over Streamable HTTP it runs inside a long session, and the state_handle it gives (the state_handle of that session) goes with every later call: send it as the state_handle argument of every call (or in the x-mcp-state-handle header).",
         "schema": "446845a57ef617b0a9db45691de88b0fa57c52b853d3b38c0e14566ccd928ead"
@@ -2090,7 +2075,7 @@
       {
         "name": "FindTool",
         "description": "[read-only] Finds the tools this server serves by action, object or a few words of the task, with each tool's purpose and tool hint, and a script-only tool's call.",
-        "schema": "f09d2488a33c17a17a608cf53d0ea7545f70f072b89dd352c3dbe1e6ff1d8de7"
+        "schema": "21ae38125a1fa0b6ffb24feb0d667f4094858896dde35c283476dcfe860e3417"
       },
       {
         "name": "FindScript",

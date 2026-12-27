@@ -16,8 +16,7 @@ export const COMPACT_MODIFY_TOOL_NAMES: readonly string[] = [
   'HandlerTransport',
   'HandlerLock',
   'HandlerUnitTestRun',
-  'HandlerProfileSchedule',
-  'HandlerProfileRun',
+  'HandlerProfile',
 ];
 
 /**

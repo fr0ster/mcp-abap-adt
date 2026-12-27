@@ -129,7 +129,7 @@ describe('the MCP tool surface', () => {
       // `check-ddlx-inactive-version`.
       //
       // **Third exception: two compact runtime tools closed real coverage
-      // gaps against the readonly surface.** `HandlerProfileView` only ever returned the raw trace payload
+      // gaps against the readonly surface.** `HandlerProfileView` (now `HandlerProfile` `view`) only ever returned the raw trace payload
       // (`handleRuntimeGetProfilerTraceData`) — the dedicated analysis
       // endpoint (`handleRuntimeAnalyzeProfilerTrace`, totals + top-ranked
       // entries) had no compact tool at all, so `mode` (raw|analyze, default

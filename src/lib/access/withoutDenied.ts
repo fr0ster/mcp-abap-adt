@@ -406,6 +406,16 @@ function leavesEverything(
   );
 }
 
+/** Of the values a launch serves (`Narrowing.servedBy`), those `variant` has. */
+function onVariant(
+  narrowing: Narrowing,
+  variant: ProjectionVariant,
+  served: readonly string[],
+): readonly string[] {
+  const values = narrowing.values(variant);
+  return served.filter((value) => values.includes(value));
+}
+
 /** `entry` narrowed by its value entries, or left out (`undefined`). */
 function narrowed(
   entry: HandlerEntry,
@@ -415,8 +425,12 @@ function narrowed(
   // A tool whose served values depend on its launch (compact's
   // HandlerSession, by transport) is narrowed over the values it serves.
   const served = given.servedBy?.(entry.toolDefinition);
+  // Those of them the variant has (HandlerProfile's PROGRAM run is on
+  // premise only).
   const narrowing: Narrowing =
-    served === undefined ? given : { ...given, values: () => served };
+    served === undefined
+      ? given
+      : { ...given, values: (variant) => onVariant(given, variant, served) };
   const { onprem, cloud } = leftOnBoth(narrowing, selection);
   if (onprem.empty && cloud.empty) return undefined;
   // A value list that matched nothing narrows nothing: the original entry
@@ -885,8 +899,12 @@ function matches(
     return namesPairOf(entry, narrowing, variants);
   const actions = narrowing.actions ?? [];
   if (leftOf(actions, [entry]).length < actions.length) return true;
-  const valuesOn = (variant: ProjectionVariant) =>
-    served?.get(entry.tool) ?? narrowing.values(variant);
+  const valuesOn = (variant: ProjectionVariant) => {
+    const launched = served?.get(entry.tool);
+    return launched === undefined
+      ? narrowing.values(variant)
+      : onVariant(narrowing, variant, launched);
+  };
   return variants.some(
     (variant) =>
       leftOf(valuesOn(variant), [entry]).length < valuesOn(variant).length ||

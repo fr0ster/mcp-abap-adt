@@ -101,13 +101,13 @@ describe('a recorded call reads whole', () => {
     const s = await batchStand({
       tools: [],
       part: sap,
-      groups: [probe('HandlerProfileList', 'program_name', seen)],
+      groups: [probe('HandlerServiceBindingValidate', 'program_name', seen)],
     });
     s.useContext(headerContext(HEADERS));
     try {
-      await s.call('HandlerProfileList', { program_name: 'PROG_A' });
+      await s.call('HandlerServiceBindingValidate', { program_name: 'PROG_A' });
       s.begin();
-      await s.call('HandlerProfileList', { program_name: 'PROG_A' });
+      await s.call('HandlerServiceBindingValidate', { program_name: 'PROG_A' });
       await s.end();
       assert.equal(seen.length, 2);
       assert.notEqual(seen[0], undefined);
@@ -149,10 +149,10 @@ describe('a recorded call reads whole', () => {
     const s = await batchStand({
       tools: [],
       part: sap,
-      groups: [probe('HandlerProfileList', 'program_name', seen)],
+      groups: [probe('HandlerServiceBindingValidate', 'program_name', seen)],
     });
     try {
-      await s.call('HandlerProfileList', { program_name: 'PROG_A' });
+      await s.call('HandlerServiceBindingValidate', { program_name: 'PROG_A' });
       assert.equal(seen.length, 1);
       assert.notEqual(seen[0], undefined);
     } finally {
@@ -165,14 +165,16 @@ describe('a recorded call reads whole', () => {
     const s = await batchStand({
       tools: [],
       part: sap,
-      groups: [probe('HandlerProfileList', 'program_name', seen)],
+      groups: [probe('HandlerServiceBindingValidate', 'program_name', seen)],
     });
     try {
       // The scope is the instance's: whoever reaches the instance reads
       // its kept texts; who reaches it is the host's.
       for (const headers of [HEADERS, RENEWED, OTHER_USER]) {
         s.useContext(headerContext(headers));
-        await s.call('HandlerProfileList', { program_name: 'PROG_A' });
+        await s.call('HandlerServiceBindingValidate', {
+          program_name: 'PROG_A',
+        });
       }
       const [a, renewed, other] = seen;
       a?.keep('outline|ZCL|-', OUTLINE_ENTRY);

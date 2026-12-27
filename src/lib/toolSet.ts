@@ -787,7 +787,7 @@ const compactLines = (transport: ServedTransport): readonly string[] => [
     transport,
     "the leftover SAP sessions of an ended process: HandlerSession (action 'leftover_list', 'leftover_logoff') — listed and logged off",
   ),
-  'background runs of the long reads and HandlerProfileRun: read, list, cancel or discard',
+  'background runs of the long reads and HandlerProfile run: read, list, cancel or discard',
   COMPACT_SCRIPT_RUNS_LINE,
   COMPACT_BATCH_LINE,
   COMPACT_DATA_LINE,
@@ -799,14 +799,14 @@ const compactReadOnlyLines = (
   transport: ServedTransport,
 ): readonly string[] => [
   'the compact reads, one per operation with the object in object_type: HandlerGet, HandlerValidate, HandlerCheckRun, ..., and HandlerSystem, the system-wide reads by action; no create, update, delete, activate, lock or unlock',
-  'the runs: HandlerUnitTestRun, HandlerProfileSchedule, HandlerProfileRun',
+  'the runs: HandlerUnitTestRun, HandlerProfile schedule and run',
   COMPACT_DEBUG_LINE,
   COMPACT_DEBUG_BATCH_LINE,
   ...leftoverLine(
     transport,
     "the leftover SAP sessions of an ended process: HandlerSession (action 'leftover_list', 'leftover_logoff') — listed and logged off",
   ),
-  'background runs of the long reads and HandlerProfileRun: read, list, cancel or discard',
+  'background runs of the long reads and HandlerProfile run: read, list, cancel or discard',
   COMPACT_SCRIPT_RUNS_LINE,
   COMPACT_BATCH_LINE,
   COMPACT_DATA_LINE,
@@ -863,14 +863,20 @@ function compactReadGroups(
   return [
     new CompactHandlersGroup(
       context,
-      // The data tool, opt-in.
-      [half.readOnly, ...(served.dataTools ? [half.data] : [])],
+      // The data tool, opt-in; what runs code and changes no development
+      // object, in the same group so a tool both halves share is joined
+      // (HandlerProfile's reads, run and schedule).
+      [
+        half.readOnly,
+        ...(served.dataTools ? [half.data] : []),
+        ...(half.run === undefined ? [] : [half.run]),
+      ],
       'CompactReadOnlyHandlers',
     ),
     // abapGit's reads, always listed; served where the system's discovery lists it, decided at call time.
     new CompactAbapGitHandlersGroup(context, 'reads'),
     // HandlerScript: the script runs, and the background runs of the long
-    // reads and of HandlerProfileRun.
+    // reads and of HandlerProfile run.
     new CompactScriptHandlersGroup(context),
     new CompactBatchHandlersGroup(context),
     // HandlerSession: the leftover sessions on stdio, the long session on
@@ -910,12 +916,6 @@ export function compactReadOnlyToolSetOf(half: CompactReadOnlyHalf): ToolSet {
         }),
     groups: (context, transport, served) => [
       ...compactReadGroups(half, context, transport, served),
-      // What runs code and changes no development object.
-      ...(half.run === undefined
-        ? []
-        : [
-            new CompactHandlersGroup(context, [half.run], 'CompactRunHandlers'),
-          ]),
       new CompactDebugHandlersGroup(context),
     ],
   };

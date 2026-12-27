@@ -176,8 +176,8 @@ describe("lib's read and write handler barrels", () => {
     // 19.0.0: the deletion request alone, compact's `HandlerDelete` (84).
     // 19.0.0: the activation in one request, compact's `HandlerActivate` (85).
     // 19.0.0: the trace schedule and the class and program runs under a
-    // profiler id, one request each, compact's `HandlerProfileSchedule` and
-    // `HandlerProfileRun` (88).
+    // profiler id, one request each, compact's `HandlerProfile` `schedule` and
+    // `run` (88).
     // 21.0.0: what HandlerActivate activates from object_type alone on the
     // declared variant, the list its refusal names (89).
     // 21.0.0: TYPE_TO_FAMILY left (the projections route activation); an

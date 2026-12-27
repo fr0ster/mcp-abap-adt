@@ -41,7 +41,7 @@
  * @calls [HandlerLock]
  * @calls [HandlerUpdate]
  * @calls [HandlerActivate]
- * @calls [HandlerProfileRun]
+ * @calls [HandlerProfile]
  * @calls [HandlerDelete]
  * @calls [HandlerGetData]
  * @calls WriteResource
@@ -335,7 +335,7 @@ async function inHelperClass(className, source, description, read) {
     await call('HandlerLock', { object_type: 'CLASS', action: 'unlock', object_name: className, lock_handle: lockHandle });
     lockHandle = undefined;
     await call('HandlerActivate', { object_type: 'CLASS', object_name: className });
-    const ran = await call('HandlerProfileRun', { target_type: 'CLASS', class_name: className });
+    const ran = await call('HandlerProfile', { action: 'run', target_type: 'CLASS', class_name: className });
     result = read(String(ran.output ?? ''));
   } catch (error) {
     failure = error;

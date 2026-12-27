@@ -6,7 +6,7 @@
  *
  * The list is exactly the code-running tools whose run may write and run
  * long: `RuntimeRunClass`, `RuntimeRunProgram` and compact's
- * `HandlerProfileRun`, and on premise abapGit's link, pull and push
+ * `HandlerProfile` run, and on premise abapGit's link, pull and push
  * (`LinkAbapGitRepo`, `PullAbapGitRepo`, `PushAbapGitRepo`, compact's
  * `HandlerAbapGit`) — `background` without a default. The listed long
  * tools (`longTools.ts`) declare their own `background`, defaulting to
@@ -17,7 +17,11 @@
 import * as z from 'zod';
 import { inCallSchemaOf } from '../handlers/argumentRules.js';
 import type { ToolArgs, ToolDefinition } from '../handlers/interfaces.js';
-import { LONG_TOOL_ADVICE, LONG_TOOL_IN_CALL_ADVICE } from '../longTools';
+import {
+  isLongTool,
+  LONG_TOOL_ADVICE,
+  LONG_TOOL_IN_CALL_ADVICE,
+} from '../longTools';
 
 /** The tools that take `background`, with the names of the tools that read and discard their runs. */
 export const BACKGROUND_TOOLS: Readonly<
@@ -28,7 +32,7 @@ export const BACKGROUND_TOOLS: Readonly<
     get: 'GetBackgroundRun',
     discard: 'DiscardBackgroundRun',
   },
-  HandlerProfileRun: { get: 'HandlerScript', discard: 'HandlerScript' },
+  HandlerProfile: { get: 'HandlerScript', discard: 'HandlerScript' },
   // On premise, SAP's link, pull and push are synchronous imports and
   // commits (spec §4.6): their on-premise schemas alone declare it.
   LinkAbapGitRepo: { get: 'GetBackgroundRun', discard: 'DiscardBackgroundRun' },
@@ -56,6 +60,31 @@ export function isBackgroundTool(name: string, action?: string): boolean {
     return actions.includes(action);
   }
   return Object.hasOwn(BACKGROUND_TOOLS, name);
+}
+
+/**
+ * Whether a call of `tool` with `args` is a run tool's call, whose
+ * `background` starts a code run. A group that serves a listed long read
+ * beside its run (HandlerProfile: `view` and `run`) decides by the call's
+ * `action`: its run actions are a run tool's, its other actions are not —
+ * the long read goes the listed tool's way, the rest takes no background.
+ * Every other tool by its name (`isBackgroundTool`).
+ */
+export function isBackgroundCall(tool: string, args: ToolArgs): boolean {
+  if (!(BACKGROUND_ACTIONS.has(tool) && isLongTool(tool))) {
+    return isBackgroundTool(tool);
+  }
+  const action = args.action;
+  return typeof action === 'string' && isBackgroundTool(tool, action);
+}
+
+/**
+ * Whether `tool` decides its `background` by the call's action
+ * (`isBackgroundCall`): a call of an action that takes none keeps its
+ * `background` for the action's own refusal (spec §12.3).
+ */
+export function scopesBackgroundByAction(tool: string): boolean {
+  return BACKGROUND_ACTIONS.has(tool) && isLongTool(tool);
 }
 
 const FULL_RUN_TOOLS = {
@@ -93,7 +122,6 @@ export function isBackgroundRunTool(name: string): boolean {
 const COMPACT_LONG_READS: ReadonlySet<string> = new Set([
   'HandlerFeed',
   'HandlerGetData',
-  'HandlerProfileView',
   'HandlerGet',
   'HandlerSystem',
   'HandlerRepository',

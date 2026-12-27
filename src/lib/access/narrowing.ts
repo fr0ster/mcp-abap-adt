@@ -46,7 +46,6 @@ import {
   compactDeletionCheckDescription,
   compactGetDescription,
   compactLockDescription,
-  compactProfileRunDescription,
   compactUpdateDescription,
   compactValidateDescription,
 } from '../compact/compactDescriptions';
@@ -59,7 +58,6 @@ import {
   compactDeletionCheckSchemaFor,
   compactGetSchemaFor,
   compactLockSchemaOf,
-  compactProfileRunSchemaFor,
   compactUpdateSchemaFor,
   compactValidateSchemaFor,
   FEED_ACTIONS,
@@ -74,6 +72,13 @@ import {
 } from '../compact/compactSchemas';
 import { DEBUG_ACTIONS } from '../compact/debug/actions';
 import { handlerDebugDefinition } from '../compact/debug/handleHandlerDebug';
+import {
+  handlerProfileDefinitionFor,
+  PROFILE_ACTIONS,
+  type ProfileAction,
+  type ProfileTarget,
+  targetsOn,
+} from '../compact/profileGroup';
 import {
   repositoryActionsOn,
   repositoryDefinitionFor,
@@ -222,6 +227,22 @@ function fixed(
       members: keptOf(all, values),
     }),
   };
+}
+
+/** Whether `value` is a target `HandlerProfile`'s run runs. */
+function isProfileTarget(value: string): value is ProfileTarget {
+  return COMPACT_PROFILE.onprem.some((target) => target === value);
+}
+
+/** `HandlerProfile`'s values with `actions`: each action but the run, and the run's `targets` where it runs. */
+function profileValuesOf(
+  actions: readonly ProfileAction[],
+  targets: readonly ProfileTarget[],
+): readonly string[] {
+  return [
+    ...actions.filter((action) => action !== 'run'),
+    ...(actions.includes('run') ? targets : []),
+  ];
 }
 
 const NARROWING_LIST: readonly Narrowing[] = [
@@ -398,16 +419,37 @@ const NARROWING_LIST: readonly Narrowing[] = [
       };
     },
   },
+  // Its actions are the halves' a set joins (the read-only half's list and
+  // view, the run half's run and schedule): a narrowing never gives a half
+  // the start did not serve back. The cloud runs a class only.
   {
-    tool: 'HandlerProfileRun',
-    values: (variant) => COMPACT_PROFILE[variant],
-    definition(variant, values) {
-      const members = keptOf(COMPACT_PROFILE[variant], values);
-      return {
-        description: compactProfileRunDescription(variant, members),
-        inputSchema: compactProfileRunSchemaFor(members),
-        members,
-      };
+    // Its values are its run targets and its other actions, each the
+    // value of itself: `HandlerProfile.run.CLASS` is a pair of the run and
+    // a target (spec §7), `HandlerProfile.list` the list alone.
+    tool: 'HandlerProfile',
+    values: (variant) => profileValuesOf(PROFILE_ACTIONS, targetsOn(variant)),
+    actions: PROFILE_ACTIONS,
+    servesPair: (_variant, value, action) =>
+      action === 'run' ? isProfileTarget(value) : value === action,
+    // The halves a launch serves: the run's targets only where it serves
+    // the run.
+    servedBy: (original) =>
+      original.members === undefined
+        ? undefined
+        : profileValuesOf(
+            keptOf(PROFILE_ACTIONS, original.members),
+            COMPACT_PROFILE.onprem,
+          ),
+    definition: (variant, values, _codes, actions, _unnamed, allowsPair) => {
+      const targets = targetsOn(variant).filter(
+        (target) =>
+          values.includes(target) && (allowsPair?.(target, 'run') ?? true),
+      );
+      const left = keptOf(PROFILE_ACTIONS, actions ?? PROFILE_ACTIONS).filter(
+        (action) =>
+          action === 'run' ? targets.length > 0 : values.includes(action),
+      );
+      return handlerProfileDefinitionFor(variant, left, targets);
     },
   },
   fixed('HandlerBatch', BATCH_ACTIONS, (values) =>

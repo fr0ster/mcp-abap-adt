@@ -29,6 +29,14 @@ const SCRIPT = {
   args: 'A JSON object the program reads as the global args, with either script or script_uri; absent, args is {}.',
 };
 
+/**
+ * HandlerProfile's `name`: a constant, since its block also holds the
+ * schedule's `description` field (a literal `name` beside a `description`
+ * reads as a tool definition to the description sweep).
+ */
+const PROFILE_NAME_FILTER =
+  'Mode "raw": keep the items whose name holds this text, case ignored: a hit list item by its description and its calling and called programs, a statement by its text and its calling program, a database access by its table and its SQL.';
+
 export const FIELD_TEXTS = {
   common: {
     long_background: LONG_BACKGROUND,
@@ -593,26 +601,57 @@ export const FIELD_TEXTS = {
     content_uri_to:
       "Content address of the NEW/compare version from the object's version history on the connected system.",
   },
-  HandlerProfileView: {
-    name: 'Mode "raw": keep the items whose name holds this text, case ignored: a hit list item by its description and its calling and called programs, a statement by its text and its calling program, a database access by its table and its SQL.',
-    limit:
-      'Mode "raw": most items of the view in one page, after the name filter; absent, every item.',
-    offset:
-      'Mode "raw": zero-based position of the page in the items kept. Requires limit. Use next_offset from the previous page with the same filters.',
+  HandlerProfile: {
+    action: 'The profiler work',
+    action_words: {
+      list: 'list (the profiler traces recorded)',
+      view: 'view (one view of a trace, by its id)',
+      run: 'run (a class or a report, under a scheduled trace or plain)',
+      // Where a class is the one target (ABAP Cloud, or a report's run denied).
+      run_class: 'run (a class, under a scheduled trace or plain)',
+      // Where a report is the one target (a class's run denied).
+      run_program: 'run (a report, under a scheduled trace or plain)',
+      schedule: 'schedule (a trace for a later profiled run)',
+    },
+    pairs: {
+      list: 'lists the ABAP profiler traces recorded in the system',
+      view_read: 'reads a profiler trace view',
+      view_analyze: 'analyzes a profiler trace view',
+      run_class: 'runs an ABAP class',
+      run_program: 'runs an ABAP report',
+      schedule:
+        'schedules an ABAP profiler trace for a later profiled run of a class or a report, with the parameters given',
+    },
 
     trace_id_or_uri: 'Profiler trace id or URI.',
     view: 'Profiler trace view kind.',
-    mode: '"raw" returns the parsed trace payload as-is (default). "analyze" returns a compact summary instead — totals plus the top-ranked entries — via the same trace view.',
-    top: 'Number of top-ranked rows to include when mode is "analyze"; absent, every row, ranked. Ignored for mode "raw".',
+    mode: '"raw" returns the parsed trace payload as-is (default); name, limit and offset cut its items, offset with limit only, and next_offset of a page is the next page\'s offset with the same filters. "analyze" returns a compact summary instead — totals plus the top-ranked entries — via the same trace view; top counts its entries, absent every row, ranked.',
     with_system_events: 'Include system events in analysis.',
     id: 'Optional statement/access id.',
     with_details: 'Include detailed payload.',
     auto_drill_down_threshold: 'Auto drill-down threshold.',
+    name: PROFILE_NAME_FILTER,
 
-    pairs: {
-      read: 'reads a profiler trace view',
-      analyze: 'analyzes a profiler trace view',
-    },
+    target_type: 'Run target kind.',
+    class_name: 'Class to run.',
+    program_name: 'Program to run.',
+    profiler_id:
+      'The profiler id of a scheduled trace. Given, the run goes under that trace; absent, the run is plain.',
+
+    description: 'Profiler trace description.',
+    all_procedural_units: 'Trace all procedural units.',
+    all_misc_abap_statements: 'Trace miscellaneous ABAP statements.',
+    all_internal_table_events: 'Trace internal table events.',
+    all_dynpro_events: 'Trace dynpro events.',
+    aggregate: 'Aggregate profiling data.',
+    explicit_on_off: 'Use explicit on/off trace sections.',
+    with_rfc_tracing: 'Enable RFC tracing.',
+    all_system_kernel_events: 'Trace system kernel events.',
+    sql_trace: 'Enable SQL trace.',
+    all_db_events: 'Trace all DB events.',
+    max_size_for_trace_file: 'Maximum trace file size.',
+    amdp_trace: 'Enable AMDP tracing.',
+    max_time_for_tracing: 'Maximum tracing time.',
   },
   HandlerUnitTestRun: {
     target:
@@ -950,34 +989,6 @@ export const FIELD_TEXTS = {
     run_id: 'Unit test run id.',
     with_navigation_uris: 'Include ADT navigation URIs in the result payload.',
     format: 'Result format.',
-  },
-  HandlerProfileSchedule: {
-    description: 'Profiler trace description.',
-    all_procedural_units: 'Trace all procedural units.',
-    all_misc_abap_statements: 'Trace miscellaneous ABAP statements.',
-    all_internal_table_events: 'Trace internal table events.',
-    all_dynpro_events: 'Trace dynpro events.',
-    aggregate: 'Aggregate profiling data.',
-    explicit_on_off: 'Use explicit on/off trace sections.',
-    with_rfc_tracing: 'Enable RFC tracing.',
-    all_system_kernel_events: 'Trace system kernel events.',
-    sql_trace: 'Enable SQL trace.',
-    all_db_events: 'Trace all DB events.',
-    max_size_for_trace_file: 'Maximum trace file size.',
-    amdp_trace: 'Enable AMDP tracing.',
-    max_time_for_tracing: 'Maximum tracing time.',
-  },
-  HandlerProfileRun: {
-    class_name: 'Class to run.',
-    program_name: 'Program to run.',
-    profiler_id:
-      'The profiler id of a scheduled trace. Given, the run goes under that trace; absent, the run is plain.',
-    target_type: 'Run target kind.',
-
-    pairs: {
-      class: 'runs an ABAP class',
-      program: 'runs an ABAP report',
-    },
   },
   HandlerFeed: {
     action: 'The read',
@@ -1340,9 +1351,6 @@ export const PURPOSE_TEXTS = {
   HandlerUnitTestStatus: 'Reads the status of an ABAP Unit test run by its id.',
   HandlerCdsUnitTestStatus:
     'Reads the status of a CDS unit test run by its id.',
-  HandlerProfileList: 'Lists the ABAP profiler traces recorded in the system.',
-  HandlerProfileSchedule:
-    'Schedules an ABAP profiler trace for a later profiled run of a class or a report, with the parameters given.',
 };
 
 /**

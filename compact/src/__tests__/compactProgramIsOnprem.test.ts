@@ -36,7 +36,8 @@ const KIND_OF: Readonly<Record<string, typeof WRITES | typeof READS>> = {
   HandlerUpdate: WRITES,
   HandlerUpdatePartial: WRITES,
   HandlerTransport: WRITES,
-  HandlerProfileSchedule: WRITES,
+  // Its schedule writes trace parameters; both halves are checked as one.
+  HandlerProfile: WRITES,
   HandlerCdsUnitTestResult: READS,
   HandlerCdsUnitTestStatus: READS,
   HandlerCheckRun: READS,
@@ -45,9 +46,6 @@ const KIND_OF: Readonly<Record<string, typeof WRITES | typeof READS>> = {
   HandlerGet: READS,
   HandlerGetData: READS,
   HandlerGetPartial: READS,
-  HandlerProfileList: READS,
-  HandlerProfileRun: READS,
-  HandlerProfileView: READS,
   HandlerServiceBindingListTypes: READS,
   HandlerServiceBindingValidate: READS,
   HandlerRepository: READS,
@@ -100,7 +98,8 @@ describe('compact tools and PROGRAM on ABAP cloud', () => {
 
   it('classifies every compact tool, and no other', () => {
     assert.deepStrictEqual(
-      entries.map((entry) => entry.toolDefinition.name).sort(),
+      // A group of two halves (HandlerProfile) is one tool.
+      [...new Set(entries.map((entry) => entry.toolDefinition.name))].sort(),
       Object.keys(KIND_OF).sort(),
     );
   });
@@ -113,14 +112,18 @@ describe('compact tools and PROGRAM on ABAP cloud', () => {
     // Every write tool of KIND_OF is served on cloud and yields a cloud
     // statement there, variants or not, so the write rule below examines
     // each of them: none is skipped as absent from cloud.
-    const writesOnCloud = entries
-      .filter(
-        (entry) =>
-          KIND_OF[entry.toolDefinition.name] === WRITES &&
-          onCloud(entry) !== undefined,
-      )
-      .map((entry) => entry.toolDefinition.name)
-      .sort();
+    // A group of two halves (HandlerProfile) is one tool.
+    const writesOnCloud = [
+      ...new Set(
+        entries
+          .filter(
+            (entry) =>
+              KIND_OF[entry.toolDefinition.name] === WRITES &&
+              onCloud(entry) !== undefined,
+          )
+          .map((entry) => entry.toolDefinition.name),
+      ),
+    ].sort();
     assert.deepStrictEqual(
       writesOnCloud,
       Object.keys(KIND_OF)

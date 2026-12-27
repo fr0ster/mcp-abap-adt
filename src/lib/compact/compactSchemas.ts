@@ -21,7 +21,6 @@ import {
   COMPACT_DELETE,
   COMPACT_DELETION_CHECK,
   COMPACT_LOCK,
-  COMPACT_PROFILE,
   COMPACT_READ,
   COMPACT_UPDATE,
   COMPACT_VALIDATE,
@@ -77,7 +76,6 @@ import {
   COMPACT_DETAIL_SHAPE,
   END_LINE_FIELD,
   LONG_BACKGROUND_FIELD,
-  RUN_BACKGROUND_FIELD,
   START_LINE_FIELD,
   VERSION_FIELD,
 } from './ownFields';
@@ -2129,153 +2127,59 @@ export const compactProfileScheduleSchema = z.object({
   description: z
     .string()
     .optional()
-    .describe(FIELD_TEXTS.HandlerProfileSchedule.description),
+    .describe(FIELD_TEXTS.HandlerProfile.description),
   all_procedural_units: z
     .boolean()
     .optional()
-    .describe(FIELD_TEXTS.HandlerProfileSchedule.all_procedural_units),
+    .describe(FIELD_TEXTS.HandlerProfile.all_procedural_units),
   all_misc_abap_statements: z
     .boolean()
     .optional()
-    .describe(FIELD_TEXTS.HandlerProfileSchedule.all_misc_abap_statements),
+    .describe(FIELD_TEXTS.HandlerProfile.all_misc_abap_statements),
   all_internal_table_events: z
     .boolean()
     .optional()
-    .describe(FIELD_TEXTS.HandlerProfileSchedule.all_internal_table_events),
+    .describe(FIELD_TEXTS.HandlerProfile.all_internal_table_events),
   all_dynpro_events: z
     .boolean()
     .optional()
-    .describe(FIELD_TEXTS.HandlerProfileSchedule.all_dynpro_events),
+    .describe(FIELD_TEXTS.HandlerProfile.all_dynpro_events),
   aggregate: z
     .boolean()
     .optional()
-    .describe(FIELD_TEXTS.HandlerProfileSchedule.aggregate),
+    .describe(FIELD_TEXTS.HandlerProfile.aggregate),
   explicit_on_off: z
     .boolean()
     .optional()
-    .describe(FIELD_TEXTS.HandlerProfileSchedule.explicit_on_off),
+    .describe(FIELD_TEXTS.HandlerProfile.explicit_on_off),
   with_rfc_tracing: z
     .boolean()
     .optional()
-    .describe(FIELD_TEXTS.HandlerProfileSchedule.with_rfc_tracing),
+    .describe(FIELD_TEXTS.HandlerProfile.with_rfc_tracing),
   all_system_kernel_events: z
     .boolean()
     .optional()
-    .describe(FIELD_TEXTS.HandlerProfileSchedule.all_system_kernel_events),
+    .describe(FIELD_TEXTS.HandlerProfile.all_system_kernel_events),
   sql_trace: z
     .boolean()
     .optional()
-    .describe(FIELD_TEXTS.HandlerProfileSchedule.sql_trace),
+    .describe(FIELD_TEXTS.HandlerProfile.sql_trace),
   all_db_events: z
     .boolean()
     .optional()
-    .describe(FIELD_TEXTS.HandlerProfileSchedule.all_db_events),
+    .describe(FIELD_TEXTS.HandlerProfile.all_db_events),
   max_size_for_trace_file: z
     .number()
     .optional()
-    .describe(FIELD_TEXTS.HandlerProfileSchedule.max_size_for_trace_file),
+    .describe(FIELD_TEXTS.HandlerProfile.max_size_for_trace_file),
   amdp_trace: z
     .boolean()
     .optional()
-    .describe(FIELD_TEXTS.HandlerProfileSchedule.amdp_trace),
+    .describe(FIELD_TEXTS.HandlerProfile.amdp_trace),
   max_time_for_tracing: z
     .number()
     .optional()
-    .describe(FIELD_TEXTS.HandlerProfileSchedule.max_time_for_tracing),
-});
-
-const PROFILE_RUN_PROPERTIES = {
-  class_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerProfileRun.class_name),
-  program_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerProfileRun.program_name),
-  profiler_id: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerProfileRun.profiler_id),
-  background: RUN_BACKGROUND_FIELD,
-};
-
-/** A member of `HandlerProfileRun`'s `target_type`. */
-type ProfileMember = (typeof COMPACT_PROFILE.onprem)[number];
-
-/** What `HandlerProfileRun` takes: the run's name per target kind. */
-export const COMPACT_PROFILE_TAKES = takesOf<
-  'target_type' | keyof typeof PROFILE_RUN_PROPERTIES,
-  ProfileMember
->()({
-  every: ['target_type', 'profiler_id', 'background'],
-  members: {
-    CLASS: ['class_name'],
-    PROGRAM: ['program_name'],
-  },
-});
-
-export function compactProfileRunSchemaFor<
-  const M extends readonly ProfileMember[],
->(members: M) {
-  const properties = {
-    target_type: listedValues(members)
-      .optional()
-      .describe(FIELD_TEXTS.HandlerProfileRun.target_type),
-    ...PROFILE_RUN_PROPERTIES,
-  } as const;
-  return z.object({
-    ...offered(properties, COMPACT_PROFILE_TAKES, members),
-    target_type: requiredField(properties.target_type),
-  });
-}
-
-export const compactProfileRunSchema = compactProfileRunSchemaFor(
-  COMPACT_PROFILE.onprem,
-);
-
-export const compactProfileListSchema = z.object({ ...COMPACT_DETAIL_SHAPE });
-
-export const compactProfileViewSchema = z.object({
-  background: LONG_BACKGROUND_FIELD,
-  trace_id_or_uri: requiredText(
-    'Parameter "trace_id_or_uri" is required',
-  ).describe(FIELD_TEXTS.HandlerProfileView.trace_id_or_uri),
-  view: z
-    .enum(['hitlist', 'statements', 'db_accesses'])
-    .describe(FIELD_TEXTS.HandlerProfileView.view),
-  mode: z
-    .enum(['raw', 'analyze'])
-    .default('raw')
-    .optional()
-    .describe(FIELD_TEXTS.HandlerProfileView.mode),
-  top: z.number().optional().describe(FIELD_TEXTS.HandlerProfileView.top),
-  with_system_events: z
-    .boolean()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerProfileView.with_system_events),
-  id: z.number().optional().describe(FIELD_TEXTS.HandlerProfileView.id),
-  with_details: z
-    .boolean()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerProfileView.with_details),
-  auto_drill_down_threshold: z
-    .number()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerProfileView.auto_drill_down_threshold),
-  name: z.string().optional().describe(FIELD_TEXTS.HandlerProfileView.name),
-  limit: z
-    .number()
-    .int()
-    .positive()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerProfileView.limit),
-  offset: z
-    .number()
-    .int()
-    .nonnegative()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerProfileView.offset),
+    .describe(FIELD_TEXTS.HandlerProfile.max_time_for_tracing),
 });
 
 /** `HandlerFeed`'s actions: a page of a feed, and one entry of it. */

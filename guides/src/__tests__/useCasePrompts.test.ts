@@ -489,8 +489,8 @@ describe('a use case’s prompt', () => {
       ['support-analyze-execution', 'DebugStartListener', 'RuntimeRunClass'],
       [
         'support-analyze-execution',
-        'HandlerProfileView',
-        'HandlerProfileRun.CLASS',
+        'HandlerProfile.view',
+        'HandlerProfile.run.CLASS',
       ],
       ['support-find-message-origin', 'GetWhereUsed', 'GetMessageClassMessage'],
       [

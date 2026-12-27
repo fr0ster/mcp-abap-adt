@@ -3,7 +3,7 @@
  * a changed full tool hands it the level asked and answers what it answers,
  * at every `detail`. `HandlerGet` (contents, main programs, transports) and
  * `HandlerFeed` are pinned beside their own cases; this file holds the
- * profiler trace list.
+ * profiler trace list, `HandlerProfile`'s `list`.
  */
 
 import assert from 'node:assert/strict';
@@ -28,18 +28,21 @@ mock.method(
 
 import { defineTool } from '@mcp-abap-adt/lib/handlers';
 import {
-  handleHandlerProfileList,
-  TOOL_DEFINITION as ProfileList,
-} from '../handlers/handleHandlerProfileList';
+  handleHandlerProfileReads,
+  TOOL_DEFINITION as ProfileReads,
+} from '../handlers/handleHandlerProfileReads';
 
-describe('HandlerProfileList answers RuntimeListProfilerTraceFiles at every detail', () => {
+describe('HandlerProfile list answers RuntimeListProfilerTraceFiles at every detail', () => {
   for (const detail of ['terse', 'medium', 'full', 'raw'] as const) {
     it(`detail ${detail}`, async () => {
       calls.length = 0;
       const answered = await defineTool(
-        ProfileList,
-        handleHandlerProfileList,
-      ).call({ connection: {}, logger: undefined } as never, { detail });
+        ProfileReads,
+        handleHandlerProfileReads,
+      ).call({ connection: {}, logger: undefined } as never, {
+        action: 'list',
+        detail,
+      });
       assert.deepStrictEqual(calls, [{ detail }]);
       assert.deepStrictEqual(answered, {
         isError: false,
@@ -52,9 +55,9 @@ describe('HandlerProfileList answers RuntimeListProfilerTraceFiles at every deta
 
   it('terse by default', async () => {
     calls.length = 0;
-    await defineTool(ProfileList, handleHandlerProfileList).call(
+    await defineTool(ProfileReads, handleHandlerProfileReads).call(
       { connection: {}, logger: undefined } as never,
-      {},
+      { action: 'list' },
     );
     assert.deepStrictEqual(calls, [{ detail: 'terse' }]);
   });

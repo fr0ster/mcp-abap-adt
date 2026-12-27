@@ -202,10 +202,11 @@ function memberOf(value: unknown, key: string): unknown {
 
 /** The string values of the `field` enum of a listed tool's schema; `undefined` where it has no such enum. */
 function enumOf(tool: Frozen, field: string): readonly string[] | undefined {
-  const values = memberOf(
-    memberOf(memberOf(tool.inputSchema, 'properties'), field),
-    'enum',
-  );
+  const property = memberOf(memberOf(tool.inputSchema, 'properties'), field);
+  // A field left one value lists it as a `const`, not an `enum`.
+  const only = memberOf(property, 'const');
+  if (typeof only === 'string') return [only];
+  const values = memberOf(property, 'enum');
   return Array.isArray(values)
     ? values.filter((value): value is string => typeof value === 'string')
     : undefined;
@@ -455,12 +456,8 @@ const SERVED_UNDER_RO: Partial<
   ),
 };
 
-/** Today's tools of the run halves, served whole under `ro` until HandlerTest and HandlerProfile replace them. */
-const RO_RUN_TOOLS = [
-  'HandlerUnitTestRun',
-  'HandlerProfileRun',
-  'HandlerProfileSchedule',
-] as const;
+/** Today's tools of the run halves, served whole under `ro` until HandlerTest replaces them. */
+const RO_RUN_TOOLS = ['HandlerUnitTestRun'] as const;
 
 /** Whether `action` (absent: the tool whole) of `tool` may be served under `ro` although it changes something. */
 function servedUnderRo(tool: string, action?: string): boolean {

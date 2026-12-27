@@ -61,7 +61,7 @@ once and is never recorded — open leaves the batch open, close drops it.
 stops the start with a sentence naming the parameters to use. No leftover-session action (`HandlerSession` serves `open` and `close` here) and no runtime session file: one
 server holds the sessions of many users, so those are `mcp-abap-adt-compact`'s; resuming
 a SAP session here is yours to do if you hold what it takes, otherwise SAP ends it on its own
-timeout: [MIGRATION-19.0](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/MIGRATION-19.0.md#stdio-leftover-sap-sessions-of-a-killed-process). `HandlerProfileRun` takes `background: true`: the call answers at once with a `run_handle` and
+timeout: [MIGRATION-19.0](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/MIGRATION-19.0.md#stdio-leftover-sap-sessions-of-a-killed-process). `HandlerProfile`'s `run` takes `background: true`: the call answers at once with a `run_handle` and
 the run goes on in an ABAP session of its own; `HandlerScript`'s actions `run_get`,
 `run_list` and `run_discard` read, list and remove the long
 session's own runs (a `background: true` needs one): [Background runs](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/user-guide/README.md#background-runs-of-a-class-or-a-program). A breakpoint catches every request of the connected SAP user; where that must not be

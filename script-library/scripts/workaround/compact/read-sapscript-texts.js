@@ -26,7 +26,7 @@
  * @calls [HandlerLock]
  * @calls [HandlerUpdate]
  * @calls [HandlerActivate]
- * @calls [HandlerProfileRun]
+ * @calls [HandlerProfile]
  * @calls [HandlerDelete]
  * @rfc [RFC_READ_TABLE]
  * @rfc [RFC_READ_TEXT]
@@ -67,7 +67,7 @@ const TOOLS = {
     if (failure !== undefined) throw failure;
   },
   activate: (className) => ['HandlerActivate', { object_type: 'CLASS', object_name: className }],
-  run: (className) => ['HandlerProfileRun', { target_type: 'CLASS', class_name: className }],
+  run: (className) => ['HandlerProfile', { action: 'run', target_type: 'CLASS', class_name: className }],
   remove: (className) => ['HandlerDelete', { object_type: 'CLASS', class_name: className }],
 };
 

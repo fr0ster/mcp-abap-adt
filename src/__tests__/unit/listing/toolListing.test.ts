@@ -90,8 +90,8 @@ const COMPACT_SOURCES: Readonly<
   'compact-readonly-entries/src/handlers/handleHandlerGetData.ts': {
     tool: 'HandlerGetData',
   },
-  'compact-readonly-entries/src/handlers/handleHandlerProfileList.ts': {
-    tool: 'HandlerProfileList',
+  'compact-readonly-entries/src/handlers/handleHandlerProfileReads.ts': {
+    tool: 'HandlerProfile',
   },
   'compact-readonly-entries/src/handlers/handleHandlerFeed.ts': {
     tool: 'HandlerFeed',
@@ -205,7 +205,12 @@ const COMPACT_ROUTES: Readonly<Record<string, readonly Route[]>> = {
     { target: 'GetObjectStructure', prefix: [part('object_structure')] },
   ],
   HandlerGetData: [{ target: 'GetSqlQuery', prefix: [] }],
-  HandlerProfileList: [{ target: 'RuntimeListProfilerTraceFiles', prefix: [] }],
+  HandlerProfile: [
+    {
+      target: 'RuntimeListProfilerTraceFiles',
+      prefix: [on('action', 'list')],
+    },
+  ],
   HandlerFeed: [
     {
       target: 'RuntimeListFeeds',

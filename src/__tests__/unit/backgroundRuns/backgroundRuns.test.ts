@@ -180,7 +180,8 @@ describe('a background run', () => {
     assert.equal(stand.standIn.requests.some(isProgramRun), true);
 
     for (const profiler of [{}, { profiler_id: 'PLACEHOLDER_PROFILER' }]) {
-      const compact = await stand.a.call('HandlerProfileRun', {
+      const compact = await stand.a.call('HandlerProfile', {
+        action: 'run',
         target_type: 'CLASS',
         class_name: 'PLACEHOLDER_CLASS',
         ...profiler,
@@ -208,7 +209,7 @@ describe('a background run', () => {
         return read.payload.state === 'finished';
       });
       assertMatchObject(read.payload, {
-        tool: 'HandlerProfileRun',
+        tool: 'HandlerProfile',
         object: 'PLACEHOLDER_CLASS',
       });
     }

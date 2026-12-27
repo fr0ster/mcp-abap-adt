@@ -521,7 +521,7 @@ describe('a read offers recording only where a batch can be opened and sent', ()
       const { tools } = await listedWith('compact', [
         `--deny-actions=${denied}`,
       ]);
-      for (const name of ['HandlerGet', 'HandlerProfileList']) {
+      for (const name of ['HandlerGet', 'HandlerProfile']) {
         const { description } = tools.get(name) ?? {};
         assert.ok(description, name);
         assert.ok(!description.includes('in batch mode'), description);

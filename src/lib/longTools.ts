@@ -44,7 +44,7 @@ export const LONG_TOOLS: readonly string[] = [
   'RuntimeAnalyzeProfilerTrace',
   'HandlerFeed',
   'HandlerGetData',
-  'HandlerProfileView',
+  'HandlerProfile',
   'HandlerGet',
   'HandlerSystem',
   'HandlerRepository',
@@ -84,6 +84,9 @@ const NOT_A_READ: Readonly<
       equals: ['INACTIVE_OBJECTS', 'TRANSACTION', 'ADT_TYPES', 'TYPE_INFO'],
     },
   ],
+  // `view` is HandlerProfile's long read; `run` is a run tool's action
+  // (`isBackgroundCall`), `list` and `schedule` take no background.
+  HandlerProfile: [{ argument: 'action', equals: ['LIST', 'RUN', 'SCHEDULE'] }],
 };
 
 /** Whether a call of the listed `tool` with `args` is a read (the long path). */

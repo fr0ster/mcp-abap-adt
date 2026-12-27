@@ -290,11 +290,7 @@ const NO_OBJECT_READ: Readonly<Record<string, string>> = {
   HandlerFeed: 'reads or runs runtime dumps, traces, feeds or messages',
   HandlerGetData: 'reads data through the data preview',
   HandlerLock: 'locks',
-  HandlerProfileList: 'reads or runs runtime dumps, traces, feeds or messages',
-  HandlerProfileRun: 'reads or runs runtime dumps, traces, feeds or messages',
-  HandlerProfileSchedule:
-    'reads or runs runtime dumps, traces, feeds or messages',
-  HandlerProfileView: 'reads or runs runtime dumps, traces, feeds or messages',
+  HandlerProfile: 'reads or runs runtime dumps, traces, feeds or messages',
   HandlerServiceBindingListTypes: 'lists the binding types',
   HandlerSystem:
     'its search_source reads follow a package walk the fake does not answer (searchSourceVersions.test.ts asserts them); its other actions search the repository and read where-used lists, package trees, transports and ATC results',

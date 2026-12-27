@@ -5790,30 +5790,13 @@
     ],
     "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"ValidateServiceBinding\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for ValidateServiceBinding\"}"
   },
-  "onprem HandlerProfileRun CLASS": {
-    "requests": [
-      {
-        "method": "POST",
-        "url": "/sap/bc/adt/oo/classrun/CLAS_A",
-        "headers": {
-          "Accept": "text/plain"
-        }
-      }
-    ],
-    "ended": "answered"
+  "onprem HandlerProfile list": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerProfile: Invalid option: expected one of \"list\"|\"view\" at action\ntarget_type is not an argument of HandlerProfile at target_type"
   },
-  "onprem HandlerProfileRun PROGRAM": {
-    "requests": [
-      {
-        "method": "POST",
-        "url": "/sap/bc/adt/programs/programrun/PROG_A",
-        "headers": {
-          "Accept": "text/plain",
-          "X-sap-adt-profiling": "server-time"
-        }
-      }
-    ],
-    "ended": "answered"
+  "onprem HandlerProfile view": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerProfile: Invalid option: expected one of \"list\"|\"view\" at action\ntarget_type is not an argument of HandlerProfile at target_type"
   },
   "onprem HandlerGet part=object_structure CLAS/OC": {
     "requests": [
@@ -11003,17 +10986,13 @@
     ],
     "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"ValidateServiceBinding\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for ValidateServiceBinding\"}"
   },
-  "cloud HandlerProfileRun CLASS": {
-    "requests": [
-      {
-        "method": "POST",
-        "url": "/sap/bc/adt/oo/classrun/CLAS_A",
-        "headers": {
-          "Accept": "text/plain"
-        }
-      }
-    ],
-    "ended": "answered"
+  "cloud HandlerProfile list": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerProfile: Invalid option: expected one of \"list\"|\"view\" at action\ntarget_type is not an argument of HandlerProfile at target_type"
+  },
+  "cloud HandlerProfile view": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerProfile: Invalid option: expected one of \"list\"|\"view\" at action\ntarget_type is not an argument of HandlerProfile at target_type"
   },
   "cloud HandlerGet part=object_structure CLAS/OC": {
     "requests": [

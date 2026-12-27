@@ -1,6 +1,8 @@
 # Compact in 14 domain tools: implementation plan (26.6.0)
 
 
+> Run split (owner 2026-12-27, "Ок"): a tool's `readOnlyHint` is per tool, so a group mixing reads and runs loses parallel calls and auto-approval for its reads. HandlerProfile goes: its `list`/`view` move to **HandlerRead** (a trace read as an object), its `run`/`schedule` to a new **HandlerRun**, which also takes HandlerTest's `unit_run` and `atc_run`. HandlerTest keeps only reads (`syntax`, `atc_findings`, `atc_status`, `unit_status`, `unit_result`, `cds_status`, `cds_result`). The count stays 14 (HandlerRun takes HandlerProfile's place). Under `ro` HandlerRun is served: a run changes no repository object. Where this document says HandlerProfile or puts a run in HandlerTest, read this note.
+
 > Naming (owner 2026-12-26): the read group is `HandlerRead` (until now `HandlerGet` in this text) and the write group `HandlerWrite` (until now `HandlerWrite`). Wave 2 builds them under the new names; where this document says `HandlerGet` as a *group* or `HandlerWrite`, read `HandlerRead` / `HandlerWrite`. Today's compact tool `HandlerGet` is one of HandlerRead's sources.
 Spec: `spec.md` (beside this file). The plan is a list of steps, not code. Each task names its files, the
 interfaces it touches, the tests that prove it, how to verify it, and a commit point. Agents stage; the
@@ -453,3 +455,10 @@ Task count: 27 (T0–T26).
   as a pattern.
 - **HTTP vs stdio `HandlerSession`.** One name with different action sets. The matrix must run both
   transports.
+
+### T20b: HandlerRun (owner 2026-12-27)
+- HandlerProfile's `list`/`view` → HandlerRead (type or part for traces, by §12 and the T16 shape); `run`/`schedule` → HandlerRun; HandlerTest's `unit_run`/`atc_run` → HandlerRun. HandlerProfile is removed; old names stop the start (generic check).
+- HandlerRead and HandlerTest are read-only tools (`readOnlyHint` true); HandlerRun is not; ACTION_FACTS, batch table, profiles (core/compact parity §12.8), guides, use cases, library scripts' `@calls`, fixtures follow.
+- Tests: the moved actions' tests rewired; a test that HandlerRead, HandlerTest list as read-only and HandlerRun does not; ro serves HandlerRun.
+- Live: one profiled run of a harmless program, then the trace listed and read through HandlerRead.
+- Commit: `feat(compact)!: HandlerRun holds every run; traces read through HandlerRead`.

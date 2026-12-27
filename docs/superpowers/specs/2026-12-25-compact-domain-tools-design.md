@@ -1,6 +1,8 @@
 # Compact in 14 domain tools — design (26.6.0)
 
 
+> Run split (owner 2026-12-27, "Ок"): a tool's `readOnlyHint` is per tool, so a group mixing reads and runs loses parallel calls and auto-approval for its reads. HandlerProfile goes: its `list`/`view` move to **HandlerRead** (a trace read as an object), its `run`/`schedule` to a new **HandlerRun**, which also takes HandlerTest's `unit_run` and `atc_run`. HandlerTest keeps only reads (`syntax`, `atc_findings`, `atc_status`, `unit_status`, `unit_result`, `cds_status`, `cds_result`). The count stays 14 (HandlerRun takes HandlerProfile's place). Under `ro` HandlerRun is served: a run changes no repository object. Where this document says HandlerProfile or puts a run in HandlerTest, read this note.
+
 > Naming (owner 2026-12-26): the read group is `HandlerRead` (until now `HandlerGet` in this text) and the write group `HandlerWrite` (until now `HandlerObject`; this text was renamed). Wave 2 builds them under the new names and renames the `HandlerObject` key in code (`ACTION_FACTS`, `objectContract.ts`, test helpers); where this document says `HandlerGet` as a *group*, read `HandlerRead`. Today's compact tool `HandlerGet` is one of HandlerRead's sources.
 Status: draft for the owner. Source: the analyst's report `agent-compact14/report.md` (cited "R§n") and the
 owner's decisions of 2026-12-25, which are binding. Worktree read: `.worktrees/bf-compact` (HEAD 5999f586f plus

@@ -31,8 +31,8 @@ import {
   countingConnection,
   type Mode,
 } from '../../../src/__tests__/helpers/batchHarness';
+import { callActivate } from '../../../src/__tests__/helpers/handlerWriteCalls';
 import { RUN_START_WITHOUT_ID } from '../../../src/handlers/common/low/handleActivateObject';
-import { handleHandlerActivate } from '../handlers/handleHandlerActivate';
 
 // The process declares its system type, as every launcher requires: the ADT
 // client is the declared variant's (`variantOf`), never a default.
@@ -80,7 +80,7 @@ const activate = (
   args: Record<string, unknown>,
   body?: string,
   headers?: Record<string, string>,
-) => runWith(handleHandlerActivate as never, mode, args, body, headers);
+) => runWith(callActivate as never, mode, args, body, headers);
 /** HandlerWrite's run reads, through its entry as a client calls them. */
 const get = (mode: Mode, args: Record<string, unknown>, body?: string) =>
   runWith(

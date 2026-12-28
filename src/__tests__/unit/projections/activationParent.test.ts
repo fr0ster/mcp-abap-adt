@@ -14,9 +14,9 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 import { format } from 'node:util';
 import { z } from 'zod';
 import {
-  TOOL_DEFINITION as HANDLER_ACTIVATE,
-  handleHandlerActivate,
-} from '../../../../compact-modify/src/handlers/handleHandlerActivate';
+  TOOL_DEFINITION as HANDLER_WRITE,
+  handleHandlerWrite,
+} from '../../../../compact-modify/src/handlers/handleHandlerWrite';
 import {
   TOOL_DEFINITION as ACTIVATE_OBJECTS,
   handleActivateObjects,
@@ -32,9 +32,10 @@ import {
   TYPE_NAMES,
 } from '../../../lib/adtProjections';
 import { parentedCodesOf } from '../../../lib/adtTypeCode';
-import type {
-  HandlerContext,
-  ToolDefinition,
+import {
+  defineTool,
+  type HandlerContext,
+  type ToolDefinition,
 } from '../../../lib/handlers/interfaces';
 import { resetSystemContextCache } from '../../../lib/systemContext';
 import { declareSystemKind } from '../../../lib/systemKind';
@@ -97,24 +98,32 @@ const OFFERINGS: readonly Offering[] = [
     handler: (context, args) => handleActivateObject(context, parsedLow(args)),
   },
   {
-    argument: 'HandlerActivate.objects[]',
-    inputSchema: (variant) => HANDLER_ACTIVATE.variants[variant].inputSchema,
-    parentOf: inList,
-    args: listArgs,
-    handler: (context, args) =>
-      handleHandlerActivate(context, parsedCompact(args)),
+    argument: 'HandlerWrite activate.objects[]',
+    inputSchema: (variant) => HANDLER_WRITE.variants[variant].inputSchema,
+    parentOf: (schema) => jsonFind(schema, 'objects', '[]', 'parent_name'),
+    args: (type, parentName) => ({
+      action: 'activate',
+      objects: [
+        {
+          object_name: 'Z_MCP_PART',
+          object_adt_type: type,
+          ...(parentName === undefined ? {} : { parent_name: parentName }),
+        },
+      ],
+    }),
+    handler: (context, args) => writeEntry.call(context, writeArgs(args)),
   },
   {
-    argument: 'HandlerActivate.object_adt_type',
-    inputSchema: (variant) => HANDLER_ACTIVATE.variants[variant].inputSchema,
-    parentOf: (schema) => jsonFind(schema, 'parentName'),
+    argument: 'HandlerWrite activate.object_adt_type',
+    inputSchema: (variant) => HANDLER_WRITE.variants[variant].inputSchema,
+    parentOf: (schema) => jsonFind(schema, 'parent_name'),
     args: (type, parentName) => ({
+      action: 'activate',
       object_name: 'Z_MCP_PART',
       object_adt_type: type,
-      ...(parentName === undefined ? {} : { parentName }),
+      ...(parentName === undefined ? {} : { parent_name: parentName }),
     }),
-    handler: (context, args) =>
-      handleHandlerActivate(context, parsedCompact(args)),
+    handler: (context, args) => writeEntry.call(context, writeArgs(args)),
   },
 ];
 
@@ -131,15 +140,12 @@ function parsedLow(args: unknown) {
   return z.object({ objects: objectList }).parse(args);
 }
 
-function parsedCompact(args: unknown) {
-  return z
-    .object({
-      objects: objectList.optional(),
-      object_name: z.string().optional(),
-      object_adt_type: z.string().optional(),
-      parentName: z.string().optional(),
-    })
-    .parse(args);
+/** HandlerWrite's entry: its contract parses the call again, as the server's. */
+const writeEntry = defineTool(HANDLER_WRITE, handleHandlerWrite);
+
+/** The arguments HandlerWrite's registered schema handed on, as its entry takes them. */
+function writeArgs(args: unknown) {
+  return z.record(z.string(), z.unknown()).parse(args);
 }
 
 /** The codes of `variant`'s activation that need a parent, and the names standing for them. */
@@ -212,7 +218,7 @@ describe('activation codes that need a parent are servable through the schema', 
   for (const [_argument, variant, offering] of schemas) {
     it(
       format(
-        '%s on %s declares parentName, required for every code and name needing it',
+        '%s on %s declares the parent, described for every code and name needing it',
         _argument,
         variant,
       ),
@@ -223,12 +229,19 @@ describe('activation codes that need a parent are servable through the schema', 
         assert.notEqual(parent, undefined);
         const description = parent?.description;
         assert.ok(typeof description === 'string');
-        // Core lists the codes and names; compact names the objects in
-        // words, its types living in the schema (owner, 2026-12-25).
-        const wanted = _argument.startsWith('Handler')
-          ? ['a function include', 'a function module']
-          : parentedOn(variant);
-        for (const value of wanted) {
+        // Core lists the codes and names, required for each; compact's
+        // shared parent_name names the holders in words, its types living
+        // in the schema (owner, 2026-12-25).
+        if (_argument.startsWith('Handler')) {
+          assert.ok(
+            description.includes(
+              'the function group of a function module or include',
+            ),
+            description,
+          );
+          return;
+        }
+        for (const value of parentedOn(variant)) {
           assert.ok(description.includes(value), value);
         }
         assert.ok(description.includes('Required for'));
@@ -239,10 +252,11 @@ describe('activation codes that need a parent are servable through the schema', 
   const cases = VARIANTS.flatMap((variant) =>
     OFFERINGS.flatMap((offering) =>
       parentedOn(variant)
-        // `object_adt_type` takes a code; the names belong to the list forms.
+        // HandlerWrite takes codes alone (its objects[] and
+        // object_adt_type); the names belong to core's list forms.
         .filter(
           (value) =>
-            offering.argument !== 'HandlerActivate.object_adt_type' ||
+            !offering.argument.startsWith('HandlerWrite') ||
             value.includes('/'),
         )
         .map((value) => [offering.argument, variant, value, offering] as const),

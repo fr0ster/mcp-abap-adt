@@ -16,7 +16,7 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { format } from 'node:util';
 import type { AdtUtilityCode } from '@mcp-abap-adt/interfaces-adt';
-import { handleHandlerActivate } from '../../../../compact-modify/src/handlers/handleHandlerActivate';
+import { activateObjects } from '../../../../compact-modify/src/handlers/activateTargets';
 import { handleHandlerRead } from '../../../../compact-readonly-entries/src/handlers/handleHandlerRead';
 import { handleActivateObjects } from '../../../handlers/common/high/handleActivateObjects';
 import { handleGetObjectsByType } from '../../../handlers/search/readonly/handleGetObjectsByType';
@@ -196,9 +196,9 @@ const ARGUMENTS: readonly Argument[] = [
     shared: ['ENHO', 'ENHO/XHH, ENHO/XHB'],
   },
   {
-    tool: 'HandlerActivate.object_adt_type',
+    tool: 'compact activateObjects.object_adt_type',
     send: (context, value) =>
-      handleHandlerActivate(context, {
+      activateObjects(context, {
         object_name: 'ZA',
         object_adt_type: value,
       }),
@@ -318,7 +318,7 @@ describe('a main type is read where it names one code, refused where it names se
   );
   const activation = (argument: Argument) =>
     argument.tool.startsWith('ActivateObjects') ||
-    argument.tool.startsWith('HandlerActivate');
+    argument.tool.startsWith('compact activateObjects');
 
   for (const [_tool, variant, argument] of namedCases) {
     it(

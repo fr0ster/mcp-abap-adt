@@ -23,8 +23,7 @@ import {
   compactReadOnlyEntries,
 } from '@mcp-abap-adt/compact-readonly-entries';
 import * as z from 'zod';
-import * as activateRoute from '../../../../compact-modify/src/handlers/handleHandlerActivate';
-import * as lockRoute from '../../../../compact-modify/src/handlers/handleHandlerLock';
+import { activateObjects } from '../../../../compact-modify/src/handlers/activateTargets';
 import * as handlerWrite from '../../../../compact-modify/src/handlers/handleHandlerWrite';
 import * as writeReads from '../../../../compact-readonly-entries/src/handlers/handleHandlerWriteReads';
 import { handleCreateOnly } from '../../../handlers/common/low/handleCreateOnly';
@@ -35,6 +34,7 @@ import {
   COMPACT_DELETE,
   COMPACT_UPDATE,
 } from '../../../lib/adtProjections';
+import { variantOf } from '../../../lib/clients';
 import {
   isObjectTypeTool,
   memberTokens,
@@ -44,7 +44,6 @@ import {
   COMPACT_CREATE_TAKES,
   COMPACT_DELETE_TAKES,
   COMPACT_UPDATE_TAKES,
-  LOCK_ACTIONS,
 } from '../../../lib/compact/compactSchemas';
 import { syntaxTypesOn } from '../../../lib/compact/test/definitions';
 import { writeTypesOf } from '../../../lib/compact/write/definitions';
@@ -52,11 +51,15 @@ import {
   defineTool,
   type HandlerContext,
   type HandlerEntry,
+  schemaOn,
   type ToolDefinition,
 } from '../../../lib/handlers/interfaces';
 import { resetSystemContextCache } from '../../../lib/systemContext';
 import { declareSystemKind } from '../../../lib/systemKind';
 import {
+  activateArgsOf,
+  callActivate,
+  callLock,
   callWrite,
   type ObjectWrite,
   writeArgsOf,
@@ -208,11 +211,23 @@ const WRITE_ROUTES: readonly HandlerEntry[] = [
     COMPACT_DELETE_TAKES,
     COMPACT_DELETE,
   ),
-  defineTool(lockRoute.TOOL_DEFINITION, lockRoute.handleHandlerLock),
-  defineTool(
-    activateRoute.TOOL_DEFINITION,
-    activateRoute.handleHandlerActivate,
-  ),
+  throughCall('HandlerLock', 'lock', callLock, [
+    'object_type',
+    'object_name',
+    'action',
+    'lock_handle',
+    'super_package',
+    'function_group_name',
+  ]),
+  throughCall('HandlerActivate', 'activate', activateOrTarget, [
+    'object_type',
+    'object_name',
+    'function_group_name',
+    'object_adt_type',
+    'parentName',
+    'objects',
+    'preaudit',
+  ]),
   throughWrite('HandlerDeletionCheck', 'delete_check', []),
   throughWrite('HandlerValidate', 'validate', [
     'package_name',
@@ -226,6 +241,56 @@ const WRITE_ROUTES: readonly HandlerEntry[] = [
     'service_binding_version',
   ]),
 ];
+
+/**
+ * HandlerWrite's activate, or — for a code its contract does not offer on
+ * the call's kind (`PROG/I` on the cloud) — the activation's target alone,
+ * as the record keeps it.
+ */
+function activateOrTarget(
+  context: HandlerContext,
+  args: Readonly<Record<string, unknown>>,
+): ReturnType<HandlerEntry['call']> {
+  return schemaOn(
+    handlerWrite.TOOL_DEFINITION,
+    variantOf(context.connection),
+  ).safeParse(activateArgsOf(args)).success
+    ? callActivate(context, args)
+    : activateObjects(context, args as never);
+}
+
+/**
+ * HandlerWrite's lock or activate under the record's `name` (no route of
+ * its own since 26.6.0): its cases are the action's types on each kind,
+ * each given the arguments the former route declared (`declared`), and the
+ * call is HandlerWrite's (`callLock`, `callActivate` place them where
+ * HandlerWrite takes them).
+ */
+function throughCall(
+  name: string,
+  action: 'lock' | 'activate',
+  call: HandlerEntry['call'],
+  declared: readonly string[],
+): HandlerEntry {
+  const inputSchema = z.object(
+    Object.fromEntries(declared.map((field) => [field, z.string().optional()])),
+  );
+  const variant = (kind: Variant) => ({
+    description: '',
+    inputSchema,
+    members: writeTypesOf(action, kind),
+  });
+  return {
+    toolDefinition: {
+      name,
+      available_in: ['onprem', 'cloud'],
+      description: '',
+      inputSchema,
+      variants: { onprem: variant('onprem'), cloud: variant('cloud') },
+    },
+    call,
+  };
+}
 
 /**
  * A read HandlerWrite serves itself (no route of its own since 26.6.0),
@@ -500,17 +565,12 @@ function casesOf(
   };
   for (const [tool, argument] of PROJECTED) {
     const definition = entryOf(tool).toolDefinition;
-    // HandlerLock's actions are members too, for its search texts: its
-    // cases are its object types.
-    const actions: readonly string[] = LOCK_ACTIONS;
     // HandlerTest's members are its actions: its cases are the object
     // types of its syntax check.
     const members =
       tool === 'HandlerTest'
         ? [...syntaxTypesOn(variant)]
-        : (definition.variants?.[variant].members ?? []).filter(
-            (member) => !actions.includes(member),
-          );
+        : (definition.variants?.[variant].members ?? []);
     for (const member of members) {
       if (tool === 'HandlerTest') {
         cases.push({

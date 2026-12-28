@@ -40,11 +40,6 @@ import assert from 'node:assert/strict';
 import { after, afterEach, before, it } from 'node:test';
 import { patchTableTypeDocument } from '@mcp-abap-adt/adt-clients';
 import * as z from 'zod';
-import { handleHandlerActivate } from '../../../../../compact-modify/src/handlers/handleHandlerActivate';
-import {
-  handleHandlerLock,
-  handleHandlerLock as lockOrUnlock,
-} from '../../../../../compact-modify/src/handlers/handleHandlerLock';
 import { handleHandlerWrite } from '../../../../../compact-modify/src/handlers/handleHandlerWrite';
 import {
   TOOL_DEFINITION as HANDLER_READ,
@@ -81,12 +76,14 @@ import { handleUpdateTableType } from '../../../../handlers/table_type/high/hand
 import {
   defineTool,
   type HandlerContext,
+  type ToolArgs,
 } from '../../../../lib/handlers/interfaces';
 import { tableTypeChanges } from '../../../../lib/strategies/documentChanges';
 import {
   readTableTypeDefinition,
   type StoredTableTypeDefinition,
 } from '../../../../lib/strategies/tableTypeStored';
+import { callActivate, callLock } from '../../../helpers/handlerWriteCalls';
 import { ownPackage } from '../../coverage/ownObjects';
 import {
   getSystemType,
@@ -110,11 +107,9 @@ import { createHandlerContext } from '../../helpers/testHelpers';
 /** HandlerRead, through its entry as a client calls it. */
 const handlerRead = defineTool(HANDLER_READ, handleHandlerRead).call;
 
-/** An unlock, as the merged HandlerLock takes it: `action: 'unlock'`. */
-const handleHandlerUnlock = (
-  context: Parameters<typeof lockOrUnlock>[0],
-  args: Omit<Parameters<typeof lockOrUnlock>[1], 'action'>,
-) => lockOrUnlock(context, { ...args, action: 'unlock' });
+/** An unlock: HandlerWrite's `action: 'unlock'`. */
+const handleHandlerUnlock = (context: HandlerContext, args: ToolArgs) =>
+  callLock(context, { ...args, action: 'unlock' });
 
 /** What this file's cases state, as its tests read them. */
 const TableTypeParams = z.looseObject({
@@ -602,7 +597,7 @@ describe('TableType High-Level Handlers Integration', () => {
         { type: 'TABLE_TYPE', name: COMPACT_TABLE_TYPE },
         `HandlerLock TABLE_TYPE ${COMPACT_TABLE_TYPE}`,
         () =>
-          handleHandlerLock(context, {
+          callLock(context, {
             object_type: 'TABLE_TYPE',
             object_name: COMPACT_TABLE_TYPE,
           }),
@@ -684,7 +679,7 @@ describe('TableType High-Level Handlers Integration', () => {
       const activation = await must(
         `HandlerActivate TABLE_TYPE ${COMPACT_TABLE_TYPE}`,
         () =>
-          handleHandlerActivate(context, {
+          callActivate(context, {
             object_type: 'TABLE_TYPE',
             object_name: COMPACT_TABLE_TYPE,
           }),

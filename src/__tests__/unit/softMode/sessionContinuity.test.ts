@@ -10,7 +10,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { BasicAuthProvider } from '@mcp-abap-adt/auth-providers';
-import { handleHandlerLock } from '../../../../compact-modify/src/handlers/handleHandlerLock';
 import { handleHandlerWrite } from '../../../../compact-modify/src/handlers/handleHandlerWrite';
 import { handleDeletePackage } from '../../../handlers/package/high/handleDeletePackage';
 import { resetSystemContextCache } from '../../../lib/systemContext';
@@ -19,6 +18,7 @@ import {
   adtStandIn,
   type StandInRequest,
 } from '../../helpers/adtStandIn';
+import { callLock } from '../../helpers/handlerWriteCalls';
 import { setSystemContext } from '../../helpers/processSystemContext';
 import { installSocketCut, type SocketCut } from '../../helpers/socketCut';
 import { stateSystemKind } from '../../helpers/systemKind';
@@ -87,10 +87,9 @@ async function workflow() {
   const handle = await steps.lock(
     { type: 'CLASS', name: NAME },
     `HandlerLock CLASS ${NAME}`,
-    () =>
-      handleHandlerLock(context, { object_type: 'CLASS', object_name: NAME }),
+    () => callLock(context, { object_type: 'CLASS', object_name: NAME }),
     (held) =>
-      handleHandlerLock(context, {
+      callLock(context, {
         action: 'unlock',
         object_type: 'CLASS',
         object_name: NAME,

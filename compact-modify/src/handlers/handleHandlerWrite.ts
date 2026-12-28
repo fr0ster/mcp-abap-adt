@@ -5,14 +5,17 @@
  * its holder `parent_name`. create, update and delete place them in the
  * fields their targets read (`placedWriteArgs`) and call the targets
  * directly (`writeTargets`), each type's rules the group's own
- * (`writeTypeIssues`); lock, unlock and activate are placed where today's
- * route reads them (`routeArgumentsOf`), and the route's own schema checks
- * what the type takes before anything is sent, in its own words. The reads
- * are the read-only half's (`compact-readonly-entries`).
+ * (`writeTypeIssues`); lock and unlock place them as their targets read
+ * them (`placedLockArgs`, a blank unlock handle refused: `blankNeedIssues`)
+ * and activate as the activation reads them (`activationArgs`), each
+ * calling its target directly (`lockObject`, `unlockAction`,
+ * `activateObjects`). The reads are the read-only half's
+ * (`compact-readonly-entries`).
  */
 
 import {
   acceptedOf,
+  blankNeedIssues,
   CLASS_INCLUDE_TYPES,
   COMPACT_PARTIAL_ROWS,
   COMPACT_SOURCE_PART_ADT_TYPES,
@@ -24,9 +27,8 @@ import {
   lockNotHeldWords,
   MODULE_ALONE_WORDS,
   namesModuleWithGroup,
+  placedLockArgs,
   placedWriteArgs,
-  type RoutedAction,
-  routeArgumentsOf,
   sourcePartRefusalAnswer,
   type WriteEdit,
   writableIncludeOf,
@@ -45,15 +47,9 @@ import {
   updateUnderHandle,
 } from '@mcp-abap-adt/lib/handlers/write';
 import { return_error } from '@mcp-abap-adt/lib/utils';
-import type * as z from 'zod';
-import {
-  TOOL_DEFINITION as ACTIVATE,
-  handleHandlerActivate,
-} from './handleHandlerActivate';
-import {
-  handleHandlerLock,
-  TOOL_DEFINITION as LOCK,
-} from './handleHandlerLock';
+import { type ActivationArgs, activateObjects } from './activateTargets';
+import { lockObject } from './lockTargets';
+import { unlockAction } from './unlockAction';
 import { createObject, deleteObject, updateObject } from './writeTargets';
 
 export const TOOL_DEFINITION = handlerWriteToolDefinition('writes');
@@ -62,27 +58,6 @@ type WriteArgs = HandlerWriteArgs;
 
 /** The words of a refusal before anything is sent. */
 const refused = (words: string) => return_error(new Error(words));
-
-/**
- * `args` parsed by today's route schema `schema`, then run by `run`: the
- * route's schema checks what the type takes, in its own words.
- */
-async function routed<S extends z.ZodType, R>(
-  schema: S,
-  args: ToolArgs,
-  run: (parsed: z.output<S>) => Promise<R>,
-) {
-  const parsed = schema.safeParse(args);
-  if (!parsed.success) {
-    return refused(invalidArgumentsWords('HandlerWrite', parsed.error.issues));
-  }
-  return run(parsed.data);
-}
-
-/** `args` as `action`'s route takes them, or the words they are refused in. */
-function placed(action: RoutedAction, args: WriteArgs) {
-  return routeArgumentsOf(action, args);
-}
 
 /** A name as an ADT link writes it: lower case, a namespace slash as `%2f`. */
 const linked = (name: string) =>
@@ -246,31 +221,23 @@ async function updateEdits(context: HandlerContext, args: WriteArgs) {
 /** The types whose update takes a `part`: the rest write their one content. */
 const PARTED = ['INCLUDE', 'ADOBE_FORM'];
 
-/** activate: the single form's names, or the list's, as the activation route reads them. */
-function activationArgs(args: WriteArgs): ToolArgs {
-  const activation: Record<string, ToolArgs[string]> = {};
-  if (args.object_type !== undefined) activation.object_type = args.object_type;
-  if (args.object_name !== undefined) activation.object_name = args.object_name;
-  if (args.object_adt_type !== undefined) {
-    activation.object_adt_type = args.object_adt_type;
-  }
-  if (args.parent_name !== undefined) {
-    if (args.object_type === 'FUNCTION_MODULE') {
-      activation.function_group_name = args.parent_name;
-    } else activation.parentName = args.parent_name;
-  }
-  if (args.preaudit !== undefined) activation.preaudit = args.preaudit;
-  if (args.objects !== undefined) {
-    activation.objects = args.objects.map((item) => ({
-      name: String(item.object_name),
-      type: String(item.object_adt_type),
-      ...(item.uri === undefined ? {} : { uri: String(item.uri) }),
-      ...(item.parent_name === undefined
-        ? {}
-        : { parentName: String(item.parent_name) }),
-    }));
-  }
-  return activation;
+/** activate: the single form's names, or the list's, as the activation reads them. */
+function activationArgs(args: WriteArgs): ActivationArgs {
+  const module = args.object_type === 'FUNCTION_MODULE';
+  return {
+    object_type: args.object_type,
+    object_name: args.object_name,
+    object_adt_type: args.object_adt_type,
+    function_group_name: module ? args.parent_name : undefined,
+    parentName: module ? undefined : args.parent_name,
+    preaudit: args.preaudit,
+    objects: args.objects?.map((item) => ({
+      name: item.object_name,
+      type: item.object_adt_type,
+      uri: item.uri,
+      parentName: item.parent_name,
+    })),
+  };
 }
 
 export async function handleHandlerWrite(
@@ -301,15 +268,23 @@ export async function handleHandlerWrite(
       if (!placed.ok) return refused(placed.words);
       return deleteObject(context, placed.args);
     }
-    case 'lock':
+    case 'lock': {
+      const placed = placedLockArgs('lock', args);
+      if (!placed.ok) return refused(placed.words);
+      return lockObject(context, placed.args);
+    }
     case 'unlock': {
-      const route = placed(args.action, args);
-      if (!route.ok) return refused(route.words);
-      return routed(
-        LOCK.inputSchema,
-        { ...route.args, action: args.action },
-        (parsed) => handleHandlerLock(context, parsed),
-      );
+      const placed = placedLockArgs('unlock', args);
+      if (!placed.ok) return refused(placed.words);
+      const blank = blankNeedIssues('unlock', args);
+      const lockHandle = args.lock_handle;
+      if (blank.length > 0 || lockHandle === undefined) {
+        return refused(invalidArgumentsWords('HandlerWrite', blank));
+      }
+      return unlockAction(context, {
+        ...placed.args,
+        lock_handle: lockHandle,
+      });
     }
     case 'activate':
       // One name across the tool (SC2): the module alone, its group in
@@ -325,9 +300,7 @@ export async function handleHandlerWrite(
       ) {
         return refused(`${MODULE_ALONE_WORDS}; nothing was sent`);
       }
-      return routed(ACTIVATE.inputSchema, activationArgs(args), (parsed) =>
-        handleHandlerActivate(context, parsed),
-      );
+      return activateObjects(context, activationArgs(args));
     default:
       return refused(
         `HandlerWrite: action ${String(args.action)} is not served here; nothing was sent`,

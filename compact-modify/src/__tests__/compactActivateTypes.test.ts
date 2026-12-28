@@ -2,18 +2,14 @@ import assert from 'node:assert/strict';
 import { describe, it, mock } from 'node:test';
 import { format } from 'node:util';
 import type { HandlerContext } from '@mcp-abap-adt/lib/handlers';
-import { defineTool } from '@mcp-abap-adt/lib/handlers';
 import { assertRejects } from '../../../src/__tests__/helpers/assertions';
+import { callActivate } from '../../../src/__tests__/helpers/handlerWriteCalls';
 import { recordingConnection } from '../../../src/__tests__/helpers/recordingConnection';
 import * as activateObject from '../../../src/handlers/common/low/handleActivateObject';
 import { declareSystemKind } from '../../../src/lib/systemKind';
-import {
-  handleHandlerActivate,
-  TOOL_DEFINITION,
-} from '../handlers/handleHandlerActivate';
 
 /**
- * What `HandlerActivate` does with an `object_type` it cannot translate.
+ * What `HandlerWrite` activate does with an `object_type` it cannot translate.
  *
  * The tool takes `object_type` like every other `Handler*` tool, which is the
  * convenience it was changed for. But the schema admits 25 object types and
@@ -32,7 +28,7 @@ import {
 let sent: unknown;
 let planned: unknown;
 // The activate route arrives through lib's write barrel, whose getters read
-// the module that defines both names: they are replaced there (HandlerActivate
+// the module that defines both names: they are replaced there (HandlerWrite's activate
 // reads them at call time); every
 // other name stays real.
 mock.method(
@@ -43,7 +39,7 @@ mock.method(
     return Promise.resolve({ content: [{ type: 'text', text: '{}' }] });
   },
 );
-// object_type is checked at HandlerActivate's boundary and handed on as
+// object_type is checked at HandlerWrite's boundary and handed on as
 // a decided activation.
 mock.method(
   activateObject,
@@ -66,9 +62,9 @@ const nameSent = () =>
 const parentSent = () =>
   (sent as { objects: { parentName?: string }[] }).objects[0].parentName;
 
-describe('HandlerActivate and the type it was given', () => {
+describe('HandlerWrite activate and the type it was given', () => {
   it('activates a type its own API activates directly, by that API', async () => {
-    await handleHandlerActivate(context, {
+    await callActivate(context, {
       object_name: 'ZCL_X',
       object_type: 'CLASS',
     });
@@ -79,7 +75,7 @@ describe('HandlerActivate and the type it was given', () => {
   });
 
   it('activates any other type in a group activation, by its code', async () => {
-    await handleHandlerActivate(context, {
+    await callActivate(context, {
       object_name: 'ZMCP_PKG',
       object_type: 'PACKAGE',
     });
@@ -104,7 +100,7 @@ describe('HandlerActivate and the type it was given', () => {
         object_type,
       ),
       async () => {
-        await handleHandlerActivate(context, { object_name, object_type });
+        await callActivate(context, { object_name, object_type });
 
         assert.deepStrictEqual(planned, {
           group: {
@@ -119,7 +115,7 @@ describe('HandlerActivate and the type it was given', () => {
   it('activates a table type on ABAP cloud, and refuses an include there', async () => {
     declareSystemKind(connection, 'cloud');
     try {
-      await handleHandlerActivate(context, {
+      await callActivate(context, {
         object_name: 'ZTTYP_X',
         object_type: 'TABLE_TYPE',
       });
@@ -131,11 +127,12 @@ describe('HandlerActivate and the type it was given', () => {
       });
       planned = undefined;
       await assertRejects(
-        handleHandlerActivate(context, {
+        callActivate(context, {
           object_name: 'ZINCL_X',
           object_type: 'INCLUDE',
         }),
-        'object_adt_type',
+        // HandlerWrite's cloud contract offers no INCLUDE.
+        'Invalid arguments for tool HandlerWrite: Invalid option',
       );
       assert.equal(planned, undefined);
     } finally {
@@ -144,7 +141,7 @@ describe('HandlerActivate and the type it was given', () => {
   });
 
   it('prefers the explicit ADT type when the caller gives one', async () => {
-    await handleHandlerActivate(context, {
+    await callActivate(context, {
       object_name: 'ZCL_X',
       object_type: 'CLASS',
       object_adt_type: 'CLAS/OC',
@@ -161,11 +158,9 @@ describe('HandlerActivate and the type it was given', () => {
    */
   it('refuses a type it cannot translate, rather than inventing one', async () => {
     sent = undefined;
-    const entry = defineTool(TOOL_DEFINITION, handleHandlerActivate);
-
     const refused = assertRejects(
-      entry.call(context, { object_name: 'ZCL_X', object_type: 'UNIT_TEST' }),
-      'Invalid arguments for tool HandlerActivate: Invalid option',
+      callActivate(context, { object_name: 'ZCL_X', object_type: 'UNIT_TEST' }),
+      'Invalid arguments for tool HandlerWrite: Invalid option',
     );
     await refused;
 
@@ -174,11 +169,10 @@ describe('HandlerActivate and the type it was given', () => {
   });
 
   it('names the field that settles it, and what it knows without it', async () => {
-    const entry = defineTool(TOOL_DEFINITION, handleHandlerActivate);
     // TRANSPORT is no member of the schema: refused at the boundary.
     const outside = assertRejects(
-      entry.call(context, { object_name: 'ZCL_X', object_type: 'TRANSPORT' }),
-      'Invalid arguments for tool HandlerActivate',
+      callActivate(context, { object_name: 'ZCL_X', object_type: 'TRANSPORT' }),
+      'Invalid arguments for tool HandlerWrite',
     );
     await outside;
     // A member the cloud variant does not list is refused by the cloud
@@ -186,8 +180,8 @@ describe('HandlerActivate and the type it was given', () => {
     declareSystemKind(connection, 'cloud');
     try {
       const unnamed = assertRejects(
-        entry.call(context, { object_name: 'ZCL_X', object_type: 'PROGRAM' }),
-        /Invalid arguments for tool HandlerActivate: .*"CLASS"\|"INTERFACE".* at object_type/,
+        callActivate(context, { object_name: 'ZCL_X', object_type: 'PROGRAM' }),
+        /Invalid arguments for tool HandlerWrite: .*"CLASS"\|"INTERFACE".* at object_type/,
       );
       await unnamed;
     } finally {
@@ -209,7 +203,7 @@ describe('HandlerActivate and the type it was given', () => {
     planned = undefined;
     const before = connection.requests.length;
 
-    const answered = await handleHandlerActivate(context, {
+    const answered = await callActivate(context, {
       object_name: 'Z_AC_FM01',
       object_type: 'FUNCTION_MODULE',
     });
@@ -228,7 +222,7 @@ describe('HandlerActivate and the type it was given', () => {
   });
 
   it('activates a function module under its group: GROUP|MODULE or function_group_name', async () => {
-    await handleHandlerActivate(context, {
+    await callActivate(context, {
       object_name: 'zac_fgr01|z_ac_fm01',
       object_type: 'FUNCTION_MODULE',
     });
@@ -241,7 +235,7 @@ describe('HandlerActivate and the type it was given', () => {
       },
     });
 
-    await handleHandlerActivate(context, {
+    await callActivate(context, {
       object_name: 'Z_AC_FM01',
       function_group_name: 'ZAC_FGR01',
       object_type: 'FUNCTION_MODULE',
@@ -257,7 +251,7 @@ describe('HandlerActivate and the type it was given', () => {
   });
 
   it('activates a behaviour implementation as its class', async () => {
-    await handleHandlerActivate(context, {
+    await callActivate(context, {
       object_name: 'ZBP_X',
       object_type: 'BEHAVIOR_IMPLEMENTATION',
     });
@@ -274,7 +268,7 @@ describe('HandlerActivate and the type it was given', () => {
    * travel.
    */
   it('activates a function module through objects[], with its group', async () => {
-    await handleHandlerActivate(context, {
+    await callActivate(context, {
       objects: [
         { name: 'Z_AC_FM01', type: 'FUGR/FF', parentName: 'ZAC_FGR01' },
       ],
@@ -286,7 +280,7 @@ describe('HandlerActivate and the type it was given', () => {
   });
 
   it('still takes objects[] untouched', async () => {
-    await handleHandlerActivate(context, {
+    await callActivate(context, {
       objects: [{ name: 'ZCL_X', type: 'CLAS/OC' }],
     });
 

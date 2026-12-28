@@ -8,13 +8,13 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { BasicAuthProvider } from '@mcp-abap-adt/auth-providers';
-import { handleHandlerLock } from '../../../../compact-modify/src/handlers/handleHandlerLock';
 import { handleHandlerWrite } from '../../../../compact-modify/src/handlers/handleHandlerWrite';
 import { handleGetClass } from '../../../handlers/class/high/handleGetClass';
 import { handleUpdateClass } from '../../../handlers/class/high/handleUpdateClass';
 import { resetSystemContextCache } from '../../../lib/systemContext';
 import type { ToolResultLike } from '../../../lib/toolResult';
 import { type AdtStandIn, adtStandIn } from '../../helpers/adtStandIn';
+import { callLock } from '../../helpers/handlerWriteCalls';
 import { setSystemContext } from '../../helpers/processSystemContext';
 import { installSocketCut, type SocketCut } from '../../helpers/socketCut';
 import { stateSystemKind } from '../../helpers/systemKind';
@@ -92,7 +92,7 @@ describe('a cut network is named by connection_cause', () => {
   it('a compact update under a lock', async () => {
     const { context } = await connected();
     const handle = lockHandleOf(
-      await handleHandlerLock(context, {
+      await callLock(context, {
         object_type: 'CLASS',
         object_name: 'ZCL_CUT',
       }),
@@ -151,13 +151,13 @@ describe('a session the connection no longer has is named by session_error', () 
   it('an unlock after the connection was disconnected', async () => {
     const { connection, context } = await connected();
     const handle = lockHandleOf(
-      await handleHandlerLock(context, {
+      await callLock(context, {
         object_type: 'CLASS',
         object_name: 'ZCL_CUT',
       }),
     );
     await connection.disconnect();
-    const answer = await handleHandlerLock(context, {
+    const answer = await callLock(context, {
       object_type: 'CLASS',
       object_name: 'ZCL_CUT',
       action: 'unlock',

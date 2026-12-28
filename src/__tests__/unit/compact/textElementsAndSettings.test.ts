@@ -2,10 +2,10 @@
  * The compact sub-resource types: `TABLE_SETTINGS` and the three text
  * elements types are read by HandlerRead, written by HandlerWrite update under the
  * caller's lock (one operation: no lock, unlock or activation inside), and
- * locked by HandlerLock / HandlerUnlock (the settings' TABT lock, the text
+ * locked by HandlerWrite lock / unlock (the settings' TABT lock, the text
  * elements' TEXT lock).
  *
- * HandlerActivate and the text elements: `PROGRAM_TEXT_ELEMENTS` and
+ * HandlerWrite activate and the text elements: `PROGRAM_TEXT_ELEMENTS` and
  * `FUNCTION_GROUP_TEXT_ELEMENTS` are activated as `PROG/PX` — a function
  * group's at `/sap/bc/adt/textelements/functiongroups/{group}` — and
  * `CLASS_TEXT_ELEMENTS` as `CLAS/OCX`. The text elements alone activate
@@ -25,15 +25,6 @@ import type {
   IAdtWireResponse,
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import {
-  handleHandlerActivate,
-  TOOL_DEFINITION,
-} from '../../../../compact-modify/src/handlers/handleHandlerActivate';
-import {
-  TOOL_DEFINITION as HandlerLock,
-  handleHandlerLock,
-  handleHandlerLock as lockOrUnlock,
-} from '../../../../compact-modify/src/handlers/handleHandlerLock';
-import {
   TOOL_DEFINITION as HandlerWrite,
   handleHandlerWrite,
 } from '../../../../compact-modify/src/handlers/handleHandlerWrite';
@@ -47,11 +38,16 @@ import {
   updateToken,
 } from '../../../lib/compact/compactDescriptions';
 import { WRITE_TYPES } from '../../../lib/compact/write/definitions';
-import { defineTool } from '../../../lib/handlers';
+import {
+  defineTool,
+  type HandlerContext,
+  type ToolArgs,
+} from '../../../lib/handlers';
 import { resetSystemContextCache } from '../../../lib/systemContext';
 import { declareSystemKind } from '../../../lib/systemKind';
 import { readOnlyToolNames } from '../../../lib/toolSet';
 import { corpusBody } from '../../helpers/adtCorpus';
+import { callActivate, callLock } from '../../helpers/handlerWriteCalls';
 import { holding } from '../../helpers/heldLocks';
 import { setSystemContext } from '../../helpers/processSystemContext';
 import { LOCK_SUCCESS_XML } from '../../helpers/recordingConnection';
@@ -60,11 +56,9 @@ import {
   settingsDocument,
 } from '../tableSettings/settingsStandIn';
 
-/** An unlock, as the merged HandlerLock takes it: `action: 'unlock'`. */
-const handleHandlerUnlock = (
-  context: Parameters<typeof lockOrUnlock>[0],
-  args: Omit<Parameters<typeof lockOrUnlock>[1], 'action'>,
-) => lockOrUnlock(context, { ...args, action: 'unlock' });
+/** An unlock: HandlerWrite's `action: 'unlock'`. */
+const handleHandlerUnlock = (context: HandlerContext, args: ToolArgs) =>
+  callLock(context, { ...args, action: 'unlock' });
 
 const RUN_ID = 'RUN0001';
 const ACTIVATED =
@@ -170,7 +164,7 @@ describe('HandlerActivate: the text elements', () => {
         continue;
       it(`activates ${objectType} at its address (${variant})`, async () => {
         const { connection, requests } = system(variant);
-        const result = await handleHandlerActivate(
+        const result = await callActivate(
           { connection, logger: undefined },
           { object_type: objectType, object_name: name },
         );
@@ -187,7 +181,7 @@ describe('HandlerActivate: the text elements', () => {
   for (const [objectType, name] of cases) {
     it(`refuses ${objectType} on a stated legacy system, with nothing sent`, async () => {
       const { connection, requests } = system('onprem');
-      const result = await handleHandlerActivate(
+      const result = await callActivate(
         { connection, logger: undefined, systemType: 'legacy' },
         { object_type: objectType, object_name: name },
       );
@@ -395,44 +389,43 @@ describe("HandlerWrite update: the sub-resources under the caller's lock", () =>
   });
 });
 
-describe('HandlerActivate: the text elements of a program', () => {
+describe('HandlerWrite activate: the text elements of a program', () => {
   it('are offered on premise and not on the cloud, where nothing writes them', async () => {
     const membersOn = (variant: 'onprem' | 'cloud') =>
-      TOOL_DEFINITION.variants[variant].members ?? [];
+      WRITE_TYPES.activate[variant];
     assert.ok(membersOn('onprem').includes('PROGRAM_TEXT_ELEMENTS'));
     assert.ok(!membersOn('cloud').includes('PROGRAM_TEXT_ELEMENTS'));
     assert.ok(membersOn('cloud').includes('FUNCTION_GROUP_TEXT_ELEMENTS'));
     const { connection, requests } = system('cloud');
     await assert.rejects(
-      handleHandlerActivate(
+      callActivate(
         { connection, logger: undefined },
         { object_type: 'PROGRAM_TEXT_ELEMENTS', object_name: 'ZPROG_X' },
       ),
-      /PROGRAM_TEXT_ELEMENTS/,
+      // HandlerWrite's cloud contract offers no PROGRAM_TEXT_ELEMENTS.
+      /Invalid arguments for tool HandlerWrite: Invalid option: expected one of .* at object_type/,
     );
     assert.deepEqual(requests, []);
   });
 });
 
-describe('HandlerLock, lock and unlock: the sub-resources', () => {
+describe('HandlerWrite lock and unlock: the sub-resources', () => {
   it("offers a program's text elements on premise and not on the cloud, as HandlerWrite update", () => {
-    for (const definition of [HandlerLock]) {
+    for (const action of ['lock', 'unlock'] as const) {
       assert.ok(
-        (definition.variants.onprem.members ?? []).includes(
-          'PROGRAM_TEXT_ELEMENTS',
-        ),
+        WRITE_TYPES[action].onprem.includes('PROGRAM_TEXT_ELEMENTS'),
+        action,
       );
       assert.ok(
-        !(definition.variants.cloud.members ?? []).includes(
-          'PROGRAM_TEXT_ELEMENTS',
-        ),
+        !WRITE_TYPES[action].cloud.includes('PROGRAM_TEXT_ELEMENTS'),
+        action,
       );
     }
   });
 
   it("locks TABLE_SETTINGS with the settings' own lock", async () => {
     const { connection, requests } = system('onprem');
-    const result = await handleHandlerLock(
+    const result = await callLock(
       { connection, logger: undefined, heldLocks: holding() },
       { object_type: 'TABLE_SETTINGS', object_name: 'ZMCP_TS' },
     );
@@ -445,7 +438,7 @@ describe('HandlerLock, lock and unlock: the sub-resources', () => {
   it("locks and unlocks a function group's text elements at their address", async () => {
     const { connection, requests } = system('cloud');
     const held = holding();
-    await handleHandlerLock(
+    await callLock(
       { connection, logger: undefined, heldLocks: held },
       { object_type: 'FUNCTION_GROUP_TEXT_ELEMENTS', object_name: 'ZFG_X' },
     );
@@ -480,7 +473,7 @@ describe('HandlerLock, lock and unlock: the sub-resources', () => {
     ] as const) {
       const answers = [
         await handlerRead(context, { object_type, object_name: 'O' }),
-        await handleHandlerLock(context, { object_type, object_name: 'O' }),
+        await callLock(context, { object_type, object_name: 'O' }),
         await handleHandlerUnlock(context, {
           object_type,
           object_name: 'O',

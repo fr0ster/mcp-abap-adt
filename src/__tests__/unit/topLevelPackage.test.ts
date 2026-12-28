@@ -16,11 +16,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import {
-  TOOL_DEFINITION as HandlerLock,
-  handleHandlerLock,
-  handleHandlerLock as lockOrUnlock,
-} from '../../../compact-modify/src/handlers/handleHandlerLock';
-import {
   TOOL_DEFINITION as HandlerWrite,
   handleHandlerWrite,
 } from '../../../compact-modify/src/handlers/handleHandlerWrite';
@@ -66,16 +61,8 @@ const TOOLS: Readonly<Record<string, Send>> = {
     defineTool(HandlerWrite, handleHandlerWrite).call(context, args),
   LockObjectLow: (context, args) =>
     defineTool(LockObjectLow, handleLockObject).call(context, args),
-  HandlerLock: (context, args) =>
-    defineTool(HandlerLock, handleHandlerLock).call(context, args),
   UnlockObjectLow: (context, args) =>
     defineTool(UnlockObjectLow, handleUnlockObject).call(context, args),
-  // The unlock of the merged HandlerLock, under its own key here.
-  HandlerUnlock: (context, args) =>
-    defineTool(HandlerLock, lockOrUnlock).call(context, {
-      ...args,
-      action: 'unlock',
-    }),
 };
 
 /** The requests one call sends on `variant`, and what it answered. */
@@ -170,7 +157,10 @@ describe('a top-level package: no super package', () => {
 
   const locks: ReadonlyArray<readonly [string, ToolArgs]> = [
     ['LockObjectLow', { object_type: 'package', object_name: PACKAGE }],
-    ['HandlerLock', { object_type: 'PACKAGE', object_name: PACKAGE }],
+    [
+      'HandlerWrite',
+      { action: 'lock', object_type: 'PACKAGE', object_name: PACKAGE },
+    ],
   ];
 
   for (const variant of VARIANTS) {
@@ -190,7 +180,7 @@ describe('a top-level package: no super package', () => {
       { object_type: 'package', object_name: PACKAGE, lock_handle: HANDLE },
     ],
     [
-      'HandlerLock',
+      'HandlerWrite',
       {
         action: 'unlock',
         object_type: 'PACKAGE',

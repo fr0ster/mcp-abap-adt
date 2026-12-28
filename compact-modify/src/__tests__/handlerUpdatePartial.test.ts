@@ -1,16 +1,17 @@
 /**
- * Compact `HandlerUpdatePartial` (spec §8): one operation, the update of a
- * part under the lock the model holds. Its requests are the base read(s),
- * the `PUT` under the given handle and the read back — no lock, no unlock,
- * no check, no activation. Real adt-clients code runs over a recording
- * connection; nothing of it is doubled.
+ * Compact `HandlerWrite` update with `part: edits` (spec §8, the partial
+ * update): one operation, the update of a part under the lock the model
+ * holds. Its requests are the base read(s), the `PUT` under the given handle
+ * and the read back — no lock, no unlock, no check, no activation. Real
+ * adt-clients code runs over a recording connection; nothing of it is
+ * doubled.
  *
  * Pinned: the trace per row of spec §3 with the given handle; a handle the
  * instance does not hold refused before any request (the server's
  * `heldLockOf`, and the handler's own check); drift and every refusal with
- * zero `PUT`; the schema (`lock_handle` required, no `activate`, no program
- * or include on the cloud); the tool in every compact write set and in no
- * compact `-ro` set.
+ * zero `PUT`; what it takes (`lock_handle`, `source_hash` and `edits`
+ * required, no program or include on the cloud); HandlerWrite in every
+ * compact write set and in no compact `-ro` set.
  */
 
 import assert from 'node:assert/strict';
@@ -24,10 +25,6 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { moduleMetadataDocument } from '../../../src/__tests__/helpers/functionModuleMetadata';
 import { holding } from '../../../src/__tests__/helpers/heldLocks';
-import {
-  declaredRequired,
-  listedJson,
-} from '../../../src/__tests__/helpers/listedJson';
 import { setSystemContext } from '../../../src/__tests__/helpers/processSystemContext';
 import {
   LOCK_SUCCESS_XML,
@@ -35,6 +32,7 @@ import {
 } from '../../../src/__tests__/helpers/recordingConnection';
 import { TestMcpServer } from '../../../src/__tests__/helpers/TestMcpServer';
 import { COMPACT_READ_ONLY_TOOL_NAMES } from '../../../src/lib/access/compactReadOnlyTools';
+import { COMPACT_UPDATE_PARTIAL } from '../../../src/lib/compact/sourceParts';
 import { noopLogger } from '../../../src/lib/handlerLogger';
 import {
   defineTool,
@@ -50,10 +48,11 @@ import { declareSystemKind } from '../../../src/lib/systemKind';
 import { compactToolSetOf, readOnlyToolNames } from '../../../src/lib/toolSet';
 import { CompactModifyHandlersGroup, compactModifyEntries } from '../group';
 import {
-  handleHandlerUpdatePartial,
+  handleHandlerWrite,
   TOOL_DEFINITION,
-} from '../handlers/handleHandlerUpdatePartial';
+} from '../handlers/handleHandlerWrite';
 
+/** The former tool's name: no set serves it any more. */
 const TOOL = 'HandlerUpdatePartial';
 const HANDLE = 'HANDLE-OF-THE-MODEL';
 /** The handle the recording connection's every LOCK answers. */
@@ -164,10 +163,13 @@ const read = (include: string, version: 'active' | 'inactive') =>
 
 interface Row {
   name: string;
+  /** The object as HandlerWrite names it, and the include it addresses. */
   args: {
     object_type: string;
     object_name: string;
-    function_group_name?: string;
+    parent_name?: string;
+    include?: string;
+    program_include?: string;
   };
   include: string;
   /** The function module: its group check first, its long-polling read back. */
@@ -183,7 +185,7 @@ const ROWS: Row[] = [
   ...['implementations', 'definitions', 'macros', 'testclasses'].map(
     (local): Row => ({
       name: `CLASS ${local}`,
-      args: { object_type: 'CLASS', object_name: 'zcl_a' },
+      args: { object_type: 'CLASS', object_name: 'zcl_a', include: local },
       include: `${CLASS_URL}/includes/${local}`,
     }),
   ),
@@ -204,7 +206,11 @@ const ROWS: Row[] = [
   },
   {
     name: "FUNCTION_GROUP's include",
-    args: { object_type: 'FUNCTION_GROUP', object_name: 'zfg' },
+    args: {
+      object_type: 'FUNCTION_GROUP',
+      object_name: 'zfg',
+      program_include: 'lzfgtop',
+    },
     include: '/sap/bc/adt/functions/groups/zfg/includes/lzfgtop/source/main',
   },
   {
@@ -212,7 +218,7 @@ const ROWS: Row[] = [
     args: {
       object_type: 'FUNCTION_MODULE',
       object_name: 'z_fm',
-      function_group_name: 'zfg',
+      parent_name: 'zfg',
     },
     include: `${FM_URL}/source/main`,
     module: true,
@@ -246,18 +252,6 @@ function repliesOf(
 
 function callOf(row: Row, extra: ToolArgs = {}): ToolArgs {
   return {
-    ...row.args,
-    include: row.include,
-    source_hash: sourceHash(T),
-    edits: [CHANGE_LINE_3],
-    lock_handle: HANDLE,
-    ...extra,
-  };
-}
-
-/** The same edit as HandlerWrite takes it: the class's own source, no link. */
-function writeCallOf(row: Row, extra: ToolArgs = {}): ToolArgs {
-  return {
     action: 'update',
     part: 'edits',
     ...row.args,
@@ -269,7 +263,7 @@ function writeCallOf(row: Row, extra: ToolArgs = {}): ToolArgs {
 }
 
 /** The served entry, its schema parsed for the connection's variant. */
-const entry = defineTool(TOOL_DEFINITION, handleHandlerUpdatePartial);
+const entry = defineTool(TOOL_DEFINITION, handleHandlerWrite);
 
 /** A call of the served entry with `HANDLE` held by the instance. */
 async function call(
@@ -286,6 +280,21 @@ async function call(
   return { isError: answer.isError === true, payload: payloadOf(answer) };
 }
 
+/**
+ * Whether a call with `HANDLE` held is refused: rejected by the contract, or
+ * answered as an error by the group's own rules.
+ */
+async function refusedCall(
+  connection: IAbapConnection,
+  args: ToolArgs,
+): Promise<boolean> {
+  try {
+    return (await call(connection, args)).isError;
+  } catch {
+    return true;
+  }
+}
+
 const isPut = (s: Sent) => s.method === 'PUT';
 const isLockOrUnlock = (s: Sent) => s.url.includes('_action=');
 
@@ -293,7 +302,7 @@ const isLockOrUnlock = (s: Sent) => s.url.includes('_action=');
 // The trace per row.
 // ---------------------------------------------------------------------------
 
-describe('HandlerUpdatePartial: the trace per row under the given handle', () => {
+describe('HandlerWrite part edits: the trace per row under the given handle', () => {
   for (const row of ROWS) {
     it(`${row.name}: the base reads, the PUT with the handle, the read back; no lock, unlock or check`, async () => {
       const ours = routed(repliesOf(row, T, T, M));
@@ -353,7 +362,7 @@ describe('HandlerUpdatePartial: the trace per row under the given handle', () =>
 // A handle the instance does not hold.
 // ---------------------------------------------------------------------------
 
-describe('HandlerUpdatePartial: a handle the instance does not hold', () => {
+describe('HandlerWrite part edits: a handle the instance does not hold', () => {
   it('called directly: refused, nothing sent', async () => {
     const ours = routed(repliesOf(CLASS_ROW, T, T, M));
     for (const context of [
@@ -411,7 +420,7 @@ describe('HandlerUpdatePartial: a handle the instance does not hold', () => {
 
   it('through a server instance: refused before a connection is taken, nothing sent', async () => {
     const server = await instance();
-    const answer = await server.call('HandlerWrite', writeCallOf(CLASS_ROW));
+    const answer = await server.call('HandlerWrite', callOf(CLASS_ROW));
     await server.close();
     assert.equal(answer.isError, true);
     assert.ok(
@@ -433,7 +442,7 @@ describe('HandlerUpdatePartial: a handle the instance does not hold', () => {
     assert.equal(locked.payload.lock_handle, ISSUED);
     const answer = await server.call(
       'HandlerWrite',
-      writeCallOf(CLASS_ROW, { lock_handle: ISSUED }),
+      callOf(CLASS_ROW, { lock_handle: ISSUED }),
     );
     await server.close();
     assert.equal(answer.isError, false, JSON.stringify(answer.payload));
@@ -455,7 +464,7 @@ describe('HandlerUpdatePartial: a handle the instance does not hold', () => {
 // Drift and the refusals: zero PUT.
 // ---------------------------------------------------------------------------
 
-describe('HandlerUpdatePartial: drift and every refusal, zero PUT', () => {
+describe('HandlerWrite part edits: drift and every refusal, zero PUT', () => {
   it('source_changed: the current hash, the base reads only', async () => {
     const ours = routed(repliesOf(CLASS_ROW, M, M, M));
     const answer = await call(ours.connection, callOf(CLASS_ROW));
@@ -532,7 +541,7 @@ describe('HandlerUpdatePartial: drift and every refusal, zero PUT', () => {
       callOf(CLASS_ROW, {
         object_type: 'PROGRAM',
         object_name: 'zprog',
-        include: '/sap/bc/adt/programs/includes/zprog_top/source/main',
+        program_include: 'zprog_top',
       }),
       {
         code: 'include_not_member',
@@ -543,22 +552,6 @@ describe('HandlerUpdatePartial: drift and every refusal, zero PUT', () => {
       },
     ],
     [
-      'include_not_member: a function module under FUNCTION_GROUP',
-      callOf(CLASS_ROW, {
-        object_type: 'FUNCTION_GROUP',
-        object_name: 'zfg',
-        include: `${FM_URL}/source/main`,
-      }),
-      {
-        code: 'include_not_member',
-        include: `${FM_URL}/source/main`,
-        write_as: 'FUNCTION_MODULE',
-        message:
-          'The include is not written as FUNCTION_GROUP: write it with object_type FUNCTION_MODULE, nothing was sent.',
-      },
-    ],
-    ['edits_empty', callOf(CLASS_ROW, { edits: [] }), { code: 'edits_empty' }],
-    [
       'diff_malformed',
       callOf(CLASS_ROW, {
         edits: [CHANGE_LINE_3, { relative_to: 'include', diff: 'no hunk' }],
@@ -566,19 +559,8 @@ describe('HandlerUpdatePartial: drift and every refusal, zero PUT', () => {
       { code: 'diff_malformed', edit: 1 },
     ],
     [
-      'include_not_member',
-      callOf(CLASS_ROW, {
-        include: '/sap/bc/adt/oo/classes/zcl_b/source/main',
-      }),
-      { code: 'include_not_member', write_as: undefined },
-    ],
-    [
       'not_writable',
-      callOf(CLASS_ROW, {
-        object_type: 'FUNCTION_GROUP',
-        object_name: 'zfg',
-        include: '/sap/bc/adt/functions/groups/zfg/source/main',
-      }),
+      callOf(CLASS_ROW, { object_type: 'FUNCTION_GROUP', object_name: 'zfg' }),
       { code: 'not_writable' },
     ],
   ];
@@ -632,14 +614,9 @@ describe('HandlerUpdatePartial: drift and every refusal, zero PUT', () => {
 // The schema.
 // ---------------------------------------------------------------------------
 
-describe('HandlerUpdatePartial: the schema', () => {
-  const members = (variant: 'onprem' | 'cloud') => {
-    const shape = schemaOn(TOOL_DEFINITION, variant).shape;
-    return Reflect.get(shape.object_type, 'options');
-  };
-
+describe('HandlerWrite part edits: what it takes', () => {
   it('on premise every type read in parts; on the cloud no PROGRAM or INCLUDE', () => {
-    assert.deepStrictEqual(members('onprem'), [
+    assert.deepStrictEqual(COMPACT_UPDATE_PARTIAL.onprem, [
       'CLASS',
       'INTERFACE',
       'PROGRAM',
@@ -647,7 +624,7 @@ describe('HandlerUpdatePartial: the schema', () => {
       'FUNCTION_GROUP',
       'FUNCTION_MODULE',
     ]);
-    assert.deepStrictEqual(members('cloud'), [
+    assert.deepStrictEqual(COMPACT_UPDATE_PARTIAL.cloud, [
       'CLASS',
       'INTERFACE',
       'FUNCTION_GROUP',
@@ -662,10 +639,7 @@ describe('HandlerUpdatePartial: the schema', () => {
     )) {
       const ours = routed();
       declareSystemKind(ours.connection, 'cloud');
-      await assert.rejects(
-        call(ours.connection, callOf(row)),
-        /Invalid arguments for tool HandlerUpdatePartial/,
-      );
+      assert.equal(await refusedCall(ours.connection, callOf(row)), true);
       assert.deepStrictEqual(ours.sent, []);
     }
   });
@@ -673,63 +647,36 @@ describe('HandlerUpdatePartial: the schema', () => {
   for (const [what, args] of [
     ['without lock_handle', { lock_handle: undefined }],
     ['with a blank lock_handle', { lock_handle: '  ' }],
+    ['without source_hash', { source_hash: undefined }],
+    ['without edits', { edits: undefined }],
+    ['with no edit', { edits: [] }],
     [
       'a part edit without its lines',
       { edits: [{ relative_to: 'part', diff: CHANGE_LINE_3.diff }] },
     ],
     ['version workingArea', { version: 'workingArea' }],
   ] as const) {
-    it(`a call ${what}: refused by the schema, nothing sent`, async () => {
+    it(`a call ${what}: refused, nothing sent`, async () => {
       const ours = routed();
       const base = callOf(CLASS_ROW, args);
       const sent = Object.fromEntries(
         Object.entries(base).filter(([, value]) => value !== undefined),
       );
-      await assert.rejects(
-        call(ours.connection, sent),
-        /Invalid arguments for tool HandlerUpdatePartial/,
-      );
+      assert.equal(await refusedCall(ours.connection, sent), true);
       assert.deepStrictEqual(ours.sent, []);
     });
   }
 
-  it('a function module without function_group_name passes the schema: its group comes from the repository search', () => {
+  it('a function module without its group passes the contract: its group comes from the repository search', () => {
     for (const variant of ['onprem', 'cloud'] as const) {
       const schema = schemaOn(TOOL_DEFINITION, variant);
       const parsed = schema.safeParse(
         callOf(CLASS_ROW, {
           object_type: 'FUNCTION_MODULE',
           object_name: 'z_fm',
-          include: `${FM_URL}/source/main`,
         }),
       );
       assert.equal(parsed.success, true, variant);
-    }
-  });
-
-  it('names lock_handle required and takes no activate, on both variants', () => {
-    for (const variant of ['onprem', 'cloud'] as const) {
-      const schema = schemaOn(TOOL_DEFINITION, variant);
-      assert.deepStrictEqual(declaredRequired(schema), [
-        'object_type',
-        'object_name',
-        'include',
-        'source_hash',
-        'edits',
-        'lock_handle',
-      ]);
-      assert.equal(listedJson(schema).properties?.activate, undefined, variant);
-    }
-  });
-
-  it('the object_type words name the lock each type writes under', () => {
-    const text =
-      TOOL_DEFINITION.inputSchema.shape.object_type.description ?? '';
-    for (const words of [
-      'CLASS: a class or its local includes, under the lock of the class.',
-      'FUNCTION_GROUP: an include of the group, under the lock of that include, locked as FUNCTION_INCLUDE.',
-    ]) {
-      assert.ok(text.includes(words), `${words}\n${text}`);
     }
   });
 });
@@ -738,7 +685,7 @@ describe('HandlerUpdatePartial: the schema', () => {
 // The sets.
 // ---------------------------------------------------------------------------
 
-describe('HandlerUpdatePartial: the sets', () => {
+describe('HandlerWrite part edits: the sets', () => {
   it("in the modify half as HandlerWrite's update, with the server-side held-lock reader", () => {
     const found = compactModifyEntries().find(
       (each) => each.toolDefinition.name === 'HandlerWrite',

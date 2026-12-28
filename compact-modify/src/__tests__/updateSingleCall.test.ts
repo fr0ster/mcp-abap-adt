@@ -28,14 +28,16 @@ import { format, isDeepStrictEqual } from 'node:util';
 import {
   CLASS_INCLUDE_TYPES,
   COMPACT_UPDATE,
-  compactLockSchema,
   memberTokens,
   WRITE_TYPES,
 } from '@mcp-abap-adt/lib/compact-shared';
-import type { HandlerContext } from '@mcp-abap-adt/lib/handlers';
+import type { HandlerContext, ToolArgs } from '@mcp-abap-adt/lib/handlers';
 import { HeldLocks } from '@mcp-abap-adt/lib/state';
 import { moduleMetadataDocument } from '../../../src/__tests__/helpers/functionModuleMetadata';
-import { callWrite } from '../../../src/__tests__/helpers/handlerWriteCalls';
+import {
+  callLock,
+  callWrite,
+} from '../../../src/__tests__/helpers/handlerWriteCalls';
 import { holding } from '../../../src/__tests__/helpers/heldLocks';
 import { jsonAt, listedJson } from '../../../src/__tests__/helpers/listedJson';
 import { setSystemContext } from '../../../src/__tests__/helpers/processSystemContext';
@@ -44,18 +46,12 @@ import { handleUpdateUnderLock } from '../../../src/handlers/common/low/handleUp
 import { COMPACT_UPDATE_TAKES } from '../../../src/lib/compact/compactSchemas';
 import { WRITE_CONTRACT } from '../../../src/lib/compact/write/definitions';
 import { resetSystemContextCache } from '../../../src/lib/systemContext';
-import {
-  TOOL_DEFINITION as HandlerLock,
-  handleHandlerLock,
-  handleHandlerLock as lockOrUnlock,
-} from '../handlers/handleHandlerLock';
 import { TOOL_DEFINITION } from '../handlers/handleHandlerWrite';
+import { unlockAction } from '../handlers/unlockAction';
 
-/** An unlock, as the merged HandlerLock takes it: `action: 'unlock'`. */
-const handleHandlerUnlock = (
-  context: Parameters<typeof lockOrUnlock>[0],
-  args: Omit<Parameters<typeof lockOrUnlock>[1], 'action'>,
-) => lockOrUnlock(context, { ...args, action: 'unlock' });
+/** An unlock: HandlerWrite's `action: 'unlock'`. */
+const handleHandlerUnlock = (context: HandlerContext, args: ToolArgs) =>
+  callLock(context, { ...args, action: 'unlock' });
 
 // The process declares its system type, as every launcher requires: the ADT
 // client is the declared variant's (`variantOf`), never a default.
@@ -923,15 +919,24 @@ describe('HandlerWrite update: its rules and the types it advertises', () => {
   });
 });
 
-describe('HandlerLock and HandlerUnlock take the service types', () => {
+describe('HandlerWrite lock and unlock take the service types', () => {
   withSystemContext();
 
-  it('their schemas name the service types', () => {
-    for (const schema of [compactLockSchema]) {
-      const named = jsonAt(listedJson(schema), 'object_type').enum;
-      assert.ok(Array.isArray(named));
-      for (const type of ['SERVICE_DEFINITION', 'SERVICE_BINDING']) {
-        assert.ok(named.some((e) => isDeepStrictEqual(e, type)));
+  it('they take the service types, and the schema names them', () => {
+    const named = jsonAt(
+      listedJson(TOOL_DEFINITION.inputSchema),
+      'object_type',
+    ).enum;
+    assert.ok(Array.isArray(named));
+    for (const type of ['SERVICE_DEFINITION', 'SERVICE_BINDING']) {
+      assert.ok(named.some((e) => isDeepStrictEqual(e, type)));
+      for (const action of ['lock', 'unlock'] as const) {
+        for (const variant of ['onprem', 'cloud'] as const) {
+          assert.ok(
+            WRITE_TYPES[action][variant].some((t) => t === type),
+            `${action} ${variant} ${type}`,
+          );
+        }
       }
     }
   });
@@ -944,7 +949,7 @@ describe('HandlerLock and HandlerUnlock take the service types', () => {
       format('%s: the lock is one LOCK, the unlock one UNLOCK', object_type),
       async () => {
         const locked = await run('answered', (context) =>
-          handleHandlerLock(context, { object_type, object_name }),
+          callLock(context, { object_type, object_name }),
         );
         assert.equal(locked.sent.length, 1);
         assert.ok(locked.sent[0].url.toLowerCase().includes(uri));
@@ -967,23 +972,17 @@ describe('HandlerLock and HandlerUnlock take the service types', () => {
     );
   }
 
-  for (const [_tool, variants] of [
-    ['HandlerLock', HandlerLock.variants],
-  ] satisfies [string, typeof HandlerLock.variants][]) {
+  for (const action of ['lock', 'unlock'] as const) {
     it(
       format(
-        '%s locks a table type on both variants, an include on premise only',
-        _tool,
+        'HandlerWrite %s locks a table type on both variants, an include on premise only',
+        action,
       ),
       () => {
-        const onprem =
-          jsonAt(listedJson(variants.onprem.inputSchema), 'object_type').enum ??
-          [];
-        const cloud =
-          jsonAt(listedJson(variants.cloud.inputSchema), 'object_type').enum ??
-          [];
+        const onprem: readonly string[] = WRITE_TYPES[action].onprem;
+        const cloud: readonly string[] = WRITE_TYPES[action].cloud;
         for (const type of ['INCLUDE', 'TABLE_TYPE']) {
-          assert.ok(onprem.some((e) => isDeepStrictEqual(e, type)));
+          assert.ok(onprem.includes(type), type);
         }
         assert.ok(cloud.includes('TABLE_TYPE'));
         assert.ok(!cloud.includes('INCLUDE'));
@@ -1021,7 +1020,7 @@ describe('HandlerLock and HandlerUnlock take the service types', () => {
       format('%s: the lock is one LOCK, the unlock one UNLOCK', object_type),
       async () => {
         const locked = await run('answered', (context) =>
-          handleHandlerLock(context, {
+          callLock(context, {
             object_type: object_type as never,
             object_name,
           }),
@@ -1049,7 +1048,7 @@ describe('HandlerLock and HandlerUnlock take the service types', () => {
 
   it('a service binding open in an editing session: its LOCK’s 403 is a lock with an empty handle, and the publication runs under it', async () => {
     const locked = await run('forbidden', (context) =>
-      handleHandlerLock(context, {
+      callLock(context, {
         object_type: 'SERVICE_BINDING' as never,
         object_name: 'ZSRVB_A',
       }),
@@ -1077,14 +1076,16 @@ describe('HandlerLock and HandlerUnlock take the service types', () => {
         _where,
       ),
       async () => {
+        // The unlock's target: HandlerWrite refuses a blank lock_handle
+        // before it (`WRITE_FILLED_NEEDS`), as the lock's route did.
         const answered = await run('answered', (context) =>
-          handleHandlerUnlock(
+          unlockAction(
             {
               ...context,
               ...(heldLocks ? { heldLocks } : {}),
             } as HandlerContext,
             {
-              object_type: 'SERVICE_BINDING' as never,
+              object_type: 'SERVICE_BINDING',
               object_name: 'ZSRVB_A',
               lock_handle: '',
             },
@@ -1103,7 +1104,7 @@ describe('HandlerLock and HandlerUnlock take the service types', () => {
 
   it('a 403 LOCK of another type stays a refusal', async () => {
     const refused = await run('forbidden', (context) =>
-      handleHandlerLock(context, {
+      callLock(context, {
         object_type: 'SERVICE_DEFINITION' as never,
         object_name: 'ZSRVD_A',
       }),
@@ -1113,7 +1114,7 @@ describe('HandlerLock and HandlerUnlock take the service types', () => {
 
   it('a refused LOCK of a service binding is answered as SAP sent it', async () => {
     const refused = await run('not-found', (context) =>
-      handleHandlerLock(context, {
+      callLock(context, {
         object_type: 'SERVICE_BINDING' as never,
         object_name: 'ZSRVB_A',
       }),

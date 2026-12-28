@@ -11,10 +11,10 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { BasicAuthProvider } from '@mcp-abap-adt/auth-providers';
-import { handleHandlerLock } from '../../../../compact-modify/src/handlers/handleHandlerLock';
 import { handleUpdateClass } from '../../../handlers/class/high/handleUpdateClass';
 import { resetSystemContextCache } from '../../../lib/systemContext';
 import { type AdtStandIn, adtStandIn } from '../../helpers/adtStandIn';
+import { callLock } from '../../helpers/handlerWriteCalls';
 import { setSystemContext } from '../../helpers/processSystemContext';
 import { installSocketCut, type SocketCut } from '../../helpers/socketCut';
 import { stateSystemKind } from '../../helpers/systemKind';
@@ -65,7 +65,7 @@ const unlocks = () =>
 describe('the registry sees the wire', () => {
   it('a LOCK answered with a handle is held, whoever sent it', async () => {
     const { connection, context } = await runConnection();
-    await handleHandlerLock(context, {
+    await callLock(context, {
       object_type: 'CLASS',
       object_name: 'ZCL_WIRE',
     });
@@ -106,7 +106,7 @@ describe('the registry sees the wire', () => {
 
   it('a lock only the wire saw is released by the cleanup, once, with its handle', async () => {
     const { connection, context } = await runConnection();
-    await handleHandlerLock(context, {
+    await callLock(context, {
       object_type: 'CLASS',
       object_name: 'ZCL_WIRE',
     });
@@ -121,11 +121,11 @@ describe('the registry sees the wire', () => {
   it("a session lost on one connection clears its locks, not another's", async () => {
     const run = await runConnection();
     const sibling = await runConnection();
-    await handleHandlerLock(run.context, {
+    await callLock(run.context, {
       object_type: 'CLASS',
       object_name: 'ZCL_RUN',
     });
-    await handleHandlerLock(sibling.context, {
+    await callLock(sibling.context, {
       object_type: 'CLASS',
       object_name: 'ZCL_SIB',
     });
@@ -148,7 +148,7 @@ describe('the registry sees the wire', () => {
       connection,
       logger: undefined as never,
     });
-    await handleHandlerLock(context, {
+    await callLock(context, {
       object_type: 'CLASS',
       object_name: 'ZCL_UNTRACKED',
     });

@@ -16,7 +16,9 @@ import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { callLock } from '../../../src/__tests__/helpers/handlerWriteCalls';
 import { holding } from '../../../src/__tests__/helpers/heldLocks';
+import { jsonAt, listedJson } from '../../../src/__tests__/helpers/listedJson';
 import { setSystemContext } from '../../../src/__tests__/helpers/processSystemContext';
 import {
   type RecordedRequest,
@@ -29,6 +31,7 @@ import {
 } from '../../../src/handlers/common/low/handleLockObject';
 import { TOOL_DEFINITION as UnlockObjectLow } from '../../../src/handlers/common/low/handleUnlockObject';
 import { handleUpdateFunctionInclude } from '../../../src/handlers/function_include/high/handleUpdateFunctionInclude';
+import { WRITE_TYPES } from '../../../src/lib/compact/write/definitions';
 import { noopLogger } from '../../../src/lib/handlerLogger';
 import {
   defineTool,
@@ -41,10 +44,7 @@ import { sourceHash } from '../../../src/lib/sourceParts/sourceHash';
 import { resetSystemContextCache } from '../../../src/lib/systemContext';
 import { declareSystemKind } from '../../../src/lib/systemKind';
 import { CompactModifyHandlersGroup } from '../group';
-import {
-  handleHandlerLock,
-  TOOL_DEFINITION,
-} from '../handlers/handleHandlerLock';
+import { TOOL_DEFINITION as HandlerWrite } from '../handlers/handleHandlerWrite';
 
 /** The handle the recording connection's every LOCK answers. */
 const ISSUED = 'B92E65858E83454C783181344F429D4BFD8E395D';
@@ -101,14 +101,14 @@ describe('HandlerLock FUNCTION_INCLUDE: the requests of UpdateFunctionInclude', 
       connection: compact,
       heldLocks: holding(),
     };
-    const locked = await handleHandlerLock(context, {
+    const locked = await callLock(context, {
       object_type: 'FUNCTION_INCLUDE',
       object_name: 'lzfgtop',
       function_group_name: 'zfg',
     });
     assert.equal(locked.isError, false, textOf(locked));
     assert.ok(textOf(locked).includes(ISSUED));
-    const unlocked = await handleHandlerLock(context, {
+    const unlocked = await callLock(context, {
       action: 'unlock',
       object_type: 'FUNCTION_INCLUDE',
       object_name: 'lzfgtop',
@@ -126,7 +126,7 @@ describe('HandlerLock FUNCTION_INCLUDE: the requests of UpdateFunctionInclude', 
   for (const action of ['lock', 'unlock'] as const) {
     it(`${action} without function_group_name: refused, nothing sent`, async () => {
       const connection = connectionOn();
-      const answer = await handleHandlerLock(
+      const answer = await callLock(
         { connection, heldLocks: holding(ISSUED) },
         {
           action,
@@ -149,7 +149,7 @@ describe('HandlerLock FUNCTION_INCLUDE: the requests of UpdateFunctionInclude', 
   for (const action of ['lock', 'unlock'] as const) {
     it(`${action} with GROUP|INCLUDE in object_name: refused, nothing sent`, async () => {
       const connection = connectionOn();
-      const answer = await handleHandlerLock(
+      const answer = await callLock(
         { connection, heldLocks: holding(ISSUED) },
         {
           action,
@@ -173,7 +173,7 @@ describe('HandlerLock FUNCTION_INCLUDE: the requests of UpdateFunctionInclude', 
   for (const action of ['lock', 'unlock'] as const) {
     it(`${action} with a | in function_group_name: refused, nothing sent`, async () => {
       const connection = connectionOn();
-      const answer = await handleHandlerLock(
+      const answer = await callLock(
         { connection, heldLocks: holding(ISSUED) },
         {
           action,
@@ -214,14 +214,20 @@ describe('HandlerLock FUNCTION_INCLUDE: the requests of UpdateFunctionInclude', 
     assert.deepStrictEqual(connection.requests, []);
   });
 
-  it('is offered on premise and on the cloud, with function_group_name', () => {
+  it('is offered on premise and on the cloud, its group in parent_name', () => {
     for (const variant of ['onprem', 'cloud'] as const) {
-      const shape = schemaOn(TOOL_DEFINITION, variant).shape;
+      const listed = listedJson(schemaOn(HandlerWrite, variant));
       assert.ok(
-        Reflect.get(shape.object_type, 'options').includes('FUNCTION_INCLUDE'),
+        jsonAt(listed, 'object_type').enum?.includes('FUNCTION_INCLUDE'),
         variant,
       );
-      assert.ok('function_group_name' in shape, variant);
+      assert.ok('parent_name' in (listed.properties ?? {}), variant);
+      for (const action of ['lock', 'unlock'] as const) {
+        assert.ok(
+          WRITE_TYPES[action][variant].includes('FUNCTION_INCLUDE'),
+          `${variant} ${action}`,
+        );
+      }
     }
   });
 });

@@ -7,14 +7,6 @@
 import { defineTool, type HandlerContext } from '@mcp-abap-adt/lib/handlers';
 import type * as z from 'zod';
 import {
-  TOOL_DEFINITION as HandlerActivate,
-  handleHandlerActivate,
-} from '../../handlers/handleHandlerActivate';
-import {
-  TOOL_DEFINITION as HandlerLock,
-  handleHandlerLock,
-} from '../../handlers/handleHandlerLock';
-import {
   TOOL_DEFINITION as HandlerRun,
   handleHandlerRun,
 } from '../../handlers/handleHandlerRun';
@@ -34,31 +26,9 @@ type Accepts<S extends z.ZodType, H> = [z.output<S>] extends [ArgsOf<H>]
   : false;
 
 export const pairings = [
-  defineTool(HandlerActivate, handleHandlerActivate),
-  defineTool(HandlerLock, handleHandlerLock),
   defineTool(HandlerRun, handleHandlerRun),
   defineTool(HandlerTransport, handleHandlerTransport),
 ];
-
-export const handlerActivateOnprem: Accepts<
-  (typeof HandlerActivate.variants)['onprem']['inputSchema'],
-  typeof handleHandlerActivate
-> = true;
-
-export const handlerActivateCloud: Accepts<
-  (typeof HandlerActivate.variants)['cloud']['inputSchema'],
-  typeof handleHandlerActivate
-> = true;
-
-export const handlerLockOnprem: Accepts<
-  (typeof HandlerLock.variants)['onprem']['inputSchema'],
-  typeof handleHandlerLock
-> = true;
-
-export const handlerLockCloud: Accepts<
-  (typeof HandlerLock.variants)['cloud']['inputSchema'],
-  typeof handleHandlerLock
-> = true;
 
 export const handlerRunOnprem: Accepts<
   (typeof HandlerRun.variants)['onprem']['inputSchema'],

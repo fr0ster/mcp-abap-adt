@@ -15,18 +15,16 @@ import type {
   IAbapConnection,
   IAbapRequestOptions,
 } from '@mcp-abap-adt/interfaces-adt-connection';
-import type { HandlerContext } from '@mcp-abap-adt/lib/handlers';
+import type { HandlerContext, ToolArgs } from '@mcp-abap-adt/lib/handlers';
+import { callLock } from '../../../src/__tests__/helpers/handlerWriteCalls';
 import { holding } from '../../../src/__tests__/helpers/heldLocks';
 import { recordingConnection } from '../../../src/__tests__/helpers/recordingConnection';
 import { LOCK_WENT_WITH_SESSION_WORDS } from '../../../src/lib/strategies/withLock';
 import { declareSystemKind } from '../../../src/lib/systemKind';
-import { handleHandlerLock as lockOrUnlock } from '../handlers/handleHandlerLock';
 
-/** An unlock, as the merged HandlerLock takes it: `action: 'unlock'`. */
-const handleHandlerUnlock = (
-  context: Parameters<typeof lockOrUnlock>[0],
-  args: Omit<Parameters<typeof lockOrUnlock>[1], 'action'>,
-) => lockOrUnlock(context, { ...args, action: 'unlock' });
+/** An unlock: HandlerWrite's `action: 'unlock'`. */
+const handleHandlerUnlock = (context: HandlerContext, args: ToolArgs) =>
+  callLock(context, { ...args, action: 'unlock' });
 
 process.env.SAP_SYSTEM_TYPE = 'onprem';
 

@@ -1,13 +1,16 @@
+/**
+ * `HandlerWrite`'s activate (spec §12): the single form's object, by its
+ * type or its ADT code, or the list form's objects, activated in one run.
+ * `HandlerWrite` places the names (`activationArgs`) and checks what its
+ * contract declares before it is called.
+ */
+
 import {
   acceptedOf,
   activationCallOf,
-  byVariant,
   COMPACT_ACTIVATE,
   COMPACT_ACTIVATE_ROUTES,
-  compactActivateParts,
-  compactActivateSchemaWithNamesFor,
   subResourceRefusal,
-  toolDescription,
 } from '@mcp-abap-adt/lib/compact-shared';
 import { type HandlerContext, variantOf } from '@mcp-abap-adt/lib/handlers';
 import {
@@ -18,7 +21,6 @@ import {
   withModuleParents,
 } from '@mcp-abap-adt/lib/handlers/write';
 import { return_error } from '@mcp-abap-adt/lib/utils';
-import type * as z from 'zod';
 
 /**
  * A function module is activated in a group activation addressed under its
@@ -47,24 +49,32 @@ function functionModuleReference(
   return group === '' ? { name: module } : { name: module, parentName: group };
 }
 
-export const TOOL_DEFINITION = {
-  name: 'HandlerActivate',
-  available_in: ['onprem', 'cloud'] as const,
-  ...byVariant((variant) => ({
-    description: toolDescription(compactActivateParts(variant)),
-    inputSchema: compactActivateSchemaWithNamesFor(
-      COMPACT_ACTIVATE[variant],
-      variant,
-    ),
-    members: COMPACT_ACTIVATE[variant],
-  })),
-} as const;
+/** One object of the list form, as the activation reads it. */
+export interface ActivationItem {
+  readonly name: string;
+  readonly type: string;
+  readonly uri?: string | undefined;
+  readonly parentName?: string | undefined;
+}
 
-type HandlerActivateArgs = z.output<typeof TOOL_DEFINITION.inputSchema>;
+/**
+ * What an activation takes: the single form's type or ADT code, name and
+ * parent (a function module's group as `function_group_name`), or the list
+ * form's objects; the pre-audit flag on either.
+ */
+export interface ActivationArgs {
+  readonly object_type?: string | undefined;
+  readonly object_name?: string | undefined;
+  readonly function_group_name?: string | undefined;
+  readonly object_adt_type?: string | undefined;
+  readonly parentName?: string | undefined;
+  readonly objects?: readonly ActivationItem[] | undefined;
+  readonly preaudit?: boolean | undefined;
+}
 
-export async function handleHandlerActivate(
+export async function activateObjects(
   context: HandlerContext,
-  args: HandlerActivateArgs,
+  args: ActivationArgs,
 ) {
   const called = activationCallOf(args);
   if (called.by === 'list') {

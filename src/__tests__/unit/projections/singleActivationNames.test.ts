@@ -13,7 +13,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { format } from 'node:util';
-import { handleHandlerActivate } from '../../../../compact-modify/src/handlers/handleHandlerActivate';
+import { activateObjects } from '../../../../compact-modify/src/handlers/activateTargets';
 import { handleActivateObjects } from '../../../handlers/common/high/handleActivateObjects';
 import { handleActivateObject } from '../../../handlers/common/low/handleActivateObject';
 import {
@@ -40,7 +40,7 @@ interface Route {
   readonly send: (context: HandlerContext, type: string) => Promise<unknown>;
   /**
    * Whether the route names a function module's group. Without it a module
-   * is addressed by nothing, by its name as by its code; HandlerActivate's
+   * is addressed by nothing, by its name as by its code; the compact activation's
    * own form for one is object_type FUNCTION_MODULE.
    */
   readonly groupNamed: boolean;
@@ -69,17 +69,17 @@ const ROUTES: readonly Route[] = [
     groupNamed: true,
   },
   {
-    tool: 'HandlerActivate objects[]',
+    tool: 'compact activateObjects objects[]',
     send: (context, type) =>
-      handleHandlerActivate(context, {
+      activateObjects(context, {
         objects: [{ name: 'ZA', type, parentName: 'ZFG_A' }],
       }),
     groupNamed: true,
   },
   {
-    tool: 'HandlerActivate object_adt_type',
+    tool: 'compact activateObjects object_adt_type',
     send: (context, type) =>
-      handleHandlerActivate(context, {
+      activateObjects(context, {
         object_name: 'ZA',
         object_adt_type: type,
       }),

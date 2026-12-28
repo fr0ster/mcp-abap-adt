@@ -23,7 +23,7 @@ import {
   ADT_UTILITY_CODES_ONPREM,
   type AdtApiTable,
 } from '@mcp-abap-adt/interfaces-adt';
-import { handleHandlerActivate } from '../../../../compact-modify/src/handlers/handleHandlerActivate';
+import { activateObjects } from '../../../../compact-modify/src/handlers/activateTargets';
 import { handleHandlerSearch } from '../../../../compact-readonly-entries/src/handlers/handleHandlerSearch';
 import { handleActivateObjects } from '../../../handlers/common/high/handleActivateObjects';
 import { handleActivateObject } from '../../../handlers/common/low/handleActivateObject';
@@ -82,16 +82,16 @@ const CODE_ARGUMENTS: readonly (readonly [string, Send])[] = [
       handleActivateObject(context, { objects: [{ name: 'ZV', type: value }] }),
   ],
   [
-    'HandlerActivate.objects[].type',
+    'compact activateObjects.objects[].type',
     (context, value) =>
-      handleHandlerActivate(context, {
+      activateObjects(context, {
         objects: [{ name: 'ZV', type: value }],
       }),
   ],
   [
-    'HandlerActivate.object_adt_type',
+    'compact activateObjects.object_adt_type',
     (context, value) =>
-      handleHandlerActivate(context, {
+      activateObjects(context, {
         object_name: 'ZV',
         object_adt_type: value,
       }),

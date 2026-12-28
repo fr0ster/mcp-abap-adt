@@ -18,13 +18,13 @@ mock.method(lockModule, 'lockObject', async () => ({
 }));
 
 import type { HandlerContext } from '@mcp-abap-adt/lib/handlers';
+import { callLock } from '../../../src/__tests__/helpers/handlerWriteCalls';
 import {
   LOCK_SUCCESS_XML,
   recordingConnection,
 } from '../../../src/__tests__/helpers/recordingConnection';
 import { HeldLocks } from '../../../src/lib/state/heldLocks';
 import { declareSystemKind } from '../../../src/lib/systemKind';
-import { handleHandlerLock } from '../handlers/handleHandlerLock';
 
 process.env.SAP_SYSTEM_TYPE = 'onprem';
 
@@ -40,7 +40,7 @@ it('answers the typed handle and state_handle, and keeps the lock', async () => 
     state: { handle: 'STATE_HANDLE_PLACEHOLDER' },
   } as unknown as HandlerContext;
 
-  const answered: any = await handleHandlerLock(context, {
+  const answered: any = await callLock(context, {
     object_type: 'CLASS',
     object_name: 'ZCL_A',
   });

@@ -12,8 +12,6 @@
 
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
-import { TOOL_DEFINITION as HandlerActivate } from '../../../../compact-modify/src/handlers/handleHandlerActivate';
-import { TOOL_DEFINITION as HandlerLock } from '../../../../compact-modify/src/handlers/handleHandlerLock';
 import { TOOL_DEFINITION as HandlerWrite } from '../../../../compact-modify/src/handlers/handleHandlerWrite';
 import {
   TOOL_DEFINITION as HandlerRead,
@@ -400,7 +398,7 @@ describe('HandlerWrite delete ADOBE_FORM: under the caller’s lock', () => {
 // Refused on cloud before any request, as a type group's writes are (its
 // read is served there; the cloud's table lists no `SFPF/5F`).
 describe('ADOBE_FORM on each variant', () => {
-  it('HandlerActivate lists the type on premise, not on cloud', () => {
+  it('HandlerWrite activate lists the type on premise, not on cloud', () => {
     const listed = (types: readonly string[]) => types.includes('ADOBE_FORM');
     assert.equal(listed(COMPACT_ACTIVATE.onprem), true);
     assert.equal(listed(COMPACT_ACTIVATE.cloud), false);
@@ -448,17 +446,14 @@ describe('ADOBE_FORM on each variant', () => {
       { action: 'delete', object_name: 'ZF1', lock_handle: HANDLE },
     ],
     [
-      'HandlerLock',
-      onBoth(schemaOn(HandlerLock, 'onprem'), schemaOn(HandlerLock, 'cloud')),
-      { object_name: 'ZF1' },
+      'HandlerWrite lock',
+      onBoth(schemaOn(HandlerWrite, 'onprem'), schemaOn(HandlerWrite, 'cloud')),
+      { action: 'lock', object_name: 'ZF1' },
     ],
     [
-      'HandlerActivate',
-      onBoth(
-        schemaOn(HandlerActivate, 'onprem'),
-        schemaOn(HandlerActivate, 'cloud'),
-      ),
-      { object_name: 'ZF1' },
+      'HandlerWrite activate',
+      onBoth(schemaOn(HandlerWrite, 'onprem'), schemaOn(HandlerWrite, 'cloud')),
+      { action: 'activate', object_name: 'ZF1' },
     ],
   ] as const;
   for (const [name, schema, args] of tools) {

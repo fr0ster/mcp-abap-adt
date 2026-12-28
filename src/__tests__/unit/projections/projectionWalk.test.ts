@@ -27,12 +27,6 @@ import {
   type AdtApiTable,
   type AdtUtilityCodeTable,
 } from '@mcp-abap-adt/interfaces-adt';
-import { handleHandlerActivate } from '../../../../compact-modify/src/handlers/handleHandlerActivate';
-import {
-  TOOL_DEFINITION as HandlerLock,
-  handleHandlerLock,
-  handleHandlerLock as lockOrUnlock,
-} from '../../../../compact-modify/src/handlers/handleHandlerLock';
 import { handleHandlerRun } from '../../../../compact-modify/src/handlers/handleHandlerRun';
 import {
   TOOL_DEFINITION as HandlerRead,
@@ -92,10 +86,17 @@ import {
 } from '../../../lib/compact/compactDescriptions';
 import { isMessageClassType } from '../../../lib/compact/compactObjectTypes';
 import { READ_TYPES } from '../../../lib/compact/readGroup';
-import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import type {
+  HandlerContext,
+  ToolArgs,
+} from '../../../lib/handlers/interfaces';
 import { resetSystemContextCache } from '../../../lib/systemContext';
 import { declareSystemKind } from '../../../lib/systemKind';
-import { callWrite } from '../../helpers/handlerWriteCalls';
+import {
+  callActivate,
+  callLock,
+  callWrite,
+} from '../../helpers/handlerWriteCalls';
 import { holding } from '../../helpers/heldLocks';
 import { setSystemContext } from '../../helpers/processSystemContext';
 import { PROJECTED_ARGUMENTS } from '../../helpers/projectedArguments';
@@ -104,11 +105,9 @@ import {
   recordingConnection,
 } from '../../helpers/recordingConnection';
 
-/** An unlock, as the merged HandlerLock takes it: `action: 'unlock'`. */
-const handleHandlerUnlock = (
-  context: Parameters<typeof lockOrUnlock>[0],
-  args: Omit<Parameters<typeof lockOrUnlock>[1], 'action'>,
-) => lockOrUnlock(context, { ...args, action: 'unlock' });
+/** An unlock: HandlerWrite's `action: 'unlock'`. */
+const handleHandlerUnlock = (context: HandlerContext, args: ToolArgs) =>
+  callLock(context, { ...args, action: 'unlock' });
 
 const TABLES: { readonly [V in ProjectionVariant]: AdtApiTable<string> } = {
   onprem: ADT_TYPES_ONPREM,
@@ -314,7 +313,7 @@ const METADATA_ONLY = new Set<string>([
 const objectNameOf = (member: string): string =>
   member === 'FUNCTION_MODULE' ? 'ZFG_A|Z_FM_A' : 'ZOBJ_A';
 
-/** HandlerLock's group of a function include, which it names beside it. */
+/** The lock's group of a function include, which it names beside it. */
 const groupOf = (member: string): { function_group_name?: string } =>
   member === 'FUNCTION_INCLUDE' ? { function_group_name: 'ZFG_A' } : {};
 
@@ -530,7 +529,7 @@ const WALKS: Readonly<Record<string, Walk>> = {
     values: COMPACT_ACTIVATE,
     // A function module is named under its group, as the description says.
     send: (context, value) =>
-      handleHandlerActivate(context, {
+      callActivate(context, {
         object_type: value,
         object_name: objectNameOf(value),
       }),
@@ -552,8 +551,8 @@ const WALKS: Readonly<Record<string, Walk>> = {
   'HandlerLock.object_type': walk({
     values: COMPACT_LOCK,
     send: (context, value, variant) =>
-      handleHandlerLock(context, {
-        ...compactArguments(stated(HandlerLock, variant), value),
+      callLock(context, {
+        ...compactArguments(stated({ name: 'HandlerLock' }, variant), value),
         object_type: value,
         object_name: objectNameOf(value),
         ...groupOf(value),

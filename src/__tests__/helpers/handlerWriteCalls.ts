@@ -79,3 +79,102 @@ export async function callWrite(
     throw error;
   }
 }
+
+/** `name` of a function module as `GROUP|MODULE`: the module alone and its group, or `undefined`. */
+function joinedModule(
+  type: ToolArgs[string],
+  name: ToolArgs[string],
+): { readonly module: string; readonly group: string } | undefined {
+  if (type !== 'FUNCTION_MODULE' || typeof name !== 'string') return undefined;
+  const bar = name.indexOf('|');
+  if (bar < 0) return undefined;
+  return { group: name.slice(0, bar), module: name.slice(bar + 1) };
+}
+
+/**
+ * A lock's or an unlock's arguments as `HandlerWrite` takes them, from the
+ * ones a test names the object with as the lock target reads them: `action`
+ * `lock` unless given, a function include's `function_group_name` as
+ * `parent_name` (any other type's, and `super_package`, read by nothing, so
+ * left out), a function module's `GROUP|MODULE` as the module in
+ * `object_name` and its group in `parent_name`; every other field as given.
+ */
+export function lockArgsOf(args: ToolArgs): ToolArgs {
+  const placed: Record<string, ToolArgs[string]> = { action: 'lock' };
+  for (const [name, value] of Object.entries(args)) {
+    if (name === 'super_package') continue;
+    if (name !== 'function_group_name') placed[name] = value;
+    else if (args.object_type === 'FUNCTION_INCLUDE')
+      placed.parent_name = value;
+  }
+  const joined = joinedModule(args.object_type, args.object_name);
+  if (joined !== undefined) {
+    placed.object_name = joined.module;
+    placed.parent_name = joined.group;
+  }
+  return placed;
+}
+
+/**
+ * An activation's arguments as `HandlerWrite` takes them, from the ones a
+ * test names the objects with as the activation reads them: a function
+ * module's `function_group_name`, or any other object's `parentName`, as
+ * `parent_name` (the other read by nothing, so left out), a function
+ * module's `GROUP|MODULE` split as {@link lockArgsOf} splits it (left as
+ * given beside a group of its own, which HandlerWrite refuses), each item
+ * of `objects` as `object_name`, `object_adt_type`, `uri`, `parent_name`.
+ */
+export function activateArgsOf(args: ToolArgs): ToolArgs {
+  const module = args.object_type === 'FUNCTION_MODULE';
+  const placed: Record<string, ToolArgs[string]> = { action: 'activate' };
+  for (const [name, value] of Object.entries(args)) {
+    if (name === 'function_group_name') {
+      if (module) placed.parent_name = value;
+    } else if (name === 'parentName') {
+      if (!module) placed.parent_name = value;
+    } else if (name === 'objects' && Array.isArray(value)) {
+      placed.objects = value.map((item: unknown) => {
+        if (typeof item !== 'object' || item === null) return item;
+        const moved: Record<string, unknown> = {};
+        for (const [field, given] of Object.entries(item)) {
+          if (field === 'name') moved.object_name = given;
+          else if (field === 'type') moved.object_adt_type = given;
+          else if (field === 'parentName') moved.parent_name = given;
+          else moved[field] = given;
+        }
+        return moved;
+      });
+    } else placed[name] = value;
+  }
+  // A group named twice is left as given: HandlerWrite refuses the joined name.
+  const joined = joinedModule(args.object_type, args.object_name);
+  if (joined !== undefined && placed.parent_name === undefined) {
+    placed.object_name = joined.module;
+    placed.parent_name = joined.group;
+  }
+  return placed;
+}
+
+/**
+ * `HandlerWrite` lock or unlock through its entry, from the lock target's
+ * arguments ({@link lockArgsOf}): a refusal of its contract, or a throw of
+ * the target, rejects, as the entry rejects.
+ */
+export function callLock(
+  context: HandlerContext,
+  args: ToolArgs,
+): Promise<ToolResultLike> {
+  return entry.call(context, lockArgsOf(args));
+}
+
+/**
+ * `HandlerWrite` activate through its entry, from the activation's
+ * arguments ({@link activateArgsOf}): a refusal of its contract, or a throw
+ * of the target, rejects, as the entry rejects.
+ */
+export function callActivate(
+  context: HandlerContext,
+  args: ToolArgs,
+): Promise<ToolResultLike> {
+  return entry.call(context, activateArgsOf(args));
+}

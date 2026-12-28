@@ -19,7 +19,6 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { format } from 'node:util';
 import { buildObjectUri } from '@mcp-abap-adt/adt-clients/core';
-import { handleHandlerActivate } from '../../../compact-modify/src/handlers/handleHandlerActivate';
 import { handleActivateObjects as handleActivateObjectsOf } from '../../handlers/common/high/handleActivateObjects';
 import { handleActivateObject as handleActivateObjectOf } from '../../handlers/common/low/handleActivateObject';
 import { handleGetActivationResults } from '../../handlers/common/readonly/handleGetActivationRun';
@@ -34,6 +33,7 @@ import { resetSystemContextCache } from '../../lib/systemContext';
 import { declareSystemKind } from '../../lib/systemKind';
 import { corpusBody } from '../helpers/adtCorpus';
 import { RUNS_SERVED } from '../helpers/capabilities';
+import { callActivate } from '../helpers/handlerWriteCalls';
 import { setSystemContext } from '../helpers/processSystemContext';
 import { recordingConnection } from '../helpers/recordingConnection';
 
@@ -325,7 +325,7 @@ describe('activation answers follow SAP’s verdict', () => {
     const connection = finishedRun(CANCELLED);
     declareSystemKind(connection, 'onprem');
     const payload = payloadOf(
-      await handleHandlerActivate(
+      await callActivate(
         { connection, capabilities: RUNS_SERVED },
         { objects: OBJECTS },
       ),

@@ -14,7 +14,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { format } from 'node:util';
-import { handleHandlerActivate } from '../../../../compact-modify/src/handlers/handleHandlerActivate';
+import { activateObjects } from '../../../../compact-modify/src/handlers/activateTargets';
 import { handleActivateObjects } from '../../../handlers/common/high/handleActivateObjects';
 import { handleSearchObject } from '../../../handlers/search/readonly/handleSearchObject';
 import { handleGetNodeStructure } from '../../../handlers/system/low/handleGetNodeStructure';
@@ -52,9 +52,9 @@ const SERVED: readonly (readonly [string, Send])[] = [
       }),
   ],
   [
-    'HandlerActivate.objects[].type',
+    'compact activateObjects.objects[].type',
     (context, value) =>
-      handleHandlerActivate(context, {
+      activateObjects(context, {
         objects: [{ name: 'ZV', type: value }],
       }),
   ],

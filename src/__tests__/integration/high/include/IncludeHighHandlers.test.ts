@@ -39,11 +39,6 @@ import { compactModifyEntries } from '@mcp-abap-adt/compact-modify';
 import { compactReadOnlyEntries } from '@mcp-abap-adt/compact-readonly-entries';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import * as z from 'zod';
-import { handleHandlerActivate } from '../../../../../compact-modify/src/handlers/handleHandlerActivate';
-import {
-  handleHandlerLock,
-  handleHandlerLock as lockOrUnlock,
-} from '../../../../../compact-modify/src/handlers/handleHandlerLock';
 import { handleHandlerWrite } from '../../../../../compact-modify/src/handlers/handleHandlerWrite';
 import {
   TOOL_DEFINITION as HANDLER_READ,
@@ -69,8 +64,10 @@ import { writeTypesOf } from '../../../../lib/compact/write/definitions';
 import {
   defineTool,
   type HandlerContext,
+  type ToolArgs,
 } from '../../../../lib/handlers/interfaces';
 import { CompositeHandlersRegistry } from '../../../../lib/handlers/registry/CompositeHandlersRegistry';
+import { callActivate, callLock } from '../../../helpers/handlerWriteCalls';
 import { TestMcpServer } from '../../../helpers/TestMcpServer';
 import { getSystemType } from '../../helpers/configHelpers';
 import { systemsDescribe } from '../../helpers/live';
@@ -94,11 +91,9 @@ import { createHandlerContext } from '../../helpers/testHelpers';
 /** HandlerRead, through its entry as a client calls it. */
 const handlerRead = defineTool(HANDLER_READ, handleHandlerRead).call;
 
-/** An unlock, as the merged HandlerLock takes it: `action: 'unlock'`. */
-const handleHandlerUnlock = (
-  context: Parameters<typeof lockOrUnlock>[0],
-  args: Omit<Parameters<typeof lockOrUnlock>[1], 'action'>,
-) => lockOrUnlock(context, { ...args, action: 'unlock' });
+/** An unlock: HandlerWrite's `action: 'unlock'`. */
+const handleHandlerUnlock = (context: HandlerContext, args: ToolArgs) =>
+  callLock(context, { ...args, action: 'unlock' });
 
 /** What this file's cases state, as its tests read them. */
 const IncludeParams = z.looseObject({
@@ -367,7 +362,7 @@ systemsDescribe(['onprem'], 'Include High-Level Handlers Integration', () => {
         { type: 'INCLUDE', name: INCLUDE },
         `HandlerLock INCLUDE ${INCLUDE}`,
         () =>
-          handleHandlerLock(context, {
+          callLock(context, {
             object_type: 'INCLUDE',
             object_name: INCLUDE,
           }),
@@ -467,7 +462,7 @@ systemsDescribe(['onprem'], 'Include High-Level Handlers Integration', () => {
         }),
       );
       await must(`HandlerActivate INCLUDE ${INCLUDE}`, () =>
-        handleHandlerActivate(context, {
+        callActivate(context, {
           object_type: 'INCLUDE',
           object_name: INCLUDE,
         }),

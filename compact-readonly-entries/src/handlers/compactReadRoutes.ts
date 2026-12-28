@@ -531,7 +531,7 @@ export const compactReadRouterMap: ReadonlyRouterMap = frozenRouterMap({
   // No CRUD: a profiler run and a dump are read through their own tools.
   RUNTIME_PROFILE: {},
   RUNTIME_DUMP: {},
-  // Locked and unlocked alone (HandlerLock), for HandlerUpdatePartial.
+  // Locked and unlocked alone (HandlerWrite lock and unlock), for its part edits.
   FUNCTION_INCLUDE: {},
   // HandlerRead's own: a transaction code's properties (GetTransaction) and
   // two kinds read through their history parts alone; no source route.

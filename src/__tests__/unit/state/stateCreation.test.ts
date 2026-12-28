@@ -159,14 +159,37 @@ function productionSources(): Source[] {
 /** What marks a handler that answers a lock handle to its caller. */
 const LOCK_ANSWERS = ['lockObjectAnswering(', 'HeldLockAnswer'];
 
+/** The name `text`'s `TOOL_DEFINITION` gives first (`name: '…'`), if it has one. */
+function definedName(text: string): string | undefined {
+  const definition = text.indexOf('TOOL_DEFINITION');
+  if (definition < 0) return undefined;
+  const at = text.indexOf("name: '", definition);
+  if (at < 0) return undefined;
+  const start = at + "name: '".length;
+  return text.slice(start, text.indexOf("'", start));
+}
+
+/**
+ * The tool a handler module serves by its file name (`handle<Tool>.ts`):
+ * HandlerWrite's definition is built (`handlerWriteToolDefinition`), so its
+ * name is in no `name: '…'` of its module.
+ */
+function handlerFileTool(file: string): string | undefined {
+  const base = path.basename(file, '.ts');
+  return base.startsWith('handle') ? base.slice('handle'.length) : undefined;
+}
+
 /**
  * The tools whose handler answers a lock handle: each source using a lock
  * answer (`LOCK_ANSWERS`) outside the module that defines it, named by its
- * `TOOL_DEFINITION`'s first `name: '…'`. Plain string search.
+ * `TOOL_DEFINITION`'s first `name: '…'` — or, a handler's own module with
+ * no definition (HandlerWrite's `lockTargets.ts`), by each handler beside
+ * it that imports it (`'./<module>'`), named by its definition or its file
+ * (`handlerFileTool`). Plain string search.
  */
 function lockAnsweringTools(sources: readonly Source[]): string[] {
   const names: string[] = [];
-  for (const { text } of sources) {
+  for (const { file, text } of sources) {
     if (!LOCK_ANSWERS.some((mark) => text.includes(mark))) continue;
     if (
       text.includes('export function lockObjectAnswering') ||
@@ -174,12 +197,18 @@ function lockAnsweringTools(sources: readonly Source[]): string[] {
     ) {
       continue;
     }
-    const definition = text.indexOf('TOOL_DEFINITION');
-    if (definition < 0) continue;
-    const at = text.indexOf("name: '", definition);
-    if (at < 0) continue;
-    const start = at + "name: '".length;
-    names.push(text.slice(start, text.indexOf("'", start)));
+    const own = definedName(text);
+    if (own !== undefined) {
+      names.push(own);
+      continue;
+    }
+    const imported = `'./${path.basename(file, '.ts')}'`;
+    for (const other of sources) {
+      if (path.dirname(other.file) !== path.dirname(file)) continue;
+      if (!other.text.includes(imported)) continue;
+      const name = definedName(other.text) ?? handlerFileTool(other.file);
+      if (name !== undefined) names.push(name);
+    }
   }
   return names;
 }
@@ -333,12 +362,9 @@ describe('which calls create state (spec §2.1)', () => {
   });
 
   it('a tool whose handler answers a lock handle declares a creation, whatever its description says', () => {
-    // HandlerWrite's lock is its internal route's (handleHandlerLock.ts,
-    // whose route definition is still named HandlerLock): the tool served
-    // is HandlerWrite.
-    const tools = lockAnsweringTools(productionSources()).map((name) =>
-      name === 'HandlerLock' ? 'HandlerWrite' : name,
-    );
+    // HandlerWrite's lock is its own module's (lockTargets.ts, no
+    // definition of its own): named by handleHandlerWrite.ts, which imports it.
+    const tools = lockAnsweringTools(productionSources());
     assert.ok(
       tools.includes('HandlerWrite'),
       `the signal is gone: found ${tools.join(', ')}`,

@@ -79,3 +79,33 @@ export function writeTypeIssues(
   }
   return issues;
 }
+
+/**
+ * The needed fields an action reads as not given when blank: an unlock's
+ * `lock_handle` names the lock it releases, and a blank one names none
+ * (the contract's `needs` holds it given; this, that it says something).
+ */
+export const WRITE_FILLED_NEEDS = {
+  unlock: ['lock_handle'],
+} as const satisfies {
+  readonly [A in 'unlock']: readonly 'lock_handle'[];
+};
+
+/** The refusals of `args` of `action` by a needed field given blank, in the contract's words. */
+export function blankNeedIssues(
+  action: keyof typeof WRITE_FILLED_NEEDS,
+  args: { readonly lock_handle?: string | undefined },
+): ArgumentIssue[] {
+  const issues: ArgumentIssue[] = [];
+  for (const field of WRITE_FILLED_NEEDS[action]) {
+    const value = args[field];
+    if (value !== undefined && value.trim() !== '') continue;
+    issues.push({
+      code: 'custom',
+      path: [field],
+      message: `${field} is required for ${action}`,
+      input: value,
+    });
+  }
+  return issues;
+}

@@ -15,15 +15,6 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { format } from 'node:util';
 import {
-  TOOL_DEFINITION as HandlerActivate,
-  handleHandlerActivate,
-} from '../../../../compact-modify/src/handlers/handleHandlerActivate';
-import {
-  TOOL_DEFINITION as HandlerLock,
-  handleHandlerLock,
-  handleHandlerLock as lockOrUnlock,
-} from '../../../../compact-modify/src/handlers/handleHandlerLock';
-import {
   TOOL_DEFINITION as HandlerWrite,
   handleHandlerWrite,
 } from '../../../../compact-modify/src/handlers/handleHandlerWrite';
@@ -85,6 +76,7 @@ import { resetSystemContextCache } from '../../../lib/systemContext';
 import { declareSystemKind } from '../../../lib/systemKind';
 import { assertThrows } from '../../helpers/assertions';
 import { moduleInGroup } from '../../helpers/functionModuleMetadata';
+import { callActivate } from '../../helpers/handlerWriteCalls';
 import { holding } from '../../helpers/heldLocks';
 import { setSystemContext } from '../../helpers/processSystemContext';
 import { recordingConnection } from '../../helpers/recordingConnection';
@@ -370,18 +362,19 @@ const CASES: readonly Case[] = VARIANTS.flatMap((variant) => [
   // Through the tool's entry, as the model's call: a value outside its
   // schema's members is refused there, before the handler.
   ...family(
-    'HandlerActivate.object_type',
+    'HandlerWrite activate.object_type',
     variant,
     (context, value) =>
-      defineTool(HandlerActivate, handleHandlerActivate).call(context, {
+      defineTool(HandlerWrite, handleHandlerWrite).call(context, {
+        action: 'activate',
         object_type: value,
         object_name: 'ZA',
       }),
     {
       valid: 'CLASS',
-      lower: schemaRefused('HandlerActivate'),
-      name: ['CLAS/OC', schemaRefused('HandlerActivate')],
-      wrong: ['UNIT_TEST', schemaRefused('HandlerActivate')],
+      lower: schemaRefused('HandlerWrite'),
+      name: ['CLAS/OC', schemaRefused('HandlerWrite')],
+      wrong: ['UNIT_TEST', schemaRefused('HandlerWrite')],
     },
   ),
   // Through the tool's entry, as the model's call: a value outside its
@@ -461,27 +454,28 @@ const CASES: readonly Case[] = VARIANTS.flatMap((variant) => [
   // Through the tool's entry, as the model's call: a value outside its
   // schema's members is refused there, before the handler.
   ...family(
-    'HandlerLock.object_type',
+    'HandlerWrite lock.object_type',
     variant,
     (context, value) =>
-      defineTool(HandlerLock, handleHandlerLock).call(context, {
+      defineTool(HandlerWrite, handleHandlerWrite).call(context, {
+        action: 'lock',
         object_type: value,
         object_name: 'ZA',
       }),
     {
       valid: 'CLASS',
-      lower: schemaRefused('HandlerLock'),
-      name: ['CLAS/OC', schemaRefused('HandlerLock')],
-      wrong: ['TRANSPORT', schemaRefused('HandlerLock')],
+      lower: schemaRefused('HandlerWrite'),
+      name: ['CLAS/OC', schemaRefused('HandlerWrite')],
+      wrong: ['TRANSPORT', schemaRefused('HandlerWrite')],
     },
   ),
   // Through the tool's entry, as the model's call: a value outside its
   // schema's members is refused there, before the handler.
   ...family(
-    'HandlerLock unlock.object_type',
+    'HandlerWrite unlock.object_type',
     variant,
     (context, value) =>
-      defineTool(HandlerLock, lockOrUnlock).call(context, {
+      defineTool(HandlerWrite, handleHandlerWrite).call(context, {
         action: 'unlock',
         object_type: value,
         object_name: 'ZA',
@@ -489,9 +483,9 @@ const CASES: readonly Case[] = VARIANTS.flatMap((variant) => [
       }),
     {
       valid: 'CLASS',
-      lower: schemaRefused('HandlerLock'),
-      name: ['CLAS/OC', schemaRefused('HandlerLock')],
-      wrong: ['TRANSPORT', schemaRefused('HandlerLock')],
+      lower: schemaRefused('HandlerWrite'),
+      name: ['CLAS/OC', schemaRefused('HandlerWrite')],
+      wrong: ['TRANSPORT', schemaRefused('HandlerWrite')],
     },
   ),
   // Through the tool's entry, as the model's call: a value outside its
@@ -568,16 +562,17 @@ const CLOUD_REFUSALS: readonly Case[] = [
     expected: refused('objects[].type "PROG/I" is not one of: CLAS/OC'),
   },
   {
-    family: 'HandlerActivate.object_type',
+    family: 'HandlerWrite activate.object_type',
     variant: 'cloud',
     what: 'on-premise only PROGRAM',
     send: (context) =>
-      handleHandlerActivate(context, {
+      callActivate(context, {
         object_type: 'PROGRAM',
         object_name: 'ZA',
       }),
+    // HandlerWrite's cloud contract offers no PROGRAM: refused there.
     expected: refused(
-      'cannot turn object_type "PROGRAM" into an ADT type code',
+      'Invalid arguments for tool HandlerWrite: Invalid option: expected one of',
     ),
   },
   {
@@ -648,7 +643,7 @@ describe('every type argument is checked once, against its projection', () => {
   }
 });
 
-describe('HandlerActivate: a function module and a behaviour implementation', () => {
+describe('HandlerWrite activate: a function module and a behaviour implementation', () => {
   const previous = process.env.SAP_SYSTEM_TYPE;
 
   afterEach(() => {
@@ -672,7 +667,7 @@ describe('HandlerActivate: a function module and a behaviour implementation', ()
       ),
       async () => {
         const connection = on(variant);
-        await handleHandlerActivate(
+        await callActivate(
           { connection },
           { object_type: 'FUNCTION_MODULE', object_name: 'zfg_a|z_fm_a' },
         );
@@ -700,7 +695,7 @@ describe('HandlerActivate: a function module and a behaviour implementation', ()
       ),
       async () => {
         const connection = on(variant);
-        await handleHandlerActivate(
+        await callActivate(
           { connection },
           {
             object_type: 'FUNCTION_MODULE',
@@ -725,7 +720,7 @@ describe('HandlerActivate: a function module and a behaviour implementation', ()
       ),
       async () => {
         const connection = on(variant);
-        const answered = await handleHandlerActivate(
+        const answered = await callActivate(
           { connection },
           { object_type: 'FUNCTION_MODULE', object_name: 'Z_FM_A' },
         );
@@ -749,7 +744,7 @@ describe('HandlerActivate: a function module and a behaviour implementation', ()
       ),
       async () => {
         const connection = on(variant);
-        const answered = await handleHandlerActivate(
+        const answered = await callActivate(
           { connection },
           {
             object_type: 'FUNCTION_MODULE',
@@ -757,7 +752,14 @@ describe('HandlerActivate: a function module and a behaviour implementation', ()
             function_group_name: 'ZFG_B',
           },
         );
-        assert.ok(textOf(answered).includes('give the group once'));
+        // HandlerWrite takes the module alone, its group once in
+        // parent_name (SC2): the joined name is refused before anything.
+        assert.ok(
+          textOf(answered).includes(
+            'object_name names the function module alone; its function group goes in parent_name',
+          ),
+          textOf(answered),
+        );
         assert.deepStrictEqual(connection.requests, []);
       },
     );
@@ -771,7 +773,7 @@ describe('HandlerActivate: a function module and a behaviour implementation', ()
       ),
       async () => {
         const connection = on(variant);
-        await handleHandlerActivate(
+        await callActivate(
           { connection },
           { object_type: 'BEHAVIOR_IMPLEMENTATION', object_name: 'zbp_a' },
         );

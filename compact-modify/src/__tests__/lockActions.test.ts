@@ -1,14 +1,15 @@
 /**
- * `HandlerLock`'s two actions (the owner's merge of `HandlerUnlock` into it):
- * `lock`, the default, takes the lock and keeps it; `unlock` releases it
- * under the handle the lock gave, one UNLOCK request — each answer as it was
- * before the merge. An unlock without its handle is refused, nothing sent.
+ * `HandlerWrite`'s lock and unlock: `lock` takes the lock and keeps it;
+ * `unlock` releases it under the handle the lock gave, one UNLOCK request.
+ * An unlock without its handle, or with a blank one, is refused, nothing
+ * sent.
  */
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { HandlerContext } from '@mcp-abap-adt/lib/handlers';
 import { moduleMetadataDocument } from '../../../src/__tests__/helpers/functionModuleMetadata';
+import { callLock } from '../../../src/__tests__/helpers/handlerWriteCalls';
 import {
   LOCK_SUCCESS_XML,
   recordingConnection,
@@ -17,15 +18,14 @@ import { eligible } from '../../../src/lib/batch/eligibility';
 import { runWithRequestSignal } from '../../../src/lib/requestSignal';
 import { HeldLocks } from '../../../src/lib/state/heldLocks';
 import { declareSystemKind } from '../../../src/lib/systemKind';
-import {
-  handleHandlerLock,
-  TOOL_DEFINITION,
-  UNLOCK_NEEDS_HANDLE_WORDS,
-} from '../handlers/handleHandlerLock';
+import type { ToolResultLike } from '../../../src/lib/toolResult';
 
 process.env.SAP_SYSTEM_TYPE = 'onprem';
 
 const HANDLE = 'B92E65858E83454C783181344F429D4BFD8E395D';
+
+/** The words of an unlock refused for its lock handle, at the field. */
+const UNLOCK_NEEDS_HANDLE = 'lock_handle is required for unlock at lock_handle';
 
 /** A context over a recording connection answering the lock, then the unlock. */
 function stand() {
@@ -44,15 +44,20 @@ function stand() {
 }
 
 /** The text of an MCP answer's first block. */
-function textOf(answered: { content: readonly { text?: string }[] }): string {
-  return answered.content[0]?.text ?? '';
+function textOf(answered: ToolResultLike): string {
+  const [first] = answered.content ?? [];
+  return first !== undefined &&
+    'text' in first &&
+    typeof first.text === 'string'
+    ? first.text
+    : '';
 }
 
-describe('HandlerLock: lock, then unlock through the same tool', () => {
-  it('locks with the default action, then unlocks under the handle it gave', async () => {
+describe('HandlerWrite: lock, then unlock', () => {
+  it('locks, then unlocks under the handle it gave', async () => {
     const { connection, heldLocks, context } = stand();
 
-    const locked = await handleHandlerLock(context, {
+    const locked = await callLock(context, {
       object_type: 'CLASS',
       object_name: 'ZCL_A',
     });
@@ -65,7 +70,7 @@ describe('HandlerLock: lock, then unlock through the same tool', () => {
     assert.equal(connection.requests.length, 1);
     assert.ok(connection.requests[0]?.url.includes('_action=LOCK'));
 
-    const unlocked = await handleHandlerLock(context, {
+    const unlocked = await callLock(context, {
       action: 'unlock',
       object_type: 'CLASS',
       object_name: 'ZCL_A',
@@ -80,46 +85,56 @@ describe('HandlerLock: lock, then unlock through the same tool', () => {
 
   it('refuses an unlock without its lock handle, sending nothing', async () => {
     const { connection, context } = stand();
-    const refused = await handleHandlerLock(context, {
-      action: 'unlock',
-      object_type: 'CLASS',
-      object_name: 'ZCL_A',
-    });
-    assert.equal(refused.isError, true);
-    assert.ok(textOf(refused).includes(UNLOCK_NEEDS_HANDLE_WORDS));
+    await assert.rejects(
+      callLock(context, {
+        action: 'unlock',
+        object_type: 'CLASS',
+        object_name: 'ZCL_A',
+      }),
+      (error: Error) => error.message.includes(UNLOCK_NEEDS_HANDLE),
+    );
     assert.equal(connection.requests.length, 0);
   });
 
-  it('the schema requires lock_handle for an unlock, on each variant, before any connection', () => {
+  it('requires a lock_handle that says something for an unlock, on each variant, before any request', async () => {
     for (const variant of ['onprem', 'cloud'] as const) {
-      const schema = TOOL_DEFINITION.variants[variant].inputSchema;
-      for (const lock_handle of [undefined, '', '  ']) {
-        const parsed = schema.safeParse({
+      const { connection, context } = stand();
+      declareSystemKind(connection, variant);
+      // Absent: the contract's `needs`.
+      await assert.rejects(
+        callLock(context, {
           action: 'unlock',
           object_type: 'CLASS',
           object_name: 'ZCL_A',
-          ...(lock_handle === undefined ? {} : { lock_handle }),
+        }),
+        (error: Error) => error.message.includes(UNLOCK_NEEDS_HANDLE),
+      );
+      // Blank: the group's rule (`WRITE_FILLED_NEEDS`), in the same words.
+      for (const lock_handle of ['', '  ']) {
+        const refused = await callLock(context, {
+          action: 'unlock',
+          object_type: 'CLASS',
+          object_name: 'ZCL_A',
+          lock_handle,
         });
-        assert.equal(parsed.success, false);
-        assert.deepStrictEqual(
-          parsed.error?.issues.map((issue) => [issue.path, issue.message]),
-          [[['lock_handle'], UNLOCK_NEEDS_HANDLE_WORDS]],
+        assert.equal(refused.isError, true, variant);
+        assert.ok(
+          textOf(refused).includes(
+            `Invalid arguments for tool HandlerWrite: ${UNLOCK_NEEDS_HANDLE}`,
+          ),
+          textOf(refused),
         );
       }
-      assert.equal(
-        schema.safeParse({
-          action: 'unlock',
-          object_type: 'CLASS',
-          object_name: 'ZCL_A',
-          lock_handle: HANDLE,
-        }).success,
-        true,
-      );
-      assert.equal(
-        schema.safeParse({ object_type: 'CLASS', object_name: 'ZCL_A' })
-          .success,
-        true,
-      );
+      assert.equal(connection.requests.length, 0, variant);
+      const unlocked = await callLock(context, {
+        action: 'unlock',
+        object_type: 'CLASS',
+        object_name: 'ZCL_A',
+        lock_handle: HANDLE,
+      });
+      // Past the rules: the handle is not held here, so nothing is sent.
+      assert.equal(unlocked.isError, true, variant);
+      assert.ok(textOf(unlocked).includes('lock_handle is not held'), variant);
     }
   });
 
@@ -142,10 +157,10 @@ describe('HandlerLock: lock, then unlock through the same tool', () => {
   });
 });
 
-describe('HandlerLock: where a PACKAGE lock lives', () => {
+describe('HandlerWrite lock: where a PACKAGE lock lives', () => {
   it("over HTTP in the caller's session: held as that session's, so its end drops it", async () => {
     const { connection, heldLocks, context } = stand();
-    const locked = await handleHandlerLock(context, {
+    const locked = await callLock(context, {
       object_type: 'PACKAGE',
       object_name: 'ZPKG',
     });
@@ -158,7 +173,7 @@ describe('HandlerLock: where a PACKAGE lock lives', () => {
   });
 });
 
-describe("HandlerLock: a lock's release under the host's shutdown", () => {
+describe("HandlerWrite lock: a lock's release under the host's shutdown", () => {
   it('a function module: the shutdown during the group check sends no UNLOCK after it', async () => {
     const sent: string[] = [];
     let metadataReads = 0;
@@ -207,7 +222,7 @@ describe("HandlerLock: a lock's release under the host's shutdown", () => {
       heldLocks,
       state: { handle: 'STATE_HANDLE_PLACEHOLDER' },
     } as unknown as HandlerContext;
-    const locked = await handleHandlerLock(context, {
+    const locked = await callLock(context, {
       object_type: 'FUNCTION_MODULE',
       object_name: 'ZFG_A|Z_FM_A',
     });
@@ -282,14 +297,14 @@ describe("HandlerLock: a lock's release under the host's shutdown", () => {
       heldLocks,
       state: { handle: 'STATE_HANDLE_PLACEHOLDER' },
     } as unknown as HandlerContext;
-    const locked = await handleHandlerLock(context, {
+    const locked = await callLock(context, {
       object_type: 'FUNCTION_MODULE',
       object_name: 'ZFG_A|Z_FM_A',
     });
     assert.equal(locked.isError, false, textOf(locked));
     const request = new AbortController();
     const unlocking = runWithRequestSignal(request.signal, () =>
-      handleHandlerLock(context, {
+      callLock(context, {
         action: 'unlock',
         object_type: 'FUNCTION_MODULE',
         object_name: 'ZFG_A|Z_FM_A',

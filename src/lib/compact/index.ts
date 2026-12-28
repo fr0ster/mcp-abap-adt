@@ -247,9 +247,11 @@ export {
   MODULE_ALONE_WORDS,
   namesModuleWithGroup,
   type PlacedAction,
+  type PlacedLock,
   type PlacedWrite,
   type PlacedWriteArgs,
   type Placement,
+  placedLockArgs,
   placedWriteArgs,
   placementOf,
   type RouteArguments,
@@ -282,4 +284,9 @@ export {
   writeTypesOf,
   writeTypesOn,
 } from './write/definitions.js';
-export { WRITE_TYPE_RULES, writeTypeIssues } from './write/typeRules.js';
+export {
+  blankNeedIssues,
+  WRITE_FILLED_NEEDS,
+  WRITE_TYPE_RULES,
+  writeTypeIssues,
+} from './write/typeRules.js';

@@ -431,6 +431,58 @@ export function routeArgumentsOf(
   return { ok: true, args: routed };
 }
 
+/** A lock's or an unlock's object as its target takes it. */
+export interface PlacedLock {
+  readonly object_type: string;
+  readonly object_name: string;
+  /** A function include's group. */
+  readonly function_group_name?: string | undefined;
+}
+
+/**
+ * `args` of lock or unlock as its target takes them (spec §12, SC2): a
+ * function module's name joined to its group (`GROUP|MODULE`), a function
+ * include's group as `function_group_name`; refused as
+ * {@link routeArgumentsOf} refuses, and where no `object_name` is given.
+ */
+export function placedLockArgs(
+  action: 'lock' | 'unlock',
+  args: HandlerWriteArgs,
+):
+  | { readonly ok: true; readonly args: PlacedLock }
+  | { readonly ok: false; readonly words: string } {
+  const checked = placementRefusalOf(action, args);
+  if (!checked.ok) return checked;
+  const { object_name: objectName, parent_name: parentName } = args;
+  if (objectName === undefined) {
+    return { ok: false, words: `object_name is required for ${action}` };
+  }
+  const { placement, type } = checked;
+  if (placement.parent === MODULE_GROUP) {
+    return {
+      ok: true,
+      args: {
+        object_type: type,
+        object_name:
+          parentName === undefined
+            ? objectName
+            : `${parentName}${MODULE_GROUP}${objectName}`,
+      },
+    };
+  }
+  return {
+    ok: true,
+    args:
+      placement.parent === undefined || parentName === undefined
+        ? { object_type: type, object_name: objectName }
+        : {
+            object_type: type,
+            object_name: objectName,
+            function_group_name: parentName,
+          },
+  };
+}
+
 /** The address fields a write's call names its object with: none is sent as given. */
 type AddressField = (typeof ADDRESS_FIELDS)[number];
 

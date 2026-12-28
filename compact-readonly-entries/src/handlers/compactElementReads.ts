@@ -122,6 +122,16 @@ function viewOf(
   });
 }
 
+/** The fields a list does not take: they address one unit. */
+const LIST_FREE = [
+  'unit_name',
+  'occurrence',
+  'program_include',
+  'local_class',
+  'start_line',
+  'end_line',
+] as const;
+
 /** Whether the call filters the outline's elements. */
 function filters(given: ReadGiven): boolean {
   return (
@@ -165,21 +175,16 @@ export function elementIssues(
   const { read, list, unit_name: unit } = given;
   if (read !== undefined && list !== undefined)
     refuse('read', 'read and list cannot be used together');
+  // A field the chosen read or list does not take is refused in §12.3's
+  // form, `<field> is not an argument of <read or list>`, kept as worded.
+  const notTaken = (field: string, subject: string) =>
+    keep(field, `${field} is not an argument of ${subject}`);
   if (list !== undefined) {
     if (type !== PARTIAL_LISTS[list])
       refuse('object_type', `list ${list} is of a ${PARTIAL_LISTS[list]}`);
-    if (
-      unit !== undefined ||
-      given.occurrence !== undefined ||
-      given.program_include !== undefined ||
-      given.local_class !== undefined ||
-      given.start_line !== undefined ||
-      given.end_line !== undefined
-    )
-      refuse(
-        'list',
-        'list takes no unit_name, occurrence, program_include, local_class or line range',
-      );
+    for (const field of LIST_FREE) {
+      if (given[field] !== undefined) notTaken(field, `list ${list}`);
+    }
   }
   if (read !== undefined) {
     const row = PARTIAL_READS[read];
@@ -205,23 +210,20 @@ export function elementIssues(
           : `unit_name is not an argument of read ${read}`,
       );
     if (given.occurrence !== undefined && read !== 'EVENT_BODY')
-      refuse('occurrence', 'occurrence applies to read EVENT_BODY');
+      notTaken('occurrence', `read ${read}`);
     if (given.program_include !== undefined && read !== 'EVENT_BODY')
-      refuse('program_include', 'program_include applies to read EVENT_BODY');
+      notTaken('program_include', `read ${read}`);
     if (
       given.local_class !== undefined &&
       read !== 'METHOD_DEFINITION' &&
       read !== 'METHOD_BODY'
     )
-      refuse(
-        'local_class',
-        'local_class applies to read METHOD_DEFINITION and METHOD_BODY',
-      );
-    if (
-      WHOLE_READS.includes(read) &&
-      (given.start_line !== undefined || given.end_line !== undefined)
-    )
-      refuse('start_line', `read ${read} takes no line range`);
+      notTaken('local_class', `read ${read}`);
+    if (WHOLE_READS.includes(read)) {
+      if (given.start_line !== undefined)
+        notTaken('start_line', `read ${read}`);
+      if (given.end_line !== undefined) notTaken('end_line', `read ${read}`);
+    }
   }
   if (
     read === undefined &&
@@ -238,10 +240,7 @@ export function elementIssues(
   // targets or line range: what is left of each is checked here.
   if (read !== undefined || list !== undefined) {
     if (given.targets !== undefined)
-      refuse(
-        read === undefined ? 'list' : 'read',
-        'read and list take no targets',
-      );
+      notTaken('targets', read === undefined ? `list ${list}` : `read ${read}`);
     return issues;
   }
   if (given.targets !== undefined) {

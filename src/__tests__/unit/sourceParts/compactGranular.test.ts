@@ -303,12 +303,12 @@ describe('compact HandlerRead read and list: refused by the schema, nothing sent
         read: 'CLASS_DEFINITION',
         targets: [{ address: { type: 'CLAS/OM', name: 'PUB' } }],
       },
-      'read and list take no targets at read',
+      'targets is not an argument of read CLASS_DEFINITION at targets',
     ],
     [
       'list beside targets',
       { ...PROGRAM, list: 'EVENTS', targets: PROGRAM_TARGET },
-      'read and list take no targets at list',
+      'targets is not an argument of list EVENTS at targets',
     ],
     [
       'list beside a view',
@@ -318,17 +318,27 @@ describe('compact HandlerRead read and list: refused by the schema, nothing sent
     [
       'list with a line range',
       { ...PROGRAM, list: 'EVENTS', start_line: 1 },
-      'list takes no unit_name, occurrence, program_include, local_class or line range at list',
+      'start_line is not an argument of list EVENTS at start_line',
+    ],
+    [
+      'list with a unit name',
+      { ...PROGRAM, list: 'EVENTS', unit_name: 'CALC' },
+      'unit_name is not an argument of list EVENTS at unit_name',
+    ],
+    [
+      'an end line alone on a signature',
+      { ...CLASS, read: 'METHOD_DEFINITION', unit_name: 'PUB', end_line: 3 },
+      'end_line is not an argument of read METHOD_DEFINITION at end_line',
     ],
     [
       'an occurrence outside EVENT_BODY',
       { ...PROGRAM, read: 'FORM_BODY', unit_name: 'CALC', occurrence: 1 },
-      'occurrence applies to read EVENT_BODY at occurrence',
+      'occurrence is not an argument of read FORM_BODY at occurrence',
     ],
     [
       'a range on a signature',
       { ...CLASS, read: 'METHOD_DEFINITION', unit_name: 'PUB', start_line: 3 },
-      'read METHOD_DEFINITION takes no line range at start_line',
+      'start_line is not an argument of read METHOD_DEFINITION at start_line',
     ],
     [
       'a name without read',
@@ -365,7 +375,7 @@ describe('compact HandlerRead read and list: refused by the schema, nothing sent
     [
       'a local_class outside a method read',
       { ...CLASS, read: 'CLASS_DEFINITION', local_class: 'LCL' },
-      'local_class applies to read METHOD_DEFINITION and METHOD_BODY at local_class',
+      'local_class is not an argument of read CLASS_DEFINITION at local_class',
     ],
     [
       'a local_class on a program',
@@ -380,7 +390,7 @@ describe('compact HandlerRead read and list: refused by the schema, nothing sent
         unit_name: 'CALC',
         program_include: 'ZINC',
       },
-      'program_include applies to read EVENT_BODY at program_include',
+      'program_include is not an argument of read FORM_BODY at program_include',
     ],
     [
       'a line range over two targets',

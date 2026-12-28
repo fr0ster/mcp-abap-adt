@@ -1093,9 +1093,6 @@ export const FIELD_TEXTS = {
       view: 'reads one dump or Gateway error by its link from a feed page',
     },
   },
-  HandlerServiceBindingListTypes: {
-    response_format: 'Response format for protocol types list.',
-  },
   HandlerTransport: {
     /** The `action` field's lead; each open action's words follow. */
     action: 'The write',
@@ -1469,8 +1466,6 @@ export const PURPOSE_TEXTS = {
     run_discard:
       "discards one of this session's background runs by its run_handle: a running read is cancelled and its session logged off, the answer of one that has ended deleted",
   },
-  HandlerServiceBindingListTypes:
-    'Lists the service binding types the system offers, such as OData V2 and OData V4, in the format asked.',
 };
 
 /**

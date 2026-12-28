@@ -227,7 +227,6 @@ const ROUTES = [
   ['compact-readonly-entries', 'HandlerGetPartial'],
   ['compact-readonly-entries', 'HandlerVersionHistory'],
   ['compact-readonly-entries', 'HandlerDeletionCheck'],
-  ['compact-readonly-entries', 'HandlerServiceBindingListTypes'],
   ['compact-readonly-entries', 'HandlerValidate'],
   ['compact-modify', 'HandlerActivate'],
   ['compact-modify', 'HandlerCreate'],

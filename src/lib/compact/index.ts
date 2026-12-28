@@ -103,7 +103,6 @@ export {
   compactGetSchemaWithoutNamesFor,
   compactLockSchema,
   compactLockSchemaFor,
-  compactServiceBindingListTypesSchema,
   compactTransportSchema,
   compactUpdateSchema,
   compactUpdateSchemaFor,

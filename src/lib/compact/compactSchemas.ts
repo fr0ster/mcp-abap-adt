@@ -2282,14 +2282,6 @@ export function handlerFeedDefinition(actions: readonly FeedAction[]) {
 /** `HandlerFeed`'s schema with every action. */
 export const compactFeedSchema = feedSchemaFor(FEED_ACTIONS);
 
-export const compactServiceBindingListTypesSchema = z.object({
-  response_format: z
-    .enum(['xml', 'json', 'plain'])
-    .default('xml')
-    .optional()
-    .describe(FIELD_TEXTS.HandlerServiceBindingListTypes.response_format),
-});
-
 export {
   compactTransportSchema,
   handlerTransportDefinition,

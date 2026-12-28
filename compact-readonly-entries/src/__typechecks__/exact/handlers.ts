@@ -27,10 +27,6 @@ import {
   handleHandlerSearch,
 } from '../../handlers/handleHandlerSearch';
 import {
-  TOOL_DEFINITION as HandlerServiceBindingListTypes,
-  handleHandlerServiceBindingListTypes,
-} from '../../handlers/handleHandlerServiceBindingListTypes';
-import {
   TOOL_DEFINITION as HandlerTest,
   handleHandlerTest,
 } from '../../handlers/handleHandlerTest';
@@ -61,10 +57,6 @@ export const pairings = [
   defineTool(HandlerSearch, handleHandlerSearch),
   defineTool(HandlerGet, handleHandlerGet),
   defineTool(HandlerFeed, handleHandlerFeed),
-  defineTool(
-    HandlerServiceBindingListTypes,
-    handleHandlerServiceBindingListTypes,
-  ),
   defineTool(HandlerWriteReads, handleHandlerWriteReads),
 ];
 

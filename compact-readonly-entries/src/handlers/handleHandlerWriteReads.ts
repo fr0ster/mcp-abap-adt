@@ -21,6 +21,7 @@ import {
 import {
   handleGetActivationResults,
   handleGetActivationStatus,
+  handleListServiceBindingTypes,
 } from '@mcp-abap-adt/lib/handlers/read';
 import { return_error } from '@mcp-abap-adt/lib/utils';
 import type * as z from 'zod';
@@ -28,7 +29,6 @@ import {
   TOOL_DEFINITION as DELETION_CHECK,
   handleHandlerDeletionCheck,
 } from './handleHandlerDeletionCheck';
-import { handleHandlerServiceBindingListTypes } from './handleHandlerServiceBindingListTypes';
 import {
   handleHandlerValidate,
   TOOL_DEFINITION as VALIDATE,
@@ -74,7 +74,7 @@ export async function handleHandlerWriteReads(
       );
     }
     case 'binding_types':
-      return handleHandlerServiceBindingListTypes(context, {
+      return handleListServiceBindingTypes(context, {
         response_format: args.response_format,
       });
     case 'activation_status':

@@ -18,19 +18,15 @@ import {
 import {
   type DescriptionParts,
   lockAnswersStateHandle,
-  longRunning,
-  pairsPurpose,
   toolDescription,
   underLock,
   unlockUnderLock,
 } from '../description/index';
 import { purpose } from '../description/purpose';
-import { HANDLER_GET_DRAFT_TYPES } from '../draft/draftTypes';
 import { isMessageClassType } from './compactObjectTypes';
 import { LOCK_ACTIONS } from './compactSchemas';
 import { ROUTED_PURPOSE_TEXTS } from './fieldTexts';
 import { READ_TYPES, type ReadType } from './readGroup';
-import { isEnhancementHost } from './readParts';
 
 /** Each member as the description names it, with the arguments it takes. */
 type Tokens<M extends string> = { readonly [K in M]: string };
@@ -184,58 +180,6 @@ export function readTokens(variant: ProjectionVariant): string[] {
 /** A HandlerRead member with the arguments it takes (SC2), as a prompt names it. */
 export function readToken(member: ReadMember): string {
   return READ_TOKENS[member];
-}
-
-/** HandlerRead's parts on `variant`: one pair per object type and part it reads. */
-export function compactGetParts(
-  variant: ProjectionVariant,
-  members: readonly ReadMember[] = COMPACT_READ[variant],
-  parts: { readonly coded: boolean; readonly unnamed: boolean } = {
-    coded: true,
-    unnamed: true,
-  },
-): DescriptionParts {
-  return {
-    tag: 'read-only',
-    purpose: pairsPurpose([
-      ...(members.length === 0 ? [] : [ROUTED_PURPOSE_TEXTS.HandlerGet]),
-      ...(members.some(isEnhancementHost)
-        ? [ROUTED_PURPOSE_TEXTS.HandlerGetBindings]
-        : []),
-      // The draft part, served while a type it reads is left.
-      ...(HANDLER_GET_DRAFT_TYPES[variant].some((type) =>
-        members.some((member) => member === type),
-      )
-        ? [ROUTED_PURPOSE_TEXTS.HandlerGetDraft]
-        : []),
-      ...(parts.coded
-        ? [
-            ROUTED_PURPOSE_TEXTS.HandlerGetStructure,
-            ROUTED_PURPOSE_TEXTS.HandlerGetNode,
-          ]
-        : []),
-      ...(parts.unnamed
-        ? [
-            ROUTED_PURPOSE_TEXTS.HandlerGetFolders,
-            ROUTED_PURPOSE_TEXTS.HandlerGetActivationStatus,
-            ROUTED_PURPOSE_TEXTS.HandlerGetActivationResults,
-          ]
-        : []),
-    ]),
-    notes: [longRunning],
-  };
-}
-
-/** HandlerRead's description on `variant`, naming `members` (default: all the variant's). */
-export function compactGetDescription(
-  variant: ProjectionVariant,
-  members: readonly ReadMember[] = COMPACT_READ[variant],
-  parts: { readonly coded: boolean; readonly unnamed: boolean } = {
-    coded: true,
-    unnamed: true,
-  },
-): string {
-  return toolDescription(compactGetParts(variant, members, parts));
 }
 
 type UpdateMember = (typeof COMPACT_UPDATE.onprem)[number];

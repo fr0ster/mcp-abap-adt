@@ -461,10 +461,10 @@ function sharedEnding(name: SharedFieldName): string | undefined {
       return SHARED_TEXTS.background.http;
     case 'state_handle':
       return SHARED_TEXTS.state_handle.http;
+    // A version's words are its values (`versionWords`, read by the caller).
     case 'objects':
-      return undefined;
     case 'version':
-      return FIELD_TEXTS.common.version;
+      return undefined;
     case 'detail':
       return FIELD_TEXTS.common.detail;
     default:

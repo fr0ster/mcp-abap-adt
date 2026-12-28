@@ -122,18 +122,6 @@ export function getOperation(member: string | undefined, part: string) {
   }
 }
 
-export function compactGetOutputSchema(
-  members: readonly CompactObjectType[],
-  mainPrograms: readonly CompactObjectType[],
-  draftTypes: readonly CompactObjectType[],
-  codes: readonly string[],
-  unnamed: boolean,
-) {
-  return compactSchema(
-    getArms(members, mainPrograms, draftTypes, codes, unnamed, true),
-  );
-}
-
 /**
  * HandlerRead's answer (T16): the reads of `members`, the outline and
  * elements of `partialCodes`, the history parts where `history`, and the

@@ -14,10 +14,13 @@ import { TOOL_DEFINITION as GetObjectStructure } from '../../../handlers/system/
 import { NARROWINGS } from '../../../lib/access/narrowing';
 import {
   compactDeleteDescription,
-  compactGetDescription,
   compactLockDescription,
   compactUpdateDescription,
 } from '../../../lib/compact/compactDescriptions';
+import {
+  fullReadLeft,
+  handlerReadDefinitionFor,
+} from '../../../lib/compact/readGroup';
 import { handlerWriteDefinitionFor } from '../../../lib/compact/write/definitions';
 import {
   lockAnswersStateHandle,
@@ -57,6 +60,10 @@ function objectTypeWordsOf(definition: {
   return field.description ?? '';
 }
 
+/** HandlerRead's description on `variant`, every type and part left. */
+const readDescription = (variant: 'onprem' | 'cloud') =>
+  handlerReadDefinitionFor(fullReadLeft(variant, [])).description;
+
 const DRAFT_PAIR =
   'reads whether a repository object holds an unactivated change, and whose';
 
@@ -86,7 +93,7 @@ describe('the compact pairs say what each route does', () => {
 
   it('HandlerRead reads whether an object holds an unactivated change, and whose — and only while the draft part is served', () => {
     for (const variant of ['onprem', 'cloud'] as const) {
-      const text = compactGetDescription(variant);
+      const text = readDescription(variant);
       assert.ok(text.includes(DRAFT_PAIR), text);
       assert.equal(text.includes("object's unactivated change"), false, text);
     }
@@ -137,7 +144,7 @@ describe('the compact pairs say what each route does', () => {
     );
     for (const variant of ['onprem', 'cloud'] as const) {
       assert.equal(
-        compactGetDescription(variant).includes(
+        readDescription(variant).includes(
           'reads the source code of a service binding',
         ),
         false,

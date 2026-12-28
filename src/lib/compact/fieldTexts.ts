@@ -12,10 +12,6 @@
  * (`atc_run: …`).
  */
 
-/** The background words of compact's long reads, before what each read adds. */
-const LONG_BACKGROUND =
-  'Default false: the result comes in the call, however long the read takes. true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; HandlerScript run_get answers its result once, run_discard cancels the background run while it runs. Over Streamable HTTP without the state_handle of a long session, true is refused.';
-
 /** What a script run takes, alone or as one of several. */
 const SCRIPT = {
   script:
@@ -43,20 +39,12 @@ const RUN_TARGET_NAME = 'Name of the object or the package.';
 
 export const FIELD_TEXTS = {
   common: {
-    long_background: LONG_BACKGROUND,
-    version:
-      '"active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.',
     /** Each version value's words: a field that takes fewer values says only theirs (§12.4). */
     version_values: {
       active: '"active" (default) activated',
       inactive: '"inactive" saved, not activated',
       workingArea: '"workingArea" ADT working area',
     },
-    start_line:
-      'First line of the source to answer, from 1. Without it, from the first line.',
-    end_line:
-      'Last line of the source to answer, included. Without it, to the last line.',
-
     MESSAGE_CLASS_NAME:
       'Message class name (for a message, the class holding it).',
     MESSAGE_NUMBER: 'Message number, as SAP writes it, such as "001".',
@@ -798,32 +786,12 @@ export const FIELD_TEXTS = {
     },
   },
   HandlerGet: {
-    package_name: 'Package name.',
-    package_names:
-      "Several package names (part contents), read together, as GetPackageContents answers them: at detail terse each package's rows under its '# asked' line, else one entry per package, in the order given.",
-    max_results:
-      'Accepted for compatibility (part contents): every member is answered.',
-    include_descriptions:
-      "Include each member's description (part contents). The walk's levels are then read as single requests, several at a time, rather than in ADT batch envelopes.",
-    class_name: 'Class name.',
-    interface_name: 'Interface name.',
-    program_name: 'Program name.',
-    program:
-      'Main program for INCLUDE enhancement bindings; omit to use the context SAP provides.',
-    include_name: 'Include name.',
-    enhancement_name:
-      'Name of the enhancement implementation: a source code plug-in (source, metadata) or a BAdI implementation (metadata).',
-    enhancement_spot:
-      'Name of the enhancement spot. The classes that implement its BAdI are among the users of the interface of the BAdI.',
     text_object:
       'Text object (TDOBJECT) of a long text, such as VBBK; the other text types set their own.',
-    text_name:
-      'Text name (TDNAME) of a SAPscript text, or a pattern with * for any characters.',
     text_id:
       "Text ID (TDID): DEF a form's definition, TXT its texts, ST a standard text. Not given: every ID.",
     text_language:
       "SAP's one-character language key (TDSPRAS) as stored. Not given: every language.",
-    log_number: 'Log number of an application log (LOGNUMBER).',
     log_object: 'Log object (SLG0), or a pattern with * for any characters.',
     log_subobject: 'Log subobject, or a pattern with *.',
     log_external_id: "A log's external ID (EXTNUMBER), or a pattern with *.",
@@ -837,104 +805,15 @@ export const FIELD_TEXTS = {
       "SAP's one-character language key of the message texts (T100). Not given: no texts.",
     log_messages:
       'Default true: each log with its messages. false: the headers alone.',
-    variant_name:
-      'Variant name, or a pattern with *. Not given: every variant.',
     variant_language:
       "SAP's one-character language key of the variant texts (VARIT). Not given: no texts.",
     variant_values:
       'Default true: each variant with its values. false: the headers alone.',
-    type_group_name: 'Type group name, up to 5 characters.',
-    adobe_form_name: 'Adobe form name, up to 30 characters.',
-    domain_name: 'Domain name.',
-    data_element_name: 'Data element name.',
-    table_name: 'Table name.',
-    structure_name: 'Structure name.',
-    table_type_name: 'Table type name.',
-    ddl_name: 'DDL source name.',
-    function_module_name:
-      'Function module name: GROUP|MODULE, its function group first; or the module alone, with function_group_name or without it: then the group the repository search names.',
-    function_group_name: 'Function group name.',
-    behavior_definition_name: 'Behavior definition name.',
-    behavior_implementation_name: 'Behavior implementation name.',
-    metadata_extension_name: 'Metadata extension name.',
-    service_definition_name: 'Service definition name.',
-    service_binding_name: 'Service binding name.',
-    transport_number:
-      'Transport request or task number (TRANSPORT). A request lists the entries of all its tasks; a task lists its own. With part metadata: the request or task itself.',
-    with_long_polling:
-      'With part activation_status: when true, the status read is held by SAP until the activation run ends, and answers its final status.',
     response_format: 'Response format for SERVICE_BINDING reads.',
-    object_adt_type:
-      'ADT type code of the object (object_structure) or of the parent node (node_structure).',
-    object_name:
-      'Object name (object_structure) or parent name (node_structure); with object_type, the object read, in place of its own name argument (package_name, class_name, …): one of the two, or both naming the same object.',
-    node_id: 'Node id to expand (node_structure); the root when absent.',
-    with_short_descriptions: 'Include short descriptions (node_structure).',
-    object_search_pattern: 'Object name pattern (virtual_folders).',
-    preselection: 'Facet preselections (virtual_folders).',
-    facet: 'Facet name.',
-    values: 'Facet values.',
-    facet_order: 'Facet order (virtual_folders).',
-    with_versions: 'Include versions (virtual_folders).',
-    ignore_short_descriptions:
-      'Leave out short descriptions (virtual_folders).',
-    include:
-      'Include of a CLASS to read in place of its main source, with part source or size: definitions (local definitions), implementations (local types and implementations), macros, testclasses (local test classes). start_line and end_line then count in that include.',
-    objects:
-      'Enhancement hosts (part enhancements), used instead of a single object.',
-    include_nested:
-      'With part enhancements, also read nested program or function group includes. Those of function modules are left out: read each by the name of its include: L, the name of the group, U and the number of the module.',
-    max_includes:
-      'With include_nested true, the number of nested includes to read. Use 0 to read none.',
-    detailed:
-      'With part enhancements, select full detail when detail is omitted.',
-
-    coded_part_words:
-      'object_structure (the repository tree of an object, such as a CDS view: its nodes and theirs; object_adt_type*, object_name*), node_structure (object_adt_type*, object_name*, node_id, with_short_descriptions)',
-    folder_part_words:
-      'virtual_folders (object_search_pattern, preselection, facet_order, with_versions, ignore_short_descriptions).',
-
-    text_parts:
-      'The text elements parts to read: symbols, selections, headings',
     text_parts_class: '; a class has symbols only',
     text_parts_default: '. Default: every part of the object.',
     text_parts_language:
       " A program's text elements are read in its original language.",
-    function_group_of_module:
-      "For a function module, its group, beside the module's name.",
-    run_id_lead: 'Run id:',
-    run_id_unit: ' a unit test run or',
-    run_id_activation:
-      ' an activation run (parts activation_status, activation_results).',
-    named_parts: {
-      source: 'source (the source alone)',
-      metadata: 'metadata (the ADT metadata document alone)',
-      urls: 'urls (the service and preview URLs)',
-      contents: 'contents (the objects a package holds)',
-      fields:
-        'fields (the full field list of a table or structure, includes and appends resolved, one call)',
-      layout: 'layout (the XDP of an Adobe form, null when it has none)',
-      schema: 'schema (the XSD of the data provider of an Adobe form)',
-    },
-    part_lead: 'The part to read:',
-    part_each:
-      '; each object type answers the parts it has, and a part outside them is answered with the list of its parts.',
-    part_coded: 'Three parts read the repository by ADT address:',
-    part_activation:
-      'Two parts read an activation run by run_id*: activation_status (its status) and activation_results (the messages it produced).',
-    part_size:
-      'Size returns the source address, bytes, lines, source_hash and etag without its text.',
-    part_absent_sourceless:
-      'Absent: the object itself — its source, or its metadata for a type with no source.',
-    part_action_log:
-      'action_log: the events of a request or task, its objects added and taken out among them.',
-    part_enhancements:
-      'enhancements: active plug-in bindings; supports multiple hosts and nested includes.',
-    part_enhancements_class:
-      ' A class enhancement (ENHO/XH) is not listed: it is among the users of the class.',
-    part_main_programs: "main_programs: the include's main programs.",
-    part_draft:
-      'draft: whether each part of the object holds an unactivated change, and whose.',
   },
   /**
    * HandlerRead's own words (spec §12, T16): its own fields beside the
@@ -1397,10 +1276,6 @@ export const ROUTED_PURPOSE_TEXTS = {
   HandlerGetDraft:
     'reads whether a repository object holds an unactivated change, and whose',
   HandlerGetStructure: "reads a repository object's tree",
-  HandlerGetNode: 'reads a repository browser node',
-  HandlerGetFolders: 'reads virtual folders',
-  HandlerGetActivationStatus: "reads an activation run's status",
-  HandlerGetActivationResults: "reads an activation run's results",
   HandlerGetBindings:
     'reads the active enhancement bindings of a repository object',
   HandlerReadOutline:
@@ -1425,12 +1300,9 @@ export const ROUTED_PURPOSE_TEXTS = {
  */
 export const OBJECT_TYPE_TEXTS = {
   HandlerGet: {
-    base: 'ABAP object type.',
     facts: {
       SERVICE_BINDING:
         'SERVICE_BINDING reads the binding definition, metadata and URLs, not source code.',
-      CDS_UNIT_TEST: "CDS_UNIT_TEST reads a CDS unit test run's result.",
-      UNIT_TEST: "UNIT_TEST reads an ABAP Unit run's result.",
     },
   },
   HandlerCreate: { base: 'ABAP object type.', facts: {} },

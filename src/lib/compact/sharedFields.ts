@@ -175,12 +175,16 @@ function declared<K extends SharedFieldName>(
   return new SharedField(MADE_HERE, name, schema, textFor);
 }
 
-/** The words of {@link FIELD_TEXTS} `common.contract` for an enum field. */
-const ENUM_TEXTS: { readonly [K in SharedEnumName]: string } = {
+/**
+ * The words of {@link FIELD_TEXTS} `common.contract` for an enum field; a
+ * `version` says only its values (`versionWords`).
+ */
+const ENUM_TEXTS: {
+  readonly [K in Exclude<SharedEnumName, 'version'>]: string;
+} = {
   object_type: TEXTS.object_type,
   parent_type: TEXTS.parent_type,
   include: TEXTS.include,
-  version: FIELD_TEXTS.common.version,
   detail: FIELD_TEXTS.common.detail,
 };
 

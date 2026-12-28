@@ -9,7 +9,6 @@ import {
   headingsField,
   selectionsField,
   symbolsField,
-  PARTS as TEXT_ELEMENTS_PARTS,
 } from '../../handlers/text_elements/textElementsShared';
 import { runTargetField } from '../../handlers/unit_test/shared/runTarget';
 import {
@@ -19,7 +18,7 @@ import {
   COMPACT_DELETE,
   COMPACT_DELETION_CHECK,
   COMPACT_LOCK,
-  COMPACT_READ,
+  type COMPACT_READ,
   COMPACT_UPDATE,
   type ProjectionVariant,
 } from '../adtProjections';
@@ -30,8 +29,7 @@ import {
   purpose,
   toolDescription,
 } from '../description/index';
-import { DETAIL_LEVELS } from '../detail/levels';
-import { HANDLER_GET_DRAFT_TYPES } from '../draft/draftTypes';
+import type { DETAIL_LEVELS } from '../detail/levels';
 import { dumpFiltersRefusal, serviceFilterRefusal } from '../dumpFilters';
 import {
   requiredText,
@@ -45,34 +43,13 @@ import {
   notArgumentsOf,
 } from '../handlers/createArguments';
 import { listedValues } from '../handlers/listedValues';
-import { LONG_TEXT_KIND_NAMES } from '../longTexts/kinds';
 import { FEED_PAGE_MAX } from '../strategies/feedPages';
-import {
-  type CompactObjectType,
-  isMessageClassType,
-} from './compactObjectTypes';
+import { isMessageClassType } from './compactObjectTypes';
 import { contractSchema, groupContract } from './contract';
 import { FIELD_TEXTS, objectTypeText } from './fieldTexts';
 import { type Left, leftOf, when } from './memberTexts';
 import { ownArgumentsRule } from './messageArguments';
-import {
-  COMPACT_DETAIL_SHAPE,
-  END_LINE_FIELD,
-  LONG_BACKGROUND_FIELD,
-  START_LINE_FIELD,
-  VERSION_FIELD,
-} from './ownFields';
-import {
-  COMPACT_ACTION_LOG_MEMBERS,
-  COMPACT_CONTENTS_MEMBERS,
-  COMPACT_FIELDS_MEMBERS,
-  COMPACT_FORM_FILE_MEMBERS,
-  COMPACT_METADATA_MEMBERS,
-  COMPACT_SIZE_MEMBERS,
-  COMPACT_URL_MEMBERS,
-  classIncludesOf,
-  isEnhancementHost,
-} from './readParts';
+import { COMPACT_DETAIL_SHAPE } from './ownFields';
 import {
   backgroundText,
   sharedBackground,
@@ -80,7 +57,6 @@ import {
   sharedEnum,
   sharedString,
 } from './sharedFields';
-import { isSourceless } from './sourceless';
 
 /**
  * A compact tool's `object_type`: the members it routes on its variant (a
@@ -467,409 +443,6 @@ export const compactCreateSchema = compactCreateSchemaFor(
   COMPACT_CREATE.onprem,
 );
 
-/**
- * Which aspect of an object a read answers.
- *
- * The compact surface is one tool per OPERATION, so "source or metadata or the URLs"
- * is an argument of the read, not three tools. A part the object does not have is
- * refused by name — silently answering the source instead would be a success that
- * means something other than what was asked.
- */
-const READ_PARTS = [
-  'source',
-  'metadata',
-  'urls',
-  'contents',
-  'fields',
-  'layout',
-  'schema',
-  'object_structure',
-  'node_structure',
-  'virtual_folders',
-  'activation_status',
-  'activation_results',
-  'size',
-] as const;
-
-/** The parts that read an object by its ADT type code and name. */
-const CODED_PART_WORDS = FIELD_TEXTS.HandlerGet.coded_part_words;
-
-/** The part that reads the repository by a search of its own. */
-const FOLDER_PART_WORDS = FIELD_TEXTS.HandlerGet.folder_part_words;
-
-/** Whether a type of `members` is among the ones a part reads. */
-function anyOf(
-  members: readonly ReadMember[],
-  read: readonly CompactObjectType[],
-): boolean {
-  return members.some((member) => read.includes(member));
-}
-
-/** The parts of an object named by its type, with what each reads, where one of `members` has it. */
-const NAMED_PARTS = [
-  'source',
-  'metadata',
-  'urls',
-  'contents',
-  'fields',
-  'layout',
-  'schema',
-] as const;
-
-/** Whether one of `members` answers `part`, a part of an object named by its type. */
-function hasNamedPart(
-  members: readonly ReadMember[],
-  part: (typeof NAMED_PARTS)[number] | 'size',
-): boolean {
-  switch (part) {
-    case 'source':
-      return members.some((member) => !isSourceless(member));
-    case 'metadata':
-      return anyOf(members, COMPACT_METADATA_MEMBERS);
-    case 'urls':
-      return anyOf(members, COMPACT_URL_MEMBERS);
-    case 'contents':
-      return anyOf(members, COMPACT_CONTENTS_MEMBERS);
-    case 'fields':
-      return anyOf(members, COMPACT_FIELDS_MEMBERS);
-    case 'layout':
-    case 'schema':
-      return anyOf(members, COMPACT_FORM_FILE_MEMBERS);
-    case 'size':
-      return anyOf(members, COMPACT_SIZE_MEMBERS);
-  }
-}
-
-/** The parts `part` lists, in words, where `members` are left. */
-function readPartWords(members: readonly ReadMember[]): string {
-  const T = FIELD_TEXTS.HandlerGet;
-  const named = NAMED_PARTS.filter((part) => hasNamedPart(members, part)).map(
-    (part) => T.named_parts[part],
-  );
-  return [
-    ...(named.length > 0
-      ? [`${T.part_lead} ${named.join(', ')}${T.part_each}`]
-      : []),
-    `${T.part_coded} ${CODED_PART_WORDS} and ${FOLDER_PART_WORDS}`,
-    T.part_activation,
-    ...(hasNamedPart(members, 'size') ? [T.part_size] : []),
-  ].join(' ');
-}
-
-/** What an absent part reads: the object's source, or the metadata of a type with no source. */
-const ABSENT_PART_WORDS = FIELD_TEXTS.HandlerGet.part_absent_sourceless;
-
-// No schema default: the part a call names none of is the type's
-// (`defaultReadPart`), decided where the type is known.
-const readPartSchema = z
-  .enum(READ_PARTS)
-  .optional()
-  .describe(`${readPartWords(COMPACT_READ.onprem)} ${ABSENT_PART_WORDS}`);
-
-/** The read types a background read applies to, as its description lists them. */
-const BACKGROUND_READS = [
-  'PACKAGE',
-  'DOMAIN',
-  'DATA_ELEMENT',
-  'TABLE',
-  'STRUCTURE',
-  'TABLE_TYPE',
-  'DDL',
-  'SERVICE_DEFINITION',
-  'SERVICE_BINDING',
-  'CLASS',
-  'LOCAL_TEST_CLASS',
-  'LOCAL_TYPES',
-  'LOCAL_DEFINITIONS',
-  'LOCAL_MACROS',
-  'PROGRAM',
-  'INCLUDE',
-  'TYPE_GROUP',
-  'ADOBE_FORM',
-  'INTERFACE',
-  'FUNCTION_GROUP',
-  'FUNCTION_MODULE',
-  'BEHAVIOR_DEFINITION',
-  'BEHAVIOR_IMPLEMENTATION',
-  'METADATA_EXTENSION',
-  'TRANSPORT',
-  'TABLE_SETTINGS',
-  'PROGRAM_TEXT_ELEMENTS',
-  'FUNCTION_GROUP_TEXT_ELEMENTS',
-  'CLASS_TEXT_ELEMENTS',
-  'ENHANCEMENT_IMPLEMENTATION',
-  'ENHANCEMENT_SPOT',
-  'MESSAGE_CLASS',
-  'MESSAGE_CLASS_MESSAGE',
-  // The SAPscript text kinds, from the one mapping.
-  ...LONG_TEXT_KIND_NAMES,
-  'APPLICATION_LOG',
-  'PROGRAM_VARIANT',
-] as const;
-
-/**
- * The most `object_type` values a text lists by name; past it, the text names
- * the class of reads, and the handler's refusal names a type it does not take.
- */
-const SHORT_TYPE_LIST = 5;
-
-/**
- * HandlerGet's `background`, naming the read types left: by name when they
- * are few, else as the object reads; a call outside them (a unit-test or an
- * activation run) is refused in words that name it
- * (`backgroundNotForRunWords`).
- */
-function getBackground(left: Left, members: readonly string[]) {
-  const types = left.of(BACKGROUND_READS);
-  const parts = [
-    ...(types.some(isEnhancementHost) ? ['enhancements'] : []),
-    'object_structure',
-    'node_structure',
-    'virtual_folders',
-  ];
-  const offered = new Set<string>(members);
-  const served = types.filter((type) => offered.has(type));
-  const named =
-    served.length === 0
-      ? ''
-      : served.length <= SHORT_TYPE_LIST
-        ? `object_type ${served.join(', ')}, and `
-        : 'an object read by object_type, and ';
-  return LONG_BACKGROUND_FIELD.describe(
-    `${FIELD_TEXTS.common.long_background} Applies to the repository reads: ${named}the parts ${parts.join(', ')}.`,
-  );
-}
-
-const GET_PROPERTIES = {
-  message_class_name: MESSAGE_CLASS_NAME,
-  msgno: MESSAGE_NUMBER,
-  part: readPartSchema,
-  parts: z
-    .array(z.enum(TEXT_ELEMENTS_PARTS))
-    .min(1)
-    // Described where its members are known (`getTexts`).
-    .optional(),
-  // The level of a read a changed full tool answers (compact parity): a
-  // package's contents, an include's main programs, a transport's entries
-  // and its own document, an object's structure. Leave omissions visible
-  // for enhancement reads, where detailed supplies the default.
-  detail: z.enum(DETAIL_LEVELS).optional().describe(FIELD_TEXTS.common.detail),
-  package_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerGet.package_name),
-  package_names: z
-    .array(z.string())
-    .optional()
-    .describe(FIELD_TEXTS.HandlerGet.package_names),
-  max_results: z
-    .number()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerGet.max_results),
-  include_descriptions: z
-    .boolean()
-    .default(false)
-    .optional()
-    .describe(FIELD_TEXTS.HandlerGet.include_descriptions),
-  class_name: z.string().optional().describe(FIELD_TEXTS.HandlerGet.class_name),
-  interface_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerGet.interface_name),
-  program_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerGet.program_name),
-  program: z
-    .string()
-    .trim()
-    .min(1)
-    .optional()
-    .describe(FIELD_TEXTS.HandlerGet.program),
-  include_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerGet.include_name),
-  enhancement_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerGet.enhancement_name),
-  enhancement_spot: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerGet.enhancement_spot),
-  // SAPscript texts (FORM, STYLE, STANDARD_TEXT, LONG_TEXT): GetLongText's
-  // selection, the same read.
-  text_object: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerGet.text_object),
-  text_name: z.string().optional().describe(FIELD_TEXTS.HandlerGet.text_name),
-  text_id: z.string().optional().describe(FIELD_TEXTS.HandlerGet.text_id),
-  text_language: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerGet.text_language),
-  // Application logs (APPLICATION_LOG): GetApplicationLog's selection, the same read.
-  log_number: z.string().optional().describe(FIELD_TEXTS.HandlerGet.log_number),
-  log_object: z.string().optional().describe(FIELD_TEXTS.HandlerGet.log_object),
-  log_subobject: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerGet.log_subobject),
-  log_external_id: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerGet.log_external_id),
-  log_program: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerGet.log_program),
-  log_transaction: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerGet.log_transaction),
-  log_user: z.string().optional().describe(FIELD_TEXTS.HandlerGet.log_user),
-  log_date_from: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerGet.log_date_from),
-  log_date_to: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerGet.log_date_to),
-  log_language: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerGet.log_language),
-  log_messages: z
-    .boolean()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerGet.log_messages),
-  // Program variants (PROGRAM_VARIANT): GetProgramVariant's selection, the same read; the program is program_name.
-  variant_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerGet.variant_name),
-  variant_language: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerGet.variant_language),
-  variant_values: z
-    .boolean()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerGet.variant_values),
-  type_group_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerGet.type_group_name),
-  adobe_form_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerGet.adobe_form_name),
-  domain_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerGet.domain_name),
-  data_element_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerGet.data_element_name),
-  table_name: z.string().optional().describe(FIELD_TEXTS.HandlerGet.table_name),
-  structure_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerGet.structure_name),
-  table_type_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerGet.table_type_name),
-  ddl_name: z.string().optional().describe(FIELD_TEXTS.HandlerGet.ddl_name),
-  function_module_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerGet.function_module_name),
-  function_group_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerGet.function_group_name),
-  behavior_definition_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerGet.behavior_definition_name),
-  behavior_implementation_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerGet.behavior_implementation_name),
-  metadata_extension_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerGet.metadata_extension_name),
-  service_definition_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerGet.service_definition_name),
-  service_binding_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerGet.service_binding_name),
-  transport_number: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerGet.transport_number),
-  // Described where its members are known (`getTexts`).
-  run_id: z.string().optional(),
-  with_long_polling: z
-    .boolean()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerGet.with_long_polling),
-  response_format: z
-    .enum(['xml', 'json', 'plain'])
-    .optional()
-    .describe(FIELD_TEXTS.HandlerGet.response_format),
-  version: VERSION_FIELD,
-  object_adt_type: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerGet.object_adt_type),
-  object_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerGet.object_name),
-  node_id: z.string().optional().describe(FIELD_TEXTS.HandlerGet.node_id),
-  start_line: START_LINE_FIELD,
-  end_line: END_LINE_FIELD,
-  with_short_descriptions: z
-    .boolean()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerGet.with_short_descriptions),
-  object_search_pattern: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerGet.object_search_pattern),
-  preselection: z
-    .array(
-      z.object({
-        facet: z.string().describe(FIELD_TEXTS.HandlerGet.facet),
-        values: z.array(z.string()).describe(FIELD_TEXTS.HandlerGet.values),
-      }),
-    )
-    .optional()
-    .describe(FIELD_TEXTS.HandlerGet.preselection),
-  facet_order: z
-    .array(z.string())
-    .optional()
-    .describe(FIELD_TEXTS.HandlerGet.facet_order),
-  with_versions: z
-    .boolean()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerGet.with_versions),
-  ignore_short_descriptions: z
-    .boolean()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerGet.ignore_short_descriptions),
-};
-
 /** A member of `HandlerGet`'s `object_type`. */
 type ReadMember = (typeof COMPACT_READ.onprem)[number];
 
@@ -883,73 +456,6 @@ export const COMPACT_MAIN_PROGRAMS = {
   cloud: ['INCLUDE'],
 } as const satisfies Record<ProjectionVariant, readonly ReadMember[]>;
 
-/**
- * `HandlerGet`'s `part`, with `main_programs` where a member serves it and
- * `draft` for the members the draft part reads.
- */
-function readPartFor(
-  members: readonly ReadMember[],
-  mainPrograms: readonly ReadMember[],
-  draftTypes: readonly ReadMember[],
-  enhancementHosts: readonly ReadMember[],
-  actionLog: readonly ReadMember[],
-) {
-  const extra = [
-    ...(enhancementHosts.length > 0 ? (['enhancements'] as const) : []),
-    ...(actionLog.length > 0 ? (['action_log'] as const) : []),
-    ...(mainPrograms.length > 0 ? (['main_programs'] as const) : []),
-    ...(draftTypes.length > 0 ? (['draft'] as const) : []),
-  ];
-  const choices = [...READ_PARTS, ...extra];
-  const serves = (part: (typeof choices)[number]): boolean => {
-    switch (part) {
-      case 'object_structure':
-      case 'node_structure':
-      case 'virtual_folders':
-      case 'activation_status':
-      case 'activation_results':
-        return true;
-      case 'source':
-      case 'metadata':
-      case 'urls':
-      case 'contents':
-      case 'fields':
-      case 'layout':
-      case 'schema':
-      case 'size':
-        return hasNamedPart(members, part);
-      // Each is among the choices where a type that has it is left.
-      case 'enhancements':
-      case 'action_log':
-      case 'main_programs':
-      case 'draft':
-        return true;
-    }
-  };
-  const served = choices.filter(serves);
-  const T = FIELD_TEXTS.HandlerGet;
-  const words = [
-    ...(actionLog.length > 0 ? [T.part_action_log] : []),
-    ...(enhancementHosts.length > 0
-      ? [
-          `${T.part_enhancements}${when(enhancementHosts.includes('CLASS'), T.part_enhancements_class)}`,
-        ]
-      : []),
-    ...(mainPrograms.length > 0 ? [T.part_main_programs] : []),
-    ...(draftTypes.length > 0 ? [T.part_draft] : []),
-  ];
-  return z
-    .enum(served)
-    .optional()
-    .describe(
-      [
-        readPartWords(members),
-        ...(members.length > 0 ? [ABSENT_PART_WORDS] : []),
-        ...words,
-      ].join(' '),
-    );
-}
-
 /** Arguments for an enhancement host read, whichever host it reads. */
 export const ENHANCEMENT_HOST_OPTIONS = [
   'objects',
@@ -958,19 +464,87 @@ export const ENHANCEMENT_HOST_OPTIONS = [
   'detailed',
 ] as const;
 
+/** Every argument a read of an object takes, by the name its row states. */
+type ReadTakenField =
+  | 'background'
+  | 'object_type'
+  | 'message_class_name'
+  | 'msgno'
+  | 'part'
+  | 'parts'
+  | 'detail'
+  | 'package_name'
+  | 'package_names'
+  | 'max_results'
+  | 'include_descriptions'
+  | 'class_name'
+  | 'interface_name'
+  | 'program_name'
+  | 'program'
+  | 'include_name'
+  | 'enhancement_name'
+  | 'enhancement_spot'
+  | 'text_object'
+  | 'text_name'
+  | 'text_id'
+  | 'text_language'
+  | 'log_number'
+  | 'log_object'
+  | 'log_subobject'
+  | 'log_external_id'
+  | 'log_program'
+  | 'log_transaction'
+  | 'log_user'
+  | 'log_date_from'
+  | 'log_date_to'
+  | 'log_language'
+  | 'log_messages'
+  | 'variant_name'
+  | 'variant_language'
+  | 'variant_values'
+  | 'type_group_name'
+  | 'adobe_form_name'
+  | 'domain_name'
+  | 'data_element_name'
+  | 'table_name'
+  | 'structure_name'
+  | 'table_type_name'
+  | 'ddl_name'
+  | 'function_module_name'
+  | 'function_group_name'
+  | 'behavior_definition_name'
+  | 'behavior_implementation_name'
+  | 'metadata_extension_name'
+  | 'service_definition_name'
+  | 'service_binding_name'
+  | 'transport_number'
+  | 'run_id'
+  | 'with_long_polling'
+  | 'response_format'
+  | 'version'
+  | 'object_adt_type'
+  | 'object_name'
+  | 'node_id'
+  | 'start_line'
+  | 'end_line'
+  | 'with_short_descriptions'
+  | 'object_search_pattern'
+  | 'preselection'
+  | 'facet_order'
+  | 'with_versions'
+  | 'ignore_short_descriptions'
+  | 'objects'
+  | 'include_nested'
+  | 'max_includes'
+  | 'detailed'
+  | 'include';
+
 /**
  * What `HandlerGet` takes: the part, and the repository-address and
  * activation-run parts' arguments, on every call; per type the name its read
  * takes, and `version` where its `Get<Type>` reads one.
  */
-export const COMPACT_READ_TAKES = takesOf<
-  | 'background'
-  | 'object_type'
-  | keyof typeof GET_PROPERTIES
-  | keyof ReturnType<typeof enhancementFieldsOf>
-  | keyof ReturnType<typeof classIncludeFieldOf>,
-  ReadMember
->()({
+export const COMPACT_READ_TAKES = takesOf<ReadTakenField, ReadMember>()({
   every: [
     'background',
     'object_type',
@@ -1066,186 +640,6 @@ export const COMPACT_READ_TAKES = takesOf<
     ],
   },
 });
-
-/** {@link COMPACT_READ_TAKES} where every include of a class is denied. */
-const WITHOUT_CLASS_INCLUDES = {
-  ...COMPACT_READ_TAKES,
-  members: {
-    ...COMPACT_READ_TAKES.members,
-    CLASS: ['class_name', 'version', ...ENHANCEMENT_HOST_OPTIONS],
-  },
-} as const;
-
-/** HandlerGet's texts that name more than one member. */
-function getTexts(left: Left) {
-  const T = FIELD_TEXTS.HandlerGet;
-  const runs = left.of<ReadMember>(['UNIT_TEST', 'CDS_UNIT_TEST']);
-  return {
-    parts: `${T.text_parts}${when(left.has('CLASS_TEXT_ELEMENTS'), T.text_parts_class)}${T.text_parts_default}${when(left.has('PROGRAM_TEXT_ELEMENTS'), T.text_parts_language)}`,
-    function_group_name: `${T.function_group_name}${when(left.has('FUNCTION_MODULE'), ` ${T.function_group_of_module}`)}`,
-    run_id: `${T.run_id_lead}${when(runs.length > 0, T.run_id_unit)}${T.run_id_activation}`,
-  };
-}
-
-/** HandlerGet's properties on `members`, and its `object_adt_type` when `codes` are given. */
-function getParts<const M extends readonly ReadMember[]>(
-  members: M,
-  codes: readonly string[] | undefined,
-  full: readonly ReadMember[],
-) {
-  const left = leftOf(full, members);
-  const properties = {
-    background: getBackground(left, members),
-    object_type: objectTypeOf(members, objectTypeText('HandlerGet', members)),
-    ...redescribed(GET_PROPERTIES, getTexts(left)),
-    ...enhancementFieldsOf(members),
-    ...classIncludeFieldOf(members),
-  } as const;
-  const codeArgument =
-    codes === undefined
-      ? {}
-      : {
-          object_adt_type: codeEnum(codes).describe(
-            FIELD_TEXTS.HandlerGet.object_adt_type,
-          ),
-        };
-  return {
-    properties,
-    codeArgument,
-    offeredProperties: offered(
-      properties,
-      classIncludesOf(members).length > 0
-        ? COMPACT_READ_TAKES
-        : WITHOUT_CLASS_INCLUDES,
-      members,
-    ),
-  };
-}
-
-/** The include of a class to read, among the ones `members` may read. */
-function classIncludeFieldOf(members: readonly ReadMember[]) {
-  return {
-    include: z
-      .enum(classIncludesOf(members))
-      .optional()
-      .describe(FIELD_TEXTS.HandlerGet.include),
-  };
-}
-
-/** The shared enhancement reads, with the batch hosts limited by the same
- * access decision as the single object_type. */
-function enhancementFieldsOf(members: readonly ReadMember[]) {
-  const hosts = members.filter(isEnhancementHost);
-  return {
-    objects: z
-      .array(
-        z.object({
-          object_name: z.string().trim().min(1),
-          object_type: z.enum(hosts),
-        }),
-      )
-      .min(1)
-      .optional()
-      .describe(FIELD_TEXTS.HandlerGet.objects),
-    include_nested: z
-      .boolean()
-      .optional()
-      .describe(FIELD_TEXTS.HandlerGet.include_nested),
-    max_includes: z
-      .number()
-      .int()
-      .nonnegative()
-      .optional()
-      .describe(FIELD_TEXTS.HandlerGet.max_includes),
-    detailed: z.boolean().optional().describe(FIELD_TEXTS.HandlerGet.detailed),
-  };
-}
-
-/**
- * HandlerGet's schema when the deny list leaves it names (`members`): it
- * takes `object_type`. The definition's own schema is this one.
- */
-export function compactGetSchemaWithNamesFor<
-  const M extends readonly ReadMember[],
->(
-  members: M,
-  mainPrograms: readonly ReadMember[] = [],
-  codes?: readonly string[],
-  full: readonly ReadMember[] = members,
-  draftTypes: readonly ReadMember[] = [],
-) {
-  const { properties, codeArgument, offeredProperties } = getParts(
-    members,
-    codes,
-    full,
-  );
-  return z.object({
-    ...offeredProperties,
-    background: properties.background,
-    object_type: properties.object_type,
-    part: readPartFor(
-      members,
-      mainPrograms,
-      draftTypes,
-      members.filter(isEnhancementHost),
-      members.filter((member) =>
-        COMPACT_ACTION_LOG_MEMBERS.some((each) => each === member),
-      ),
-    ),
-    ...codeArgument,
-  });
-}
-
-/**
- * HandlerGet's schema when the deny list denies every name: the parts that
- * read no object are left, and it takes no `object_type`.
- */
-export function compactGetSchemaWithoutNamesFor(
-  mainPrograms: readonly ReadMember[] = [],
-  codes?: readonly string[],
-  full: readonly ReadMember[] = [],
-  draftTypes: readonly ReadMember[] = [],
-) {
-  const { properties, codeArgument, offeredProperties } = getParts(
-    [],
-    codes,
-    full,
-  );
-  const { object_type: _none, ...rest } = offeredProperties;
-  return z.object({
-    ...rest,
-    background: properties.background,
-    part: readPartFor([], mainPrograms, draftTypes, [], []),
-    ...codeArgument,
-  });
-}
-
-/** HandlerGet's schema on `members`: with names, or without when none is left. */
-export function compactGetSchemaFor<const M extends readonly ReadMember[]>(
-  members: M,
-  mainPrograms: readonly ReadMember[] = [],
-  codes?: readonly string[],
-  full: readonly ReadMember[] = members,
-  draftTypes: readonly ReadMember[] = [],
-) {
-  return members.length > 0
-    ? compactGetSchemaWithNamesFor(
-        members,
-        mainPrograms,
-        codes,
-        full,
-        draftTypes,
-      )
-    : compactGetSchemaWithoutNamesFor(mainPrograms, codes, full, draftTypes);
-}
-
-export const compactGetSchema = compactGetSchemaWithNamesFor(
-  COMPACT_READ.onprem,
-  COMPACT_MAIN_PROGRAMS.onprem,
-  undefined,
-  COMPACT_READ.onprem,
-  HANDLER_GET_DRAFT_TYPES.onprem,
-);
 
 /** UpdateTableSettings' settings, each written over the stored one (TABLE_SETTINGS). */
 function settingsFields() {

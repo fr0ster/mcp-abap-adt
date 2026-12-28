@@ -1,5 +1,6 @@
 /**
- * The per-tool compact schemas `@mcp-abap-adt/lib/compact-shared` no longer
+ * The per-tool compact schemas `@mcp-abap-adt/lib/compact-shared` (and
+ * HandlerGet's answer schema, `@mcp-abap-adt/lib/handlers`) no longer
  * exports (spec §8, T23): the tools they described are gone from compact,
  * their calls actions of the 14 groups. Each line is a `@ts-expect-error`:
  * the check stops the moment one is exported again. The entry builders
@@ -7,6 +8,7 @@
  * `compactModifyEntries`, `compactRunEntries`).
  */
 import type * as compactShared from '@mcp-abap-adt/lib/compact-shared';
+import type * as handlers from '@mcp-abap-adt/lib/handlers';
 
 // @ts-expect-error HandlerDeletionCheck's schema is no export: HandlerWrite delete_check
 export type DeletionCheck = typeof compactShared.compactDeletionCheckSchema;
@@ -31,3 +33,19 @@ export type ValidateParts = typeof compactShared.compactValidateParts;
 export type ValidateDescription =
   // @ts-expect-error HandlerValidate's description is no export: HandlerWrite validate
   typeof compactShared.compactValidateDescription;
+// @ts-expect-error HandlerGet's schema is no export: HandlerRead
+export type Get = typeof compactShared.compactGetSchema;
+// @ts-expect-error HandlerGet's schema builder is no export: HandlerRead
+export type GetFor = typeof compactShared.compactGetSchemaFor;
+export type GetWithNamesFor =
+  // @ts-expect-error HandlerGet's schema builder is no export: HandlerRead
+  typeof compactShared.compactGetSchemaWithNamesFor;
+export type GetWithoutNamesFor =
+  // @ts-expect-error HandlerGet's schema builder is no export: HandlerRead
+  typeof compactShared.compactGetSchemaWithoutNamesFor;
+// @ts-expect-error HandlerGet's description is no export: HandlerRead
+export type GetParts = typeof compactShared.compactGetParts;
+// @ts-expect-error HandlerGet's description is no export: HandlerRead
+export type GetDescription = typeof compactShared.compactGetDescription;
+// @ts-expect-error HandlerGet's answer schema is no export: HandlerRead's own
+export type GetOutput = typeof handlers.compactGetOutputSchema;

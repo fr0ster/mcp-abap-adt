@@ -11,7 +11,11 @@ import {
   CLASS_INCLUDE_MEMBERS,
   type CompactObjectType,
 } from '../../../lib/compact';
-import { compactGetSchemaFor } from '../../../lib/compact/compactSchemas';
+import {
+  fullReadLeft,
+  handlerReadSchemaFor,
+  type ReadType,
+} from '../../../lib/compact/readGroup';
 import type { ToolArgs } from '../../../lib/handlers/interfaces';
 import { jsonFind, listedJson } from '../../helpers/listedJson';
 import { servedEntries } from '../../helpers/servedEntries';
@@ -106,15 +110,21 @@ describe('HandlerRead CLASS with include', () => {
     });
   }
 
-  it('offers only the includes whose own object type may be read', () => {
-    const offered = (members: Parameters<typeof compactGetSchemaFor>[0]) =>
-      jsonFind(listedJson(compactGetSchemaFor(members)), 'include');
-    assert.deepEqual(offered(['CLASS', 'LOCAL_TYPES', 'LOCAL_MACROS'])?.enum, [
+  it('offers the includes of a class where a class is read, and none where none is', () => {
+    const offered = (types: readonly ReadType[]) =>
+      jsonFind(
+        listedJson(
+          handlerReadSchemaFor({ ...fullReadLeft('onprem', []), types }),
+        ),
+        'include',
+      );
+    assert.deepEqual(offered(['CLASS', 'PROGRAM'])?.enum, [
+      'definitions',
       'implementations',
       'macros',
+      'testclasses',
     ]);
-    assert.equal(offered(['CLASS', 'PROGRAM']), undefined);
-    assert.equal(offered(['LOCAL_TYPES', 'PROGRAM']), undefined);
+    assert.equal(offered(['PROGRAM']), undefined);
     const all: CompactObjectType[] = Object.values(CLASS_INCLUDE_MEMBERS);
     assert.deepEqual(
       all.map((member) => member),

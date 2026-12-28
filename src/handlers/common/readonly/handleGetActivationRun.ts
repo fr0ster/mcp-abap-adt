@@ -13,10 +13,8 @@
  * status read with `with_long_polling` is held by SAP until the run ends.
  */
 
-import type * as z from 'zod';
 import { answer } from '../../../lib/answer';
 import { createAdtClient } from '../../../lib/clients';
-import type { compactGetSchema } from '../../../lib/compact/compactSchemas';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { analyseException } from '../../../lib/readings';
 import {
@@ -31,17 +29,18 @@ import { ourUtils } from '../../../lib/strategies/resultSets';
 import { return_error } from '../../../lib/utils';
 import type { XmlRead } from '../../../lib/xml/tree';
 
-/** The run a read names: HandlerGet's `run_id`, as its schema parses it (the one caller). */
-type ActivationRunArgs = Pick<z.output<typeof compactGetSchema>, 'run_id'>;
+/** The run a read names: HandlerWrite's `run_id` (the one caller). */
+interface ActivationRunArgs {
+  readonly run_id?: string | undefined;
+}
 
 /**
  * The status read's arguments: with `with_long_polling` `true`, SAP holds
  * the read until the run ends (`?withLongPolling=true`).
  */
-type ActivationStatusArgs = Pick<
-  z.output<typeof compactGetSchema>,
-  'run_id' | 'with_long_polling'
->;
+interface ActivationStatusArgs extends ActivationRunArgs {
+  readonly with_long_polling?: boolean | undefined;
+}
 
 function runIdOf(args: ActivationRunArgs): string | undefined {
   return typeof args?.run_id === 'string' && args.run_id.trim() !== ''

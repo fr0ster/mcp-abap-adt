@@ -4,37 +4,7 @@
  */
 import * as z from 'zod';
 import { DETAIL_LEVELS } from '../detail/levels';
-import { READ_VERSIONS } from '../handlers/readVersion';
 import { FIELD_TEXTS } from './fieldTexts';
-
-/** A long read's `background`. */
-export const LONG_BACKGROUND_FIELD = z
-  .boolean()
-  .optional()
-  .describe(FIELD_TEXTS.common.long_background);
-
-/** A read's `version`, `active` when not given. */
-export const VERSION_FIELD = z
-  .enum(READ_VERSIONS)
-  .default('active')
-  .optional()
-  .describe(FIELD_TEXTS.common.version);
-
-/** The first line of a source read. */
-export const START_LINE_FIELD = z
-  .number()
-  .int()
-  .min(1)
-  .optional()
-  .describe(FIELD_TEXTS.common.start_line);
-
-/** The last line of a source read. */
-export const END_LINE_FIELD = z
-  .number()
-  .int()
-  .min(1)
-  .optional()
-  .describe(FIELD_TEXTS.common.end_line);
 
 /** A read's `detail`, `terse` when not given: every level. */
 export const COMPACT_DETAIL_SHAPE = {

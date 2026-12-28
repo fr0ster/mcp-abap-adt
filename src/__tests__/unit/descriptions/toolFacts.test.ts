@@ -13,13 +13,8 @@ import { TOOL_DEFINITION as UpdateBehaviorDefinition } from '../../../handlers/b
 import { TOOL_DEFINITION as GetEnhancementSpot } from '../../../handlers/enhancement/readonly/handleGetEnhancementSpot';
 import { TOOL_DEFINITION as GetEnhancements } from '../../../handlers/enhancement/readonly/handleGetEnhancements';
 import { TOOL_DEFINITION as GetWhereUsed } from '../../../handlers/system/readonly/handleGetWhereUsed';
+import { COMPACT_LOCK, COMPACT_UPDATE } from '../../../lib/adtProjections';
 import {
-  COMPACT_LOCK,
-  COMPACT_READ,
-  COMPACT_UPDATE,
-} from '../../../lib/adtProjections';
-import {
-  compactGetSchemaFor,
   compactLockSchemaFor,
   compactUpdateSchemaFor,
 } from '../../../lib/compact/compactSchemas';
@@ -52,26 +47,11 @@ describe('what a model would get wrong is said at the argument', () => {
         CLASS_ENHANCEMENT,
       ),
     );
-    const get = COMPACT_READ.onprem;
-    assert.ok(
-      text(compactGetSchemaFor(get), 'part').includes(CLASS_ENHANCEMENT),
-    );
-    assert.ok(
-      !text(compactGetSchemaFor(without(get, 'CLASS')), 'part').includes(
-        CLASS_ENHANCEMENT,
-      ),
-    );
   });
 
   it('who implements the BAdI of an enhancement spot', () => {
     assert.ok(
       text(GetEnhancementSpot.inputSchema, 'enhancement_spot').includes(SPOT),
-    );
-    assert.ok(
-      text(
-        compactGetSchemaFor(COMPACT_READ.onprem),
-        'enhancement_spot',
-      ).includes(SPOT),
     );
   });
 

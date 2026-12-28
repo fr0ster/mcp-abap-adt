@@ -108,9 +108,6 @@ const COMPACT_SOURCES: Readonly<
   'compact-readonly-entries/src/handlers/handleHandlerTest.ts': {
     tool: 'HandlerTest',
   },
-  'src/lib/compact/fieldTexts.ts': {
-    none: "compact's text table: it names the tools in its words alone",
-  },
 };
 
 /**

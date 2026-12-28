@@ -203,3 +203,42 @@ describe('the data tools at medium, full and raw', () => {
     });
   }
 });
+
+describe("SAP's message beside the rows comes first", () => {
+  /** SAP's words beside a value it cut, as the on-premise system gave them (2026-12-28). */
+  const CUT = 'Binary Data contains length greater than 255 will be truncated';
+  const withMessage = previewOf([['C1', ['3C3F786D6C']]], 1).replace(
+    '</dataPreview:queryExecutionTime>',
+    `</dataPreview:queryExecutionTime><dataPreview:message dataPreview:text="${CUT}" dataPreview:severity="I"/>`,
+  );
+
+  for (const [tool, read] of [
+    ['GetSqlQuery', selected],
+    ['GetTableContents', contents],
+  ] as const) {
+    it(`${tool} terse: the message is the first line, its severity and words`, async () => {
+      const terse = await read(withMessage);
+      assert.equal(terse.isError, false, terse.text);
+      assert.equal(terse.text.split('\n')[0], `# sap_message I: ${CUT}`);
+    });
+
+    it(`${tool} medium and full: sap_messages is the first member`, async () => {
+      for (const detail of ['medium', 'full'] as const) {
+        const answer = JSON.parse((await read(withMessage, detail)).text);
+        assert.equal(Object.keys(answer)[0], 'sap_messages');
+        assert.deepStrictEqual(answer.sap_messages, [
+          { severity: 'I', text: CUT },
+        ]);
+      }
+    });
+  }
+
+  it('no message: no sap_messages member and no line', async () => {
+    const medium = JSON.parse(
+      (await selected(previewOf([['C1', ['a']]], 1), 'medium')).text,
+    );
+    assert.equal('sap_messages' in medium, false);
+    const terse = await selected(previewOf([['C1', ['a']]], 1));
+    assert.ok(!terse.text.includes('sap_message'), terse.text);
+  });
+});

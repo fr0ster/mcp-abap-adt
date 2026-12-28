@@ -10,15 +10,22 @@
  * `genericui:configuration` beside it are the action's UI description, not
  * the file. The answer comes from outside the type system, so each layer
  * is read and checked here: plain code, no pattern over the text.
+ *
+ * SAP refuses an action in the same document with a `200`: `status="ERROR"`
+ * on the `actionResult` and its words in `actions:message/actions:shortText`
+ * (measured on premise, 2026-12-29: `downloadxsd` of a form built on an
+ * interface, which has no data provider). That is SAP's refusal, read from
+ * the status attribute, and its words are passed on as SAP gave them.
  */
 import { parseJson } from '../json';
 import { child, localName, text, walk } from '../xml/tree';
-import { parseStructure } from './reading';
+import { attributeOf, parseStructure, walkStructure } from './reading';
 
 /** What an action's answer carries: its file, none, or nothing this reads. */
 export type AdobeFormFile =
   | { readonly kind: 'file'; readonly file: string }
   | { readonly kind: 'none' }
+  | { readonly kind: 'refused'; readonly words: readonly string[] }
   | { readonly kind: 'unreadable' };
 
 const UNREADABLE: AdobeFormFile = { kind: 'unreadable' };
@@ -31,6 +38,19 @@ function fromBase64(value: string): string {
 /** The file `actionResult` (an `actions:actionResult` document) carries. */
 export function adobeFormFileOf(actionResult: string): AdobeFormFile {
   const document = parseStructure(actionResult);
+  const root = walkStructure(document).find(
+    (visit) =>
+      visit.path.length === 0 && localName(visit.name) === 'actionResult',
+  );
+  if (root !== undefined && attributeOf(root.node, 'status') === 'ERROR') {
+    // SAP's words, each message's short text, as they came.
+    const words = walkStructure(root.node).flatMap((visit) => {
+      const said =
+        localName(visit.name) === 'shortText' ? text(visit.node) : undefined;
+      return said === undefined || said.trim() === '' ? [] : [said];
+    });
+    return { kind: 'refused', words };
+  }
   const content = walk(document).find(
     (visit) =>
       visit.name === 'genericui:content' &&

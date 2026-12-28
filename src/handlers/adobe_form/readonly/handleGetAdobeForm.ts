@@ -21,8 +21,9 @@ import {
 import { readAdobeFormMetadata } from '../../../lib/strategies/metadataReads';
 import type { AdtReading } from '../../../lib/strategies/reading';
 import { resultsFor } from '../../../lib/strategies/resultSets';
-import { sequence } from '../../../lib/strategies/sequence';
+import { failedWith, sequence } from '../../../lib/strategies/sequence';
 import { atStep } from '../../../lib/strategies/step';
+import type { StepResponse } from '../../../lib/strategies/stepResponse';
 
 /** The parts of a form the tool reads, one per call. */
 export const ADOBE_FORM_PARTS = [
@@ -74,6 +75,25 @@ export const TOOL_DEFINITION = {
 
 type GetAdobeFormArgs = z.output<typeof TOOL_DEFINITION.inputSchema>;
 
+/**
+ * An action's answer, or SAP's refusal of it: a `200` whose document says
+ * `status="ERROR"` ({@link adobeFormFileOf}) is SAP's refusal, answered with
+ * SAP's words first, never a file of `null`.
+ */
+function refusedAction(
+  action: 'download' | 'downloadxsd',
+  response: StepResponse<AdtReading<string>>,
+): StepResponse<AdtReading<string>> {
+  if (!response.ok) return response;
+  const read = adobeFormFileOf(response.getResult().value.raw);
+  if (read.kind !== 'refused') return response;
+  const said = read.words.length === 0 ? 'no words' : read.words.join('; ');
+  return failedWith({
+    origin: 'refusal',
+    message: `SAP refused the ${action} action (status ERROR): ${said}`,
+  });
+}
+
 /** What a layout or schema read answers: the file, or `null` for none. */
 function fileAnswer(
   adobeFormName: string,
@@ -81,7 +101,7 @@ function fileAnswer(
   version: AdobeFormVersion,
   read: AdobeFormFile,
 ) {
-  if (read.kind === 'unreadable') {
+  if (read.kind === 'unreadable' || read.kind === 'refused') {
     throw new UnreadableAdobeFormFile(
       part === 'layout' ? 'download' : 'downloadxsd',
     );
@@ -152,24 +172,27 @@ async function readAdobeForm(context: HandlerContext, args: GetAdobeFormArgs) {
         atStep('read source', () =>
           adobeForm.read(config, version, { analyse: analyseException }),
         ),
-        atStep(`read ${part}`, (source: AdtReading<string>) =>
-          part === 'layout'
-            ? withAdtHeaders(context, 'adobeForm.readLayout', (headers) =>
-                adobeForm.readLayout(config, {
-                  headers,
-                  modelSource: source.raw,
-                  version,
-                  analyse: analyseException,
-                }),
-              )
-            : withAdtHeaders(context, 'adobeForm.readSchema', (headers) =>
-                adobeForm.readSchema(config, {
-                  headers,
-                  modelSource: source.raw,
-                  version,
-                  analyse: analyseException,
-                }),
-              ),
+        atStep(`read ${part}`, async (source: AdtReading<string>) =>
+          refusedAction(
+            part === 'layout' ? 'download' : 'downloadxsd',
+            await (part === 'layout'
+              ? withAdtHeaders(context, 'adobeForm.readLayout', (headers) =>
+                  adobeForm.readLayout(config, {
+                    headers,
+                    modelSource: source.raw,
+                    version,
+                    analyse: analyseException,
+                  }),
+                )
+              : withAdtHeaders(context, 'adobeForm.readSchema', (headers) =>
+                  adobeForm.readSchema(config, {
+                    headers,
+                    modelSource: source.raw,
+                    version,
+                    analyse: analyseException,
+                  }),
+                )),
+          ),
         ),
       );
     },

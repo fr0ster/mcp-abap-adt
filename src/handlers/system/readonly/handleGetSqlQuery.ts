@@ -48,6 +48,11 @@ import type { XmlRead } from '../../../lib/xml/tree';
  * cost.
  */
 export interface SqlQueryResponse {
+  /**
+   * SAP's messages beside the rows, first, present when SAP gave any (a
+   * value cut at 255 bytes, for one): the rows may not be whole.
+   */
+  sap_messages?: Array<{ severity: string; text: string }> | undefined;
   sql_query: string;
   /** The count the consumer gave. */
   row_number: number;
@@ -195,6 +200,10 @@ function dataLists(columns: readonly string[]): RowSchemas<DataListing> {
 /** The head the data listing opens with. */
 export const DATA_HEADS = [
   headShape(
+    'sap_message',
+    'a message SAP gave beside the records, its severity and words as SAP gave them (a value cut at 255 bytes, for one): the records may not be whole',
+  ),
+  headShape(
     'total_rows',
     'how many records the selection holds, when SAP reports it',
   ),
@@ -220,6 +229,9 @@ function dataAnswerOf(read: DataRead) {
   const preview = reading.value;
   const cut = cutOf(read);
   return {
+    ...(preview.messages.length === 0
+      ? {}
+      : { sap_messages: preview.messages }),
     sql_query: sqlQuery,
     row_number: rowNumber,
     execution_time: preview.execution_time,
@@ -272,6 +284,10 @@ export const DATA_ANSWERS: ListAnswerTable<
     const preview = read.reading.value;
     const cut = cutOf(read);
     const heads: Head<LabelOf<typeof DATA_HEADS>>[] = [
+      ...preview.messages.map((message) => ({
+        head: 'sap_message' as const,
+        value: `${message.severity}: ${message.text}`,
+      })),
       ...(preview.total_rows === undefined
         ? []
         : [{ head: 'total_rows' as const, value: String(preview.total_rows) }]),

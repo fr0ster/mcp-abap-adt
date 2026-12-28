@@ -58,7 +58,20 @@ export interface SqlColumn {
   description: string;
 }
 
+/**
+ * A message SAP put beside the rows (`dataPreview:message`), its words and
+ * severity as SAP gave them: on premise it says, for one, that a binary
+ * value longer than 255 bytes was cut (measured 2026-12-28) — the rows are
+ * then not whole, and the answer says so first.
+ */
+export interface SqlMessage {
+  severity: string;
+  text: string;
+}
+
 export interface SqlPreview {
+  /** SAP's messages beside the rows, in its order; none: empty. */
+  messages: SqlMessage[];
   columns: SqlColumn[];
   /** One object per row, keyed by column name. A blank cell is `null`. */
   rows: Array<Record<string, string | null>>;
@@ -94,7 +107,8 @@ const parser = new XMLParser({
   parseTagValue: false,
   // The column and its cells repeat; a document with one of either would
   // otherwise arrive as an object and be read as no columns at all.
-  isArray: (name) => ['columns', 'data'].includes(withoutNamePrefix(name)),
+  isArray: (name) =>
+    ['columns', 'data', 'message'].includes(withoutNamePrefix(name)),
   removeNSPrefix: true,
 });
 
@@ -134,7 +148,21 @@ const numberOf = (value: XmlRead): number | undefined => {
 export function parseSqlPreview(document: string): SqlPreview {
   const table = child(parseXml(parser, document), 'tableData');
   if (!table)
-    return { columns: [], rows: [], document: parseStructure(document) };
+    return {
+      messages: [],
+      columns: [],
+      rows: [],
+      document: parseStructure(document),
+    };
+
+  const messages = asList(child(table, 'message')).flatMap(
+    (message): SqlMessage[] => {
+      const said = at(message, 'text');
+      return said === undefined || said === ''
+        ? []
+        : [{ severity: at(message, 'severity') ?? '', text: said }];
+    },
+  );
 
   const columns: SqlColumn[] = [];
   const byColumn: Array<Array<string | null>> = [];
@@ -167,6 +195,7 @@ export function parseSqlPreview(document: string): SqlPreview {
   });
 
   return {
+    messages,
     columns,
     rows,
     total_rows: numberOf(child(table, 'totalRows')),

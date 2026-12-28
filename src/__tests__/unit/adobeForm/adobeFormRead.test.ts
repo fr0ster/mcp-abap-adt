@@ -198,6 +198,37 @@ describe('GetAdobeForm', () => {
     assert.equal(connection.requests.length, 2);
   });
 
+  /** SAP's refusal of an action, as the on-premise system answered `downloadxsd` of a form built on an interface (2026-12-29). */
+  const REFUSED_ACTION =
+    '<?xml version="1.0" encoding="utf-8"?><actions:actionResult status="ERROR" xmlns:actions="http://www.sap.com/adt/actions"><actions:message><actions:shortText>No data provider is saved for this form yet</actions:shortText></actions:message></actions:actionResult>';
+
+  for (const [part, action] of [
+    ['schema', 'downloadxsd'],
+    ['layout', 'download'],
+  ] as const) {
+    it(`part ${part}: an action answered status ERROR is SAP's refusal, its words first`, async () => {
+      const connection = recordingConnection([
+        { data: SOURCE },
+        { data: REFUSED_ACTION },
+      ]);
+      declareSystemKind(connection, 'onprem');
+      const result = await handleGetAdobeForm(ctx(connection), {
+        adobe_form_name: 'zf1',
+        part,
+      });
+      assert.equal(result.isError, true, result.content[0]?.text);
+      const text = result.content[0]?.text ?? '';
+      assert.ok(
+        text.includes(
+          `SAP refused the ${action} action (status ERROR): No data provider is saved for this form yet`,
+        ),
+        text,
+      );
+      assert.ok(!text.includes('no file this tool can read'), text);
+      assert.equal(connection.requests.length, 2);
+    });
+  }
+
   it("part layout: SAP's 422 to the action is the call's answer, nothing more is sent", async () => {
     const connection = recordingConnection([
       { data: SOURCE },

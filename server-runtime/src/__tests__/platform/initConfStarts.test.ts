@@ -375,13 +375,9 @@ function listExamples(
   const heads = actionCatalogue(tools, transport).filter(
     (each) => !each.text.includes('.'),
   );
-  // Not a script-run tool: those are hidden by deny-actions only. Not a
-  // cloud-only tool: the starts are on premise, where it matches nothing.
+  // Not a script-run tool: those are hidden by deny-actions only.
   const writing = heads.filter(
-    (each) =>
-      each.writes &&
-      !each.text.includes('Script') &&
-      !each.words.endsWith(' (cloud only)'),
+    (each) => each.writes && !each.text.includes('Script'),
   );
   const denied = writing[0]?.text;
   const scriptOnly = writing[1]?.text;

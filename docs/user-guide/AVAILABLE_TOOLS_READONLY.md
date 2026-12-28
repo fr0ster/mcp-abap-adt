@@ -5,7 +5,7 @@ Generated from the tool definitions the server builds (not from docs).
 Exactly the tools `mcp-abap-adt --set ro` serves, with the parameters they take there — taken from `fullReadOnlyToolSet`, the set itself; the profile `full` shows the model all of them, `tiny` its scripts. `mcp-abap-adt-http --set ro` serves them without `ListLeftoverSessions` and `LogoffLeftoverSession`, which are stdio's only, with what its [Streamable HTTP section](#streamable-http-binaries) adds. Nothing here creates, changes, activates, deletes or transports a development object; the class, program and unit-test runs, profiling and the debugger are here, and what a program writes when it runs is the program's, under the SAP user's authorizations. The leftover-session logoff only tells SAP to end a session, and SAP frees its locks. No resume tool; the background-run tools serve the long tools called with `background: true`; without it a long tool answers its result in the call. The read envelopes are served here (`CreateReadEnvelope`, `ExecuteReadEnvelope`, `DiscardReadEnvelope`, `ListReadEnvelopes`, [BATCH_MODE.md](BATCH_MODE.md#envelopes-in-the-core-binaries)); compact batch mode (`HandlerBatch`) is the compact binaries'. `mcp-abap-adt --set rw` serves these and more: [all tools](AVAILABLE_TOOLS.md).
 
 - Level: Read-Only
-- Total tools: 206
+- Total tools: 205
 
 ## Structured answers
 
@@ -32,7 +32,6 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
     - [CheckAbapGitRepo](#checkabapgitrepo-read-only-abapgit)
     - [GetAbapGitFile](#getabapgitfile-read-only-abapgit)
     - [GetAbapGitErrorLog](#getabapgiterrorlog-read-only-abapgit)
-    - [GetAbapGitBranchInfo](#getabapgitbranchinfo-read-only-abapgit)
   - [Adobe Form](#read-only-adobe-form)
     - [GetAdobeForm](#getadobeform-read-only-adobe-form)
   - [Atc](#read-only-atc)
@@ -364,20 +363,6 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 - `app_log_key` (string, required) - The run log key ListAbapGitRepos answers for the repository's last run.
 - `detail` (string, optional, one of: `terse`, `medium`, `full`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer.
 - `repository_key` (string, required) - The key of a linked repository, as ListAbapGitRepos answers it.
-
----
-
-<a id="getabapgitbranchinfo-read-only-abapgit"></a>
-#### GetAbapGitBranchInfo (Read-Only / Abapgit)
-**Description:** Reads the abapGit branch information of a remote repository for the package (DEVC) it would be linked to.
-
-**Source:** `src/handlers/abapgit/high/handleGetAbapGitBranchInfo.ts`
-
-**Parameters:**
-- `branch` (string, required) - The branch, as CheckAbapGitExternalRepo lists it (for example refs/heads/main).
-- `detail` (string, optional, one of: `terse`, `medium`, `full`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer.
-- `package_name` (string, required) - The ABAP package the repository is linked to.
-- `url` (string, required) - The remote repository URL over HTTPS, without a user, a password, a query or a fragment.
 
 ---
 

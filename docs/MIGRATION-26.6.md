@@ -129,7 +129,7 @@ and `--system-type` to the line.
 For `mcp-abap-adt-ro` (over HTTP the same line with `mcp-abap-adt-http`):
 
 ```bash
-mcp-abap-adt --set ro --profile full --deny-actions='Debug*,AmdpDebug*,RuntimeRunClass,RuntimeRunProgram,RuntimeCreateProfilerTraceParameters,RunUnitTest,RunCdsUnitTest,RunProgramUnitTest,RunFunctionGroupUnitTest,RunFunctionModuleUnitTest,RunAbapUnit,LogoffLeftoverSession,GetAbapGitBranchInfo'
+mcp-abap-adt --set ro --profile full --deny-actions='Debug*,AmdpDebug*,RuntimeRunClass,RuntimeRunProgram,RuntimeCreateProfilerTraceParameters,RunUnitTest,RunCdsUnitTest,RunProgramUnitTest,RunFunctionGroupUnitTest,RunFunctionModuleUnitTest,RunAbapUnit,LogoffLeftoverSession'
 ```
 
 For `mcp-abap-adt-compact-ro` (over HTTP the same line with `mcp-abap-adt-compact-http`):

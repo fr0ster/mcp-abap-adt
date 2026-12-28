@@ -32,8 +32,8 @@
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
   "HandlerDebug": {
-   "description": "17bc6b29284beae3f08b050cbe4c817e4a2dfad642fcde68eaa196abdf5458bd",
-   "inputSchema": "6ab5777876c0b07efcf8e3d65135ff55eedcfbcca1bb057283dcc02bdf753350",
+   "description": "20f7aeeeb4caa370c2b8c751ac58c0bc082df3ab7525829dccc8507e2c098fbf",
+   "inputSchema": "33fe13ae755dc951a6cab981aeb0a3850a2e3886ab782b235297fca16ab8a264",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
   "HandlerScript": {
@@ -43,7 +43,7 @@
   },
   "HandlerBatch": {
    "description": "b96520a54dd48de6bd3b897487b8d3fd6505adc148f4277a472dd1823114c1c0",
-   "inputSchema": "90c05c066cb3b2c560e3cb07e5e29403850657e6ca697929104f8372ae752ec3",
+   "inputSchema": "757566614f453341241d237a51589578eb6bc1058932ef57ed44f68886b3da78",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
   "HandlerResource": {

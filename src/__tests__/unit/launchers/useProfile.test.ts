@@ -704,17 +704,16 @@ describe('UseProfile on stdio (core)', () => {
     };
     try {
       const whole = await handlerGet();
-      assert.ok(whole.includes('BEHAVIOR_IMPLEMENTATION'));
+      assert.ok(whole.includes('RUNTIME_PROFILE'));
       await useProfile(server.client, BIG, COMPACT);
       const big = await handlerGet();
       assert.ok(big.includes('PROGRAM'), big.join());
       assert.ok(big.includes('CLASS'), big.join());
-      assert.ok(!big.includes('BEHAVIOR_IMPLEMENTATION'), big.join());
+      assert.ok(!big.includes('RUNTIME_PROFILE'), big.join());
       const refused = await server.client.callTool({
         name: 'HandlerRead',
         arguments: {
-          object_type: 'BEHAVIOR_IMPLEMENTATION',
-          object_name: 'ZBP_DEMO',
+          object_type: 'RUNTIME_PROFILE',
         },
       });
       assert.equal(refused.isError, true);

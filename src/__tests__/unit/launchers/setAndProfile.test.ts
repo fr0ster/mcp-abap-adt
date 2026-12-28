@@ -256,13 +256,18 @@ const ADDED_READS = ['HandlerSearch', 'HandlerRead', 'HandlerRun'];
  * The core reads added on purpose since the record: `GetLongText`, the
  * SAPscript texts, `GetApplicationLog`, the application logs, and
  * `GetProgramVariant`, the program variants — no data
- * tools (owner, 2026-12-24), so every set serves them beside core's reads. The comparison expects it wherever the record lists
- * them (`GetInclude` among them).
+ * tools (owner, 2026-12-24) —, and a CDS unit test run's state and result
+ * by its run id (owner, 2026-12-26), so every set serves them beside core's
+ * reads. The comparison expects it wherever the record lists them
+ * (`GetInclude` among them).
  */
 const ADDED_CORE_READS = [
   'GetLongText',
   'GetApplicationLog',
   'GetProgramVariant',
+  'GetCdsUnitTest',
+  'GetCdsUnitTestStatus',
+  'GetCdsUnitTestResult',
 ];
 
 /**

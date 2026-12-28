@@ -769,6 +769,21 @@
         "schema": "12a10efa1112a02e99584b95faeaae90ba66b436f69e47a93c87df1315c16b32"
       },
       {
+        "name": "GetCdsUnitTest",
+        "description": "[read-only] Reads the status and result of a CDS unit test run by its id, waiting while the run goes on.",
+        "schema": "8a3e0acb9ae1d08220a3baec136c02d57df05de6186cfc3da9c7cb61b9e930d3"
+      },
+      {
+        "name": "GetCdsUnitTestStatus",
+        "description": "[read-only] Reads the status of a CDS unit test run by its id.",
+        "schema": "a1c6bf1b7e64ee075ad5ccb12826f51f701ad21227c40b66f07895e14a8f4d64"
+      },
+      {
+        "name": "GetCdsUnitTestResult",
+        "description": "[read-only] Reads the result of a CDS unit test run by its id, waiting while the run goes on.",
+        "schema": "529066e65b52f71633685fc92e6fe87a98132a498e1e55855fa9f141da18957b"
+      },
+      {
         "name": "CreateProgramUnitTest",
         "description": "Creates the ABAP Unit test classes of an ABAP report (PROG) from the test class source given, in a test include of the report, and activates the report.",
         "schema": "4d6d2eb847fe36dfcbf223f26de4ccfc7b7d40a4e91ff5a0004d0a67727cfa18"
@@ -1960,7 +1975,7 @@
       {
         "name": "HandlerBatch",
         "description": "[read-only] Begins recording the calls of the tools that allow it, ends the recording and sends the recorded calls to SAP together, reads each recorded call's answer by its number. In batch mode a call that can be recorded is answered by a number, its answer read after the batch ends; any other call is refused. Over Streamable HTTP it runs inside a long session, and the state_handle it gives (the state_handle of that session) goes with every later call: send it as the state_handle argument of every call (or in the x-mcp-state-handle header).",
-        "schema": "90c05c066cb3b2c560e3cb07e5e29403850657e6ca697929104f8372ae752ec3"
+        "schema": "757566614f453341241d237a51589578eb6bc1058932ef57ed44f68886b3da78"
       },
       {
         "name": "HandlerSession",

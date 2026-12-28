@@ -121,6 +121,8 @@ export const COMPACT_EXAMPLES: Readonly<Record<string, readonly Example[]>> = {
     { action: 'atc_findings', worklist_id: '<worklist_id>' },
     { action: 'atc_results', created_by: '*' },
     { action: 'atc_result', display_id: '<display_id>' },
+    // A dictionary object's check, for the hints whose types are not code.
+    { action: 'syntax', object_type: 'TABLE', object_name: 'ZDEMO_TAB' },
   ],
   HandlerTransport: [
     { action: 'create_request', description: 'Demo change' },

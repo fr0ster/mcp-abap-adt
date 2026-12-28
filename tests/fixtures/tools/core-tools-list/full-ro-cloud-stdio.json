@@ -49,6 +49,9 @@
   "GetStructure",
   "GetTable",
   "GetUnitTestResult",
+  "GetCdsUnitTest",
+  "GetCdsUnitTestStatus",
+  "GetCdsUnitTestResult",
   "CheckBehaviorDefinition",
   "CheckClass",
   "CheckDataElement",
@@ -452,6 +455,21 @@
   "GetUnitTestResult": {
    "description": "00290f7a834fdf27ce0f761b37fbba202e40b975f662be9fc25040d1744f1f72",
    "inputSchema": "7ec92bc37fdb6155e7355ead61ac1d601e377e4e464181da89ef7bda9fe6c8cb",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "GetCdsUnitTest": {
+   "description": "b6cfcedc09a5da7df4b1a2704cf416cceea5eb70e32ffb4aba7ee7c2cbe82a4a",
+   "inputSchema": "8a3e0acb9ae1d08220a3baec136c02d57df05de6186cfc3da9c7cb61b9e930d3",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "GetCdsUnitTestStatus": {
+   "description": "f74aecdbe00eef3be4d77d0f1c16ff355d42ebd36e4eaf3b5e59d1b024113128",
+   "inputSchema": "a1c6bf1b7e64ee075ad5ccb12826f51f701ad21227c40b66f07895e14a8f4d64",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "GetCdsUnitTestResult": {
+   "description": "74fc37e7f1ae533b7053f33edcac631f276cbea6142451ba2268b98985f8186a",
+   "inputSchema": "529066e65b52f71633685fc92e6fe87a98132a498e1e55855fa9f141da18957b",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "CheckBehaviorDefinition": {

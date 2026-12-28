@@ -32,218 +32,186 @@ const ORDERED: ActionFacts = { read: false, ordered: true };
  */
 const READ_ORDERED: ActionFacts = { read: true, ordered: true };
 
-/** The facts a group's contract states per action (`contract.ts`), the same values as this table's. */
-export const FACTS = {
-  read: READ,
-  write: WRITE,
-  ordered: ORDERED,
-  readOrdered: READ_ORDERED,
-} as const;
+/**
+ * The groups of the compact set that carry actions, each with its actions'
+ * facts: the one source (T12a M1). A group's contract takes its actions
+ * from here by type (`CompactGroupContract`), and `ACTION_FACTS` is this
+ * record as maps.
+ */
+export const GROUP_FACTS = {
+  HandlerWrite: {
+    create: WRITE,
+    delete: WRITE,
+    activate: WRITE,
+    // The chain from lock to unlock: `update` takes the lock's handle.
+    lock: ORDERED,
+    unlock: ORDERED,
+    update: ORDERED,
+    delete_check: READ,
+    validate: READ,
+    binding_types: READ,
+    activation_status: READ,
+    activation_results: READ,
+  },
+  HandlerSearch: {
+    search_source: READ,
+    search_object: READ,
+    where_used: READ,
+    package_tree: READ,
+    transports: READ,
+    keyword_documentation: READ,
+    inactive_objects: READ,
+    adt_types: READ,
+    describe: READ,
+    structures: READ,
+    type_info: READ,
+    object_list: READ,
+    browse: READ,
+  },
+  HandlerTest: {
+    syntax: READ,
+    unit_status: READ,
+    unit_result: READ,
+    cds_status: READ,
+    cds_result: READ,
+    atc_status: READ,
+    atc_findings: READ,
+    atc_results: READ,
+    atc_result: READ,
+  },
+  // Every run (the run split, 2026-12-27): a run is no read, even where
+  // the set is `ro`, so the tool carries no read-only hint.
+  HandlerRun: {
+    run: WRITE,
+    schedule: WRITE,
+    unit_run: WRITE,
+    atc_run: WRITE,
+  },
+  HandlerFeed: {
+    list: READ,
+    view: READ,
+  },
+  HandlerTransport: {
+    create_request: WRITE,
+    create_task: WRITE,
+    add_object: WRITE,
+    remove_object: WRITE,
+    move_objects: WRITE,
+    sort_and_compress: WRITE,
+  },
+  HandlerAbapGit: {
+    repos: READ,
+    external_repo: READ,
+    modified_objects: READ,
+    staging: READ,
+    checks: READ,
+    file: READ,
+    error_log: READ,
+    // Counted as a read (spec §7).
+    branch_info: READ,
+    link: WRITE,
+    unlink: WRITE,
+    pull: WRITE,
+    push: WRITE,
+    switch_branch: WRITE,
+  },
+  HandlerScript: {
+    // find: compact's FindScript, joined by the launcher (2026-12-27).
+    get: READ,
+    list: READ,
+    find: READ,
+    run_get: READ,
+    run_list: READ,
+    run: WRITE,
+    stop: WRITE,
+    run_discard: WRITE,
+  },
+  HandlerResource: {
+    read: READ,
+    list: READ,
+    // Keep or drop what the server keeps for the caller.
+    write: WRITE,
+    discard: WRITE,
+  },
+  HandlerSession: {
+    leftover_list: READ,
+    leftover_logoff: WRITE,
+    open: WRITE,
+    close: WRITE,
+  },
+  HandlerHelp: {
+    find_tool: READ,
+    find_guide: READ,
+    read_guide: READ,
+    // Changes what the server serves next (§12.5: a write, not ordered).
+    use_profile: WRITE,
+  },
+  HandlerBatch: {
+    begin: READ_ORDERED,
+    end: READ_ORDERED,
+    answers: READ_ORDERED,
+  },
+  // Each changes the debugger's state, a read of it included.
+  HandlerDebug: {
+    check_listener: WRITE,
+    listen: WRITE,
+    stop_listener: WRITE,
+    attach: WRITE,
+    detach_debugger: WRITE,
+    terminate_debuggee: WRITE,
+    terminate_debugger: WRITE,
+    set_debugger_settings: WRITE,
+    start: WRITE,
+    get_events: WRITE,
+    stop: WRITE,
+    delete_debuggee: WRITE,
+    end: WRITE,
+    step_into: WRITE,
+    step_over: WRITE,
+    step_return: WRITE,
+    step_continue: WRITE,
+    step_run_to_line: WRITE,
+    step_jump_to_line: WRITE,
+    set_stack_position: WRITE,
+    set_breakpoints: WRITE,
+    sync_breakpoints: WRITE,
+    list_breakpoints: WRITE,
+    delete_breakpoint: WRITE,
+    create_watchpoint: WRITE,
+    list_watchpoints: WRITE,
+    delete_watchpoint: WRITE,
+    get_stack: WRITE,
+    get_variables: WRITE,
+    get_child_variables: WRITE,
+    get_memory_sizes: WRITE,
+    create_memory_snapshot: WRITE,
+    set_variable_value: WRITE,
+    get_data_preview: WRITE,
+    batch_begin: WRITE,
+    batch_end: WRITE,
+    batch_answers: WRITE,
+  },
+} as const satisfies Readonly<
+  Record<`Handler${string}`, Readonly<Record<string, ActionFacts>>>
+>;
 
-/** `names`, each with `facts`. */
-function all(
-  names: readonly string[],
-  facts: ActionFacts,
-): readonly (readonly [string, ActionFacts])[] {
-  return names.map((name) => [name, facts]);
-}
+/** A compact group that carries actions: a key of {@link GROUP_FACTS}. */
+export type FactsGroup = keyof typeof GROUP_FACTS;
 
-function group(
-  ...rows: readonly (readonly (readonly [string, ActionFacts])[])[]
-): ReadonlyMap<string, ActionFacts> {
-  return new Map(rows.flat());
-}
+/** The actions of `G`, as its facts name them. */
+export type FactsActionOf<G extends FactsGroup> =
+  keyof (typeof GROUP_FACTS)[G] & string;
 
-/** The groups of the compact set that carry actions, each with its actions' facts. */
+/** The groups of the compact set that carry actions, each with its actions' facts ({@link GROUP_FACTS} as maps). */
 export const ACTION_FACTS: ReadonlyMap<
   string,
   ReadonlyMap<string, ActionFacts>
-> = new Map([
-  [
-    'HandlerWrite',
-    group(
-      all(['create', 'delete', 'activate'], WRITE),
-      // The chain from lock to unlock: `update` takes the lock's handle.
-      all(['lock', 'unlock', 'update'], ORDERED),
-      all(
-        [
-          'delete_check',
-          'validate',
-          'binding_types',
-          'activation_status',
-          'activation_results',
-        ],
-        READ,
-      ),
-    ),
-  ],
-  [
-    'HandlerSearch',
-    group(
-      all(
-        [
-          'search_source',
-          'search_object',
-          'where_used',
-          'package_tree',
-          'transports',
-          'keyword_documentation',
-          'inactive_objects',
-          'adt_types',
-          'describe',
-          'structures',
-          'type_info',
-          'object_list',
-          'browse',
-        ],
-        READ,
-      ),
-    ),
-  ],
-  [
-    'HandlerTest',
-    group(
-      all(
-        [
-          'syntax',
-          'unit_status',
-          'unit_result',
-          'cds_status',
-          'cds_result',
-          'atc_status',
-          'atc_findings',
-          'atc_results',
-          'atc_result',
-        ],
-        READ,
-      ),
-    ),
-  ],
-  [
-    // Every run (the run split, 2026-12-27): a run is no read, even where
-    // the set is `ro`, so the tool carries no read-only hint.
-    'HandlerRun',
-    group(all(['run', 'schedule', 'unit_run', 'atc_run'], WRITE)),
-  ],
-  ['HandlerFeed', group(all(['list', 'view'], READ))],
-  [
-    'HandlerTransport',
-    group(
-      all(
-        [
-          'create_request',
-          'create_task',
-          'add_object',
-          'remove_object',
-          'move_objects',
-          'sort_and_compress',
-        ],
-        WRITE,
-      ),
-    ),
-  ],
-  [
-    'HandlerAbapGit',
-    group(
-      all(
-        [
-          'repos',
-          'external_repo',
-          'modified_objects',
-          'staging',
-          'checks',
-          'file',
-          'error_log',
-          // Counted as a read (spec §7).
-          'branch_info',
-        ],
-        READ,
-      ),
-      all(['link', 'unlink', 'pull', 'push', 'switch_branch'], WRITE),
-    ),
-  ],
-  [
-    'HandlerScript',
-    group(
-      // find: compact's FindScript, joined by the launcher (2026-12-27).
-      all(['get', 'list', 'find', 'run_get', 'run_list'], READ),
-      all(['run', 'stop', 'run_discard'], WRITE),
-    ),
-  ],
-  [
-    'HandlerResource',
-    group(
-      all(['read', 'list'], READ),
-      // Keep or drop what the server keeps for the caller.
-      all(['write', 'discard'], WRITE),
-    ),
-  ],
-  [
-    'HandlerSession',
-    group(
-      all(['leftover_list'], READ),
-      all(['leftover_logoff'], WRITE),
-      all(['open', 'close'], WRITE),
-    ),
-  ],
-  [
-    'HandlerHelp',
-    group(
-      all(['find_tool', 'find_guide', 'read_guide'], READ),
-      // Changes what the server serves next (§12.5: a write, not ordered).
-      all(['use_profile'], WRITE),
-    ),
-  ],
-  ['HandlerBatch', group(all(['begin', 'end', 'answers'], READ_ORDERED))],
-  [
-    'HandlerDebug',
-    group(
-      // Each changes the debugger's state, a read of it included.
-      all(
-        [
-          'check_listener',
-          'listen',
-          'stop_listener',
-          'attach',
-          'detach_debugger',
-          'terminate_debuggee',
-          'terminate_debugger',
-          'set_debugger_settings',
-          'start',
-          'get_events',
-          'stop',
-          'delete_debuggee',
-          'end',
-          'step_into',
-          'step_over',
-          'step_return',
-          'step_continue',
-          'step_run_to_line',
-          'step_jump_to_line',
-          'set_stack_position',
-          'set_breakpoints',
-          'sync_breakpoints',
-          'list_breakpoints',
-          'delete_breakpoint',
-          'create_watchpoint',
-          'list_watchpoints',
-          'delete_watchpoint',
-          'get_stack',
-          'get_variables',
-          'get_child_variables',
-          'get_memory_sizes',
-          'create_memory_snapshot',
-          'set_variable_value',
-          'get_data_preview',
-          'batch_begin',
-          'batch_end',
-          'batch_answers',
-        ],
-        WRITE,
-      ),
-    ),
-  ],
-]);
+> = new Map(
+  Object.entries(GROUP_FACTS).map(([name, actions]) => [
+    name,
+    new Map(Object.entries(actions)),
+  ]),
+);
 
 /**
  * Whether the registration of `tool` serving `served` — its actions on each

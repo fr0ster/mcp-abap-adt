@@ -61,6 +61,7 @@
   "RunScripts",
   "StopScript",
   "GetScriptRun",
+  "RuntimeCreateProfilerTraceParameters",
   "RuntimeRunClass",
   "RuntimeRunProgram",
   "DebugStartListener",
@@ -400,6 +401,11 @@
    "description": "cef160f102c680639d98e09c80d4a1c1ba8a5f0004b56525da303a361c7435a2",
    "inputSchema": "cd9c59f4aa92195e25e627ee16bff93986b640490700c24173a03af5d2876f5f",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "RuntimeCreateProfilerTraceParameters": {
+   "description": "e91e8e3e7a6b900ed553fee762eca1080ff956fba6fb3392db7aa8c0a6982a15",
+   "inputSchema": "41c5bf69333384fb9363ffc8752c0723619d8f337b59d82ae88b5401367454ae",
+   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
   "RuntimeRunClass": {
    "description": "aeb79ca4aea6a543ec032f8b866609f56da7141528c83b6e0620dcf66e8162ab",

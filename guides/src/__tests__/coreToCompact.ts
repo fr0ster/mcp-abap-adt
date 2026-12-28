@@ -170,6 +170,9 @@ export const CORE_TOOLS = [
   'GetBehaviorDefinitionVersionSource',
   'GetBehaviorDefinitionVersions',
   'GetBehaviorImplementation',
+  'GetCdsUnitTest',
+  'GetCdsUnitTestResult',
+  'GetCdsUnitTestStatus',
   'GetClass',
   'GetClassDefinition',
   'GetClassVersionDiff',
@@ -660,6 +663,9 @@ export const CORE_TO_COMPACT: Readonly<
   GetBehaviorDefinitionVersionSource: ['HandlerRead.BEHAVIOR_DEFINITION'],
   GetBehaviorDefinitionVersions: ['HandlerRead.BEHAVIOR_DEFINITION'],
   GetBehaviorImplementation: ['HandlerRead.BEHAVIOR_IMPLEMENTATION'],
+  GetCdsUnitTest: ['HandlerTest.cds_status', 'HandlerTest.cds_result'],
+  GetCdsUnitTestResult: ['HandlerTest.cds_result'],
+  GetCdsUnitTestStatus: ['HandlerTest.cds_status'],
   GetClass: ['HandlerRead.CLASS'],
   GetClassDefinition: ['HandlerRead.CLASS'],
   GetClassVersionDiff: ['HandlerRead.CLASS'],
@@ -1160,38 +1166,29 @@ export interface ProfileDifference {
 }
 
 /**
- * The differences found on 2026-12-26, when compact's profiles were first
- * declared: kept as they were, for the owner to decide. A group task that
- * closes one deletes its row; a new difference fails the parity test.
+ * The differences of grain alone (spec §12.8; owner, 2026-12-26): the read
+ * envelopes' list and discard, which compact's batch mode (HandlerBatch)
+ * does not have, and the listener check core runs only inside its listen.
+ * Every other difference was aligned (T24); a new one fails the parity test.
  */
 export const KNOWN_DIFFERENCES: readonly ProfileDifference[] = [
   {
     profile: 'analysis',
     member: 'DiscardReadEnvelope',
     servedBy: 'core',
-    note: 'no compact twin: compact batch mode (HandlerBatch) has begin, end and answers only',
-  },
-  {
-    profile: 'analysis',
-    member: 'HandlerRead.BEHAVIOR_IMPLEMENTATION',
-    servedBy: 'core',
+    note: 'grain: compact batch mode (HandlerBatch) has begin, end and answers only',
   },
   {
     profile: 'analysis',
     member: 'ListReadEnvelopes',
     servedBy: 'core',
-    note: 'no compact twin: compact batch mode (HandlerBatch) has begin, end and answers only',
+    note: 'grain: compact batch mode (HandlerBatch) has begin, end and answers only',
   },
   {
     profile: 'development',
     member: 'DiscardReadEnvelope',
     servedBy: 'core',
-    note: 'no compact twin: compact batch mode (HandlerBatch) has begin, end and answers only',
-  },
-  {
-    profile: 'development',
-    member: 'HandlerWrite.activate.TYPE_GROUP',
-    servedBy: 'core',
+    note: 'grain: compact batch mode (HandlerBatch) has begin, end and answers only',
   },
   {
     profile: 'development',
@@ -1201,25 +1198,15 @@ export const KNOWN_DIFFERENCES: readonly ProfileDifference[] = [
   },
   {
     profile: 'development',
-    member: 'HandlerDebug.step_jump_to_line',
-    servedBy: 'core',
-  },
-  {
-    profile: 'development',
-    member: 'HandlerWrite.update.CDS_UNIT_TEST',
-    servedBy: 'compact',
-  },
-  {
-    profile: 'development',
     member: 'ListReadEnvelopes',
     servedBy: 'core',
-    note: 'no compact twin: compact batch mode (HandlerBatch) has begin, end and answers only',
+    note: 'grain: compact batch mode (HandlerBatch) has begin, end and answers only',
   },
   {
     profile: 'support',
     member: 'DiscardReadEnvelope',
     servedBy: 'core',
-    note: 'no compact twin: compact batch mode (HandlerBatch) has begin, end and answers only',
+    note: 'grain: compact batch mode (HandlerBatch) has begin, end and answers only',
   },
   {
     profile: 'support',
@@ -1229,18 +1216,8 @@ export const KNOWN_DIFFERENCES: readonly ProfileDifference[] = [
   },
   {
     profile: 'support',
-    member: 'HandlerDebug.step_jump_to_line',
-    servedBy: 'core',
-  },
-  {
-    profile: 'support',
-    member: 'HandlerRun.schedule',
-    servedBy: 'compact',
-  },
-  {
-    profile: 'support',
     member: 'ListReadEnvelopes',
     servedBy: 'core',
-    note: 'no compact twin: compact batch mode (HandlerBatch) has begin, end and answers only',
+    note: 'grain: compact batch mode (HandlerBatch) has begin, end and answers only',
   },
 ];

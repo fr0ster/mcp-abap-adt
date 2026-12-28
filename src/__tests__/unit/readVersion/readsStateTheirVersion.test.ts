@@ -202,6 +202,9 @@ const NO_OBJECT_READ: Readonly<Record<string, string>> = {
     'reads the version list, or a listed version by its own address',
   GetBehaviorDefinitionVersions:
     'reads the version list, or a listed version by its own address',
+  GetCdsUnitTest: 'reads a run',
+  GetCdsUnitTestResult: 'reads a run',
+  GetCdsUnitTestStatus: 'reads a run',
   GetBehaviorDefinitionVersionSource:
     'reads the version list, or a listed version by its own address',
   GetClassVersionDiff:

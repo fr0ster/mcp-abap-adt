@@ -27,7 +27,7 @@ import {
 import { withInCallSchema } from '../../handlers/argumentRules';
 import type { ToolArgs } from '../../handlers/interfaces';
 import { byVariant } from '../../variantDefinition';
-import { FACTS, hintOfActions } from '../actionFacts';
+import { hintOfActions } from '../actionFacts';
 import type { CompactObjectType } from '../compactObjectTypes';
 import { contractSchema, groupContract } from '../contract';
 import { FIELD_TEXTS } from '../fieldTexts';
@@ -231,28 +231,6 @@ export function testContract(_kind: TestKind) {
   return groupContract({
     tool: HANDLER_TEST,
     actions: TEST_ACTIONS,
-    facts: {
-      syntax: FACTS.read,
-      unit_status: FACTS.read,
-      unit_result: FACTS.read,
-      cds_status: FACTS.read,
-      cds_result: FACTS.read,
-      atc_status: FACTS.read,
-      atc_findings: FACTS.read,
-      atc_results: FACTS.read,
-      atc_result: FACTS.read,
-    },
-    batch: {
-      syntax: true,
-      unit_status: true,
-      unit_result: true,
-      cds_status: true,
-      cds_result: true,
-      atc_status: true,
-      atc_findings: true,
-      atc_results: true,
-      atc_result: true,
-    },
     own: {
       source_code: { schema: z.string(), text: TEXTS.source_code },
       with_long_polling: {

@@ -62,6 +62,7 @@
   "GetScriptRun",
   "SessionOpen",
   "SessionClose",
+  "RuntimeCreateProfilerTraceParameters",
   "RuntimeRunClass",
   "DebugStartListener",
   "DebugTakeOverListener",
@@ -404,6 +405,11 @@
   "SessionClose": {
    "description": "0aa747f9b969e38808216d75fe2bbd3b67d97ff8420e1ff82e410456ae646468",
    "inputSchema": "9c7a865a65fe722766ced59d53b7ac9c098ac1d85ef8ca0947d11c54c3fb18f3",
+   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
+  "RuntimeCreateProfilerTraceParameters": {
+   "description": "e91e8e3e7a6b900ed553fee762eca1080ff956fba6fb3392db7aa8c0a6982a15",
+   "inputSchema": "b1c50b8f94b6a15568706822c9602a7eb055e263f355fa1f7c323229ac183c24",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
   "RuntimeRunClass": {

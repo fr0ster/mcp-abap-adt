@@ -45,6 +45,9 @@
   "GetStructure",
   "GetTable",
   "GetUnitTestResult",
+  "GetCdsUnitTest",
+  "GetCdsUnitTestStatus",
+  "GetCdsUnitTestResult",
   "CheckBehaviorDefinition",
   "CheckClass",
   "CheckDataElement",
@@ -91,6 +94,7 @@
   "GetScriptRun",
   "RuntimeRunClass",
   "RuntimeRunProgram",
+  "RunCdsUnitTest",
   "RunAbapUnit",
   "DebugStartListener",
   "DebugTakeOverListener",
@@ -345,6 +349,21 @@
    "inputSchema": "7ec92bc37fdb6155e7355ead61ac1d601e377e4e464181da89ef7bda9fe6c8cb",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
+  "GetCdsUnitTest": {
+   "description": "b6cfcedc09a5da7df4b1a2704cf416cceea5eb70e32ffb4aba7ee7c2cbe82a4a",
+   "inputSchema": "8a3e0acb9ae1d08220a3baec136c02d57df05de6186cfc3da9c7cb61b9e930d3",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "GetCdsUnitTestStatus": {
+   "description": "f74aecdbe00eef3be4d77d0f1c16ff355d42ebd36e4eaf3b5e59d1b024113128",
+   "inputSchema": "a1c6bf1b7e64ee075ad5ccb12826f51f701ad21227c40b66f07895e14a8f4d64",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "GetCdsUnitTestResult": {
+   "description": "74fc37e7f1ae533b7053f33edcac631f276cbea6142451ba2268b98985f8186a",
+   "inputSchema": "529066e65b52f71633685fc92e6fe87a98132a498e1e55855fa9f141da18957b",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
   "CheckBehaviorDefinition": {
    "description": "d5bc8203fd7acae53c5ddb54ad10eb119d24ea6cb470e96f3cf66f9b9eecc08b",
    "inputSchema": "9743b4549d18d3a1865713a85da7e41b593d8ebdee4e713df3edec379bd606bc",
@@ -573,6 +592,11 @@
   "RuntimeRunProgram": {
    "description": "d447d7cacc16ba8446d30cd6bd04b9f572dc5a2aff6ef3bdd3706fbb51acf10c",
    "inputSchema": "31acd0b9b6ed2eeda7870643cfcba6e638d01c6d69294575b08c64344fbe906e",
+   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
+  "RunCdsUnitTest": {
+   "description": "d1513e9650676c4afc9283510a3b3cd2785021955698caa7fc45d2854f735325",
+   "inputSchema": "12a10efa1112a02e99584b95faeaae90ba66b436f69e47a93c87df1315c16b32",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
   "RunAbapUnit": {

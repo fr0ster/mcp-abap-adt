@@ -1732,6 +1732,18 @@
     ],
     "semantic": "Show the source code of a RAP behavior implementation class: its handler methods for actions, validations and determinations."
   },
+  "GetCdsUnitTest": {
+    "keywords": ["CDS unit test", "CDS test run", "run id", "status and result", "ABAP Unit", "CDS view"],
+    "semantic": "Read the status and result of a CDS view's unit test run by its run id."
+  },
+  "GetCdsUnitTestResult": {
+    "keywords": ["CDS unit test result", "CDS test run result", "run id", "ABAP Unit", "CDS view"],
+    "semantic": "Read the result of a CDS view's unit test run by its run id."
+  },
+  "GetCdsUnitTestStatus": {
+    "keywords": ["CDS unit test status", "CDS test run status", "run id", "ABAP Unit", "CDS view"],
+    "semantic": "Read whether a CDS view's unit test run is still going, by its run id."
+  },
   "GetClass": {
     "keywords": [
       "read",

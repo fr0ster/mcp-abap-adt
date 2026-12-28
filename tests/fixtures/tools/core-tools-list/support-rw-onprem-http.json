@@ -28,6 +28,7 @@
   "GetSourcePart",
   "DescribeByList",
   "GetPackageTree",
+  "RuntimeCreateProfilerTraceParameters",
   "RuntimeRunClass",
   "RuntimeRunProgram",
   "GetBackgroundRun",
@@ -237,6 +238,11 @@
    "description": "48c286dcbe221a167d6c4e233f1c872980302dfc2bcd091e5ce0d78503b337e2",
    "inputSchema": "714e51decfd01b3b4559a272903ef07cb567a12214641c5149bc4ec68105463d",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "RuntimeCreateProfilerTraceParameters": {
+   "description": "e91e8e3e7a6b900ed553fee762eca1080ff956fba6fb3392db7aa8c0a6982a15",
+   "inputSchema": "b1c50b8f94b6a15568706822c9602a7eb055e263f355fa1f7c323229ac183c24",
+   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
   "RuntimeRunClass": {
    "description": "aeb79ca4aea6a543ec032f8b866609f56da7141528c83b6e0620dcf66e8162ab",

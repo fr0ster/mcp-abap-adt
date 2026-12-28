@@ -276,4 +276,29 @@ liveSuite(['onprem', 'cloud'], 'ABAP Unit run reads', () => {
     const payload = payloadOf(succeeded('HandlerTest cds_result', result));
     assert.ok(JSON.stringify(payload).includes('WAITS'));
   });
+
+  it('GetCdsUnitTestStatus, GetCdsUnitTestResult and GetCdsUnitTest read a run by its id', async () => {
+    // Core's CDS reads (owner, 2026-12-26), the handlers HandlerTest's
+    // cds_status and cds_result use: the run here is the class's, as above.
+    const runId = await startedRun();
+    const running = await liveCall('GetCdsUnitTestStatus', {
+      run_id: runId,
+      with_long_polling: false,
+    });
+    assert.ok(
+      succeeded('GetCdsUnitTestStatus', running).text.includes('RUNNING'),
+    );
+    const result = await liveCall('GetCdsUnitTestResult', { run_id: runId });
+    assert.ok(
+      JSON.stringify(
+        payloadOf(succeeded('GetCdsUnitTestResult', result)),
+      ).includes('WAITS'),
+    );
+    const both = await liveCall('GetCdsUnitTest', { run_id: runId });
+    assert.ok(
+      JSON.stringify(payloadOf(succeeded('GetCdsUnitTest', both))).includes(
+        'WAITS',
+      ),
+    );
+  });
 });

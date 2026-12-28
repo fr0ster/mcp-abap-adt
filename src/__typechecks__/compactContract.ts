@@ -4,12 +4,11 @@
  * name as its own field, nor build one outside the shared module (a
  * literal, a spread of a declaration with another type, a `new` here), nor
  * give an `objects` item a shared name of its own, nor name
- * a field it does not declare, nor leave an action without its facts — but
+ * a field it does not declare, nor name an action its facts do not — but
  * where the shared table lists the exception. Each refusal below is a
  * `@ts-expect-error`: the check stops the moment the type lets one through.
  */
 import * as z from 'zod';
-import { FACTS } from '../lib/compact/actionFacts';
 import { groupContract } from '../lib/compact/contract';
 import {
   SharedField,
@@ -22,50 +21,44 @@ const actionText = () => 'The action.';
 
 /** A group that states its contract whole. */
 export const whole = groupContract({
-  tool: 'HandlerExample',
-  actions: ['get'],
-  facts: { get: FACTS.read },
-  batch: { get: true },
+  tool: 'HandlerHelp',
+  actions: ['find_tool'],
   own: { mode: OWN },
   shared: { object_name: sharedString('object_name') },
-  fields: { get: { takes: ['mode', 'object_name'], needs: ['object_name'] } },
+  fields: {
+    find_tool: { takes: ['mode', 'object_name'], needs: ['object_name'] },
+  },
   actionText,
 });
 
 /** A shared name declared as the group's own: refused. */
 export const sharedAsOwn = groupContract({
-  tool: 'HandlerExample',
-  actions: ['get'],
-  facts: { get: FACTS.read },
-  batch: { get: true },
+  tool: 'HandlerHelp',
+  actions: ['find_tool'],
   // @ts-expect-error object_name is a shared name: the shared module declares it
   own: { object_name: OWN },
   shared: {},
-  fields: { get: { takes: [], needs: [] } },
+  fields: { find_tool: { takes: [], needs: [] } },
   actionText,
 });
 
 /** A shared field built outside the shared module: refused. */
 export const sharedBuiltHere = groupContract({
-  tool: 'HandlerExample',
-  actions: ['get'],
-  facts: { get: FACTS.read },
-  batch: { get: true },
+  tool: 'HandlerHelp',
+  actions: ['find_tool'],
   own: {},
   shared: {
     // @ts-expect-error a shared declaration carries the shared module's mark
     object_name: { name: 'object_name', schema: z.string(), textFor: () => '' },
   },
-  fields: { get: { takes: [], needs: [] } },
+  fields: { find_tool: { takes: [], needs: [] } },
   actionText,
 });
 
 /** A shared declaration spread with another type: refused (the schema is typed per name). */
 export const sharedRedeclared = groupContract({
-  tool: 'HandlerExample',
-  actions: ['get'],
-  facts: { get: FACTS.read },
-  batch: { get: true },
+  tool: 'HandlerHelp',
+  actions: ['find_tool'],
   own: {},
   shared: {
     object_name: {
@@ -75,22 +68,20 @@ export const sharedRedeclared = groupContract({
       textFor: () => 'mine',
     },
   },
-  fields: { get: { takes: [], needs: [] } },
+  fields: { find_tool: { takes: [], needs: [] } },
   actionText,
 });
 
 /** A shared declaration spread with its own type but other words: refused (the class is nominal). */
 export const sharedRespread = groupContract({
-  tool: 'HandlerExample',
-  actions: ['get'],
-  facts: { get: FACTS.read },
-  batch: { get: true },
+  tool: 'HandlerHelp',
+  actions: ['find_tool'],
   own: {},
   shared: {
     // @ts-expect-error a spread is no declaration: it loses the private members
     object_name: { ...sharedString('object_name'), textFor: () => 'mine' },
   },
-  fields: { get: { takes: [], needs: [] } },
+  fields: { find_tool: { takes: [], needs: [] } },
   actionText,
 });
 
@@ -165,8 +156,6 @@ export const itemExceptionElsewhere = sharedObjects(
 export const searchTopLevelException = groupContract({
   tool: 'HandlerSearch',
   actions: ['where_used'],
-  facts: { where_used: FACTS.read },
-  batch: { where_used: true },
   own: { object_type: OWN },
   shared: {},
   fields: { where_used: { takes: ['object_type'], needs: [] } },
@@ -177,8 +166,6 @@ export const searchTopLevelException = groupContract({
 export const searchTopLevel = groupContract({
   tool: 'HandlerSearch',
   actions: ['where_used'],
-  facts: { where_used: FACTS.read },
-  batch: { where_used: true },
   // @ts-expect-error object_name is no Search exception
   own: { object_type: OWN, object_name: OWN },
   shared: {},
@@ -199,27 +186,39 @@ export const objectItemMismatched = sharedObjects(
 
 /** A field an action takes that the group does not declare: refused. */
 export const undeclared = groupContract({
-  tool: 'HandlerExample',
-  actions: ['get'],
-  facts: { get: FACTS.read },
-  batch: { get: true },
+  tool: 'HandlerHelp',
+  actions: ['find_tool'],
   own: { mode: OWN },
   shared: {},
   // @ts-expect-error depth is declared nowhere
-  fields: { get: { takes: ['depth'], needs: [] } },
+  fields: { find_tool: { takes: ['depth'], needs: [] } },
   actionText,
 });
 
-/** An action without its facts: refused. */
+/** An action its group's facts do not name: refused. */
 export const factless = groupContract({
-  tool: 'HandlerExample',
-  actions: ['get', 'list'],
-  // @ts-expect-error list has no facts
-  facts: { get: FACTS.read },
-  batch: { get: true, list: true },
+  tool: 'HandlerHelp',
+  // @ts-expect-error get is no action of HandlerHelp's facts
+  actions: ['find_tool', 'get'],
   own: {},
   shared: {},
-  fields: { get: { takes: [], needs: [] }, list: { takes: [], needs: [] } },
+  fields: {
+    find_tool: { takes: [], needs: [] },
+    // @ts-expect-error nor is a field list of it
+    get: { takes: [], needs: [] },
+  },
+  actionText,
+});
+
+/** A group with no facts: refused. */
+export const groupless = groupContract({
+  // @ts-expect-error HandlerExample carries no facts
+  tool: 'HandlerExample',
+  // @ts-expect-error so no action is one of its facts
+  actions: ['find_tool'],
+  own: {},
+  shared: {},
+  fields: { find_tool: { takes: [], needs: [] } },
   actionText,
 });
 
@@ -227,8 +226,6 @@ export const factless = groupContract({
 export const listedException = groupContract({
   tool: 'HandlerFeed',
   actions: ['list'],
-  facts: { list: FACTS.read },
-  batch: { list: true },
   own: { object_name: OWN },
   shared: {},
   fields: { list: { takes: ['object_name'], needs: [] } },
@@ -238,12 +235,10 @@ export const listedException = groupContract({
 /** The same name of another group, which the table does not list: refused. */
 export const unlistedException = groupContract({
   tool: 'HandlerSearch',
-  actions: ['list'],
-  facts: { list: FACTS.read },
-  batch: { list: true },
+  actions: ['where_used'],
   // @ts-expect-error only HandlerFeed declares object_name its own way
   own: { object_name: OWN },
   shared: {},
-  fields: { list: { takes: ['object_name'], needs: [] } },
+  fields: { where_used: { takes: ['object_name'], needs: [] } },
   actionText,
 });

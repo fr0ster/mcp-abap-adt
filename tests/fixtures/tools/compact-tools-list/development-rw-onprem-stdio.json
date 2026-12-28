@@ -25,8 +25,8 @@
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "HandlerTest": {
-   "description": "cfc45c99e0a9ace82bde860fb0d2e6459328a2f94eca35cd42883a54688660e6",
-   "inputSchema": "b54bb95460ccd4c52af2c3cfc2f13a64259a17df352fef759b97fc052e8f6706",
+   "description": "12efc4d8a09325a2a7dcfdff7dee512ed6224e439b09362e95790eecb2e7da36",
+   "inputSchema": "95eeafef5fc9aa1a05e26aa4ae278fb32618ccf4c9a1928088c1299260fb04cc",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "HandlerFeed": {
@@ -36,7 +36,7 @@
   },
   "HandlerWrite": {
    "description": "5b38def37038876ce845d973d7cc3cb85fdf189bfdda521200af62b586cfe604",
-   "inputSchema": "60cb64ebc24b2165bcc45782bf4022384e150cf9c0be5ac27bfd169166910686",
+   "inputSchema": "cdc204f2aba0a23c97d08fd4bb7c2eef635fa43ec5377babf44c305e8c55e134",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
   "HandlerTransport": {
@@ -50,8 +50,8 @@
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
   "HandlerDebug": {
-   "description": "c9c75a5ff4547b6517f049a7225edad2c480c639b0af2875dc014cd480ed76ae",
-   "inputSchema": "6ea816a72d0e9da1e5da9d3b3f4846e1d6ce8ea1a81b1840ba07607b07148e1a",
+   "description": "c911b50a35f7047840e2bc5f8d5e10a008d18f43ebc8a268dcc9ea1a67a4cdab",
+   "inputSchema": "161ef62c95b5cad4d1a141b6cf4890cc81c839065181ada36e031e22d17f409a",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
   "HandlerScript": {
@@ -61,7 +61,7 @@
   },
   "HandlerBatch": {
    "description": "b96520a54dd48de6bd3b897487b8d3fd6505adc148f4277a472dd1823114c1c0",
-   "inputSchema": "90c05c066cb3b2c560e3cb07e5e29403850657e6ca697929104f8372ae752ec3",
+   "inputSchema": "757566614f453341241d237a51589578eb6bc1058932ef57ed44f68886b3da78",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
   "HandlerResource": {

@@ -3042,7 +3042,7 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
     group: 'development',
     task: 'Write ABAP Unit tests for a class, a report, a function module or a CDS view, or change the ones there are; run them, of one object or of a whole package, and find out with the debugger why one fails. The tests of a class stand in its local test classes; those of a function module belong to its whole group and run with it; those of a CDS view stand in a class of their own, linked to the view, and run with the view when its foreign tests are asked for.',
     also: {
-      core: 'The test include of a report or of a function group, and the test class of a CDS view, are created by a script; that of a report only on premise.',
+      core: 'The test include of a report or of a function group is created by a script; that of a report only on premise.',
       compact:
         'No tool creates the test include of a function group, but an existing one can be changed; on premise an include is created for a report, which then has to be changed to name it.',
     },
@@ -3168,7 +3168,6 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
           package_name: 'ZDEMO',
           test_class_source: '<the test classes>',
         },
-        inScript: true,
       },
       {
         tool: 'ActivateObjects',

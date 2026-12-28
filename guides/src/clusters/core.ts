@@ -97,6 +97,20 @@ export const CORE_CLUSTERS: FamilyClusters = {
     },
     { name: 'stored-atc-results', members: ['ListATCResults', 'GetATCResult'] },
     { name: 'run-unit-tests', members: ['RunAbapUnit', 'GetUnitTestResult'] },
+    // A CDS view's unit tests: written, run and read as one (owner,
+    // 2026-12-26); deleting one goes by script, as every deletion does.
+    {
+      name: 'cds-unit-tests',
+      members: [
+        'CreateCdsUnitTest',
+        'UpdateCdsUnitTest',
+        'RunCdsUnitTest',
+        'GetCdsUnitTest',
+        'GetCdsUnitTestStatus',
+        'GetCdsUnitTestResult',
+      ],
+      writes: ['CreateCdsUnitTest', 'UpdateCdsUnitTest'],
+    },
     // Runs, dumps and traces.
     {
       name: 'background-runs',
@@ -406,10 +420,7 @@ export const CORE_CLUSTERS: FamilyClusters = {
     'UpdateUnitTest',
     'DeleteUnitTest',
     'RunUnitTest',
-    'CreateCdsUnitTest',
-    'UpdateCdsUnitTest',
     'DeleteCdsUnitTest',
-    'RunCdsUnitTest',
     'CreateProgramUnitTest',
     'UpdateProgramUnitTest',
     'RunProgramUnitTest',

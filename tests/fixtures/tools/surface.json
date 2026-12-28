@@ -145,6 +145,24 @@
   },
   {
     "group": "readonly",
+    "name": "GetCdsUnitTest",
+    "inputs": "run_id*, detail",
+    "available_in": "cloud, onprem"
+  },
+  {
+    "group": "readonly",
+    "name": "GetCdsUnitTestStatus",
+    "inputs": "run_id*, with_long_polling, detail",
+    "available_in": "cloud, onprem"
+  },
+  {
+    "group": "readonly",
+    "name": "GetCdsUnitTestResult",
+    "inputs": "run_id*, with_navigation_uris, format, detail",
+    "available_in": "cloud, onprem"
+  },
+  {
+    "group": "readonly",
     "name": "GetBehaviorDefinition",
     "inputs": "behavior_definition_name*, part, version",
     "available_in": "cloud, onprem"
@@ -795,6 +813,24 @@
     "group": "high",
     "name": "RunCdsUnitTest",
     "inputs": "class_name*, wait, detail",
+    "available_in": "cloud, onprem"
+  },
+  {
+    "group": "high",
+    "name": "GetCdsUnitTest",
+    "inputs": "run_id*, detail",
+    "available_in": "cloud, onprem"
+  },
+  {
+    "group": "high",
+    "name": "GetCdsUnitTestStatus",
+    "inputs": "run_id*, with_long_polling, detail",
+    "available_in": "cloud, onprem"
+  },
+  {
+    "group": "high",
+    "name": "GetCdsUnitTestResult",
+    "inputs": "run_id*, with_navigation_uris, format, detail",
     "available_in": "cloud, onprem"
   },
   {

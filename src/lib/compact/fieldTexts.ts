@@ -496,7 +496,7 @@ export const FIELD_TEXTS = {
 
     codeType: 'ADT object type code.',
     object_name:
-      'Object name (single form). A function module is named GROUP|MODULE, its function group first; or the module alone, with function_group_name or without it: then the group the repository search names.',
+      'Object name (single form). A function module is named alone, with function_group_name or without it: then the group the repository search names.',
     function_group_name:
       "A function module's function group (single form, FUNCTION_MODULE).",
     objects: 'The objects activated together (list form).',
@@ -509,8 +509,7 @@ export const FIELD_TEXTS = {
   },
   HandlerVersionHistory: {
     object_name: 'Object name.',
-    function_group_name:
-      'Owning group of a function module. GROUP|MODULE in object_name also identifies it.',
+    function_group_name: 'Owning group of a function module.',
     content_uri:
       "Content address from the object's version history on the connected system.",
     content_uri_from:
@@ -818,9 +817,9 @@ export const FIELD_TEXTS = {
      */
     rule: 'In batch mode a call that can be recorded is answered by a number, its answer read after the batch ends; any other call is refused.',
     number:
-      'answers only: one batch number to read (an integer of at least 1); give this or numbers, not both.',
+      'One batch number to read (an integer of at least 1); give this or numbers, not both.',
     numbers:
-      'answers only: several batch numbers to read, answered in the order given; give this or number, not both.',
+      'Several batch numbers to read, answered in the order given; give this or number, not both.',
 
     pairs: {
       begin: 'begins recording the calls of the tools that allow it',
@@ -1154,7 +1153,7 @@ export const FIELD_TEXTS = {
   },
   HandlerValidate: {
     object_name:
-      'Required object name; a function module is named GROUP|MODULE.',
+      'Required object name; a function module by its own name, its group in function_group_name.',
     package_name:
       'Package of the object to validate; object_type says which types require it.',
     super_package: 'Super package of the package to validate (PACKAGE).',
@@ -1184,7 +1183,7 @@ export const FIELD_TEXTS = {
     function_group_name:
       'FUNCTION_INCLUDE: the function group of the include. Required with it.',
     object_name:
-      'Object name. A function module is named GROUP|MODULE, its function group first, or alone: then the group the repository search names; a function include by the include alone, its function group in function_group_name.',
+      'Object name. A function module is named alone: then the group the repository search names; a function include by the include alone, its function group in function_group_name.',
 
     pool: 'A behavior implementation is locked by the lock of its class.',
   },

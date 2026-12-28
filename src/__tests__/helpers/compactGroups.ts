@@ -11,6 +11,11 @@ import {
   isAbapGitAction,
 } from '../../lib/compact/abapGit/definitions';
 import {
+  BATCH_ACTIONS,
+  BATCH_CONTRACT,
+  handlerBatchDefinition,
+} from '../../lib/compact/batch/handleHandlerBatch';
+import {
   FEED_ACTIONS,
   FEED_CONTRACT,
   handlerFeedDefinition,
@@ -224,6 +229,16 @@ export const MOVED_CONTRACTS: ReadonlyMap<CompactGroup, MovedGroup> = new Map([
     },
   ],
   [
+    'HandlerBatch',
+    {
+      contract: BATCH_CONTRACT,
+      schemaOf: (open) =>
+        handlerBatchDefinition(
+          BATCH_ACTIONS.filter((action) => open.includes(action)),
+        ).inputSchema,
+    },
+  ],
+  [
     'HandlerSearch',
     {
       contract: SEARCH_CONTRACT,
@@ -260,7 +275,7 @@ export const GROUP_TASK: Readonly<Record<CompactGroup, string>> = {
   HandlerHelp: 'T12',
   HandlerScript: 'T11c',
   HandlerResource: 'T11c',
-  HandlerBatch: 'no group task (T12a owns its text; T24 enforces)',
+  HandlerBatch: 'T24',
 };
 
 /** `name` as one of the 14; `undefined` for any other name. */

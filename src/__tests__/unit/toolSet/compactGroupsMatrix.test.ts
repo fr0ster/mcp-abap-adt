@@ -44,9 +44,12 @@
  * Items 1, 2, 7 and 8 run on the starts with the data tools; items 3–6 and
  * R6 on both.
  *
- * Report mode (the regroup is built group by group, T11–T22): items 1, 2
- * and 7 collect their findings and pass; the last case prints them, per item
- * and group, as the test's diagnostics. Every other item fails on a finding.
+ * Every item fails on a finding (T24: the regroup is built, report mode
+ * gone). Item 2 also holds `full ro` to the whole set under ro (N3): every
+ * group but HandlerTransport, each with the reads of its facts and what ro
+ * serves beside them; item 1 names a split tool with no action enum under
+ * its own name (N4); the held-beside grants are `heldBeside`'s, the record
+ * `profileGrants` builds from (N5).
  *
  * `WRITE_COMPACT_CEILINGS=1` records today's sizes of the starts with the
  * data tools as the ceilings in
@@ -84,7 +87,7 @@ import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import { COMPACT_READ, VERSIONED_KINDS } from '../../../lib/adtProjections';
 import { ACTION_FACTS, hintOfActions } from '../../../lib/compact/actionFacts';
 import type { CompactObjectType } from '../../../lib/compact/compactObjectTypes';
-import { READ_FIELD_TAKES } from '../../../lib/compact/readGroup';
+import { READ_FIELD_TAKES, TRACE_PARTS } from '../../../lib/compact/readGroup';
 import {
   compactToolSetsOf,
   coreToolSets,
@@ -95,7 +98,6 @@ import {
   COMPACT_GROUPS,
   type CompactGroup,
   compactGroupOf,
-  groupsOfName,
   REGROUPED_INTO,
 } from '../../helpers/compactGroups';
 import {
@@ -232,21 +234,6 @@ const sizeOf = (tools: readonly Frozen[]): number =>
     0,
   );
 
-// ---------------------------------------------------------------- findings --
-
-/** The items whose findings are reported, not failed, while the regroup is built. */
-type ReportItem = 1 | 2 | 7;
-
-interface Finding {
-  readonly item: ReportItem;
-  /** The group it is for, or the tool's own name where it is none of the 14 and of no group. */
-  readonly group: string;
-  readonly start: string;
-  readonly text: string;
-}
-
-const findings: Finding[] = [];
-
 // ---------------------------------------------------------------- item 2 --
 
 /**
@@ -316,11 +303,15 @@ const GET_REMOVED_TYPES: readonly CompactObjectType[] = [
   'LOCAL_MACROS',
 ];
 
-/** The types HandlerRead gains: TRANSACTION from HandlerRepository, two kinds read through their history alone. */
+/**
+ * The types HandlerRead gains: TRANSACTION from HandlerRepository, two kinds
+ * read through their history alone, and the profiler traces (T20b).
+ */
 const GET_NEW_TYPES: readonly CompactObjectType[] = [
   'TRANSACTION',
   'TRANSFORMATION',
   'ACCESS_CONTROL',
+  'RUNTIME_PROFILE',
 ];
 
 const expectedGetTypes = (kind: Kind): readonly string[] => [
@@ -360,25 +351,19 @@ const GET_KEPT_PARTS: Readonly<Record<Kind, readonly string[]>> = {
   ],
 };
 
-/** The parts HandlerRead gains from HandlerGetPartial and HandlerVersionHistory. */
+/** The parts HandlerRead gains from HandlerGetPartial, HandlerVersionHistory and the profiler reads (T20b). */
 const GET_NEW_PARTS = [
   'outline',
   'elements',
   'versions',
   'version_source',
   'version_diff',
+  ...TRACE_PARTS,
 ] as const;
-
-/**
- * The parts HandlerRead keeps until the wave merges (controller ruling
- * 2026-12-27): PACKAGE `contents` goes after T17 moves its callers off it.
- */
-const GET_PARTS_UNTIL_MERGE = ['contents'] as const;
 
 const expectedGetParts = (kind: Kind): readonly string[] => [
   ...GET_KEPT_PARTS[kind],
   ...GET_NEW_PARTS,
-  ...GET_PARTS_UNTIL_MERGE,
 ];
 
 /**
@@ -392,11 +377,10 @@ const historyTypes = (kind: Kind): readonly string[] =>
       : versioned.toUpperCase(),
   );
 
-/** The groups a declared profile holds beside its SAP tools, by today's names or the new ones. */
-const HELD_BESIDE: ReadonlySet<CompactGroup> = new Set(
-  // A grant names its tool first (`HandlerHelp.find_tool`).
-  heldBeside('compact').map(toolName).flatMap(groupsOfName),
-);
+/** The grants a declared profile holds beside its SAP tools (`heldBeside`, what `profileGrants` adds). */
+const HELD_BESIDE: readonly string[] = Object.values(
+  heldBeside('compact'),
+).flat();
 
 // ---------------------------------------------------------------- item 3 --
 
@@ -645,7 +629,8 @@ describe('compact groups matrix (profile × set × kind × transport)', () => {
   });
 
   for (const declared of USE_CASE_PROFILES) {
-    it(`${declared}: 2. every grant of a group is offered by full rw (report)`, () => {
+    it(`${declared}: 2. every grant of a group is offered by full rw`, () => {
+      const faults: string[] = [];
       const fullRw = DATA_STARTS.filter(
         ({ profile, set }) => profile === 'full' && set === 'rw',
       ).map(listingOf);
@@ -661,14 +646,12 @@ describe('compact groups matrix (profile × set × kind × transport)', () => {
           return (enumOf(tool, field) ?? []).includes(value);
         });
         if (!offered) {
-          findings.push({
-            item: 2,
-            group,
-            start: `profile ${declared}`,
-            text: `grants ${grant}, which no full rw launch offers`,
-          });
+          faults.push(
+            `${group}: grants ${grant}, which no full rw launch offers`,
+          );
         }
       }
+      assert.deepEqual(faults, []);
     });
   }
 
@@ -680,12 +663,13 @@ describe('compact groups matrix (profile × set × kind × transport)', () => {
     const { where } = start;
 
     if (start.data) {
-      it(`${where}: 1. every tool is one of the 14 (report)`, () => {
+      it(`${where}: 1. every tool is one of the 14`, () => {
+        const faults: string[] = [];
         for (const tool of listingOf(start)) {
           if (compactGroupOf(tool.name) !== undefined) continue;
           const into = REGROUPED_INTO[tool.name];
           const push = (group: string, text: string) =>
-            findings.push({ item: 1, group, start: where, text });
+            faults.push(`${group}: ${text}`);
           if (into === undefined) {
             push(tool.name, `serves ${tool.name}, of no group`);
           } else if (typeof into === 'string') {
@@ -696,17 +680,23 @@ describe('compact groups matrix (profile × set × kind × transport)', () => {
               const group = into[action] ?? tool.name;
               byGroup.set(group, [...(byGroup.get(group) ?? []), action]);
             }
+            // A split tool with no action enum is a finding of its own (N4).
+            if (byGroup.size === 0) {
+              push(tool.name, `serves ${tool.name} with no action enum`);
+            }
             for (const [group, actions] of byGroup) {
               push(group, `serves ${tool.name} ${actions.join(', ')}`);
             }
           }
         }
+        assert.deepEqual(faults, []);
       });
 
-      it(`${where}: 2. a group is served iff one of its actions is open (report)`, () => {
+      it(`${where}: 2. a group is served iff one of its actions is open`, () => {
         const tools = listingOf(start);
+        const faults: string[] = [];
         const report = (group: CompactGroup, text: string) =>
-          findings.push({ item: 2, group, start: where, text });
+          faults.push(`${group}: ${text}`);
         for (const tool of tools) {
           const group = compactGroupOf(tool.name);
           const field = group === undefined ? undefined : dispatchOf(group);
@@ -777,12 +767,49 @@ describe('compact groups matrix (profile × set × kind × transport)', () => {
             }
           }
         }
+        // The whole set under ro (N3): every group of the 14 but
+        // HandlerTransport, with the reads of its facts and what ro serves
+        // beside them (SERVED_UNDER_RO); HandlerWrite with its reads alone.
+        if (start.profile === 'full' && start.set === 'ro') {
+          for (const group of COMPACT_GROUPS) {
+            const tool = tools.find(({ name }) => name === group);
+            if (group === 'HandlerTransport') {
+              if (tool !== undefined) report(group, `serves ${group}`);
+              continue;
+            }
+            if (tool === undefined) {
+              report(group, `does not serve ${group}`);
+              continue;
+            }
+            if (dispatchOf(group) !== 'action') continue;
+            const served = enumOf(tool, 'action') ?? [];
+            const wanted = actionsOn(group, start).filter(
+              (action) =>
+                ACTION_FACTS.get(group)?.get(action)?.read === true ||
+                servedUnderRo(group, action),
+            );
+            const missing = wanted.filter((action) => !served.includes(action));
+            const extra = served.filter((action) => !wanted.includes(action));
+            if (missing.length > 0) {
+              report(group, `serves ${group} without ${missing.join(', ')}`);
+            }
+            if (extra.length > 0) {
+              report(
+                group,
+                `serves ${group} with ${extra.join(', ')}, which ro does not`,
+              );
+            }
+          }
+        }
         const declared = declaredOf(start.profile);
         const tiny =
           start.profile === 'tiny'
             ? tinyProfileOptions(start.transport).modelCeiling
             : undefined;
-        if (declared === undefined && tiny === undefined) return;
+        if (declared === undefined && tiny === undefined) {
+          assert.deepEqual(faults, []);
+          return;
+        }
         const grants = declared === undefined ? [] : COMPACT_PROFILES[declared];
         const full = fullOf(start);
         for (const group of COMPACT_GROUPS) {
@@ -792,19 +819,20 @@ describe('compact groups matrix (profile × set × kind × transport)', () => {
             inFull === undefined || field === undefined
               ? []
               : (enumOf(inFull, field) ?? []);
+          // A grant opens its group where full of this launch offers its
+          // value; the held-beside grants are counted the same way, so the
+          // long session's open and close open nothing on stdio.
+          const opens = (grant: string): boolean =>
+            toolName(grant) === group &&
+            (grant === group ||
+              offered.includes(
+                grant.slice(group.length + 1).split('.')[0] ?? '',
+              ));
           const open =
             inFull !== undefined &&
             (tiny !== undefined
               ? tiny.has(group)
-              : HELD_BESIDE.has(group) ||
-                grants.some(
-                  (grant) =>
-                    toolName(grant) === group &&
-                    (grant === group ||
-                      offered.includes(
-                        grant.slice(group.length + 1).split('.')[0] ?? '',
-                      )),
-                ));
+              : HELD_BESIDE.some(opens) || grants.some(opens));
           const served = tools.some(({ name }) => name === group);
           if (served && !open) {
             report(
@@ -819,6 +847,7 @@ describe('compact groups matrix (profile × set × kind × transport)', () => {
             );
           }
         }
+        assert.deepEqual(faults, []);
       });
     }
 
@@ -964,21 +993,17 @@ describe('compact groups matrix (profile × set × kind × transport)', () => {
     if (!start.data) continue;
 
     if (!writing) {
-      it(`${where}: 7. the size is at most its ceiling (report)`, () => {
+      it(`${where}: 7. the size is at most its ceiling`, () => {
         const ceiling = ceilings[where];
         assert.ok(
           typeof ceiling === 'number',
           `${where}: no ceiling recorded (WRITE_COMPACT_CEILINGS=1)`,
         );
         const size = sizeOf(listingOf(start));
-        if (size > ceiling) {
-          findings.push({
-            item: 7,
-            group: 'all',
-            start: where,
-            text: `lists ${size} bytes, above its ceiling of ${ceiling}`,
-          });
-        }
+        assert.ok(
+          size <= ceiling,
+          `${where}: lists ${size} bytes, above its ceiling of ${ceiling}`,
+        );
       });
     }
 
@@ -1046,26 +1071,4 @@ describe('compact groups matrix (profile × set × kind × transport)', () => {
       }
       fs.writeFileSync(CEILINGS, `${JSON.stringify(sizes, undefined, 2)}\n`);
     });
-
-  it('reports the findings of items 1, 2 and 7, per item and group', (t) => {
-    const items: readonly ReportItem[] = [1, 2, 7];
-    for (const item of items) {
-      const ofItem = findings.filter((finding) => finding.item === item);
-      t.diagnostic(`item ${item}: ${ofItem.length} finding(s)`);
-      const groups = [...new Set(ofItem.map(({ group }) => group))].sort();
-      for (const group of groups) {
-        const ofGroup = ofItem.filter((finding) => finding.group === group);
-        t.diagnostic(`  ${group}: ${ofGroup.length}`);
-        const texts = [...new Set(ofGroup.map(({ text }) => text))].sort();
-        for (const text of texts) {
-          const starts = ofGroup
-            .filter((finding) => finding.text === text)
-            .map(({ start }) => start);
-          t.diagnostic(
-            `    ${text} — on ${starts.length}: ${starts.join(', ')}`,
-          );
-        }
-      }
-    }
-  });
 });

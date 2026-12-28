@@ -108,7 +108,6 @@ import { CompactSessionHandlersGroup } from './compact/session/group';
 import {
   HANDLER_SESSION,
   SESSION_ACTIONS_ON,
-  sessionReadOnly,
 } from './compact/session/handleHandlerSession';
 import {
   HANDLER_WRITE,
@@ -976,17 +975,13 @@ export function readOnlyToolNames(): ReadonlySet<string> {
     ...namesIn([new LeftoverSessionListHandlersGroup(context)]),
     ...(['stdio', 'http'] as const).flatMap((transport) => [
       ...namesIn(coreReadGroups(context, transport, served)),
-      // Compact's HandlerSession only where the actions its transport
-      // serves hold the read-only tag (`sessionReadOnly`): stdio's
-      // leftover_logoff ends a session, so it is no read there.
+      // Compact's HandlerSession never by its name (T24 M-a): the set is
+      // keyed by name across transports, so http's open/close would carry
+      // stdio's leftover_logoff with them; each call is judged by its
+      // action (`readsByAction`).
       ...[
         ...namesIn(compactReadGroups(compactReads, context, transport, served)),
-      ].filter(
-        (name) =>
-          name !== HANDLER_WRITE &&
-          (name !== HANDLER_SESSION ||
-            sessionReadOnly(SESSION_ACTIONS_ON[transport])),
-      ),
+      ].filter((name) => name !== HANDLER_WRITE && name !== HANDLER_SESSION),
     ]),
   ]);
 }

@@ -568,8 +568,8 @@ per request.
 **Parameters:**
 
 - `action` (required) — begin: switch into batch mode; end: send the recorded calls and leave batch mode; answers: read the last batch's answers by number (with number or numbers).
-- `number` — answers only: one batch number to read (an integer of at least 1); give this or numbers, not both.
-- `numbers` — answers only: several batch numbers to read, answered in the order given; give this or number, not both.
+- `number` — answers: One batch number to read (an integer of at least 1); give this or numbers, not both.
+- `numbers` — answers: Several batch numbers to read, answered in the order given; give this or number, not both.
 
 ### HandlerAbapGit
 

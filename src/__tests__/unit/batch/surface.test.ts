@@ -375,20 +375,22 @@ describe('the batch tools at work', () => {
       { number: 1, error: 'no_answer', message: 'no answer with that number' },
       { number: 2, error: 'no_answer', message: 'no answer with that number' },
     ]);
-    for (const [action, ask] of [
-      ['begin', { number: 1 }],
-      ['end', { numbers: [1] }],
-      ['end', { number: 2 }],
+    for (const [action, ask, field] of [
+      ['begin', { number: 1 }, 'number'],
+      ['end', { numbers: [1] }, 'numbers'],
+      ['end', { number: 2 }, 'number'],
     ] as const) {
       const refused = await client.callTool({
         name: 'HandlerBatch',
         arguments: { action, ...ask },
       });
       assert.equal(refused.isError, true);
+      // The contract's words (spec §12.3): the field and the action.
       assert.ok(
         textOf(refused).includes(
-          "number and numbers are given only with action 'answers'",
+          `${field} is not an argument of action ${action}`,
         ),
+        textOf(refused),
       );
     }
     // Still the batch begun above: nothing ended it.

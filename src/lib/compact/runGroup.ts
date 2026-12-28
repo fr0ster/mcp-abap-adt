@@ -24,7 +24,7 @@ import { COMPACT_PROFILE, type ProjectionVariant } from '../adtProjections';
 import { codedPairsPurpose, toolDescription } from '../description/index';
 import { withInCallSchema } from '../handlers/argumentRules';
 import { byVariant } from '../variantDefinition';
-import { FACTS, hintOfActions } from './actionFacts';
+import { hintOfActions } from './actionFacts';
 import { compactUnitTestRunSchema } from './compactSchemas';
 import {
   contractSchema,
@@ -203,15 +203,6 @@ export function runContract(
   return groupContract({
     tool: HANDLER_RUN,
     actions: RUN_ACTIONS,
-    facts: {
-      run: FACTS.write,
-      schedule: FACTS.write,
-      unit_run: FACTS.write,
-      // An ATC run changes no object but runs the checks: a run here, so the
-      // tool carries no read-only hint (the run split, 2026-12-27).
-      atc_run: FACTS.write,
-    },
-    batch: { run: true, schedule: true, unit_run: true, atc_run: false },
     own: runOwn(kind),
     shared: runShared(targets),
     fields: {

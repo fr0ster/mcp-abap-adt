@@ -862,18 +862,23 @@ describe('withoutDenied', () => {
       )
       .catch(() => undefined);
     assert.equal(alone.requests.length, 0);
+    // Beside a table read it is a name the schema left out: refused, as
+    // every name HandlerGetData does not take (T24 M-b), nothing sent —
+    // before, it was dropped and the table read ran.
     const beside = parityConnection();
     declareSystemKind(beside, 'onprem');
-    const answer = await entry.call(
-      { connection: beside, logger: silentLogger },
-      {
-        object_name: 'MARA',
-        sql_query: 'SELECT carrid FROM scarr',
-        max_rows: 5,
-      },
+    await assert.rejects(
+      entry.call(
+        { connection: beside, logger: silentLogger },
+        {
+          object_name: 'MARA',
+          sql_query: 'SELECT carrid FROM scarr',
+          max_rows: 5,
+        },
+      ),
+      /sql_query is not an argument of HandlerGetData/,
     );
-    assert.equal(beside.requests.length, 1, JSON.stringify(answer));
-    assert.equal(beside.requests[0]?.data, 'SELECT * FROM MARA');
+    assert.equal(beside.requests.length, 0);
   });
 
   it('with no variant stated, the search texts name only the members left', () => {

@@ -730,7 +730,8 @@ family, a writing tool under `--set ro`, a data tool without `--enable-data-tool
 have, `UseProfile` under `--profile full`). The script-only clause
 counts its entries, names the same kind of entries, counts the tools it closed for everyone
 (the tools no script may call) and names, after the count, the actions it closed for everyone
-(an action no script may call, as `HandlerDebug.batch_end`); each part appears only when there is something to say. A model
+(an action no script may call, as `HandlerDebug.batch_end`; several of one tool as
+`HandlerDebug.{batch_begin, batch_end, batch_answers}`); each part appears only when there is something to say. A model
 ceiling (the profile `tiny`, or an embedder's) adds `model ceiling <n>`: how many of the
 ceiling's tools the model is served, counted before the guide tools and `UseProfile` are added. It depends on the launch:
 under `tiny` 9 on stdio and 11 on Streamable HTTP where script runs are served, fewer where they are not.

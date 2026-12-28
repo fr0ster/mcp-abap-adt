@@ -29,7 +29,12 @@ const tableContents = defineTool(
   handleGetTableContents,
 ).call;
 
-type HandlerGetDataArgs = z.output<typeof TOOL_DEFINITION.inputSchema>;
+/** `T`'s declared keys: the catchall's index signature left out (it refused every other name). */
+type Declared<T> = { [K in keyof T as string extends K ? never : K]: T[K] };
+
+type HandlerGetDataArgs = Declared<
+  z.output<typeof TOOL_DEFINITION.inputSchema>
+>;
 
 /**
  * `sql_query` when stated, else the table `object_name` names, at the

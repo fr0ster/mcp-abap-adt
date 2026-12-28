@@ -27,7 +27,6 @@ import {
   answerLeftoverLogoff,
 } from '../../leftoverSessions/answers';
 import { closeLongSession, openLongSession } from '../../longSession/tools';
-import { FACTS } from '../actionFacts';
 import { contractSchema, groupContract } from '../contract';
 import { FIELD_TEXTS, SCRIPT_NOTE_TEXTS } from '../fieldTexts';
 
@@ -62,18 +61,6 @@ const TEXTS = FIELD_TEXTS.HandlerSession;
 export const SESSION_CONTRACT = groupContract({
   tool: HANDLER_SESSION,
   actions: SESSION_ACTIONS,
-  facts: {
-    leftover_list: FACTS.read,
-    leftover_logoff: FACTS.write,
-    open: FACTS.write,
-    close: FACTS.write,
-  },
-  batch: {
-    leftover_list: false,
-    leftover_logoff: false,
-    open: false,
-    close: false,
-  },
   own: {
     handle: { schema: z.string(), text: TEXTS.handle },
   },

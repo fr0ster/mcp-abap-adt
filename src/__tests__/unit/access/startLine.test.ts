@@ -147,7 +147,7 @@ describe('accessStartLine', () => {
           ceiling: undefined,
         },
       ),
-      '[MCP] Access restrictions: script-only-actions 2 (closed for everyone: 1, HandlerDebug.batch_begin, HandlerDebug.batch_end)',
+      '[MCP] Access restrictions: script-only-actions 2 (closed for everyone: 1, HandlerDebug.{batch_begin, batch_end})',
     );
     assert.equal(
       accessStartLine(

@@ -10,7 +10,6 @@ import * as z from 'zod';
  * as it reads a long tool's arguments. `end` takes the instance's connection
  * in its turn.
  */
-import { asksNumbers } from '../../batch/batchTools';
 import { answersOf, beginBatch, endBatch } from '../../batch/tools';
 import {
   type DescriptionParts,
@@ -20,12 +19,14 @@ import {
   toolDescription,
 } from '../../description/index';
 import type { HandlerContext, ToolArgs } from '../../handlers/index';
-import { listedValues } from '../../handlers/listedValues';
+import { contractSchema, groupContract } from '../contract';
 import { FIELD_TEXTS } from '../fieldTexts';
 import { textsOf } from '../memberTexts';
 
 /** `HandlerBatch`'s actions. */
 export const BATCH_ACTIONS = ['begin', 'end', 'answers'] as const;
+
+const HANDLER_BATCH = 'HandlerBatch';
 type BatchAction = (typeof BATCH_ACTIONS)[number];
 
 /** Each action as an action and object pair (owner). */
@@ -50,19 +51,33 @@ const ACTION_WORDS: ReadonlyArray<readonly [BatchAction, string]> = (
   ['begin', 'end', 'answers'] as const
 ).map((action) => [action, FIELD_TEXTS.HandlerBatch.action_words[action]]);
 
-const NUMBER_PROPERTIES = {
-  number: z
-    .number()
-    .int()
-    .min(1)
-    .optional()
-    .describe(FIELD_TEXTS.HandlerBatch.number),
-  numbers: z
-    .array(z.number().int().min(1))
-    .min(1)
-    .optional()
-    .describe(FIELD_TEXTS.HandlerBatch.numbers),
-};
+/**
+ * `HandlerBatch`'s contract (spec §12; T24): its three actions and
+ * `number` / `numbers`, which `answers` alone takes — given with another
+ * action, the call is refused before anything runs, in §12.3's words.
+ * Whether a call may be recorded is the batch table's, never this tool's.
+ */
+export const BATCH_CONTRACT = groupContract({
+  tool: HANDLER_BATCH,
+  actions: BATCH_ACTIONS,
+  own: {
+    number: {
+      schema: z.number().int().min(1),
+      text: FIELD_TEXTS.HandlerBatch.number,
+    },
+    numbers: {
+      schema: z.array(z.number().int().min(1)).min(1),
+      text: FIELD_TEXTS.HandlerBatch.numbers,
+    },
+  },
+  shared: {},
+  fields: {
+    begin: { takes: [], needs: [] },
+    end: { takes: [], needs: [] },
+    answers: { takes: ['number', 'numbers'], needs: [] },
+  },
+  actionText: (open) => `${textsOf(open, ACTION_WORDS).join('; ')}.`,
+});
 
 /**
  * `HandlerBatch`'s description and schema with `actions`: each text names
@@ -71,31 +86,21 @@ const NUMBER_PROPERTIES = {
 export function handlerBatchDefinition(actions: readonly BatchAction[]) {
   return {
     description: toolDescription(handlerBatchParts(actions)),
-    inputSchema: z.object({
-      action: listedValues(actions).describe(
-        `${textsOf(actions, ACTION_WORDS).join('; ')}.`,
-      ),
-      ...(actions.includes('answers') ? NUMBER_PROPERTIES : {}),
-    }),
+    inputSchema: contractSchema(BATCH_CONTRACT, actions),
   };
 }
 
 export const TOOL_DEFINITION = {
-  name: 'HandlerBatch',
-  description: toolDescription(handlerBatchParts(BATCH_ACTIONS)),
-  inputSchema: z.object({
-    action: listedValues(BATCH_ACTIONS).describe(
-      `${textsOf(BATCH_ACTIONS, ACTION_WORDS).join('; ')}.`,
-    ),
-    ...NUMBER_PROPERTIES,
-  }),
+  name: HANDLER_BATCH,
+  ...handlerBatchDefinition(BATCH_ACTIONS),
 } as const;
 
-/** `number` or `numbers` beside an action other than `answers`. */
-export const NUMBER_WITHOUT_ANSWERS_WORDS =
-  "number and numbers are given only with action 'answers'";
-
-type BatchArgs = z.output<typeof TOOL_DEFINITION.inputSchema>;
+/** `HandlerBatch`'s parsed arguments: the contract refused every other name. */
+export interface HandlerBatchArgs {
+  readonly action: BatchAction;
+  readonly number?: number | undefined;
+  readonly numbers?: readonly number[] | undefined;
+}
 
 /**
  * Whether a `HandlerBatch` call works on no connection: every call but a
@@ -112,11 +117,8 @@ export function batchActionIsConnectionless(args: ToolArgs): boolean {
 
 export async function handleHandlerBatch(
   context: HandlerContext,
-  args: BatchArgs,
+  args: HandlerBatchArgs,
 ) {
-  if (args.action !== 'answers' && asksNumbers(args)) {
-    throw new Error(NUMBER_WITHOUT_ANSWERS_WORDS);
-  }
   switch (args.action) {
     case 'begin':
       return beginBatch(context);

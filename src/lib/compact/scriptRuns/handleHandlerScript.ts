@@ -35,7 +35,7 @@ import {
   answerScriptRunList,
   answerScriptStop,
 } from '../../scriptRuns/answers';
-import { FACTS, hintOfActions } from '../actionFacts';
+import { hintOfActions } from '../actionFacts';
 import { contractSchema, groupContract } from '../contract';
 import { FIELD_TEXTS, PURPOSE_TEXTS } from '../fieldTexts';
 import { sharedCount, sharedString } from '../sharedFields';
@@ -88,26 +88,6 @@ const RUN_ITEM = z
 export const SCRIPT_CONTRACT = groupContract({
   tool: HANDLER_SCRIPT,
   actions: SCRIPT_ACTIONS,
-  facts: {
-    run: FACTS.write,
-    stop: FACTS.write,
-    get: FACTS.read,
-    list: FACTS.read,
-    find: FACTS.read,
-    run_get: FACTS.read,
-    run_list: FACTS.read,
-    run_discard: FACTS.write,
-  },
-  batch: {
-    run: false,
-    stop: false,
-    get: false,
-    list: false,
-    find: false,
-    run_get: false,
-    run_list: false,
-    run_discard: false,
-  },
   own: {
     runs: { schema: z.array(RUN_ITEM).min(1), text: TEXTS.runs },
     wait: { schema: z.boolean(), text: TEXTS.wait },

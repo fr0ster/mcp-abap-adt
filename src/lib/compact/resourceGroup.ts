@@ -37,7 +37,7 @@ import {
   type ResourceKind,
   type ResourceScopeInfo,
 } from '../resources/index.js';
-import { FACTS, hintOfActions } from './actionFacts.js';
+import { hintOfActions } from './actionFacts.js';
 import { contractSchema, groupContract } from './contract.js';
 import { FIELD_TEXTS } from './fieldTexts.js';
 import { sharedString } from './sharedFields.js';
@@ -156,14 +156,6 @@ export function resourceContractOf(offer: ResourceOffer) {
   return groupContract({
     tool: HANDLER_RESOURCE,
     actions: RESOURCE_ACTIONS,
-    facts: {
-      read: FACTS.read,
-      // Keeps what the store keeps for the caller: server state, a write.
-      write: FACTS.write,
-      list: FACTS.read,
-      discard: FACTS.write,
-    },
-    batch: { read: false, write: false, list: false, discard: false },
     own: {
       uri: {
         schema: z.string().min(1),

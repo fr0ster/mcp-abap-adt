@@ -35,7 +35,7 @@ import {
 import { ABAPGIT_DETAIL_LEVELS } from '../../abapGit/formats';
 import type { ProjectionVariant } from '../../adtProjections';
 import { codedPairsPurpose, toolDescription } from '../../description/index';
-import { FACTS, hintOfActions } from '../actionFacts';
+import { hintOfActions } from '../actionFacts';
 import { contractSchema, groupContract } from '../contract';
 import { FIELD_TEXTS } from '../fieldTexts';
 import { sharedBackground, sharedDetail } from '../sharedFields';
@@ -162,36 +162,6 @@ export function abapGitContract(kind: AbapGitKind) {
   return groupContract({
     tool: HANDLER_ABAPGIT,
     actions: ABAPGIT_ACTIONS,
-    facts: {
-      repos: FACTS.read,
-      external_repo: FACTS.read,
-      modified_objects: FACTS.read,
-      staging: FACTS.read,
-      checks: FACTS.read,
-      file: FACTS.read,
-      error_log: FACTS.read,
-      branch_info: FACTS.read,
-      link: FACTS.write,
-      unlink: FACTS.write,
-      pull: FACTS.write,
-      push: FACTS.write,
-      switch_branch: FACTS.write,
-    },
-    batch: {
-      repos: false,
-      external_repo: false,
-      modified_objects: false,
-      staging: false,
-      checks: false,
-      file: false,
-      error_log: false,
-      branch_info: false,
-      link: false,
-      unlink: false,
-      pull: false,
-      push: false,
-      switch_branch: false,
-    },
     own: {
       repository_key: {
         schema: REPOSITORY_KEY_FIELD,

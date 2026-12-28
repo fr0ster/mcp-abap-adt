@@ -83,17 +83,6 @@ export function runsBesideBatch(tool: string, args?: ToolArgs): boolean {
   );
 }
 
-/** What a batch tool's parsed arguments say of the numbers asked. */
-export interface NumberArgs {
-  readonly number?: number | undefined;
-  readonly numbers?: readonly number[] | undefined;
-}
-
-/** Whether `args` ask for numbers: `number` or `numbers` given. */
-export function asksNumbers(args: NumberArgs): boolean {
-  return args.number !== undefined || args.numbers !== undefined;
-}
-
 /**
  * Whether a call's arguments, as the SDK hands them before the tool's
  * schema, name `action` `end` and ask for no numbers.

@@ -4,9 +4,9 @@ Generated from the tool definitions the server builds (not from docs).
 
 ## Summary
 
-- Total tools: 398
-- Read-only tools: 153
-- High-level tools: 210
+- Total tools: 404
+- Read-only tools: 156
+- High-level tools: 213
 - Debug tools: 33
 - Session tools: 2
 
@@ -228,6 +228,9 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
   - [Type Group](#read-only-type-group)
     - [GetTypeGroup](#gettypegroup-read-only-type-group)
   - [Unit Test](#read-only-unit-test)
+    - [GetCdsUnitTest](#getcdsunittest-read-only-unit-test)
+    - [GetCdsUnitTestResult](#getcdsunittestresult-read-only-unit-test)
+    - [GetCdsUnitTestStatus](#getcdsunitteststatus-read-only-unit-test)
     - [GetUnitTestResult](#getunittestresult-read-only-unit-test)
 - [High-Level Group](#high-level-group)
   - [Abapgit](#high-level-abapgit)
@@ -462,6 +465,9 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
     - [CreateUnitTest](#createunittest-high-level-unit-test)
     - [DeleteCdsUnitTest](#deletecdsunittest-high-level-unit-test)
     - [DeleteUnitTest](#deleteunittest-high-level-unit-test)
+    - [GetCdsUnitTest](#getcdsunittest-high-level-unit-test)
+    - [GetCdsUnitTestResult](#getcdsunittestresult-high-level-unit-test)
+    - [GetCdsUnitTestStatus](#getcdsunitteststatus-high-level-unit-test)
     - [GetUnitTestResult](#getunittestresult-high-level-unit-test)
     - [RunAbapUnit](#runabapunit-high-level-unit-test)
     - [RunCdsUnitTest](#runcdsunittest-high-level-unit-test)
@@ -2899,6 +2905,45 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="read-only-unit-test"></a>
 ### Read-Only / Unit Test
+
+<a id="getcdsunittest-read-only-unit-test"></a>
+#### GetCdsUnitTest (Read-Only / Unit Test)
+**Description:** [read-only] Reads the status and result of a CDS unit test run by its id, waiting while the run goes on.
+
+**Source:** `src/handlers/unit_test/high/handleGetCdsUnitTest.ts`
+
+**Parameters:**
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `run_id` (string, required) - Run identifier returned by unit test run.
+
+---
+
+<a id="getcdsunittestresult-read-only-unit-test"></a>
+#### GetCdsUnitTestResult (Read-Only / Unit Test)
+**Description:** [read-only] Reads the result of a CDS unit test run by its id, waiting while the run goes on.
+
+**Source:** `src/handlers/unit_test/high/handleGetCdsUnitTestResult.ts`
+
+**Parameters:**
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `format` (string, optional, one of: `abapunit`, `junit`) - Result format: abapunit or junit.
+- `run_id` (string, required) - Run identifier returned by unit test run.
+- `with_navigation_uris` (boolean, optional (default: false)) - Include navigation URIs in result if supported.
+
+---
+
+<a id="getcdsunitteststatus-read-only-unit-test"></a>
+#### GetCdsUnitTestStatus (Read-Only / Unit Test)
+**Description:** [read-only] Reads the status of a CDS unit test run by its id.
+
+**Source:** `src/handlers/unit_test/high/handleGetCdsUnitTestStatus.ts`
+
+**Parameters:**
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `run_id` (string, required) - Run identifier returned by unit test run.
+- `with_long_polling` (boolean, optional (default: true)) - Enable long polling while waiting for status.
+
+---
 
 <a id="getunittestresult-read-only-unit-test"></a>
 #### GetUnitTestResult (Read-Only / Unit Test)
@@ -6235,6 +6280,45 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 ---
 
+<a id="getcdsunittest-high-level-unit-test"></a>
+#### GetCdsUnitTest (High-Level / Unit Test)
+**Description:** [read-only] Reads the status and result of a CDS unit test run by its id, waiting while the run goes on.
+
+**Source:** `src/handlers/unit_test/high/handleGetCdsUnitTest.ts`
+
+**Parameters:**
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `run_id` (string, required) - Run identifier returned by unit test run.
+
+---
+
+<a id="getcdsunittestresult-high-level-unit-test"></a>
+#### GetCdsUnitTestResult (High-Level / Unit Test)
+**Description:** [read-only] Reads the result of a CDS unit test run by its id, waiting while the run goes on.
+
+**Source:** `src/handlers/unit_test/high/handleGetCdsUnitTestResult.ts`
+
+**Parameters:**
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `format` (string, optional, one of: `abapunit`, `junit`) - Result format: abapunit or junit.
+- `run_id` (string, required) - Run identifier returned by unit test run.
+- `with_navigation_uris` (boolean, optional (default: false)) - Include navigation URIs in result if supported.
+
+---
+
+<a id="getcdsunitteststatus-high-level-unit-test"></a>
+#### GetCdsUnitTestStatus (High-Level / Unit Test)
+**Description:** [read-only] Reads the status of a CDS unit test run by its id.
+
+**Source:** `src/handlers/unit_test/high/handleGetCdsUnitTestStatus.ts`
+
+**Parameters:**
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `run_id` (string, required) - Run identifier returned by unit test run.
+- `with_long_polling` (boolean, optional (default: true)) - Enable long polling while waiting for status.
+
+---
+
 <a id="getunittestresult-high-level-unit-test"></a>
 #### GetUnitTestResult (High-Level / Unit Test)
 **Description:** [read-only] Reads the result of an ABAP Unit test run by its id, waiting while the run goes on.
@@ -6911,4 +6995,4 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 ---
 
-*Last updated: 2026-12-27*
+*Last updated: 2026-12-28*

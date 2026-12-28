@@ -608,6 +608,18 @@ import {
   handleDeleteUnitTest,
 } from '../../../handlers/unit_test/high/handleDeleteUnitTest';
 import {
+  TOOL_DEFINITION as GetCdsUnitTest_Tool,
+  handleGetCdsUnitTest,
+} from '../../../handlers/unit_test/high/handleGetCdsUnitTest';
+import {
+  TOOL_DEFINITION as GetCdsUnitTestResult_Tool,
+  handleGetCdsUnitTestResult,
+} from '../../../handlers/unit_test/high/handleGetCdsUnitTestResult';
+import {
+  TOOL_DEFINITION as GetCdsUnitTestStatus_Tool,
+  handleGetCdsUnitTestStatus,
+} from '../../../handlers/unit_test/high/handleGetCdsUnitTestStatus';
+import {
   TOOL_DEFINITION as GetUnitTestResult_Tool,
   handleGetUnitTestResult,
 } from '../../../handlers/unit_test/high/handleGetUnitTestResult';
@@ -952,6 +964,11 @@ export class HighLevelHandlersGroup extends BaseHandlerGroup {
       defineTool(UpdateCdsUnitTest_Tool, handleUpdateCdsUnitTest),
       defineTool(DeleteCdsUnitTest_Tool, handleDeleteCdsUnitTest),
       defineTool(RunCdsUnitTest_Tool, handleRunCdsUnitTest),
+      // A CDS unit test run's state and result, by its run id (owner,
+      // 2026-12-26); copied to the readonly group for the set `ro`.
+      defineTool(GetCdsUnitTest_Tool, handleGetCdsUnitTest),
+      defineTool(GetCdsUnitTestStatus_Tool, handleGetCdsUnitTestStatus),
+      defineTool(GetCdsUnitTestResult_Tool, handleGetCdsUnitTestResult),
       defineTool(CreateProgramUnitTest_Tool, handleCreateProgramUnitTest),
       defineTool(UpdateProgramUnitTest_Tool, handleUpdateProgramUnitTest),
       defineTool(RunProgramUnitTest_Tool, handleRunProgramUnitTest),

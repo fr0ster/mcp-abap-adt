@@ -2,7 +2,7 @@ import * as z from 'zod';
 import { answer } from '../../../lib/answer';
 import { toolDescription } from '../../../lib/description';
 import { unitTestRead } from '../../../lib/description/runs';
-import { wireAnswer } from '../../../lib/detail';
+import { type AnswerTable, answerAt, wireAnswer } from '../../../lib/detail';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { analyseException } from '../../../lib/readings';
 import {
@@ -11,7 +11,11 @@ import {
   levelOf,
 } from '../../../lib/strategies/detail';
 import { return_error } from '../../../lib/utils';
-import { readGivenRun, runOutcomeWithStatus } from '../shared/pollRun';
+import {
+  type RunOutcome,
+  readGivenRun,
+  runOutcomeWithStatus,
+} from '../shared/pollRun';
 import { testRunner } from '../shared/runTests';
 
 export const TOOL_DEFINITION = {
@@ -78,6 +82,19 @@ async function answeredGetCdsUnitTest(
         () => cdsUnitTest.getResult(run_id, { analyse: analyseException }),
       ),
     // As `GetUnitTest`: the parse of both readings; `raw` is answered above.
-    (outcome) => runOutcomeWithStatus(run_id, outcome),
+    answerAt(runAnswers(run_id), levelOf(args)),
   );
+}
+
+/**
+ * The run's answer per level: the parse of both readings at every level
+ * reached (no fixture proves a further reduction safe); `raw` never reaches
+ * this table — its documents are answered by `wireAnswer`.
+ */
+function runAnswers<T>(
+  runId: string,
+): AnswerTable<RunOutcome<{ readonly value: T }>, object> {
+  const parsed = (outcome: RunOutcome<{ readonly value: T }>) =>
+    runOutcomeWithStatus(runId, outcome);
+  return { terse: parsed, medium: parsed, full: parsed, raw: parsed };
 }

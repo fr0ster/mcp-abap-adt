@@ -219,7 +219,10 @@ function valuesOf(
       .values(field)
       .filter(
         (value) =>
-          entry.field !== field || (entry.values ?? []).includes(value),
+          (entry.field !== field || (entry.values ?? []).includes(value)) &&
+          (field !== 'object_type' ||
+            entry.types === undefined ||
+            entry.types.includes(value)),
       );
     if (offered.length > 0) values.set(field, offered);
   }
@@ -322,6 +325,11 @@ export function compactEntry(
   left: EntryValues,
   /** The library beside the guides: advice naming a script needs it. */
   library: ResourceProvider | undefined,
+  /** The entries joined into this one, by the field they restrict: an example each. */
+  joined?: {
+    readonly field: string;
+    readonly joined: readonly (readonly string[])[];
+  },
 ): string | undefined {
   // No description sentence: the model has it from the tool's listing. A
   // tool the model has with no advice, no values and no example is named
@@ -354,14 +362,35 @@ export function compactEntry(
     if (scriptOnly.length > 0) {
       lines.push(`- From a script only: ${scriptOnly.join('; ')}`);
     }
-    // No example rather than a wrong one, where none fits.
-    const [example] = examplesOf(
-      examples,
-      left.model,
-      left.modelValues,
-      uriRunnable(view, 'model'),
-    );
-    if (example !== undefined) {
+    // No example rather than a wrong one, where none fits; a joined entry
+    // keeps the first example of each entry it joined (T24).
+    const model = left.model;
+    const shown: string[] = [];
+    for (const values of joined === undefined
+      ? [left.modelValues]
+      : joined.joined.map(
+          (each) =>
+            new Map([
+              ...left.modelValues,
+              [
+                joined.field,
+                (left.modelValues.get(joined.field) ?? []).filter((value) =>
+                  each.includes(value),
+                ),
+              ],
+            ]),
+        )) {
+      const [example] = examplesOf(
+        examples,
+        model,
+        values,
+        uriRunnable(view, 'model'),
+      );
+      if (example !== undefined && !shown.includes(example)) {
+        shown.push(example);
+      }
+    }
+    for (const example of shown) {
       lines.push(`- Example: \`${name}(${example})\``);
     }
     for (const unit of examplesOf(

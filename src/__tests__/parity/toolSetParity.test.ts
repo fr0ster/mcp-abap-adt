@@ -846,7 +846,9 @@ for (const transportName of [
         // CreateAdobeForm, UpdateAdobeForm, DeleteAdobeForm and
         // ActivateAdobeForm (on premise): four more.
         // GetIncludesList removed (2026-12-25): one fewer.
-        assert.equal(full.tools.length, onStdio || onHttp ? 328 : 326);
+        // GetCdsUnitTest, GetCdsUnitTestStatus and GetCdsUnitTestResult,
+        // a CDS unit test run's reads (owner, 2026-12-26): three more.
+        assert.equal(full.tools.length, onStdio || onHttp ? 331 : 329);
         {
           const actual = full.tools;
           for (const expected of [
@@ -888,7 +890,9 @@ for (const transportName of [
         // GetProgramVariant, no data tool either: one more.
         // GetAdobeForm (on premise): one more.
         // GetIncludesList removed (2026-12-25): one fewer.
-        assert.equal(fullRo.tools.length, 207);
+        // GetCdsUnitTest, GetCdsUnitTestStatus and GetCdsUnitTestResult
+        // (owner, 2026-12-26): three more.
+        assert.equal(fullRo.tools.length, 210);
         for (const name of [
           'GetBackgroundRun',
           'ListBackgroundRuns',

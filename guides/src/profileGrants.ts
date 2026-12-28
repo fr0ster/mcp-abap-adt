@@ -78,18 +78,30 @@ const BACKGROUND_RESULT_TOOLS = {
   ],
 };
 
+/** What a shipped profile holds beside its SAP tools, by why it holds it. */
+export interface HeldBeside {
+  /** The guide reads: held on every launch. */
+  readonly guides: readonly string[];
+  /** The house tools: held where the launch serves them. */
+  readonly house: readonly string[];
+  /** The run of a script: held where the launch serves it. */
+  readonly scripts: readonly string[];
+  /** The results of a background run: held where a granted tool takes `background`. */
+  readonly results: readonly string[];
+}
+
 /**
  * The tools of `family` a shipped profile holds beside its SAP tools,
- * wherever a launch serves them (`profileGrants`): the guides, the house
- * tools, the run of a script and the results of a background run.
+ * wherever a launch serves them: the one statement `profileGrants` builds
+ * from, and the compact matrix reads (T24 N5).
  */
-export function heldBeside(family: 'core' | 'compact'): readonly string[] {
-  return [
-    ...GUIDE_TOOLS[family],
-    ...HOUSE_TOOLS[family],
-    ...SCRIPT_TOOLS[family],
-    ...BACKGROUND_RESULT_TOOLS[family],
-  ];
+export function heldBeside(family: 'core' | 'compact'): HeldBeside {
+  return {
+    guides: GUIDE_TOOLS[family],
+    house: HOUSE_TOOLS[family],
+    scripts: SCRIPT_TOOLS[family],
+    results: BACKGROUND_RESULT_TOOLS[family],
+  };
 }
 
 /** An include of a function group, its main program among them: no `object_type` of HandlerWrite's activate stands for it. */
@@ -166,33 +178,31 @@ export function profileGrants(
   tools: readonly string[],
 ): ProfileGrants | undefined {
   const family = view.setKind === 'compact' ? 'compact' : 'core';
+  const beside = heldBeside(family);
   const served = (grant: string): boolean =>
     view.modelTools.has(toolName(grant));
   const sapTools = tools.filter(served);
   // Scripts run with the launch's access restrictions.
-  const runTools = SCRIPT_TOOLS[family].filter((grant) =>
-    servesGrant(view, grant),
-  );
+  const runTools = beside.scripts.filter((grant) => servesGrant(view, grant));
   if (
     sapTools.every(
       (grant) =>
-        RESOURCE_READS[family].includes(grant) ||
-        GUIDE_TOOLS[family].includes(grant),
+        RESOURCE_READS[family].includes(grant) || beside.guides.includes(grant),
     ) &&
     runTools.length === 0
   ) {
     return undefined;
   }
   const allow = new Set([
-    ...GUIDE_TOOLS[family],
-    ...HOUSE_TOOLS[family].filter((grant) => servesGrant(view, grant)),
+    ...beside.guides,
+    ...beside.house.filter((grant) => servesGrant(view, grant)),
     ...runTools,
     ...sapTools,
   ]);
   // Both long reads and code runs advertise the parameter that returns a
   // background run_handle. An instance without a store serves no result tools.
   // Compact dispatch values of each tool with `background` all accept it today.
-  const resultTools = BACKGROUND_RESULT_TOOLS[family].filter((grant) =>
+  const resultTools = beside.results.filter((grant) =>
     servesGrant(view, grant),
   );
   if (

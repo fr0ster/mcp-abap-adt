@@ -103,7 +103,7 @@ async function answeredGetUnitTestResult(
  * fixture proves a safe further reduction of a test-run result); `raw`
  * never reaches this table — its documents are answered by `wireAnswer`.
  */
-function resultAnswers<T>(
+export function resultAnswers<T>(
   runId: string,
 ): AnswerTable<RunOutcome<{ value: T }>, object> {
   const parsed = (outcome: RunOutcome<{ value: T }>) =>

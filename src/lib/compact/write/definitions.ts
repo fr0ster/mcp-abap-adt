@@ -40,7 +40,7 @@ import {
 } from '../../description/notes';
 import { listedValues } from '../../handlers/listedValues';
 import { editField } from '../../sourceParts/schema';
-import { FACTS, hintOfActions } from '../actionFacts';
+import { hintOfActions } from '../actionFacts';
 import type { CompactObjectType } from '../compactObjectTypes';
 import { WRITE_TOOL_FIELDS } from '../compactSchemas';
 import { contractSchema, groupContract } from '../contract';
@@ -249,33 +249,7 @@ export function writeContract(
   return groupContract({
     tool: HANDLER_WRITE,
     actions: WRITE_ACTIONS,
-    facts: {
-      create: FACTS.write,
-      update: FACTS.ordered,
-      delete: FACTS.write,
-      delete_check: FACTS.read,
-      lock: FACTS.ordered,
-      unlock: FACTS.ordered,
-      activate: FACTS.write,
-      validate: FACTS.read,
-      binding_types: FACTS.read,
-      activation_status: FACTS.read,
-      activation_results: FACTS.read,
-    },
     // Each action has its rows in tools/batch-handlers.json.
-    batch: {
-      create: true,
-      update: true,
-      delete: true,
-      delete_check: true,
-      lock: true,
-      unlock: true,
-      activate: true,
-      validate: true,
-      binding_types: true,
-      activation_status: true,
-      activation_results: true,
-    },
     own: {
       part: { schema: z.enum(WRITE_PARTS), text: TEXTS.part },
       lock_handle: {

@@ -437,6 +437,27 @@
       "cloud": "src/__tests__/integration/coverage/reads.live.test.ts"
     }
   },
+  "GetCdsUnitTest": {
+    "unit": "src/__tests__/unit/pins/cdsUnitTests.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/unitTests.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/unitTests.live.test.ts"
+    }
+  },
+  "GetCdsUnitTestResult": {
+    "unit": "src/__tests__/unit/pins/cdsUnitTests.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/unitTests.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/unitTests.live.test.ts"
+    }
+  },
+  "GetCdsUnitTestStatus": {
+    "unit": "src/__tests__/unit/pins/cdsUnitTests.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/unitTests.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/unitTests.live.test.ts"
+    }
+  },
   "GetClass#metadata": {
     "unit": "src/__tests__/unit/pins/structuredAnswers.pins.test.ts",
     "live": {

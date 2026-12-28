@@ -64,6 +64,7 @@ import {
   type ToolSets,
 } from '@mcp-abap-adt/lib/tool-set';
 import { load } from 'js-yaml';
+import { COMPACT_GROUPS } from '../../../src/__tests__/helpers/compactGroups';
 import { NARROWINGS } from '../../../src/lib/access/narrowing';
 import { httpParameters, readHttpConfig } from '../http/config/httpParameters';
 import {
@@ -619,6 +620,25 @@ describe('the --init-conf file names only what its binary serves', () => {
         (each) => each.text === entry,
       );
       assert.equal(listed?.writes, false, `${binary.name}: ${entry}`);
+    }
+  });
+
+  it('compact: every allow-actions entry names one of the compact groups, no old name (T24)', () => {
+    for (const binary of [compact, compactHttp]) {
+      // The entries the file lists (each is listed: the test above).
+      const tools = actionCatalogue(binary.tools, binary.table.served).map(
+        ({ text }) => {
+          const dot = text.indexOf('.');
+          return dot === -1 ? text : text.slice(0, dot);
+        },
+      );
+      assert.ok(tools.length > 0, binary.name);
+      const groups: readonly string[] = COMPACT_GROUPS;
+      assert.deepEqual(
+        [...new Set(tools.filter((tool) => !groups.includes(tool)))],
+        [],
+        binary.name,
+      );
     }
   });
 

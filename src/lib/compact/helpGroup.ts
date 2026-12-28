@@ -24,7 +24,7 @@ import {
   toolDescription,
 } from '../description/index.js';
 import { schemaFields } from '../schemaFields.js';
-import { FACTS, hintOfActions } from './actionFacts.js';
+import { hintOfActions } from './actionFacts.js';
 import { contractSchema, groupContract } from './contract.js';
 import { FIELD_TEXTS } from './fieldTexts.js';
 import { sharedString } from './sharedFields.js';
@@ -70,19 +70,6 @@ export function helpContractOf(facets: HelpFacets | undefined) {
   return groupContract({
     tool: HANDLER_HELP,
     actions: HELP_ACTIONS,
-    facts: {
-      find_tool: FACTS.read,
-      find_guide: FACTS.read,
-      read_guide: FACTS.read,
-      // Changes what the server serves next, one switch at a time.
-      use_profile: FACTS.write,
-    },
-    batch: {
-      find_tool: false,
-      find_guide: false,
-      read_guide: false,
-      use_profile: false,
-    },
     own: {
       task: { schema: facetSchema(facets?.tasks ?? []), text: TEXTS.task },
       object: {

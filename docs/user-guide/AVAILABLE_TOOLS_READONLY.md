@@ -5,7 +5,7 @@ Generated from the tool definitions the server builds (not from docs).
 Exactly the tools `mcp-abap-adt --set ro` serves, with the parameters they take there — taken from `fullReadOnlyToolSet`, the set itself; the profile `full` shows the model all of them, `tiny` its scripts. `mcp-abap-adt-http --set ro` serves them without `ListLeftoverSessions` and `LogoffLeftoverSession`, which are stdio's only, with what its [Streamable HTTP section](#streamable-http-binaries) adds. Nothing here creates, changes, activates, deletes or transports a development object; the class, program and unit-test runs, profiling and the debugger are here, and what a program writes when it runs is the program's, under the SAP user's authorizations. The leftover-session logoff only tells SAP to end a session, and SAP frees its locks. No resume tool; the background-run tools serve the long tools called with `background: true`; without it a long tool answers its result in the call. The read envelopes are served here (`CreateReadEnvelope`, `ExecuteReadEnvelope`, `DiscardReadEnvelope`, `ListReadEnvelopes`, [BATCH_MODE.md](BATCH_MODE.md#envelopes-in-the-core-binaries)); compact batch mode (`HandlerBatch`) is the compact binaries'. `mcp-abap-adt --set rw` serves these and more: [all tools](AVAILABLE_TOOLS.md).
 
 - Level: Read-Only
-- Total tools: 202
+- Total tools: 205
 
 ## Structured answers
 
@@ -259,6 +259,9 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
     - [GetTypeGroup](#gettypegroup-read-only-type-group)
   - [Unit Test](#read-only-unit-test)
     - [GetUnitTestResult](#getunittestresult-read-only-unit-test)
+    - [GetCdsUnitTest](#getcdsunittest-read-only-unit-test)
+    - [GetCdsUnitTestStatus](#getcdsunitteststatus-read-only-unit-test)
+    - [GetCdsUnitTestResult](#getcdsunittestresult-read-only-unit-test)
     - [RunUnitTest](#rununittest-read-only-unit-test)
     - [RunCdsUnitTest](#runcdsunittest-read-only-unit-test)
     - [RunProgramUnitTest](#runprogramunittest-read-only-unit-test)
@@ -3287,6 +3290,45 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 ---
 
+<a id="getcdsunittest-read-only-unit-test"></a>
+#### GetCdsUnitTest (Read-Only / Unit Test)
+**Description:** [read-only] Reads the status and result of a CDS unit test run by its id, waiting while the run goes on.
+
+**Source:** `src/handlers/unit_test/high/handleGetCdsUnitTest.ts`
+
+**Parameters:**
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `run_id` (string, required) - Run identifier returned by unit test run.
+
+---
+
+<a id="getcdsunitteststatus-read-only-unit-test"></a>
+#### GetCdsUnitTestStatus (Read-Only / Unit Test)
+**Description:** [read-only] Reads the status of a CDS unit test run by its id.
+
+**Source:** `src/handlers/unit_test/high/handleGetCdsUnitTestStatus.ts`
+
+**Parameters:**
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `run_id` (string, required) - Run identifier returned by unit test run.
+- `with_long_polling` (boolean, optional (default: true)) - Enable long polling while waiting for status.
+
+---
+
+<a id="getcdsunittestresult-read-only-unit-test"></a>
+#### GetCdsUnitTestResult (Read-Only / Unit Test)
+**Description:** [read-only] Reads the result of a CDS unit test run by its id, waiting while the run goes on.
+
+**Source:** `src/handlers/unit_test/high/handleGetCdsUnitTestResult.ts`
+
+**Parameters:**
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `format` (string, optional, one of: `abapunit`, `junit`) - Result format: abapunit or junit.
+- `run_id` (string, required) - Run identifier returned by unit test run.
+- `with_navigation_uris` (boolean, optional (default: false)) - Include navigation URIs in result if supported.
+
+---
+
 <a id="rununittest-read-only-unit-test"></a>
 #### RunUnitTest (Read-Only / Unit Test)
 **Description:** Runs the ABAP Unit tests of an ABAP class (CLAS), waiting for the result or giving the run's id at once.
@@ -3413,4 +3455,4 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 ---
 
-*Last updated: 2026-12-27*
+*Last updated: 2026-12-28*

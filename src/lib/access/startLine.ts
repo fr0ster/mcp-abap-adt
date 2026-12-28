@@ -5,7 +5,7 @@
  * system type or switch serves; a mistyped name stops a launcher's start before it) — and the
  * strategy only for the tree strategy. The script-only list counts its
  * entries, names those matching nothing, counts the tools it closed for
- * everyone and names the actions it closed for everyone,
+ * everyone and names the actions it closed for everyone, each tool once,
  * and a model ceiling how many of its tools the model is served (script-only
  * spec §5.7).
  */
@@ -66,7 +66,7 @@ export function accessStartLine(
       : []),
     ...(closed > 0 || closedActions.length > 0
       ? [
-          `closed for everyone: ${[...(closed > 0 ? [`${closed}`] : []), ...closedActions].join(', ')}`,
+          `closed for everyone: ${[...(closed > 0 ? [`${closed}`] : []), ...byTool(closedActions)].join(', ')}`,
         ]
       : []),
   ];
@@ -102,6 +102,28 @@ export function accessStartLine(
       : []),
   ];
   return `[MCP] Access restrictions: ${clauses.length > 0 ? clauses.join(', ') : 'none'}`;
+}
+
+/**
+ * `actions` (`Tool.action`) with each tool named once (T24 M-c): one
+ * action as it is, several as `Tool.{a, b}`, in the order first given.
+ */
+function byTool(actions: readonly string[]): string[] {
+  const tools = new Map<string, string[]>();
+  for (const action of actions) {
+    const dot = action.indexOf('.');
+    const tool = dot === -1 ? action : action.slice(0, dot);
+    const of = tools.get(tool) ?? [];
+    of.push(dot === -1 ? '' : action.slice(dot + 1));
+    tools.set(tool, of);
+  }
+  return [...tools].map(([tool, of]) =>
+    of.length === 1
+      ? of[0] === ''
+        ? tool
+        : `${tool}.${of[0]}`
+      : `${tool}.{${of.join(', ')}}`,
+  );
 }
 
 /** The entries of a list that match nothing in this start, in brackets after its count. */

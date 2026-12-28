@@ -805,6 +805,11 @@ export function makeProfiles(
   checkClusters(family, clusters);
   if (declared !== undefined) {
     checkDeclared(family, clusters, useCases, declared);
+    // Kept beside the compact matrix's item 6 (T24 M9): the matrix starts
+    // each launch and asks for the calls' tools and values; this asks, at
+    // build time, for what the matrix does not see — a call naming no value
+    // of a tool the profile holds values of, an ADT code its activation does
+    // not open (`unnamedFaults`).
     checkCalls(family, useCases, declared);
     const listed: ProfileTools = {
       analysis: [...declared.analysis],

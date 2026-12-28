@@ -5,7 +5,7 @@ Generated from the tool definitions the server builds (not from docs).
 The high-level tools of `mcp-abap-adt` and `-http`, served with `--set rw`.
 
 - Level: High-Level
-- Total tools: 210
+- Total tools: 213
 
 ## Structured answers
 
@@ -256,6 +256,9 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
     - [CreateUnitTest](#createunittest-high-level-unit-test)
     - [DeleteCdsUnitTest](#deletecdsunittest-high-level-unit-test)
     - [DeleteUnitTest](#deleteunittest-high-level-unit-test)
+    - [GetCdsUnitTest](#getcdsunittest-high-level-unit-test)
+    - [GetCdsUnitTestResult](#getcdsunittestresult-high-level-unit-test)
+    - [GetCdsUnitTestStatus](#getcdsunitteststatus-high-level-unit-test)
     - [GetUnitTestResult](#getunittestresult-high-level-unit-test)
     - [RunAbapUnit](#runabapunit-high-level-unit-test)
     - [RunCdsUnitTest](#runcdsunittest-high-level-unit-test)
@@ -3590,6 +3593,45 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 ---
 
+<a id="getcdsunittest-high-level-unit-test"></a>
+#### GetCdsUnitTest (High-Level / Unit Test)
+**Description:** [read-only] Reads the status and result of a CDS unit test run by its id, waiting while the run goes on.
+
+**Source:** `src/handlers/unit_test/high/handleGetCdsUnitTest.ts`
+
+**Parameters:**
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `run_id` (string, required) - Run identifier returned by unit test run.
+
+---
+
+<a id="getcdsunittestresult-high-level-unit-test"></a>
+#### GetCdsUnitTestResult (High-Level / Unit Test)
+**Description:** [read-only] Reads the result of a CDS unit test run by its id, waiting while the run goes on.
+
+**Source:** `src/handlers/unit_test/high/handleGetCdsUnitTestResult.ts`
+
+**Parameters:**
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `format` (string, optional, one of: `abapunit`, `junit`) - Result format: abapunit or junit.
+- `run_id` (string, required) - Run identifier returned by unit test run.
+- `with_navigation_uris` (boolean, optional (default: false)) - Include navigation URIs in result if supported.
+
+---
+
+<a id="getcdsunitteststatus-high-level-unit-test"></a>
+#### GetCdsUnitTestStatus (High-Level / Unit Test)
+**Description:** [read-only] Reads the status of a CDS unit test run by its id.
+
+**Source:** `src/handlers/unit_test/high/handleGetCdsUnitTestStatus.ts`
+
+**Parameters:**
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `run_id` (string, required) - Run identifier returned by unit test run.
+- `with_long_polling` (boolean, optional (default: true)) - Enable long polling while waiting for status.
+
+---
+
 <a id="getunittestresult-high-level-unit-test"></a>
 #### GetUnitTestResult (High-Level / Unit Test)
 **Description:** [read-only] Reads the result of an ABAP Unit test run by its id, waiting while the run goes on.
@@ -3771,4 +3813,4 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 On `mcp-abap-adt-http` (Streamable HTTP) every tool declares one more, optional argument, `state_handle` (string): "The state_handle SessionOpen (compact HandlerSession open) answered: the call runs inside that long session, on the server instance that holds its state. Without it the call runs on a new instance, and a call that would create state (a lock, a batch, a debug session, a read envelope, a resource, a run) is refused." A tool whose own schema declares `state_handle` (the debugger tools) keeps its own declaration, required where it is required. No stdio binary declares it; the parameters listed per tool on this page are the stdio ones, without it.
 
-*Last updated: 2026-12-27*
+*Last updated: 2026-12-28*

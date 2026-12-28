@@ -475,6 +475,10 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
       { tool: 'GetDdicFields', args: { object_name: 'ZDEMO_TAB' } },
       ...CORE_TYPES,
       {
+        tool: 'RuntimeCreateProfilerTraceParameters',
+        args: { description: 'Demo trace', sql_trace: true },
+      },
+      {
         tool: 'RuntimeRunClass',
         args: { class_name: 'ZCL_DEMO', profile: true },
       },

@@ -4,9 +4,11 @@
  * `CompactGroupContract` with its actions; it never re-decides a field.
  *
  * What the type holds:
- * - the action enum is the group's actions (`actions`), and every action has
- *   its facts (§12.5, `ACTION_FACTS`), its batch eligibility (§12.6) and the
- *   fields it takes and requires (§12.3, as data);
+ * - the action enum is the group's actions (`actions`), each one its facts
+ *   name (§12.5, `GROUP_FACTS`: the one source of whether it reads and is
+ *   ordered), with the fields it takes and requires (§12.3, as data);
+ *   whether it may go in HandlerBatch is the batch table's alone (§12.6,
+ *   `tools/batch-handlers.json`), stated nowhere else;
  * - a field of its own may not carry a shared name (§12.2) unless the shared
  *   table lists it for the group (`SHARED_EXCEPTIONS`); a shared field is the
  *   shared module's declaration (`sharedFields.ts`), never one built here;
@@ -15,8 +17,8 @@
  * What the type cannot hold is checked by the contract test
  * (`compactContract.test.ts`) on every group at every matrix start: the
  * listed schema against this contract and the shared declarations, the
- * facts against `ACTION_FACTS`, the batch table against `batch`, the action
- * and field spellings, a requirement only some action has.
+ * batch table's actions against the group's, the action and field
+ * spellings, a requirement only some action has.
  *
  * {@link contractSchema} builds the flat listed schema (§12.3, no `oneOf`)
  * of the actions open: only the fields they take, each text scoped by the
@@ -27,7 +29,7 @@
 import * as z from 'zod';
 import { notArgumentsOf } from '../handlers/createArguments';
 import { listedValues } from '../handlers/listedValues';
-import type { ActionFacts } from './actionFacts';
+import type { FactsActionOf, FactsGroup } from './actionFacts';
 import type { ExceptionFieldOf } from './objectContract';
 import {
   fieldPrefix,
@@ -87,21 +89,17 @@ export type SharedArgs<Shared> = {
 
 /** One compact group, as every group task states it. */
 export interface CompactGroupContract<
-  Tool extends `Handler${string}`,
-  A extends string,
+  Tool extends FactsGroup,
+  A extends FactsActionOf<Tool>,
   O extends string,
   S extends SharedFieldName,
 > {
   /** `Handler<Domain>` (§12.1). */
   readonly tool: Tool;
-  /** Every action the group serves somewhere, in the enum's order. */
+  /** Every action the group serves somewhere, in the enum's order: each one its facts name (`GROUP_FACTS`). */
   readonly actions: readonly [A, ...A[]];
-  /** A read group (D1): it never serves a write (checked against `facts`). */
+  /** A read group (D1): it never serves a write (checked against `GROUP_FACTS`). */
   readonly readGroup?: true;
-  /** Each action's facts (§12.5), the same as `ACTION_FACTS` holds (checked). */
-  readonly facts: { readonly [K in A]: ActionFacts };
-  /** Whether each action may go in HandlerBatch (§12.6), the same as the batch table (checked). */
-  readonly batch: { readonly [K in A]: boolean };
   /** The group's own fields. */
   readonly own: OwnFields<Tool, O>;
   /** The shared fields it takes, each the shared module's declaration. */
@@ -114,11 +112,9 @@ export interface CompactGroupContract<
 
 /** Any group's contract, as the contract test holds it: every group's is one. */
 export interface AnyGroupContract {
-  readonly tool: `Handler${string}`;
+  readonly tool: FactsGroup;
   readonly actions: readonly string[];
   readonly readGroup?: true;
-  readonly facts: Readonly<Record<string, ActionFacts>>;
-  readonly batch: Readonly<Record<string, boolean>>;
   readonly own: Readonly<Record<string, OwnField>>;
   readonly shared: { readonly [K in SharedFieldName]?: SharedField<K> };
   readonly fields: Readonly<Record<string, ActionFields<string>>>;
@@ -126,8 +122,8 @@ export interface AnyGroupContract {
 
 /** `contract` as it is, its type parameters inferred: the one way a group states it. */
 export function groupContract<
-  const Tool extends `Handler${string}`,
-  A extends string,
+  const Tool extends FactsGroup,
+  A extends FactsActionOf<Tool>,
   O extends string,
   S extends SharedFieldName,
 >(
@@ -145,8 +141,8 @@ interface Declared {
 
 /** The fields `contract` declares, its own then the shared, in its order: each from its declaration, none looked up. */
 function declarationsOf<
-  Tool extends `Handler${string}`,
-  A extends string,
+  Tool extends FactsGroup,
+  A extends FactsActionOf<Tool>,
   O extends string,
   S extends SharedFieldName,
 >(contract: CompactGroupContract<Tool, A, O, S>): Declared[] {
@@ -181,8 +177,8 @@ function declarationsOf<
  * host's: the action's check does not read it.
  */
 export function contractSchema<
-  Tool extends `Handler${string}`,
-  A extends string,
+  Tool extends FactsGroup,
+  A extends FactsActionOf<Tool>,
   O extends string,
   S extends SharedFieldName,
 >(contract: CompactGroupContract<Tool, A, O, S>, open: readonly A[]) {

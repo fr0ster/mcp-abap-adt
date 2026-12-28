@@ -20,7 +20,10 @@ import {
   isPackageCreate,
 } from '../../../lib/access/checkedArguments';
 import { COMPACT_MODIFY_TOOL_NAMES } from '../../../lib/access/compactModifyTools';
-import { COMPACT_READ_ONLY_TOOL_NAMES } from '../../../lib/access/compactReadOnlyTools';
+import {
+  COMPACT_READ_ONLY_TOOL_NAMES,
+  readsByAction,
+} from '../../../lib/access/compactReadOnlyTools';
 import type { HandlerEntry } from '../../../lib/handlers/interfaces';
 import { noConnectionContext } from '../../../lib/handlers/registry/expositionRegistry';
 import {
@@ -619,7 +622,7 @@ describe('readOnlyToolNames', () => {
     );
   });
 
-  it('is the tools of the ro sets, but those that debug, run code, log a session off or also write', () => {
+  it('is the tools of the ro sets, but those that debug, run code, log a session off, are a read by action alone or also write', () => {
     const other = [...READ_ONLY].filter(
       (name) => !readOnlyToolNames().has(name),
     );
@@ -647,10 +650,27 @@ describe('readOnlyToolNames', () => {
         // HandlerWrite's reads are in the ro set, its writes beside them: it writes.
         'HandlerWrite',
         'LogoffLeftoverSession',
+        // A read by its action alone: leftover_logoff ends sessions (T24 M-a).
+        'HandlerSession',
       ].sort(),
     );
     for (const name of readOnlyToolNames()) {
       assert.ok(READ_ONLY.has(name), name);
+    }
+  });
+});
+
+describe('HandlerSession: a read by its action, never by its name (T24 M-a)', () => {
+  it('is none of the read-only names; readsByAction decides each call', () => {
+    // The set is keyed by name across transports: http's open/close tagged
+    // the tool, and stdio's leftover_logoff went unchecked with it.
+    assert.equal(readOnlyToolNames().has('HandlerSession'), false);
+    assert.equal(
+      readsByAction('HandlerSession', { action: 'leftover_list' }),
+      true,
+    );
+    for (const action of ['leftover_logoff', 'open', 'close']) {
+      assert.equal(readsByAction('HandlerSession', { action }), false, action);
     }
   });
 });

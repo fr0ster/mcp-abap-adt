@@ -43,11 +43,11 @@ import {
   createArguments,
   declaredArguments,
   listedClosed,
+  notArgumentsOf,
 } from '../handlers/createArguments';
 import { listedValues } from '../handlers/listedValues';
 import { LONG_TEXT_KIND_NAMES } from '../longTexts/kinds';
 import { FEED_PAGE_MAX } from '../strategies/feedPages';
-import { FACTS } from './actionFacts';
 import {
   type CompactObjectType,
   isMessageClassType,
@@ -2152,8 +2152,6 @@ export const FEED_CONTRACT = groupContract({
   tool: 'HandlerFeed',
   actions: FEED_ACTIONS,
   readGroup: true,
-  facts: { list: FACTS.read, view: FACTS.read },
-  batch: { list: true, view: true },
   own: { ...FEED_LIST_OWN, ...FEED_VIEW_OWN },
   shared: {
     top: sharedCount('top'),
@@ -2752,11 +2750,28 @@ const GET_DATA_FIELDS = {
   ...DATA_DETAIL,
 };
 
+/**
+ * A name `HandlerGetData` does not declare: refused by name, never dropped
+ * (spec §12.3; T24 M-b), on every schema it is listed with.
+ */
+const NOT_A_DATA_ARGUMENT = z
+  .never({
+    error: ({ path }) =>
+      notArgumentsOf([String(path?.at(-1))], 'HandlerGetData'),
+  })
+  .optional();
+
+/** `fields` as `HandlerGetData`'s object: a name it does not declare refused. */
+function dataObject<const F extends z.ZodRawShape>(fields: F) {
+  return z.object(fields).catchall(NOT_A_DATA_ARGUMENT);
+}
+
 export const compactGetDataSchema = withInCallSchema(
-  z
-    .object({ background: DATA_BACKGROUND_FIELD, ...GET_DATA_FIELDS })
-    .superRefine(oneDataRead),
-  z.object(GET_DATA_FIELDS).superRefine(oneDataRead),
+  dataObject({
+    background: DATA_BACKGROUND_FIELD,
+    ...GET_DATA_FIELDS,
+  }).superRefine(oneDataRead),
+  dataObject(GET_DATA_FIELDS).superRefine(oneDataRead),
 );
 
 /** The table read alone: the fields but `background`. */
@@ -2792,13 +2807,13 @@ export function handlerGetDataWithSqlDefinition() {
 
 /** Only the explicit `HandlerGetData.sql` action was granted. */
 export function handlerGetDataSqlOnlyDefinition() {
-  const schema = z.object({
+  const fields = {
     sql_query: requiredText('sql_query is required').describe(
       FIELD_TEXTS.HandlerGetData.sql_only_query,
     ),
     ...MAX_ROWS,
     ...DATA_DETAIL,
-  });
+  };
   return {
     description: toolDescription({
       tag: 'read-only',
@@ -2806,8 +2821,8 @@ export function handlerGetDataSqlOnlyDefinition() {
       notes: [longRunning],
     }),
     inputSchema: withInCallSchema(
-      schema.extend({ background: DATA_BACKGROUND_FIELD }),
-      schema,
+      dataObject({ ...fields, background: DATA_BACKGROUND_FIELD }),
+      dataObject(fields),
     ),
   };
 }
@@ -2823,13 +2838,11 @@ export function handlerGetDataWithoutSqlDefinition() {
       notes: [longRunning],
     }),
     inputSchema: withInCallSchema(
-      z
-        .object({
-          background: DATA_BACKGROUND_FIELD,
-          ...GET_TABLE_DATA_FIELDS,
-        })
-        .superRefine(oneDataRead),
-      z.object(GET_TABLE_DATA_FIELDS).superRefine(oneDataRead),
+      dataObject({
+        background: DATA_BACKGROUND_FIELD,
+        ...GET_TABLE_DATA_FIELDS,
+      }).superRefine(oneDataRead),
+      dataObject(GET_TABLE_DATA_FIELDS).superRefine(oneDataRead),
     ),
   };
 }

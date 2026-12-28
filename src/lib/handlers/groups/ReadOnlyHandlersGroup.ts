@@ -272,6 +272,18 @@ import {
   handleGetTypeGroup,
 } from '../../../handlers/type_group/readonly/handleGetTypeGroup';
 import {
+  TOOL_DEFINITION as GetCdsUnitTest_Tool,
+  handleGetCdsUnitTest,
+} from '../../../handlers/unit_test/high/handleGetCdsUnitTest';
+import {
+  TOOL_DEFINITION as GetCdsUnitTestResult_Tool,
+  handleGetCdsUnitTestResult,
+} from '../../../handlers/unit_test/high/handleGetCdsUnitTestResult';
+import {
+  TOOL_DEFINITION as GetCdsUnitTestStatus_Tool,
+  handleGetCdsUnitTestStatus,
+} from '../../../handlers/unit_test/high/handleGetCdsUnitTestStatus';
+import {
   TOOL_DEFINITION as GetUnitTestResult_Tool,
   handleGetUnitTestResult,
 } from '../../../handlers/unit_test/high/handleGetUnitTestResult';
@@ -293,7 +305,7 @@ import {
  * Some tools are a COPY of a high-level or debug tool under the same name,
  * handler and schema (the object reads `Get<Type>`, the local includes of a
  * class, the per-type checks and version tools, the service binding types and
- * validation, GetUnitTestResult, the memory snapshot reads — purely reads, so
+ * validation, GetUnitTestResult and the CDS unit test reads, the memory snapshot reads — purely reads, so
  * a read-only caller may use them too). Two tools cannot share one name on one server, so a readonly
  * entry whose exact name another exposed group contributes is always
  * withheld, whatever the strategy: a caller granted both groups gets the tool
@@ -394,6 +406,11 @@ export class ReadOnlyHandlersGroup extends BaseHandlerGroup {
       // Copies of high-level tools: same name, schema and handler. Withheld
       // by getHandlers() when the high group is exposed alongside.
       defineTool(GetUnitTestResult_Tool, handleGetUnitTestResult),
+      // A CDS unit test run's state and result, by its run id (owner,
+      // 2026-12-26): copies of the high-level tools, as GetUnitTestResult.
+      defineTool(GetCdsUnitTest_Tool, handleGetCdsUnitTest),
+      defineTool(GetCdsUnitTestStatus_Tool, handleGetCdsUnitTestStatus),
+      defineTool(GetCdsUnitTestResult_Tool, handleGetCdsUnitTestResult),
       // The checks: a syntax check runs on the system and writes nothing.
       defineTool(CheckBehaviorDefinition_Tool, handleCheckBehaviorDefinition),
       defineTool(CheckClass_Tool, handleCheckClass),

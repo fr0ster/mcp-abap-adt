@@ -13,7 +13,6 @@
 import * as z from 'zod';
 import { pairsPurpose, toolDescription } from '../description/index';
 import { createArguments } from '../handlers/createArguments';
-import { FACTS } from './actionFacts';
 import { contractSchema, groupContract } from './contract';
 import { FIELD_TEXTS } from './fieldTexts';
 import { sharedEnum, sharedString } from './sharedFields';
@@ -50,22 +49,6 @@ const TRANSPORT_ENTRY = createArguments('an entry of objects', {
 export const TRANSPORT_CONTRACT = groupContract({
   tool: HANDLER_TRANSPORT,
   actions: TRANSPORT_ACTIONS,
-  facts: {
-    create_request: FACTS.write,
-    create_task: FACTS.write,
-    add_object: FACTS.write,
-    remove_object: FACTS.write,
-    move_objects: FACTS.write,
-    sort_and_compress: FACTS.write,
-  },
-  batch: {
-    create_request: false,
-    create_task: false,
-    add_object: true,
-    remove_object: true,
-    move_objects: true,
-    sort_and_compress: true,
-  },
   own: {
     description: { schema: z.string(), text: TEXTS.description },
     transport_type: {

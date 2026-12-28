@@ -73,6 +73,9 @@ const TOOL_NEEDS_BY_NAME = {
   ReadTransportObjects: { api: 'request', operation: 'readObjects' },
   ReadTransportActionLog: { api: 'request', operation: 'readActionLog' },
   GetUnitTestResult: { api: 'class', operation: 'unitTestResult' },
+  GetCdsUnitTest: { api: 'class', operation: 'unitTestResult' },
+  GetCdsUnitTestStatus: { api: 'class', operation: 'unitTestResult' },
+  GetCdsUnitTestResult: { api: 'class', operation: 'unitTestResult' },
   GetBehaviorDefinition: { api: 'behaviorDefinition', operation: 'read' },
   GetBehaviorImplementation: {
     api: 'behaviorImplementation',

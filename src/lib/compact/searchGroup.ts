@@ -42,7 +42,6 @@ import {
   outputSchemaField,
 } from '../structuredAnswers/compact';
 import { byVariant } from '../variantDefinition';
-import { FACTS } from './actionFacts';
 import {
   contractSchema,
   groupContract,
@@ -395,40 +394,6 @@ export function searchArgumentsOf(action: SearchAction): readonly string[] {
 const searchActionText = (open: readonly SearchAction[]) =>
   `${TEXTS.action}: ${open.map((action) => TEXTS.action_words[action]).join(', ')}.`;
 
-/** The facts of every action: each a read (spec §7). */
-const SEARCH_FACTS = {
-  search_source: FACTS.read,
-  search_object: FACTS.read,
-  where_used: FACTS.read,
-  package_tree: FACTS.read,
-  transports: FACTS.read,
-  keyword_documentation: FACTS.read,
-  inactive_objects: FACTS.read,
-  adt_types: FACTS.read,
-  describe: FACTS.read,
-  structures: FACTS.read,
-  type_info: FACTS.read,
-  object_list: FACTS.read,
-  browse: FACTS.read,
-};
-
-/** Whether each action may go in HandlerBatch: as the batch table records it. */
-const SEARCH_BATCH = {
-  search_source: false,
-  search_object: true,
-  where_used: true,
-  package_tree: false,
-  transports: false,
-  keyword_documentation: false,
-  inactive_objects: true,
-  adt_types: true,
-  describe: false,
-  structures: false,
-  type_info: false,
-  object_list: false,
-  browse: true,
-};
-
 /** Each action's fields: its takes, and `extra` where it reads in the background. */
 function fieldsOf<const X extends readonly 'background'[]>(extra: X) {
   const fields = (action: SearchAction) => ({
@@ -467,8 +432,6 @@ export const SEARCH_CONTRACT = groupContract({
   tool: HANDLER_SEARCH,
   actions: SEARCH_ACTIONS,
   readGroup: true,
-  facts: SEARCH_FACTS,
-  batch: SEARCH_BATCH,
   own: SEARCH_OWN,
   shared: {
     ...SEARCH_SHARED,

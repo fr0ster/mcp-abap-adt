@@ -239,6 +239,9 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'CreateCdsUnitTest' },
           { tool: 'UpdateCdsUnitTest' },
           { tool: 'RunCdsUnitTest' },
+          { tool: 'GetCdsUnitTest' },
+          { tool: 'GetCdsUnitTestStatus' },
+          { tool: 'GetCdsUnitTestResult' },
           { tool: 'DeleteCdsUnitTest' },
           { tool: 'GetDdlVersions' },
           { tool: 'GetDdlVersionSource' },
@@ -2457,7 +2460,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         name: 'development-test-code',
         profile: 'development',
         title: 'Write and run tests',
-        task: 'Write ABAP Unit tests for a class, a report, a function module or a CDS view, or change the ones there are; run them, of one object or of a whole package, and find out with the debugger why one fails. The tests of a class stand in its local test classes; those of a function module belong to its whole group and run with it; those of a CDS view stand in a class of their own, linked to the view, and run with the view when its foreign tests are asked for. The test include of a report or of a function group, and the test class of a CDS view, are created by a script; that of a report only on premise.',
+        task: 'Write ABAP Unit tests for a class, a report, a function module or a CDS view, or change the ones there are; run them, of one object or of a whole package, and find out with the debugger why one fails. The tests of a class stand in its local test classes; those of a function module belong to its whole group and run with it; those of a CDS view stand in a class of their own, linked to the view, and run with the view when its foreign tests are asked for. The test include of a report or of a function group is created by a script; that of a report only on premise.',
         arguments: [
           {
             name: 'object',
@@ -2486,7 +2489,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'GetDdl' },
           { tool: 'CreateProgramUnitTest', inScript: true },
           { tool: 'CreateFunctionGroupUnitTest', inScript: true },
-          { tool: 'CreateCdsUnitTest', inScript: true },
+          { tool: 'CreateCdsUnitTest' },
           { tool: 'ActivateObjects' },
           { tool: 'RunAbapUnit' },
           { tool: 'GetUnitTestResult' },
@@ -2947,6 +2950,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'GetDataElement' },
           { tool: 'GetDomain' },
           { tool: 'GetTypeGroup' },
+          { tool: 'RuntimeCreateProfilerTraceParameters' },
           { tool: 'RuntimeRunClass' },
           { tool: 'RuntimeRunProgram' },
           { tool: 'RuntimeListProfilerTraceFiles' },
@@ -4397,6 +4401,17 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         objects: ['cds'],
       },
       RunCdsUnitTest: { groups: ['cds'], actions: ['test'], objects: ['cds'] },
+      GetCdsUnitTest: { groups: ['cds'], actions: ['test'], objects: ['cds'] },
+      GetCdsUnitTestStatus: {
+        groups: ['cds'],
+        actions: ['test'],
+        objects: ['cds'],
+      },
+      GetCdsUnitTestResult: {
+        groups: ['cds'],
+        actions: ['test'],
+        objects: ['cds'],
+      },
       DeleteCdsUnitTest: {
         groups: ['cds'],
         actions: ['delete', 'test'],
@@ -7517,6 +7532,16 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               'atc_results',
               'atc_result',
             ],
+            types: [
+              'CLASS',
+              'INTERFACE',
+              'LOCAL_DEFINITIONS',
+              'LOCAL_TYPES',
+              'LOCAL_MACROS',
+              'LOCAL_TEST_CLASS',
+              'UNIT_TEST',
+              'CLASS_TEXT_ELEMENTS',
+            ],
           },
           {
             tool: 'HandlerRun',
@@ -7567,6 +7592,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               'atc_results',
               'atc_result',
             ],
+            types: ['PROGRAM', 'INCLUDE', 'PROGRAM_TEXT_ELEMENTS'],
           },
           {
             tool: 'HandlerRun',
@@ -7616,6 +7642,12 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               'atc_findings',
               'atc_results',
               'atc_result',
+            ],
+            types: [
+              'FUNCTION_GROUP',
+              'FUNCTION_MODULE',
+              'FUNCTION_INCLUDE',
+              'FUNCTION_GROUP_TEXT_ELEMENTS',
             ],
           },
           {
@@ -7672,6 +7704,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             tool: 'HandlerTest',
             field: 'action',
             values: ['syntax', 'cds_status', 'cds_result'],
+            types: ['DDL', 'METADATA_EXTENSION', 'CDS_UNIT_TEST'],
           },
           {
             tool: 'HandlerRun',
@@ -7749,7 +7782,22 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               'MESSAGE_CLASS_MESSAGE',
             ],
           },
-          { tool: 'HandlerTest', field: 'action', values: ['syntax'] },
+          {
+            tool: 'HandlerTest',
+            field: 'action',
+            values: ['syntax'],
+            types: [
+              'DOMAIN',
+              'DATA_ELEMENT',
+              'STRUCTURE',
+              'TABLE',
+              'TABLE_SETTINGS',
+              'TABLE_TYPE',
+              'TYPE_GROUP',
+              'MESSAGE_CLASS',
+              'MESSAGE_CLASS_MESSAGE',
+            ],
+          },
           { tool: 'HandlerGetData' },
         ],
       },
@@ -7845,7 +7893,17 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               'SERVICE_BINDING',
             ],
           },
-          { tool: 'HandlerTest', field: 'action', values: ['syntax'] },
+          {
+            tool: 'HandlerTest',
+            field: 'action',
+            values: ['syntax'],
+            types: [
+              'BEHAVIOR_DEFINITION',
+              'BEHAVIOR_IMPLEMENTATION',
+              'SERVICE_DEFINITION',
+              'SERVICE_BINDING',
+            ],
+          },
         ],
       },
       {
@@ -7859,7 +7917,12 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         entries: [
           { tool: 'HandlerRead', field: 'object_type', values: ['PACKAGE'] },
           { tool: 'HandlerWrite', field: 'object_type', values: ['PACKAGE'] },
-          { tool: 'HandlerTest', field: 'action', values: ['syntax'] },
+          {
+            tool: 'HandlerTest',
+            field: 'action',
+            values: ['syntax'],
+            types: ['PACKAGE'],
+          },
           {
             tool: 'HandlerSearch',
             field: 'action',
@@ -11834,6 +11897,14 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             arguments: [
               { name: 'action', value: 'atc_result' },
               { name: 'display_id', value: '<display_id>' },
+            ],
+          },
+          {
+            text: "{ action: 'syntax', object_type: 'TABLE', object_name: 'ZDEMO_TAB' }",
+            arguments: [
+              { name: 'action', value: 'syntax' },
+              { name: 'object_type', value: 'TABLE' },
+              { name: 'object_name', value: 'ZDEMO_TAB' },
             ],
           },
         ],

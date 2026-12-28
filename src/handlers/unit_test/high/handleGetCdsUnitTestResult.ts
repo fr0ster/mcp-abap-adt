@@ -2,7 +2,7 @@ import * as z from 'zod';
 import { answer } from '../../../lib/answer';
 import { toolDescription } from '../../../lib/description';
 import { unitTestRead } from '../../../lib/description/runs';
-import { wireAnswer } from '../../../lib/detail';
+import { answerAt, wireAnswer } from '../../../lib/detail';
 import { requiredText } from '../../../lib/handlers/argumentRules';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { analyseException } from '../../../lib/readings';
@@ -11,9 +11,10 @@ import {
   detailOf,
   levelOf,
 } from '../../../lib/strategies/detail';
-import { readGivenRun, runOutcomeAnswer } from '../shared/pollRun';
+import { readGivenRun } from '../shared/pollRun';
 import { type ResultOnceArgs, readResultOnce } from '../shared/resultOnce';
 import { testRunner } from '../shared/runTests';
+import { resultAnswers } from './handleGetUnitTestResult';
 
 export const TOOL_DEFINITION = {
   name: 'GetCdsUnitTestResult',
@@ -87,8 +88,8 @@ async function answeredGetCdsUnitTestResult(
             format,
           }),
       ),
-    // Task 28 fix round 1 — same finding, same fix as `GetUnitTestResult`.
-    (outcome) => runOutcomeAnswer(run_id, outcome),
+    // As `GetUnitTestResult`: the parse at every level reached.
+    answerAt(resultAnswers(run_id), levelOf(args)),
   );
 }
 

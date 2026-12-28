@@ -21,6 +21,8 @@ export type GroupTool =
       readonly values: readonly string[];
       /** Dispatch fields the entry does not list: none of its values takes them. */
       readonly omit?: readonly DispatchField[];
+      /** The object types it lists, where its `object_type` is not the restricted field: the group's. */
+      readonly types?: readonly string[];
     };
 
 /** The tools whose `object_type` picks the object, in the order of the work. */
@@ -39,9 +41,13 @@ function search(actions: readonly string[]): GroupTool {
   return { tool: 'HandlerSearch', field: 'action', values: actions };
 }
 
-/** `HandlerTest` restricted to `actions`. */
-function test(actions: readonly string[]): GroupTool {
-  return { tool: 'HandlerTest', field: 'action', values: actions };
+/**
+ * `HandlerTest` restricted to `actions`, its `object_type` (the syntax
+ * check's) to the group's `types` (T24): a hint lists only the types of
+ * its own objects.
+ */
+function test(actions: readonly string[], types: readonly string[]): GroupTool {
+  return { tool: 'HandlerTest', field: 'action', values: actions, types };
 }
 
 /**
@@ -57,25 +63,71 @@ function runs(actions: readonly ('unit_run' | 'atc_run')[]): GroupTool {
   };
 }
 
-/** The syntax check, the ABAP Unit and ATC runs' reads. */
-const CHECKS = test([
-  'syntax',
-  'unit_status',
-  'unit_result',
-  'atc_status',
-  'atc_findings',
-  'atc_results',
-  'atc_result',
-]);
+/** The syntax check of `types`, the ABAP Unit and ATC runs' reads. */
+function checks(types: readonly string[]): GroupTool {
+  return test(
+    [
+      'syntax',
+      'unit_status',
+      'unit_result',
+      'atc_status',
+      'atc_findings',
+      'atc_results',
+      'atc_result',
+    ],
+    types,
+  );
+}
 
 /** The ABAP Unit run and the ATC run. */
 const TEST_RUNS = runs(['unit_run', 'atc_run']);
 
-/** The checks and the test runs, with their reads. */
-const CHECKS_AND_TESTS = [CHECKS, TEST_RUNS] as const;
+/** The checks of `types` and the test runs, with their reads. */
+function checksAndTests(types: readonly string[]): readonly GroupTool[] {
+  return [checks(types), TEST_RUNS];
+}
 
-/** The syntax check alone, for the types with no unit tests of their own. */
-const SYNTAX = test(['syntax']);
+/** The syntax check alone of `types`, for the types with no unit tests of their own. */
+function syntax(types: readonly string[]): GroupTool {
+  return test(['syntax'], types);
+}
+
+/** The class and interface objects. */
+const CLASS_TYPES = [
+  'CLASS',
+  'INTERFACE',
+  'LOCAL_DEFINITIONS',
+  'LOCAL_TYPES',
+  'LOCAL_MACROS',
+  'LOCAL_TEST_CLASS',
+  'UNIT_TEST',
+  'CLASS_TEXT_ELEMENTS',
+];
+const PROGRAM_TYPES = ['PROGRAM', 'INCLUDE', 'PROGRAM_TEXT_ELEMENTS'];
+const FUNCTION_TYPES = [
+  'FUNCTION_GROUP',
+  'FUNCTION_MODULE',
+  'FUNCTION_INCLUDE',
+  'FUNCTION_GROUP_TEXT_ELEMENTS',
+];
+const CDS_TYPES = ['DDL', 'METADATA_EXTENSION', 'CDS_UNIT_TEST'];
+const DDIC_TYPES = [
+  'DOMAIN',
+  'DATA_ELEMENT',
+  'STRUCTURE',
+  'TABLE',
+  'TABLE_SETTINGS',
+  'TABLE_TYPE',
+  'TYPE_GROUP',
+  'MESSAGE_CLASS',
+  'MESSAGE_CLASS_MESSAGE',
+];
+const RAP_TYPES = [
+  'BEHAVIOR_DEFINITION',
+  'BEHAVIOR_IMPLEMENTATION',
+  'SERVICE_DEFINITION',
+  'SERVICE_BINDING',
+];
 
 /** The enhancement objects read by their own name; a host's bindings are its type's part `enhancements`. */
 const ENHANCEMENTS = objectTools(
@@ -87,60 +139,27 @@ export const COMPACT_GROUP_TOOLS: Readonly<
   Record<ToolGroup, readonly GroupTool[]>
 > = {
   'class-interface': [
-    ...objectTools([
-      'CLASS',
-      'INTERFACE',
-      'LOCAL_DEFINITIONS',
-      'LOCAL_TYPES',
-      'LOCAL_MACROS',
-      'LOCAL_TEST_CLASS',
-      'UNIT_TEST',
-      'CLASS_TEXT_ELEMENTS',
-    ]),
+    ...objectTools(CLASS_TYPES),
     ...ENHANCEMENTS,
-    ...CHECKS_AND_TESTS,
+    ...checksAndTests(CLASS_TYPES),
   ],
   'program-include': [
-    ...objectTools(['PROGRAM', 'INCLUDE', 'PROGRAM_TEXT_ELEMENTS']),
+    ...objectTools(PROGRAM_TYPES),
     ...objectTools(['PROGRAM_VARIANT', 'TRANSACTION'], ['HandlerRead']),
     ...ENHANCEMENTS,
-    ...CHECKS_AND_TESTS,
+    ...checksAndTests(PROGRAM_TYPES),
   ],
-  function: [
-    ...objectTools([
-      'FUNCTION_GROUP',
-      'FUNCTION_MODULE',
-      'FUNCTION_INCLUDE',
-      'FUNCTION_GROUP_TEXT_ELEMENTS',
-    ]),
-    ...CHECKS_AND_TESTS,
-  ],
+  function: [...objectTools(FUNCTION_TYPES), ...checksAndTests(FUNCTION_TYPES)],
   cds: [
-    ...objectTools(
-      ['DDL', 'METADATA_EXTENSION', 'CDS_UNIT_TEST'],
-      OBJECT_TOOLS,
-    ),
-    test(['syntax', 'cds_status', 'cds_result']),
+    ...objectTools(CDS_TYPES, OBJECT_TOOLS),
+    test(['syntax', 'cds_status', 'cds_result'], CDS_TYPES),
     runs(['unit_run']),
     { tool: 'HandlerGetData' },
   ],
   ddic: [
     search(['structures', 'type_info']),
-    ...objectTools(
-      [
-        'DOMAIN',
-        'DATA_ELEMENT',
-        'STRUCTURE',
-        'TABLE',
-        'TABLE_SETTINGS',
-        'TABLE_TYPE',
-        'TYPE_GROUP',
-        'MESSAGE_CLASS',
-        'MESSAGE_CLASS_MESSAGE',
-      ],
-      OBJECT_TOOLS,
-    ),
-    SYNTAX,
+    ...objectTools(DDIC_TYPES, OBJECT_TOOLS),
+    syntax(DDIC_TYPES),
     { tool: 'HandlerGetData' },
   ],
   texts: [
@@ -151,21 +170,10 @@ export const COMPACT_GROUP_TOOLS: Readonly<
     // An Adobe form: read and written whole, a part at a time.
     ...objectTools(['ADOBE_FORM'], ['HandlerRead', 'HandlerWrite']),
   ],
-  rap: [
-    ...objectTools(
-      [
-        'BEHAVIOR_DEFINITION',
-        'BEHAVIOR_IMPLEMENTATION',
-        'SERVICE_DEFINITION',
-        'SERVICE_BINDING',
-      ],
-      OBJECT_TOOLS,
-    ),
-    SYNTAX,
-  ],
+  rap: [...objectTools(RAP_TYPES, OBJECT_TOOLS), syntax(RAP_TYPES)],
   package: [
     ...objectTools(['PACKAGE'], OBJECT_TOOLS),
-    SYNTAX,
+    syntax(['PACKAGE']),
     search(['package_tree', 'object_list', 'browse']),
     { tool: 'HandlerAbapGit' },
   ],

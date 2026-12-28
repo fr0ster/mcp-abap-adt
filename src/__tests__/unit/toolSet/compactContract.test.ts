@@ -4,19 +4,18 @@
  * without the data tools — the starts of `compactGroupsMatrix.test.ts`,
  * listed against the local ADT stand-in, nothing leaving the machine.
  *
- * A group that has moved to the contract (`MOVED_CONTRACTS`) is enforced:
- * its listed schema is what its contract builds for the actions open there
+ * Every group with actions is on its contract (`MOVED_CONTRACTS`): its
+ * listed schema is what its contract builds for the actions open there
  * (§12.3, §12.4) and every shared name is the shared module's declaration
- * (§12.2); its contract agrees with `ACTION_FACTS` (§12.5) and the batch
- * table (§12.6); a field an action needs is refused at run time in SC12's
- * words. Every other listed tool — today's tools and the groups not yet
- * moved — is checked by the rules a listing alone shows, and its findings
- * are reported, not failed (the matrix's report mode): one todo per tool,
- * with the task its move is (`GROUP_TASK`). That list is the work each
- * group task inherits.
+ * (§12.2); each of its actions has its facts (§12.5, `GROUP_FACTS`, the one
+ * source) and the batch table names none it lacks (§12.6, the table the
+ * one statement); a field an action needs is refused at run time in SC12's
+ * words. A group with no action (`LISTING_ENFORCED`) is held to the rules
+ * a listing alone shows. Any other listed tool fails: there is none left
+ * to report (T24).
  *
  * What the type of `CompactGroupContract` already holds (a shared name as an
- * own field, a field declared nowhere, an action without facts) is proved by
+ * own field, a field declared nowhere, an action its facts do not name) is proved by
  * `src/__typechecks__/compactContract.ts`, not here.
  */
 import assert from 'node:assert/strict';
@@ -865,9 +864,6 @@ let standIn: AdtStandIn;
 const savedEnv = { ...process.env };
 const listings = new Map<string, readonly Frozen[]>();
 
-/** What a not-yet-moved tool still has to change: per tool, each finding with the starts it shows on. */
-const todo = new Map<string, Map<string, string[]>>();
-
 before(async () => {
   standIn = await adtStandIn();
   for (const name of Object.keys(process.env)) {
@@ -907,35 +903,32 @@ describe('the compact tool contract (spec §12) over every group and matrix star
 
   for (const [group, moved] of MOVED_CONTRACTS) {
     const { contract } = moved;
-    it(`${group}: its contract agrees with ACTION_FACTS, the batch table and its own fields`, () => {
+    it(`${group}: each action has its facts, its batch rows name only its actions, and it needs only what it takes`, () => {
       const faults: string[] = [];
       const facts = ACTION_FACTS.get(group);
       const batch = batchTable().get(group);
       for (const action of contract.actions) {
-        const stated = contract.facts[action];
         const known = facts?.get(action);
-        if (
-          stated === undefined ||
-          known === undefined ||
-          stated.read !== known.read ||
-          stated.ordered !== known.ordered
-        ) {
-          faults.push(`${action}: its facts are not ACTION_FACTS' (§12.5)`);
+        if (known === undefined) {
+          faults.push(`${action}: no facts in GROUP_FACTS (§12.5)`);
         }
-        if (contract.readGroup === true && stated?.read !== true) {
+        if (contract.readGroup === true && known?.read !== true) {
           faults.push(`${action}: a write in a read group (§12.1)`);
-        }
-        const recorded = batch === 'every' || batch?.has(action) === true;
-        if (contract.batch[action] !== recorded) {
-          faults.push(
-            `${action}: batch ${contract.batch[action]}, the batch table says ${recorded} (§12.6)`,
-          );
         }
         const fields = contract.fields[action];
         for (const need of fields?.needs ?? []) {
           if (!(fields?.takes ?? []).includes(need)) {
             faults.push(`${action}: needs ${need}, which it does not take`);
           }
+        }
+      }
+      // The batch table is the one statement of §12.6: a row of an action
+      // the group does not have is a misspelling.
+      for (const action of batch === 'every' ? [] : (batch ?? [])) {
+        if (!contract.actions.includes(action)) {
+          faults.push(
+            `the batch table names ${action}, no action of ${group} (§12.6)`,
+          );
         }
       }
       assert.deepEqual(faults, []);
@@ -986,7 +979,8 @@ describe('the compact tool contract (spec §12) over every group and matrix star
       assert.deepEqual(faults, []);
     });
 
-    it(`${start.where}: the rest are reported (todo per tool)`, () => {
+    it(`${start.where}: no other tool is listed, and every group's exception vocabulary holds`, () => {
+      const faults: string[] = [];
       for (const tool of listings.get(start.where) ?? []) {
         const own = compactGroupOf(tool.name);
         if (
@@ -996,23 +990,20 @@ describe('the compact tool contract (spec §12) over every group and matrix star
           continue;
         const group = groupFor(tool.name);
         for (const fault of listedFaults(tool, group)) {
-          const byText = todo.get(tool.name) ?? new Map<string, string[]>();
-          byText.set(fault, [...(byText.get(fault) ?? []), start.where]);
-          todo.set(tool.name, byText);
+          faults.push(`${tool.name}: ${fault}`);
         }
+        faults.push(`${tool.name}: no group's contract holds it`);
       }
       for (const group of COMPACT_GROUPS) {
         if (MOVED_CONTRACTS.has(group)) continue;
-        const key = `${group} (its tools together)`;
         for (const fault of exceptionVocabularyFaults(
           group,
           listings.get(start.where) ?? [],
         )) {
-          const byText = todo.get(key) ?? new Map<string, string[]>();
-          byText.set(fault, [...(byText.get(fault) ?? []), start.where]);
-          todo.set(key, byText);
+          faults.push(`${group}: ${fault}`);
         }
       }
+      assert.deepEqual(faults, []);
     });
   }
 
@@ -1027,29 +1018,12 @@ describe('the compact tool contract (spec §12) over every group and matrix star
     }
   });
 
-  for (const group of COMPACT_GROUPS) {
-    if (MOVED_CONTRACTS.has(group) || LISTING_ENFORCED.has(group)) continue;
-    it.todo(`${group}: moves to the contract in ${GROUP_TASK[group]}`);
-  }
-
-  it('reports what each tool not yet moved still has to change', (t) => {
-    const tools = [...todo.keys()].sort();
-    t.diagnostic(`${tools.length} tool(s) not yet on the contract`);
-    for (const tool of tools) {
-      const group =
-        groupFor(tool) ??
-        COMPACT_GROUPS.find((one) => tool === `${one} (its tools together)`);
-      const byText = todo.get(tool) ?? new Map<string, string[]>();
-      t.diagnostic(
-        `${tool} → ${group ?? 'no group'} (${group === undefined ? '?' : GROUP_TASK[group]}): ${byText.size} finding(s)`,
-      );
-      for (const [text, starts] of [...byText].sort(([a], [b]) =>
-        a.localeCompare(b),
-      )) {
-        t.diagnostic(
-          `  ${text} — on ${starts.length === STARTS.length ? `every start (${STARTS.length})` : starts.join('; ')}`,
-        );
-      }
-    }
+  it('every group is on the contract, or held to its listing where it has no action', () => {
+    assert.deepEqual(
+      COMPACT_GROUPS.filter(
+        (group) => !MOVED_CONTRACTS.has(group) && !LISTING_ENFORCED.has(group),
+      ).map((group) => `${group} (${GROUP_TASK[group]})`),
+      [],
+    );
   });
 });

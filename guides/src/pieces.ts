@@ -101,6 +101,13 @@ export interface HintEntry {
   readonly values?: readonly string[];
   /** Dispatch fields the entry does not list: none of its values takes them. */
   readonly omit?: readonly DispatchField[];
+  /** The object types it lists, where `object_type` is not `field`: the group's. */
+  readonly types?: readonly string[];
+  /**
+   * The values of each entry joined into this one (`mergedEntries`), in
+   * order: each shows its own first example, as it did alone.
+   */
+  readonly joined?: readonly (readonly string[])[];
 }
 
 /** A tool hint on one set. */

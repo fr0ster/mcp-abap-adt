@@ -693,7 +693,8 @@ describe('a free SQL query on every path', () => {
           ]),
         ),
       'HandlerGetData',
-      (query) => ({ sql_query: query, max_rows: 5, background: false }),
+      // No background runs on this start: `background` is not listed, and HandlerGetData refuses a name it does not list.
+      (query) => ({ sql_query: query, max_rows: 5 }),
     ],
   ];
   for (const [path, build, tool, args] of SERVED) {
@@ -738,7 +739,6 @@ describe('a free SQL query on every path', () => {
       object_name: 'MARA',
       sql_query: REFUSED_QUERY,
       max_rows: 5,
-      background: false,
     });
     await client.close();
     assert.equal(answer.body.error, 'table_not_allowed');
@@ -753,7 +753,6 @@ describe('a free SQL query on every path', () => {
       object_name: 'MARC',
       sql_query: ALLOWED_QUERY,
       max_rows: 5,
-      background: false,
     });
     await client.close();
     assert.notEqual(answer.body.error, 'table_not_allowed');

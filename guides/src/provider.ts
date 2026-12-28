@@ -173,6 +173,7 @@ function mergedEntries(entries: readonly HintEntry[]): HintEntry[] {
         ...values,
         ...(entry.values ?? []).filter((value) => !values.includes(value)),
       ],
+      joined: [...(held.joined ?? [values]), entry.values ?? []],
     };
   }
   return merged;
@@ -191,7 +192,17 @@ function compactHint(
     if (left === undefined) continue;
     const { tool } = entry;
     const piece = toolPieceOf(view, tool);
-    const block = compactEntry(view, group, tool, piece, left, library);
+    const block = compactEntry(
+      view,
+      group,
+      tool,
+      piece,
+      left,
+      library,
+      entry.field === undefined || entry.joined === undefined
+        ? undefined
+        : { field: entry.field, joined: entry.joined },
+    );
     if (block !== undefined) blocks.push(block);
     else if (!names.includes(tool)) names.push(tool);
   }

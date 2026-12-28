@@ -752,9 +752,8 @@ for (const [label, start] of [
       assert.deepEqual(objectTypes(get.inputSchema).sort(), expected);
       assert.ok(objectTypes(get.inputSchema).includes('PROGRAM'));
       assert.ok(objectTypes(get.inputSchema).includes('CLASS'));
-      assert.ok(
-        !objectTypes(get.inputSchema).includes('BEHAVIOR_IMPLEMENTATION'),
-      );
+      // A type analysis reads nothing of (runtime traces are support's).
+      assert.ok(!objectTypes(get.inputSchema).includes('RUNTIME_PROFILE'));
     });
 
     it('compact: a restrictions deny of one value narrows the profile’s values further', async () => {
@@ -1487,7 +1486,7 @@ for (const [label, start] of [
         [
           COMPACT,
           'HandlerDebug',
-          ' (closed for everyone: HandlerDebug.batch_begin, HandlerDebug.batch_end, HandlerDebug.batch_answers)',
+          ' (closed for everyone: HandlerDebug.{batch_begin, batch_end, batch_answers})',
         ],
         [
           COMPACT,

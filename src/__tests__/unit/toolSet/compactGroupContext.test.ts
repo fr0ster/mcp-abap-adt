@@ -64,15 +64,27 @@ describe('compact groups read the context of the current request', () => {
       (group as unknown as { context: HandlerContext }).context =
         contextNamed('this-request');
 
-      // A create whose type the declared variant serves: the router logs
-      // the route through the context the call was given, before SAP.
+      // A create whose type the declared variant serves reaches its target,
+      // which opens its client on the connection of the context the call was
+      // given; a read is routed, and its router logs the route through that
+      // context. Either is seen here, before SAP.
       const seen: string[] = [];
       const probe = contextNamed('this-request');
       (probe as unknown as { logger: unknown }).logger = {
         info: (line: string) => seen.push(line),
         warn: (line: string) => seen.push(line),
       };
+      (probe as unknown as { connection: unknown }).connection = new Proxy(
+        { marker: 'this-request' },
+        {
+          get: (target, key) => {
+            seen.push(`connection.${String(key)}`);
+            return Reflect.get(target, key);
+          },
+        },
+      );
       declareSystemKind(probe.connection, 'onprem');
+      seen.length = 0;
       (group as unknown as { context: HandlerContext }).context = probe;
 
       // HandlerWrite where it serves its create: the read half's serves
@@ -92,6 +104,8 @@ describe('compact groups read the context of the current request', () => {
             action: 'create',
             object_type: 'CLASS',
             object_name: 'ZCL_PROBE',
+            package_name: '$TMP',
+            description: 'probe',
           })
           .catch(() => undefined);
       } else if (read !== undefined) {

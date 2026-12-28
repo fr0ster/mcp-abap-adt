@@ -14,3 +14,20 @@ export type DeletionCheck = typeof compactShared.compactDeletionCheckSchema;
 export type UnitTestRun = typeof compactShared.compactUnitTestRunSchema;
 // @ts-expect-error HandlerProfileSchedule's schema is no export: HandlerRun schedule
 export type ProfileSchedule = typeof compactShared.compactProfileScheduleSchema;
+export type DeletionCheckFor =
+  // @ts-expect-error HandlerDeletionCheck's schema builder is no export: HandlerWrite delete_check
+  typeof compactShared.compactDeletionCheckSchemaFor;
+// @ts-expect-error HandlerDeletionCheck's description is no export: HandlerWrite delete_check
+export type DeletionCheckParts = typeof compactShared.compactDeletionCheckParts;
+export type DeletionCheckDescription =
+  // @ts-expect-error HandlerDeletionCheck's description is no export: HandlerWrite delete_check
+  typeof compactShared.compactDeletionCheckDescription;
+// @ts-expect-error HandlerValidate's schema is no export: HandlerWrite validate
+export type Validate = typeof compactShared.compactValidateSchema;
+// @ts-expect-error HandlerValidate's schema builder is no export: HandlerWrite validate
+export type ValidateFor = typeof compactShared.compactValidateSchemaFor;
+// @ts-expect-error HandlerValidate's description is no export: HandlerWrite validate
+export type ValidateParts = typeof compactShared.compactValidateParts;
+export type ValidateDescription =
+  // @ts-expect-error HandlerValidate's description is no export: HandlerWrite validate
+  typeof compactShared.compactValidateDescription;

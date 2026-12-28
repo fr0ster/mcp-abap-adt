@@ -14,11 +14,11 @@ import { TOOL_DEFINITION as GetObjectStructure } from '../../../handlers/system/
 import { NARROWINGS } from '../../../lib/access/narrowing';
 import {
   compactDeleteDescription,
-  compactDeletionCheckDescription,
   compactGetDescription,
   compactLockDescription,
   compactUpdateDescription,
 } from '../../../lib/compact/compactDescriptions';
+import { handlerWriteDefinitionFor } from '../../../lib/compact/write/definitions';
 import {
   lockAnswersStateHandle,
   stateHandleAnswered,
@@ -77,7 +77,7 @@ describe('the compact pairs say what each route does', () => {
     for (const variant of ['onprem', 'cloud'] as const) {
       for (const text of [
         compactDeleteDescription(variant),
-        compactDeletionCheckDescription(variant),
+        handlerWriteDefinitionFor(variant, ['delete_check']).description,
       ]) {
         assert.equal(text.includes('unit tests of a CDS view'), false, text);
       }

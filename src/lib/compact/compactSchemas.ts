@@ -21,7 +21,6 @@ import {
   COMPACT_LOCK,
   COMPACT_READ,
   COMPACT_UPDATE,
-  COMPACT_VALIDATE,
   type ProjectionVariant,
 } from '../adtProjections';
 import { parentedCodesOf } from '../adtTypeCode';
@@ -2291,135 +2290,27 @@ export {
 
 const lifecycleObjectSchema = <const M extends readonly string[]>(
   types: M,
-  tool: 'HandlerDeletionCheck' | 'HandlerLock',
+  tool: 'HandlerLock',
 ) => ({
   object_type: listedValues(types)
     .optional()
     .describe(objectTypeText(tool, types)),
-  object_name: z.string().optional().describe(FIELD_TEXTS.common.object_name),
+  object_name: z.string().optional(),
 });
 
+/** The fields of today's validate, as it typed them (HandlerWrite states their words). */
 const VALIDATE_PROPERTIES = {
-  object_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerValidate.object_name),
-  package_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerValidate.package_name),
-  super_package: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerValidate.super_package),
-  superclass: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerValidate.superclass),
-  description: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerValidate.description),
-  behavior_definition: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerValidate.behavior_definition),
-  root_entity: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerValidate.root_entity),
-  implementation_type: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerValidate.implementation_type),
-  service_definition_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerValidate.service_definition_name),
-  service_binding_version: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerValidate.service_binding_version),
+  object_name: z.string().optional(),
+  package_name: z.string().optional(),
+  super_package: z.string().optional(),
+  superclass: z.string().optional(),
+  description: z.string().optional(),
+  behavior_definition: z.string().optional(),
+  root_entity: z.string().optional(),
+  implementation_type: z.string().optional(),
+  service_definition_name: z.string().optional(),
+  service_binding_version: z.string().optional(),
 };
-
-/** A member of `HandlerValidate`'s `object_type`. */
-type ValidateMember = (typeof COMPACT_VALIDATE.onprem)[number];
-
-/**
- * What `HandlerValidate` takes: the name, package and description on every
- * call (sent with every validation), and per type the arguments of its own
- * validation.
- */
-export const COMPACT_VALIDATE_TAKES = takesOf<
-  'object_type' | keyof typeof VALIDATE_PROPERTIES,
-  ValidateMember
->()({
-  every: ['object_type', 'object_name', 'package_name', 'description'],
-  members: {
-    PACKAGE: ['super_package'],
-    CLASS: ['superclass'],
-    BEHAVIOR_DEFINITION: ['root_entity', 'implementation_type'],
-    BEHAVIOR_IMPLEMENTATION: ['behavior_definition'],
-    SERVICE_BINDING: ['service_definition_name', 'service_binding_version'],
-  },
-});
-
-/** HandlerValidate's texts that name more than one member. */
-function validateTexts(left: Left) {
-  const T = FIELD_TEXTS.HandlerValidate;
-  return {
-    object_name: `${T.object_name}${when(left.has('SERVICE_BINDING'), T.object_name_service_binding)}`,
-    package_name: T.package_name,
-    description: T.description,
-  };
-}
-
-export function compactValidateSchemaFor<
-  const M extends readonly ValidateMember[],
->(members: M, full: readonly ValidateMember[] = members) {
-  const properties = {
-    object_type: listedValues(members)
-      .optional()
-      .describe(objectTypeText('HandlerValidate', members)),
-    ...redescribed(VALIDATE_PROPERTIES, validateTexts(leftOf(full, members))),
-  } as const;
-  return z.object({
-    ...offered(properties, COMPACT_VALIDATE_TAKES, members),
-    object_type: requiredField(properties.object_type),
-    object_name: requiredField(properties.object_name),
-  });
-}
-
-export const compactValidateSchema = compactValidateSchemaFor(
-  COMPACT_VALIDATE.onprem,
-);
-
-/** A member of `HandlerDeletionCheck`'s `object_type`. */
-type DeletionCheckMember = (typeof COMPACT_DELETION_CHECK.onprem)[number];
-
-/** What `HandlerDeletionCheck` takes: the object's type and name, on every call. */
-export const COMPACT_DELETION_CHECK_TAKES = takesOf<
-  keyof ReturnType<typeof lifecycleObjectSchema>,
-  DeletionCheckMember
->()({ every: ['object_type', 'object_name'], members: {} });
-
-/** `HandlerDeletionCheck`: the one deletion-check request. */
-export function compactDeletionCheckSchemaFor<
-  const M extends readonly DeletionCheckMember[],
->(members: M) {
-  const properties = {
-    ...lifecycleObjectSchema(members, 'HandlerDeletionCheck'),
-  } as const;
-  return z.object({
-    ...offered(properties, COMPACT_DELETION_CHECK_TAKES, members),
-    object_type: requiredField(properties.object_type),
-    object_name: requiredField(properties.object_name),
-  });
-}
-
-export const compactDeletionCheckSchema = compactDeletionCheckSchemaFor(
-  COMPACT_DELETION_CHECK.onprem,
-);
 
 /** HandlerLock's actions: a deny entry may close either (`HandlerLock.unlock`). */
 export const LOCK_ACTIONS = ['lock', 'unlock'] as const;

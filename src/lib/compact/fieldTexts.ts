@@ -63,8 +63,6 @@ export const FIELD_TEXTS = {
     msgtext: 'Message text. May contain placeholders &1 &2 &3 &4 (or &).',
     self_explanatory:
       'Mark the message as self-explanatory (no long text needed).',
-    object_name:
-      'Object name. A function module is named GROUP|MODULE, its function group first, or alone: then the group the repository search names.',
 
     detail:
       '"terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.',
@@ -1113,29 +1111,6 @@ export const FIELD_TEXTS = {
         'sorts the objects of a transport task and merges its duplicates',
     },
   },
-  HandlerValidate: {
-    object_name:
-      'Required object name; a function module by its own name, its group in function_group_name.',
-    package_name:
-      'Package of the object to validate; object_type says which types require it.',
-    super_package: 'Super package of the package to validate (PACKAGE).',
-    superclass: 'Superclass of the class to validate (CLASS).',
-    description:
-      'Object description used during validation; object_type says which types require it.',
-    behavior_definition:
-      'Behavior definition the behavior implementation is for (BEHAVIOR_IMPLEMENTATION).',
-    root_entity:
-      'CDS root entity of the behavior definition to validate. Required for BEHAVIOR_DEFINITION.',
-    implementation_type:
-      'Implementation type of the behavior definition to validate (Managed, Unmanaged, Abstract or Projection). Required for BEHAVIOR_DEFINITION.',
-    service_definition_name:
-      'Required when object_type=SERVICE_BINDING. Service definition paired with the binding.',
-    service_binding_version:
-      'Optional service binding version for SERVICE_BINDING.',
-
-    object_name_service_binding:
-      ' For SERVICE_BINDING, the service binding name.',
-  },
   HandlerLock: {
     action:
       'lock (default): lock the object for editing; unlock: release the lock lock_handle names.',
@@ -1438,11 +1413,7 @@ export const ROUTED_PURPOSE_TEXTS = {
   HandlerUpdatePartial:
     'Updates part of a source object under the lock object_type names, by a unified diff relative to the part or to the whole source it lies in.',
   HandlerDelete: 'Deletes a repository object of the type object_type names.',
-  HandlerDeletionCheck:
-    'Checks whether a repository object of the type object_type names can be deleted.',
   HandlerLock: 'a repository object of the type object_type names for editing',
-  HandlerValidate:
-    'Validates the name of a new repository object of the type object_type names.',
   HandlerActivate:
     'Activates a repository object of the type object_type names, another object by its ADT type, or several objects together.',
 } as const;
@@ -1482,14 +1453,12 @@ export const OBJECT_TYPE_TEXTS = {
     },
   },
   HandlerDeletionCheck: {
-    base: 'Object type.',
     facts: {
       CDS_UNIT_TEST: "CDS_UNIT_TEST checks the CDS view's global test class.",
       MESSAGE_CLASS: 'MESSAGE_CLASS checks it with all its messages.',
     },
   },
   HandlerValidate: {
-    base: 'Type of the new object whose name is validated.',
     facts: {
       FUNCTION_MODULE: 'FUNCTION_MODULE requires description.',
       BEHAVIOR_DEFINITION:
@@ -1512,9 +1481,13 @@ export const OBJECT_TYPE_TEXTS = {
   },
 } satisfies Record<string, ObjectTypeTexts>;
 
-/** A routed tool's `object_type` words. */
+/**
+ * A routed tool's `object_type` words: a base sentence where a schema of
+ * its own states them, and the facts of the members whose call does
+ * something its verb does not say (HandlerWrite reads the facts alone).
+ */
 interface ObjectTypeTexts {
-  readonly base: string;
+  readonly base?: string;
   readonly facts: Readonly<Record<string, string>>;
 }
 
@@ -1528,7 +1501,9 @@ export function objectTypeText(
     const fact = texts.facts[member];
     return fact === undefined ? [] : [fact];
   });
-  return [texts.base, ...facts].join(' ');
+  return [...(texts.base === undefined ? [] : [texts.base]), ...facts].join(
+    ' ',
+  );
 }
 
 /**

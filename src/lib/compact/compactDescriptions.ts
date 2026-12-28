@@ -470,25 +470,6 @@ export function validateToken(member: ValidateMember): string {
   );
 }
 
-/** HandlerValidate's parts on `variant`, naming `members` (default: all the variant's). */
-export function compactValidateParts(
-  variant: ProjectionVariant,
-  _members: readonly ValidateMember[] = COMPACT_VALIDATE[variant],
-): DescriptionParts {
-  return {
-    tag: 'read-only',
-    purpose: purpose(ROUTED_PURPOSE_TEXTS.HandlerValidate),
-  };
-}
-
-/** HandlerValidate's description on `variant`, naming `members` (default: all the variant's). */
-export function compactValidateDescription(
-  variant: ProjectionVariant,
-  members: readonly ValidateMember[] = COMPACT_VALIDATE[variant],
-): string {
-  return toolDescription(compactValidateParts(variant, members));
-}
-
 type DeletionCheckMember = (typeof COMPACT_DELETION_CHECK.onprem)[number];
 
 /** A HandlerDeletionCheck member with what names it. */
@@ -498,25 +479,6 @@ export function deletionCheckToken(member: DeletionCheckMember): string {
     : member === 'FUNCTION_MODULE'
       ? 'FUNCTION_MODULE (object_name GROUP|MODULE, or alone)'
       : member;
-}
-
-/** HandlerDeletionCheck's parts on `variant`, naming `given` (default: all the variant's). */
-export function compactDeletionCheckParts(
-  variant: ProjectionVariant,
-  _given: readonly DeletionCheckMember[] = COMPACT_DELETION_CHECK[variant],
-): DescriptionParts {
-  return {
-    tag: 'read-only',
-    purpose: purpose(ROUTED_PURPOSE_TEXTS.HandlerDeletionCheck),
-  };
-}
-
-/** HandlerDeletionCheck's description on `variant`, naming `given` (default: all the variant's). */
-export function compactDeletionCheckDescription(
-  variant: ProjectionVariant,
-  given: readonly DeletionCheckMember[] = COMPACT_DELETION_CHECK[variant],
-): string {
-  return toolDescription(compactDeletionCheckParts(variant, given));
 }
 
 type ActivateMember = (typeof COMPACT_ACTIVATE.onprem)[number];

@@ -225,8 +225,10 @@ export function elementIssues(
       if (given.end_line !== undefined) notTaken('end_line', `read ${read}`);
     }
   }
+  // A list refuses each of these itself (above), in its own words.
   if (
     read === undefined &&
+    list === undefined &&
     (unit !== undefined ||
       given.occurrence !== undefined ||
       given.program_include !== undefined ||

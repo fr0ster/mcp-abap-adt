@@ -416,6 +416,40 @@ describe('compact HandlerRead read and list: refused by the schema, nothing sent
   }
 });
 
+describe('compact HandlerRead list: a unit field is refused once, by the list', () => {
+  for (const field of [
+    'unit_name',
+    'occurrence',
+    'program_include',
+    'local_class',
+  ] as const) {
+    it(field, async () => {
+      const entry = servedEntries('onprem').get('HandlerRead');
+      assert.ok(entry !== undefined);
+      const connection = world();
+      await assert.rejects(
+        entry.call(
+          { connection },
+          {
+            ...(field === 'local_class' ? CLASS : PROGRAM),
+            list: field === 'local_class' ? 'METHODS' : 'EVENTS',
+            [field]: field === 'occurrence' ? 1 : 'X',
+          },
+        ),
+        (error: unknown) => {
+          assert.ok(error instanceof Error);
+          assert.equal(
+            error.message,
+            `Input validation error: Invalid arguments for tool HandlerRead: ${field} is not an argument of list ${field === 'local_class' ? 'METHODS' : 'EVENTS'} at ${field}`,
+          );
+          return true;
+        },
+      );
+      assert.deepEqual(connection.lines(), []);
+    });
+  }
+});
+
 describe('compact HandlerRead outline: its view rules, refused by the schema, nothing sent', () => {
   const OUTLINE = { ...CLASS, part: 'outline' };
   for (const [name, args, words] of [

@@ -848,7 +848,12 @@ liveSuite(['onprem', 'cloud'], 'HandlerSearch transports', () => {
         detail: 'medium',
         background: true,
       });
-      expectModifiableListing(await finishedRun(startedRun(started)));
+      expectModifiableListing(
+        await finishedRun(
+          startedRun(started, 'HandlerSearch'),
+          'HandlerSearch',
+        ),
+      );
     });
   });
 });

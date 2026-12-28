@@ -215,7 +215,12 @@ liveSuite(['onprem', 'cloud'], 'Repository reads', () => {
         object_type: 'CLAS',
         background: true,
       });
-      expectSharedClassFound(await finishedRun(startedRun(started)));
+      expectSharedClassFound(
+        await finishedRun(
+          startedRun(started, 'HandlerSearch'),
+          'HandlerSearch',
+        ),
+      );
     });
 
     it('where_used with background false names the shared data element as a user of the shared domain', async () => {
@@ -235,7 +240,12 @@ liveSuite(['onprem', 'cloud'], 'Repository reads', () => {
         object_type: 'DOMA/DD',
         background: true,
       });
-      expectDomainUsed(await finishedRun(startedRun(started)));
+      expectDomainUsed(
+        await finishedRun(
+          startedRun(started, 'HandlerSearch'),
+          'HandlerSearch',
+        ),
+      );
     });
   });
 });

@@ -729,7 +729,12 @@ liveSuite(['onprem', 'cloud'], 'HandlerSearch search_source', () => {
         query: sharedModule(),
         background: true,
       });
-      await expectModuleHits(await finishedRun(startedRun(started)));
+      await expectModuleHits(
+        await finishedRun(
+          startedRun(started, 'HandlerSearch'),
+          'HandlerSearch',
+        ),
+      );
     });
   });
 });

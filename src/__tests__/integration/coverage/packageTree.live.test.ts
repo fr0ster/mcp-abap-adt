@@ -66,7 +66,12 @@ liveSuite(['onprem', 'cloud'], 'HandlerSearch package_tree', () => {
         package_name: sharedPackage(),
         background: true,
       });
-      expectSharedTree(await finishedRun(startedRun(started)));
+      expectSharedTree(
+        await finishedRun(
+          startedRun(started, 'HandlerSearch'),
+          'HandlerSearch',
+        ),
+      );
     });
   });
 });

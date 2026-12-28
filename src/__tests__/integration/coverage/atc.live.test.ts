@@ -320,7 +320,9 @@ liveSuite(['onprem', 'cloud'], 'HandlerTest ATC', () => {
         worklist_id: await worklist(),
         background: true,
       });
-      await expectFindings(await finishedRun(startedRun(started)));
+      await expectFindings(
+        await finishedRun(startedRun(started, 'HandlerTest'), 'HandlerTest'),
+      );
     });
 
     it('atc_results with background false lists the run result in the call', async () => {
@@ -348,7 +350,9 @@ liveSuite(['onprem', 'cloud'], 'HandlerTest ATC', () => {
         age_max: 1,
         background: true,
       });
-      expectListed(await finishedRun(startedRun(started)));
+      expectListed(
+        await finishedRun(startedRun(started, 'HandlerTest'), 'HandlerTest'),
+      );
     });
 
     it('atc_result with background false reads the stored result in the call', async () => {
@@ -370,7 +374,9 @@ liveSuite(['onprem', 'cloud'], 'HandlerTest ATC', () => {
         display_id: await storedResult(),
         background: true,
       });
-      await expectResult(await finishedRun(startedRun(started)));
+      await expectResult(
+        await finishedRun(startedRun(started, 'HandlerTest'), 'HandlerTest'),
+      );
     });
   });
 });

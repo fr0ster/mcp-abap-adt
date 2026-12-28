@@ -36,6 +36,7 @@ import { FEED_PAGE_MAX } from '../strategies/feedPages';
 import { contractSchema, groupContract } from './contract';
 import { FIELD_TEXTS } from './fieldTexts';
 import { COMPACT_DETAIL_SHAPE } from './ownFields';
+import { refusalPath, undeclaredWithoutPath } from './refusalPath';
 import {
   backgroundText,
   sharedBackground,
@@ -1141,7 +1142,7 @@ function dumpListRules(args: FeedArgs, ctx: z.RefinementCtx): void {
     ctx.addIssue({
       code: 'custom',
       message: DUMP_LIST_TOP_WORDS,
-      path: ['top'],
+      path: refusalPath(['top'], DUMP_LIST_TOP_WORDS),
     });
   }
   const refused =
@@ -1151,7 +1152,7 @@ function dumpListRules(args: FeedArgs, ctx: z.RefinementCtx): void {
     ctx.addIssue({
       code: 'custom',
       message: refused.words,
-      path: [refused.path],
+      path: refusalPath([refused.path], refused.words),
     });
   }
 }
@@ -1177,13 +1178,13 @@ function feedRule(args: FeedArgs, ctx: z.RefinementCtx): void {
   } else if (!stated(link) && !stated(opid)) {
     ctx.addIssue({
       code: 'custom',
-      path: ['link'],
+      path: [],
       message: 'link is required, or opid with detail_kind',
     });
   } else if (stated(opid) && !stated(detail_kind)) {
     ctx.addIssue({
       code: 'custom',
-      path: ['detail_kind'],
+      path: [],
       message: 'detail_kind is required with opid: the list answers both',
     });
   }
@@ -1282,7 +1283,7 @@ function oneDataRead(
     ctx.addIssue({
       code: 'custom',
       message: 'object_name or sql_query is required',
-      path: ['object_name'],
+      path: [],
     });
   }
 }
@@ -1309,6 +1310,15 @@ const NOT_A_DATA_ARGUMENT = z
   })
   .optional();
 
+/** A name `HandlerGetData` does not declare, refused with no path: its words name it. */
+function undeclaredData(_args: object, ctx: z.RefinementCtx): void {
+  undeclaredWithoutPath(
+    ctx,
+    (name) => Object.hasOwn(GET_DATA_FIELDS, name) || name === 'background',
+    'HandlerGetData',
+  );
+}
+
 /** `fields` as `HandlerGetData`'s object: a name it does not declare refused. */
 function dataObject<const F extends z.ZodRawShape>(fields: F) {
   return z.object(fields).catchall(NOT_A_DATA_ARGUMENT);
@@ -1318,8 +1328,12 @@ export const compactGetDataSchema = withInCallSchema(
   dataObject({
     background: DATA_BACKGROUND_FIELD,
     ...GET_DATA_FIELDS,
-  }).superRefine(oneDataRead),
-  dataObject(GET_DATA_FIELDS).superRefine(oneDataRead),
+  })
+    .superRefine(oneDataRead)
+    .superRefine(undeclaredData, { when: () => true }),
+  dataObject(GET_DATA_FIELDS)
+    .superRefine(oneDataRead)
+    .superRefine(undeclaredData, { when: () => true }),
 );
 
 /** The table read alone: the fields but `background`. */

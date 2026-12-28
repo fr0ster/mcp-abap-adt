@@ -157,7 +157,7 @@ describe('HandlerRead with object_type TRANSPORT', () => {
     const compact = recording();
     await assertRejects(
       compactGetEntry(compact.context, { object_type: 'TRANSPORT' }),
-      'Invalid arguments for tool HandlerRead: object_name is required for TRANSPORT at object_name',
+      'Invalid arguments for tool HandlerRead: object_name is required for TRANSPORT',
     );
     assert.deepStrictEqual(compact.sent, []);
   });

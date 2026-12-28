@@ -49,6 +49,7 @@ import {
   type SharedArgs,
 } from './contract';
 import { FIELD_TEXTS } from './fieldTexts';
+import { refusalPath } from './refusalPath';
 import {
   type ObjectItemArgs,
   PARENT_TYPES,
@@ -674,7 +675,7 @@ function ownRules(
   ctx: z.RefinementCtx,
 ): void {
   const refuse = (message: string, path: PropertyKey[]) =>
-    ctx.addIssue({ code: 'custom', message, path });
+    ctx.addIssue({ code: 'custom', message, path: refusalPath(path, message) });
   const items = args.objects ?? [];
   if (action === 'where_used') {
     // One name: the object alone; its holder goes in parent_name (SC2).
@@ -781,12 +782,13 @@ function searchTargetRule(variant: ProjectionVariant | undefined) {
         typeof field === 'string' &&
         (given === undefined ||
           (typeof given === 'string' && given.trim() === ''));
+      const message = absent
+        ? `${field} is required for ${action}`
+        : `${definition.name}: ${issue.message}`;
       ctx.addIssue({
         code: 'custom',
-        message: absent
-          ? `${field} is required for ${action}`
-          : `${definition.name}: ${issue.message}`,
-        path,
+        message,
+        path: refusalPath(path, message),
       });
     }
   };

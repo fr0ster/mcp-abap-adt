@@ -31,6 +31,7 @@ import { notArgumentsOf } from '../handlers/createArguments';
 import { listedValues } from '../handlers/listedValues';
 import type { FactsActionOf, FactsGroup } from './actionFacts';
 import type { ExceptionFieldOf } from './objectContract';
+import { refusalPath, undeclaredWithoutPath } from './refusalPath';
 import {
   fieldPrefix,
   requiredForWords,
@@ -217,6 +218,11 @@ export function contractSchema<
     )
     .superRefine(
       (args, ctx) => {
+        undeclaredWithoutPath(
+          ctx,
+          (name) => Object.hasOwn(shape, name) || name === 'action',
+          contract.tool,
+        );
         const action = open.find((each) => each === args.action);
         if (action === undefined) return;
         const { takes, needs } = contract.fields[action];
@@ -228,10 +234,11 @@ export function contractSchema<
           if (value === undefined || !Object.hasOwn(shape, name)) continue;
           present.add(name);
           if (!takes.some((field) => field === name)) {
+            const message = `${name} is not an argument of action ${action}`;
             ctx.addIssue({
               code: 'custom',
-              path: [name],
-              message: `${name} is not an argument of action ${action}`,
+              path: refusalPath([name], message),
+              message,
             });
           }
         }
@@ -246,10 +253,11 @@ export function contractSchema<
               issue.path[0] === field,
           );
           if (own !== -1) ctx.issues.splice(own, 1);
+          const message = requiredForWords(field, action);
           ctx.addIssue({
             code: 'custom',
-            path: [field],
-            message: requiredForWords(field, action),
+            path: refusalPath([field], message),
+            message,
           });
         }
       },

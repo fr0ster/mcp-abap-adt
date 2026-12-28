@@ -48,19 +48,19 @@ const MISSING: ReadonlyArray<
     'where_used',
     'object_name',
     { object_type: 'class' },
-    'HandlerSearch: object_name is required for where_used at object_name',
+    'HandlerSearch: object_name is required for where_used',
   ],
   [
     'where_used',
     'object_type',
     { object_name: 'ZCL_A' },
-    'HandlerSearch: object_type is required for where_used at object_type',
+    'HandlerSearch: object_type is required for where_used',
   ],
   [
     'package_tree',
     'package_name',
     {},
-    'HandlerSearch: package_name is required for package_tree at package_name',
+    'HandlerSearch: package_name is required for package_tree',
   ],
   ['describe', 'objects', {}, 'objects is required for describe'],
   ['type_info', 'type_name', {}, 'type_name is required for type_info'],
@@ -77,7 +77,7 @@ const MISSING: ReadonlyArray<
     'where_used',
     'object_name blank',
     { object_name: '  ', object_type: 'class' },
-    'HandlerSearch: object_name is required for where_used at object_name',
+    'HandlerSearch: object_name is required for where_used',
   ],
 ];
 

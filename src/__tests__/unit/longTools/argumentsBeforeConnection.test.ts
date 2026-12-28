@@ -98,7 +98,7 @@ const CASES: readonly Case[] = [
   [
     'HandlerRead',
     { object_type: 'CLASS' },
-    'HandlerRead: object_name is required for CLASS at object_name',
+    'HandlerRead: object_name is required for CLASS',
   ],
   [
     'HandlerRead',
@@ -125,7 +125,7 @@ const CASES: readonly Case[] = [
   [
     'HandlerRead',
     { object_type: 'CLASS', object_name: '' },
-    'HandlerRead: object_name is required for CLASS at object_name',
+    'HandlerRead: object_name is required for CLASS',
   ],
   [
     'GetObjectInfo',

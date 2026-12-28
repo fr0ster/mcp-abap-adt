@@ -32,6 +32,7 @@ import {
   readFieldsFor,
   readPartsOn,
   readVersionOf,
+  refusalPath,
   routedListing,
   servesRead,
   TABLE_CODES,
@@ -804,10 +805,11 @@ function readRules(variant: Variant) {
     );
     if (unknown.length > 0) {
       for (const key of unknown) {
+        const message = `${key} is not an argument of HandlerRead: name the object by object_name.`;
         ctx.addIssue({
           code: 'custom',
-          message: `${key} is not an argument of HandlerRead: name the object by object_name.`,
-          path: [key],
+          message,
+          path: refusalPath([key], message),
         });
       }
       return;
@@ -817,7 +819,7 @@ function readRules(variant: Variant) {
       ctx.addIssue({
         code: 'custom',
         message: plan.message,
-        path: [plan.path],
+        path: refusalPath([plan.path], plan.message),
       });
       return;
     }
@@ -827,7 +829,7 @@ function readRules(variant: Variant) {
       ctx.addIssue({
         code: 'custom',
         message: issue.message,
-        path: issue.path,
+        path: refusalPath(issue.path, issue.message),
       });
     }
   };

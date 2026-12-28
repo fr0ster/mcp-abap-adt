@@ -26,6 +26,7 @@ import {
   SOURCE_PLUGIN_XML,
 } from '../helpers/enhancementDocuments';
 import { jsonAt, listedJson } from '../helpers/listedJson';
+import { namesField } from '../helpers/namesField';
 
 // The process declares its system type, as every launcher requires: the ADT
 // client is the declared variant's (`variantOf`), never a default.
@@ -725,7 +726,7 @@ describe('Enhancement implementation metadata', () => {
         enhancement_name: name,
       });
       assert.equal(named.success, false);
-      assert.deepEqual(named.error?.issues[0]?.path, ['enhancement_name']);
+      assert.ok(namesField(named.error?.issues[0], 'enhancement_name'));
     });
   }
 });
@@ -1219,7 +1220,7 @@ describe('Enhancement read arguments', () => {
         const result = schema.safeParse({ ...args, ...extra });
         assert.equal(result.success, false);
         assert.ok(
-          result.error?.issues.some((issue) => issue.path[0] === field),
+          result.error?.issues.some((issue) => namesField(issue, field)),
         );
       });
     }
@@ -1344,8 +1345,8 @@ describe('Enhancement read arguments', () => {
       it(`refuses ${option} on ${input.object_type} ${input.part}`, () => {
         const attempted = schema.safeParse({ ...input, [option]: value });
         assert.equal(attempted.success, false);
-        const issue = attempted.error?.issues.find(
-          ({ path }) => path[0] === option,
+        const issue = attempted.error?.issues.find((each) =>
+          namesField(each, option),
         );
         assert.equal(
           issue?.message,
@@ -1383,7 +1384,7 @@ describe('Enhancement read arguments', () => {
     it(`refuses ${field} on a program enhancement read`, () => {
       const result = schema.safeParse(args);
       assert.equal(result.success, false);
-      assert.equal(result.error?.issues[0]?.path[0], field);
+      assert.ok(namesField(result.error?.issues[0], field));
     });
   }
 
@@ -1407,7 +1408,7 @@ describe('Enhancement read arguments', () => {
         });
         assert.equal(result.success, accepted);
         if (!result.success)
-          assert.equal(result.error.issues[0]?.path[0], 'max_includes');
+          assert.ok(namesField(result.error.issues[0], 'max_includes'));
       });
     }
   }

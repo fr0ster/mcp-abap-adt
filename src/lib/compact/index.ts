@@ -163,6 +163,7 @@ export {
   type COMPACT_URL_MEMBERS,
   isEnhancementHost,
 } from './readParts';
+export { refusalPath } from './refusalPath';
 export {
   HANDLER_RUN,
   type HandlerRunArgs,

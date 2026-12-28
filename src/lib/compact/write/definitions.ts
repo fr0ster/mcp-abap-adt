@@ -45,6 +45,7 @@ import type { CompactObjectType } from '../compactObjectTypes';
 import { WRITE_TOOL_FIELDS } from '../compactSchemas';
 import { contractSchema, groupContract } from '../contract';
 import { FIELD_TEXTS, OBJECT_TYPE_TEXTS } from '../fieldTexts';
+import { refusalPath } from '../refusalPath';
 import {
   type SharedValue,
   sharedEnum,
@@ -589,10 +590,11 @@ export function handlerWriteDefinitionFor(
     if (typeof type !== 'string') return;
     const taken = takenBy(action);
     if (!taken.some((each) => each === type)) {
+      const message = notWriteTypeWords(type, action, taken);
       ctx.addIssue({
         code: 'custom',
-        path: ['object_type'],
-        message: notWriteTypeWords(type, action, taken),
+        path: refusalPath(['object_type'], message),
+        message,
       });
     }
   });

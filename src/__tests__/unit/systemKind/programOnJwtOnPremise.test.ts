@@ -329,7 +329,11 @@ describe('a cloud system with a basic credential', () => {
             'Input validation error: Invalid arguments for tool HandlerWrite: ',
           ),
         );
-        assert.ok(text.includes('at object_type'));
+        assert.ok(
+          text.includes('object_type PROGRAM is not taken by action create'),
+          text,
+        );
+        assert.ok(!text.includes(' at object_type'), text);
       },
     });
   });

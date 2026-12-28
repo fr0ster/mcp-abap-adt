@@ -13,6 +13,7 @@
  */
 import type { ToolArgs, ToolArgValue } from '../handlers/interfaces';
 import { isMessageClassType } from './compactObjectTypes';
+import { refusalPath } from './refusalPath';
 
 /** The arguments `HandlerRead` declares for the message-class members alone. */
 const READ_ONLY_OF_MESSAGES: readonly string[] = [
@@ -61,7 +62,7 @@ export function takesArgument(
 /** A refusal of one argument, at its name. */
 export interface ArgumentIssue {
   readonly code: 'custom';
-  readonly path: [string];
+  readonly path: PropertyKey[];
   readonly message: string;
   readonly input: ToolArgValue;
 }
@@ -89,10 +90,11 @@ export function misplacedArguments(
     ) {
       continue;
     }
+    const message = misplacedWords(name, type);
     issues.push({
       code: 'custom',
-      path: [name],
-      message: misplacedWords(name, type),
+      path: refusalPath([name], message),
+      message,
       input: value,
     });
   }

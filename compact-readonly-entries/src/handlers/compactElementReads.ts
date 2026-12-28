@@ -8,6 +8,7 @@
 import {
   COMPACT_PARTIAL_TYPES,
   COMPACT_SOURCE_PART_ADT_TYPES,
+  notArgumentOf,
   PARTIAL_LISTS,
   PARTIAL_READS,
   partialOutlineViewOf,
@@ -49,6 +50,11 @@ export function elementTypeOf(type: string): ElementType | undefined {
 export interface FieldIssue {
   readonly path: readonly PropertyKey[];
   readonly message: string;
+  /**
+   * Whether the words begin with the field at `path` (§12), declared where
+   * they are built: such a refusal is raised with no path.
+   */
+  readonly led: boolean;
   /**
    * The words of a rule on how the field combines with the call, kept as
    * they are: a blank or absent field is not reworded as one the type
@@ -152,15 +158,16 @@ export function elementIssues(
   part: ElementPart,
 ): FieldIssue[] {
   const issues: FieldIssue[] = [];
-  const refuse = (field: string, message: string) =>
-    issues.push({ path: [field], message });
-  const keep = (field: string, message: string) =>
-    issues.push({ path: [field], message, kept: true });
+  // `led`: whether the words begin with the field (§12).
+  const refuse = (field: string, message: string, led: boolean) =>
+    issues.push({ path: [field], message, led });
+  const keep = (field: string, message: string, led: boolean) =>
+    issues.push({ path: [field], message, led, kept: true });
   for (const field of READ_PART_NEEDS[part]) {
-    if (isAbsent(given[field])) refuse(field, `${field} is required`);
+    if (isAbsent(given[field])) refuse(field, `${field} is required`, true);
   }
   if (given.parent_name !== undefined && isAbsent(given.parent_name))
-    refuse('parent_name', 'parent_name must not be blank');
+    refuse('parent_name', 'parent_name must not be blank', true);
   // A blank unit_name is refused as blank only where the read names its
   // unit by it: elsewhere the rule refusing unit_name at all says why.
   if (
@@ -169,19 +176,23 @@ export function elementIssues(
     given.read !== undefined &&
     readNamesUnit(given.read, type)
   )
-    refuse('unit_name', 'unit_name must not be blank');
+    refuse('unit_name', 'unit_name must not be blank', true);
   const name = given.object_name;
   if (name === undefined) return issues;
   const { read, list, unit_name: unit } = given;
   if (read !== undefined && list !== undefined)
-    refuse('read', 'read and list cannot be used together');
+    refuse('read', 'read and list cannot be used together', true);
   // A field the chosen read or list does not take is refused in §12.3's
   // form, `<field> is not an argument of <read or list>`, kept as worded.
   const notTaken = (field: string, subject: string) =>
-    keep(field, `${field} is not an argument of ${subject}`);
+    keep(field, notArgumentOf(field, subject).message, true);
   if (list !== undefined) {
     if (type !== PARTIAL_LISTS[list])
-      refuse('object_type', `list ${list} is of a ${PARTIAL_LISTS[list]}`);
+      refuse(
+        'object_type',
+        `list ${list} is of a ${PARTIAL_LISTS[list]}`,
+        false,
+      );
     for (const field of LIST_FREE) {
       if (given[field] !== undefined) notTaken(field, `list ${list}`);
     }
@@ -190,7 +201,11 @@ export function elementIssues(
     const row = PARTIAL_READS[read];
     const types: readonly string[] = row.types;
     if (!types.includes(type))
-      refuse('object_type', `read ${read} is of a ${types.join(' or a ')}`);
+      refuse(
+        'object_type',
+        `read ${read} is of a ${types.join(' or a ')}`,
+        false,
+      );
     const named = readNamesUnit(read, type);
     // A function module read by itself is named by object_name; the same
     // name given again as unit_name is the natural call (measured: models
@@ -201,14 +216,16 @@ export function elementIssues(
       unit !== undefined &&
       unit.trim().toUpperCase() === name.trim().toUpperCase();
     if (named && unit === undefined)
-      refuse('unit_name', `read ${read} needs unit_name`);
-    if (!named && unit !== undefined && !moduleNamedTwice)
-      keep(
-        'unit_name',
-        row.name === 'group' && type === 'FUNCTION_MODULE'
-          ? `read ${read} of a FUNCTION_MODULE reads object_name; unit_name, when given, must be the same module`
-          : `unit_name is not an argument of read ${read}`,
-      );
+      refuse('unit_name', `read ${read} needs unit_name`, false);
+    if (!named && unit !== undefined && !moduleNamedTwice) {
+      if (row.name === 'group' && type === 'FUNCTION_MODULE')
+        keep(
+          'unit_name',
+          `read ${read} of a FUNCTION_MODULE reads object_name; unit_name, when given, must be the same module`,
+          false,
+        );
+      else notTaken('unit_name', `read ${read}`);
+    }
     if (given.occurrence !== undefined && read !== 'EVENT_BODY')
       notTaken('occurrence', `read ${read}`);
     if (given.program_include !== undefined && read !== 'EVENT_BODY')
@@ -237,6 +254,7 @@ export function elementIssues(
     keep(
       'unit_name',
       'unit_name, occurrence, program_include and local_class apply to read',
+      false,
     );
   // Part elements takes no outline field and part outline no read, list,
   // targets or line range: what is left of each is checked here.
@@ -250,21 +268,21 @@ export function elementIssues(
       (given.start_line !== undefined || given.end_line !== undefined) &&
       given.targets.length !== 1
     )
-      refuse('targets', 'a line range requires exactly one target');
+      refuse('targets', 'a line range requires exactly one target', false);
     return issues;
   }
   const view = viewOf(given);
   if (view === 'kinds' && filters(given))
-    refuse('outline_view', 'filters apply to the index or parts view');
+    refuse('outline_view', 'filters apply to the index or parts view', false);
   if (given.source_of !== undefined && view !== 'parts')
-    keep('outline_view', 'source_of applies to the parts view');
+    keep('outline_view', 'source_of applies to the parts view', false);
   if (
     (given.limit !== undefined || given.offset !== undefined) &&
     view !== 'index'
   )
-    refuse('outline_view', 'pagination applies to the index view');
+    refuse('outline_view', 'pagination applies to the index view', false);
   if (given.offset !== undefined && given.limit === undefined)
-    refuse('limit', 'offset requires limit');
+    refuse('limit', 'offset requires limit', false);
   return issues;
 }
 

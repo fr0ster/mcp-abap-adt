@@ -45,7 +45,7 @@ import type { CompactObjectType } from '../compactObjectTypes';
 import { WRITE_TOOL_FIELDS } from '../compactSchemas';
 import { contractSchema, groupContract } from '../contract';
 import { FIELD_TEXTS, OBJECT_TYPE_TEXTS } from '../fieldTexts';
-import { refusalPath } from '../refusalPath';
+import { fieldLed } from '../refusalPath';
 import {
   type SharedValue,
   sharedEnum,
@@ -554,7 +554,7 @@ function notesOf(actions: readonly WriteAction[]): Note[] {
   ];
 }
 
-/** The words of a type `action` does not take. */
+/** The words of a type `action` does not take: led by object_type. */
 export function notWriteTypeWords(
   type: string,
   action: string,
@@ -590,12 +590,8 @@ export function handlerWriteDefinitionFor(
     if (typeof type !== 'string') return;
     const taken = takenBy(action);
     if (!taken.some((each) => each === type)) {
-      const message = notWriteTypeWords(type, action, taken);
-      ctx.addIssue({
-        code: 'custom',
-        path: refusalPath(['object_type'], message),
-        message,
-      });
+      const refused = fieldLed(notWriteTypeWords(type, action, taken));
+      ctx.addIssue({ code: 'custom', ...refused });
     }
   });
   return {

@@ -277,6 +277,7 @@ function enhancementReadOf(args: GetArgs) {
       ok: false,
       refusal: 'enhancements are read at their active version',
       path: 'version',
+      led: false,
     } as const;
   }
   if (args.objects !== undefined) {
@@ -289,6 +290,7 @@ function enhancementReadOf(args: GetArgs) {
         ok: false,
         refusal: 'Give objects or name one enhancement host, not both',
         path: 'objects',
+        led: false,
       } as const;
     }
     if (
@@ -300,6 +302,7 @@ function enhancementReadOf(args: GetArgs) {
         ok: false,
         refusal: FUNCTION_GROUP_ALIAS_REFUSAL,
         path: 'objects',
+        led: false,
       } as const;
     }
     return { ok: true, input: { objects: args.objects } } as const;
@@ -310,6 +313,7 @@ function enhancementReadOf(args: GetArgs) {
       refusal:
         'enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects',
       path: 'object_type',
+      led: false,
     } as const;
   }
   const nameField = ENHANCEMENT_NAME_FIELDS[type];
@@ -319,6 +323,7 @@ function enhancementReadOf(args: GetArgs) {
       ok: false,
       refusal: `${otherName} does not name a ${type} enhancement host`,
       path: otherName,
+      led: true,
     } as const;
   }
   const typedName = args[nameField]?.trim().toUpperCase();
@@ -329,6 +334,7 @@ function enhancementReadOf(args: GetArgs) {
       ok: false,
       refusal: `Give the enhancement host as ${nameField} or object_name; both must name the same object`,
       path: nameField,
+      led: false,
     } as const;
   }
   // Compact grants are checked against the supplied type before dispatch.
@@ -338,6 +344,7 @@ function enhancementReadOf(args: GetArgs) {
       ok: false,
       refusal: FUNCTION_GROUP_ALIAS_REFUSAL,
       path: nameField,
+      led: false,
     } as const;
   }
   return {
@@ -346,10 +353,17 @@ function enhancementReadOf(args: GetArgs) {
   } as const;
 }
 
+/** A refusal at `path`, `led` where its words begin with that field (§12). */
+interface PathRefusal {
+  readonly path: string;
+  readonly message: string;
+  readonly led: boolean;
+}
+
 function enhancementArgumentRefusal(
   args: GetArgs,
   part: NonNullable<GetArgs['part']>,
-): { path: string; message: string } | undefined {
+): PathRefusal | undefined {
   const hasInclude =
     args.object_type === 'INCLUDE' ||
     args.objects?.some((host) => host.object_type === 'INCLUDE');
@@ -372,6 +386,7 @@ function enhancementArgumentRefusal(
     return {
       path: misplaced,
       message: `${misplaced} requires part enhancements${applies}`,
+      led: true,
     };
   }
 
@@ -397,18 +412,21 @@ function enhancementArgumentRefusal(
     return {
       path: nameField,
       message: `Give the name as ${nameField} or object_name; both must name the same object`,
+      led: false,
     };
   }
   if (args.version !== undefined && args.version !== 'active') {
     return {
       path: 'version',
       message: 'Named enhancement reads take only the active version',
+      led: false,
     };
   }
   if (args.detail !== undefined && args.detail !== 'terse') {
     return {
       path: 'detail',
       message: 'Named enhancement reads accept only terse detail',
+      led: false,
     };
   }
   if (
@@ -419,6 +437,7 @@ function enhancementArgumentRefusal(
       path: 'enhancement_spot',
       message:
         'Use enhancement_name or object_name to name an enhancement implementation',
+      led: false,
     };
   }
   return undefined;
@@ -489,7 +508,7 @@ const MESSAGE_READ_COMMON = [
 function messageArgumentRefusal(
   args: GetArgs,
   part: NonNullable<GetArgs['part']>,
-): { path: string; message: string } | undefined {
+): PathRefusal | undefined {
   const type = args.object_type;
   const given =
     type !== undefined && isMessageClassType(type) && part === 'metadata'
@@ -507,7 +526,7 @@ function messageArgumentRefusal(
         : withoutMessageArguments(type, args);
   return given === undefined || given.ok
     ? undefined
-    : { path: given.name, message: given.refusal };
+    : { path: given.name, message: given.refusal, led: given.fieldLed };
 }
 
 async function readEnhancements(context: HandlerContext, args: GetArgs) {
@@ -665,7 +684,7 @@ function functionModuleShape(
   args: GetArgs,
 ):
   | { ok: true; module: string; group: string | undefined }
-  | { ok: false; refusal: string } {
+  | { ok: false; refusal: string; led: boolean } {
   const given =
     typeof args.function_module_name === 'string'
       ? args.function_module_name.trim()
@@ -684,12 +703,14 @@ function functionModuleShape(
       ok: false,
       refusal:
         'FUNCTION_MODULE is named GROUP|MODULE, with function_group_name, or alone: the module is required, and a group given is not blank',
+      led: false,
     };
   }
   if (named && separate && separate !== group) {
     return {
       ok: false,
       refusal: `function_module_name names group ${group}, function_group_name names ${separate}: give the group once`,
+      led: true,
     };
   }
   return { ok: true, module, group: group === '' ? undefined : group };
@@ -872,7 +893,7 @@ export function getIssues(
   const issues: FieldIssue[] = [];
   const sink: IssueSink = {
     addIssue: (issue) => {
-      issues.push({ path: issue.path, message: issue.message });
+      issues.push({ path: issue.path, message: issue.message, led: issue.led });
     },
   };
   getRules(variant, given, sink);
@@ -885,8 +906,9 @@ function getRules(
   given: GetGiven,
   ctx: IssueSink,
 ): void {
-  const refuse = (message: string, path: string) =>
-    ctx.addIssue({ code: 'custom', message, path: [path] });
+  // `led`: whether the words begin with the field at `path` (§12).
+  const refuse = (message: string, path: string, led: boolean) =>
+    ctx.addIssue({ code: 'custom', message, path: [path], led });
   let read: GetArgs;
   if (given.object_type) {
     const member = acceptedOf(given.object_type, COMPACT_READ[variant]);
@@ -894,6 +916,7 @@ function getRules(
       refuse(
         `Unsupported read for object_type: ${given.object_type}. ${supported(COMPACT_READ[variant])}`,
         'object_type',
+        false,
       );
       return;
     }
@@ -906,24 +929,25 @@ function getRules(
     enhancementArgumentRefusal(read, part) ??
     messageArgumentRefusal(read, part);
   if (argument !== undefined) {
-    refuse(argument.message, argument.path);
+    refuse(argument.message, argument.path, argument.led);
     return;
   }
   const included = classIncludeRead(read, part);
   if (!included.ok) {
-    refuse(included.refusal, 'include');
+    // Its words begin with include.
+    refuse(included.refusal, 'include', true);
     return;
   }
   read = included.args;
   if (part === 'enhancements') {
     const target = enhancementReadOf(read);
-    if (!target.ok) refuse(target.refusal, target.path);
+    if (!target.ok) refuse(target.refusal, target.path, target.led);
     return;
   }
   if (part === 'object_structure') {
     const address = addressReadOf(read);
     if ('refusal' in address) {
-      refuse(address.refusal, 'part');
+      refuse(address.refusal, 'part', false);
       return;
     }
     targetRule(READ_DEFINITIONS.GetObjectStructure, address.args, variant, ctx);
@@ -931,12 +955,13 @@ function getRules(
   }
   const objectType = read.object_type;
   if (!objectType) {
-    refuse('object_type is required', 'object_type');
+    refuse('object_type is required', 'object_type', true);
     return;
   }
   const aliased = namedByObjectName({ ...read, object_type: objectType });
   if (!aliased.ok) {
-    refuse(aliased.refusal, 'object_name');
+    // Its words begin with object_name.
+    refuse(aliased.refusal, 'object_name', true);
     return;
   }
   let routed = aliased.args;
@@ -951,7 +976,7 @@ function getRules(
     // group the search names, when the call runs.
     const shape = functionModuleShape(routed);
     if (!shape.ok) {
-      refuse(shape.refusal, 'function_module_name');
+      refuse(shape.refusal, 'function_module_name', shape.led);
       return;
     }
     routed = {
@@ -971,6 +996,7 @@ function getRules(
         `part=size is not available for object_type=${objectType}. ` +
           `It offers: ${offered.length === 0 ? 'nothing' : offered.join(', ')}.`,
         'part',
+        false,
       );
       return;
     }
@@ -984,12 +1010,17 @@ function getRules(
         `part=source is not available for object_type=${objectType}. ` +
           `It offers: ${offered.join(', ')}.`,
         'part',
+        false,
       );
       return;
     }
     const rule = SOURCE_REFUSALS[objectType];
     if (rule === undefined) {
-      refuse(`Unsupported get for object_type: ${objectType}`, 'object_type');
+      refuse(
+        `Unsupported get for object_type: ${objectType}`,
+        'object_type',
+        false,
+      );
       return;
     }
     rule(routed, variant, ctx);
@@ -1002,6 +1033,7 @@ function getRules(
       `part=${part} is not available for object_type=${objectType}. ` +
         `It offers: ${offered.length === 0 ? 'nothing' : offered.join(', ')}.`,
       'part',
+      false,
     );
     return;
   }
@@ -1018,10 +1050,12 @@ function targetRule(
   const parsed = schemaOnVariant(definition, variant).safeParse(args);
   if (parsed.success) return;
   for (const issue of parsed.error.issues) {
+    // Led by the target's name.
     ctx.addIssue({
       code: 'custom',
       message: `${definition.name}: ${issue.message}`,
       path: issue.path,
+      led: false,
     });
   }
 }

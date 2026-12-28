@@ -36,7 +36,7 @@ import { FEED_PAGE_MAX } from '../strategies/feedPages';
 import { contractSchema, groupContract } from './contract';
 import { FIELD_TEXTS } from './fieldTexts';
 import { COMPACT_DETAIL_SHAPE } from './ownFields';
-import { refusalPath, undeclaredWithoutPath } from './refusalPath';
+import { fieldLed, placedAt, undeclaredWithoutPath } from './refusalPath';
 import {
   backgroundText,
   sharedBackground,
@@ -1132,28 +1132,25 @@ export interface FeedArgs {
   readonly dump_sections?: number[] | 'all' | undefined;
 }
 
-/** The refusal of a `top` beyond one page. */
-const DUMP_LIST_TOP_WORDS = `top must be a whole number from 1 to ${FEED_PAGE_MAX}, the most entries SAP answers in one request; read on with the next_to of the answer as to.`;
+/** The refusal of a `top` beyond one page: led by `top`. */
+const DUMP_LIST_TOP = fieldLed(
+  `top must be a whole number from 1 to ${FEED_PAGE_MAX}, the most entries SAP answers in one request; read on with the next_to of the answer as to.`,
+);
 
 /** `top` one page at most; the dumps filters only on the dumps feed, each one operand. */
 function dumpListRules(args: FeedArgs, ctx: z.RefinementCtx): void {
   const top = args.top;
   if (top !== undefined && top > FEED_PAGE_MAX) {
-    ctx.addIssue({
-      code: 'custom',
-      message: DUMP_LIST_TOP_WORDS,
-      path: refusalPath(['top'], DUMP_LIST_TOP_WORDS),
-    });
+    ctx.addIssue({ code: 'custom', ...DUMP_LIST_TOP });
   }
   const refused =
     dumpFiltersRefusal(args.feed_type ?? 'dumps', args) ??
     serviceFilterRefusal(args.feed_type ?? 'dumps', args.service);
   if (refused !== undefined) {
-    ctx.addIssue({
-      code: 'custom',
-      message: refused.words,
-      path: refusalPath([refused.path], refused.words),
-    });
+    const raised = refused.fieldLed
+      ? fieldLed(refused.words)
+      : placedAt([refused.path], refused.words);
+    ctx.addIssue({ code: 'custom', ...raised });
   }
 }
 

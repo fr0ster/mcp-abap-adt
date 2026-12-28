@@ -36,12 +36,16 @@ import {
 
 type Variant = keyof typeof COMPACT_MAIN_PROGRAMS;
 
-/** Where a route's check puts its refusals: each at its argument. */
+/**
+ * Where a route's check puts its refusals: each at its argument, `led`
+ * where its words begin with that argument (§12).
+ */
 export interface IssueSink {
   addIssue(issue: {
     readonly code: 'custom';
     readonly message: string;
     readonly path: PropertyKey[];
+    readonly led: boolean;
   }): void;
 }
 
@@ -60,10 +64,12 @@ function of(definition: ToolDefinition): RouteRefusal {
     const parsed = schemaOn(definition, variant).safeParse(args);
     if (parsed.success) return;
     for (const issue of parsed.error.issues) {
+      // Led by the target's name.
       ctx.addIssue({
         code: 'custom',
         message: `${definition.name}: ${issue.message}`,
         path: issue.path,
+        led: false,
       });
     }
   };
@@ -85,10 +91,12 @@ const longTextRead =
   (args, variant, ctx) => {
     const found = kindObjectProblem(type, textObjectOf(args));
     if (found !== undefined) {
+      // Every refusal of kindObjectWords begins with the object's name.
       ctx.addIssue({
         code: 'custom',
         message: kindObjectWords(found, COMPACT_TEXT_NAMES),
-        path: ['text_object'],
+        path: [COMPACT_TEXT_NAMES.object],
+        led: true,
       });
       return;
     }

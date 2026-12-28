@@ -87,7 +87,7 @@ export interface KindObjectNames {
   readonly object: string;
 }
 
-/** The problem's words, in the set's argument names. */
+/** The problem's words, in the set's argument names: each begins with `names.object`. */
 export function kindObjectWords(
   found: KindObjectProblem,
   names: KindObjectNames,

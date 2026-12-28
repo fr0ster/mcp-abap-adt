@@ -33,6 +33,13 @@ export function isOperand(value: string): boolean {
   return true;
 }
 
+/** A filter's refusal, at `path`; `fieldLed` where its words begin with that filter's name. */
+export interface FilterRefusal {
+  readonly words: string;
+  readonly path: string;
+  readonly fieldLed: boolean;
+}
+
 /**
  * The refusal of the dumps filters on `feedType` (`undefined`: none): a
  * dumps-only filter on another feed, or a filter that is not one operand.
@@ -44,7 +51,7 @@ export function dumpFiltersRefusal(
   args: {
     readonly [K in (typeof DUMP_FILTERS)[number][0]]?: string | undefined;
   },
-): { words: string; path: string } | undefined {
+): FilterRefusal | undefined {
   const dumpOnly = DUMP_FILTERS.filter(
     ([param]) => param !== 'user' && args[param]?.trim(),
   ).map(([param]) => param);
@@ -53,6 +60,8 @@ export function dumpFiltersRefusal(
     return {
       words: `${dumpOnly.join(', ')} filter the dumps feed; feed_type is ${feedType}.`,
       path: first,
+      // Led by the filter alone: several are listed before it is named.
+      fieldLed: dumpOnly.length === 1,
     };
   }
   if (feedType !== 'dumps') return undefined;
@@ -62,6 +71,7 @@ export function dumpFiltersRefusal(
       return {
         words: `${param} must not contain blanks, commas or parentheses: "${value}"`,
         path: param,
+        fieldLed: true,
       };
     }
   }
@@ -76,19 +86,21 @@ export function dumpFiltersRefusal(
 export function serviceFilterRefusal(
   feedType: string,
   service: string | undefined,
-): { words: string; path: string } | undefined {
+): FilterRefusal | undefined {
   const value = service?.trim();
   if (!value) return undefined;
   if (feedType !== 'gateway_errors') {
     return {
       words: `service filters the gateway_errors feed; feed_type is ${feedType}.`,
       path: 'service',
+      fieldLed: true,
     };
   }
   if (!isOperand(value)) {
     return {
       words: `service must not contain blanks, commas or parentheses: "${value}"`,
       path: 'service',
+      fieldLed: true,
     };
   }
   return undefined;

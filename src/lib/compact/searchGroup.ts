@@ -49,10 +49,11 @@ import {
   type SharedArgs,
 } from './contract';
 import { FIELD_TEXTS } from './fieldTexts';
-import { refusalPath } from './refusalPath';
+import { fieldLed, notArgumentOf, placedAt, type Refusal } from './refusalPath';
 import {
   type ObjectItemArgs,
   PARENT_TYPES,
+  requiredFor,
   sharedBackground,
   sharedCount,
   sharedEnum,
@@ -663,9 +664,13 @@ function compactPath(
   }
 }
 
-/** The refusal of a where-used name joined to its holder (SC2). */
+/** The words refusing a where-used name joined to its holder (SC2): led by object_name. */
 const HELD_NAME_WORDS =
   'object_name names the object alone; its holder goes in parent_name';
+
+/** The words refusing a package where object_list takes another object. */
+const PACKAGE_LIST_WORDS =
+  'object_list takes a repository object other than a package: package_tree reads a package.';
 
 /** The group's own rules of one action, beyond its full tool's (SC9, the old names' meaning). */
 function ownRules(
@@ -674,18 +679,19 @@ function ownRules(
   args: HandlerSearchArgs,
   ctx: z.RefinementCtx,
 ): void {
-  const refuse = (message: string, path: PropertyKey[]) =>
-    ctx.addIssue({ code: 'custom', message, path: refusalPath(path, message) });
+  const refuse = (refused: Refusal) =>
+    ctx.addIssue({ code: 'custom', ...refused });
   const items = args.objects ?? [];
   if (action === 'where_used') {
     // One name: the object alone; its holder goes in parent_name (SC2).
     const joined = (name: string | undefined) => name?.includes('|') === true;
     if (joined(args.object_name)) {
-      refuse(HELD_NAME_WORDS, ['object_name']);
+      refuse(fieldLed(HELD_NAME_WORDS));
     }
     items.forEach((item, index) => {
+      // At an item, the words name the field, not the item's place.
       if (joined(item.object_name)) {
-        refuse(HELD_NAME_WORDS, ['objects', index, 'object_name']);
+        refuse(placedAt(['objects', index, 'object_name'], HELD_NAME_WORDS));
       }
     });
   }
@@ -693,11 +699,13 @@ function ownRules(
     items.forEach((item, index) => {
       for (const name of ['parent_type', 'parent_name'] as const) {
         if (item[name] !== undefined) {
-          refuse(`${name} is not an argument of action ${action}`, [
-            'objects',
-            index,
-            name,
-          ]);
+          // At an item, the words name the field, not the item's place.
+          refuse(
+            placedAt(
+              ['objects', index, name],
+              notArgumentOf(name, `action ${action}`).message,
+            ),
+          );
         }
       }
     });
@@ -707,26 +715,23 @@ function ownRules(
       value !== undefined &&
       tableTypeOf(value, variant ?? 'onprem') === TYPE_NAMES.package;
     if (isPackage(args.object_type)) {
-      refuse(
-        'object_list takes a repository object other than a package: package_tree reads a package.',
-        ['object_type'],
-      );
+      refuse(placedAt(['object_type'], PACKAGE_LIST_WORDS));
     }
     items.forEach((item, index) => {
       if (isPackage(item.object_type)) {
-        refuse(
-          'object_list takes a repository object other than a package: package_tree reads a package.',
-          ['objects', index, 'object_type'],
-        );
+        refuse(placedAt(['objects', index, 'object_type'], PACKAGE_LIST_WORDS));
       }
       if (
         variant !== undefined &&
         item.object_type !== undefined &&
         tableTypeOf(item.object_type, variant) === undefined
       ) {
+        // Led by the field as a list names it, not by the item's place.
         refuse(
-          notATableType('objects[].object_type', item.object_type, variant),
-          ['objects', index, 'object_type'],
+          placedAt(
+            ['objects', index, 'object_type'],
+            notATableType('objects[].object_type', item.object_type, variant),
+          ),
         );
       }
     });
@@ -735,15 +740,12 @@ function ownRules(
       args.object_type !== undefined &&
       tableTypeOf(args.object_type, variant) === undefined
     ) {
-      refuse(notATableType('object_type', args.object_type, variant), [
-        'object_type',
-      ]);
+      // notATableType's words begin with the argument they are given.
+      refuse(fieldLed(notATableType('object_type', args.object_type, variant)));
     }
   }
   if (action === 'package_tree' && args.flat === true && args.debug === true) {
-    refuse('debug is not taken with flat: the flat list has no tree', [
-      'debug',
-    ]);
+    refuse(fieldLed('debug is not taken with flat: the flat list has no tree'));
   }
 }
 
@@ -782,14 +784,11 @@ function searchTargetRule(variant: ProjectionVariant | undefined) {
         typeof field === 'string' &&
         (given === undefined ||
           (typeof given === 'string' && given.trim() === ''));
-      const message = absent
-        ? `${field} is required for ${action}`
-        : `${definition.name}: ${issue.message}`;
-      ctx.addIssue({
-        code: 'custom',
-        message,
-        path: refusalPath(path, message),
-      });
+      // The full tool's words are led by its name.
+      const refused = absent
+        ? requiredFor(field, action)
+        : placedAt(path, `${definition.name}: ${issue.message}`);
+      ctx.addIssue({ code: 'custom', ...refused });
     }
   };
 }

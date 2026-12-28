@@ -17,6 +17,7 @@ import type { TableMainOf } from '../adtProjections';
 import { COMPACT_OBJECT_TYPES } from './compactObjectTypes';
 import { FIELD_TEXTS } from './fieldTexts';
 import type { ItemExceptionFieldOf } from './objectContract';
+import { fieldLed, type Refusal } from './refusalPath';
 
 const TEXTS = FIELD_TEXTS.common.contract;
 
@@ -445,6 +446,11 @@ export function sharedJsonTypeOf(
 /** SC12: a per-action required field is refused in one form. */
 export function requiredForWords(field: string, action: string): string {
   return `${field} is required for ${action}`;
+}
+
+/** SC12's refusal of `field`, which `action` requires: led by the field. */
+export function requiredFor(field: string, action: string): Refusal {
+  return fieldLed(requiredForWords(field, action));
 }
 
 /**

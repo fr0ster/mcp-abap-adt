@@ -31,10 +31,10 @@ import { notArgumentsOf } from '../handlers/createArguments';
 import { listedValues } from '../handlers/listedValues';
 import type { FactsActionOf, FactsGroup } from './actionFacts';
 import type { ExceptionFieldOf } from './objectContract';
-import { refusalPath, undeclaredWithoutPath } from './refusalPath';
+import { notArgumentOf, undeclaredWithoutPath } from './refusalPath';
 import {
   fieldPrefix,
-  requiredForWords,
+  requiredFor,
   type SharedField,
   type SharedFieldName,
   type SharedSchemaOf,
@@ -234,12 +234,8 @@ export function contractSchema<
           if (value === undefined || !Object.hasOwn(shape, name)) continue;
           present.add(name);
           if (!takes.some((field) => field === name)) {
-            const message = `${name} is not an argument of action ${action}`;
-            ctx.addIssue({
-              code: 'custom',
-              path: refusalPath([name], message),
-              message,
-            });
+            const refused = notArgumentOf(name, `action ${action}`);
+            ctx.addIssue({ code: 'custom', ...refused });
           }
         }
         for (const field of needs) {
@@ -253,12 +249,8 @@ export function contractSchema<
               issue.path[0] === field,
           );
           if (own !== -1) ctx.issues.splice(own, 1);
-          const message = requiredForWords(field, action);
-          ctx.addIssue({
-            code: 'custom',
-            path: refusalPath([field], message),
-            message,
-          });
+          const refused = requiredFor(field, action);
+          ctx.addIssue({ code: 'custom', ...refused });
         }
       },
       // Run when a field's own check failed too, so a missing field that

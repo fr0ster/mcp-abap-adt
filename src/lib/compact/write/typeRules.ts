@@ -12,7 +12,8 @@
 import { isMessageClassType } from '../compactObjectTypes';
 import { COMPACT_DELETE_TAKES, COMPACT_UPDATE_TAKES } from '../compactSchemas';
 import { type ArgumentIssue, misplacedArguments } from '../messageArguments';
-import { refusalPath } from '../refusalPath';
+import { fieldLed } from '../refusalPath';
+import { requiredFor } from '../sharedFields';
 import type { PlacedAction, PlacedWriteArgs } from './arguments';
 
 /** The fields of update that `part: edits` alone takes. */
@@ -57,13 +58,10 @@ export function writeTypeIssues(
   for (const field of rules.editsOnly) {
     const value = args[field];
     if (value === undefined) continue;
-    const message = `${field} is taken by ${action} with part edits alone`;
-    editsOnly.push({
-      code: 'custom',
-      path: refusalPath([field], message),
-      message,
-      input: value,
-    });
+    const refused = fieldLed(
+      `${field} is taken by ${action} with part edits alone`,
+    );
+    editsOnly.push({ code: 'custom', ...refused, input: value });
   }
   if (editsOnly.length > 0) return editsOnly;
   const issues =
@@ -71,13 +69,8 @@ export function writeTypeIssues(
   if (!isMessageClassType(args.object_type)) {
     for (const field of rules.needs) {
       if (args[field] !== undefined) continue;
-      const message = `${field} is required for ${action}`;
-      issues.push({
-        code: 'custom',
-        path: refusalPath([field], message),
-        message,
-        input: undefined,
-      });
+      const refused = requiredFor(field, action);
+      issues.push({ code: 'custom', ...refused, input: undefined });
     }
   }
   return issues;
@@ -103,13 +96,8 @@ export function blankNeedIssues(
   for (const field of WRITE_FILLED_NEEDS[action]) {
     const value = args[field];
     if (value !== undefined && value.trim() !== '') continue;
-    const message = `${field} is required for ${action}`;
-    issues.push({
-      code: 'custom',
-      path: refusalPath([field], message),
-      message,
-      input: value,
-    });
+    const refused = requiredFor(field, action);
+    issues.push({ code: 'custom', ...refused, input: value });
   }
   return issues;
 }

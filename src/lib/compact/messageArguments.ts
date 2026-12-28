@@ -13,7 +13,7 @@
  */
 import type { ToolArgs, ToolArgValue } from '../handlers/interfaces';
 import { isMessageClassType } from './compactObjectTypes';
-import { refusalPath } from './refusalPath';
+import { notArgumentOf, type Refusal } from './refusalPath';
 
 /** The arguments `HandlerRead` declares for the message-class members alone. */
 const READ_ONLY_OF_MESSAGES: readonly string[] = [
@@ -27,10 +27,18 @@ const OTHER_WAY: Readonly<Record<string, string | undefined>> = {
   msgno: 'one message is object_type MESSAGE_CLASS_MESSAGE',
 };
 
-/** The call's arguments without the idle ones, or the first one misplaced. */
+/**
+ * The call's arguments without the idle ones, or the first one misplaced:
+ * its refusal begins with its name (`fieldLed`).
+ */
 export type MessageArguments =
   | { readonly ok: true; readonly args: ToolArgs }
-  | { readonly ok: false; readonly name: string; readonly refusal: string };
+  | {
+      readonly ok: false;
+      readonly name: string;
+      readonly refusal: string;
+      readonly fieldLed: true;
+    };
 
 const asksNothing = (name: string, value: ToolArgValue): boolean =>
   value === undefined ||
@@ -38,10 +46,13 @@ const asksNothing = (name: string, value: ToolArgValue): boolean =>
   (name === 'detail' && value === 'terse') ||
   (name === 'version' && value === 'active');
 
-/** The refusal of `name`, which a call on `type` does not take. */
-function misplacedWords(name: string, type: string | undefined): string {
+/** The refusal of `name`, which a call on `type` does not take: led by the name. */
+function misplacedRefusal(name: string, type: string | undefined): Refusal {
   const other = isMessageClassType(type) ? OTHER_WAY[name] : undefined;
-  return `${name} is not an argument of ${type === undefined ? 'a call without object_type' : `object_type ${type}`}${other === undefined ? '' : `: ${other}`}`;
+  return notArgumentOf(
+    name,
+    `${type === undefined ? 'a call without object_type' : `object_type ${type}`}${other === undefined ? '' : `: ${other}`}`,
+  );
 }
 
 /** What a tool takes: on every call, and per object type. */
@@ -90,13 +101,8 @@ export function misplacedArguments(
     ) {
       continue;
     }
-    const message = misplacedWords(name, type);
-    issues.push({
-      code: 'custom',
-      path: refusalPath([name], message),
-      message,
-      input: value,
-    });
+    const refused = misplacedRefusal(name, type);
+    issues.push({ code: 'custom', ...refused, input: value });
   }
   return issues;
 }
@@ -111,7 +117,12 @@ function keeping(
     if (takes(name)) {
       kept.push([name, value]);
     } else if (!asksNothing(name, value)) {
-      return { ok: false, name, refusal: misplacedWords(name, type) };
+      return {
+        ok: false,
+        name,
+        refusal: misplacedRefusal(name, type).message,
+        fieldLed: true,
+      };
     }
   }
   return { ok: true, args: Object.fromEntries(kept) };

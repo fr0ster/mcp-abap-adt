@@ -15,6 +15,7 @@ import {
   asReadType,
   byVariant,
   COMPACT_READ,
+  fieldLed,
   fullReadLeft,
   HISTORY_PARTS,
   handlerReadDefinitionFor,
@@ -23,16 +24,18 @@ import {
   isEnhancementHost,
   MODULE_ALONE_WORDS,
   namesModuleWithGroup,
+  notArgumentOf,
+  placedAt,
   READ_GET_DEFAULTS,
   READ_PART_DEFAULTS,
   READ_PART_NEEDS,
   READ_PARTS,
   type ReadPart,
+  type Refusal,
   readDefaultPart,
   readFieldsFor,
   readPartsOn,
   readVersionOf,
-  refusalPath,
   routedListing,
   servesRead,
   TABLE_CODES,
@@ -164,8 +167,7 @@ type Plan =
     }
   | {
       readonly kind: 'refused';
-      readonly path: string;
-      readonly message: string;
+      readonly refusal: Refusal;
     };
 
 /** The fields HandlerRead declares beside those every call may state. */
@@ -246,7 +248,12 @@ function takes(variant: Variant, type: string | undefined, part: ReadPart) {
   return (field: string): boolean => Object.hasOwn(shape, field);
 }
 
-/** The words of a holder given where the type takes none. */
+/** The refusal of a type HandlerRead does not read: led by no field. */
+function unsupportedRead(type: string): Refusal {
+  return placedAt(['object_type'], `Unsupported read for object_type: ${type}`);
+}
+
+/** The words of a holder given where the type takes none: led by parent_name. */
 const PARENT_WORDS =
   'parent_name names the holder of a FUNCTION_MODULE (its function group), a MESSAGE_CLASS_MESSAGE (its message class), a PROGRAM_VARIANT (its program) and, with part enhancements, an INCLUDE (its main program)';
 
@@ -280,9 +287,11 @@ function hostsOf(objects: ReadGiven['objects']):
     if (typeof name !== 'string') return { ok: false };
     const trimmed = name.trim();
     if (trimmed === '') {
+      // Led by the item's place.
       issues.push({
         path: ['objects', index, 'object_name'],
         message: blankHostWords(index),
+        led: true,
       });
     }
     items.push({ object_type: type, object_name: trimmed });
@@ -303,11 +312,11 @@ function getArgs(given: ReadGiven, type: string, read: ReadPart): Plan {
   const part = given.part === undefined ? undefined : getPartOf(given.part);
   // Every part but the object parts names its type: the call names none.
   if (given.part !== undefined && part === undefined) {
-    return refused('object_type', 'object_type is required');
+    return refused(fieldLed('object_type is required'));
   }
   const hosts = hostsOf(objects);
   if (!hosts.ok) {
-    return refused('objects', `objects names ${HOST_WORDS}`);
+    return refused(fieldLed(`objects names ${HOST_WORDS}`));
   }
   const base: GetGiven = {
     ...rest,
@@ -330,7 +339,7 @@ function getArgs(given: ReadGiven, type: string, read: ReadPart): Plan {
       });
     case 'INCLUDE': {
       if (parent !== undefined && read !== 'enhancements') {
-        return refused('parent_name', PARENT_WORDS);
+        return refused(fieldLed(PARENT_WORDS));
       }
       // The main program of an include's enhancements, trimmed.
       const program = parent?.trim();
@@ -340,7 +349,7 @@ function getArgs(given: ReadGiven, type: string, read: ReadPart): Plan {
           ...(program === undefined ? {} : { program }),
         },
         program === ''
-          ? [{ path: ['program'], message: 'program is required' }]
+          ? [{ path: ['program'], message: 'program is required', led: true }]
           : [],
       );
     }
@@ -369,9 +378,9 @@ function getArgs(given: ReadGiven, type: string, read: ReadPart): Plan {
   }
 }
 
-/** A refusal, at `path`. */
-function refused(path: string, message: string): Plan {
-  return { kind: 'refused', path, message };
+/** A refusal, raised as declared. */
+function refused(refusal: Refusal): Plan {
+  return { kind: 'refused', refusal };
 }
 
 /** The outline or elements read of a call: its detail, the contract's default where none is given. */
@@ -383,7 +392,9 @@ function partialArgs(given: ReadGiven, type: string, part: ElementPart): Plan {
         ? given.detail
         : undefined;
   if (detail === undefined) {
-    return refused('detail', `part ${part} takes detail terse or full`);
+    return refused(
+      placedAt(['detail'], `part ${part} takes detail terse or full`),
+    );
   }
   if (part === 'elements') {
     if (
@@ -392,8 +403,9 @@ function partialArgs(given: ReadGiven, type: string, part: ElementPart): Plan {
       given.list === undefined
     ) {
       return refused(
-        'part',
-        'part elements needs targets, read or list; part outline browses the outline',
+        fieldLed(
+          'part elements needs targets, read or list; part outline browses the outline',
+        ),
       );
     }
   }
@@ -404,14 +416,16 @@ function partialArgs(given: ReadGiven, type: string, part: ElementPart): Plan {
       : readVersionOf(given.version);
   if (version === undefined) {
     return refused(
-      'version',
-      `part ${part} takes version active, inactive or workingArea`,
+      placedAt(
+        ['version'],
+        `part ${part} takes version active, inactive or workingArea`,
+      ),
     );
   }
   // servesRead has admitted the type: an outline or elements type.
   const element = elementTypeOf(type);
   if (element === undefined) {
-    return refused('object_type', `Unsupported read for object_type: ${type}`);
+    return refused(unsupportedRead(type));
   }
   return { kind: 'partial', given, type: element, part, detail, version };
 }
@@ -427,7 +441,7 @@ function versionArgs(given: ReadGiven, type: string, part: HistoryPart): Plan {
     type !== 'FUNCTION_MODULE' &&
     given.parent_name !== undefined
   ) {
-    return refused('parent_name', PARENT_WORDS);
+    return refused(fieldLed(PARENT_WORDS));
   }
   return {
     kind: 'versions',
@@ -464,7 +478,7 @@ function planOf(variant: Variant, given: ReadGiven): Plan {
     named !== undefined &&
     (type === undefined || !servesAnything(variant, named))
   ) {
-    return refused('object_type', `Unsupported read for object_type: ${named}`);
+    return refused(unsupportedRead(named));
   }
   const part: ReadPart =
     given.part ?? (type === undefined ? 'source' : readDefaultPart(type));
@@ -475,8 +489,10 @@ function planOf(variant: Variant, given: ReadGiven): Plan {
   ) {
     const offered = readPartsOn(variant, type);
     return refused(
-      'part',
-      `part=${part} is not available for object_type=${type}. It offers: ${offered.length === 0 ? 'nothing' : offered.join(', ')}.`,
+      placedAt(
+        ['part'],
+        `part=${part} is not available for object_type=${type}. It offers: ${offered.length === 0 ? 'nothing' : offered.join(', ')}.`,
+      ),
     );
   }
   // One name: the function module alone, every part (its group is parent_name).
@@ -488,23 +504,23 @@ function planOf(variant: Variant, given: ReadGiven): Plan {
     given.content_uri_from === undefined &&
     (given.object_name === undefined || given.object_name.trim() === '')
   ) {
-    return refused(
-      'object_name',
-      'object_name is required for FUNCTION_MODULE',
-    );
+    return refused(fieldLed('object_name is required for FUNCTION_MODULE'));
   }
   if (namesModuleWithGroup(type, given.object_name)) {
-    return refused('object_name', MODULE_ALONE_WORDS);
+    // Its words begin with object_name.
+    return refused(fieldLed(MODULE_ALONE_WORDS));
   }
   const scoped = takes(variant, type, part);
   for (const field of SCOPED_FIELDS) {
     if (given[field] === undefined) continue;
     if (!scoped(field)) {
       return refused(
-        field,
         field === 'parent_name'
-          ? PARENT_WORDS
-          : `${field} is not an argument of part ${part}${type === undefined ? '' : ` of a ${type}`}`,
+          ? fieldLed(PARENT_WORDS)
+          : notArgumentOf(
+              field,
+              `part ${part}${type === undefined ? '' : ` of a ${type}`}`,
+            ),
       );
     }
   }
@@ -514,7 +530,7 @@ function planOf(variant: Variant, given: ReadGiven): Plan {
     type !== undefined &&
     !COMPACT_READ[variant].some((member) => member === type)
   ) {
-    return refused('object_type', `Unsupported read for object_type: ${type}`);
+    return refused(unsupportedRead(type));
   }
   if (part === 'object_structure' || type === undefined) {
     return getArgs(given, type ?? '', part);
@@ -547,15 +563,14 @@ function traceOf(given: ReadGiven, part: ReadPart): Plan {
   if (view === undefined) {
     if (name !== '') {
       return refused(
-        'object_name',
-        'object_name is not an argument of part traces: it lists every trace',
+        notArgumentOf('object_name', 'part traces: it lists every trace'),
       );
     }
     // At the level asked, terse when none is (compact parity).
     return { kind: 'traces', args: { detail: given.detail ?? 'terse' } };
   }
   if (name === '') {
-    return refused('object_name', `object_name is required for ${part}`);
+    return refused(fieldLed(`object_name is required for ${part}`));
   }
   return { kind: 'trace', given, trace: name, view };
 }
@@ -585,10 +600,11 @@ const RENAMED: ReadonlyMap<string, string> = new Map([
   ['action', 'part'],
 ]);
 
-/** A read's refusal, in HandlerRead's names. */
+/** A read's refusal, in HandlerRead's names; `led` where its words begin with the field at `path` (§12). */
 interface Issue {
   readonly path: PropertyKey[];
   readonly message: string;
+  readonly led: boolean;
 }
 
 /** A refusal's path, in HandlerRead's names. */
@@ -631,6 +647,13 @@ function renamedWords(message: string): string {
   return words;
 }
 
+/** A core read's own refusals: its words are led by none of HandlerRead's fields. */
+function coreIssues(
+  issues: readonly { readonly path: PropertyKey[]; readonly message: string }[],
+): FieldIssue[] {
+  return issues.map(({ path, message }) => ({ path, message, led: false }));
+}
+
 /**
  * `issues`, in HandlerRead's names. An issue on a field the call left out is
  * the read requiring it: refused in §12.3's form, `<field> is required for
@@ -658,12 +681,22 @@ function issuesOf(
           value === undefined ||
           (typeof value === 'string' && value.trim() === ''),
       );
+    if (absent && subject !== undefined) {
+      return {
+        path,
+        message: `${field} is required for ${subject}`,
+        led: true,
+      };
+    }
+    // The words name their field as renamedWords renames it, the path as
+    // pathOf does: they still lead only where both rename it alike.
+    const [named] = issue.path;
     return {
       path,
-      message:
-        absent && subject !== undefined
-          ? `${field} is required for ${subject}`
-          : renamedWords(issue.message),
+      message: renamedWords(issue.message),
+      led:
+        issue.led &&
+        (typeof named !== 'string' || renamedWords(named) === field),
     };
   });
 }
@@ -707,7 +740,7 @@ function parsedOf(
         ? ({ kind: 'traces', data: parsed.data } as const)
         : ({
             kind: 'refused',
-            issues: issuesOf(parsed.error.issues, plan, given),
+            issues: issuesOf(coreIssues(parsed.error.issues), plan, given),
           } as const);
     }
     case 'trace':
@@ -720,7 +753,7 @@ function parsedOf(
         ? ({ kind: 'transaction', data: parsed.data } as const)
         : ({
             kind: 'refused',
-            issues: issuesOf(parsed.error.issues, plan, given),
+            issues: issuesOf(coreIssues(parsed.error.issues), plan, given),
           } as const);
     }
   }
@@ -772,6 +805,7 @@ function versionIssues(part: HistoryPart, given: ReadGiven): Issue[] {
     issues.push({
       path: ['detail'],
       message: `part ${part} takes detail terse`,
+      led: false,
     });
   }
   for (const field of READ_PART_NEEDS[part]) {
@@ -779,6 +813,7 @@ function versionIssues(part: HistoryPart, given: ReadGiven): Issue[] {
       issues.push({
         path: [field],
         message: `${field} is required for ${part}`,
+        led: true,
       });
     }
   }
@@ -805,32 +840,26 @@ function readRules(variant: Variant) {
     );
     if (unknown.length > 0) {
       for (const key of unknown) {
-        const message = `${key} is not an argument of HandlerRead: name the object by object_name.`;
-        ctx.addIssue({
-          code: 'custom',
-          message,
-          path: refusalPath([key], message),
-        });
+        const refusal = notArgumentOf(
+          key,
+          'HandlerRead: name the object by object_name.',
+        );
+        ctx.addIssue({ code: 'custom', ...refusal });
       }
       return;
     }
     const plan = planOf(variant, given);
     if (plan.kind === 'refused') {
-      ctx.addIssue({
-        code: 'custom',
-        message: plan.message,
-        path: refusalPath([plan.path], plan.message),
-      });
+      ctx.addIssue({ code: 'custom', ...plan.refusal });
       return;
     }
     const parsed = parsedOf(plan, variant, given);
     if (parsed.kind !== 'refused') return;
     for (const issue of parsed.issues) {
-      ctx.addIssue({
-        code: 'custom',
-        message: issue.message,
-        path: refusalPath(issue.path, issue.message),
-      });
+      const refusal = issue.led
+        ? fieldLed(issue.message)
+        : placedAt(issue.path, issue.message);
+      ctx.addIssue({ code: 'custom', ...refusal });
     }
   };
 }
@@ -898,7 +927,8 @@ export async function handleHandlerRead(
   const variant: Variant =
     variantOf(context.connection) === 'cloud' ? 'cloud' : 'onprem';
   const plan = planOf(variant, given);
-  if (plan.kind === 'refused') return return_error(new Error(plan.message));
+  if (plan.kind === 'refused')
+    return return_error(new Error(plan.refusal.message));
   const parsed = parsedOf(plan, variant, given);
   switch (parsed.kind) {
     case 'refused':

@@ -2,31 +2,39 @@ import type * as z from 'zod';
 import { notArgumentsOf } from '../handlers/createArguments';
 
 /**
- * The path a compact refusal is raised at (§12): none where its words begin
- * with the field they refuse — `<field> is required for <action>`, `<field>
- * is not an argument of …` — written dotted (`lock_handle`) or by an item's
- * place (`objects[1].object_name`), so no renderer of the issue (ours, the
- * MCP SDK's, the script admission's) adds ` at <path>` to words that already
- * name it; else `path`. An issue whose words do not name its field keeps it.
+ * A compact refusal as it is raised (§12): its words, and the path it is
+ * raised at. Which path is declared where the words are built, never read
+ * off them: words that begin with the field they refuse are raised with no
+ * path (`fieldLed`), any other words at their field (`placedAt`).
  */
-export function refusalPath(
+export interface Refusal {
+  readonly message: string;
+  readonly path: PropertyKey[];
+}
+
+/**
+ * A refusal whose words begin with the field they refuse — `<field> is
+ * required for <action>`, `<field> is not an argument of …` — the field
+ * written dotted (`lock_handle`) or by an item's place
+ * (`objects[1].object_name`): raised with no path, so no renderer of the
+ * issue (ours, the MCP SDK's, the script admission's) adds ` at <path>` to
+ * words that already name it.
+ */
+export function fieldLed(message: string): Refusal {
+  return { message, path: [] };
+}
+
+/** A refusal whose words do not begin with the field it is raised at: raised at `path`. */
+export function placedAt(
   path: readonly PropertyKey[],
   message: string,
-): PropertyKey[] {
-  if (path.length === 0) return [];
-  const dotted = path.map(String).join('.');
-  const placed = path
-    .map((key, place) =>
-      typeof key === 'number'
-        ? `[${key}]`
-        : place === 0
-          ? String(key)
-          : `.${String(key)}`,
-    )
-    .join('');
-  return message.startsWith(`${dotted} `) || message.startsWith(`${placed} `)
-    ? []
-    : [...path];
+): Refusal {
+  return { message, path: [...path] };
+}
+
+/** `field` not taken by `subject` (§12): `<field> is not an argument of <subject>`. */
+export function notArgumentOf(field: string, subject: string): Refusal {
+  return fieldLed(`${field} is not an argument of ${subject}`);
 }
 
 /**

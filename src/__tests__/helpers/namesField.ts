@@ -1,6 +1,6 @@
 /**
  * Whether a schema's issue refuses `field`: raised at it (`path[0]`), or —
- * a compact refusal whose words begin with the field (§12, `refusalPath`) —
+ * a compact refusal whose words begin with the field (§12, `fieldLed`) —
  * raised with no path, the field the first word of its message.
  */
 export function namesField(

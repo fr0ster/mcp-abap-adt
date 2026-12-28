@@ -1,4 +1,3 @@
-import type { AdtTypeCode } from '@mcp-abap-adt/interfaces-adt';
 import * as z from 'zod';
 import {
   ADOBE_FORM_LANGUAGE_VERSIONS,
@@ -12,17 +11,13 @@ import {
 } from '../../handlers/text_elements/textElementsShared';
 import { runTargetField } from '../../handlers/unit_test/shared/runTarget';
 import {
-  ACTIVATION_CODES,
-  COMPACT_ACTIVATE,
   type COMPACT_CREATE,
   type COMPACT_DELETE,
   COMPACT_DELETION_CHECK,
-  COMPACT_LOCK,
   type COMPACT_READ,
   type COMPACT_UPDATE,
   type ProjectionVariant,
 } from '../adtProjections';
-import { parentedCodesOf } from '../adtTypeCode';
 import {
   longRunning,
   pairsPurpose,
@@ -37,11 +32,9 @@ import {
   withInCallSchema,
 } from '../handlers/argumentRules';
 import { notArgumentsOf } from '../handlers/createArguments';
-import { listedValues } from '../handlers/listedValues';
 import { FEED_PAGE_MAX } from '../strategies/feedPages';
 import { contractSchema, groupContract } from './contract';
-import { FIELD_TEXTS, objectTypeText } from './fieldTexts';
-import { when } from './memberTexts';
+import { FIELD_TEXTS } from './fieldTexts';
 import { COMPACT_DETAIL_SHAPE } from './ownFields';
 import {
   backgroundText,
@@ -50,30 +43,6 @@ import {
   sharedEnum,
   sharedString,
 } from './sharedFields';
-
-/**
- * A compact tool's `object_type`: the members it routes on its variant (a
- * projection of `adtProjections.ts`).
- */
-const objectTypeOf = <const M extends readonly string[]>(
-  members: M,
-  description: string,
-) => listedValues(members).optional().describe(description);
-
-/**
- * A code argument narrowed by the deny list: an enum of the codes left,
- * taken as written (upper case) only.
- */
-const codeEnum = (codes: readonly string[]) => listedValues(codes).optional();
-
-/**
- * `field` required: its type without the optional wrapper, described as the
- * optional one is — how a field a schema requires was always listed.
- */
-function requiredField<T extends z.ZodType>(field: z.ZodOptional<T>): T {
-  const words = field.description;
-  return words === undefined ? field.unwrap() : field.unwrap().describe(words);
-}
 
 /**
  * What one compact tool's calls take: the properties every call reads
@@ -113,29 +82,6 @@ function takesOf<P extends string, M extends string>() {
   return <const T extends CompactTakes<P, M>>(
     takes: T & EveryPropertyTaken<P, T>,
   ): T => takes;
-}
-
-/**
- * The properties of `properties` some call on `members` takes — in `every`,
- * or in the list of one of `members` — in their declared order, the others
- * left out. Its type names every property: each a tool may leave out is
- * optional, so a schema spreading it types a left-out one as an optional
- * argument no call gives.
- */
-function offered<P extends object, M extends string>(
-  properties: P,
-  takes: CompactTakes<Extract<keyof P, string>, M>,
-  members: readonly M[],
-): P {
-  const taken = new Set<keyof P>([
-    ...takes.every,
-    ...members.flatMap((member) => takes.members[member] ?? []),
-  ]);
-  const kept = { ...properties };
-  for (const key in kept) {
-    if (!taken.has(key)) delete kept[key];
-  }
-  return kept;
 }
 
 /** The arguments of a message class and of its messages, one declaration per name. */
@@ -1277,16 +1223,6 @@ export {
   type TransportAction,
 } from './transportGroup';
 
-const lifecycleObjectSchema = <const M extends readonly string[]>(
-  types: M,
-  tool: 'HandlerLock',
-) => ({
-  object_type: listedValues(types)
-    .optional()
-    .describe(objectTypeText(tool, types)),
-  object_name: z.string().optional(),
-});
-
 /** The fields of today's validate, as it typed them (HandlerWrite states their words). */
 const VALIDATE_PROPERTIES = {
   object_name: z.string().optional(),
@@ -1300,266 +1236,6 @@ const VALIDATE_PROPERTIES = {
   service_definition_name: z.string().optional(),
   service_binding_version: z.string().optional(),
 };
-
-/** HandlerLock's actions: a deny entry may close either (`HandlerLock.unlock`). */
-export const LOCK_ACTIONS = ['lock', 'unlock'] as const;
-type LockAction = (typeof LOCK_ACTIONS)[number];
-
-/** The words of an unlock asked with no lock handle. */
-export const UNLOCK_NEEDS_HANDLE_WORDS =
-  'lock_handle is required for action unlock: the handle the lock gave; nothing was sent';
-
-const LOCK_PROPERTIES = {
-  action: z
-    .enum(LOCK_ACTIONS)
-    .default('lock')
-    .optional()
-    .describe(FIELD_TEXTS.HandlerLock.action),
-  lock_handle: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerLock.lock_handle),
-  super_package: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerLock.super_package),
-  function_group_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerLock.function_group_name),
-};
-
-/** A member of `HandlerLock`'s `object_type`. */
-type LockMember = (typeof COMPACT_LOCK.onprem)[number];
-
-/**
- * What `HandlerLock` takes: the action, the object's type and name, the lock
- * handle an unlock releases; a package also its super package.
- */
-export const COMPACT_LOCK_TAKES = takesOf<
-  keyof ReturnType<typeof lifecycleObjectSchema> | keyof typeof LOCK_PROPERTIES,
-  LockMember
->()({
-  every: ['action', 'object_type', 'object_name', 'lock_handle'],
-  members: {
-    PACKAGE: ['super_package'],
-    FUNCTION_INCLUDE: ['function_group_name'],
-  },
-});
-
-/** HandlerLock's fields for `members`, before its rule. */
-function lockObject<const M extends readonly LockMember[]>(members: M) {
-  const lifecycle = lifecycleObjectSchema(members, 'HandlerLock');
-  // Both members lock the one class: said where both are left.
-  const pool =
-    members.some((member) => member === 'BEHAVIOR_IMPLEMENTATION') &&
-    members.some((member) => member === 'CLASS');
-  const typeWords = objectTypeText('HandlerLock', members);
-  const properties = {
-    ...lifecycle,
-    object_type: lifecycle.object_type.describe(
-      pool ? `${typeWords} ${FIELD_TEXTS.HandlerLock.pool}` : typeWords,
-    ),
-    // A function include is named alone, its group beside it.
-    object_name: members.some((member) => member === 'FUNCTION_INCLUDE')
-      ? lifecycle.object_name.describe(FIELD_TEXTS.HandlerLock.object_name)
-      : lifecycle.object_name,
-    ...LOCK_PROPERTIES,
-  } as const;
-  return z.object({
-    ...offered(properties, COMPACT_LOCK_TAKES, members),
-    object_type: requiredField(properties.object_type),
-    object_name: requiredField(properties.object_name),
-  });
-}
-
-/** An unlock names the lock it releases: without lock_handle it is refused. */
-function unlockNamesItsLock(
-  value: {
-    readonly action?: LockAction | undefined;
-    readonly lock_handle?: string | undefined;
-  },
-  ctx: z.RefinementCtx,
-): void {
-  if (
-    value.action === 'unlock' &&
-    (value.lock_handle === undefined || value.lock_handle.trim() === '')
-  ) {
-    ctx.addIssue({
-      code: 'custom',
-      path: ['lock_handle'],
-      message: UNLOCK_NEEDS_HANDLE_WORDS,
-    });
-  }
-}
-
-/**
- * What `HandlerLock` takes for `members`: lock (the default) the object, or
- * unlock it under the lock_handle the lock gave — required for an unlock,
- * refused without it before anything is sent.
- */
-export function compactLockSchemaFor<const M extends readonly LockMember[]>(
-  members: M,
-) {
-  return lockObject(members).superRefine(unlockNamesItsLock);
-}
-
-export const compactLockSchema = compactLockSchemaFor(COMPACT_LOCK.onprem);
-
-/** A function group's text elements: the one code whose parent words differ. */
-const FUNCTION_GROUP_TEXTS = 'PROG/PX' satisfies AdtTypeCode;
-
-/** A member of `HandlerActivate`'s `object_type`. */
-type ActivateMember = (typeof COMPACT_ACTIVATE.onprem)[number];
-
-/**
- * What `parentName` says beside an activation's object type: the parts of a
- * function group that need it, where `codes` (or the variant) offers them.
- */
-function activationParent(
-  variant: ProjectionVariant,
-  codes?: readonly string[],
-): string {
-  const T = FIELD_TEXTS.HandlerActivate.parent;
-  const parented = parentedCodesOf(ACTIVATION_CODES[variant]).filter(
-    (code) => codes === undefined || codes.includes(code),
-  );
-  const required = [
-    ...(parented.some((code) => code === 'FUGR/I') ? [T.include] : []),
-    ...(parented.some((code) => code === 'FUGR/FF') ? [T.function_module] : []),
-  ];
-  const texts =
-    codes === undefined || codes.includes(FUNCTION_GROUP_TEXTS)
-      ? ` ${T.texts}`
-      : '';
-  return `${T.lead}${when(required.length > 0, ` ${T.required} ${required.join(T.and)}.`)}${when(
-    parented.some((code) => code === 'FUGR/FF'),
-    ` ${T.module}`,
-  )}${texts}`;
-}
-
-function activateProperties<const M extends readonly ActivateMember[]>(
-  members: M,
-  variant: ProjectionVariant,
-  codes?: readonly string[],
-) {
-  const parent = activationParent(variant, codes);
-  const codeType =
-    codes === undefined
-      ? z.string().describe(FIELD_TEXTS.HandlerActivate.codeType)
-      : listedValues(codes).describe(FIELD_TEXTS.HandlerActivate.codeType);
-  return {
-    object_type: objectTypeOf(members, FIELD_TEXTS.HandlerActivate.object_type),
-    object_name: z
-      .string()
-      .optional()
-      .describe(FIELD_TEXTS.HandlerActivate.object_name),
-    function_group_name: z
-      .string()
-      .optional()
-      .describe(FIELD_TEXTS.HandlerActivate.function_group_name),
-    object_adt_type: (codes === undefined
-      ? z.string().optional()
-      : codeEnum(codes)
-    ).describe(FIELD_TEXTS.HandlerActivate.object_adt_type),
-    parentName: z
-      .string()
-      .optional()
-      .describe(`With object_adt_type (single form): ${parent}`),
-    objects: z
-      .array(
-        z.object({
-          name: z.string().describe(FIELD_TEXTS.HandlerActivate.name),
-          type: codeType,
-          uri: z.string().optional().describe(FIELD_TEXTS.HandlerActivate.uri),
-          parentName: z.string().optional().describe(parent),
-        }),
-      )
-      .optional()
-      .describe(FIELD_TEXTS.HandlerActivate.objects),
-    preaudit: z
-      .boolean()
-      .optional()
-      .describe(FIELD_TEXTS.HandlerActivate.preaudit),
-  } as const;
-}
-
-/**
- * What `HandlerActivate` takes: the single form's name and ADT type, the
- * list form's objects and the pre-audit flag on every call; a function
- * module named alone, its function group.
- */
-export const COMPACT_ACTIVATE_TAKES = takesOf<
-  keyof ReturnType<typeof activateProperties<readonly ActivateMember[]>>,
-  ActivateMember
->()({
-  every: [
-    'object_type',
-    'object_name',
-    'object_adt_type',
-    'parentName',
-    'objects',
-    'preaudit',
-  ],
-  members: { FUNCTION_MODULE: ['function_group_name'] },
-});
-
-/**
- * HandlerActivate's schema when the deny list leaves it names (`members`):
- * it takes `object_type`. The definition's own schema is this one.
- */
-export function compactActivateSchemaWithNamesFor<
-  const M extends readonly ActivateMember[],
->(members: M, variant: ProjectionVariant, codes?: readonly string[]) {
-  const properties = activateProperties(members, variant, codes);
-  return z.object({
-    ...offered(properties, COMPACT_ACTIVATE_TAKES, members),
-    object_type: properties.object_type,
-    object_name: properties.object_name,
-    object_adt_type: properties.object_adt_type,
-    parentName: properties.parentName,
-    objects: properties.objects,
-    preaudit: properties.preaudit,
-  });
-}
-
-/**
- * HandlerActivate's schema when the deny list denies every name: the objects
- * are named by their codes, and it takes no `object_type`.
- */
-export function compactActivateSchemaWithoutNamesFor(
-  variant: ProjectionVariant,
-  codes?: readonly string[],
-) {
-  const properties = activateProperties([], variant, codes);
-  const { object_type: _none, ...rest } = offered(
-    properties,
-    COMPACT_ACTIVATE_TAKES,
-    [],
-  );
-  return z.object({
-    ...rest,
-    object_name: properties.object_name,
-    object_adt_type: properties.object_adt_type,
-    parentName: properties.parentName,
-    objects: properties.objects,
-    preaudit: properties.preaudit,
-  });
-}
-
-/** HandlerActivate's schema on `members`: with names, or without when none is left. */
-export function compactActivateSchemaFor<
-  const M extends readonly ActivateMember[],
->(members: M, variant: ProjectionVariant, codes?: readonly string[]) {
-  return members.length > 0
-    ? compactActivateSchemaWithNamesFor(members, variant, codes)
-    : compactActivateSchemaWithoutNamesFor(variant, codes);
-}
-
-export const compactActivateSchema = compactActivateSchemaWithNamesFor(
-  COMPACT_ACTIVATE.onprem,
-  'onprem',
-);
 
 /** `HandlerGetData`'s `object_name`: the shared name (SC2), scoped where `sql_query` is offered beside it. */
 const DATA_OBJECT_NAME = sharedString('object_name');

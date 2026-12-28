@@ -1,21 +1,8 @@
 import type { AdtTypeCode } from '@mcp-abap-adt/interfaces-adt';
-import * as z from 'zod';
 import type { ProjectionVariant } from '../adtProjections';
-import {
-  purpose,
-  sourcePartUpdate,
-  toolDescription,
-  underLock,
-} from '../description';
-import { nonBlankText, requiredText } from '../handlers/argumentRules';
-import { editField } from '../sourceParts/schema';
 import type { WritableRow } from '../sourceParts/writableIncludes';
 import type { CompactObjectType } from './compactObjectTypes';
-import {
-  FIELD_TEXTS,
-  objectTypeText,
-  ROUTED_PURPOSE_TEXTS,
-} from './fieldTexts';
+import { FIELD_TEXTS } from './fieldTexts';
 
 export const COMPACT_PARTIAL_TYPES = [
   'CLASS',
@@ -191,55 +178,3 @@ export const COMPACT_PARTIAL_ROWS: {
   FUNCTION_GROUP: ['function_include'],
   FUNCTION_MODULE: ['function_module'],
 };
-
-/**
- * `HandlerUpdatePartial`'s definition for `values` (spec §8): the object as
- * the part was read, the include and `source_hash` the read gave, the base
- * version, the edits, the handle of the lock the caller holds, the transport
- * request; no activation.
- */
-export function handlerUpdatePartialDefinitionFor(
-  values: readonly string[] = COMPACT_PARTIAL_TYPES,
-) {
-  const members = COMPACT_PARTIAL_TYPES.filter((type) => values.includes(type));
-  const inputSchema = z.object({
-    object_type: z
-      .enum(members)
-      .describe(
-        `${objectTypeText('HandlerUpdatePartial', members)} As the part was read.`,
-      ),
-    object_name: requiredText('object_name is required').describe(
-      FIELD_TEXTS.HandlerUpdatePartial.object_name,
-    ),
-    function_group_name: nonBlankText(
-      'function_group_name must not be blank',
-    ).describe(FIELD_TEXTS.HandlerUpdatePartial.function_group_name),
-    include: z.string().describe(FIELD_TEXTS.HandlerUpdatePartial.include),
-    source_hash: z
-      .string()
-      .describe(FIELD_TEXTS.HandlerUpdatePartial.source_hash),
-    version: z
-      .enum(['active', 'inactive'])
-      .default('active')
-      .optional()
-      .describe(FIELD_TEXTS.HandlerUpdatePartial.version),
-    edits: z
-      .array(editField(FIELD_TEXTS.HandlerUpdatePartial))
-      .describe(FIELD_TEXTS.HandlerUpdatePartial.edits),
-    lock_handle: requiredText(
-      'lock_handle is required: lock the object first and pass the handle the lock gave.',
-    ).describe(FIELD_TEXTS.HandlerUpdatePartial.lock_handle),
-    transport_request: z
-      .string()
-      .optional()
-      .describe(FIELD_TEXTS.HandlerUpdatePartial.transport_request),
-  });
-  return {
-    description: toolDescription({
-      purpose: purpose(ROUTED_PURPOSE_TEXTS.HandlerUpdatePartial),
-      notes: [sourcePartUpdate, underLock],
-    }),
-    inputSchema,
-    members,
-  };
-}

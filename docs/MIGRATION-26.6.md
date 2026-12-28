@@ -684,6 +684,12 @@ it held (`HandlerCreate`, `HandlerUpdate`, `HandlerDelete`) are gone. Call `Hand
 `compactCreateSchemaFor`, `compactUpdateSchema`, `compactUpdateSchemaFor`, `compactDeleteSchema` and
 `compactDeleteSchemaFor`. `HandlerWrite`'s schema is its entry's `toolDefinition.inputSchema`.
 
+Nor those of the lock, activation and part-edit routes (`HandlerLock`, `HandlerActivate`, `HandlerUpdatePartial`):
+`compactLockSchema`, `compactLockSchemaFor`, `LOCK_ACTIONS`, `UNLOCK_NEEDS_HANDLE_WORDS`, `compactActivateSchema`,
+`compactActivateSchemaFor`, `compactActivateSchemaWithNamesFor`, `compactActivateSchemaWithoutNamesFor` and
+`handlerUpdatePartialDefinitionFor`. Call `HandlerWrite` with `action` `lock`, `unlock`, `activate`, or `update` with
+part `edits`.
+
 ## Compact resources under HandlerResource
 
 The compact binaries serve the resource tools as actions of one tool, `HandlerResource`. A resource is the MCP

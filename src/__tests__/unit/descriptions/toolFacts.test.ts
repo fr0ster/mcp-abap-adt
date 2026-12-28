@@ -13,8 +13,6 @@ import { TOOL_DEFINITION as UpdateBehaviorDefinition } from '../../../handlers/b
 import { TOOL_DEFINITION as GetEnhancementSpot } from '../../../handlers/enhancement/readonly/handleGetEnhancementSpot';
 import { TOOL_DEFINITION as GetEnhancements } from '../../../handlers/enhancement/readonly/handleGetEnhancements';
 import { TOOL_DEFINITION as GetWhereUsed } from '../../../handlers/system/readonly/handleGetWhereUsed';
-import { COMPACT_LOCK } from '../../../lib/adtProjections';
-import { compactLockSchemaFor } from '../../../lib/compact/compactSchemas';
 import { TOOL_DEFINITION as HandlerDebug } from '../../../lib/compact/debug/handleHandlerDebug';
 import {
   handlerSearchDefinitionFor,
@@ -28,9 +26,6 @@ function text(schema: z.ZodObject, name: string): string {
   assert.ok(words !== undefined, name);
   return words;
 }
-
-const without = <M extends string>(members: readonly M[], gone: string): M[] =>
-  members.filter((member) => member !== gone);
 
 const CLASS_ENHANCEMENT =
   'class enhancement (ENHO/XH) is not listed: it is among the users of the class';
@@ -86,13 +81,9 @@ describe('what a model would get wrong is said at the argument', () => {
     }
   });
 
-  it('a behavior pool is locked and its main source written as a class', () => {
-    const lock =
-      'A behavior implementation is locked by the lock of its class.';
+  it('a behavior pool has its main source written as a class', () => {
     const main =
       'The main source of the behavior pool is written as its class.';
-    const locked = COMPACT_LOCK.onprem;
-    assert.ok(text(compactLockSchemaFor(locked), 'object_type').includes(lock));
     // HandlerWrite says it where implementation_code is taken.
     assert.ok(
       text(
@@ -100,14 +91,5 @@ describe('what a model would get wrong is said at the argument', () => {
         'implementation_code',
       ).includes(main),
     );
-    for (const gone of ['CLASS', 'BEHAVIOR_IMPLEMENTATION']) {
-      assert.ok(
-        !text(
-          compactLockSchemaFor(without(locked, gone)),
-          'object_type',
-        ).includes(lock),
-        gone,
-      );
-    }
   });
 });

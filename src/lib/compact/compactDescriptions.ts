@@ -15,15 +15,6 @@ import {
   COMPACT_VALIDATE,
   type ProjectionVariant,
 } from '../adtProjections';
-import {
-  type DescriptionParts,
-  lockAnswersStateHandle,
-  toolDescription,
-  unlockUnderLock,
-} from '../description/index';
-import { purpose } from '../description/purpose';
-import { LOCK_ACTIONS } from './compactSchemas';
-import { ROUTED_PURPOSE_TEXTS } from './fieldTexts';
 import { READ_TYPES, type ReadType } from './readGroup';
 
 /** Each member as the description names it, with the arguments it takes. */
@@ -289,43 +280,6 @@ export function lockToken(member: LockMember): string {
   );
 }
 
-/** HandlerLock's actions, as its schema states them. */
-type LockAction = (typeof LOCK_ACTIONS)[number];
-
-/**
- * HandlerLock's parts on `variant`, naming `members` and `actions` (default:
- * all the variant's, both actions): each action's verb and its own note on
- * the state handle.
- */
-export function compactLockParts(
-  variant: ProjectionVariant,
-  _members: readonly LockMember[] = COMPACT_LOCK[variant],
-  actions: readonly LockAction[] = LOCK_ACTIONS,
-): DescriptionParts {
-  const locks = actions.includes('lock');
-  const unlocks = actions.includes('unlock');
-  const verb =
-    locks && unlocks ? 'locks or unlocks' : locks ? 'locks' : 'unlocks';
-  return {
-    purpose: purpose(
-      `${verb.charAt(0).toUpperCase()}${verb.slice(1)} ${ROUTED_PURPOSE_TEXTS.HandlerLock}.`,
-    ),
-    notes: [
-      ...(locks ? [lockAnswersStateHandle] : []),
-      ...(unlocks ? [unlockUnderLock] : []),
-    ],
-  };
-}
-
-/** HandlerLock's description on `variant`, naming `members` and `actions` (default: all). */
-export function compactLockDescription(
-  variant: ProjectionVariant,
-  members: readonly LockMember[] = COMPACT_LOCK[variant],
-  actions: readonly LockAction[] = LOCK_ACTIONS,
-): string {
-  return toolDescription(compactLockParts(variant, members, actions));
-}
-
 type ValidateMember = (typeof COMPACT_VALIDATE.onprem)[number];
 
 /** A HandlerValidate member with the arguments it takes. */
@@ -375,24 +329,6 @@ export function activateToken(member: ActivateMember): string {
   return member === 'FUNCTION_MODULE'
     ? 'FUNCTION_MODULE(object_name* as GROUP|MODULE, with function_group_name*, or alone)'
     : member;
-}
-
-/** HandlerActivate's parts on `variant`, naming `members` (default: all the variant's). */
-export function compactActivateParts(
-  variant: ProjectionVariant,
-  _members: readonly ActivateMember[] = COMPACT_ACTIVATE[variant],
-): DescriptionParts {
-  return {
-    purpose: purpose(ROUTED_PURPOSE_TEXTS.HandlerActivate),
-  };
-}
-
-/** HandlerActivate's description on `variant`, naming `members` (default: all the variant's). */
-export function compactActivateDescription(
-  variant: ProjectionVariant,
-  members: readonly ActivateMember[] = COMPACT_ACTIVATE[variant],
-): string {
-  return toolDescription(compactActivateParts(variant, members));
 }
 
 /** The compact tools whose `object_type` picks the object. */

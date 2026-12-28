@@ -39,8 +39,6 @@ interface Loaded {
   readonly narrowedTexts: () => string[];
   /** The texts a moved group's contract (`MOVED_CONTRACTS`) renders, over its open-action subsets: every `common.contract` word it uses. */
   readonly contractRendered: readonly string[];
-  /** The texts of the definitions HandlerRead and HandlerWrite route through (`ROUTES`). */
-  readonly routeTexts: readonly string[];
 }
 
 const TRANSPORTS: readonly Transport[] = ['stdio', 'http'];
@@ -87,26 +85,8 @@ before(async () => {
       textsIn(z.toJSONSchema(moved.schemaOf(open)), contractRendered);
     }
   }
-  // The routes' words: their definitions, built for HandlerRead and
-  // HandlerWrite to route through (`ROUTES`).
-  const routeTexts: string[] = [];
-  for (const [entries, route] of ROUTES) {
-    const { TOOL_DEFINITION: definition } = await import(
-      `../../../../${entries}/src/handlers/handle${route}.js`
-    );
-    for (const each of [
-      definition,
-      definition.variants?.onprem,
-      definition.variants?.cloud,
-    ]) {
-      if (each === undefined) continue;
-      routeTexts.push(each.description);
-      textsIn(z.toJSONSchema(each.inputSchema), routeTexts);
-    }
-  }
   loaded = {
     contractRendered,
-    routeTexts,
     core: sets.coreToolSets,
     compact: sets.compactToolSetsOf({
       readOnly: readOnly.compactReadOnlyEntries,
@@ -217,17 +197,6 @@ function textsOf(tools: readonly Frozen[]): string[] {
   return texts;
 }
 
-/**
- * The routes: tools no more, their definitions still built for HandlerRead
- * (`handleHandlerRead`) and HandlerWrite (`handleHandlerWrite`) to route
- * through, each with its words; by the package that holds its entry.
- */
-const ROUTES = [
-  ['compact-modify', 'HandlerActivate'],
-  ['compact-modify', 'HandlerLock'],
-  ['compact-modify', 'HandlerUpdatePartial'],
-] as const;
-
 describe('a compact text edited in its table moves compact, never core', () => {
   it('the table is marked before any module read it', () => {
     assert.ok(MARKS.size > 100, `${MARKS.size} texts marked`);
@@ -306,7 +275,6 @@ describe('a compact text edited in its table moves compact, never core', () => {
     const missing = [...MARKS].filter(
       ([where, token]) =>
         !notYetUsed(where, token) &&
-        !loaded.routeTexts.some((text) => text.includes(token)) &&
         !shown.some((text) => text.includes(token)),
     );
     assert.deepStrictEqual(

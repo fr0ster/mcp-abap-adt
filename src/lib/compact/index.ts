@@ -86,14 +86,8 @@ export {
 } from './compactRoutes.js';
 export {
   COMPACT_MAIN_PROGRAMS,
-  compactActivateSchema,
-  compactActivateSchemaFor,
-  compactActivateSchemaWithNamesFor,
-  compactActivateSchemaWithoutNamesFor,
   compactFeedSchema,
   compactGetDataSchema,
-  compactLockSchema,
-  compactLockSchemaFor,
   compactTransportSchema,
   DELETABLE_TYPES,
   DELETION_CHECK_TYPES,
@@ -108,10 +102,8 @@ export {
   handlerGetDataWithoutSqlDefinition,
   handlerGetDataWithSqlDefinition,
   handlerTransportDefinition,
-  LOCK_ACTIONS,
   TRANSPORT_ACTIONS,
   type TransportAction,
-  UNLOCK_NEEDS_HANDLE_WORDS,
 } from './compactSchemas.js';
 export { FIELD_TEXTS, PURPOSE_TEXTS } from './fieldTexts.js';
 export type { HeldLockAnswer, NotUnlockedAnswer } from './lockAnswers.js';
@@ -215,7 +207,6 @@ export {
   COMPACT_SOURCE_PART_ADT_TYPES,
   COMPACT_SOURCE_PART_CODES,
   COMPACT_UPDATE_PARTIAL,
-  handlerUpdatePartialDefinitionFor,
   PARTIAL_LISTS,
   PARTIAL_READS,
   type PartialList,

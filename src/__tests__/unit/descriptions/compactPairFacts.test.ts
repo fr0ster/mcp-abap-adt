@@ -12,7 +12,6 @@ import { TOOL_DEFINITION as GetFunctionInclude } from '../../../handlers/functio
 import { TOOL_DEFINITION as GetInclude } from '../../../handlers/include/readonly/handleGetInclude';
 import { TOOL_DEFINITION as GetObjectStructure } from '../../../handlers/system/readonly/handleGetObjectStructure';
 import { NARROWINGS } from '../../../lib/access/narrowing';
-import { compactLockDescription } from '../../../lib/compact/compactDescriptions';
 import {
   fullReadLeft,
   handlerReadDefinitionFor,
@@ -164,8 +163,14 @@ describe('the compact pairs say what each route does', () => {
     }
   });
 
-  it("HandlerLock's state_handle notes name their action", () => {
-    const both = compactLockDescription('onprem');
+  it("HandlerWrite's lock and unlock state_handle notes name their action", () => {
+    const both = NARROWINGS.get('HandlerWrite')?.definition(
+      'onprem',
+      ['CLASS'],
+      undefined,
+      ['lock', 'unlock'],
+    ).description;
+    assert.ok(both !== undefined);
     assert.ok(both.includes(lockAnswersStateHandle.text));
     assert.ok(both.includes(unlockUnderLock.text));
     assert.equal(both.includes(stateHandleAnswered.text), false);

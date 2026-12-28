@@ -143,21 +143,6 @@ export const FIELD_TEXTS = {
     part_diff:
       'Hunk line 1 is first_line (e.g. @@ -1,3 +1,3 @@), not include numbering.',
     include_diff: "Hunk line 1 is the include's first line.",
-
-    object_name: 'ABAP object name, as the part was read.',
-    function_group_name:
-      'Enclosing function group of a function module; without it, the group the repository search names.',
-    include:
-      "The include HandlerGetPartial gave the part in (its include): of a class its main source or a local include; of an interface, a program or a function module its own source; of an include the include; of a function group one of its includes. A program's include and a function module are written under their own type.",
-    source_hash:
-      'The source_hash of the version the diff rests on: as HandlerGetPartial gave it, or as this tool gave it after a change not yet activated.',
-    version:
-      "The version the diff rests on: active (default), or inactive for one's own unactivated change.",
-    edits: 'The edits to apply, at least one, each to its own place.',
-    lock_handle:
-      "The handle of the lock held on the include's object: the class for any of its includes; the program, interface, include or function module for its own source; for an include of a function group the include, locked as FUNCTION_INCLUDE with its function_group_name.",
-    transport_request:
-      'Transport request number, not a task. Required for transportable packages.',
   },
   HandlerSearch: {
     /** The `action` field's lead, before the open actions' words. */
@@ -303,32 +288,6 @@ export const FIELD_TEXTS = {
       'Order of the facets in the answer. Default: package, group, type.',
     with_versions: 'Include version information (default false).',
     ignore_short_descriptions: 'Leave out short descriptions (default false).',
-  },
-  HandlerActivate: {
-    parent: {
-      lead: 'The function group the object belongs to; its address is built from it.',
-      required: 'Required for',
-      include: 'a function include',
-      function_module: 'a function module',
-      and: ' and ',
-      module:
-        'A function module may leave it out: then the group the repository search names.',
-      texts:
-        'With PROG/PX, the function group whose text elements are activated.',
-    },
-
-    codeType: 'ADT object type code.',
-    object_name:
-      'Object name (single form). A function module is named alone, with function_group_name or without it: then the group the repository search names.',
-    function_group_name:
-      "A function module's function group (single form, FUNCTION_MODULE).",
-    objects: 'The objects activated together (list form).',
-    name: 'Object name.',
-    uri: 'Optional ADT object URI.',
-    preaudit: 'Run pre-audit checks before activation.',
-
-    object_adt_type: 'ADT object type code of the object (single form).',
-    object_type: 'ABAP object type, in the single form.',
   },
   HandlerRun: {
     action: 'The run',
@@ -821,19 +780,6 @@ export const FIELD_TEXTS = {
         'sorts the objects of a transport task and merges its duplicates',
     },
   },
-  HandlerLock: {
-    action:
-      'lock (default): lock the object for editing; unlock: release the lock lock_handle names.',
-    lock_handle: 'unlock: the lock handle the lock gave.',
-    super_package:
-      "PACKAGE: accepted for compatibility; the lock uses the package's name.",
-    function_group_name:
-      'FUNCTION_INCLUDE: the function group of the include. Required with it.',
-    object_name:
-      'Object name. A function module is named alone: then the group the repository search names; a function include by the include alone, its function group in function_group_name.',
-
-    pool: 'A behavior implementation is locked by the lock of its class.',
-  },
   HandlerGetData: {
     object_name: 'The table or CDS view read, all columns.',
     object_name_beside_sql:
@@ -1114,11 +1060,6 @@ export const ROUTED_PURPOSE_TEXTS = {
     "reads an object's historical versions, one of them, or the difference of two",
   HandlerReadTraces: 'lists the ABAP profiler traces recorded in the system',
   HandlerReadTraceView: 'reads or analyzes a view of a profiler trace',
-  HandlerUpdatePartial:
-    'Updates part of a source object under the lock object_type names, by a unified diff relative to the part or to the whole source it lies in.',
-  HandlerLock: 'a repository object of the type object_type names for editing',
-  HandlerActivate:
-    'Activates a repository object of the type object_type names, another object by its ADT type, or several objects together.',
 } as const;
 
 /**
@@ -1164,16 +1105,6 @@ export const OBJECT_TYPE_TEXTS = {
       METADATA_EXTENSION:
         'METADATA_EXTENSION requires package_name and description.',
       SERVICE_BINDING: 'SERVICE_BINDING requires package_name.',
-    },
-  },
-  HandlerLock: { base: 'Object type.', facts: {} },
-  HandlerUpdatePartial: {
-    base: 'The type whose lock the write runs under.',
-    facts: {
-      CLASS:
-        'CLASS: a class or its local includes, under the lock of the class.',
-      FUNCTION_GROUP:
-        'FUNCTION_GROUP: an include of the group, under the lock of that include, locked as FUNCTION_INCLUDE.',
     },
   },
 } satisfies Record<string, ObjectTypeTexts>;

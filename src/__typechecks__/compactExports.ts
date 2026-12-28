@@ -63,3 +63,24 @@ export type Delete = typeof compactShared.compactDeleteSchema;
 export type DeleteFor = typeof compactShared.compactDeleteSchemaFor;
 // @ts-expect-error compact-modify's write routes are no export: HandlerWrite create, update and delete
 export type WriteRoutes = typeof import('@mcp-abap-adt/compact-modify/routes');
+// @ts-expect-error HandlerLock's schema is no export: HandlerWrite lock and unlock
+export type Lock = typeof compactShared.compactLockSchema;
+// @ts-expect-error HandlerLock's schema builder is no export: HandlerWrite lock and unlock
+export type LockFor = typeof compactShared.compactLockSchemaFor;
+// @ts-expect-error HandlerLock's actions are no export: HandlerWrite lock and unlock
+export type LockActions = typeof compactShared.LOCK_ACTIONS;
+// @ts-expect-error HandlerLock's unlock words are no export: HandlerWrite unlock (WRITE_FILLED_NEEDS)
+export type UnlockWords = typeof compactShared.UNLOCK_NEEDS_HANDLE_WORDS;
+// @ts-expect-error HandlerActivate's schema is no export: HandlerWrite activate
+export type Activate = typeof compactShared.compactActivateSchema;
+// @ts-expect-error HandlerActivate's schema builder is no export: HandlerWrite activate
+export type ActivateFor = typeof compactShared.compactActivateSchemaFor;
+export type ActivateWithNamesFor =
+  // @ts-expect-error HandlerActivate's schema builder is no export: HandlerWrite activate
+  typeof compactShared.compactActivateSchemaWithNamesFor;
+export type ActivateWithoutNamesFor =
+  // @ts-expect-error HandlerActivate's schema builder is no export: HandlerWrite activate
+  typeof compactShared.compactActivateSchemaWithoutNamesFor;
+export type UpdatePartialDefinitionFor =
+  // @ts-expect-error HandlerUpdatePartial's definition is no export: HandlerWrite update with part edits
+  typeof compactShared.handlerUpdatePartialDefinitionFor;

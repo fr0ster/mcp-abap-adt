@@ -1,5 +1,5 @@
 /**
- * Compact `HandlerCreate` is one operation, the create: no validate, lock,
+ * Compact `HandlerWrite` create is one operation, the create: no validate, lock,
  * write, unlock, check or activate, no service-group read, no read-back
  * (spec §4.6, the owner's rule: a compact tool does one operation, the
  * consumer chains). There is no flag and no mode.
@@ -19,10 +19,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { format, isDeepStrictEqual } from 'node:util';
-import {
-  compactCreateSchema,
-  memberTokens,
-} from '@mcp-abap-adt/lib/compact-shared';
+import { COMPACT_CREATE, memberTokens } from '@mcp-abap-adt/lib/compact-shared';
 import type { HandlerContext } from '@mcp-abap-adt/lib/handlers';
 import {
   handleCreateAdobeForm,
@@ -46,15 +43,17 @@ import {
   handleCreateTableType,
   handleCreateTypeGroup,
 } from '@mcp-abap-adt/lib/handlers/write';
+import { callWrite } from '../../../src/__tests__/helpers/handlerWriteCalls';
 import {
   jsonFind,
   listedJson,
 } from '../../../src/__tests__/helpers/listedJson';
 import { setSystemContext } from '../../../src/__tests__/helpers/processSystemContext';
 import { LOCK_SUCCESS_XML } from '../../../src/__tests__/helpers/recordingConnection';
+import { handleCreateOnly } from '../../../src/handlers/common/low/handleCreateOnly';
+import { WRITE_CONTRACT } from '../../../src/lib/compact/write/definitions';
 import { resetSystemContextCache } from '../../../src/lib/systemContext';
-import { compactWriteRouterMap } from '../handlers/compactWriteRoutes';
-import { handleHandlerCreate } from '../handlers/handleHandlerCreate';
+import { TOOL_DEFINITION as WRITE } from '../handlers/handleHandlerWrite';
 
 // The process declares its system type, as every launcher requires: the ADT
 // client is the declared variant's (`variantOf`), never a default.
@@ -157,7 +156,7 @@ async function run(
   return { sent, answer };
 }
 
-/** Every type `HandlerCreate` creates, each with the arguments its create needs. */
+/** Every type `HandlerWrite` create creates, each with the arguments its create needs. */
 const TYPES: Array<[string, Record<string, unknown>]> = [
   [
     'PACKAGE',
@@ -290,10 +289,17 @@ const fullCreate =
     } as never);
   };
 
+/** HandlerWrite create, named as the type's create names its object. */
 const create =
   (object_type: string, fields: Record<string, unknown>) =>
   (context: HandlerContext) =>
-    handleHandlerCreate(context, { object_type, ...fields } as never);
+    callWrite('create', context, { object_type, ...fields });
+
+/** The create target alone, called as HandlerWrite calls it. */
+const createOnly =
+  (object_type: string, fields: Record<string, unknown>) =>
+  (context: HandlerContext) =>
+    handleCreateOnly(context, { object_type, ...fields } as never);
 
 const textOf = (answer?: Answer) => answer?.content?.[0]?.text ?? '';
 
@@ -313,22 +319,17 @@ const withSystemContext = () => {
  */
 const CORE_CHAINS = ['MESSAGE_CLASS', 'MESSAGE_CLASS_MESSAGE'];
 
-describe('HandlerCreate is one POST', () => {
+describe('HandlerWrite create is one POST', () => {
   withSystemContext();
 
-  it('covers every type of the create route', () => {
-    const withCreate = Object.entries(compactWriteRouterMap)
-      .filter(([, routes]) => routes.create !== undefined)
-      .map(([type]) => type)
-      .sort();
+  it('covers every type it creates; a type created by a chain is none of them', () => {
     assert.deepStrictEqual(
-      withCreate,
-      [
-        ...TYPES.map(([type]) => type),
-        ...CHAINS.map(([type]) => type),
-        ...CORE_CHAINS,
-      ].sort(),
+      [...COMPACT_CREATE.onprem].sort(),
+      [...TYPES.map(([type]) => type), ...CORE_CHAINS].sort(),
     );
+    for (const [type] of CHAINS) {
+      assert.ok(!COMPACT_CREATE.onprem.some((member) => member === type), type);
+    }
   });
 
   it('TRANSPORT is no type it creates: refused, nothing sent', async () => {
@@ -398,7 +399,7 @@ describe('HandlerCreate is one POST', () => {
 
   // 24.0.0 (D2, the owner): a program create takes no program type — SAP
   // ignores it on create (measured). One still given is not an argument of
-  // HandlerCreate: refused before any request, naming it.
+  // HandlerWrite: refused before any request, naming it.
   it('PROGRAM with program_type: refused before any request, naming it', async () => {
     const answered = await run(
       'answered',
@@ -412,16 +413,33 @@ describe('HandlerCreate is one POST', () => {
     assert.equal(answered.answer?.isError, true);
     assert.ok(
       textOf(answered.answer).includes(
-        'program_type is not an argument of HandlerCreate',
+        'program_type is not an argument of HandlerWrite',
       ),
     );
   });
 
   // A type whose create is a target tool's is parsed with that tool's
-  // schema: what the target requires or lists is refused in its words,
-  // naming the target, before any request (spec §3).
+  // schema: what the target lists is refused in its words, naming the
+  // target, before any request (spec §3).
+  it('PACKAGE with package_type X: refused by CreatePackage at package_type, before any request', async () => {
+    const answered = await run(
+      'answered',
+      create('PACKAGE', { ...fieldsOf('PACKAGE'), package_type: 'X' }),
+    );
+    assert.deepStrictEqual(answered.sent, []);
+    assert.equal(answered.answer?.isError, true);
+    assert.ok(
+      textOf(answered.answer).includes(
+        'Input validation error: Invalid arguments for tool CreatePackage: ',
+      ),
+    );
+    assert.ok(textOf(answered.answer).includes(' at package_type'));
+  });
+
+  // The object's name is HandlerWrite's object_name, which create needs:
+  // a call naming none is refused by the group's contract, before any
+  // request; the target's own schema requires it of a direct caller.
   for (const [objectType, change, target, at] of [
-    ['PACKAGE', { package_type: 'X' }, 'CreatePackage', 'package_type'],
     ['TABLE', { table_name: undefined }, 'CreateTable', 'table_name'],
     ['DDL', { ddl_name: undefined }, 'CreateDdl', 'ddl_name'],
     ['CLASS', { class_name: undefined }, 'CreateClass', 'class_name'],
@@ -442,7 +460,7 @@ describe('HandlerCreate is one POST', () => {
   ] satisfies [string, Record<string, unknown>, string, string][]) {
     it(
       format(
-        "%s with %o: refused by %s's schema at %s, before any request",
+        "%s with %o: refused by HandlerWrite's contract at object_name, and by %s's schema at %s called alone, before any request",
         objectType,
         change,
         target,
@@ -457,10 +475,20 @@ describe('HandlerCreate is one POST', () => {
         assert.equal(answered.answer?.isError, true);
         assert.ok(
           textOf(answered.answer).includes(
+            'Input validation error: Invalid arguments for tool HandlerWrite: object_name is required for create at object_name',
+          ),
+        );
+        const alone = await run(
+          'answered',
+          createOnly(objectType, { ...fieldsOf(objectType), ...change }),
+        );
+        assert.deepStrictEqual(alone.sent, []);
+        assert.ok(
+          textOf(alone.answer).includes(
             `Input validation error: Invalid arguments for tool ${target}: `,
           ),
         );
-        assert.ok(textOf(answered.answer).includes(` at ${at}`));
+        assert.ok(textOf(alone.answer).includes(` at ${at}`));
       },
     );
   }
@@ -499,11 +527,24 @@ describe('HandlerCreate is one POST', () => {
         fullTool,
       ),
       async () => {
-        const answered = await run('answered', create(objectType, fields));
+        // HandlerWrite create does not take the type: its contract refuses it.
+        const answered = await run(
+          'answered',
+          create(objectType, { ...fields, object_name: 'ZCL_A' }),
+        );
         assert.deepStrictEqual(answered.sent, []);
         assert.equal(answered.answer?.isError, true);
         assert.ok(
           textOf(answered.answer).includes(
+            'Input validation error: Invalid arguments for tool HandlerWrite: ',
+          ),
+        );
+        // The create target, called alone, names the full set's tool.
+        const alone = await run('answered', createOnly(objectType, fields));
+        assert.deepStrictEqual(alone.sent, []);
+        assert.equal(alone.answer?.isError, true);
+        assert.ok(
+          textOf(alone.answer).includes(
             `HandlerWrite create does not create ${objectType}: its create is a chain of requests, not one — use ${fullTool} of the full set`,
           ),
         );
@@ -514,14 +555,24 @@ describe('HandlerCreate is one POST', () => {
   for (const objectType of ['LOCAL_TYPES', 'RUNTIME_DUMP', 'NO_SUCH_TYPE']) {
     it(
       format(
-        '%s: a type with no create answers in the create route’s words',
+        '%s: a type with no create is refused, nothing sent; the create target answers in its own words',
         objectType,
       ),
       async () => {
-        const answered = await run('answered', create(objectType, {}));
+        const answered = await run(
+          'answered',
+          create(objectType, { object_name: 'ZOBJ' }),
+        );
         assert.deepStrictEqual(answered.sent, []);
         assert.ok(
           textOf(answered.answer).includes(
+            'Input validation error: Invalid arguments for tool HandlerWrite: ',
+          ),
+        );
+        const alone = await run('answered', createOnly(objectType, {}));
+        assert.deepStrictEqual(alone.sent, []);
+        assert.ok(
+          textOf(alone.answer).includes(
             `Unsupported create for object_type: ${objectType}`,
           ),
         );
@@ -633,10 +684,11 @@ const SAMPLE: Record<string, unknown> = {
 };
 
 /**
- * Every argument a caller of 18 could give `HandlerCreate` (its schema then)
- * and a few no create names: what the schema declares and no create sends is
- * refused; what it does not declare is refused by the parse too, naming it
- * (spec §3, the owner's decision for the create tools).
+ * Every argument a caller of 18 could give a create (its schema then) and a
+ * few no create names: what HandlerWrite create declares and the type's
+ * create does not send is refused; what it does not declare is refused by
+ * its contract, naming it (spec §3, §12, the owner's decision for the
+ * create tools).
  */
 const KNOWN: Record<string, 'string' | 'boolean' | 'number' | 'array'> = {
   activate: 'boolean',
@@ -660,10 +712,19 @@ const KNOWN: Record<string, 'string' | 'boolean' | 'number' | 'array'> = {
   lock_handle: 'string',
 };
 
-const schemaJson = listedJson(compactCreateSchema);
+const schemaJson = listedJson(WRITE.inputSchema);
 
-/** The arguments the schema declares. */
-const DECLARED = new Set(Object.keys(schemaJson.properties ?? {}));
+/** The fields that address the object: placed in the type's own fields. */
+const ADDRESS = ['object_type', 'object_name', 'parent_name'];
+
+/** The arguments HandlerWrite create declares beside the object's address. */
+const DECLARED = new Set<string>(
+  WRITE_CONTRACT.fields.create.takes.filter((name) => !ADDRESS.includes(name)),
+);
+
+/** Whether HandlerWrite's contract declares `name` for any action. */
+const declaredByWrite = (name: string) =>
+  Object.keys(schemaJson.properties ?? {}).includes(name);
 
 const kindOf = (name: string) =>
   KNOWN[name] ?? jsonFind(schemaJson, name)?.type;
@@ -748,7 +809,7 @@ const fieldsOf = (objectType: string) => TYPE_FIELDS.get(objectType) ?? {};
 const NOT_SENT_WORDS =
   'leave it out; then HandlerWrite lock, update with the lock_handle, unlock and activate';
 
-describe('HandlerCreate refuses an argument its create does not send', () => {
+describe('HandlerWrite create refuses an argument its create does not send', () => {
   withSystemContext();
 
   for (const [objectType, name, _shown, value] of NOT_SENT_CASES) {
@@ -778,7 +839,7 @@ describe('HandlerCreate refuses an argument its create does not send', () => {
   for (const [objectType, name] of ENUM_CASES) {
     it(
       format(
-        '%s with %s outside its listed values: refused by the schema before any request, naming it',
+        '%s with %s outside its listed values: refused by the contract before any request, naming it',
         objectType,
         name,
       ),
@@ -794,7 +855,7 @@ describe('HandlerCreate refuses an argument its create does not send', () => {
         assert.equal(answered.answer?.isError, true);
         assert.ok(
           textOf(answered.answer).includes(
-            'Input validation error: Invalid arguments for tool HandlerCreate: Invalid option',
+            'Input validation error: Invalid arguments for tool HandlerWrite: Invalid option',
           ),
         );
         assert.ok(textOf(answered.answer).includes(`at ${name}`));
@@ -805,7 +866,7 @@ describe('HandlerCreate refuses an argument its create does not send', () => {
   for (const [objectType, name, _shown, value] of UNDECLARED_CASES) {
     it(
       format(
-        '%s with %s = %s, which the schema does not declare: refused before any request, naming it',
+        '%s with %s = %s, which create does not declare: refused before any request, naming it',
         objectType,
         name,
         _shown,
@@ -819,34 +880,37 @@ describe('HandlerCreate refuses an argument its create does not send', () => {
         assert.equal(answered.answer?.isError, true);
         assert.ok(
           textOf(answered.answer).includes(
-            `${name} is not an argument of HandlerCreate`,
+            declaredByWrite(name)
+              ? `${name} is not an argument of action create`
+              : `${name} is not an argument of HandlerWrite`,
           ),
         );
       },
     );
   }
 
-  // Named in the schema's order: the parse hands the handler its arguments so.
+  // Named in the contract's order: its parse hands the handler its arguments so.
   it('names every argument it does not send', async () => {
     const answered = await run(
       'answered',
       create('STRUCTURE', {
         ...fieldsOf('STRUCTURE'),
         application: 'S',
-        program_name: 'ZPROG_A',
+        superclass: 'ZCL_SUPER',
       }),
     );
     assert.deepStrictEqual(answered.sent, []);
     assert.ok(
       textOf(answered.answer).includes(
-        'HandlerWrite create sends the create request alone: program_name, application are not sent',
+        'HandlerWrite create sends the create request alone: superclass, application are not sent',
       ),
     );
   });
 
-  // A declared argument given as undefined is absent: `superclass` is
-  // declared and DOMAIN's create does not send it. An undeclared one is
-  // refused whatever its value — the strict parse reads the key.
+  // An argument given as undefined is absent, declared or not: `superclass`
+  // is declared and DOMAIN's create does not send it; `activate` is no
+  // argument of HandlerWrite, whose contract reads a key given undefined as
+  // not given.
   it('an argument given as undefined is absent', async () => {
     const held = await run(
       'pending',
@@ -855,17 +919,12 @@ describe('HandlerCreate refuses an argument its create does not send', () => {
     assert.equal(held.sent.length, 1);
   });
 
-  it('an undeclared argument given as undefined is refused, naming it', async () => {
-    const answered = await run(
-      'answered',
+  it('an undeclared argument given as undefined is absent', async () => {
+    const held = await run(
+      'pending',
       create('DOMAIN', { ...fieldsOf('DOMAIN'), activate: undefined }),
     );
-    assert.deepStrictEqual(answered.sent, []);
-    assert.ok(
-      textOf(answered.answer).includes(
-        'activate is not an argument of HandlerCreate',
-      ),
-    );
+    assert.equal(held.sent.length, 1);
   });
 
   for (const [objectType] of TYPES.map(([type]) => [type])) {
@@ -932,22 +991,18 @@ describe('HandlerCreate refuses an argument its create does not send', () => {
   }
 });
 
-describe('the HandlerCreate schema and description', () => {
+describe('HandlerWrite create: its contract and the types it advertises', () => {
   it('create_only is not in the schema', () => {
-    assert.ok(
-      !Object.keys(schemaJson.properties ?? {}).includes('create_only'),
-    );
+    assert.ok(!declaredByWrite('create_only'));
   });
 
-  it('names only what some create sends', () => {
+  it('takes only what some create sends', () => {
     const sent = new Set([
       ...ACCEPTED_EVERYWHERE,
       ...Object.values(CARRIES).flat(),
     ]);
     assert.deepStrictEqual(
-      Object.keys(schemaJson.properties ?? {}).filter(
-        (name) => !sent.has(name),
-      ),
+      [...DECLARED].filter((name) => !sent.has(name)),
       [],
     );
   });

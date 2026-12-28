@@ -1,5 +1,5 @@
 /**
- * Compact `HandlerUpdate` is one ADT request: the write of the type under the
+ * Compact `HandlerWrite` update is one ADT request: the write of the type under the
  * caller's `lock_handle`, for every type but a function module — no lock,
  * unlock, check, activation, no read before the write and none after it. A
  * function module's metadata is read first, at the group given, and the
@@ -26,34 +26,30 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { format, isDeepStrictEqual } from 'node:util';
 import {
+  CLASS_INCLUDE_TYPES,
   COMPACT_UPDATE,
   compactLockSchema,
-  compactUpdateSchema,
-  compactUpdateSchemaFor,
   memberTokens,
+  WRITE_TYPES,
 } from '@mcp-abap-adt/lib/compact-shared';
 import type { HandlerContext } from '@mcp-abap-adt/lib/handlers';
 import { HeldLocks } from '@mcp-abap-adt/lib/state';
 import { moduleMetadataDocument } from '../../../src/__tests__/helpers/functionModuleMetadata';
+import { callWrite } from '../../../src/__tests__/helpers/handlerWriteCalls';
 import { holding } from '../../../src/__tests__/helpers/heldLocks';
-import {
-  declaredRequired,
-  jsonAt,
-  listedJson,
-} from '../../../src/__tests__/helpers/listedJson';
+import { jsonAt, listedJson } from '../../../src/__tests__/helpers/listedJson';
 import { setSystemContext } from '../../../src/__tests__/helpers/processSystemContext';
 import { LOCK_SUCCESS_XML } from '../../../src/__tests__/helpers/recordingConnection';
+import { handleUpdateUnderLock } from '../../../src/handlers/common/low/handleUpdateUnderLock';
+import { COMPACT_UPDATE_TAKES } from '../../../src/lib/compact/compactSchemas';
+import { WRITE_CONTRACT } from '../../../src/lib/compact/write/definitions';
 import { resetSystemContextCache } from '../../../src/lib/systemContext';
-import { compactWriteRouterMap } from '../handlers/compactWriteRoutes';
 import {
   TOOL_DEFINITION as HandlerLock,
   handleHandlerLock,
   handleHandlerLock as lockOrUnlock,
 } from '../handlers/handleHandlerLock';
-import {
-  handleHandlerUpdate,
-  TOOL_DEFINITION,
-} from '../handlers/handleHandlerUpdate';
+import { TOOL_DEFINITION } from '../handlers/handleHandlerWrite';
 
 /** An unlock, as the merged HandlerLock takes it: `action: 'unlock'`. */
 const handleHandlerUnlock = (
@@ -303,10 +299,22 @@ const SUB_RESOURCES: Array<[string, Record<string, unknown>]> = [
   ],
 ];
 
-const update =
+/** The update target alone, called as HandlerWrite calls it. */
+const updateUnderLock =
   (object_type: string, fields: Record<string, unknown>) =>
   (context: HandlerContext) =>
-    handleHandlerUpdate(context, { object_type, ...fields } as never);
+    handleUpdateUnderLock(context, { object_type, ...fields } as never);
+
+/**
+ * HandlerWrite update, named as the type's write names its object; the unit
+ * tests, which HandlerWrite does not write (HandlerTest's, D5), through the
+ * update target alone.
+ */
+const update = (object_type: string, fields: Record<string, unknown>) =>
+  object_type === 'UNIT_TEST'
+    ? updateUnderLock(object_type, fields)
+    : (context: HandlerContext) =>
+        callWrite('update', context, { object_type, ...fields });
 
 const underLock = (fields: Record<string, unknown>) => ({
   ...fields,
@@ -336,16 +344,12 @@ const withSystemContext = () => {
  */
 const CORE_CHAINS = ['MESSAGE_CLASS', 'MESSAGE_CLASS_MESSAGE'];
 
-describe('HandlerUpdate is one write under lock_handle', () => {
+describe('HandlerWrite update is one write under lock_handle', () => {
   withSystemContext();
 
-  it('covers every type of the update route', () => {
-    const withUpdate = Object.entries(compactWriteRouterMap)
-      .filter(([, routes]) => routes.update !== undefined)
-      .map(([type]) => type)
-      .sort();
+  it('covers every type it writes', () => {
     assert.deepStrictEqual(
-      withUpdate,
+      [...COMPACT_UPDATE.onprem].sort(),
       [
         ...new Set([...TYPES, ...SUB_RESOURCES, ...FORMS].map(([t]) => t)),
         ...CORE_CHAINS,
@@ -541,12 +545,15 @@ describe('HandlerUpdate is one write under lock_handle', () => {
       async () => {
         // A service binding's publication runs under the empty handle its
         // lock may answer; every other type needs one.
-        // Absent, the schema refuses it (it requires the key); empty, the
-        // handler does.
+        // Absent, HandlerWrite refuses it (its rule of the type); empty, the
+        // update target does — as it does absent, for the unit tests it
+        // writes alone.
         const absent: Array<[string | undefined, string]> = [
           [
             undefined,
-            'Input validation error: Invalid arguments for tool HandlerUpdate: Invalid input: expected string, received undefined at lock_handle',
+            objectType === 'UNIT_TEST'
+              ? 'lock_handle is required'
+              : 'Input validation error: Invalid arguments for tool HandlerWrite: lock_handle is required for update at lock_handle',
           ],
         ];
         if (objectType !== 'SERVICE_BINDING') {
@@ -581,7 +588,8 @@ describe('HandlerUpdate is one write under lock_handle', () => {
 
   // A type whose write is a target tool's is parsed with that tool's
   // schema: a name it requires, absent, is refused in its words, naming the
-  // target, before any request (spec §3).
+  // target, before any request (spec §3). Through HandlerWrite the name is
+  // its object_name, which update needs: its contract refuses the call.
   for (const [objectType, name, target] of [
     ['TABLE', 'table_name', 'UpdateTableLow'],
     ['STRUCTURE', 'structure_name', 'UpdateStructureLow'],
@@ -595,7 +603,7 @@ describe('HandlerUpdate is one write under lock_handle', () => {
   ]) {
     it(
       format(
-        "%s without %s: refused by %s's schema, before any request",
+        "%s without %s: refused by HandlerWrite's contract, and by %s's schema called alone, before any request",
         objectType,
         name,
         target,
@@ -610,10 +618,23 @@ describe('HandlerUpdate is one write under lock_handle', () => {
         assert.equal(answered.answer?.isError, true);
         assert.ok(
           textOf(answered.answer).includes(
+            'Input validation error: Invalid arguments for tool HandlerWrite: object_name is required for update at object_name',
+          ),
+        );
+        const alone = await run(
+          'answered',
+          updateUnderLock(
+            objectType,
+            underLock({ ...fields, [name]: undefined }),
+          ),
+        );
+        assert.deepStrictEqual(alone.sent, []);
+        assert.ok(
+          textOf(alone.answer).includes(
             `Input validation error: Invalid arguments for tool ${target}: `,
           ),
         );
-        assert.ok(textOf(answered.answer).includes(` at ${name}`));
+        assert.ok(textOf(alone.answer).includes(` at ${name}`));
       },
     );
   }
@@ -621,17 +642,27 @@ describe('HandlerUpdate is one write under lock_handle', () => {
   for (const objectType of ['TRANSPORT', 'RUNTIME_DUMP', 'NO_SUCH_TYPE']) {
     it(
       format(
-        '%s: a type with no update answers in the update route’s words',
+        '%s: a type with no update is refused, nothing sent; the update target answers in its own words',
         objectType,
       ),
       async () => {
         const answered = await run(
           'answered',
-          update(objectType, { lock_handle: LOCK }),
+          update(objectType, { object_name: 'ZOBJ', lock_handle: LOCK }),
         );
         assert.deepStrictEqual(answered.sent, []);
         assert.ok(
           textOf(answered.answer).includes(
+            'Input validation error: Invalid arguments for tool HandlerWrite: ',
+          ),
+        );
+        const alone = await run(
+          'answered',
+          updateUnderLock(objectType, { lock_handle: LOCK }),
+        );
+        assert.deepStrictEqual(alone.sent, []);
+        assert.ok(
+          textOf(alone.answer).includes(
             `Unsupported update for object_type: ${objectType}`,
           ),
         );
@@ -643,7 +674,7 @@ describe('HandlerUpdate is one write under lock_handle', () => {
 /** The types `part` is taken by, as the refusal names them. */
 const PART_WORDS = 'part is not an argument of object_type';
 
-describe('HandlerUpdate part: the include’s source or its metadata', () => {
+describe('HandlerWrite update part: the include’s source or its metadata', () => {
   withSystemContext();
 
   const include = { include_name: 'ZINCL_A', source_code: 'source text' };
@@ -681,7 +712,7 @@ describe('HandlerUpdate part: the include’s source or its metadata', () => {
     assert.equal(held.sent[0].data, document);
   });
 
-  // A part the schema does not list is refused by the parse, in its words.
+  // A part the contract does not list is refused by its parse, in its words.
   it('INCLUDE with a part of no such name: refused before any request', async () => {
     const answered = await run(
       'answered',
@@ -691,26 +722,25 @@ describe('HandlerUpdate part: the include’s source or its metadata', () => {
     assert.equal(answered.answer?.isError, true);
     assert.ok(
       textOf(answered.answer).includes(
-        'Input validation error: Invalid arguments for tool HandlerUpdate: Invalid option: expected one of "source"|"metadata"|"layout" at part',
+        'Input validation error: Invalid arguments for tool HandlerWrite: Invalid option: expected one of "source"|"metadata"|"layout"|"edits" at part',
       ),
     );
   });
 
   const others = TYPES.filter(([type]) => type !== 'INCLUDE');
 
-  for (const [objectType, part, fields] of others.flatMap(([type, fields]) =>
-    ['metadata', 'source'].map((part) => [type, part, fields] as const),
-  )) {
+  const written = others.filter(([type]) => type !== 'UNIT_TEST');
+
+  for (const [objectType, fields] of written) {
     it(
       format(
-        '%s with part %s: refused before any request, naming the types that take it',
+        '%s with part metadata: refused before any request, naming the types that take it',
         objectType,
-        part,
       ),
       async () => {
         const answered = await run(
           'answered',
-          update(objectType, underLock({ ...fields, part })),
+          update(objectType, underLock({ ...fields, part: 'metadata' })),
         );
         assert.deepStrictEqual(answered.sent, []);
         assert.equal(answered.answer?.isError, true);
@@ -721,6 +751,45 @@ describe('HandlerUpdate part: the include’s source or its metadata', () => {
     );
   }
 
+  // HandlerWrite's part source is the object's source, of every type (D5):
+  // the same write as without a part.
+  for (const [objectType, fields] of written) {
+    it(
+      format('%s with part source: the write without a part', objectType),
+      async () => {
+        // A publication takes no transport request.
+        const locked =
+          objectType === 'SERVICE_BINDING' ? publicationUnderLock : underLock;
+        const plain = await run('pending', update(objectType, locked(fields)));
+        const sourced = await run(
+          'pending',
+          update(objectType, locked({ ...fields, part: 'source' })),
+        );
+        assert.ok(plain.sent.length > 0);
+        assert.deepStrictEqual(sourced.sent, plain.sent);
+      },
+    );
+  }
+
+  it('UNIT_TEST with a part: not a type HandlerWrite updates (D5), refused before any request', async () => {
+    const fields = others.find(([type]) => type === 'UNIT_TEST')?.[1] ?? {};
+    for (const part of ['metadata', 'source']) {
+      const answered = await run('answered', (context) =>
+        callWrite('update', context, {
+          object_type: 'UNIT_TEST',
+          ...underLock({ ...fields, part }),
+        }),
+      );
+      assert.deepStrictEqual(answered.sent, [], part);
+      assert.ok(
+        textOf(answered.answer).includes(
+          'Input validation error: Invalid arguments for tool HandlerWrite: ',
+        ),
+        part,
+      );
+    }
+  });
+
   it('part declares no schema default', () => {
     const part = schemaProperties.part;
     assert.ok(typeof part === 'object');
@@ -728,30 +797,37 @@ describe('HandlerUpdate part: the include’s source or its metadata', () => {
     assert.equal(typeof description, 'string');
     assert.deepStrictEqual(rest, {
       type: 'string',
-      enum: ['source', 'metadata', 'layout'],
+      enum: ['source', 'metadata', 'layout', 'edits'],
     });
   });
 });
 
-const schemaProperties = listedJson(compactUpdateSchema).properties ?? {};
+const schemaProperties =
+  listedJson(TOOL_DEFINITION.inputSchema).properties ?? {};
 
-describe('the HandlerUpdate schema and description', () => {
-  it('requires object_type, and lock_handle of every type but the message types', () => {
-    assert.deepStrictEqual(
-      [...declaredRequired(compactUpdateSchema)],
-      ['object_type'],
-    );
-    const underLock = COMPACT_UPDATE.onprem.filter(
-      (type) => !CORE_CHAINS.includes(type),
-    );
-    assert.deepStrictEqual(
-      [...declaredRequired(compactUpdateSchemaFor(underLock))].sort(),
-      ['lock_handle', 'object_type'],
-    );
-    for (const object_type of COMPACT_UPDATE.onprem) {
+/** Every field some type of update takes (`COMPACT_UPDATE_TAKES`). */
+const UPDATE_FIELDS = new Set<string>([
+  ...COMPACT_UPDATE_TAKES.every,
+  ...Object.values(COMPACT_UPDATE_TAKES.members).flatMap(
+    (names) => names ?? [],
+  ),
+]);
+
+describe('HandlerWrite update: its rules and the types it advertises', () => {
+  withSystemContext();
+
+  it('needs lock_handle of every type but the message types', async () => {
+    for (const object_type of WRITE_TYPES.update.onprem) {
+      const answered = await run(
+        'answered',
+        update(object_type, { object_name: 'ZOBJ' }),
+      );
+      assert.deepStrictEqual(answered.sent, [], object_type);
       assert.equal(
-        compactUpdateSchema.safeParse({ object_type }).success,
-        CORE_CHAINS.includes(object_type),
+        textOf(answered.answer).includes(
+          'lock_handle is required for update at lock_handle',
+        ),
+        !CORE_CHAINS.includes(object_type),
         object_type,
       );
     }
@@ -771,8 +847,10 @@ describe('the HandlerUpdate schema and description', () => {
     'super_package',
     'behavior_definition',
   ]) {
-    it(format('%s is not in the schema', name), () => {
-      assert.ok(!Object.keys(schemaProperties).includes(name));
+    it(format('%s is not taken by update', name), () => {
+      assert.ok(
+        !WRITE_CONTRACT.fields.update.takes.some((field) => field === name),
+      );
     });
   }
 
@@ -796,7 +874,7 @@ describe('the HandlerUpdate schema and description', () => {
     assert.doesNotMatch(TOOL_DEFINITION.description, /Handler[A-Z]/);
   });
 
-  it('transport_request is in the schema', () => {
+  it('transport_request is in the contract', () => {
     assert.ok(Object.keys(schemaProperties).includes('transport_request'));
   });
 
@@ -811,7 +889,7 @@ describe('the HandlerUpdate schema and description', () => {
     );
   });
 
-  it('advertises every type it writes, with only schema arguments', () => {
+  it('advertises every type it writes, with only arguments a type takes', () => {
     const description: string = memberTokens('HandlerUpdate', 'onprem');
     const start = description.indexOf('object_type required:');
     assert.ok(start >= 0);
@@ -837,7 +915,7 @@ describe('the HandlerUpdate schema and description', () => {
       assert.deepStrictEqual(
         {
           type,
-          foreign: args.filter((arg) => !(arg in schemaProperties)),
+          foreign: args.filter((arg) => !UPDATE_FIELDS.has(arg)),
         },
         { type, foreign: [] },
       );
@@ -913,11 +991,21 @@ describe('HandlerLock and HandlerUnlock take the service types', () => {
     );
   }
 
-  it('HandlerUpdate’s schema names every type it writes', () => {
-    const named = jsonAt(listedJson(compactUpdateSchema), 'object_type').enum;
+  it('HandlerWrite’s schema names every type it writes, a class include as CLASS', () => {
+    const named = jsonAt(
+      listedJson(TOOL_DEFINITION.inputSchema),
+      'object_type',
+    ).enum;
     assert.ok(Array.isArray(named));
+    const includes: readonly string[] = Object.values(CLASS_INCLUDE_TYPES);
     for (const type of new Set(TYPES.map(([t]) => t))) {
-      assert.ok(named.some((e) => isDeepStrictEqual(e, type)));
+      // The unit tests are HandlerTest's (D5).
+      if (type === 'UNIT_TEST') continue;
+      const written = includes.includes(type) ? 'CLASS' : type;
+      assert.ok(
+        named.some((e) => isDeepStrictEqual(e, written)),
+        type,
+      );
     }
   });
 

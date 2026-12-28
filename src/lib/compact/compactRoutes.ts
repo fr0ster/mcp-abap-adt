@@ -3,8 +3,8 @@
  *
  * The compact facade is a router: `object_type` plus an operation selects a
  * high-tier handler and the arguments pass straight through. The routes
- * themselves live in two modules, `compactReadRoutes` and `compactWriteRoutes`,
- * because a read-only tool list must be assemblable without a write handler
+ * themselves live in two modules, `compactReadRoutes` and compact-modify's
+ * `writeTargets` (what HandlerWrite calls), because a read-only tool list must be assemblable without a write handler
  * anywhere in its module graph — capability decided by what is imported, not by a
  * flag a caller could pass. This module holds what both halves need: the handler
  * shape, the map shape, and the dispatch. It imports no handler, so importing it

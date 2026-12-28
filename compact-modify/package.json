@@ -26,11 +26,6 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
       "require": "./dist/index.js"
-    },
-    "./routes": {
-      "types": "./dist/handlers/compactWriteRoutes.d.ts",
-      "import": "./dist/handlers/compactWriteRoutes.js",
-      "require": "./dist/handlers/compactWriteRoutes.js"
     }
   },
   "files": [

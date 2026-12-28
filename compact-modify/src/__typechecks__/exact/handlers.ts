@@ -11,14 +11,6 @@ import {
   handleHandlerActivate,
 } from '../../handlers/handleHandlerActivate';
 import {
-  TOOL_DEFINITION as HandlerCreate,
-  handleHandlerCreate,
-} from '../../handlers/handleHandlerCreate';
-import {
-  TOOL_DEFINITION as HandlerDelete,
-  handleHandlerDelete,
-} from '../../handlers/handleHandlerDelete';
-import {
   TOOL_DEFINITION as HandlerLock,
   handleHandlerLock,
 } from '../../handlers/handleHandlerLock';
@@ -30,10 +22,6 @@ import {
   TOOL_DEFINITION as HandlerTransport,
   handleHandlerTransport,
 } from '../../handlers/handleHandlerTransport';
-import {
-  TOOL_DEFINITION as HandlerUpdate,
-  handleHandlerUpdate,
-} from '../../handlers/handleHandlerUpdate';
 
 /** The arguments `H` takes. */
 type ArgsOf<H> = H extends (context: HandlerContext, args: infer A) => unknown
@@ -47,11 +35,8 @@ type Accepts<S extends z.ZodType, H> = [z.output<S>] extends [ArgsOf<H>]
 
 export const pairings = [
   defineTool(HandlerActivate, handleHandlerActivate),
-  defineTool(HandlerCreate, handleHandlerCreate),
-  defineTool(HandlerDelete, handleHandlerDelete),
   defineTool(HandlerLock, handleHandlerLock),
   defineTool(HandlerRun, handleHandlerRun),
-  defineTool(HandlerUpdate, handleHandlerUpdate),
   defineTool(HandlerTransport, handleHandlerTransport),
 ];
 
@@ -63,26 +48,6 @@ export const handlerActivateOnprem: Accepts<
 export const handlerActivateCloud: Accepts<
   (typeof HandlerActivate.variants)['cloud']['inputSchema'],
   typeof handleHandlerActivate
-> = true;
-
-export const handlerCreateOnprem: Accepts<
-  (typeof HandlerCreate.variants)['onprem']['inputSchema'],
-  typeof handleHandlerCreate
-> = true;
-
-export const handlerCreateCloud: Accepts<
-  (typeof HandlerCreate.variants)['cloud']['inputSchema'],
-  typeof handleHandlerCreate
-> = true;
-
-export const handlerDeleteOnprem: Accepts<
-  (typeof HandlerDelete.variants)['onprem']['inputSchema'],
-  typeof handleHandlerDelete
-> = true;
-
-export const handlerDeleteCloud: Accepts<
-  (typeof HandlerDelete.variants)['cloud']['inputSchema'],
-  typeof handleHandlerDelete
 > = true;
 
 export const handlerLockOnprem: Accepts<
@@ -103,14 +68,4 @@ export const handlerRunOnprem: Accepts<
 export const handlerRunCloud: Accepts<
   (typeof HandlerRun.variants)['cloud']['inputSchema'],
   typeof handleHandlerRun
-> = true;
-
-export const handlerUpdateOnprem: Accepts<
-  (typeof HandlerUpdate.variants)['onprem']['inputSchema'],
-  typeof handleHandlerUpdate
-> = true;
-
-export const handlerUpdateCloud: Accepts<
-  (typeof HandlerUpdate.variants)['cloud']['inputSchema'],
-  typeof handleHandlerUpdate
 > = true;

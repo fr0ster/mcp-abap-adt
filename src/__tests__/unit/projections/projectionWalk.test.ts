@@ -29,23 +29,11 @@ import {
 } from '@mcp-abap-adt/interfaces-adt';
 import { handleHandlerActivate } from '../../../../compact-modify/src/handlers/handleHandlerActivate';
 import {
-  TOOL_DEFINITION as HandlerCreate,
-  handleHandlerCreate,
-} from '../../../../compact-modify/src/handlers/handleHandlerCreate';
-import {
-  TOOL_DEFINITION as HandlerDelete,
-  handleHandlerDelete,
-} from '../../../../compact-modify/src/handlers/handleHandlerDelete';
-import {
   TOOL_DEFINITION as HandlerLock,
   handleHandlerLock,
   handleHandlerLock as lockOrUnlock,
 } from '../../../../compact-modify/src/handlers/handleHandlerLock';
 import { handleHandlerRun } from '../../../../compact-modify/src/handlers/handleHandlerRun';
-import {
-  TOOL_DEFINITION as HandlerUpdate,
-  handleHandlerUpdate,
-} from '../../../../compact-modify/src/handlers/handleHandlerUpdate';
 import {
   TOOL_DEFINITION as HandlerRead,
   handleHandlerRead,
@@ -53,6 +41,8 @@ import {
 import { handleHandlerTest } from '../../../../compact-readonly-entries/src/handlers/handleHandlerTest';
 import { handleHandlerWriteReads } from '../../../../compact-readonly-entries/src/handlers/handleHandlerWriteReads';
 import { handleActivateObjects } from '../../../handlers/common/high/handleActivateObjects';
+import { handleDeleteOnly } from '../../../handlers/common/low/handleDeleteOnly';
+import { handleUpdateUnderLock } from '../../../handlers/common/low/handleUpdateUnderLock';
 import { handleGetObjectVersionDiff } from '../../../handlers/common/readonly/handleGetObjectVersionDiff';
 import { handleGetObjectVersionSource } from '../../../handlers/common/readonly/handleGetObjectVersionSource';
 import { handleGetObjectVersions } from '../../../handlers/common/readonly/handleGetObjectVersions';
@@ -105,6 +95,7 @@ import { READ_TYPES } from '../../../lib/compact/readGroup';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { resetSystemContextCache } from '../../../lib/systemContext';
 import { declareSystemKind } from '../../../lib/systemKind';
+import { callWrite } from '../../helpers/handlerWriteCalls';
 import { holding } from '../../helpers/heldLocks';
 import { setSystemContext } from '../../helpers/processSystemContext';
 import { PROJECTED_ARGUMENTS } from '../../helpers/projectedArguments';
@@ -426,11 +417,38 @@ const PREVIEW_ROUTE: Route = {
 const codeRoutes = (codes: readonly string[]) =>
   new Map(codes.map((code): [string, Route] => [code, codeRoute(code)]));
 
+/**
+ * The member tables the walk reads a write's arguments from: the old route
+ * names, by which the projections and their tables are still named.
+ */
+const HandlerCreate = { name: 'HandlerCreate' };
+const HandlerUpdate = { name: 'HandlerUpdate' };
+const HandlerDelete = { name: 'HandlerDelete' };
+
+/**
+ * HandlerWrite's update and delete, through its entry; the unit tests, which
+ * HandlerWrite does not write (D5), through the target alone.
+ */
+const handleHandlerUpdate = (
+  context: HandlerContext,
+  args: Record<string, unknown>,
+) =>
+  args.object_type === 'UNIT_TEST'
+    ? handleUpdateUnderLock(context, args as never)
+    : callWrite('update', context, args);
+const handleHandlerDelete = (
+  context: HandlerContext,
+  args: Record<string, unknown>,
+) =>
+  args.object_type === 'UNIT_TEST'
+    ? handleDeleteOnly(context, args as never)
+    : callWrite('delete', context, args);
+
 const WALKS: Readonly<Record<string, Walk>> = {
   'HandlerCreate.object_type': walk({
     values: COMPACT_CREATE,
     send: (context, value, variant) =>
-      handleHandlerCreate(context, {
+      callWrite('create', context, {
         ...compactArguments(stated(HandlerCreate, variant), value),
         object_type: value,
       }),

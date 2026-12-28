@@ -18,12 +18,12 @@
  *      lists nothing of it
  *   -> UpdateIncludeMetadata (description changed) -> metadata reads back changed
  *   -> ActivateIncludeLow -> ActivateObjects PROG/I
- *   -> compact HandlerLock, HandlerUpdate (source, then part 'metadata'),
+ *   -> compact HandlerLock, HandlerWrite update (source, then part 'metadata'),
  *      HandlerUnlock, HandlerRead both parts, HandlerValidate (a free name),
  *      HandlerDeletionCheck, HandlerActivate
  *   -> DeleteInclude -> CreateInclude of the same name right after (SAP's
  *      answer recorded as sent; when it creates, deleted again, absence read)
- *   -> a second include through HandlerCreate / HandlerDelete
+ *   -> a second include through HandlerWrite create / delete
  *   -> afterAll: whatever is left deleted, the package last; SearchObject by
  *      the run's names answers no hit.
  *
@@ -40,13 +40,11 @@ import { compactReadOnlyEntries } from '@mcp-abap-adt/compact-readonly-entries';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import * as z from 'zod';
 import { handleHandlerActivate } from '../../../../../compact-modify/src/handlers/handleHandlerActivate';
-import { handleHandlerCreate } from '../../../../../compact-modify/src/handlers/handleHandlerCreate';
-import { handleHandlerDelete } from '../../../../../compact-modify/src/handlers/handleHandlerDelete';
 import {
   handleHandlerLock,
   handleHandlerLock as lockOrUnlock,
 } from '../../../../../compact-modify/src/handlers/handleHandlerLock';
-import { handleHandlerUpdate } from '../../../../../compact-modify/src/handlers/handleHandlerUpdate';
+import { handleHandlerWrite } from '../../../../../compact-modify/src/handlers/handleHandlerWrite';
 import {
   TOOL_DEFINITION as HANDLER_READ,
   handleHandlerRead,
@@ -381,11 +379,12 @@ systemsDescribe(['onprem'], 'Include High-Level Handlers Integration', () => {
           }),
       );
 
-      const compactSource = `${source}* written through HandlerUpdate ${RUN}\n`;
-      await must(`HandlerUpdate INCLUDE ${INCLUDE} source`, () =>
-        handleHandlerUpdate(context, {
+      const compactSource = `${source}* written through HandlerWrite update ${RUN}\n`;
+      await must(`HandlerWrite update INCLUDE ${INCLUDE} source`, () =>
+        handleHandlerWrite(context, {
+          action: 'update',
           object_type: 'INCLUDE',
-          include_name: INCLUDE,
+          object_name: INCLUDE,
           source_code: compactSource,
           lock_handle: handle,
         }),
@@ -405,10 +404,11 @@ systemsDescribe(['onprem'], 'Include High-Level Handlers Integration', () => {
         throw new Error('HandlerRead metadata answered no document');
       }
       const compactDescription = `${description} (compact ${RUN})`;
-      await must(`HandlerUpdate INCLUDE ${INCLUDE} metadata`, () =>
-        handleHandlerUpdate(context, {
+      await must(`HandlerWrite update INCLUDE ${INCLUDE} metadata`, () =>
+        handleHandlerWrite(context, {
+          action: 'update',
           object_type: 'INCLUDE',
-          include_name: INCLUDE,
+          object_name: INCLUDE,
           part: 'metadata',
           source_code: withRootDescription(compactDocument, compactDescription),
           lock_handle: handle,
@@ -523,22 +523,24 @@ systemsDescribe(['onprem'], 'Include High-Level Handlers Integration', () => {
       await run.create(
         'include',
         COMPACT_INCLUDE,
-        `HandlerCreate INCLUDE ${COMPACT_INCLUDE}`,
+        `HandlerWrite create INCLUDE ${COMPACT_INCLUDE}`,
         () =>
-          handleHandlerCreate(context, {
+          handleHandlerWrite(context, {
+            action: 'create',
             object_type: 'INCLUDE',
-            include_name: COMPACT_INCLUDE,
+            object_name: COMPACT_INCLUDE,
             package_name: PACKAGE,
             description,
           }),
       );
       await run.remove(
         COMPACT_INCLUDE,
-        `HandlerDelete INCLUDE ${COMPACT_INCLUDE}`,
+        `HandlerWrite delete INCLUDE ${COMPACT_INCLUDE}`,
         () =>
-          handleHandlerDelete(context, {
+          handleHandlerWrite(context, {
+            action: 'delete',
             object_type: 'INCLUDE',
-            include_name: COMPACT_INCLUDE,
+            object_name: COMPACT_INCLUDE,
           }),
       );
     });

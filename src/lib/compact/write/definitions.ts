@@ -668,9 +668,47 @@ export type HandlerWriteArgs = {
   readonly superclass?: string | undefined;
   readonly behavior_definition?: string | undefined;
   readonly root_entity?: string | undefined;
-  readonly implementation_type?: string | undefined;
+  readonly implementation_type?: z.output<typeof C.implementation_type>;
   readonly service_definition_name?: string | undefined;
   readonly service_binding_version?: string | undefined;
+  readonly master_language?: string | undefined;
+  readonly package_type?: string | undefined;
+  readonly software_component?: string | undefined;
+  readonly transport_layer?: string | undefined;
+  readonly record_changes?: boolean | undefined;
+  readonly application_component?: string | undefined;
+  readonly final?: boolean | undefined;
+  readonly create_protected?: boolean | undefined;
+  readonly application?: string | undefined;
+  readonly abap_language_version?: z.output<typeof C.abap_language_version>;
+  readonly service_name?: string | undefined;
+  readonly service_version?: string | undefined;
+  readonly binding_variant?: z.output<typeof C.binding_variant>;
+  readonly desired_publication_state?: z.output<
+    typeof U.desired_publication_state
+  >;
+  readonly msgtext?: string | undefined;
+  readonly self_explanatory?: boolean | undefined;
+  readonly source_code?: string | undefined;
+  readonly ddl_code?: string | undefined;
+  readonly ddl_source?: string | undefined;
+  readonly implementation_code?: string | undefined;
+  readonly test_class_source?: string | undefined;
+  readonly data_provider?: string | undefined;
+  readonly layout?: string | undefined;
+  readonly data_class?: z.output<typeof U.data_class>;
+  readonly size_category?: z.output<typeof U.size_category>;
+  readonly buffering?: z.output<typeof U.buffering>;
+  readonly storage_type?: z.output<typeof U.storage_type>;
+  readonly sharing_type?: z.output<typeof U.sharing_type>;
+  readonly load_unit?: z.output<typeof U.load_unit>;
+  readonly translation?: z.output<typeof U.translation>;
+  readonly logging_enabled?: z.output<typeof U.logging_enabled>;
+  readonly is_writable_by_amdp?: boolean | undefined;
+  readonly symbols?: z.output<typeof U.symbols>;
+  readonly selections?: z.output<typeof U.selections>;
+  readonly headings?: z.output<typeof U.headings>;
+  readonly detail?: SharedValue<'detail'> | undefined;
   readonly [field: string]: unknown;
 };
 

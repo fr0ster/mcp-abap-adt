@@ -10,10 +10,8 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { BasicAuthProvider } from '@mcp-abap-adt/auth-providers';
-import { handleHandlerCreate } from '../../../../compact-modify/src/handlers/handleHandlerCreate';
-import { handleHandlerDelete } from '../../../../compact-modify/src/handlers/handleHandlerDelete';
 import { handleHandlerLock } from '../../../../compact-modify/src/handlers/handleHandlerLock';
-import { handleHandlerUpdate } from '../../../../compact-modify/src/handlers/handleHandlerUpdate';
+import { handleHandlerWrite } from '../../../../compact-modify/src/handlers/handleHandlerWrite';
 import { handleDeletePackage } from '../../../handlers/package/high/handleDeletePackage';
 import { resetSystemContextCache } from '../../../lib/systemContext';
 import {
@@ -77,10 +75,11 @@ async function workflow() {
   });
   const steps = softSteps(connection, () => {});
   ownedObjectsOf(connection).exists('package', PACKAGE);
-  await steps.create('class', NAME, `HandlerCreate CLASS ${NAME}`, () =>
-    handleHandlerCreate(context, {
+  await steps.create('class', NAME, `HandlerWrite create CLASS ${NAME}`, () =>
+    handleHandlerWrite(context, {
+      action: 'create',
       object_type: 'CLASS',
-      class_name: NAME,
+      object_name: NAME,
       package_name: PACKAGE,
       description: 'continuity',
     }),
@@ -99,10 +98,11 @@ async function workflow() {
       }),
   );
   network.cut();
-  const failed = steps.must(`HandlerUpdate CLASS ${NAME}`, () =>
-    handleHandlerUpdate(context, {
+  const failed = steps.must(`HandlerWrite update CLASS ${NAME}`, () =>
+    handleHandlerWrite(context, {
+      action: 'update',
       object_type: 'CLASS',
-      class_name: NAME,
+      object_name: NAME,
       source_code: 'class zcl_continuity.',
       lock_handle: handle,
     }),
@@ -110,9 +110,10 @@ async function workflow() {
   const cleanUp = () =>
     steps.cleanUp(['class', 'package'], {
       class: (name) =>
-        handleHandlerDelete(context, {
+        handleHandlerWrite(context, {
+          action: 'delete',
           object_type: 'CLASS',
-          class_name: name,
+          object_name: name,
         }),
       package: (name) =>
         handleDeletePackage(context, {

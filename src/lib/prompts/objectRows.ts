@@ -734,9 +734,9 @@ function writeToken(
   if (open === -1 || !token.endsWith(')')) return token;
   const placement =
     action === 'activate' ? undefined : placementOf(action, member);
-  const dropped = [placement?.name, placement?.parent].filter(
-    (field): field is string => field !== undefined,
-  );
+  const dropped: string[] = [];
+  if (placement !== undefined) dropped.push(placement.name);
+  if (placement?.parent !== undefined) dropped.push(placement.parent);
   const rest = token
     .slice(open + 1, -1)
     .split(', ')

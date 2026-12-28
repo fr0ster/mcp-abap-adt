@@ -15,7 +15,7 @@ import {
   handleHandlerLock,
   handleHandlerLock as lockOrUnlock,
 } from '../handlers/handleHandlerLock';
-import { handleHandlerUpdate } from '../handlers/handleHandlerUpdate';
+import { handleHandlerWrite } from '../handlers/handleHandlerWrite';
 
 /** An unlock, as the merged HandlerLock takes it: `action: 'unlock'`. */
 const handleHandlerUnlock = (
@@ -46,7 +46,7 @@ it('HandlerLock without held locks is refused, sending nothing', async () => {
   assert.deepStrictEqual(connection.requests, []);
 });
 
-it('HandlerUnlock and HandlerUpdate without held locks are refused, sending nothing', async () => {
+it('HandlerUnlock and HandlerWrite update without held locks are refused, sending nothing', async () => {
   const { connection, context } = bare();
   const unlocked = await handleHandlerUnlock(context, {
     object_type: 'CLASS',
@@ -56,9 +56,10 @@ it('HandlerUnlock and HandlerUpdate without held locks are refused, sending noth
   assert.ok(
     textOf(unlocked).includes('lock_handle is not held by this instance'),
   );
-  const updated = await handleHandlerUpdate(context, {
+  const updated = await handleHandlerWrite(context, {
+    action: 'update',
     object_type: 'CLASS',
-    class_name: 'ZCL_A',
+    object_name: 'ZCL_A',
     source_code: 'placeholder source',
     lock_handle: 'LOCK_HANDLE_PLACEHOLDER',
   });

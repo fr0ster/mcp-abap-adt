@@ -42,9 +42,6 @@
         "../compact-readonly-entries/src/handlers/compactReadRoutes.ts"
       ],
       "@mcp-abap-adt/compact-modify": ["../compact-modify/src/index.ts"],
-      "@mcp-abap-adt/compact-modify/routes": [
-        "../compact-modify/src/handlers/compactWriteRoutes.ts"
-      ],
       "@mcp-abap-adt/server-runtime/stdio": [
         "../server-runtime/src/stdio/launcher.ts"
       ],

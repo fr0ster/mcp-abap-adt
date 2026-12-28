@@ -16,14 +16,14 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import {
-  TOOL_DEFINITION as HandlerCreate,
-  handleHandlerCreate,
-} from '../../../compact-modify/src/handlers/handleHandlerCreate';
-import {
   TOOL_DEFINITION as HandlerLock,
   handleHandlerLock,
   handleHandlerLock as lockOrUnlock,
 } from '../../../compact-modify/src/handlers/handleHandlerLock';
+import {
+  TOOL_DEFINITION as HandlerWrite,
+  handleHandlerWrite,
+} from '../../../compact-modify/src/handlers/handleHandlerWrite';
 import {
   handleLockObject,
   TOOL_DEFINITION as LockObjectLow,
@@ -62,8 +62,8 @@ type Send = (context: HandlerContext, args: ToolArgs) => Promise<unknown>;
 const TOOLS: Readonly<Record<string, Send>> = {
   CreatePackage: (context, args) =>
     defineTool(CreatePackage, handleCreatePackage).call(context, args),
-  HandlerCreate: (context, args) =>
-    defineTool(HandlerCreate, handleHandlerCreate).call(context, args),
+  HandlerWrite: (context, args) =>
+    defineTool(HandlerWrite, handleHandlerWrite).call(context, args),
   LockObjectLow: (context, args) =>
     defineTool(LockObjectLow, handleLockObject).call(context, args),
   HandlerLock: (context, args) =>
@@ -146,10 +146,11 @@ describe('a top-level package: no super package', () => {
   const creates: ReadonlyArray<readonly [string, ToolArgs]> = [
     ['CreatePackage', { package_name: PACKAGE, transport_layer: 'ZLAYER' }],
     [
-      'HandlerCreate',
+      'HandlerWrite',
       {
+        action: 'create',
         object_type: 'PACKAGE',
-        package_name: PACKAGE,
+        object_name: PACKAGE,
         transport_layer: 'ZLAYER',
       },
     ],

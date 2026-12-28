@@ -1,6 +1,6 @@
 /**
  * The compact sub-resource types: `TABLE_SETTINGS` and the three text
- * elements types are read by HandlerRead, written by HandlerUpdate under the
+ * elements types are read by HandlerRead, written by HandlerWrite update under the
  * caller's lock (one operation: no lock, unlock or activation inside), and
  * locked by HandlerLock / HandlerUnlock (the settings' TABT lock, the text
  * elements' TEXT lock).
@@ -34,9 +34,9 @@ import {
   handleHandlerLock as lockOrUnlock,
 } from '../../../../compact-modify/src/handlers/handleHandlerLock';
 import {
-  TOOL_DEFINITION as HandlerUpdate,
-  handleHandlerUpdate,
-} from '../../../../compact-modify/src/handlers/handleHandlerUpdate';
+  TOOL_DEFINITION as HandlerWrite,
+  handleHandlerWrite,
+} from '../../../../compact-modify/src/handlers/handleHandlerWrite';
 import {
   TOOL_DEFINITION as HandlerRead,
   handleHandlerRead,
@@ -46,6 +46,7 @@ import {
   readToken,
   updateToken,
 } from '../../../lib/compact/compactDescriptions';
+import { WRITE_TYPES } from '../../../lib/compact/write/definitions';
 import { defineTool } from '../../../lib/handlers';
 import { resetSystemContextCache } from '../../../lib/systemContext';
 import { declareSystemKind } from '../../../lib/systemKind';
@@ -300,14 +301,24 @@ describe('HandlerRead: the parts of the text elements', () => {
   });
 });
 
-describe("HandlerUpdate: the sub-resources under the caller's lock", () => {
+/** HandlerWrite update, through its entry: its contract parses the call. */
+const handleHandlerUpdate = (
+  context: Parameters<typeof handleHandlerWrite>[0],
+  args: Record<string, unknown>,
+) =>
+  defineTool(HandlerWrite, handleHandlerWrite).call(context, {
+    action: 'update',
+    ...args,
+  });
+
+describe("HandlerWrite update: the sub-resources under the caller's lock", () => {
   it('writes TABLE_SETTINGS as the patch alone: its read and its PUT, no LOCK, UNLOCK or activation', async () => {
     const { connection, requests } = system('onprem');
     const result = await handleHandlerUpdate(
       { connection, logger: undefined, heldLocks: holding(HANDLE) },
       {
         object_type: 'TABLE_SETTINGS',
-        table_name: 'ZMCP_TS',
+        object_name: 'ZMCP_TS',
         data_class: 'APPL1',
         lock_handle: HANDLE,
       },
@@ -326,13 +337,14 @@ describe("HandlerUpdate: the sub-resources under the caller's lock", () => {
   it('refuses area_key_fields beside a buffering type other than G, with nothing sent', async () => {
     const { connection, requests } = system('onprem');
     const args = {
+      action: 'update',
       object_type: 'TABLE_SETTINGS',
-      table_name: 'ZMCP_TS',
+      object_name: 'ZMCP_TS',
       buffering: { type: 'P', area_key_fields: 2 },
       lock_handle: HANDLE,
     } as const;
-    assert.equal(HandlerUpdate.inputSchema.safeParse(args).success, false);
-    // The route parses with the same schema: refused as an input error.
+    assert.equal(HandlerWrite.inputSchema.safeParse(args).success, false);
+    // The entry parses with the same schema: refused as an input error.
     await assert.rejects(
       handleHandlerUpdate(
         { connection, logger: undefined, heldLocks: holding(HANDLE) },
@@ -349,7 +361,7 @@ describe("HandlerUpdate: the sub-resources under the caller's lock", () => {
       { connection, logger: undefined, heldLocks: holding(HANDLE) },
       {
         object_type: 'FUNCTION_GROUP_TEXT_ELEMENTS',
-        function_group_name: 'ZFG_X',
+        object_name: 'ZFG_X',
         symbols: [SYMBOL],
         lock_handle: HANDLE,
       },
@@ -362,7 +374,7 @@ describe("HandlerUpdate: the sub-resources under the caller's lock", () => {
 
   it('offers PROGRAM_TEXT_ELEMENTS on premise and not on the cloud', () => {
     const membersOn = (variant: 'onprem' | 'cloud') =>
-      HandlerUpdate.variants[variant].members ?? [];
+      WRITE_TYPES.update[variant];
     assert.ok(membersOn('onprem').includes('PROGRAM_TEXT_ELEMENTS'));
     assert.ok(!membersOn('cloud').includes('PROGRAM_TEXT_ELEMENTS'));
     for (const variant of ['onprem', 'cloud'] as const) {
@@ -379,7 +391,7 @@ describe("HandlerUpdate: the sub-resources under the caller's lock", () => {
   it('the read-only compact build reads the four types and writes none', () => {
     const names = readOnlyToolNames();
     assert.ok(names.has('HandlerRead'));
-    assert.ok(!names.has('HandlerUpdate'));
+    assert.ok(!names.has('HandlerWrite'));
   });
 });
 
@@ -403,7 +415,7 @@ describe('HandlerActivate: the text elements of a program', () => {
 });
 
 describe('HandlerLock, lock and unlock: the sub-resources', () => {
-  it("offers a program's text elements on premise and not on the cloud, as HandlerUpdate", () => {
+  it("offers a program's text elements on premise and not on the cloud, as HandlerWrite update", () => {
     for (const definition of [HandlerLock]) {
       assert.ok(
         (definition.variants.onprem.members ?? []).includes(

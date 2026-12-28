@@ -1,5 +1,5 @@
 /**
- * Compact `HandlerDelete` is one ADT request (spec §4.6, the owner's rule:
+ * Compact `HandlerWrite` delete is one ADT request (spec §4.6, the owner's rule:
  * compact is one request per tool call) — a function module's after its
  * metadata read at the group given (#2: SAP ignores the group of a module's
  * address):
@@ -20,23 +20,20 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { format, isDeepStrictEqual } from 'node:util';
-import {
-  compactDeleteSchema,
-  memberTokens,
-} from '@mcp-abap-adt/lib/compact-shared';
+import { memberTokens, WRITE_TYPES } from '@mcp-abap-adt/lib/compact-shared';
 import type { HandlerContext } from '@mcp-abap-adt/lib/handlers';
 import { HeldLocks } from '@mcp-abap-adt/lib/state';
 import { corpusBody } from '../../../src/__tests__/helpers/adtCorpus';
 import { assertMatchObject } from '../../../src/__tests__/helpers/assertions';
 import { moduleMetadataDocument } from '../../../src/__tests__/helpers/functionModuleMetadata';
+import { callWrite } from '../../../src/__tests__/helpers/handlerWriteCalls';
 import { holdingLockOf } from '../../../src/__tests__/helpers/heldLocks';
 import { jsonAt, listedJson } from '../../../src/__tests__/helpers/listedJson';
 import { DELETION_TYPES } from '../../../src/handlers/common/low/deletionTargets';
-import { compactWriteRouterMap } from '../handlers/compactWriteRoutes';
-import {
-  handleHandlerDelete,
-  TOOL_DEFINITION,
-} from '../handlers/handleHandlerDelete';
+import { handleDeleteOnly } from '../../../src/handlers/common/low/handleDeleteOnly';
+import { COMPACT_DELETE_TAKES } from '../../../src/lib/compact/compactSchemas';
+import { WRITE_CONTRACT } from '../../../src/lib/compact/write/definitions';
+import { TOOL_DEFINITION } from '../handlers/handleHandlerWrite';
 
 // The process declares its system type, as every launcher requires: the ADT
 // client is the declared variant's (`variantOf`), never a default.
@@ -109,16 +106,24 @@ async function settle(): Promise<void> {
 
 type Run = { sent: Sent[]; answer?: Answer };
 
+/**
+ * HandlerWrite delete of `args`, named as the type's delete names its
+ * object; the unit tests, which HandlerWrite does not delete (HandlerTest's,
+ * D5), and `alone`, through the delete target alone.
+ */
 async function run(
   mode: Mode,
   args: Record<string, unknown>,
   heldLocks?: HeldLocks,
+  alone = args.object_type === 'UNIT_TEST',
 ): Promise<Run> {
   const { connection, sent } = recording(mode);
-  const pending = handleHandlerDelete(
-    // Unless a case gives its own, the instance locked what it writes under.
-    contextOver(connection, heldLocks ?? holdingLockOf(args)),
-    args as never,
+  // Unless a case gives its own, the instance locked what it writes under.
+  const context = contextOver(connection, heldLocks ?? holdingLockOf(args));
+  const pending = (
+    alone
+      ? handleDeleteOnly(context, args as never)
+      : callWrite('delete', context, args)
   ) as Promise<Answer>;
   if (mode === 'pending') {
     pending.catch(() => undefined);
@@ -228,13 +233,15 @@ const ALL_TYPES = [
   'ADOBE_FORM',
 ];
 
-describe('HandlerDelete is one request', () => {
-  it('covers every type of the delete route', () => {
-    const withDelete = Object.entries(compactWriteRouterMap)
-      .filter(([, routes]) => routes.delete !== undefined)
-      .map(([type]) => type)
-      .sort();
-    assert.deepStrictEqual(withDelete, [...ALL_TYPES].sort());
+/** The class includes HandlerWrite deletes as CLASS with include; the unit tests are HandlerTest's (D5). */
+const DROPPED = INCLUDES.map(([t]) => t);
+
+describe('HandlerWrite delete is one request', () => {
+  it('covers every type it deletes', () => {
+    assert.deepStrictEqual(
+      [...WRITE_TYPES.delete.onprem].sort(),
+      ALL_TYPES.filter((type) => !DROPPED.includes(type)).sort(),
+    );
   });
 
   it('deletes by the deletion request exactly the types the deletion check asks about', () => {
@@ -475,7 +482,14 @@ describe('HandlerDelete is one request', () => {
           });
           assert.deepStrictEqual(answered.sent, []);
           assert.equal(answered.answer?.isError, true);
-          assert.ok(textOf(answered.answer).includes('class_name is required'));
+          // Absent, it is HandlerWrite's object_name, which delete needs.
+          assert.ok(
+            textOf(answered.answer).includes(
+              class_name === undefined && objectType !== 'UNIT_TEST'
+                ? 'object_name is required for delete at object_name'
+                : 'class_name is required',
+            ),
+          );
         }
       },
     );
@@ -498,16 +512,27 @@ describe('HandlerDelete is one request', () => {
 
   for (const [objectType, fields] of DELETIONS) {
     it(
-      format('%s: without its name refused before any request', objectType),
+      format(
+        '%s: without its name refused before any request — by HandlerWrite, and by the delete target alone',
+        objectType,
+      ),
       async () => {
         const [field] = Object.keys(fields);
-        const answered = await run('answered', {
+        const args = {
           object_type: objectType,
           ...fields,
           [field]: undefined,
-        });
+        };
+        const answered = await run('answered', args);
         assert.deepStrictEqual(answered.sent, []);
-        assert.ok(textOf(answered.answer).includes(`${field} is required`));
+        assert.ok(
+          textOf(answered.answer).includes(
+            'object_name is required for delete at object_name',
+          ),
+        );
+        const alone = await run('answered', args, undefined, true);
+        assert.deepStrictEqual(alone.sent, []);
+        assert.ok(textOf(alone.answer).includes(`${field} is required`));
       },
     );
   }
@@ -515,14 +540,29 @@ describe('HandlerDelete is one request', () => {
   for (const objectType of ['TRANSPORT', 'RUNTIME_DUMP', 'NO_SUCH_TYPE']) {
     it(
       format(
-        '%s: a type with no delete answers in the delete route’s words',
+        '%s: a type with no delete is refused, nothing sent; the delete target answers in its own words',
         objectType,
       ),
       async () => {
-        const answered = await run('answered', { object_type: objectType });
+        const answered = await run('answered', {
+          object_type: objectType,
+          object_name: 'ZOBJ',
+        });
         assert.deepStrictEqual(answered.sent, []);
         assert.ok(
           textOf(answered.answer).includes(
+            'Input validation error: Invalid arguments for tool HandlerWrite: ',
+          ),
+        );
+        const alone = await run(
+          'answered',
+          { object_type: objectType },
+          undefined,
+          true,
+        );
+        assert.deepStrictEqual(alone.sent, []);
+        assert.ok(
+          textOf(alone.answer).includes(
             `Unsupported delete for object_type: ${objectType}`,
           ),
         );
@@ -531,9 +571,18 @@ describe('HandlerDelete is one request', () => {
   }
 });
 
-const schemaProperties = listedJson(compactDeleteSchema).properties ?? {};
+const schemaProperties =
+  listedJson(TOOL_DEFINITION.inputSchema).properties ?? {};
 
-describe('the HandlerDelete schema and description', () => {
+/** Every field some type of delete takes (`COMPACT_DELETE_TAKES`). */
+const DELETE_FIELDS = new Set<string>([
+  ...COMPACT_DELETE_TAKES.every,
+  ...Object.values(COMPACT_DELETE_TAKES.members).flatMap(
+    (names) => names ?? [],
+  ),
+]);
+
+describe('HandlerWrite delete: its contract and the types it advertises', () => {
   for (const name of [
     'activate_on_delete',
     'force_new_connection',
@@ -544,41 +593,31 @@ describe('the HandlerDelete schema and description', () => {
     });
   }
 
-  it('object_type names exactly the types with a delete route', () => {
-    const withDelete = Object.entries(compactWriteRouterMap)
-      .filter(([, routes]) => routes.delete !== undefined)
-      .map(([type]) => type)
-      .sort();
-    assert.deepStrictEqual(
-      [
-        ...(jsonAt(listedJson(compactDeleteSchema), 'object_type').enum ?? []),
-      ].sort(),
-      withDelete,
-    );
+  it('object_type names every type it deletes, a class include as CLASS', () => {
+    const named =
+      jsonAt(listedJson(TOOL_DEFINITION.inputSchema), 'object_type').enum ?? [];
+    for (const type of WRITE_TYPES.delete.onprem) {
+      assert.ok(named.includes(type), type);
+    }
   });
 
   it('deletes a table type on ABAP cloud, and no include there', () => {
-    const members =
-      jsonAt(
-        listedJson(TOOL_DEFINITION.variants.cloud.inputSchema),
-        'object_type',
-      ).enum ?? [];
+    const members = WRITE_TYPES.delete.cloud;
     assert.ok(members.includes('TABLE_TYPE'));
     assert.ok(!members.includes('INCLUDE'));
   });
 
-  it('lock_handle and transport_request are in the schema', () => {
-    const keys = Object.keys(schemaProperties);
+  it('lock_handle and transport_request are taken by delete', () => {
     for (const key of ['lock_handle', 'transport_request']) {
-      assert.ok(keys.some((e) => isDeepStrictEqual(e, key)));
+      assert.ok(
+        WRITE_CONTRACT.fields.delete.takes.some((e) =>
+          isDeepStrictEqual(e, key),
+        ),
+      );
     }
   });
 
-  it('names no other tool', () => {
-    assert.doesNotMatch(TOOL_DEFINITION.description, /Handler[A-Z]/);
-  });
-
-  it('advertises every type it deletes, with only schema arguments; lock_handle for the includes and the type group alone', () => {
+  it('advertises every type it deletes, with only arguments a type takes; lock_handle for the includes and the type group alone', () => {
     const description: string = memberTokens('HandlerDelete', 'onprem');
     const start = description.indexOf('object_type required:');
     assert.ok(start >= 0);
@@ -608,7 +647,7 @@ describe('the HandlerDelete schema and description', () => {
       assert.deepStrictEqual(
         {
           type,
-          foreign: args.filter((arg) => !(arg in schemaProperties)),
+          foreign: args.filter((arg) => !DELETE_FIELDS.has(arg)),
           lock: args.includes('lock_handle'),
         },
         { type, foreign: [], lock: includeTypes.includes(type) },

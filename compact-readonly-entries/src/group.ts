@@ -11,7 +11,7 @@
  * needs a tool list assembled from modules that carry no write route at all.
  *
  * This group is that list. Its module graph reaches `compactReadRoutes` and never
- * `compactWriteRoutes`, and `compactCapabilitySplit.test.ts` asserts that of the
+ * `writeTargets`, and `compactCapabilitySplit.test.ts` asserts that of the
  * imports rather than of the intention.
  *
  * **Where the line is: whether the call changes the system.** A lock is an

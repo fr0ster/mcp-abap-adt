@@ -676,6 +676,11 @@ entry builders stay, and each entry carries its `toolDefinition`: `@mcp-abap-adt
 `compactReadOnlyEntries` and `compactDataEntries`, `@mcp-abap-adt/compact-modify` `compactModifyEntries` and
 `compactRunEntries`, each with its handler groups and routes, as before.
 
+`@mcp-abap-adt/compact-modify` no longer exports `./routes` (`compactWriteRouterMap`, `routeCompactWrite`): the routes
+it held (`HandlerCreate`, `HandlerUpdate`, `HandlerDelete`) are gone. Call `HandlerWrite` with `action` `create`,
+`update` or `delete` (its entry is among `compactModifyEntries()`), or the targets it calls, exported by
+`@mcp-abap-adt/lib/handlers/write`: `handleCreateOnly`, `handleUpdateUnderLock`, `handleDeleteOnly`.
+
 ## Compact resources under HandlerResource
 
 The compact binaries serve the resource tools as actions of one tool, `HandlerResource`. A resource is the MCP

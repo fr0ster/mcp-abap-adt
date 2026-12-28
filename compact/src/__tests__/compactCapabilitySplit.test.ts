@@ -92,14 +92,14 @@ describe('the compact capability split holds across the packages', () => {
     );
   });
 
-  it('the read-only package links no write route file', () => {
-    assert.deepStrictEqual(localFiles(readOnly, /compactWriteRoutes\.ts$/), []);
+  it('the read-only package links no write target file', () => {
+    assert.deepStrictEqual(localFiles(readOnly, /writeTargets\.ts$/), []);
   });
 
   it('the modifying package does name the write barrel', () => {
     // The other direction, so a split that simply lost the routes fails too.
     assert.ok([...modify.bare].includes('@mcp-abap-adt/lib/handlers/write'));
-    assert.equal(localFiles(modify, /compactWriteRoutes\.ts$/).length, 1);
+    assert.equal(localFiles(modify, /writeTargets\.ts$/).length, 1);
   });
 
   it('the command serves both halves', () => {
@@ -152,9 +152,10 @@ describe('the compact capability split holds across the packages', () => {
     // calls the version and element reads directly. The deletion-check and
     // validate routes went (T23b step 2): HandlerWrite calls their targets
     // directly. The object-part route went (T23b step 3): HandlerRead calls
-    // the object parts' reads directly.
+    // the object parts' reads directly. The create, update and delete
+    // routes went (T23b step 4): HandlerWrite calls their targets directly.
     assert.equal(read.length, 6);
-    assert.equal(write.length, 9);
+    assert.equal(write.length, 6);
     assert.deepStrictEqual(
       read.filter((name) => write.includes(name)),
       [],

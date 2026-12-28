@@ -24,17 +24,28 @@ import {
 } from '@mcp-abap-adt/compact-readonly-entries';
 import * as z from 'zod';
 import * as activateRoute from '../../../../compact-modify/src/handlers/handleHandlerActivate';
-import * as createRoute from '../../../../compact-modify/src/handlers/handleHandlerCreate';
-import * as deleteRoute from '../../../../compact-modify/src/handlers/handleHandlerDelete';
 import * as lockRoute from '../../../../compact-modify/src/handlers/handleHandlerLock';
-import * as updateRoute from '../../../../compact-modify/src/handlers/handleHandlerUpdate';
+import * as handlerWrite from '../../../../compact-modify/src/handlers/handleHandlerWrite';
 import * as writeReads from '../../../../compact-readonly-entries/src/handlers/handleHandlerWriteReads';
+import { handleCreateOnly } from '../../../handlers/common/low/handleCreateOnly';
+import { handleDeleteOnly } from '../../../handlers/common/low/handleDeleteOnly';
+import { handleUpdateUnderLock } from '../../../handlers/common/low/handleUpdateUnderLock';
+import {
+  COMPACT_CREATE,
+  COMPACT_DELETE,
+  COMPACT_UPDATE,
+} from '../../../lib/adtProjections';
 import {
   isObjectTypeTool,
   memberTokens,
 } from '../../../lib/compact/compactDescriptions';
 import { isMessageClassType } from '../../../lib/compact/compactObjectTypes';
-import { LOCK_ACTIONS } from '../../../lib/compact/compactSchemas';
+import {
+  COMPACT_CREATE_TAKES,
+  COMPACT_DELETE_TAKES,
+  COMPACT_UPDATE_TAKES,
+  LOCK_ACTIONS,
+} from '../../../lib/compact/compactSchemas';
 import { syntaxTypesOn } from '../../../lib/compact/test/definitions';
 import { writeTypesOf } from '../../../lib/compact/write/definitions';
 import {
@@ -45,6 +56,11 @@ import {
 } from '../../../lib/handlers/interfaces';
 import { resetSystemContextCache } from '../../../lib/systemContext';
 import { declareSystemKind } from '../../../lib/systemKind';
+import {
+  callWrite,
+  type ObjectWrite,
+  writeArgsOf,
+} from '../../helpers/handlerWriteCalls';
 import { holdingLockOf } from '../../helpers/heldLocks';
 import { listedJson } from '../../helpers/listedJson';
 import {
@@ -169,15 +185,29 @@ interface Recorded {
 }
 
 /**
- * The routes HandlerWrite delegates each action to (compact regroup,
- * 2026-12-25), by the names the record keeps: HandlerWrite translates its
- * call to the route's arguments and the route sends the requests, so the
- * requests recorded per route are the ones HandlerWrite sends.
+ * HandlerWrite's actions (compact regroup, 2026-12-25), by the names the
+ * record keeps: each case is HandlerWrite's call of the action, so the
+ * requests recorded per name are the ones HandlerWrite sends.
  */
 const WRITE_ROUTES: readonly HandlerEntry[] = [
-  defineTool(createRoute.TOOL_DEFINITION, createRoute.handleHandlerCreate),
-  defineTool(updateRoute.TOOL_DEFINITION, updateRoute.handleHandlerUpdate),
-  defineTool(deleteRoute.TOOL_DEFINITION, deleteRoute.handleHandlerDelete),
+  throughTarget(
+    'HandlerCreate',
+    'create',
+    COMPACT_CREATE_TAKES,
+    COMPACT_CREATE,
+  ),
+  throughTarget(
+    'HandlerUpdate',
+    'update',
+    COMPACT_UPDATE_TAKES,
+    COMPACT_UPDATE,
+  ),
+  throughTarget(
+    'HandlerDelete',
+    'delete',
+    COMPACT_DELETE_TAKES,
+    COMPACT_DELETE,
+  ),
   defineTool(lockRoute.TOOL_DEFINITION, lockRoute.handleHandlerLock),
   defineTool(
     activateRoute.TOOL_DEFINITION,
@@ -238,6 +268,71 @@ function throughWrite(
       variants: { onprem: variant('onprem'), cloud: variant('cloud') },
     },
     call: (context, args) => write.call(context, { ...args, action }),
+  };
+}
+
+/**
+ * HandlerWrite's `action` under the record's `name`: a case names its
+ * object as the type's target reads it, the arguments the type takes
+ * (`takes`) listed per kind over `members`, and the call is HandlerWrite's
+ * (`callWrite` places the name in `object_name`). The unit tests, which
+ * HandlerWrite does not write (D5), go to the target alone; so does a case
+ * that names no object (a type group's: no value for its name), which
+ * HandlerWrite's contract refuses before its target, as its own tests pin
+ * (`object_name is required for <action>`): the record keeps the target's
+ * refusal.
+ */
+function throughTarget(
+  name: string,
+  action: ObjectWrite,
+  takes: {
+    readonly every: readonly string[];
+    readonly members: {
+      readonly [member: string]: readonly string[] | undefined;
+    };
+  },
+  members: { readonly [V in Variant]: readonly string[] },
+): HandlerEntry {
+  // Each field as HandlerWrite declares it, where it does: an enum's first
+  // value is what the case gives (`implementation_type`).
+  const shape = handlerWrite.TOOL_DEFINITION.inputSchema.shape;
+  const schemaOf = (kind: Variant) =>
+    z.object(
+      Object.fromEntries(
+        [
+          ...new Set([
+            ...takes.every,
+            ...members[kind].flatMap((member) => takes.members[member] ?? []),
+          ]),
+        ].map((field) => [
+          field,
+          Object.entries(shape).find(([key]) => key === field)?.[1] ??
+            z.string().optional(),
+        ]),
+      ),
+    );
+  const variant = (kind: Variant) => ({
+    description: '',
+    inputSchema: schemaOf(kind),
+    members: members[kind],
+  });
+  return {
+    toolDefinition: {
+      name,
+      available_in: ['onprem', 'cloud'],
+      description: '',
+      inputSchema: schemaOf('onprem'),
+      variants: { onprem: variant('onprem'), cloud: variant('cloud') },
+    },
+    call: (context, args) =>
+      'object_name' in writeArgsOf(action, args) &&
+      (args.object_type !== 'UNIT_TEST' || action === 'create')
+        ? callWrite(action, context, args)
+        : action === 'create'
+          ? handleCreateOnly(context, args as never)
+          : action === 'update'
+            ? handleUpdateUnderLock(context, args as never)
+            : handleDeleteOnly(context, args as never),
   };
 }
 

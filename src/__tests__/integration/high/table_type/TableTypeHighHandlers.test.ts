@@ -24,11 +24,11 @@
  *      sorted access: "Empty keys are only allowed in standard tables",
  *      measured on premise 2026-11-01): the refusal carries the stored definition,
  *      the inactive version
- *   -> compact: HandlerCreate, HandlerRead, HandlerLock, HandlerUpdate with the
+ *   -> compact: HandlerWrite create, HandlerRead, HandlerLock, HandlerWrite update with the
  *      read document, HandlerUnlock, HandlerValidate (a free name),
  *      HandlerTest (syntax), HandlerDeletionCheck, HandlerActivate (its run read by
  *      HandlerRead activation_status until it ends), HandlerSearch where_used,
- *      HandlerDelete
+ *      HandlerWrite delete
  *   -> ActivateObjects TTYP/DA (the sorted version becomes active) -> DeleteTableType
  *   -> afterAll: whatever is left deleted, the package last; SearchObject by
  *      the run's names answers no hit.
@@ -41,13 +41,11 @@ import { after, afterEach, before, it } from 'node:test';
 import { patchTableTypeDocument } from '@mcp-abap-adt/adt-clients';
 import * as z from 'zod';
 import { handleHandlerActivate } from '../../../../../compact-modify/src/handlers/handleHandlerActivate';
-import { handleHandlerCreate } from '../../../../../compact-modify/src/handlers/handleHandlerCreate';
-import { handleHandlerDelete } from '../../../../../compact-modify/src/handlers/handleHandlerDelete';
 import {
   handleHandlerLock,
   handleHandlerLock as lockOrUnlock,
 } from '../../../../../compact-modify/src/handlers/handleHandlerLock';
-import { handleHandlerUpdate } from '../../../../../compact-modify/src/handlers/handleHandlerUpdate';
+import { handleHandlerWrite } from '../../../../../compact-modify/src/handlers/handleHandlerWrite';
 import {
   TOOL_DEFINITION as HANDLER_READ,
   handleHandlerRead,
@@ -575,11 +573,12 @@ describe('TableType High-Level Handlers Integration', () => {
       await run.create(
         'table_type',
         COMPACT_TABLE_TYPE,
-        `HandlerCreate TABLE_TYPE ${COMPACT_TABLE_TYPE}`,
+        `HandlerWrite create TABLE_TYPE ${COMPACT_TABLE_TYPE}`,
         () =>
-          handleHandlerCreate(context, {
+          handleHandlerWrite(context, {
+            action: 'create',
             object_type: 'TABLE_TYPE',
-            table_type_name: COMPACT_TABLE_TYPE,
+            object_name: COMPACT_TABLE_TYPE,
             package_name: packageName,
             description,
             ...transport(),
@@ -641,10 +640,11 @@ describe('TableType High-Level Handlers Integration', () => {
           `The table type document was not patched: ${JSON.stringify(patched.refusal)}`,
         );
       }
-      await must(`HandlerUpdate TABLE_TYPE ${COMPACT_TABLE_TYPE}`, () =>
-        handleHandlerUpdate(context, {
+      await must(`HandlerWrite update TABLE_TYPE ${COMPACT_TABLE_TYPE}`, () =>
+        handleHandlerWrite(context, {
+          action: 'update',
           object_type: 'TABLE_TYPE',
-          table_type_name: COMPACT_TABLE_TYPE,
+          object_name: COMPACT_TABLE_TYPE,
           source_code: patched.document,
           lock_handle: handle,
           ...transport(),
@@ -736,11 +736,12 @@ describe('TableType High-Level Handlers Integration', () => {
       );
       await run.remove(
         COMPACT_TABLE_TYPE,
-        `HandlerDelete TABLE_TYPE ${COMPACT_TABLE_TYPE}`,
+        `HandlerWrite delete TABLE_TYPE ${COMPACT_TABLE_TYPE}`,
         () =>
-          handleHandlerDelete(context, {
+          handleHandlerWrite(context, {
+            action: 'delete',
             object_type: 'TABLE_TYPE',
-            table_type_name: COMPACT_TABLE_TYPE,
+            object_name: COMPACT_TABLE_TYPE,
             ...transport(),
           }),
       );

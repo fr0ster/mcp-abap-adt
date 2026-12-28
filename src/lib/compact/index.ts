@@ -252,12 +252,17 @@ export {
   CLASS_INCLUDE_TYPES,
   MODULE_ALONE_WORDS,
   namesModuleWithGroup,
+  type PlacedAction,
+  type PlacedWrite,
+  type PlacedWriteArgs,
   type Placement,
+  placedWriteArgs,
   placementOf,
   type RouteArguments,
   type RoutedAction,
   routeArgumentsOf,
   routedObjectName,
+  type WriteNameField,
 } from './write/arguments.js';
 export {
   HANDLER_WRITE,
@@ -283,3 +288,4 @@ export {
   writeTypesOf,
   writeTypesOn,
 } from './write/definitions.js';
+export { WRITE_TYPE_RULES, writeTypeIssues } from './write/typeRules.js';

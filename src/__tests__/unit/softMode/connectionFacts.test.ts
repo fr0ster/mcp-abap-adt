@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { BasicAuthProvider } from '@mcp-abap-adt/auth-providers';
 import { handleHandlerLock } from '../../../../compact-modify/src/handlers/handleHandlerLock';
-import { handleHandlerUpdate } from '../../../../compact-modify/src/handlers/handleHandlerUpdate';
+import { handleHandlerWrite } from '../../../../compact-modify/src/handlers/handleHandlerWrite';
 import { handleGetClass } from '../../../handlers/class/high/handleGetClass';
 import { handleUpdateClass } from '../../../handlers/class/high/handleUpdateClass';
 import { resetSystemContextCache } from '../../../lib/systemContext';
@@ -98,9 +98,10 @@ describe('a cut network is named by connection_cause', () => {
       }),
     );
     network.cut();
-    const answer = await handleHandlerUpdate(context, {
+    const answer = await handleHandlerWrite(context, {
+      action: 'update',
       object_type: 'CLASS',
-      class_name: 'ZCL_CUT',
+      object_name: 'ZCL_CUT',
       source_code: 'class zcl_cut.',
       lock_handle: handle,
     });

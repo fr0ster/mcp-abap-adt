@@ -1,9 +1,9 @@
 /**
  * The compact type `ADOBE_FORM` (on premise only): HandlerRead reads through
  * GetAdobeForm, each part and version as the core tool reads them;
- * HandlerCreate sends the create request alone; HandlerUpdate writes one
+ * HandlerWrite create sends the create request alone; its update writes one
  * part under the caller's lock (metadata, layout or the data provider),
- * never locking itself; HandlerDelete deletes under the caller's lock;
+ * never locking itself; its delete deletes under the caller's lock;
  * HandlerActivate activates `SFPF/5F`. On cloud every compact tool refuses
  * the type in its schema, as it refuses a type group's writes.
  *
@@ -13,26 +13,17 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { TOOL_DEFINITION as HandlerActivate } from '../../../../compact-modify/src/handlers/handleHandlerActivate';
-import {
-  TOOL_DEFINITION as HandlerCreate,
-  handleHandlerCreate,
-} from '../../../../compact-modify/src/handlers/handleHandlerCreate';
-import {
-  TOOL_DEFINITION as HandlerDelete,
-  handleHandlerDelete,
-} from '../../../../compact-modify/src/handlers/handleHandlerDelete';
 import { TOOL_DEFINITION as HandlerLock } from '../../../../compact-modify/src/handlers/handleHandlerLock';
-import {
-  TOOL_DEFINITION as HandlerUpdate,
-  handleHandlerUpdate,
-} from '../../../../compact-modify/src/handlers/handleHandlerUpdate';
+import { TOOL_DEFINITION as HandlerWrite } from '../../../../compact-modify/src/handlers/handleHandlerWrite';
 import {
   TOOL_DEFINITION as HandlerRead,
   handleHandlerRead,
 } from '../../../../compact-readonly-entries/src/handlers/handleHandlerRead';
 import { COMPACT_ACTIVATE } from '../../../lib/adtProjections';
+import { COMPACT_CREATE_TAKES } from '../../../lib/compact/compactSchemas';
 import { defineTool, schemaOn } from '../../../lib/handlers';
 import { declareSystemKind } from '../../../lib/systemKind';
+import { callWrite } from '../../helpers/handlerWriteCalls';
 import { holding } from '../../helpers/heldLocks';
 import {
   type RecordedRequest,
@@ -221,7 +212,19 @@ describe('HandlerRead ADOBE_FORM: GetAdobeForm’s reads', () => {
   });
 });
 
-describe('HandlerCreate ADOBE_FORM: the create request alone', () => {
+/** HandlerWrite's `action`, through its entry, named as the type's write names its object. */
+const write =
+  (action: 'create' | 'update' | 'delete') =>
+  (
+    context: Parameters<typeof callWrite>[1],
+    args: Parameters<typeof callWrite>[2],
+  ) =>
+    callWrite(action, context, args);
+const handleHandlerCreate = write('create');
+const handleHandlerUpdate = write('update');
+const handleHandlerDelete = write('delete');
+
+describe('HandlerWrite create ADOBE_FORM: the create request alone', () => {
   it('sends one POST with the name, package, description and language version', async () => {
     const connection = system();
     const result = await handleHandlerCreate(
@@ -243,17 +246,40 @@ describe('HandlerCreate ADOBE_FORM: the create request alone', () => {
     assert.ok(body.includes('adtcore:description="A form"'), body);
   });
 
-  it('takes no data provider, layout or activation', () => {
-    const schema = schemaOn(HandlerCreate, 'onprem');
-    const properties = Object.keys(schema.shape);
+  it('takes no data provider, layout or activation', async () => {
+    const takes: readonly string[] = [
+      ...COMPACT_CREATE_TAKES.every,
+      ...(COMPACT_CREATE_TAKES.members.ADOBE_FORM ?? []),
+    ];
     for (const absent of ['data_provider', 'layout', 'activate'])
-      assert.equal(properties.includes(absent), false, absent);
-    assert.ok(properties.includes('adobe_form_name'));
-    assert.ok(properties.includes('abap_language_version'));
+      assert.equal(takes.includes(absent), false, absent);
+    assert.ok(takes.includes('adobe_form_name'));
+    assert.ok(takes.includes('abap_language_version'));
+    // Given, each is refused before any request.
+    for (const [absent, value] of [
+      ['data_provider', 'zf2_sd'],
+      ['layout', XDP],
+      ['activate', true],
+    ] as const) {
+      const connection = system();
+      const result = await handleHandlerCreate(
+        { connection, logger: undefined },
+        {
+          object_type: 'ADOBE_FORM',
+          adobe_form_name: 'zf1',
+          package_name: '$TMP',
+          description: 'A form',
+          [absent]: value,
+        },
+      );
+      assert.equal(result.isError, true, absent);
+      assert.ok(text(result).includes(absent), text(result));
+      assert.deepStrictEqual(sent(connection), [], absent);
+    }
   });
 });
 
-describe('HandlerUpdate ADOBE_FORM: one part under the caller’s lock', () => {
+describe('HandlerWrite update ADOBE_FORM: one part under the caller’s lock', () => {
   const ctx = (connection: RecordingConnection) => ({
     connection,
     logger: undefined,
@@ -331,7 +357,7 @@ describe('HandlerUpdate ADOBE_FORM: one part under the caller’s lock', () => {
         adobe_form_name: 'zf1',
         lock_handle: HANDLE,
         ...args,
-      } as never);
+      });
       assert.equal(result.isError, true, JSON.stringify(args));
       assert.deepStrictEqual(sent(connection), [], JSON.stringify(args));
     }
@@ -354,7 +380,7 @@ describe('HandlerUpdate ADOBE_FORM: one part under the caller’s lock', () => {
   });
 });
 
-describe('HandlerDelete ADOBE_FORM: under the caller’s lock', () => {
+describe('HandlerWrite delete ADOBE_FORM: under the caller’s lock', () => {
   it('one DELETE carrying the lock handle', async () => {
     const connection = system();
     const result = await handleHandlerDelete(
@@ -396,33 +422,30 @@ describe('ADOBE_FORM on each variant', () => {
       { object_name: 'ZF1' },
     ],
     [
-      'HandlerCreate',
-      onBoth(
-        schemaOn(HandlerCreate, 'onprem'),
-        schemaOn(HandlerCreate, 'cloud'),
-      ),
-      { adobe_form_name: 'ZF1', package_name: 'ZP', description: 'A form' },
+      'HandlerWrite create',
+      onBoth(schemaOn(HandlerWrite, 'onprem'), schemaOn(HandlerWrite, 'cloud')),
+      {
+        action: 'create',
+        object_name: 'ZF1',
+        package_name: 'ZP',
+        description: 'A form',
+      },
     ],
     [
-      'HandlerUpdate',
-      onBoth(
-        schemaOn(HandlerUpdate, 'onprem'),
-        schemaOn(HandlerUpdate, 'cloud'),
-      ),
+      'HandlerWrite update',
+      onBoth(schemaOn(HandlerWrite, 'onprem'), schemaOn(HandlerWrite, 'cloud')),
       {
-        adobe_form_name: 'ZF1',
+        action: 'update',
+        object_name: 'ZF1',
         part: 'layout',
         layout: XDP,
         lock_handle: HANDLE,
       },
     ],
     [
-      'HandlerDelete',
-      onBoth(
-        schemaOn(HandlerDelete, 'onprem'),
-        schemaOn(HandlerDelete, 'cloud'),
-      ),
-      { adobe_form_name: 'ZF1', lock_handle: HANDLE },
+      'HandlerWrite delete',
+      onBoth(schemaOn(HandlerWrite, 'onprem'), schemaOn(HandlerWrite, 'cloud')),
+      { action: 'delete', object_name: 'ZF1', lock_handle: HANDLE },
     ],
     [
       'HandlerLock',

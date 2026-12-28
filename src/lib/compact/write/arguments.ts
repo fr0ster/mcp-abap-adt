@@ -14,23 +14,59 @@ import type {
   COMPACT_UPDATE,
 } from '../../adtProjections';
 import type { ToolArgs } from '../../handlers/interfaces';
-import type { ClassInclude } from './definitions';
+import type { ClassInclude, HandlerWriteArgs } from './definitions';
 
 type CreateType = (typeof COMPACT_CREATE.onprem)[number];
 type UpdateType = (typeof COMPACT_UPDATE.onprem)[number];
 type DeleteType = (typeof COMPACT_DELETE.onprem)[number];
 
-/** Where a type's names go in its route: the name's field, and the holder's where it has one. */
-export interface Placement {
-  readonly name: string;
-  readonly parent?: string;
+/** A field create, update or delete names its object or its holder in. */
+export type WriteNameField =
+  | 'package_name'
+  | 'domain_name'
+  | 'data_element_name'
+  | 'table_name'
+  | 'structure_name'
+  | 'table_type_name'
+  | 'ddl_name'
+  | 'service_definition_name'
+  | 'service_binding_name'
+  | 'class_name'
+  | 'program_name'
+  | 'include_name'
+  | 'type_group_name'
+  | 'adobe_form_name'
+  | 'interface_name'
+  | 'function_group_name'
+  | 'function_module_name'
+  | 'name'
+  | 'message_class_name'
+  | 'msgno'
+  | 'behavior_definition_name'
+  | 'behavior_implementation_name'
+  | 'metadata_extension_name';
+
+/** Where a create's, update's or delete's names go: the name's field, and the holder's where it has one. */
+interface WritePlacement {
+  readonly name: WriteNameField;
+  readonly parent?: WriteNameField;
 }
 
-const named = (name: string, parent?: string): Placement =>
-  parent === undefined ? { name } : { name, parent };
+/** Where a type's names go in its route: the name's field, and the holder's where it has one. */
+export type Placement =
+  | WritePlacement
+  | {
+      readonly name: 'object_name';
+      readonly parent?: 'function_group_name' | typeof MODULE_GROUP;
+    };
+
+const named = (
+  name: WriteNameField,
+  parent?: WriteNameField,
+): WritePlacement => (parent === undefined ? { name } : { name, parent });
 
 /** create: the route's name field per type (`COMPACT_CREATE_TAKES`). */
-const CREATE_NAMES: { readonly [T in CreateType]: Placement } = {
+const CREATE_NAMES: { readonly [T in CreateType]: WritePlacement } = {
   PACKAGE: named('package_name'),
   DOMAIN: named('domain_name'),
   DATA_ELEMENT: named('data_element_name'),
@@ -60,7 +96,7 @@ type DroppedType = 'UNIT_TEST';
 
 /** update: the route's name field per type (`COMPACT_UPDATE_TAKES`). */
 const UPDATE_NAMES: {
-  readonly [T in Exclude<UpdateType, DroppedType>]: Placement;
+  readonly [T in Exclude<UpdateType, DroppedType>]: WritePlacement;
 } = {
   PACKAGE: named('package_name'),
   DOMAIN: named('domain_name'),
@@ -97,7 +133,7 @@ const UPDATE_NAMES: {
 
 /** delete: the route's name field per type (`COMPACT_DELETE_TAKES`). */
 const DELETE_NAMES: {
-  readonly [T in Exclude<DeleteType, DroppedType>]: Placement;
+  readonly [T in Exclude<DeleteType, DroppedType>]: WritePlacement;
 } = {
   PACKAGE: named('package_name'),
   DOMAIN: named('domain_name'),
@@ -144,9 +180,12 @@ const MODULE_GROUP = '|';
  * function include's group goes in the lock's `function_group_name`, a
  * function module's group into the route's own `GROUP|MODULE` name.
  */
-const OBJECT_NAMED: Placement = named('object_name');
-const INCLUDE_LOCKED: Placement = named('object_name', 'function_group_name');
-const MODULE_NAMED: Placement = named('object_name', MODULE_GROUP);
+const OBJECT_NAMED: Placement = { name: 'object_name' };
+const INCLUDE_LOCKED: Placement = {
+  name: 'object_name',
+  parent: 'function_group_name',
+};
+const MODULE_NAMED: Placement = { name: 'object_name', parent: MODULE_GROUP };
 
 /** The words a function module named with its group in `object_name` is refused in (SC2). */
 export const MODULE_ALONE_WORDS =
@@ -171,6 +210,9 @@ export function namesModuleWithGroup(
   );
 }
 
+/** The actions whose arguments are placed in their target's fields: the object writes. */
+export type PlacedAction = 'create' | 'update' | 'delete';
+
 /** The actions whose route is today's typed write. */
 export type RoutedAction =
   | 'create'
@@ -182,11 +224,28 @@ export type RoutedAction =
   | 'validate';
 
 function lookup<T extends string>(
-  table: { readonly [K in T]: Placement },
+  table: { readonly [K in T]: WritePlacement },
   type: string,
-): Placement | undefined {
-  const found = Object.entries<Placement>(table).find(([key]) => key === type);
+): WritePlacement | undefined {
+  const found = Object.entries<WritePlacement>(table).find(
+    ([key]) => key === type,
+  );
   return found?.[1];
+}
+
+/** Where `type`'s names go in a create, update or delete; undefined for a type the action does not take. */
+function writePlacementOf(
+  action: PlacedAction,
+  type: string,
+): WritePlacement | undefined {
+  switch (action) {
+    case 'create':
+      return lookup(CREATE_NAMES, type);
+    case 'update':
+      return lookup(UPDATE_NAMES, type);
+    case 'delete':
+      return lookup(DELETE_NAMES, type);
+  }
 }
 
 /** Where `type`'s names go in `action`'s route; undefined for a type the action does not take. */
@@ -196,11 +255,9 @@ export function placementOf(
 ): Placement | undefined {
   switch (action) {
     case 'create':
-      return lookup(CREATE_NAMES, type);
     case 'update':
-      return lookup(UPDATE_NAMES, type);
     case 'delete':
-      return lookup(DELETE_NAMES, type);
+      return writePlacementOf(action, type);
     case 'lock':
     case 'unlock':
       if (type === 'FUNCTION_INCLUDE') return INCLUDE_LOCKED;
@@ -252,30 +309,33 @@ export type RouteArguments =
   | { readonly ok: false; readonly words: string };
 
 /**
- * `args` of `action` as its route takes them: `object_name` in the type's
- * name field, `parent_name` in its holder's, the class include `include`
- * as the type it is written as; every other field as given. Refused where
- * the type has no holder and a `parent_name` is given, where a field the
- * call gives is the one `object_name` or `parent_name` fills, and where
- * `include` is given beside a type that is not a class.
+ * The words `args` of `action` are refused in before they are placed, or
+ * `undefined`: refused where `include` is given beside a type that is not a
+ * class, where `program_include` is given, where a function module is
+ * named with its group, where the action does not take the type, where the
+ * type has no holder and a `parent_name` is given, and where a field the
+ * call gives is the one `object_name` or `parent_name` fills.
  */
-export function routeArgumentsOf(
+function placementRefusalOf(
   action: RoutedAction,
-  args: ToolArgs,
-): RouteArguments {
+  args: {
+    readonly object_type?: unknown;
+    readonly object_name?: unknown;
+    readonly parent_name?: unknown;
+    readonly include?: unknown;
+    readonly program_include?: unknown;
+    readonly [field: string]: unknown;
+  },
+):
+  | { readonly ok: true; readonly placement: Placement; readonly type: string }
+  | { readonly ok: false; readonly words: string } {
   const type = String(args.object_type);
   const include = args.include;
-  const classInclude =
-    include === undefined
-      ? undefined
-      : Object.entries(CLASS_INCLUDE_TYPES).find(
-          ([key]) => key === include,
-        )?.[1];
   if (include !== undefined) {
     if (
       (action !== 'update' && action !== 'delete') ||
       type !== 'CLASS' ||
-      classInclude === undefined
+      classIncludeOf(include) === undefined
     ) {
       return {
         ok: false,
@@ -313,7 +373,7 @@ export function routeArgumentsOf(
     };
   }
   const filled = [placement.name, placement.parent].filter(
-    (field): field is string =>
+    (field): field is WriteNameField | 'function_group_name' =>
       field !== undefined && field !== 'object_name' && field !== MODULE_GROUP,
   );
   const twice = filled.find((field) => args[field] !== undefined);
@@ -323,13 +383,36 @@ export function routeArgumentsOf(
       words: `${twice} is not taken by ${action} of ${type}: object_name and parent_name name the object; nothing was sent`,
     };
   }
+  return { ok: true, placement, type };
+}
+
+/** The type a class's local `include` is written as, or `undefined`. */
+function classIncludeOf(include: unknown) {
+  return Object.entries(CLASS_INCLUDE_TYPES).find(
+    ([key]) => key === include,
+  )?.[1];
+}
+
+/**
+ * `args` of `action` as its route takes them: `object_name` in the type's
+ * name field, `parent_name` in its holder's, the class include `include`
+ * as the type it is written as; every other field as given. Refused as
+ * {@link placementRefusalOf} refuses.
+ */
+export function routeArgumentsOf(
+  action: RoutedAction,
+  args: ToolArgs,
+): RouteArguments {
+  const checked = placementRefusalOf(action, args);
+  if (!checked.ok) return checked;
+  const { placement, type } = checked;
   const routed: Record<string, ToolArgs[string]> = {};
   for (const [name, value] of Object.entries(args)) {
     if (value === undefined) continue;
     if (ADDRESS_FIELDS.some((field) => field === name)) continue;
     routed[name] = value;
   }
-  routed.object_type = classInclude ?? type;
+  routed.object_type = classIncludeOf(args.include) ?? type;
   const objectName = args.object_name;
   const parentName = args.parent_name;
   if (placement.parent === MODULE_GROUP) {
@@ -346,4 +429,64 @@ export function routeArgumentsOf(
     routed[placement.parent] = parentName;
   }
   return { ok: true, args: routed };
+}
+
+/** The address fields a write's call names its object with: none is sent as given. */
+type AddressField = (typeof ADDRESS_FIELDS)[number];
+
+/**
+ * A create's, update's or delete's arguments as its target takes them: the
+ * call's own fields, typed as the contract types them, without the address
+ * fields; `object_type` the type written; the object's names in the fields
+ * its type names it in.
+ */
+export type PlacedWriteArgs = {
+  readonly [K in keyof HandlerWriteArgs as K extends AddressField
+    ? never
+    : K]: HandlerWriteArgs[K];
+} & { readonly object_type: string } & {
+  readonly [N in WriteNameField]?: string | undefined;
+};
+
+/** A write's arguments as its target takes them, or the words it is refused in. */
+export type PlacedWrite =
+  | { readonly ok: true; readonly args: PlacedWriteArgs }
+  | { readonly ok: false; readonly words: string };
+
+/**
+ * `args` of the object write `action` as its target takes them (spec §12,
+ * SC2–SC4): placed as {@link routeArgumentsOf} places them, refused in the
+ * same words, typed as the contract types the call.
+ */
+export function placedWriteArgs(
+  action: PlacedAction,
+  args: HandlerWriteArgs,
+): PlacedWrite {
+  const checked = placementRefusalOf(action, args);
+  if (!checked.ok) return checked;
+  const {
+    action: _action,
+    object_type: _type,
+    object_name: objectName,
+    parent_name: parentName,
+    include,
+    program_include: _programInclude,
+    ...own
+  } = args;
+  const placement = writePlacementOf(action, checked.type);
+  const names: { [N in WriteNameField]?: string } = {};
+  if (placement !== undefined && objectName !== undefined) {
+    names[placement.name] = objectName;
+  }
+  if (placement?.parent !== undefined && parentName !== undefined) {
+    names[placement.parent] = parentName;
+  }
+  return {
+    ok: true,
+    args: {
+      ...own,
+      ...names,
+      object_type: classIncludeOf(include) ?? checked.type,
+    },
+  };
 }

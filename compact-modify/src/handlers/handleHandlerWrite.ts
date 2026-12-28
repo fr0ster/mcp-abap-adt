@@ -2,10 +2,13 @@
  * `HandlerWrite`'s writes (spec §7, §12): create, update (a whole source, a
  * part, or unified diffs of the source: `part: edits`), delete, lock,
  * unlock, activate. Each action's object is `object_type` + `object_name`,
- * its holder `parent_name`; `routeArgumentsOf` places them where today's
- * route reads them, and the route's own schema checks what the type takes
- * before anything is sent, in its own words. The reads are the read-only
- * half's (`compact-readonly-entries`).
+ * its holder `parent_name`. create, update and delete place them in the
+ * fields their targets read (`placedWriteArgs`) and call the targets
+ * directly (`writeTargets`), each type's rules the group's own
+ * (`writeTypeIssues`); lock, unlock and activate are placed where today's
+ * route reads them (`routeArgumentsOf`), and the route's own schema checks
+ * what the type takes before anything is sent, in its own words. The reads
+ * are the read-only half's (`compact-readonly-entries`).
  */
 
 import {
@@ -21,6 +24,7 @@ import {
   lockNotHeldWords,
   MODULE_ALONE_WORDS,
   namesModuleWithGroup,
+  placedWriteArgs,
   type RoutedAction,
   routeArgumentsOf,
   sourcePartRefusalAnswer,
@@ -47,21 +51,10 @@ import {
   handleHandlerActivate,
 } from './handleHandlerActivate';
 import {
-  TOOL_DEFINITION as CREATE,
-  handleHandlerCreate,
-} from './handleHandlerCreate';
-import {
-  TOOL_DEFINITION as DELETE,
-  handleHandlerDelete,
-} from './handleHandlerDelete';
-import {
   handleHandlerLock,
   TOOL_DEFINITION as LOCK,
 } from './handleHandlerLock';
-import {
-  handleHandlerUpdate,
-  TOOL_DEFINITION as UPDATE,
-} from './handleHandlerUpdate';
+import { createObject, deleteObject, updateObject } from './writeTargets';
 
 export const TOOL_DEFINITION = handlerWriteToolDefinition('writes');
 
@@ -286,32 +279,27 @@ export async function handleHandlerWrite(
 ) {
   switch (args.action) {
     case 'create': {
-      const route = placed('create', args);
-      if (!route.ok) return refused(route.words);
-      return routed(CREATE.inputSchema, route.args, (parsed) =>
-        handleHandlerCreate(context, parsed),
-      );
+      const placed = placedWriteArgs('create', args);
+      if (!placed.ok) return refused(placed.words);
+      return createObject(context, placed.args);
     }
     case 'update': {
       if (args.part === 'edits') return updateEdits(context, args);
-      const route = placed('update', args);
-      if (!route.ok) return refused(route.words);
-      // `part: source` is every type's default: only a parted type's route takes it.
-      const { part, ...whole } = route.args;
-      const update =
-        part === 'source' && !PARTED.includes(String(route.args.object_type))
+      const placed = placedWriteArgs('update', args);
+      if (!placed.ok) return refused(placed.words);
+      // `part: source` is every type's default: only a parted type's write takes it.
+      const { part, ...whole } = placed.args;
+      return updateObject(
+        context,
+        part === 'source' && !PARTED.includes(placed.args.object_type)
           ? whole
-          : route.args;
-      return routed(UPDATE.inputSchema, update, (parsed) =>
-        handleHandlerUpdate(context, parsed),
+          : placed.args,
       );
     }
     case 'delete': {
-      const route = placed('delete', args);
-      if (!route.ok) return refused(route.words);
-      return routed(DELETE.inputSchema, route.args, (parsed) =>
-        handleHandlerDelete(context, parsed),
-      );
+      const placed = placedWriteArgs('delete', args);
+      if (!placed.ok) return refused(placed.words);
+      return deleteObject(context, placed.args);
     }
     case 'lock':
     case 'unlock': {

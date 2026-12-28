@@ -19,18 +19,14 @@ import {
   handleHandlerActivate,
 } from '../../../../compact-modify/src/handlers/handleHandlerActivate';
 import {
-  TOOL_DEFINITION as HandlerCreate,
-  handleHandlerCreate,
-} from '../../../../compact-modify/src/handlers/handleHandlerCreate';
-import {
   TOOL_DEFINITION as HandlerLock,
   handleHandlerLock,
   handleHandlerLock as lockOrUnlock,
 } from '../../../../compact-modify/src/handlers/handleHandlerLock';
 import {
-  TOOL_DEFINITION as HandlerUpdate,
-  handleHandlerUpdate,
-} from '../../../../compact-modify/src/handlers/handleHandlerUpdate';
+  TOOL_DEFINITION as HandlerWrite,
+  handleHandlerWrite,
+} from '../../../../compact-modify/src/handlers/handleHandlerWrite';
 import {
   TOOL_DEFINITION as HandlerRead,
   handleHandlerRead,
@@ -391,19 +387,20 @@ const CASES: readonly Case[] = VARIANTS.flatMap((variant) => [
   // Through the tool's entry, as the model's call: a value outside its
   // schema's members is refused there, before the handler.
   ...family(
-    'HandlerCreate.object_type',
+    'HandlerWrite create.object_type',
     variant,
     (context, value) =>
-      defineTool(HandlerCreate, handleHandlerCreate).call(context, {
+      defineTool(HandlerWrite, handleHandlerWrite).call(context, {
+        action: 'create',
         object_type: value,
-        class_name: 'ZA',
+        object_name: 'ZA',
         package_name: 'ZPKG',
       }),
     {
       valid: 'CLASS',
-      lower: schemaRefused('HandlerCreate'),
-      name: ['CLAS/OC', schemaRefused('HandlerCreate')],
-      wrong: ['RUNTIME_DUMP', schemaRefused('HandlerCreate')],
+      lower: schemaRefused('HandlerWrite'),
+      name: ['CLAS/OC', schemaRefused('HandlerWrite')],
+      wrong: ['RUNTIME_DUMP', schemaRefused('HandlerWrite')],
     },
   ),
   // Through the tool's entry, as the model's call: a value outside its
@@ -426,20 +423,21 @@ const CASES: readonly Case[] = VARIANTS.flatMap((variant) => [
   // Through the tool's entry, as the model's call: a value outside its
   // schema's members is refused there, before the handler.
   ...family(
-    'HandlerUpdate.object_type',
+    'HandlerWrite update.object_type',
     variant,
     (context, value) =>
-      defineTool(HandlerUpdate, handleHandlerUpdate).call(context, {
+      defineTool(HandlerWrite, handleHandlerWrite).call(context, {
+        action: 'update',
         object_type: value,
-        class_name: 'ZA',
+        object_name: 'ZA',
         source_code: 'X',
         lock_handle: 'LOCKHANDLE',
       }),
     {
       valid: 'CLASS',
-      lower: schemaRefused('HandlerUpdate'),
-      name: ['CLAS/OC', schemaRefused('HandlerUpdate')],
-      wrong: ['TRANSPORT', schemaRefused('HandlerUpdate')],
+      lower: schemaRefused('HandlerWrite'),
+      name: ['CLAS/OC', schemaRefused('HandlerWrite')],
+      wrong: ['TRANSPORT', schemaRefused('HandlerWrite')],
     },
   ),
   // Through the tool's entry, as the model's call: a value outside its

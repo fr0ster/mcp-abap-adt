@@ -66,27 +66,52 @@ export function takesArgument(
  * (`declaredArguments`).
  */
 export function ownArgumentsRule(takes: Takes) {
+  return (args: ToolArgs, ctx: z.RefinementCtx): void => {
+    for (const { path, message } of misplacedArguments(takes, args)) {
+      ctx.addIssue({ code: 'custom', path, message });
+    }
+  };
+}
+
+/** A refusal of one argument, at its name. */
+export interface ArgumentIssue {
+  readonly code: 'custom';
+  readonly path: [string];
+  readonly message: string;
+  readonly input: ToolArgValue;
+}
+
+/**
+ * The arguments of `args` that `takes` names and the type `args` names
+ * does not take, each refused at its name, in the order given; one that
+ * asks for nothing is not refused, nor one `takes` does not name.
+ */
+export function misplacedArguments(
+  takes: Takes,
+  args: ToolArgs,
+): ArgumentIssue[] {
   const declared = new Set([
     ...takes.every,
     ...Object.values(takes.members).flatMap((names) => names ?? []),
   ]);
-  return (args: ToolArgs, ctx: z.RefinementCtx): void => {
-    const type = String(args.object_type);
-    for (const [name, value] of Object.entries(args)) {
-      if (
-        !declared.has(name) ||
-        takesArgument(takes, type, name) ||
-        asksNothing(name, value)
-      ) {
-        continue;
-      }
-      ctx.addIssue({
-        code: 'custom',
-        path: [name],
-        message: misplacedWords(name, type),
-      });
+  const type = String(args.object_type);
+  const issues: ArgumentIssue[] = [];
+  for (const [name, value] of Object.entries(args)) {
+    if (
+      !declared.has(name) ||
+      takesArgument(takes, type, name) ||
+      asksNothing(name, value)
+    ) {
+      continue;
     }
-  };
+    issues.push({
+      code: 'custom',
+      path: [name],
+      message: misplacedWords(name, type),
+      input: value,
+    });
+  }
+  return issues;
 }
 
 function keeping(

@@ -152,3 +152,67 @@ describe('cloud', () => {
     },
   ]);
 });
+
+/** The create of a CDS view's test class: final, named, in its package. */
+const CDS_TEST_CLASS =
+  '<?xml version="1.0" encoding="UTF-8"?><class:abapClass xmlns:class="http://www.sap.com/adt/oo/classes" xmlns:adtcore="http://www.sap.com/adt/core" adtcore:description="Tests of a view" adtcore:name="ZCL_PIN_CDSUT" adtcore:type="CLAS/OC" class:final="true" class:visibility="public">\n\n\n\n  <adtcore:packageRef adtcore:name="ZPIN"/>\n\n\n\n  \n\n\n\n\n\n  <class:include adtcore:name="CLAS/OC" adtcore:type="CLAS/OC" class:includeType="testclasses"/>\n\n\n\n  <class:superClassRef/>\n\n\n\n</class:abapClass>';
+
+/**
+ * Compact `HandlerWrite` `create` of a `CDS_UNIT_TEST` (owner, 2026-12-28):
+ * the create request of its class alone, a final class — one request.
+ */
+describe('compact onprem', () => {
+  pinCases([
+    {
+      tool: 'HandlerWrite',
+      variant: 'onprem',
+      stand: 'recording',
+      args: {
+        action: 'create',
+        object_type: 'CDS_UNIT_TEST',
+        object_name: 'ZCL_PIN_CDSUT',
+        package_name: 'ZPIN',
+        description: 'Tests of a view',
+      },
+      expected: [
+        {
+          method: 'POST',
+          url: '/sap/bc/adt/oo/classes',
+          headers: {
+            Accept: 'application/vnd.sap.adt.oo.classes.v4+xml',
+            'Content-Type': 'application/vnd.sap.adt.oo.classes.v4+xml',
+          },
+          body: CDS_TEST_CLASS,
+        },
+      ],
+    },
+  ]);
+});
+
+describe('compact cloud', () => {
+  pinCases([
+    {
+      tool: 'HandlerWrite',
+      variant: 'cloud',
+      stand: 'recording',
+      args: {
+        action: 'create',
+        object_type: 'CDS_UNIT_TEST',
+        object_name: 'ZCL_PIN_CDSUT',
+        package_name: 'ZPIN',
+        description: 'Tests of a view',
+      },
+      expected: [
+        {
+          method: 'POST',
+          url: '/sap/bc/adt/oo/classes',
+          headers: {
+            Accept: 'application/vnd.sap.adt.oo.classes.v4+xml',
+            'Content-Type': 'application/vnd.sap.adt.oo.classes.v4+xml',
+          },
+          body: CDS_TEST_CLASS,
+        },
+      ],
+    },
+  ]);
+});

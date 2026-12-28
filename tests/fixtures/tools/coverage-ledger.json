@@ -2574,6 +2574,13 @@
       "onprem": "src/__tests__/integration/coverage/adobeForms.live.test.ts"
     }
   },
+  "HandlerWrite#CDS_UNIT_TEST#-#create": {
+    "unit": "src/__tests__/unit/pins/cdsUnitTests.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/cdsUnitTestCompact.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/cdsUnitTestCompact.live.test.ts"
+    }
+  },
   "HandlerWrite#CLASS#edits#update": {
     "unit": "src/__tests__/unit/pins/partialUpdate.pins.test.ts",
     "live": {

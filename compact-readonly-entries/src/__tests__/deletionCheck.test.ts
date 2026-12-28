@@ -285,7 +285,7 @@ describe('HandlerWrite delete_check is the one deletion check', () => {
   for (const [args, words] of [
     [
       { object_type: 'CLASS' },
-      'Input validation error: Invalid arguments for tool HandlerWrite: object_name is required for delete_check',
+      'Input validation error: Invalid arguments for tool HandlerWrite: object_name is required for delete_check at object_name',
     ],
     [
       { object_type: 'LOCAL_TYPES', object_name: 'ZCL_A' },

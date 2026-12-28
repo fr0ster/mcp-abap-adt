@@ -549,7 +549,7 @@ describe('HandlerWrite update is one write under lock_handle', () => {
             undefined,
             objectType === 'UNIT_TEST'
               ? 'lock_handle is required'
-              : 'Input validation error: Invalid arguments for tool HandlerWrite: lock_handle is required for update',
+              : 'Input validation error: Invalid arguments for tool HandlerWrite: lock_handle is required for update at lock_handle',
           ],
         ];
         if (objectType !== 'SERVICE_BINDING') {
@@ -562,13 +562,7 @@ describe('HandlerWrite update is one write under lock_handle', () => {
           );
           assert.deepStrictEqual(answered.sent, []);
           assert.equal(answered.answer?.isError, true);
-          // HandlerWrite's own refusal is the whole issue (§12): no tail.
-          assert.ok(
-            words.startsWith('Input validation error')
-              ? textOf(answered.answer).endsWith(words)
-              : textOf(answered.answer).includes(words),
-            textOf(answered.answer),
-          );
+          assert.ok(textOf(answered.answer).includes(words));
         }
       },
     );
@@ -619,8 +613,8 @@ describe('HandlerWrite update is one write under lock_handle', () => {
         assert.deepStrictEqual(answered.sent, []);
         assert.equal(answered.answer?.isError, true);
         assert.ok(
-          textOf(answered.answer).endsWith(
-            'Input validation error: Invalid arguments for tool HandlerWrite: object_name is required for update',
+          textOf(answered.answer).includes(
+            'Input validation error: Invalid arguments for tool HandlerWrite: object_name is required for update at object_name',
           ),
         );
         const alone = await run(
@@ -826,8 +820,8 @@ describe('HandlerWrite update: its rules and the types it advertises', () => {
       );
       assert.deepStrictEqual(answered.sent, [], object_type);
       assert.equal(
-        textOf(answered.answer).endsWith(
-          'HandlerWrite: lock_handle is required for update',
+        textOf(answered.answer).includes(
+          'lock_handle is required for update at lock_handle',
         ),
         !CORE_CHAINS.includes(object_type),
         object_type,

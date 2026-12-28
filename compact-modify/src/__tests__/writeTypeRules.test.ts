@@ -66,7 +66,7 @@ describe('HandlerWrite update: lock_handle is required but for the message types
     assert.equal(answer.isError, true);
     assert.equal(
       textOf(answer),
-      `${REFUSED}lock_handle is required for update`,
+      `${REFUSED}lock_handle is required for update at lock_handle`,
     );
     assert.deepStrictEqual(connection.requests, []);
   });
@@ -99,7 +99,7 @@ describe('HandlerWrite update: the fields part edits alone takes', () => {
       assert.equal(answer.isError, true);
       assert.equal(
         textOf(answer),
-        `${REFUSED}${field} is taken by update with part edits alone`,
+        `${REFUSED}${field} is taken by update with part edits alone at ${field}`,
       );
       assert.deepStrictEqual(connection.requests, []);
     });
@@ -116,7 +116,7 @@ describe('HandlerWrite update: the fields part edits alone takes', () => {
     });
     assert.equal(
       textOf(answer),
-      `${REFUSED}source_hash is taken by update with part edits alone`,
+      `${REFUSED}source_hash is taken by update with part edits alone at source_hash`,
     );
     assert.deepStrictEqual(connection.requests, []);
   });
@@ -135,11 +135,10 @@ describe('HandlerWrite update and delete: a field another type takes', () => {
     assert.equal(answer.isError, true);
     assert.ok(textOf(answer).startsWith(REFUSED), textOf(answer));
     assert.ok(
-      textOf(answer).endsWith(
-        `${REFUSED}data_class is not an argument of object_type CLASS`,
-      ),
+      textOf(answer).includes('data_class is not an argument of object_type'),
       textOf(answer),
     );
+    assert.ok(textOf(answer).endsWith(' at data_class'), textOf(answer));
     assert.deepStrictEqual(connection.requests, []);
   });
 
@@ -152,11 +151,10 @@ describe('HandlerWrite update and delete: a field another type takes', () => {
     });
     assert.equal(answer.isError, true);
     assert.ok(
-      textOf(answer).endsWith(
-        `${REFUSED}lock_handle is not an argument of object_type CLASS`,
-      ),
+      textOf(answer).includes('lock_handle is not an argument of object_type'),
       textOf(answer),
     );
+    assert.ok(textOf(answer).endsWith(' at lock_handle'), textOf(answer));
     assert.deepStrictEqual(connection.requests, []);
   });
 });

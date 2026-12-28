@@ -4,7 +4,6 @@
  * each of today's compact tools goes (spec §7): the names the matrix check
  * (`compactGroupsMatrix.test.ts`) holds every compact start to, in one place.
  */
-
 import type * as z from 'zod';
 import { SESSION_RESOURCE_SCOPE } from '../../../server-runtime/src/resourceStore';
 import {
@@ -30,7 +29,6 @@ import {
   DEBUG_CONTRACT,
   handlerDebugDefinition,
 } from '../../lib/compact/debug/handleHandlerDebug';
-import { COMPACT_GROUP_TOOLS } from '../../lib/compact/groupTools';
 import {
   HELP_CONTRACT,
   handlerHelpDefinition,
@@ -62,7 +60,6 @@ import {
   isTestAction,
   TEST_CONTRACTS,
 } from '../../lib/compact/test/definitions';
-
 import {
   handlerTransportDefinition,
   isTransportAction,
@@ -80,8 +77,24 @@ const LAUNCHER_RESOURCES: ResourceOffer = {
   providersOnly: false,
 };
 
-/** The 15 compact tools, in the order of the spec's D1, HandlerResource after HandlerScript: the lib's one list. */
-export const COMPACT_GROUPS = COMPACT_GROUP_TOOLS;
+/** The 15 compact tools, in the order of the spec's D1, HandlerResource after HandlerScript. */
+export const COMPACT_GROUPS = [
+  'HandlerRead',
+  'HandlerWrite',
+  'HandlerSearch',
+  'HandlerGetData',
+  'HandlerFeed',
+  'HandlerTest',
+  'HandlerRun',
+  'HandlerDebug',
+  'HandlerTransport',
+  'HandlerAbapGit',
+  'HandlerScript',
+  'HandlerResource',
+  'HandlerSession',
+  'HandlerHelp',
+  'HandlerBatch',
+] as const;
 
 /** One of them. */
 export type CompactGroup = (typeof COMPACT_GROUPS)[number];

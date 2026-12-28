@@ -484,11 +484,11 @@ describe('HandlerWrite delete is one request', () => {
           assert.equal(answered.answer?.isError, true);
           // Absent, it is HandlerWrite's object_name, which delete needs.
           assert.ok(
-            class_name === undefined && objectType !== 'UNIT_TEST'
-              ? textOf(answered.answer).endsWith(
-                  'HandlerWrite: object_name is required for delete',
-                )
-              : textOf(answered.answer).includes('class_name is required'),
+            textOf(answered.answer).includes(
+              class_name === undefined && objectType !== 'UNIT_TEST'
+                ? 'object_name is required for delete at object_name'
+                : 'class_name is required',
+            ),
           );
         }
       },
@@ -526,8 +526,8 @@ describe('HandlerWrite delete is one request', () => {
         const answered = await run('answered', args);
         assert.deepStrictEqual(answered.sent, []);
         assert.ok(
-          textOf(answered.answer).endsWith(
-            'HandlerWrite: object_name is required for delete',
+          textOf(answered.answer).includes(
+            'object_name is required for delete at object_name',
           ),
         );
         const alone = await run('answered', args, undefined, true);

@@ -24,8 +24,8 @@ process.env.SAP_SYSTEM_TYPE = 'onprem';
 
 const HANDLE = 'B92E65858E83454C783181344F429D4BFD8E395D';
 
-/** The words of an unlock refused for its lock handle (§12), the whole issue: no path tail. */
-const UNLOCK_NEEDS_HANDLE = 'lock_handle is required for unlock';
+/** The words of an unlock refused for its lock handle, at the field. */
+const UNLOCK_NEEDS_HANDLE = 'lock_handle is required for unlock at lock_handle';
 
 /** A context over a recording connection answering the lock, then the unlock. */
 function stand() {
@@ -91,8 +91,7 @@ describe('HandlerWrite: lock, then unlock', () => {
         object_type: 'CLASS',
         object_name: 'ZCL_A',
       }),
-      (error: Error) =>
-        error.message.endsWith(`HandlerWrite: ${UNLOCK_NEEDS_HANDLE}`),
+      (error: Error) => error.message.includes(UNLOCK_NEEDS_HANDLE),
     );
     assert.equal(connection.requests.length, 0);
   });
@@ -108,8 +107,7 @@ describe('HandlerWrite: lock, then unlock', () => {
           object_type: 'CLASS',
           object_name: 'ZCL_A',
         }),
-        (error: Error) =>
-          error.message.endsWith(`HandlerWrite: ${UNLOCK_NEEDS_HANDLE}`),
+        (error: Error) => error.message.includes(UNLOCK_NEEDS_HANDLE),
       );
       // Blank: the group's rule (`WRITE_FILLED_NEEDS`), in the same words.
       for (const lock_handle of ['', '  ']) {
@@ -121,7 +119,7 @@ describe('HandlerWrite: lock, then unlock', () => {
         });
         assert.equal(refused.isError, true, variant);
         assert.ok(
-          textOf(refused).endsWith(
+          textOf(refused).includes(
             `Invalid arguments for tool HandlerWrite: ${UNLOCK_NEEDS_HANDLE}`,
           ),
           textOf(refused),

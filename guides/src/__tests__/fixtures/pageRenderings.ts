@@ -224,6 +224,10 @@
  * the hint's own types, a joined entry's first example kept for each entry
  * it joined: TRANSACTION's again, and a dictionary object's syntax
  * example); each diff reviewed in the renderings.
+ * Re-recorded for #496 (2026-12-28): tiny's GetATCFindings and
+ * GetATCResult pages, which no longer list `envelope_handle` (the calls are
+ * not recorded in an envelope: a class method finding's line is read after
+ * the findings); each diff reviewed in the renderings.
  */
 export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'core library mcp-abap://guide/index':
@@ -753,11 +757,11 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny library mcp-abap://guide/tool/GetATCRunStatus':
     'b8025ae648fb8859ed6f8f466630c99f12d18694797703a6ca6a7ebcc0c6086b',
   'tiny library mcp-abap://guide/tool/GetATCFindings':
-    'dce3eb9066286ba952f7618ad9c3a086dc30beb2bf73b44e5c1abc22d0f26f0c',
+    'd413347fc89a345c12e34e605654058f7e81632e37e7d8ef224b8187a02c35a1',
   'tiny library mcp-abap://guide/tool/ListATCResults':
     'c2c10c420f2cf5af9956c858efd33960e6d29c064fb6336ef097c4c31fff6405',
   'tiny library mcp-abap://guide/tool/GetATCResult':
-    '942675dcf4c632a552ac8501ccdf30dc45fa3f298b1759d0daf47e1c5836c657',
+    'b5ec7c4a5c10435036b39cef68259787a5421ef7ecf17a6f9a85ced717eb23f1',
   'tiny library mcp-abap://guide/tool/RuntimeAnalyzeProfilerTrace':
     '4c1afb32f44669e383558246a15895544e1c7ae8346a29fab7620089a80ca57a',
   'tiny library mcp-abap://guide/tool/RuntimeListFeeds':
@@ -1429,11 +1433,11 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny alone mcp-abap://guide/tool/GetATCRunStatus':
     'b8025ae648fb8859ed6f8f466630c99f12d18694797703a6ca6a7ebcc0c6086b',
   'tiny alone mcp-abap://guide/tool/GetATCFindings':
-    'dce3eb9066286ba952f7618ad9c3a086dc30beb2bf73b44e5c1abc22d0f26f0c',
+    'd413347fc89a345c12e34e605654058f7e81632e37e7d8ef224b8187a02c35a1',
   'tiny alone mcp-abap://guide/tool/ListATCResults':
     'c2c10c420f2cf5af9956c858efd33960e6d29c064fb6336ef097c4c31fff6405',
   'tiny alone mcp-abap://guide/tool/GetATCResult':
-    '942675dcf4c632a552ac8501ccdf30dc45fa3f298b1759d0daf47e1c5836c657',
+    'b5ec7c4a5c10435036b39cef68259787a5421ef7ecf17a6f9a85ced717eb23f1',
   'tiny alone mcp-abap://guide/tool/RuntimeAnalyzeProfilerTrace':
     '4c1afb32f44669e383558246a15895544e1c7ae8346a29fab7620089a80ca57a',
   'tiny alone mcp-abap://guide/tool/RuntimeListFeeds':
@@ -2231,11 +2235,11 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-ro library mcp-abap://guide/tool/GetATCRunStatus':
     'b8025ae648fb8859ed6f8f466630c99f12d18694797703a6ca6a7ebcc0c6086b',
   'tiny-ro library mcp-abap://guide/tool/GetATCFindings':
-    'dce3eb9066286ba952f7618ad9c3a086dc30beb2bf73b44e5c1abc22d0f26f0c',
+    'd413347fc89a345c12e34e605654058f7e81632e37e7d8ef224b8187a02c35a1',
   'tiny-ro library mcp-abap://guide/tool/ListATCResults':
     'c2c10c420f2cf5af9956c858efd33960e6d29c064fb6336ef097c4c31fff6405',
   'tiny-ro library mcp-abap://guide/tool/GetATCResult':
-    '942675dcf4c632a552ac8501ccdf30dc45fa3f298b1759d0daf47e1c5836c657',
+    'b5ec7c4a5c10435036b39cef68259787a5421ef7ecf17a6f9a85ced717eb23f1',
   'tiny-ro library mcp-abap://guide/tool/RuntimeAnalyzeProfilerTrace':
     '4c1afb32f44669e383558246a15895544e1c7ae8346a29fab7620089a80ca57a',
   'tiny-ro library mcp-abap://guide/tool/RuntimeListFeeds':
@@ -2649,11 +2653,11 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-ro alone mcp-abap://guide/tool/GetATCRunStatus':
     'b8025ae648fb8859ed6f8f466630c99f12d18694797703a6ca6a7ebcc0c6086b',
   'tiny-ro alone mcp-abap://guide/tool/GetATCFindings':
-    'dce3eb9066286ba952f7618ad9c3a086dc30beb2bf73b44e5c1abc22d0f26f0c',
+    'd413347fc89a345c12e34e605654058f7e81632e37e7d8ef224b8187a02c35a1',
   'tiny-ro alone mcp-abap://guide/tool/ListATCResults':
     'c2c10c420f2cf5af9956c858efd33960e6d29c064fb6336ef097c4c31fff6405',
   'tiny-ro alone mcp-abap://guide/tool/GetATCResult':
-    '942675dcf4c632a552ac8501ccdf30dc45fa3f298b1759d0daf47e1c5836c657',
+    'b5ec7c4a5c10435036b39cef68259787a5421ef7ecf17a6f9a85ced717eb23f1',
   'tiny-ro alone mcp-abap://guide/tool/RuntimeAnalyzeProfilerTrace':
     '4c1afb32f44669e383558246a15895544e1c7ae8346a29fab7620089a80ca57a',
   'tiny-ro alone mcp-abap://guide/tool/RuntimeListFeeds':
@@ -2941,11 +2945,11 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http library mcp-abap://guide/tool/GetATCRunStatus':
     'b8025ae648fb8859ed6f8f466630c99f12d18694797703a6ca6a7ebcc0c6086b',
   'tiny-http library mcp-abap://guide/tool/GetATCFindings':
-    'dce3eb9066286ba952f7618ad9c3a086dc30beb2bf73b44e5c1abc22d0f26f0c',
+    'd413347fc89a345c12e34e605654058f7e81632e37e7d8ef224b8187a02c35a1',
   'tiny-http library mcp-abap://guide/tool/ListATCResults':
     'c2c10c420f2cf5af9956c858efd33960e6d29c064fb6336ef097c4c31fff6405',
   'tiny-http library mcp-abap://guide/tool/GetATCResult':
-    '942675dcf4c632a552ac8501ccdf30dc45fa3f298b1759d0daf47e1c5836c657',
+    'b5ec7c4a5c10435036b39cef68259787a5421ef7ecf17a6f9a85ced717eb23f1',
   'tiny-http library mcp-abap://guide/tool/RuntimeAnalyzeProfilerTrace':
     '4c1afb32f44669e383558246a15895544e1c7ae8346a29fab7620089a80ca57a',
   'tiny-http library mcp-abap://guide/tool/RuntimeListFeeds':
@@ -3617,11 +3621,11 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http alone mcp-abap://guide/tool/GetATCRunStatus':
     'b8025ae648fb8859ed6f8f466630c99f12d18694797703a6ca6a7ebcc0c6086b',
   'tiny-http alone mcp-abap://guide/tool/GetATCFindings':
-    'dce3eb9066286ba952f7618ad9c3a086dc30beb2bf73b44e5c1abc22d0f26f0c',
+    'd413347fc89a345c12e34e605654058f7e81632e37e7d8ef224b8187a02c35a1',
   'tiny-http alone mcp-abap://guide/tool/ListATCResults':
     'c2c10c420f2cf5af9956c858efd33960e6d29c064fb6336ef097c4c31fff6405',
   'tiny-http alone mcp-abap://guide/tool/GetATCResult':
-    '942675dcf4c632a552ac8501ccdf30dc45fa3f298b1759d0daf47e1c5836c657',
+    'b5ec7c4a5c10435036b39cef68259787a5421ef7ecf17a6f9a85ced717eb23f1',
   'tiny-http alone mcp-abap://guide/tool/RuntimeAnalyzeProfilerTrace':
     '4c1afb32f44669e383558246a15895544e1c7ae8346a29fab7620089a80ca57a',
   'tiny-http alone mcp-abap://guide/tool/RuntimeListFeeds':
@@ -4419,11 +4423,11 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http-ro library mcp-abap://guide/tool/GetATCRunStatus':
     'b8025ae648fb8859ed6f8f466630c99f12d18694797703a6ca6a7ebcc0c6086b',
   'tiny-http-ro library mcp-abap://guide/tool/GetATCFindings':
-    'dce3eb9066286ba952f7618ad9c3a086dc30beb2bf73b44e5c1abc22d0f26f0c',
+    'd413347fc89a345c12e34e605654058f7e81632e37e7d8ef224b8187a02c35a1',
   'tiny-http-ro library mcp-abap://guide/tool/ListATCResults':
     'c2c10c420f2cf5af9956c858efd33960e6d29c064fb6336ef097c4c31fff6405',
   'tiny-http-ro library mcp-abap://guide/tool/GetATCResult':
-    '942675dcf4c632a552ac8501ccdf30dc45fa3f298b1759d0daf47e1c5836c657',
+    'b5ec7c4a5c10435036b39cef68259787a5421ef7ecf17a6f9a85ced717eb23f1',
   'tiny-http-ro library mcp-abap://guide/tool/RuntimeAnalyzeProfilerTrace':
     '4c1afb32f44669e383558246a15895544e1c7ae8346a29fab7620089a80ca57a',
   'tiny-http-ro library mcp-abap://guide/tool/RuntimeListFeeds':
@@ -4837,11 +4841,11 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http-ro alone mcp-abap://guide/tool/GetATCRunStatus':
     'b8025ae648fb8859ed6f8f466630c99f12d18694797703a6ca6a7ebcc0c6086b',
   'tiny-http-ro alone mcp-abap://guide/tool/GetATCFindings':
-    'dce3eb9066286ba952f7618ad9c3a086dc30beb2bf73b44e5c1abc22d0f26f0c',
+    'd413347fc89a345c12e34e605654058f7e81632e37e7d8ef224b8187a02c35a1',
   'tiny-http-ro alone mcp-abap://guide/tool/ListATCResults':
     'c2c10c420f2cf5af9956c858efd33960e6d29c064fb6336ef097c4c31fff6405',
   'tiny-http-ro alone mcp-abap://guide/tool/GetATCResult':
-    '942675dcf4c632a552ac8501ccdf30dc45fa3f298b1759d0daf47e1c5836c657',
+    'b5ec7c4a5c10435036b39cef68259787a5421ef7ecf17a6f9a85ced717eb23f1',
   'tiny-http-ro alone mcp-abap://guide/tool/RuntimeAnalyzeProfilerTrace':
     '4c1afb32f44669e383558246a15895544e1c7ae8346a29fab7620089a80ca57a',
   'tiny-http-ro alone mcp-abap://guide/tool/RuntimeListFeeds':

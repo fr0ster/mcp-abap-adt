@@ -358,8 +358,8 @@
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "GetATCResult": {
-   "description": "7ce725e61083084fc63c1a902f3fded646639f81b304ac91b92df2ed4541ecc6",
-   "inputSchema": "8a4b7bfffb6301438c14cb77d4e141a3d867e9fb1fe4a12ae92f8d4721cdf49d",
+   "description": "045b42c78d4fb3e6f60bd9a02fb97e97e96e142e8045cc94b178e47ee7fd9343",
+   "inputSchema": "e786147bd9216a811cf288dc7d7061209c45720ee2276242a770cf30da10dd8c",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "GetAbapKeywordDocumentation": {

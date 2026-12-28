@@ -1053,35 +1053,11 @@
     "tool": "HandlerTest",
     "set": "compact",
     "handler": "compact-readonly-entries/src/handlers/handleHandlerTest.ts#handleHandlerTest",
-    "sends": "atc_findings: GET /sap/bc/adt/atc/worklists/{id}?includeExemptedFindings=false",
-    "when": [
-      {
-        "argument": "action",
-        "equals": ["atc_findings"]
-      }
-    ]
-  },
-  {
-    "tool": "HandlerTest",
-    "set": "compact",
-    "handler": "compact-readonly-entries/src/handlers/handleHandlerTest.ts#handleHandlerTest",
     "sends": "atc_results: GET /sap/bc/adt/atc/results?createdBy={user}[&centralResult=true][&ageMin=N][&ageMax=N]",
     "when": [
       {
         "argument": "action",
         "equals": ["atc_results"]
-      }
-    ]
-  },
-  {
-    "tool": "HandlerTest",
-    "set": "compact",
-    "handler": "compact-readonly-entries/src/handlers/handleHandlerTest.ts#handleHandlerTest",
-    "sends": "atc_result: GET /sap/bc/adt/atc/results/{displayId}",
-    "when": [
-      {
-        "argument": "action",
-        "equals": ["atc_result"]
       }
     ]
   },
@@ -1366,18 +1342,6 @@
     "set": "core",
     "handler": "src/handlers/search/readonly/handleGetObjectsByType.ts#handleGetObjectsByType",
     "sends": "one request: POST /sap/bc/adt/repository/nodestructure for the one node asked; at most one per envelope"
-  },
-  {
-    "tool": "GetATCFindings",
-    "set": "core",
-    "handler": "src/handlers/atc/high/handleGetATCFindings.ts#handleGetATCFindings",
-    "sends": "one request: GET /sap/bc/adt/atc/worklists/{id}"
-  },
-  {
-    "tool": "GetATCResult",
-    "set": "core",
-    "handler": "src/handlers/atc/high/handleGetATCResult.ts#handleGetATCResult",
-    "sends": "one request: GET /sap/bc/adt/atc/results/{displayId}"
   },
   {
     "tool": "ListATCResults",

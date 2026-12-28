@@ -90,7 +90,9 @@ describe('eligible', () => {
       { ok: false, reason: 'arguments' },
     );
     // The metadata document is written as given: one PUT, no read first.
-    it("HandlerTest's ATC reads are eligible; atc_run and atc_status are not", () => {
+    // atc_findings and atc_result read a class's object structure after the
+    // findings, for a class method finding's line (#496): not recordable.
+    it("HandlerTest's atc_results is eligible; atc_findings, atc_result and atc_run are not", () => {
       const no = { ok: false, reason: 'arguments' };
       const test = (args: Record<string, unknown>) =>
         eligible('HandlerTest', args, 'http', 'compact');
@@ -105,9 +107,9 @@ describe('eligible', () => {
           }),
         },
         {
-          atc_findings: { ok: true },
+          atc_findings: no,
           atc_results: { ok: true },
-          atc_result: { ok: true },
+          atc_result: no,
           atc_run: no,
         },
       );

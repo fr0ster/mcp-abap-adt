@@ -215,8 +215,8 @@
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "GetATCResult": {
-   "description": "7ce725e61083084fc63c1a902f3fded646639f81b304ac91b92df2ed4541ecc6",
-   "inputSchema": "b28053b23a9324b01445b04d187271fb602bcd248cde902a028c4160d37e2f81",
+   "description": "045b42c78d4fb3e6f60bd9a02fb97e97e96e142e8045cc94b178e47ee7fd9343",
+   "inputSchema": "25caf8a996f9e935acb1bf6e0ecdf0bc518c707b12fffb85f91b26af307258d1",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "GetAbapKeywordDocumentation": {

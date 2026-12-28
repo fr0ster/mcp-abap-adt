@@ -12,6 +12,7 @@ import {
   type ListAnswerTable,
   listAnswerAt,
   toolListing,
+  wireAnswer,
   writeWhole,
 } from '../../../lib/detail';
 import { requiredText } from '../../../lib/handlers/argumentRules';
@@ -23,20 +24,29 @@ import {
   findingsText,
   PRIORITY_HEAD,
 } from '../../../lib/strategies/atcFindings';
-import { parseAtcResult } from '../../../lib/strategies/atcResults';
 import {
-  DETAIL_SHAPE,
+  classStructureRead,
+  placeMethodLines,
+} from '../../../lib/strategies/atcMethodLines';
+import {
+  type AtcResultReading,
+  parseAtcResult,
+} from '../../../lib/strategies/atcResults';
+import {
+  ASSEMBLED_DETAIL_SHAPE,
   detailOf,
   levelOf,
 } from '../../../lib/strategies/detail';
 import { ourAtc } from '../../../lib/strategies/resultSets';
+import { succeeded } from '../../../lib/strategies/stepResponse';
 
 /**
  * One ATC result by its Display ID, its findings as `GetATCFindings` reads a
  * worklist's: below `objects` the result has the worklist's shape (measured),
  * and both readings share `readAtcObjects`. The result's own `aggregates`
  * read zero while it holds findings (measured), so the counts are the
- * findings'.
+ * findings'. A class method finding's line is placed as `GetATCFindings`
+ * places it (`atcMethodLines.ts`), so raw is the array of the responses.
  */
 /** The heads the findings listing opens with. */
 export const ATC_RESULT_HEADS = [
@@ -71,13 +81,34 @@ export const TOOL_DEFINITION = {
     display_id: requiredText(
       'display_id is required. ListATCResults answers one per result.',
     ).describe('Display ID of a stored ATC result.'),
-    ...DETAIL_SHAPE,
+    ...ASSEMBLED_DETAIL_SHAPE,
   }),
 } as const;
 
 type GetATCResultArgs = z.output<typeof TOOL_DEFINITION.inputSchema>;
 
+/**
+ * The tool's answer; at `raw` what ADT sent — the documents the call's
+ * reads answered, read with the tool at full (`wireAnswer`).
+ */
 export async function handleGetATCResult(
+  context: HandlerContext,
+  args: GetATCResultArgs,
+) {
+  if (levelOf(args) === 'raw') {
+    return wireAnswer(
+      {
+        connection: context.connection,
+        tool: 'GetATCResult',
+        shape: 'assembled',
+      },
+      () => answeredGetATCResult(context, { ...args, detail: 'full' }),
+    );
+  }
+  return answeredGetATCResult(context, args);
+}
+
+async function answeredGetATCResult(
   context: HandlerContext,
   args: GetATCResultArgs,
 ) {
@@ -89,14 +120,25 @@ export async function handleGetATCResult(
 
   return answer(
     { tool: 'GetATCResult', detail },
-    () => atc.getResult(displayId, { analyse: analyseException }),
-    (document) =>
-      listAnswerAt(RESULT_ANSWERS, levelOf(args))(String(document ?? '')),
+    async () => {
+      const response = await atc.getResult(displayId, {
+        analyse: analyseException,
+      });
+      if (!response.ok) return response;
+      const reading = parseAtcResult(String(response.getResult().value ?? ''));
+      const placed = await placeMethodLines(
+        reading.findings,
+        classStructureRead(context),
+      );
+      if (!placed.ok) return placed;
+      return succeeded({ ...reading, findings: placed.getResult().value });
+    },
+    (reading) => listAnswerAt(RESULT_ANSWERS, levelOf(args))(reading),
   );
 }
 
 /** The result's header: what it is and what it counted. */
-function resultHead(reading: ReturnType<typeof parseAtcResult>) {
+function resultHead(reading: AtcResultReading) {
   return {
     success: true,
     display_id: reading.display_id,
@@ -112,47 +154,53 @@ function resultHead(reading: ReturnType<typeof parseAtcResult>) {
 /**
  * What the stored result answers at each `detail`, selected through a table
  * (`src/lib/detail`): terse the findings to act on (every finding, or
- * a row per finding, written by the listing writer), medium and full the whole parse, raw the
- * result document as SAP sent it, nothing of ours around it.
+ * a row per finding, written by the listing writer), medium and full the whole parse. Raw is the
+ * responses (`wireAnswer`).
  */
-const RESULT_ANSWERS: ListAnswerTable<string, string | object> = (() => {
-  const whole = (document: string) => {
-    const reading = parseAtcResult(document);
-    return { ...resultHead(reading), findings: reading.findings };
-  };
-  return {
-    // A row per finding (TSV), every one, written by the listing writer.
-    terse: (document: string) => {
-      const reading = parseAtcResult(document);
-      return findingsText(
-        TOOL_DEFINITION.listing[declared],
-        [
-          { head: 'result' as const, value: reading.display_id },
-          ...(reading.title
-            ? [{ head: 'title' as const, value: reading.title }]
-            : []),
-          ...(reading.check_variant
-            ? [{ head: 'check_variant' as const, value: reading.check_variant }]
-            : []),
-          ...(reading.created_at
-            ? [{ head: 'created_at' as const, value: reading.created_at }]
-            : []),
-          {
-            head: 'objects_checked' as const,
-            value: String(reading.objects_checked),
-          },
-          {
-            head: 'finding_count' as const,
-            value: String(reading.findings.length),
-          },
-        ],
-        reading.by_priority,
-        reading.findings,
-      );
-    },
-    // The reading whole, as full gives it: complete by construction.
-    medium: (document: string) => writeWhole(whole(document)),
-    full: whole,
-    raw: (document: string) => document,
-  };
-})();
+const RESULT_ANSWERS: ListAnswerTable<AtcResultReading, string | object> =
+  (() => {
+    const whole = (reading: AtcResultReading) => ({
+      ...resultHead(reading),
+      findings: reading.findings,
+    });
+    return {
+      // A row per finding (TSV), every one, written by the listing writer.
+      terse: (reading: AtcResultReading) => {
+        return findingsText(
+          TOOL_DEFINITION.listing[declared],
+          [
+            { head: 'result' as const, value: reading.display_id },
+            ...(reading.title
+              ? [{ head: 'title' as const, value: reading.title }]
+              : []),
+            ...(reading.check_variant
+              ? [
+                  {
+                    head: 'check_variant' as const,
+                    value: reading.check_variant,
+                  },
+                ]
+              : []),
+            ...(reading.created_at
+              ? [{ head: 'created_at' as const, value: reading.created_at }]
+              : []),
+            {
+              head: 'objects_checked' as const,
+              value: String(reading.objects_checked),
+            },
+            {
+              head: 'finding_count' as const,
+              value: String(reading.findings.length),
+            },
+          ],
+          reading.by_priority,
+          reading.findings,
+        );
+      },
+      // The reading whole, as full gives it: complete by construction.
+      medium: (reading: AtcResultReading) => writeWhole(whole(reading)),
+      full: whole,
+      // Never reached: the handler answers raw as the responses (`wireAnswer`).
+      raw: whole,
+    };
+  })();

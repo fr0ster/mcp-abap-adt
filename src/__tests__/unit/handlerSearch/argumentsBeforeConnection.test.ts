@@ -113,7 +113,7 @@ for (const [_n, injected, bg] of SETUPS) {
               ...args,
             });
             assert.equal(answer.isError, true);
-            assert.ok(textOf(answer).includes(words));
+            assert.ok(textOf(answer).endsWith(words), textOf(answer));
             assert.ok(!textOf(answer).includes('run_handle'));
             assert.equal(fresh.mock.callCount(), 0);
             assert.deepStrictEqual(
@@ -177,7 +177,7 @@ describe('HandlerSearch registered on a plain McpServer', () => {
             arguments: { action, ...args },
           })) as CallAnswer;
           assert.equal(answer.isError, true);
-          assert.ok(textOf(answer).includes(words));
+          assert.ok(textOf(answer).endsWith(words), textOf(answer));
           assert.deepStrictEqual(asked, []);
           assert.equal(fresh.mock.callCount(), 0);
           assert.equal(standIn.requests.length, before);

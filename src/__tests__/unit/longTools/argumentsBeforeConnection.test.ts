@@ -43,55 +43,63 @@ beforeEach(() => {
 
 afterEach(() => mock.restoreAll());
 
-/** A tool, arguments its call refuses, and the words it refuses them in. */
+/** A tool, arguments its call refuses, and how its refusal ends: the words, with the path tail where its renderer adds one. */
 type Case = readonly [string, Record<string, unknown>, string];
 
 /** The cases measured to log on before refusing (placeholder names only). */
 const CASES: readonly Case[] = [
-  ['GetWhereUsed', { object_type: 'class' }, 'Object name is required'],
-  ['GetWhereUsed', { object_name: 'ZCL_A' }, 'Object type is required'],
+  [
+    'GetWhereUsed',
+    { object_type: 'class' },
+    'Object name is required at object_name',
+  ],
+  [
+    'GetWhereUsed',
+    { object_name: 'ZCL_A' },
+    'Object type is required at object_type',
+  ],
   [
     'GetWhereUsed',
     { object_name: 'ZCL_A', object_type: 'class', objects: [] },
-    'Give exactly one of object_name and object_type, or objects',
+    'Give exactly one of object_name and object_type, or objects (a non-empty list of { object_name, object_type }) at objects',
   ],
-  ['GetPackageContents', {}, 'Package name is required'],
+  ['GetPackageContents', {}, 'Package name is required at package_name'],
   [
     'GetPackageContents',
     { package_name: 'ZPKG_A', package_names: ['ZPKG_B'] },
-    'Give exactly one of package_name or package_names',
+    'Give exactly one of package_name or package_names at package_names',
   ],
-  ['GetPackageTree', {}, 'package_name is required'],
+  ['GetPackageTree', {}, 'package_name is required at package_name'],
   [
     'GetObjectsList',
     { parent_tech_name: 'ZPROG_A', parent_type: 'PROG/P' },
-    'Parameter "parent_name" (string) is required and cannot be empty.',
+    'Parameter "parent_name" (string) is required and cannot be empty. at parent_name',
   ],
   [
     'GetObjectsList',
     { parent_name: 'ZPROG_A', parent_type: 'PROG/P' },
-    'Parameter "parent_tech_name" (string) is required and cannot be empty.',
+    'Parameter "parent_tech_name" (string) is required and cannot be empty. at parent_tech_name',
   ],
   [
     'GetObjectsList',
     { parent_name: 'ZPROG_A', parent_tech_name: 'ZPROG_A' },
-    'Parameter "parent_type" (string) is required and cannot be empty.',
+    'Parameter "parent_type" (string) is required and cannot be empty. at parent_type',
   ],
   [
     'GetObjectsList',
     { objects: [{ parent_type: 'PROG/P', parent_name: '' }] },
-    'Each entry of objects needs parent_type and parent_name (non-empty strings).',
+    'Each entry of objects needs parent_type and parent_name (non-empty strings). at objects',
   ],
-  ['GetStructuresList', {}, 'structure_name is required'],
+  ['GetStructuresList', {}, 'structure_name is required at structure_name'],
   [
     'GetStructuresList',
     { structure_names: [] },
-    'Give exactly one of structure_name or structure_names',
+    'Give exactly one of structure_name or structure_names (a non-empty list of names) at structure_names',
   ],
   [
     'GetObjectInfo',
     { parent_type: 'PROG/P' },
-    'parent_type and parent_name are required',
+    'parent_type and parent_name are required at parent_type',
   ],
   ['HandlerGetData', { max_rows: 5 }, 'object_name or sql_query is required'],
   ['HandlerRead', {}, 'object_type is required'],
@@ -113,7 +121,7 @@ const CASES: readonly Case[] = [
   [
     'HandlerRead',
     { object_type: 'DOMAIN', part: 'urls' },
-    'part=urls is not available for object_type=DOMAIN',
+    'part=urls is not available for object_type=DOMAIN. It offers: metadata, draft, versions, version_source, version_diff. at part',
   ],
   [
     'HandlerRead',
@@ -130,7 +138,7 @@ const CASES: readonly Case[] = [
   [
     'GetObjectInfo',
     { parent_type: 'NOT_A_TYPE', parent_name: 'ZOBJ' },
-    notATableType('parent_type', 'NOT_A_TYPE', 'onprem'),
+    `${notATableType('parent_type', 'NOT_A_TYPE', 'onprem')} at parent_type`,
   ],
   [
     'GetObjectsList',
@@ -139,16 +147,28 @@ const CASES: readonly Case[] = [
       parent_tech_name: 'ZPROG_A',
       parent_type: 'NOT_A_TYPE',
     },
-    notATableType('parent_type', 'NOT_A_TYPE', 'onprem'),
+    `${notATableType('parent_type', 'NOT_A_TYPE', 'onprem')} at parent_type`,
   ],
   [
     'GetWhereUsed',
     { object_name: 'ZCL_A', object_type: 'NOT_A_TYPE' },
-    'object_type',
+    '; nothing was sent at object_type',
   ],
-  ['GetPackageTree', { package_name: ' ' }, 'package_name is required'],
-  ['SearchObject', { object_name: '' }, 'object_name is required'],
-  ['GetSqlQuery', { sql_query: ' ', row_number: 5 }, 'SQL query is required'],
+  [
+    'GetPackageTree',
+    { package_name: ' ' },
+    'package_name is required at package_name',
+  ],
+  [
+    'SearchObject',
+    { object_name: '' },
+    'object_name is required at object_name',
+  ],
+  [
+    'GetSqlQuery',
+    { sql_query: ' ', row_number: 5 },
+    'SQL query is required at sql_query',
+  ],
 ];
 
 const textOf = (answer: CallAnswer): string =>
@@ -175,7 +195,7 @@ for (const [_n, injected, bg] of SETUPS) {
           try {
             const answer = await stand.call(tool, { ...args, background: bg });
             assert.equal(answer.isError, true);
-            assert.ok(textOf(answer).includes(words), textOf(answer));
+            assert.ok(textOf(answer).endsWith(words), textOf(answer));
             assert.ok(!textOf(answer).includes('run_handle'));
             assert.equal(fresh.mock.callCount(), 0);
             assert.deepStrictEqual(
@@ -256,7 +276,7 @@ describe('registered on a plain McpServer', () => {
             arguments: args,
           })) as CallAnswer;
           assert.equal(answer.isError, true);
-          assert.ok(textOf(answer).includes(words), textOf(answer));
+          assert.ok(textOf(answer).endsWith(words), textOf(answer));
           assert.deepStrictEqual(asked, []);
           assert.equal(fresh.mock.callCount(), 0);
           assert.equal(standIn.requests.length, before);

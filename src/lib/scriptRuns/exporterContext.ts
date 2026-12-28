@@ -208,6 +208,12 @@ export interface ExporterRunInput {
    * deletes what it left. Absent: no permission.
    */
   readonly temporaryObjects?: boolean | undefined;
+  /**
+   * Whether the run may make temporary abapGit links (`--allow-workaround`,
+   * on ABAP Cloud alone): its link calls are judged by the rule, and its
+   * cleanup removes what it left. Absent: no permission.
+   */
+  readonly temporaryLinks?: boolean | undefined;
   /** What `mcp.writes` tells the run: whether the served set writes. Absent: `false`. */
   readonly writes?: boolean | undefined;
   /**
@@ -452,10 +458,14 @@ export function exporterRunContext(input: ExporterRunInput): RunContextBuilder {
       ...(input.answerResources !== undefined
         ? { answerResources: input.answerResources }
         : {}),
-      ...(input.temporaryObjects === true
+      ...(input.temporaryObjects === true || input.temporaryLinks === true
         ? {
             temporaryObjects: new RunTemporaryObjects(
               (tool) => entries.get(tool)?.entry.temporaryObject === true,
+              {
+                classes: input.temporaryObjects === true,
+                links: input.temporaryLinks === true,
+              },
             ),
             // The run is latched by now: each deletion runs on session 0 in
             // its turn, its connection opened under the run's cleanup permit.

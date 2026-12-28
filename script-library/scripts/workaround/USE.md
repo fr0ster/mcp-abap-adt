@@ -6,7 +6,8 @@ objects (`--allow-workaround`) — and takes the first this server gives. The **
 each script says, for this server, which way it takes and whether a run only reads or creates a
 temporary class (in the server's package, under its prefix, deleted at the end of the run and by the
 run's cleanup); where it names what the server would have to give, a run stops at the start and
-says so. ABAP Cloud lacks a local package, so these scripts are listed on premise alone.
+says so. ABAP Cloud lacks a local package, so these scripts are listed on premise alone, but for
+`abapgit-branch-info`, which ABAP Cloud alone serves.
 
 Each stores its result unit by unit, each unit a resource of this session, and answers an index of
 the units: read it with `ReadResource` (compact: `HandlerResource` `read`), then the units you need. `incomplete` is there only where an
@@ -89,3 +90,13 @@ programs that include it — from SAP's cross-reference index (`CROSS`). Use it 
 customer exit (`EXIT_<program>_<number>`), whose where-used list SAP answers as unsupported, and,
 beside the where-used list of one message (`GetWhereUsed`, `MSAG/NN`), for where a message is sent
 as the index records it.
+
+## abapgit-branch-info
+
+Answers: what a remote abapGit branch would bring to a package before it is linked — the branch's
+commit and whether it is the head, the repository's access mode, and the folder logic and starting
+folder its `.abapgit.xml` sets. A workaround that writes to read: SAP answers a branch's settings
+for a package only for a linked repository, so the run links the package, reads, and removes the
+link it made; decide whether that is acceptable before running it. The branches and the access
+mode alone come from `CheckAbapGitExternalRepo` (compact: `HandlerAbapGit` `external_repo`), which
+reads the remote alone. ABAP Cloud only.

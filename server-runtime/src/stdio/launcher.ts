@@ -37,6 +37,7 @@ import {
   shippedCodeAnalyzer,
   skipSapAnswers,
   substringLineMatch,
+  temporaryLinksServed,
   temporaryObjectsServed,
   workaroundStartLine,
 } from '@mcp-abap-adt/lib/embeddable';
@@ -976,6 +977,10 @@ async function launchStdio(
         config.allowWorkaround,
         config.systemType,
       ),
+      temporaryLinks: temporaryLinksServed(
+        config.allowWorkaround,
+        config.systemType,
+      ),
     },
     {
       resourceTools: scriptRuns !== undefined,
@@ -1001,6 +1006,10 @@ async function launchStdio(
       dataTools: config.enableDataTools === true,
       workaround: config.allowWorkaround === true,
       temporaryObjects: temporaryObjectsServed(
+        config.allowWorkaround,
+        config.systemType,
+      ),
+      temporaryLinks: temporaryLinksServed(
         config.allowWorkaround,
         config.systemType,
       ),

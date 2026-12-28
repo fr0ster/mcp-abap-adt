@@ -967,7 +967,24 @@ start log names it when it is on. The same parameter serves the library's workar
   failed, or was stopped — is deleted by the run's cleanup, after its locks are released; each
   deletion is a `cleanup_notes` entry, and a class that could not be deleted is named in
   `cleanup_failures`, so it can be removed by hand.
-- **ABAP Cloud has no `$TMP`**: there the permission allows nothing, and the start log says so.
+- **ABAP Cloud has no `$TMP`**: there no temporary class is created, and the start log says so.
+
+**Temporary links, on ABAP Cloud.** SAP answers a remote abapGit branch's settings for a package
+only for a linked repository, so there the same parameter lets a script run make temporary links
+instead, under a rule of the same kind:
+
+- **A link goes on; an unlink only for a link the run made**: its repository key read from the run's
+  own repository list (`ListAbapGitRepos`, compact `HandlerAbapGit` `repos`) of a package the run
+  linked. Any other unlink — and, on a tool added for the rule, a pull, a push or a branch switch —
+  is refused, nothing sent.
+- **Under `--set ro`** the link tools (core `LinkAbapGitRepo`, `UnlinkAbapGitRepo`; compact
+  `HandlerAbapGit` `link`, `unlink`) are added to the scripts' tools alone, bound to that rule.
+  Under `--set rw` the set decides.
+- **Nothing is left behind.** A link the run made and did not remove is unlinked by the run's
+  cleanup, a `cleanup_notes` entry; one that could not be removed, or whose key the run never read,
+  is named in `cleanup_failures`.
+
+The library's `abapgit-branch-info` works this way.
 
 `mcp.temporaryObjects` tells a script beforehand: `{ allowed, package, prefix }`, frozen —
 `{ allowed: false, package: '', prefix: '' }` without the permission.

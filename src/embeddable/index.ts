@@ -425,6 +425,7 @@ export {
   TEMPORARY_PACKAGE,
   TEMPORARY_PREFIX,
   type TemporaryObjectsStatus,
+  temporaryLinksServed,
   temporaryObjectsServed,
   temporaryObjectsStatus,
   workaroundStartLine,

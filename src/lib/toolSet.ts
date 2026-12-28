@@ -180,6 +180,7 @@ import {
 } from './resources/providerView';
 import { scriptEligible } from './scriptRuns/eligibility.js';
 import {
+  TEMPORARY_LINK_TOOLS,
   TEMPORARY_OBJECT_TOOLS,
   temporaryObjectsServed,
 } from './scriptRuns/temporaryObjects.js';
@@ -261,10 +262,11 @@ export interface ToolSet {
   ): IHandlerGroup[];
   /**
    * What `--allow-workaround` adds for scripts alone: the class
-   * writing tools the set does not serve, each entry marked
-   * `temporaryObject`, so a script's call of one is admitted only under the
-   * temporary objects' rule. A set `ro`'s; absent on `rw`, which serves
-   * them to everyone.
+   * writing tools the set does not serve (`served.temporaryObjects`), the
+   * abapGit link and unlink tools (`served.temporaryLinks`), each entry
+   * marked `temporaryObject`, so a script's call of one is admitted only
+   * under the temporary objects' rule. A set `ro`'s; absent on `rw`, which
+   * serves them to everyone.
    */
   temporaryObjectGroups?(
     context: HandlerContext,
@@ -351,6 +353,13 @@ export interface ServedTools {
    * Absent: `false`.
    */
   readonly temporaryObjects?: boolean | undefined;
+  /**
+   * `--allow-workaround` on ABAP Cloud (`temporaryLinksServed`): a set `ro`
+   * adds the abapGit link and unlink tools to the script view alone
+   * ({@link ToolSet.temporaryObjectGroups}), each marked `temporaryObject`,
+   * for the temporary links' rule. Absent: `false`.
+   */
+  readonly temporaryLinks?: boolean | undefined;
 }
 
 /**
@@ -376,7 +385,7 @@ export function registryOf(
   const groups = toolSet.groups(context, transport, served);
   // The permission's tools, for scripts alone: never in the model's view.
   const temporary =
-    served.temporaryObjects === true
+    served.temporaryObjects === true || served.temporaryLinks === true
       ? (toolSet.temporaryObjectGroups?.(context, transport, served) ?? [])
       : [];
   const filter = (groups: IHandlerGroup[]) => access.forModel(groups);
@@ -723,10 +732,10 @@ export const fullReadOnlyToolSet: ToolSet = {
   backgroundRuns: true,
   scriptRuns: true,
   temporaryObjectGroups: (context, transport, served) =>
-    temporaryObjectGroupsOf(
-      fullToolSet.groups(context, transport, served),
-      TEMPORARY_OBJECT_TOOLS.core,
-    ),
+    temporaryObjectGroupsOf(fullToolSet.groups(context, transport, served), [
+      ...(served.temporaryObjects === true ? TEMPORARY_OBJECT_TOOLS.core : []),
+      ...(served.temporaryLinks === true ? TEMPORARY_LINK_TOOLS.core : []),
+    ]),
   groups: (context, transport, served) => {
     const debug = new DebugHandlersGroup(context);
     return [
@@ -908,23 +917,29 @@ export function compactReadOnlyToolSetOf(half: CompactReadOnlyHalf): ToolSet {
     kind: 'compact-ro',
     backgroundRuns: true,
     scriptRuns: true,
-    ...(modify === undefined
-      ? {}
-      : {
-          temporaryObjectGroups: (context: HandlerContext) =>
-            temporaryObjectGroupsOf(
-              [
-                // Both halves: HandlerWrite's writes joined to its reads,
-                // so a script's map keeps the reads the set serves.
-                new CompactHandlersGroup(
-                  context,
-                  [half.readOnly, modify],
-                  'CompactTemporaryObjectHandlers',
-                ),
-              ],
-              TEMPORARY_OBJECT_TOOLS.compact,
-            ),
-        }),
+    temporaryObjectGroups: (context, _transport, served) => [
+      ...(modify === undefined || served.temporaryObjects !== true
+        ? []
+        : temporaryObjectGroupsOf(
+            [
+              // Both halves: HandlerWrite's writes joined to its reads,
+              // so a script's map keeps the reads the set serves.
+              new CompactHandlersGroup(
+                context,
+                [half.readOnly, modify],
+                'CompactTemporaryObjectHandlers',
+              ),
+            ],
+            TEMPORARY_OBJECT_TOOLS.compact,
+          )),
+      // Every action of HandlerAbapGit, its reads with them, as for HandlerWrite.
+      ...(served.temporaryLinks === true
+        ? temporaryObjectGroupsOf(
+            [new CompactAbapGitHandlersGroup(context)],
+            TEMPORARY_LINK_TOOLS.compact,
+          )
+        : []),
+    ],
     groups: (context, transport, served) => [
       // The reads, and what runs code and changes no development object.
       ...compactReadGroups(half, context, transport, served),

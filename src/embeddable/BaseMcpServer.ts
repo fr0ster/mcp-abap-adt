@@ -366,7 +366,10 @@ import type {
   RunContextBuilder,
   ScriptedRun,
 } from '../lib/scriptRuns/start.js';
-import { temporaryObjectsServed } from '../lib/scriptRuns/temporaryObjects.js';
+import {
+  temporaryLinksServed,
+  temporaryObjectsServed,
+} from '../lib/scriptRuns/temporaryObjects.js';
 import {
   isScriptRunTool,
   servesScriptRun,
@@ -5657,6 +5660,10 @@ export abstract class BaseMcpServer extends McpServer {
         expectedUser: caller.user,
         sapUserOf: (own) => this.connectionUsers.of(own),
         temporaryObjects: temporaryObjectsServed(
+          this.allowWorkaround,
+          this.systemType,
+        ),
+        temporaryLinks: temporaryLinksServed(
           this.allowWorkaround,
           this.systemType,
         ),

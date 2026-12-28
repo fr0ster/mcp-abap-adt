@@ -121,7 +121,10 @@ import {
 } from '../scriptRuns/port.js';
 import type { IScriptTools } from '../scriptRuns/scriptTools.js';
 import { sessionScriptRuns } from '../scriptRuns/sessionRuns.js';
-import { temporaryObjectsServed } from '../scriptRuns/temporaryObjects.js';
+import {
+  temporaryLinksServed,
+  temporaryObjectsServed,
+} from '../scriptRuns/temporaryObjects.js';
 import { isScriptRunTool, servesScriptRun } from '../scriptRuns/tools.js';
 import type { LineMatchStrategy } from '../search-source/lineMatch.js';
 import type { SapAnswerStrategy } from '../search-source/readFailure.js';
@@ -1648,6 +1651,10 @@ export class HandlerExporter {
               systemType: this.systemType,
             },
             temporaryObjects: temporaryObjectsServed(
+              this.allowWorkaround,
+              this.systemType,
+            ),
+            temporaryLinks: temporaryLinksServed(
               this.allowWorkaround,
               this.systemType,
             ),

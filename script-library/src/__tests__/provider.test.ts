@@ -16,7 +16,7 @@ import {
   providerViewOf,
 } from '@mcp-abap-adt/lib/embeddable';
 import { resetProcessLatchForTests } from '../../../src/lib/activeTools';
-import { fullReadOnlyToolSet } from '../../../src/lib/toolSet';
+import { fullReadOnlyToolSet, fullToolSet } from '../../../src/lib/toolSet';
 import {
   LIBRARY_PREFIX,
   type LibraryScript,
@@ -568,23 +568,73 @@ describe('the script library: a fenced heading in USE.md', () => {
 describe('the script library: the system kind, a dispatch value and the scripts a script runs', () => {
   const shipped = shippedLibrary();
   const library = scriptLibraryProvider(shipped);
+  /** The workaround scripts ABAP Cloud alone serves: a temporary link, no temporary class. */
+  const CLOUD_WORKAROUNDS = ['abapgit-branch-info'];
   const workarounds = [
     ...new Set(
       shipped.scripts
         .filter((script) => script.group === 'workaround')
-        .map((script) => script.name),
+        .map((script) => script.name)
+        .filter((name) => !CLOUD_WORKAROUNDS.includes(name)),
     ),
   ];
   const uriOf = (group: string, name: string): string =>
     `${LIBRARY_PREFIX}${group}/${name}.js`;
 
-  it('ships its workaround scripts with @kind onprem, in both sets', () => {
+  it('ships its workaround scripts with @kind onprem, in both sets, but the cloud ones with @kind cloud', () => {
     assert.ok(workarounds.length > 0);
     for (const script of shipped.scripts) {
       if (script.group !== 'workaround') continue;
-      assert.equal(script.header.kind, 'onprem', script.name);
+      assert.equal(
+        script.header.kind,
+        CLOUD_WORKAROUNDS.includes(script.name) ? 'cloud' : 'onprem',
+        script.name,
+      );
+    }
+    for (const name of CLOUD_WORKAROUNDS) {
+      for (const set of ['core', 'compact'] as const) {
+        assert.ok(
+          shipped.scripts.some(
+            (script) => script.name === name && script.set === set,
+          ),
+          `${name} in ${set}`,
+        );
+      }
     }
   });
+
+  for (const set of ['core', 'compact'] as const) {
+    it(`${set}: abapgit-branch-info is listed on ABAP Cloud alone, under --allow-workaround, on rw and on ro`, async () => {
+      const sets =
+        set === 'compact'
+          ? [compactSet, compactReadOnlySet]
+          : [fullToolSet, fullReadOnlyToolSet];
+      for (const chosen of sets) {
+        const uri = uriOf('workaround', 'abapgit-branch-info');
+        const cloud = await viewOf({
+          set: chosen,
+          temporaryObjects: true,
+          systemType: 'cloud',
+        });
+        assert.ok(
+          library.list(cloud).some((entry) => entry.uri === uri),
+          `${uri} on cloud`,
+        );
+        assert.ok(library.read(uri, cloud) !== undefined, uri);
+        // Without the flag, and on premise, it is not there.
+        for (const view of [
+          await viewOf({ set: chosen, systemType: 'cloud' }),
+          await viewOf({ set: chosen, temporaryObjects: true }),
+        ]) {
+          assert.equal(library.read(uri, view), undefined, uri);
+          assert.equal(
+            library.list(view).some((entry) => entry.uri === uri),
+            false,
+          );
+        }
+      }
+    });
+  }
 
   for (const set of ['core', 'compact'] as const) {
     it(`${set}: every workaround script is listed and read on onprem only, never on cloud or with no kind`, async () => {
@@ -622,11 +672,16 @@ describe('the script library: the system kind, a dispatch value and the scripts 
           assert.equal(shown.includes(uri), false, `${uri} on ${systemType}`);
           assert.equal(library.read(uri, view), undefined, uri);
         }
-        assert.equal(
-          library.read(`${LIBRARY_PREFIX}workaround`, view),
-          undefined,
-          `the workaround catalog on ${systemType}`,
-        );
+        // On cloud the catalog holds the cloud workarounds alone.
+        const catalog = library.read(`${LIBRARY_PREFIX}workaround`, view);
+        if (systemType === 'none') {
+          assert.equal(catalog, undefined, 'the workaround catalog, no kind');
+        } else {
+          assert.ok(catalog !== undefined && 'text' in catalog);
+          for (const name of workarounds) {
+            assert.equal(catalog.text.includes(`\n## ${name}\n`), false, name);
+          }
+        }
         const { client } = await clientFor({ ...served, systemType, library });
         try {
           const uri = uriOf('workaround', workarounds[0] ?? '');

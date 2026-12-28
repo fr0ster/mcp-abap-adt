@@ -5241,6 +5241,169 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
   {
     group: 'workaround',
     set: 'core',
+    name: 'abapgit-branch-info',
+    header: {
+      script: {
+        name: 'abapgit-branch-info',
+        description:
+          "Reads what a remote abapGit branch would bring to a package — its commit and head, the repository's access mode, and the folder logic and starting folder its .abapgit.xml sets — through a temporary link: SAP answers a branch's settings for a package only for a linked repository, so the script links it, reads, and removes the link it made.",
+        input: {
+          types: ['object'],
+          properties: [
+            {
+              name: 'url',
+              schema: {
+                types: ['string'],
+                description:
+                  "The remote repository URL over HTTPS, as the server's approved endpoints list it.",
+              },
+            },
+            {
+              name: 'branch',
+              schema: {
+                types: ['string'],
+                description:
+                  'The branch, as the check of the remote lists it (for example refs/heads/main).',
+              },
+            },
+            {
+              name: 'package_name',
+              schema: {
+                types: ['string'],
+                description:
+                  'The ABAP package the repository would be linked to; it must not be linked already.',
+              },
+            },
+            {
+              name: 'transport_request',
+              schema: {
+                types: ['string'],
+                description:
+                  'The transport request the link is recorded in, where the package needs one.',
+              },
+            },
+          ],
+          required: ['url', 'branch', 'package_name'],
+          description:
+            "A workaround, not a read: ADT serves no read of a remote branch's settings for a package without a link (SAP's own branch-info service links the repository to the package, reads .abapgit.xml, removes the link and commits), so this script takes that route in the open, and the model decides whether to take it. It checks the remote first without a link (CheckAbapGitExternalRepo: its access mode and branches; a branch the remote does not list is an error, nothing linked), then links the package to the remote on the branch (LinkAbapGitRepo; on ABAP Cloud the link imports nothing), finds the link's repository key in the repository list (ListAbapGitRepos for the package), reads the remote's .abapgit.xml (GetAbapGitFile, version remote), and unlinks that repository (UnlinkAbapGitRepo) — also when a read failed. Only the link this run made is removed: the server refuses any other unlink of the run, and where the unlink fails the run's cleanup tries it again and names it among its failures. A package already linked is refused by SAP at the link, and nothing is changed. ABAP Cloud only; served only under --allow-workaround.",
+        },
+        inputSource: {
+          type: 'object',
+          description:
+            "A workaround, not a read: ADT serves no read of a remote branch's settings for a package without a link (SAP's own branch-info service links the repository to the package, reads .abapgit.xml, removes the link and commits), so this script takes that route in the open, and the model decides whether to take it. It checks the remote first without a link (CheckAbapGitExternalRepo: its access mode and branches; a branch the remote does not list is an error, nothing linked), then links the package to the remote on the branch (LinkAbapGitRepo; on ABAP Cloud the link imports nothing), finds the link's repository key in the repository list (ListAbapGitRepos for the package), reads the remote's .abapgit.xml (GetAbapGitFile, version remote), and unlinks that repository (UnlinkAbapGitRepo) — also when a read failed. Only the link this run made is removed: the server refuses any other unlink of the run, and where the unlink fails the run's cleanup tries it again and names it among its failures. A package already linked is refused by SAP at the link, and nothing is changed. ABAP Cloud only; served only under --allow-workaround.",
+          properties: {
+            url: {
+              type: 'string',
+              description:
+                "The remote repository URL over HTTPS, as the server's approved endpoints list it.",
+            },
+            branch: {
+              type: 'string',
+              description:
+                'The branch, as the check of the remote lists it (for example refs/heads/main).',
+            },
+            package_name: {
+              type: 'string',
+              description:
+                'The ABAP package the repository would be linked to; it must not be linked already.',
+            },
+            transport_request: {
+              type: 'string',
+              description:
+                'The transport request the link is recorded in, where the package needs one.',
+            },
+          },
+          required: ['url', 'branch', 'package_name'],
+        },
+        output: {
+          types: ['object'],
+          properties: [
+            { name: 'summary', schema: { types: ['object'] } },
+            { name: 'data', schema: { types: ['object'] } },
+          ],
+          required: ['summary', 'data'],
+          description:
+            "{ summary, data }. summary: url, branch, package_name, access_mode (PUBLIC or PRIVATE, as the remote check answers it), head ({ name, sha1, type, is_head }: the branch as the remote lists it), folder_logic (PREFIX or FULL, as .abapgit.xml sets it; '' where it sets none), starting_folder ('' where it sets none), repository_key (the key the temporary link had), unlinked (true where the unlink answered; false with unlink_failed, why, where it did not: the run's cleanup then tries again). data: settings, the text of the remote's .abapgit.xml as SAP sent it.",
+        },
+        outputSource: {
+          type: 'object',
+          description:
+            "{ summary, data }. summary: url, branch, package_name, access_mode (PUBLIC or PRIVATE, as the remote check answers it), head ({ name, sha1, type, is_head }: the branch as the remote lists it), folder_logic (PREFIX or FULL, as .abapgit.xml sets it; '' where it sets none), starting_folder ('' where it sets none), repository_key (the key the temporary link had), unlinked (true where the unlink answered; false with unlink_failed, why, where it did not: the run's cleanup then tries again). data: settings, the text of the remote's .abapgit.xml as SAP sent it.",
+          properties: { summary: { type: 'object' }, data: { type: 'object' } },
+          required: ['summary', 'data'],
+        },
+        tags: [
+          {
+            name: 'purpose',
+            text: "Reads a remote abapGit branch's head, access mode and folder logic for a package, through a link it makes and removes.",
+          },
+          { name: 'calls', text: 'CheckAbapGitExternalRepo' },
+          { name: 'calls', text: 'LinkAbapGitRepo' },
+          { name: 'calls', text: 'ListAbapGitRepos' },
+          { name: 'calls', text: 'GetAbapGitFile' },
+          { name: 'calls', text: 'UnlinkAbapGitRepo' },
+          {
+            name: 'route',
+            text: 'temporary-link: tool LinkAbapGitRepo, tool UnlinkAbapGitRepo',
+          },
+          { name: 'kind', text: 'cloud' },
+          { name: 'set', text: 'core' },
+          { name: 'group', text: 'workaround' },
+        ],
+      },
+      calls: [
+        { tool: 'CheckAbapGitExternalRepo' },
+        { tool: 'LinkAbapGitRepo' },
+        { tool: 'ListAbapGitRepos' },
+        { tool: 'GetAbapGitFile' },
+        { tool: 'UnlinkAbapGitRepo' },
+      ],
+      callsWhenServed: [],
+      runs: [],
+      stores: [],
+      rfc: [],
+      rfcWhenAllowed: [],
+      rfcWrites: [],
+      tables: [],
+      purpose:
+        "Reads a remote abapGit branch's head, access mode and folder logic for a package, through a link it makes and removes.",
+      routes: [
+        {
+          name: 'temporary-link',
+          needs: [
+            { kind: 'tool', tool: 'LinkAbapGitRepo' },
+            { kind: 'tool', tool: 'UnlinkAbapGitRepo' },
+          ],
+        },
+      ],
+      needs: [],
+      kind: 'cloud',
+      set: 'core',
+      group: 'workaround',
+    },
+    pieces: {
+      uri: 'mcp-abap://library/workaround/abapgit-branch-info.js',
+      signature:
+        "abapgit-branch-info(url: string, branch: string, package_name: string, transport_request?: string) → { summary, data } — Reads what a remote abapGit branch would bring to a package — its commit and head, the repository's access mode, and the folder logic and starting folder its .abapgit.xml sets — through a temporary link: SAP answers a branch's settings for a package only for a linked repository, so the script links it, reads, and removes the link it made.",
+      bytes: 6655,
+      block:
+        "## abapgit-branch-info\n\nReads a remote abapGit branch's head, access mode and folder logic for a package, through a link it makes and removes.\n\nAnswers: what a remote abapGit branch would bring to a package before it is linked — the branch's\ncommit and whether it is the head, the repository's access mode, and the folder logic and starting\nfolder its `.abapgit.xml` sets. A workaround that writes to read: SAP answers a branch's settings\nfor a package only for a linked repository, so the run links the package, reads, and removes the\nlink it made; decide whether that is acceptable before running it. The branches and the access\nmode alone come from `CheckAbapGitExternalRepo` (compact: `HandlerAbapGit` `external_repo`), which\nreads the remote alone. ABAP Cloud only.\n\n- Args: url: string, branch: string, package_name: string, transport_request?: string",
+      run: {
+        model:
+          "- Run: `RunScript({ script_uri: 'mcp-abap://library/workaround/abapgit-branch-info.js', args: { url, branch, package_name } })`",
+        script:
+          "- Run from a script: `mcp.call('RunScript', { script_uri: 'mcp-abap://library/workaround/abapgit-branch-info.js', args: { url, branch, package_name } })`",
+      },
+      full: {
+        model: "- In full: `FindScript({ query: 'abapgit-branch-info' })`",
+        script:
+          "- In full: `ReadResource({ uri: 'mcp-abap://library/workaround/abapgit-branch-info.js' })`, its header at the top of its code",
+      },
+    },
+  },
+  {
+    group: 'workaround',
+    set: 'core',
     name: 'background-jobs',
     header: {
       script: {
@@ -7954,6 +8117,164 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
   {
     group: 'workaround',
     set: 'compact',
+    name: 'abapgit-branch-info',
+    header: {
+      script: {
+        name: 'abapgit-branch-info',
+        description:
+          "Reads what a remote abapGit branch would bring to a package — its commit and head, the repository's access mode, and the folder logic and starting folder its .abapgit.xml sets — through a temporary link: SAP answers a branch's settings for a package only for a linked repository, so the script links it, reads, and removes the link it made.",
+        input: {
+          types: ['object'],
+          properties: [
+            {
+              name: 'url',
+              schema: {
+                types: ['string'],
+                description:
+                  "The remote repository URL over HTTPS, as the server's approved endpoints list it.",
+              },
+            },
+            {
+              name: 'branch',
+              schema: {
+                types: ['string'],
+                description:
+                  'The branch, as the check of the remote lists it (for example refs/heads/main).',
+              },
+            },
+            {
+              name: 'package_name',
+              schema: {
+                types: ['string'],
+                description:
+                  'The ABAP package the repository would be linked to; it must not be linked already.',
+              },
+            },
+            {
+              name: 'transport_request',
+              schema: {
+                types: ['string'],
+                description:
+                  'The transport request the link is recorded in, where the package needs one.',
+              },
+            },
+          ],
+          required: ['url', 'branch', 'package_name'],
+          description:
+            "A workaround, not a read: ADT serves no read of a remote branch's settings for a package without a link (SAP's own branch-info service links the repository to the package, reads .abapgit.xml, removes the link and commits), so this script takes that route in the open, and the model decides whether to take it. It checks the remote first without a link (HandlerAbapGit external_repo: its access mode and branches; a branch the remote does not list is an error, nothing linked), then links the package to the remote on the branch (HandlerAbapGit link; on ABAP Cloud the link imports nothing), finds the link's repository key in the repository list (HandlerAbapGit repos for the package), reads the remote's .abapgit.xml (HandlerAbapGit file, version remote), and unlinks that repository (HandlerAbapGit unlink) — also when a read failed. Only the link this run made is removed: the server refuses any other unlink of the run, and where the unlink fails the run's cleanup tries it again and names it among its failures. A package already linked is refused by SAP at the link, and nothing is changed. ABAP Cloud only; served only under --allow-workaround.",
+        },
+        inputSource: {
+          type: 'object',
+          description:
+            "A workaround, not a read: ADT serves no read of a remote branch's settings for a package without a link (SAP's own branch-info service links the repository to the package, reads .abapgit.xml, removes the link and commits), so this script takes that route in the open, and the model decides whether to take it. It checks the remote first without a link (HandlerAbapGit external_repo: its access mode and branches; a branch the remote does not list is an error, nothing linked), then links the package to the remote on the branch (HandlerAbapGit link; on ABAP Cloud the link imports nothing), finds the link's repository key in the repository list (HandlerAbapGit repos for the package), reads the remote's .abapgit.xml (HandlerAbapGit file, version remote), and unlinks that repository (HandlerAbapGit unlink) — also when a read failed. Only the link this run made is removed: the server refuses any other unlink of the run, and where the unlink fails the run's cleanup tries it again and names it among its failures. A package already linked is refused by SAP at the link, and nothing is changed. ABAP Cloud only; served only under --allow-workaround.",
+          properties: {
+            url: {
+              type: 'string',
+              description:
+                "The remote repository URL over HTTPS, as the server's approved endpoints list it.",
+            },
+            branch: {
+              type: 'string',
+              description:
+                'The branch, as the check of the remote lists it (for example refs/heads/main).',
+            },
+            package_name: {
+              type: 'string',
+              description:
+                'The ABAP package the repository would be linked to; it must not be linked already.',
+            },
+            transport_request: {
+              type: 'string',
+              description:
+                'The transport request the link is recorded in, where the package needs one.',
+            },
+          },
+          required: ['url', 'branch', 'package_name'],
+        },
+        output: {
+          types: ['object'],
+          properties: [
+            { name: 'summary', schema: { types: ['object'] } },
+            { name: 'data', schema: { types: ['object'] } },
+          ],
+          required: ['summary', 'data'],
+          description:
+            "{ summary, data }. summary: url, branch, package_name, access_mode (PUBLIC or PRIVATE, as the remote check answers it), head ({ name, sha1, type, is_head }: the branch as the remote lists it), folder_logic (PREFIX or FULL, as .abapgit.xml sets it; '' where it sets none), starting_folder ('' where it sets none), repository_key (the key the temporary link had), unlinked (true where the unlink answered; false with unlink_failed, why, where it did not: the run's cleanup then tries again). data: settings, the text of the remote's .abapgit.xml as SAP sent it.",
+        },
+        outputSource: {
+          type: 'object',
+          description:
+            "{ summary, data }. summary: url, branch, package_name, access_mode (PUBLIC or PRIVATE, as the remote check answers it), head ({ name, sha1, type, is_head }: the branch as the remote lists it), folder_logic (PREFIX or FULL, as .abapgit.xml sets it; '' where it sets none), starting_folder ('' where it sets none), repository_key (the key the temporary link had), unlinked (true where the unlink answered; false with unlink_failed, why, where it did not: the run's cleanup then tries again). data: settings, the text of the remote's .abapgit.xml as SAP sent it.",
+          properties: { summary: { type: 'object' }, data: { type: 'object' } },
+          required: ['summary', 'data'],
+        },
+        tags: [
+          {
+            name: 'purpose',
+            text: "Reads a remote abapGit branch's head, access mode and folder logic for a package, through a link it makes and removes.",
+          },
+          { name: 'calls', text: 'HandlerAbapGit external_repo' },
+          { name: 'calls', text: 'HandlerAbapGit link' },
+          { name: 'calls', text: 'HandlerAbapGit repos' },
+          { name: 'calls', text: 'HandlerAbapGit file' },
+          { name: 'calls', text: 'HandlerAbapGit unlink' },
+          { name: 'route', text: 'temporary-link: tool HandlerAbapGit' },
+          { name: 'kind', text: 'cloud' },
+          { name: 'set', text: 'compact' },
+          { name: 'group', text: 'workaround' },
+        ],
+      },
+      calls: [
+        { tool: 'HandlerAbapGit', value: 'external_repo' },
+        { tool: 'HandlerAbapGit', value: 'link' },
+        { tool: 'HandlerAbapGit', value: 'repos' },
+        { tool: 'HandlerAbapGit', value: 'file' },
+        { tool: 'HandlerAbapGit', value: 'unlink' },
+      ],
+      callsWhenServed: [],
+      runs: [],
+      stores: [],
+      rfc: [],
+      rfcWhenAllowed: [],
+      rfcWrites: [],
+      tables: [],
+      purpose:
+        "Reads a remote abapGit branch's head, access mode and folder logic for a package, through a link it makes and removes.",
+      routes: [
+        {
+          name: 'temporary-link',
+          needs: [{ kind: 'tool', tool: 'HandlerAbapGit' }],
+        },
+      ],
+      needs: [],
+      kind: 'cloud',
+      set: 'compact',
+      group: 'workaround',
+    },
+    pieces: {
+      uri: 'mcp-abap://library/workaround/abapgit-branch-info.js',
+      signature:
+        "abapgit-branch-info(url: string, branch: string, package_name: string, transport_request?: string) → { summary, data } — Reads what a remote abapGit branch would bring to a package — its commit and head, the repository's access mode, and the folder logic and starting folder its .abapgit.xml sets — through a temporary link: SAP answers a branch's settings for a package only for a linked repository, so the script links it, reads, and removes the link it made.",
+      bytes: 6753,
+      block:
+        "## abapgit-branch-info\n\nReads a remote abapGit branch's head, access mode and folder logic for a package, through a link it makes and removes.\n\nAnswers: what a remote abapGit branch would bring to a package before it is linked — the branch's\ncommit and whether it is the head, the repository's access mode, and the folder logic and starting\nfolder its `.abapgit.xml` sets. A workaround that writes to read: SAP answers a branch's settings\nfor a package only for a linked repository, so the run links the package, reads, and removes the\nlink it made; decide whether that is acceptable before running it. The branches and the access\nmode alone come from `CheckAbapGitExternalRepo` (compact: `HandlerAbapGit` `external_repo`), which\nreads the remote alone. ABAP Cloud only.\n\n- Args: url: string, branch: string, package_name: string, transport_request?: string",
+      run: {
+        model:
+          "- Run: `HandlerScript({ action: 'run', runs: [{ script_uri: 'mcp-abap://library/workaround/abapgit-branch-info.js', args: { url, branch, package_name } }] })`",
+        script:
+          "- Run from a script: `mcp.call('HandlerScript', { action: 'run', runs: [{ script_uri: 'mcp-abap://library/workaround/abapgit-branch-info.js', args: { url, branch, package_name } }] })`",
+      },
+      full: {
+        model:
+          "- In full: `HandlerScript({ action: 'find', query: 'abapgit-branch-info' })`",
+        script:
+          "- In full: `HandlerResource({ action: 'read', uri: 'mcp-abap://library/workaround/abapgit-branch-info.js' })`, its header at the top of its code",
+      },
+    },
+  },
+  {
+    group: 'workaround',
+    set: 'compact',
     name: 'background-jobs',
     header: {
       script: {
@@ -10655,7 +10976,7 @@ export const SHIPPED_USE_PIECES: Readonly<Record<string, UsePieces>> = {
   },
   workaround: {
     intro:
-      "Scripts that read what ADT leaves unserved, served only where the server was started with\n`--allow-workaround`, whatever they do. Each declares its ways in order of preference — the SQL\nread where the server serves it to scripts, a function module over the run's RFC destination where\nthe operator's allow list holds it, and a temporary helper class where the server allows temporary\nobjects (`--allow-workaround`) — and takes the first this server gives. The **Here** line under\neach script says, for this server, which way it takes and whether a run only reads or creates a\ntemporary class (in the server's package, under its prefix, deleted at the end of the run and by the\nrun's cleanup); where it names what the server would have to give, a run stops at the start and\nsays so. ABAP Cloud lacks a local package, so these scripts are listed on premise alone.\n\nEach stores its result unit by unit, each unit a resource of this session, and answers an index of\nthe units: read it with `ReadResource` (compact: `HandlerResource` `read`), then the units you need. `incomplete` is there only where an\nSQL read served fewer rows than SAP counts: the result is then a part of what there is. Where a\nhelper class stays after a failed delete, its name is in `class_name` with `deleted: false`.",
+      "Scripts that read what ADT leaves unserved, served only where the server was started with\n`--allow-workaround`, whatever they do. Each declares its ways in order of preference — the SQL\nread where the server serves it to scripts, a function module over the run's RFC destination where\nthe operator's allow list holds it, and a temporary helper class where the server allows temporary\nobjects (`--allow-workaround`) — and takes the first this server gives. The **Here** line under\neach script says, for this server, which way it takes and whether a run only reads or creates a\ntemporary class (in the server's package, under its prefix, deleted at the end of the run and by the\nrun's cleanup); where it names what the server would have to give, a run stops at the start and\nsays so. ABAP Cloud lacks a local package, so these scripts are listed on premise alone, but for\n`abapgit-branch-info`, which ABAP Cloud alone serves.\n\nEach stores its result unit by unit, each unit a resource of this session, and answers an index of\nthe units: read it with `ReadResource` (compact: `HandlerResource` `read`), then the units you need. `incomplete` is there only where an\nSQL read served fewer rows than SAP counts: the result is then a part of what there is. Where a\nhelper class stays after a failed delete, its name is in `class_name` with `deleted: false`.",
     compositions: [],
   },
 };

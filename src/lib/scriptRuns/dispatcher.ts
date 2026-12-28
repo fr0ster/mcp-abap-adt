@@ -223,6 +223,12 @@ export interface ScriptRunSnapshot {
    * deletes what it left. Absent: no permission.
    */
   readonly temporaryObjects?: boolean | undefined;
+  /**
+   * Whether the run may make temporary abapGit links (`--allow-workaround`,
+   * on ABAP Cloud alone): its link calls are judged by the rule, and its
+   * cleanup removes what it left. Absent: no permission.
+   */
+  readonly temporaryLinks?: boolean | undefined;
   /** What `mcp.writes` tells the run: whether the served set writes. Absent: `false`. */
   readonly writes?: boolean | undefined;
   /** The SAP user the starting session's connection authenticates as. */
@@ -1154,10 +1160,14 @@ export function detachedContext(
     ...(snapshot.resources !== undefined
       ? { answerResources: snapshot.resources }
       : {}),
-    ...(snapshot.temporaryObjects === true
+    ...(snapshot.temporaryObjects === true || snapshot.temporaryLinks === true
       ? {
           temporaryObjects: new RunTemporaryObjects(
             (tool) => snapshot.tools.get(tool)?.entry.temporaryObject === true,
+            {
+              classes: snapshot.temporaryObjects === true,
+              links: snapshot.temporaryLinks === true,
+            },
           ),
           // The run is latched by now: each deletion is registered under a
           // key of the cleanup's own, its connection opened under the run's

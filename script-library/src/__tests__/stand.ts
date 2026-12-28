@@ -12,10 +12,12 @@ import {
   compactDataEntries,
   compactReadOnlyEntries,
 } from '@mcp-abap-adt/compact-readonly-entries';
-import type {
-  ConnectionContext,
-  ProviderView,
-  ResourceProvider,
+import {
+  type ConnectionContext,
+  type ProviderView,
+  type ResourceProvider,
+  temporaryLinksServed,
+  temporaryObjectsServed,
 } from '@mcp-abap-adt/lib/embeddable';
 import {
   compactReadOnlyToolSetOf,
@@ -205,7 +207,15 @@ export function serverOf(served: Served = {}): {
     {
       dataTools: served.dataTools === true,
       workaround: served.temporaryObjects === true,
-      temporaryObjects: served.temporaryObjects === true,
+      // As a launcher decides them: classes on premise, links on ABAP Cloud.
+      temporaryObjects: temporaryObjectsServed(
+        served.temporaryObjects,
+        served.systemType ?? 'onprem',
+      ),
+      temporaryLinks: temporaryLinksServed(
+        served.temporaryObjects,
+        served.systemType,
+      ),
     },
     (served.denied ?? []).map((entry) => parseDeniedEntry(entry, 'test')),
     served.scriptOnly === undefined

@@ -322,7 +322,10 @@ describe('the rule of a temporary class', () => {
   });
 
   it('a compact call names its class with its object type; another type is refused', () => {
-    const objects = new RunTemporaryObjects(() => true);
+    const objects = new RunTemporaryObjects(() => true, {
+      classes: true,
+      links: false,
+    });
     assert.equal(
       objects.refusal('HandlerWrite', {
         action: 'create',

@@ -95,12 +95,11 @@ import {
 import type { SessionScriptRuns } from './sessionRuns';
 import {
   answerText,
+  deletionWords,
   type RunTemporaryObjects,
   TEMPORARY_SHUTDOWN_WORDS,
   type TemporaryDeletion,
   type TemporaryObjectsStatus,
-  temporaryDeletedWords,
-  temporaryLeftWords,
   temporaryObjectsStatus,
 } from './temporaryObjects';
 
@@ -715,7 +714,7 @@ export class ScriptRun {
           modules: [...this.port.rfcModules],
         },
         temporaryObjects: temporaryObjectsStatus(
-          this.context?.temporaryObjects !== undefined,
+          this.context?.temporaryObjects?.served.classes === true,
         ),
         writes: this.context?.writes === true,
         capabilities: capabilitiesJson(
@@ -1191,15 +1190,19 @@ export class ScriptRun {
   }
 
   /**
-   * The cleanup's deletion of the temporary classes the run left: a note per
-   * class deleted, a failure naming each one left.
+   * The cleanup's deletion of the temporary classes the run left, and the
+   * removal of its temporary links: a note per class deleted or link
+   * removed, a failure naming each one left (a link whose repository key the
+   * run never read among them).
    */
   private async removeTemporary(): Promise<{
     readonly failures: readonly string[];
     readonly notes: readonly string[];
   }> {
     const deletions = this.context?.temporaryObjects?.left() ?? [];
-    if (deletions.length === 0) return { failures: [], notes: [] };
+    // A link whose key the run never read cannot be removed: named alone.
+    const unknown = this.context?.temporaryObjects?.unknownLinks() ?? [];
+    if (deletions.length === 0) return { failures: unknown, notes: [] };
     let answers: readonly CallAnswer[] | undefined;
     let why = TEMPORARY_SHUTDOWN_WORDS;
     try {
@@ -1210,18 +1213,17 @@ export class ScriptRun {
     } catch {
       why = TEMPORARY_NOT_DELETED_WORDS;
     }
-    const failures: string[] = [];
+    const failures: string[] = [...unknown];
     const notes: string[] = [];
     deletions.forEach((deletion, index) => {
       const answer = answers?.[index];
+      const words = deletionWords(deletion);
       if (answer === undefined) {
-        failures.push(temporaryLeftWords(deletion.className, why));
+        failures.push(words.left(why));
       } else if (answer.isError === true) {
-        failures.push(
-          temporaryLeftWords(deletion.className, answerText(answer)),
-        );
+        failures.push(words.left(answerText(answer)));
       } else {
-        notes.push(temporaryDeletedWords(deletion.className));
+        notes.push(words.done);
       }
     });
     return { failures, notes };

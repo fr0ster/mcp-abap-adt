@@ -21,7 +21,10 @@ import {
   WRITE_ACTIONS,
 } from '../../../lib/compact/write/definitions';
 import type { IHandlerGroup } from '../../../lib/handlers/interfaces';
-import { TEMPORARY_OBJECT_TOOLS } from '../../../lib/scriptRuns/temporaryObjects';
+import {
+  TEMPORARY_LINK_TOOLS,
+  TEMPORARY_OBJECT_TOOLS,
+} from '../../../lib/scriptRuns/temporaryObjects';
 import {
   compactReadOnlyToolSetOf,
   compactToolSetOf,
@@ -139,6 +142,71 @@ describe('the sets with and without --allow-workaround', () => {
       const model = marks(registry.getHandlerGroups());
       for (const tool of set.tools) assert.equal(model.get(tool), false);
       assert.equal(registry.getScriptHandlerGroups(), undefined);
+    });
+  }
+});
+
+/** Whether `groups` serve `tool` able to link: a tool without actions, or one whose `action` takes `link`. */
+function servesLink(
+  groups: readonly IHandlerGroup[] | undefined,
+  tool: string,
+): boolean {
+  return (groups ?? [])
+    .flatMap((group) => group.getHandlers())
+    .filter((entry) => entry.toolDefinition.name === tool)
+    .some((entry) => {
+      const action = entry.toolDefinition.inputSchema.shape.action;
+      return action === undefined || action.safeParse('link').success;
+    });
+}
+
+const LINK_SETS = [
+  { name: 'core', ro: SETS[0]?.ro, tools: TEMPORARY_LINK_TOOLS.core },
+  { name: 'compact', ro: SETS[1]?.ro, tools: TEMPORARY_LINK_TOOLS.compact },
+] as const;
+
+describe('the temporary links of --allow-workaround on ABAP Cloud (served.temporaryLinks)', () => {
+  for (const set of LINK_SETS) {
+    it(`${set.name} ro: the link and unlink tools reach the script view alone, marked`, () => {
+      assert.ok(set.ro !== undefined);
+      const registry = registryOf(set.ro, 'stdio', {
+        dataTools: false,
+        temporaryLinks: true,
+      });
+      const script = marks(registry.getScriptHandlerGroups());
+      for (const tool of set.tools) {
+        assert.equal(
+          servesLink(registry.getHandlerGroups(), tool),
+          false,
+          `${tool} links in the model's view`,
+        );
+        assert.equal(
+          servesLink(registry.getScriptHandlerGroups(), tool),
+          true,
+          `${tool} does not link in the script view`,
+        );
+        assert.equal(script.get(tool), true, `${tool} not marked for scripts`);
+      }
+      // Nothing else is marked: no class writing tool without temporaryObjects.
+      assert.equal(
+        [...script.values()].filter((marked) => marked).length,
+        set.tools.length,
+      );
+    });
+
+    it(`${set.name} ro without it: no view links`, () => {
+      assert.ok(set.ro !== undefined);
+      const registry = registryOf(set.ro, 'stdio', { dataTools: false });
+      for (const tool of set.tools) {
+        assert.equal(servesLink(registry.getHandlerGroups(), tool), false);
+        assert.equal(
+          servesLink(
+            registry.getScriptHandlerGroups() ?? registry.getHandlerGroups(),
+            tool,
+          ),
+          false,
+        );
+      }
     });
   }
 });

@@ -105,9 +105,6 @@ const COMPACT_SOURCES: Readonly<
   'compact-modify/src/handlers/compactConfirmWith.ts': {
     none: 'a confirmation read before a write: its answer is not the tool answer',
   },
-  'src/lib/compact/repositoryReads.ts': {
-    none: "the definitions of HandlerRead's version parts: its handler routes",
-  },
   'src/lib/compact/searchGroup.ts': { tool: 'HandlerSearch' },
   'compact-readonly-entries/src/handlers/handleHandlerTest.ts': {
     tool: 'HandlerTest',

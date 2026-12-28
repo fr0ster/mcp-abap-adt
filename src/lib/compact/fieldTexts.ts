@@ -68,8 +68,6 @@ export const FIELD_TEXTS = {
 
     detail:
       '"terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.',
-    detail_terse_full:
-      '"terse" (default) identifiers and summaries; "full" whole answer.',
     detail_no_raw:
       '"terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer.',
 
@@ -270,30 +268,11 @@ export const FIELD_TEXTS = {
     address_occurrence: 'Ordinal of same-event handlers in the include.',
     address: 'Short addresses must match uniquely.',
     ref: 'Verbatim outline ref.',
-    source_of:
-      'Parts view: ADT element types whose source comes with the elements.',
 
-    element_types: 'Index or parts view: keep these ADT element types.',
-    element_name:
-      'Index or parts view: exact element name or a * mask, case ignored.',
-    parent:
-      'Index or parts view: keep children of this enclosing element name, case ignored.',
-    view: 'Outline view. Without a filter or page size, defaults to kinds (counts by type and include). With a filter or page size, defaults to index (element names and source addresses or refs where available). Parts includes element interfaces.',
-    limit: 'Maximum number of elements in an index page.',
-    offset:
-      'Zero-based index offset. Requires limit. Use next_offset from the previous page with the same filters.',
     occurrence:
       'With an event read: which block of a repeated event name in its include, from 1, as list gives it.',
-    include:
-      'With an event read: the include list names the event under, for a name found in several includes.',
     local_class:
       "With a method read: the local or test class the method belongs to, as list names it; omit for the class's own methods.",
-    object_name: 'ABAP object name.',
-    function_group_name:
-      'Enclosing function group of a function module; without it, the group the repository search names.',
-    start_line:
-      "First line to read: with targets counted from the element (1 its first line); with read the include line, as list and the answer's first_line give it.",
-    end_line: 'Inclusive last line to read, in the numbering start_line uses.',
 
     read_none: 'One unit by name; the types served have none.',
     read_lead: 'One unit by name instead of targets:',
@@ -301,16 +280,12 @@ export const FIELD_TEXTS = {
       'With it start_line and end_line are include lines, as list gives them.',
     read_of_group: 'its group with name the module',
     read_group: 'with name the module',
-    name_lead: 'With a read that names its unit',
     name_units: {
       method: 'a method',
       event: 'an event',
       form: 'a form',
       module: 'a function module',
     },
-    name_module:
-      ' (a function module read of a FUNCTION_MODULE: its object_name, the same name optional here)',
-    name_tail: ": the unit's name",
     list_none: 'Unit names; the types served have none.',
     list_lead: 'Unit names with their include and first and last line:',
     targets:
@@ -506,16 +481,6 @@ export const FIELD_TEXTS = {
 
     object_adt_type: 'ADT object type code of the object (single form).',
     object_type: 'ABAP object type, in the single form.',
-  },
-  HandlerVersionHistory: {
-    object_name: 'Object name.',
-    function_group_name: 'Owning group of a function module.',
-    content_uri:
-      "Content address from the object's version history on the connected system.",
-    content_uri_from:
-      "Content address of the OLD/base version from the object's version history on the connected system.",
-    content_uri_to:
-      "Content address of the NEW/compare version from the object's version history on the connected system.",
   },
   HandlerRun: {
     action: 'The run',
@@ -1294,30 +1259,6 @@ export const FIELD_TEXTS = {
     },
   },
 
-  HandlerVersionHistoryActions: {
-    targets: {
-      list: {
-        purpose: 'List an object’s historical versions.',
-        requires: 'Give object_type and object_name.',
-      },
-      source: {
-        purpose: 'Read one historical version by its content URI.',
-        requires: 'Give object_type and content_uri.',
-      },
-      diff: {
-        purpose: 'Compare two historical versions by their content URIs.',
-        requires: 'Give object_type, content_uri_from and content_uri_to.',
-      },
-    },
-    kind: 'Repository kind.',
-    kind_enhancement: 'The list reads an enhancement as a source code plug-in.',
-    kind_class_includes:
-      'Read the versions of class-enhancement includes as include.',
-    kind_content: 'For content reads, use the kind named in the list.',
-    statement:
-      'Lists an object’s historical versions, reads one version or compares two versions.',
-  },
-
   HandlerSession: {
     pairs: {
       leftover_list:
@@ -1487,8 +1428,6 @@ export const ROUTED_PURPOSE_TEXTS = {
   HandlerGetActivationResults: "reads an activation run's results",
   HandlerGetBindings:
     'reads the active enhancement bindings of a repository object',
-  HandlerGetPartial:
-    'Reads the structure of a source object, chosen elements of it, or a chosen range of it.',
   HandlerReadOutline:
     'reads the outline of a source object, or chosen elements of it',
   HandlerReadVersions:
@@ -1562,23 +1501,6 @@ export const OBJECT_TYPE_TEXTS = {
     },
   },
   HandlerLock: { base: 'Object type.', facts: {} },
-  HandlerGetPartial: {
-    base: 'ABAP object type. For a function module outline, browse its function group.',
-    facts: {
-      CLASS:
-        'CLASS: its structure (interfaces, attributes, methods, events, types, macros, local classes), chosen elements, its methods listed, its definition or one method by name.',
-      INTERFACE:
-        'INTERFACE: its structure (types, attributes, methods, events) or chosen elements.',
-      PROGRAM:
-        'PROGRAM: its structure (includes, data, types, forms, events, local classes, macros, screens), chosen elements, its events or forms listed, its main source or one event or form by name.',
-      INCLUDE:
-        'INCLUDE: the structure of the program or function group it belongs to, or its chosen elements.',
-      FUNCTION_GROUP:
-        'FUNCTION_GROUP: its structure (function modules, includes, data, forms, dialog modules, screens) or chosen elements.',
-      FUNCTION_MODULE:
-        'FUNCTION_MODULE: its source code or a range of it, or its parameters.',
-    },
-  },
   HandlerUpdatePartial: {
     base: 'The type whose lock the write runs under.',
     facts: {

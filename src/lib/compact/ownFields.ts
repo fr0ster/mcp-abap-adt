@@ -45,12 +45,5 @@ export const COMPACT_DETAIL_SHAPE = {
     .describe(FIELD_TEXTS.common.detail),
 };
 
-/** A part read's `detail`: terse or full. */
-export const PART_DETAIL_FIELD = z
-  .enum(['terse', 'full'])
-  .default('terse')
-  .optional()
-  .describe(FIELD_TEXTS.common.detail_terse_full);
-
 /** The `state_handle` a Streamable HTTP host declares on every compact tool. */
 export const COMPACT_STATE_HANDLE_WORDS = FIELD_TEXTS.common.state_handle;

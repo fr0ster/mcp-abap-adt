@@ -19,7 +19,6 @@ import {
   isSearchAction,
   PARTIAL_LISTS,
   PARTIAL_READS,
-  readArgumentsForAction,
   searchArgumentsOf,
 } from '@mcp-abap-adt/lib/compact-shared';
 import {
@@ -683,12 +682,10 @@ function compactRoutes(
               ? groupOfRoute(hints, groups, name, field, value)
               : groupOfRoute(hints, groups, name, 'object_type', type);
           const keys =
-            field === 'action'
-              ? name === 'HandlerSearch'
-                ? isSearchAction(value)
-                  ? searchArgumentsOf(value)
-                  : []
-                : readArgumentsForAction(name, value, view.systemKind)
+            field === 'action' &&
+            name === 'HandlerSearch' &&
+            isSearchAction(value)
+              ? searchArgumentsOf(value)
               : [];
           routes.push({
             field,

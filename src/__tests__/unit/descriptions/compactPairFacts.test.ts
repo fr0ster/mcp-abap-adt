@@ -19,7 +19,6 @@ import {
   compactLockDescription,
   compactUpdateDescription,
 } from '../../../lib/compact/compactDescriptions';
-import { handlerGetPartialDefinitionFor } from '../../../lib/compact/sourceParts';
 import {
   lockAnswersStateHandle,
   stateHandleAnswered,
@@ -186,39 +185,7 @@ describe('the compact pairs say what each route does', () => {
   });
 });
 
-describe('the outline words name the structure each read gives', () => {
-  const outlines = [
-    [
-      'CLASS',
-      'CLASS: its structure (interfaces, attributes, methods, events, types, macros, local classes)',
-    ],
-    [
-      'INTERFACE',
-      'INTERFACE: its structure (types, attributes, methods, events)',
-    ],
-    [
-      'PROGRAM',
-      'PROGRAM: its structure (includes, data, types, forms, events, local classes, macros, screens)',
-    ],
-    [
-      'INCLUDE',
-      'INCLUDE: the structure of the program or function group it belongs to',
-    ],
-    [
-      'FUNCTION_GROUP',
-      'FUNCTION_GROUP: its structure (function modules, includes, data, forms, dialog modules, screens)',
-    ],
-  ] as const;
-
-  for (const [type, words] of outlines) {
-    it(`HandlerRead ${type}: ${words}`, () => {
-      // The object_type words of the type, where the type is offered.
-      const text = objectTypeWordsOf(handlerGetPartialDefinitionFor([type]));
-      assert.ok(text.includes(words), text);
-      assert.equal(text.includes('reads the outline of'), false, text);
-    });
-  }
-
+describe('HandlerRead names the structure each read gives', () => {
   it('HandlerRead names object_structure as the repository tree of an object', () => {
     const get = NARROWINGS.get('HandlerRead');
     assert.ok(get !== undefined);
@@ -231,12 +198,6 @@ describe('the outline words name the structure each read gives', () => {
 });
 
 describe('"structure of" is the structure of another thing, not a DDIC structure', () => {
-  it('HandlerRead reads "the structure of a source object": no TABL', () => {
-    const text = handlerGetPartialDefinitionFor(['CLASS']).description;
-    assert.ok(text.includes('Reads the structure of a source object'), text);
-    assert.equal(text.includes('(TABL)'), false, text);
-  });
-
   it('GetObjectStructure reads "the structure of an ABAP repository object": no TABL', () => {
     const text = GetObjectStructure.description;
     assert.ok(

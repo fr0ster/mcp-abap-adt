@@ -184,11 +184,6 @@ export {
   isEnhancementHost,
 } from './readParts';
 export {
-  readArgumentsForAction,
-  type VersionAction,
-  versionHistoryDefinition,
-} from './repositoryReads.js';
-export {
   HANDLER_RUN,
   type HandlerRunArgs,
   handlerRunDefinitionFor,
@@ -232,7 +227,6 @@ export {
   COMPACT_SOURCE_PART_ADT_TYPES,
   COMPACT_SOURCE_PART_CODES,
   COMPACT_UPDATE_PARTIAL,
-  handlerGetPartialDefinitionFor,
   handlerUpdatePartialDefinitionFor,
   PARTIAL_LISTS,
   PARTIAL_READS,

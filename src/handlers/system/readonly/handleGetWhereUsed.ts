@@ -864,6 +864,43 @@ function nextStepOf(
 /** The where-used code of a function module, addressed as GROUP|FM. */
 const FUNCTION_MODULE_CODE: ReturnType<typeof whereUsedCodeOf> = 'FUGR/FF';
 
+/** The where-used code of a message class. */
+const MESSAGE_CLASS_CODE: ReturnType<typeof whereUsedCodeOf> = 'MSAG/N';
+
+/** The where-used code of one message, addressed as CLASS|NUMBER. */
+const MESSAGE_CODE: ReturnType<typeof whereUsedCodeOf> = 'MSAG/NN';
+
+/**
+ * `target` with a message class type and a name `CLASS|NUMBER` typed as
+ * the one message it names (MSAG/NN): SAP reads `CLASS|NUMBER` as a class
+ * of that name and answers an empty list, which reads as "nobody uses it".
+ */
+function asMessage<
+  T extends {
+    object_type?: string | undefined;
+    object_name?: string | undefined;
+  },
+>(connection: object, target: T): T {
+  const { object_name: name, object_type: type } = target;
+  return name !== undefined &&
+    type !== undefined &&
+    name.includes('|') &&
+    whereUsedCodeOf(connection, type) === MESSAGE_CLASS_CODE
+    ? { ...target, object_type: MESSAGE_CODE }
+    : target;
+}
+
+/** `args` with every message named under a message class type read as the message ({@link asMessage}). */
+function withMessages(connection: object, args: WhereUsedArgs): WhereUsedArgs {
+  const one = asMessage(connection, args);
+  return one.objects === undefined
+    ? one
+    : {
+        ...one,
+        objects: one.objects.map((item) => asMessage(connection, item)),
+      };
+}
+
 type ReferenceNode = Pick<
   WhereUsedListResult['references'][number],
   'type' | 'name' | 'package_name' | 'parent_uri' | 'uri'
@@ -2000,8 +2037,9 @@ const onlyAnswer = (outcome: WhereUsedOutcome): McpResult =>
  */
 export async function handleGetWhereUsed(
   context: HandlerContext,
-  args: WhereUsedArgs,
+  given: WhereUsedArgs,
 ) {
+  const args = withMessages(context.connection, given);
   // Before any request on any path — a function module's group read, the
   // scope, the usages: a blank in_object field names no object.
   const blank = args?.in_object;

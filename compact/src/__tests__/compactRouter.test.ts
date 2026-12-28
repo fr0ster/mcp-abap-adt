@@ -43,18 +43,6 @@ function writesOf(objectType: CompactObjectType): WriteOperation[] {
   );
 }
 
-/**
- * The matrix's writes HandlerWrite does not take: the unit tests' update and
- * delete (compact dropped `UNIT_TEST`, D5; its results are HandlerTest's),
- * and the create of a type created by a chain of requests (refused, naming
- * the full set's tool, as the create route refused it).
- */
-const DROPPED: Readonly<Partial<Record<CompactObjectType, WriteOperation[]>>> =
-  {
-    UNIT_TEST: ['create', 'update', 'delete'],
-    CDS_UNIT_TEST: ['create'],
-  };
-
 const routesFor = (objectType: CompactObjectType) => [
   ...writesOf(objectType),
   ...Object.keys(compactReadRouterMap[objectType]),
@@ -73,14 +61,11 @@ describe('Compact Router Coverage', () => {
       () => {
         const type = objectType as CompactObjectType;
         const operations = routesFor(type).sort();
-        const dropped: readonly string[] = DROPPED[type] ?? [];
         // A transaction is read by HandlerRead's own route (GetTransaction),
         // in no router map.
         assert.deepStrictEqual(
           operations,
-          objectType === 'TRANSACTION'
-            ? []
-            : expectedOps.filter((op) => !dropped.includes(op)).sort(),
+          objectType === 'TRANSACTION' ? [] : [...expectedOps].sort(),
         );
       },
     );

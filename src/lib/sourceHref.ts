@@ -49,7 +49,10 @@ export function hrefParts(href: string): {
  * The value of the one `;`-separated part of `fragment` named `key`
  * (`key=value`); `undefined` when no part is, or when several are.
  */
-function fragmentValue(fragment: string, key: string): string | undefined {
+export function fragmentValue(
+  fragment: string,
+  key: string,
+): string | undefined {
   const marker = `${key}=`;
   const values = fragment
     .split(';')

@@ -46,7 +46,8 @@ import {
   type Written,
   writeListing,
 } from '../detail';
-import { fragmentStart, hrefParts } from '../sourceHref';
+import { fragmentStart, fragmentValue, hrefParts } from '../sourceHref';
+import { ELEMENT_TYPES } from '../sourceParts/elementTypes';
 import { parseXml } from '../xml/node';
 
 import {
@@ -65,7 +66,13 @@ export interface AtcFinding {
   object: string;
   /** `adtcore:type` — `CLAS`, `FUGR`, `TABL`… */
   object_type: string;
-  /** From `location`'s `#start=LINE,COLUMN`, absent when it carries none. */
+  /**
+   * The line of the source `location` names: `#start=LINE,COLUMN`'s line,
+   * or, for a finding SAP placed in a class method (`#type=CLAS%2FOM;
+   * name=METHOD;start=LINE`, LINE within the method), the method's `METHOD`
+   * line in the class source plus LINE - 1 (`atcMethodLines.ts`). Absent
+   * when it cannot be established: `line_note` says why.
+   */
   line?: number | undefined;
   /** The source the position is in, without the fragment. */
   location?: string | undefined;
@@ -75,6 +82,12 @@ export interface AtcFinding {
   check?: string | undefined;
   /** `messageTitle` — what it found. */
   message?: string | undefined;
+  /** The class method SAP placed the finding in, decoded (`IF_X~RUN`). */
+  method?: string | undefined;
+  /** The line within that method SAP gave, line 1 its `METHOD` statement. */
+  method_line?: number | undefined;
+  /** Why `line` is absent, naming the method or part and the line in it. */
+  line_note?: string | undefined;
 }
 
 /** The finding's `quickfixes` element, its flags as the document gives them. */
@@ -125,6 +138,9 @@ export const FINDING_COLUMNS = [
   'priority',
   'check',
   'message',
+  'method',
+  'method_line',
+  'line_note',
 ] as const;
 
 /** A finding's cells in a terse row, in {@link FINDING_COLUMNS}' order. */
@@ -138,6 +154,9 @@ export function findingCells(finding: AtcFindingFull): string[] {
     finding.priority === undefined ? '' : String(finding.priority),
     finding.check ?? '',
     finding.message ?? '',
+    finding.method ?? '',
+    finding.method_line === undefined ? '' : String(finding.method_line),
+    finding.line_note ?? '',
   ];
 }
 
@@ -148,11 +167,14 @@ const FINDING_MEANS: Readonly<
   object: 'its object',
   object_type: "its object's type",
   location: 'the part of the source it is in',
-  line: 'its position in that source',
+  line: 'its line in that source',
   column: 'its offset at that position',
   priority: 'its priority',
   check: 'the check that found it',
   message: 'what the check says',
+  method: 'the class method SAP placed it in',
+  method_line: 'its line within that method, line 1 the METHOD statement',
+  line_note: 'why its line is not given',
 };
 
 /** The lists a findings listing writes: what its description states. */
@@ -221,6 +243,9 @@ export function terseFinding(finding: AtcFindingFull): AtcFinding {
     priority: finding.priority,
     check: finding.check,
     message: finding.message,
+    method: finding.method,
+    method_line: finding.method_line,
+    line_note: finding.line_note,
   };
 }
 
@@ -267,23 +292,73 @@ const attribute = (element: Element, name: string): string | undefined => {
   return typeof value === 'string' && value !== '' ? value : undefined;
 };
 
+/** The type of a class method in a finding's fragment, decoded. */
+export const METHOD_TYPE = ELEMENT_TYPES.classMethod;
+
+/**
+ * A fragment's value URL-decoded (`CLAS%2FOM`, `IF_X%7eRUN`); one that does
+ * not decode is kept as SAP wrote it.
+ */
+function decodedPart(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
 /**
  * `/…/source/main#start=9,0` → the source, the 9 and the 0. ADT separates the
  * fragment's parts with `;` — `#start=8,0;end=8,0`,
  * `#type=CLAS%2FOM;name=POST;start=29` — and `start` is `LINE[,COLUMN]`
  * (`fragmentStart`, the one reader of an href's fragment).
+ *
+ * **The fragment's shape decides, never the release.** Without `type` the
+ * line is the source's (`#start=138,0`, measured on SAP_BASIS 816). With
+ * `type` a class method's (`CLAS%2FOM` decoded) and `name` it is the line
+ * within that method, line 1 its
+ * `METHOD` statement (SAP_BASIS 758, fr0ster/mcp-abap-adt#496): answered as
+ * `method` and `method_line`, its `line` left to `placeMethodLines`, which
+ * reads the class's object structure. Any other `type` names a part this
+ * reading has no line of: `line_note` says so, and nothing is read for it.
  */
 function position(location: string | undefined): {
   location?: string;
   line?: number | undefined;
   column?: number | undefined;
+  method?: string;
+  method_line?: number;
+  line_note?: string;
 } {
   if (!location) return {};
   const { uri, fragment } = hrefParts(location);
   if (fragment === undefined) return { location: uri };
   const start = fragmentStart(fragment);
   if (start === undefined) return { location: uri };
-  return { location: uri, line: start.line, column: start.column };
+  const type = fragmentValue(fragment, 'type');
+  if (type === undefined) {
+    return { location: uri, line: start.line, column: start.column };
+  }
+  const partType = decodedPart(type);
+  const name = fragmentValue(fragment, 'name');
+  const partName = name === undefined ? undefined : decodedPart(name);
+  if (partType === METHOD_TYPE && partName !== undefined && partName !== '') {
+    return {
+      location: uri,
+      column: start.column,
+      method: partName,
+      method_line: start.line,
+    };
+  }
+  const part =
+    partName === undefined || partName === ''
+      ? partType
+      : `${partType} ${partName}`;
+  return {
+    location: uri,
+    column: start.column,
+    line_note: `Line ${start.line} of ${part}: SAP gave the line within that part, and only a class method's line is placed in the class source.`,
+  };
 }
 
 const DOCUMENTATION_RELATION = 'http://www.sap.com/adt/relations/documentation';

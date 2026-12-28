@@ -40,6 +40,7 @@ import {
   handleRunATC,
   TOOL_DEFINITION,
 } from '../../handlers/atc/high/handleRunATC';
+import { asRecordedCall } from '../../lib/adtHeaders/scope';
 import { ATC_OBJECT_TYPES } from '../../lib/adtProjections';
 import { defineTool } from '../../lib/handlers/interfaces';
 import {
@@ -196,7 +197,7 @@ describe('the fields detail=full adds, from the captured document', () => {
       terse.content[0].text
         .split('\n')
         .includes(
-          'object\tobject_type\tlocation\tline\tcolumn\tpriority\tcheck\tmessage',
+          'object\tobject_type\tlocation\tline\tcolumn\tpriority\tcheck\tmessage\tmethod\tmethod_line\tline_note',
         ),
       terse.content[0].text,
     );
@@ -255,18 +256,337 @@ describe('the source position, in the fragment shapes ADT records', () => {
     );
   });
 
-  // The debugger fixtures' shape: other parts first, a line with no column.
-  it('reads #type=…;name=…;start=LINE', () => {
+  // SAP_BASIS 758's shape (#496): the line is within the method, line 1
+  // its METHOD statement — never the class source's line. The reading names
+  // the method and that line; the line is placed from the class's object
+  // structure (below).
+  it('reads #type=CLAS%2FOM;name=…;start=LINE as the line within the method', () => {
+    const doc = `<atcworklist:worklist><atcworklist:objects><atcobject:object adtcore:name="ZCL_X" adtcore:type="CLAS"><atcobject:findings><atcfinding:finding atcfinding:priority="1" atcfinding:location="/sap/bc/adt/oo/classes/zcl_x/source/main#type=CLAS%2FOM;name=POST;start=29"/></atcobject:findings></atcobject:object></atcworklist:objects></atcworklist:worklist>`;
+    const [finding] = parseAtcWorklist(doc).findings;
     assert.deepStrictEqual(
-      at(
-        '/sap/bc/adt/oo/classes/zcl_x/source/main#type=CLAS%2FOM;name=POST;start=29',
-      ),
+      {
+        location: finding.location,
+        line: finding.line,
+        column: finding.column,
+        method: finding.method,
+        method_line: finding.method_line,
+        line_note: finding.line_note,
+      },
       {
         location: '/sap/bc/adt/oo/classes/zcl_x/source/main',
-        line: 29,
+        line: undefined,
         column: undefined,
+        method: 'POST',
+        method_line: 29,
+        line_note: undefined,
       },
     );
+  });
+});
+
+/** A worklist of findings in ZCL_EXAMPLE, one per location. */
+function exampleWorklist(...locations: string[]): string {
+  const findings = locations
+    .map(
+      (location) =>
+        `<atcfinding:finding atcfinding:priority="2" atcfinding:checkTitle="C" atcfinding:messageTitle="M" atcfinding:location="${location}"/>`,
+    )
+    .join('');
+  return `<atcworklist:worklist><atcworklist:objects><atcobject:object adtcore:name="ZCL_EXAMPLE" adtcore:type="CLAS"><atcobject:findings>${findings}</atcobject:findings></atcobject:object></atcworklist:objects></atcworklist:worklist>`;
+}
+
+const EXAMPLE_SOURCE = '/sap/bc/adt/oo/classes/zcl_example/source/main';
+
+/** ZCL_EXAMPLE's object structure: EXAMPLE_METHOD at 172–180, ZIF_X~RUN at 200–203. */
+const EXAMPLE_STRUCTURE =
+  '<abapsource:objectStructureElement xml:base="/sap/bc/adt/oo/classes/zcl_example/objectstructure" adtcore:name="ZCL_EXAMPLE" adtcore:type="CLAS/OC" xmlns:adtcore="http://www.sap.com/adt/core" xmlns:abapsource="http://www.sap.com/adt/abapsource" xmlns:atom="http://www.w3.org/2005/Atom">' +
+  '<atom:link rel="http://www.sap.com/adt/relations/source/implementationBlock" href="./source/main#start=160,0;end=210,8"/>' +
+  '<abapsource:objectStructureElement adtcore:type="CLAS/OM" adtcore:name="EXAMPLE_METHOD" clif_name="ZCL_EXAMPLE">' +
+  '<atom:link rel="http://www.sap.com/adt/relations/source/definitionBlock" href="./source/main#start=5,4;end=5,30"/>' +
+  '<atom:link rel="http://www.sap.com/adt/relations/source/implementationBlock" href="./source/main#start=172,2;end=180,11"/>' +
+  '</abapsource:objectStructureElement>' +
+  '<abapsource:objectStructureElement adtcore:type="CLAS/OM" adtcore:name="ZIF_X~RUN" clif_name="ZCL_EXAMPLE">' +
+  '<atom:link rel="http://www.sap.com/adt/relations/source/implementationBlock" href="./source/main#start=200,2;end=203,11"/>' +
+  '</abapsource:objectStructureElement>' +
+  '<abapsource:objectStructureElement adtcore:type="CLAS/OM" adtcore:name="ABSTRACT_ONE" clif_name="ZCL_EXAMPLE">' +
+  '<atom:link rel="http://www.sap.com/adt/relations/source/definitionBlock" href="./source/main#start=6,4;end=6,30"/>' +
+  '</abapsource:objectStructureElement>' +
+  '</abapsource:objectStructureElement>';
+
+const methodAt = (method: string, line: number) =>
+  `${EXAMPLE_SOURCE}#type=CLAS%2FOM;name=${method};start=${line}`;
+
+describe("a class method finding's line, placed in the class source (#496)", () => {
+  /**
+   * GetATCFindings over `worklist`, the class reads answered by `answers`
+   * on a recording connection: the full answer, and the requests sent.
+   */
+  async function findings(
+    worklist: string,
+    answers: Parameters<typeof recordingConnection>[0],
+    detail: 'terse' | 'full' = 'full',
+  ) {
+    const connection = recordingConnection(answers);
+    declareSystemKind(connection, 'onprem');
+    atc = { getFindings: async () => okResponse(worklist) };
+    const result: any = await handleGetATCFindings(
+      { connection, logger: undefined } as any,
+      { worklist_id: 'WL1', detail },
+    );
+    const urls = connection.requests.map((r) => r.url);
+    return { result, urls };
+  }
+  const STRUCTURE_URL = '/sap/bc/adt/oo/classes/zcl_example/objectstructure';
+
+  it('line = the METHOD line + the line within the method - 1, method and method_line beside it', async () => {
+    const { result, urls } = await findings(
+      exampleWorklist(methodAt('EXAMPLE_METHOD', 5)),
+      [{ data: EXAMPLE_STRUCTURE }],
+    );
+    assert.equal(result.isError, false, result.content[0].text);
+    const [finding] = payload(result).findings;
+    assertMatchObject(finding, {
+      location: EXAMPLE_SOURCE,
+      line: 176,
+      method: 'EXAMPLE_METHOD',
+      method_line: 5,
+    });
+    assert.equal('line_note' in finding, false);
+    assert.equal(urls.length, 1);
+    assert.ok(urls[0]?.startsWith(STRUCTURE_URL), urls.join('\n'));
+  });
+
+  it('a link without type is the source line as it came, and nothing more is read', async () => {
+    const { result, urls } = await findings(
+      exampleWorklist(`${EXAMPLE_SOURCE}#start=138,0`),
+      [],
+    );
+    assertMatchObject(payload(result).findings[0], { line: 138, column: 0 });
+    assert.equal('method' in payload(result).findings[0], false);
+    assert.deepStrictEqual(urls, []);
+  });
+
+  it('reads each class once, an interface method decoded and matched without regard to case', async () => {
+    const { result, urls } = await findings(
+      exampleWorklist(
+        methodAt('EXAMPLE_METHOD', 1),
+        methodAt('zif_x%7erun', 2),
+        methodAt('example_method', 9),
+      ),
+      [{ data: EXAMPLE_STRUCTURE }],
+    );
+    const lines = payload(result).findings.map((f: any) => [f.method, f.line]);
+    assert.deepStrictEqual(lines, [
+      ['EXAMPLE_METHOD', 172],
+      ['zif_x~run', 201],
+      ['example_method', 180],
+    ]);
+    assert.equal(urls.length, 1);
+  });
+
+  for (const [title, location, why] of [
+    [
+      'a method the structure does not hold',
+      methodAt('GONE', 5),
+      "Line 5 of method GONE: the method is not in the class's object structure.",
+    ],
+    [
+      'a line past the method',
+      methodAt('EXAMPLE_METHOD', 10),
+      'Line 10 of method EXAMPLE_METHOD: the method ends at line 180 of the class source, before this line.',
+    ],
+    [
+      'a method with no implementation block',
+      methodAt('ABSTRACT_ONE', 1),
+      "Line 1 of method ABSTRACT_ONE: the method has no implementation block in the class's object structure.",
+    ],
+  ] as const) {
+    it(`${title}: no line, line_note says why, the call succeeds`, async () => {
+      const { result } = await findings(exampleWorklist(location), [
+        { data: EXAMPLE_STRUCTURE },
+      ]);
+      assert.equal(result.isError, false);
+      const [finding] = payload(result).findings;
+      assert.equal(finding.line, undefined);
+      assert.equal(finding.line_note, why);
+    });
+  }
+
+  it('a method found twice: no line, line_note counts it', async () => {
+    const twice = EXAMPLE_STRUCTURE.replace('ZIF_X~RUN', 'EXAMPLE_METHOD');
+    const { result } = await findings(
+      exampleWorklist(methodAt('EXAMPLE_METHOD', 1)),
+      [{ data: twice }],
+    );
+    assert.equal(
+      payload(result).findings[0].line_note,
+      "Line 1 of method EXAMPLE_METHOD: the method is in the class's object structure 2 times.",
+    );
+  });
+
+  it('any other type: no line, line_note names the part, nothing is read', async () => {
+    const { result, urls } = await findings(
+      exampleWorklist(`${EXAMPLE_SOURCE}#type=CLAS%2FOO;name=PUBLIC;start=3`),
+      [],
+    );
+    const [finding] = payload(result).findings;
+    assert.equal(finding.line, undefined);
+    assert.equal(finding.method, undefined);
+    assert.equal(
+      finding.line_note,
+      "Line 3 of CLAS/OO PUBLIC: SAP gave the line within that part, and only a class method's line is placed in the class source.",
+    );
+    assert.deepStrictEqual(urls, []);
+  });
+
+  it('a refused structure read (403): no line, line_note with the status, the call succeeds', async () => {
+    const { result } = await findings(
+      exampleWorklist(methodAt('EXAMPLE_METHOD', 5)),
+      [{ status: 403, data: 'No authorization' }],
+    );
+    assert.equal(result.isError, false, result.content[0].text);
+    assert.equal(
+      payload(result).findings[0].line_note,
+      "Line 5 of method EXAMPLE_METHOD: SAP refused the class's object structure (403).",
+    );
+  });
+
+  it('a 401 on the structure read ends the call with an error', async () => {
+    const { result } = await findings(
+      exampleWorklist(methodAt('EXAMPLE_METHOD', 5)),
+      [{ status: 401, data: 'Unauthorized' }],
+    );
+    assert.equal(result.isError, true, result.content[0].text);
+  });
+
+  it('terse: method, method_line and line_note are the last columns', async () => {
+    const { result } = await findings(
+      exampleWorklist(methodAt('EXAMPLE_METHOD', 5), methodAt('GONE', 2)),
+      [{ data: EXAMPLE_STRUCTURE }],
+      'terse',
+    );
+    const lines: string[] = result.content[0].text.split('\n');
+    const header = lines.indexOf(
+      'object\tobject_type\tlocation\tline\tcolumn\tpriority\tcheck\tmessage\tmethod\tmethod_line\tline_note',
+    );
+    assert.ok(header >= 0, result.content[0].text);
+    assert.deepStrictEqual(lines.slice(header + 1), [
+      `ZCL_EXAMPLE\tCLAS\t${EXAMPLE_SOURCE}\t176\t\t2\tC\tM\tEXAMPLE_METHOD\t5\t`,
+      `ZCL_EXAMPLE\tCLAS\t${EXAMPLE_SOURCE}\t\t\t2\tC\tM\tGONE\t2\tLine 2 of method GONE: the method is not in the class's object structure.`,
+    ]);
+  });
+
+  it('raw: the responses, the refused structure read among them with its status', async () => {
+    const worklist = exampleWorklist(methodAt('EXAMPLE_METHOD', 5));
+    const connection = recordingConnection([
+      { data: worklist },
+      { status: 403, data: 'No authorization' },
+    ]);
+    declareSystemKind(connection, 'onprem');
+    atc = {
+      getFindings: async () => {
+        const answered = await connection.makeAdtRequest({
+          url: '/sap/bc/adt/atc/worklists/WL1',
+          method: 'GET',
+          timeout: 0,
+        });
+        return okResponse(answered.data);
+      },
+    };
+    const raw: any = await handleGetATCFindings(
+      { connection, logger: undefined } as any,
+      { worklist_id: 'WL1', detail: 'raw' },
+    );
+    assert.equal(raw.isError, false, raw.content[0].text);
+    assert.deepStrictEqual(JSON.parse(raw.content[0].text), [
+      { status: 200, body: worklist },
+      { status: 403, body: 'No authorization' },
+    ]);
+  });
+
+  // Kept in batch mode and in envelopes (owner, 2026-12-28): a recorded
+  // call's requests are answered at the batch end, so no structure read can
+  // follow the findings. The recorded call runs as the dispatch runs it.
+  describe('recorded in a batch or an envelope', () => {
+    async function recorded(
+      worklist: string,
+      detail: 'terse' | 'full' | 'raw' = 'full',
+    ) {
+      const connection = recordingConnection([]);
+      declareSystemKind(connection, 'onprem');
+      atc = { getFindings: async () => okResponse(worklist) };
+      const result: any = await asRecordedCall(() =>
+        handleGetATCFindings({ connection, logger: undefined } as any, {
+          worklist_id: 'WL1',
+          detail,
+        }),
+      );
+      return { result, urls: connection.requests.map((r) => r.url) };
+    }
+
+    it('an absolute link gives its line, and nothing more is read', async () => {
+      const { result, urls } = await recorded(
+        exampleWorklist(`${EXAMPLE_SOURCE}#start=138,0`),
+      );
+      assertMatchObject(payload(result).findings[0], { line: 138 });
+      assert.equal('line_note' in payload(result).findings[0], false);
+      assert.deepStrictEqual(urls, []);
+    });
+
+    it('a class method finding: method and method_line, no line, line_note says a direct call reads it; nothing more is read', async () => {
+      const { result, urls } = await recorded(
+        exampleWorklist(methodAt('EXAMPLE_METHOD', 5)),
+      );
+      assert.equal(result.isError, false, result.content[0].text);
+      const [finding] = payload(result).findings;
+      assert.equal(finding.line, undefined);
+      assertMatchObject(finding, {
+        method: 'EXAMPLE_METHOD',
+        method_line: 5,
+        line_note:
+          'Line 5 of method EXAMPLE_METHOD: the class source line is read only by a direct call, not in a batch or an envelope.',
+      });
+      assert.deepStrictEqual(urls, []);
+    });
+
+    it('raw: the one document as it came, not an array', async () => {
+      const worklist = exampleWorklist(methodAt('EXAMPLE_METHOD', 5));
+      const { result, urls } = await recorded(worklist, 'raw');
+      assert.equal(result.isError, false);
+      assert.equal(result.content[0].text, worklist);
+      assert.deepStrictEqual(urls, []);
+    });
+
+    it('GetATCResult raw: the one document as it came', async () => {
+      const RESULT_DOCUMENT = '<?xml version="1.0"?><atcresult:result/>';
+      atc = { getResult: async () => okResponse(RESULT_DOCUMENT) };
+      const connection = recordingConnection([]);
+      declareSystemKind(connection, 'onprem');
+      const raw: any = await asRecordedCall(() =>
+        handleGetATCResult({ connection, logger: undefined } as any, {
+          display_id: 'D1',
+          detail: 'raw',
+        }),
+      );
+      assert.equal(raw.content[0].text, RESULT_DOCUMENT);
+    });
+  });
+
+  it('GetATCResult places the line the same way', async () => {
+    const result_document = `<atcresult:resultList xmlns:atcresult="r"><atcresult:result><atcresult:displayId>D1</atcresult:displayId>${exampleWorklist(methodAt('EXAMPLE_METHOD', 5)).slice('<atcworklist:worklist>'.length, -'</atcworklist:worklist>'.length)}</atcresult:result></atcresult:resultList>`;
+    const connection = recordingConnection([{ data: EXAMPLE_STRUCTURE }]);
+    declareSystemKind(connection, 'onprem');
+    atc = { getResult: async () => okResponse(result_document) };
+    const result: any = await handleGetATCResult(
+      { connection, logger: undefined } as any,
+      { display_id: 'D1', detail: 'full' },
+    );
+    assert.equal(result.isError, false, result.content[0].text);
+    assertMatchObject(payload(result).findings[0], {
+      line: 176,
+      method: 'EXAMPLE_METHOD',
+      method_line: 5,
+    });
   });
 });
 
@@ -757,26 +1077,57 @@ describe('the two readers', () => {
       assert.ok(lines.includes(line), terse.content[0].text);
     }
 
-    atc = { getFindings: async () => okResponse(WORKLIST) };
-    const raw: any = await handleGetATCFindings(context as any, {
-      worklist_id: 'WL1',
-      detail: 'raw',
-    });
-    // raw: the worklist as SAP sent it, nothing of ours around it.
-    assert.equal(raw.content[0].text, WORKLIST);
+    // raw: the responses as SAP sent them, the worklist first (#496: the
+    // tool assembles reads), nothing of ours around them.
+    const connection = recordingConnection([{ data: WORKLIST }]);
+    declareSystemKind(connection, 'onprem');
+    atc = {
+      getFindings: async () =>
+        okResponse(
+          (
+            await connection.makeAdtRequest({
+              url: '/sap/bc/adt/atc/worklists/WL1',
+              method: 'GET',
+              timeout: 0,
+            })
+          ).data,
+        ),
+    };
+    const raw: any = await handleGetATCFindings(
+      { connection, logger: undefined } as any,
+      { worklist_id: 'WL1', detail: 'raw' },
+    );
+    assert.deepStrictEqual(JSON.parse(raw.content[0].text), [
+      { status: 200, body: WORKLIST },
+    ]);
   });
 
-  // One read, one document: GetATCResult's raw is the result document as
-  // SAP sent it, no JSON of ours around it (Codex round 5, P1-3).
-  it('GetATCResult hands back the result document as is on raw', async () => {
+  // GetATCResult assembles reads (#496): its raw is the responses, each
+  // as SAP sent it, no JSON of ours around them.
+  it('GetATCResult hands back the responses as they came on raw', async () => {
     const RESULT_DOCUMENT = '<?xml version="1.0"?><atcresult:result/>';
-    atc = { getResult: async () => okResponse(RESULT_DOCUMENT) };
-    const raw: any = await handleGetATCResult(context as any, {
-      display_id: 'D1',
-      detail: 'raw',
-    });
+    const connection = recordingConnection([{ data: RESULT_DOCUMENT }]);
+    declareSystemKind(connection, 'onprem');
+    atc = {
+      getResult: async () =>
+        okResponse(
+          (
+            await connection.makeAdtRequest({
+              url: '/sap/bc/adt/atc/results/D1',
+              method: 'GET',
+              timeout: 0,
+            })
+          ).data,
+        ),
+    };
+    const raw: any = await handleGetATCResult(
+      { connection, logger: undefined } as any,
+      { display_id: 'D1', detail: 'raw' },
+    );
     assert.equal(raw.isError, false);
-    assert.equal(raw.content[0].text, RESULT_DOCUMENT);
+    assert.deepStrictEqual(JSON.parse(raw.content[0].text), [
+      { status: 200, body: RESULT_DOCUMENT },
+    ]);
   });
 
   // Codex round 6, P1-5: GetATCResult's terse findings go through the
@@ -792,7 +1143,7 @@ describe('the two readers', () => {
     assert.equal(terse.isError, false, terse.content[0].text);
     const lines: string[] = terse.content[0].text.split('\n');
     const header = lines.indexOf(
-      'object\tobject_type\tlocation\tline\tcolumn\tpriority\tcheck\tmessage',
+      'object\tobject_type\tlocation\tline\tcolumn\tpriority\tcheck\tmessage\tmethod\tmethod_line\tline_note',
     );
     const count = lines.find((l) => l.startsWith('# finding_count '));
     assert.ok(header >= 0 && count !== undefined, terse.content[0].text);

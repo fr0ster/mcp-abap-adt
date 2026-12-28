@@ -1,5 +1,6 @@
 import { AdtRuntimeClient } from '@mcp-abap-adt/adt-clients';
 import * as z from 'zod';
+import { inRecordedCall } from '../../../lib/adtHeaders/scope';
 import { answer } from '../../../lib/answer';
 import {
   longRunning,
@@ -12,6 +13,7 @@ import {
   type ListAnswerTable,
   listAnswerAt,
   toolListing,
+  wireAnswer,
   writeWhole,
 } from '../../../lib/detail';
 import { requiredText } from '../../../lib/handlers/argumentRules';
@@ -19,17 +21,23 @@ import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { LONG_BACKGROUND_FIELD } from '../../../lib/longTools';
 import { analyseException } from '../../../lib/readings';
 import {
+  type AtcWorklistReading,
   FINDINGS_LISTS,
   findingsText,
   PRIORITY_HEAD,
   parseAtcWorklist,
 } from '../../../lib/strategies/atcFindings';
 import {
-  DETAIL_SHAPE,
+  classStructureRead,
+  placeMethodLines,
+} from '../../../lib/strategies/atcMethodLines';
+import {
+  ASSEMBLED_DETAIL_SHAPE,
   detailOf,
   levelOf,
 } from '../../../lib/strategies/detail';
 import { ourAtc } from '../../../lib/strategies/resultSets';
+import { succeeded } from '../../../lib/strategies/stepResponse';
 
 /**
  * What an ATC run found, by worklist.
@@ -39,7 +47,11 @@ import { ourAtc } from '../../../lib/strategies/resultSets';
  * back the document as ADT sent it — 18 KB for one package, most of it the
  * objects checked and the column labels of a UI nobody here has — so the
  * reading is ours: see `atcFindings.ts`, written against the captured
- * document rather than an imagined one.
+ * document rather than an imagined one. A finding SAP placed in a class
+ * method by its line within the method has its class source line placed
+ * from the class's object structure, one read per class
+ * (`atcMethodLines.ts`); so the tool assembles reads, and its raw is the
+ * array of the responses.
  */
 /** The heads the findings listing opens with. */
 export const ATC_FINDINGS_HEADS = [
@@ -75,13 +87,46 @@ export const TOOL_DEFINITION = {
     worklist_id: requiredText(
       'worklist_id is required. RunATC answers one on every run.',
     ).describe('Worklist identifier an ATC run answered.'),
-    ...DETAIL_SHAPE,
+    ...ASSEMBLED_DETAIL_SHAPE,
   }),
 } as const;
 
 type GetATCFindingsArgs = z.output<typeof TOOL_DEFINITION.inputSchema>;
 
+/**
+ * The tool's answer; at `raw` what ADT sent — the documents the call's
+ * reads answered, read with the tool at full (`wireAnswer`). A call recorded
+ * in a batch or an envelope reads the one document and nothing after it
+ * (owner, 2026-12-28): its raw is that document, as it came.
+ */
 export async function handleGetATCFindings(
+  context: HandlerContext,
+  args: GetATCFindingsArgs,
+) {
+  if (levelOf(args) === 'raw' && inRecordedCall()) {
+    const { connection, logger } = context;
+    const atc = new AdtRuntimeClient(connection, logger).getAtc(ourAtc);
+    return answer(
+      { tool: 'GetATCFindings', detail: detailOf(args) },
+      () =>
+        atc.getFindings(args.worklist_id.trim(), { analyse: analyseException }),
+      (document) => String(document ?? ''),
+    );
+  }
+  if (levelOf(args) === 'raw') {
+    return wireAnswer(
+      {
+        connection: context.connection,
+        tool: 'GetATCFindings',
+        shape: 'assembled',
+      },
+      () => answeredGetATCFindings(context, { ...args, detail: 'full' }),
+    );
+  }
+  return answeredGetATCFindings(context, args);
+}
+
+async function answeredGetATCFindings(
   context: HandlerContext,
   args: GetATCFindingsArgs,
 ) {
@@ -93,27 +138,39 @@ export async function handleGetATCFindings(
 
   return answer(
     { tool: 'GetATCFindings', detail },
-    () => atc.getFindings(worklistId, { analyse: analyseException }),
-    (document) =>
-      listAnswerAt(
-        findingsAnswers(worklistId),
-        levelOf(args),
-      )(String(document ?? '')),
+    async () => {
+      const response = await atc.getFindings(worklistId, {
+        analyse: analyseException,
+      });
+      if (!response.ok) return response;
+      const reading = parseAtcWorklist(
+        String(response.getResult().value ?? ''),
+      );
+      const placed = await placeMethodLines(
+        reading.findings,
+        // Recorded in a batch or an envelope, no request follows an answer.
+        inRecordedCall() ? undefined : classStructureRead(context),
+      );
+      if (!placed.ok) return placed;
+      return succeeded({ ...reading, findings: placed.getResult().value });
+    },
+    (reading) =>
+      listAnswerAt(findingsAnswers(worklistId), levelOf(args))(reading),
   );
 }
 
 /**
  * What the worklist answers at each `detail`, selected through a table
  * (`src/lib/detail`): terse the findings to act on (every finding, or
- * a row per finding, written by the listing writer), medium and full the whole parse, raw the
- * document — which is the whole point of having the level: a caller
- * needing an attribute neither reading keeps (the finding's own uri, its
- * checksum, its processor) has it there.
+ * a row per finding, written by the listing writer), medium and full the whole parse. Raw is the
+ * responses (`wireAnswer`) — which is the whole point of having the level: a
+ * caller needing an attribute neither reading keeps (the finding's own uri,
+ * its checksum, its processor) has it there.
  */
 function findingsAnswers(
   worklistId: string,
-): ListAnswerTable<string, string | object> {
-  const head = (reading: ReturnType<typeof parseAtcWorklist>) => ({
+): ListAnswerTable<AtcWorklistReading, string | object> {
+  const head = (reading: AtcWorklistReading) => ({
     success: true,
     worklist_id: worklistId,
     objects_checked: reading.objects_checked,
@@ -128,20 +185,20 @@ function findingsAnswers(
   // exactly like a clean check, which is the one outcome the client's own
   // notes call dangerous. So when the worklist holds nothing, the answer
   // says what that means.
-  const noteOf = (reading: ReturnType<typeof parseAtcWorklist>) =>
+  const noteOf = (reading: AtcWorklistReading) =>
     reading.objects_checked === 0
       ? {
           note: 'This worklist holds no objects yet. A run fills it as it completes, so this is not a clean result — ask GetATCRunStatus whether the run has finished, then read again.',
         }
       : {};
-  const whole = (document: string) => {
-    const reading = parseAtcWorklist(document);
-    return { ...head(reading), findings: reading.findings, ...noteOf(reading) };
-  };
+  const whole = (reading: AtcWorklistReading) => ({
+    ...head(reading),
+    findings: reading.findings,
+    ...noteOf(reading),
+  });
   return {
     // A row per finding (TSV), every one, written by the listing writer.
-    terse: (document: string) => {
-      const reading = parseAtcWorklist(document);
+    terse: (reading: AtcWorklistReading) => {
       const note = noteOf(reading).note;
       return findingsText(
         TOOL_DEFINITION.listing[declared],
@@ -164,8 +221,9 @@ function findingsAnswers(
       );
     },
     // The reading whole, as full gives it: complete by construction.
-    medium: (document: string) => writeWhole(whole(document)),
+    medium: (reading: AtcWorklistReading) => writeWhole(whole(reading)),
     full: whole,
-    raw: (document) => document,
+    // Never reached: the handler answers raw as the responses (`wireAnswer`).
+    raw: whole,
   };
 }

@@ -45,13 +45,6 @@ export const FIELD_TEXTS = {
       inactive: '"inactive" saved, not activated',
       workingArea: '"workingArea" ADT working area',
     },
-    MESSAGE_CLASS_NAME:
-      'Message class name (for a message, the class holding it).',
-    MESSAGE_NUMBER: 'Message number, as SAP writes it, such as "001".',
-    msgtext: 'Message text. May contain placeholders &1 &2 &3 &4 (or &).',
-    self_explanatory:
-      'Mark the message as self-explanatory (no long text needed).',
-
     detail:
       '"terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.',
     detail_no_raw:
@@ -100,152 +93,21 @@ export const FIELD_TEXTS = {
       required: 'required.',
     },
   },
-  HandlerCreate: {
-    master_language:
-      "Original language of the created object (e.g. EN, DE). Absent, the session language (SAP_LANGUAGE or x-sap-language) is used; with none, SAP's logon language applies.",
-    abap_language_version:
-      'The form\'s ABAP language version: "cloudDevelopment" for a form printed through the released form API, "standard" otherwise. Absent, SAP\'s default (standard). Taken by ADOBE_FORM create.',
-
-    class_name: 'ABAP class name.',
-    behavior_definition:
-      'Behavior definition the implementation is for (BEHAVIOR_IMPLEMENTATION, required there).',
-    program_name: 'ABAP program name.',
-    domain_name: 'ABAP domain name.',
-    function_module_name: 'ABAP function module name.',
-    function_group_name: 'ABAP function group name.',
-    package_name: 'ABAP package name.',
-    ddl_name: 'DDL source name (CDS view, AMDP table function, etc.).',
-    description: 'Human-readable object description.',
-    transport_request: 'Transport request id (if required by system).',
-    super_package:
-      'PACKAGE create. Optional: the package this package belongs to, which must exist (SAP creates the package with no super package when the named one is missing). Without one the package is top level, which SAP allows for a structure package or a package in software component LOCAL ($ or TEST names, no transport layer); in an ABAP Cloud software component the top level is a structure package (SAP answers TR 462 to any other).',
-    package_type: 'Package type (PACKAGE create).',
-    software_component: 'Software component (PACKAGE create).',
-    transport_layer: 'Transport layer (PACKAGE create).',
-    record_changes: 'Record changes (PACKAGE create).',
-    application_component: 'Application component (PACKAGE create).',
-    superclass: 'Superclass name (CLASS create).',
-    final: 'Mark the class final (CLASS create).',
-    create_protected: 'Protected constructor (CLASS create).',
-    application: 'Application area (PROGRAM create).',
-    table_name: 'Table name.',
-    structure_name: 'Structure name.',
-    data_element_name: 'Data element name.',
-    interface_name: 'Interface name.',
-    include_name: 'Include name.',
-    type_group_name: 'Type group name, up to 5 characters.',
-    adobe_form_name: 'Adobe form name, up to 30 characters.',
-    table_type_name: 'Table type name.',
-    service_definition_name: 'Service definition name.',
-    service_binding_name: 'Service binding name.',
-    service_name:
-      'Service name of the binding (SERVICE_BINDING create); the binding name when absent.',
-    service_version:
-      'Service version of the binding (SERVICE_BINDING create); 0001 when absent.',
-    binding_variant:
-      'Binding variant (SERVICE_BINDING create); ODATA_V4_UI when absent.',
-    generic_name:
-      'Object name for handlers that require a generic `name` (behavior definition, metadata extension).',
-    implementation_type: 'Behavior definition implementation type.',
-
-    class_name_behavior:
-      'A behavior implementation is named by its behavior pool class.',
-    function_group_of_module: 'For a function module, its function group.',
-    service_definition_of_binding:
-      'For a service binding, the definition it binds.',
-  },
   HandlerUpdate: {
-    data_provider:
-      'The service definition the form reads its data from (its leading entity supports #OUTPUT_FORM_DATA_PROVIDER).',
-    layout: 'The layout, a whole XDP document (UTF-8).',
-    data_class:
-      'Data class. The value help lists APPL0 (master data), APPL1 (transaction data), APPL2 (organization and customizing) and DDIM, DFACT, DODS; SAP checks the value when the table is activated.',
-    size_category: 'Size category, a digit from 0 to 9.',
-    buffering: 'Buffering; each field given replaces the stored one.',
     buffering_allowed:
       'Whether buffering is allowed: N (not allowed), X (allowed), A (allowed but switched off).',
     buffering_type:
       'Buffering type: P (single records), G (generic area), X (fully buffered).',
     buffering_area_key_fields:
       'Number of key fields of a generic area; goes with type G, given here or stored.',
-    storage_type: 'Storage type.',
-    sharing_type: 'Sharing type.',
-    load_unit: 'Load unit.',
-    translation:
-      'Translation value; the translation flags keep their stored values.',
-    logging_enabled: 'Whether changes to the table data are logged.',
-    is_writable_by_amdp:
-      'TABLE_SETTINGS on the cloud: true allows AMDP writes; activation then needs buffering N, logging off and no replacement object.',
-    symbols: 'The text symbols: the whole list; symbols left out are deleted.',
     symbolKey: 'Symbol key, up to 3 characters.',
     symbolText: 'Symbol text, up to its maximum length.',
     symbolMaxLength: 'Maximum length of the text.',
-    selections:
-      'The selection texts (programs and function groups): the whole list; texts left out are deleted.',
     selectionName:
       'Name of the parameter or select-option, up to 8 characters.',
     selectionText: 'Selection text, up to 30 characters.',
     selectionDdicReference:
       "true takes the dictionary field's label as the text, in place of text.",
-    headings:
-      'The list header and four column headers (programs and function groups); a heading given empty or left out is deleted.',
-
-    description:
-      'The new short description of a message class, or the long description of a message.',
-    lock_handle:
-      'The lock handle of the object (for a class include, of the class): the write is sent under it.',
-    transport_request:
-      "Transport request id, sent as the write's corrNr (the types whose description names it).",
-    class_name: 'ABAP class name.',
-    program_name: 'ABAP program name.',
-    domain_name: 'ABAP domain name.',
-    function_module_name: 'ABAP function module name.',
-    function_group_name: 'ABAP function group name.',
-    package_name: 'ABAP package name.',
-    ddl_name: 'DDL source name (CDS view, AMDP table function, etc.).',
-    ddl_source: 'Complete DDL source code (for DDL update).',
-    table_name: 'Table name.',
-    structure_name: 'Structure name.',
-    data_element_name: 'Data element name.',
-    interface_name: 'Interface name.',
-    include_name: 'Include name.',
-    type_group_name: 'Type group name, up to 5 characters.',
-    adobe_form_name: 'Adobe form name, up to 30 characters.',
-    table_type_name: 'Table type name.',
-    service_definition_name: 'Service definition name.',
-    service_binding_name: 'Service binding name.',
-    service_name:
-      'Published service name (SERVICE_BINDING, an OData V2 binding).',
-    service_version:
-      'Published service version (SERVICE_BINDING, an OData V2 binding). Default 0001.',
-    generic_name:
-      'Object name for handlers that require a generic `name` (behavior definition, metadata extension).',
-    ddl_code: 'Complete DDL source code of the table or structure.',
-    implementation_code: 'Behavior implementation methods source code.',
-    test_class_source: 'ABAP source of the local test classes of a unit test.',
-    test_class_code: 'Updated source for the local test class.',
-    local_types_code: 'Updated source for class local types.',
-    definitions_code: 'Updated source for class local definitions.',
-    macros_code: 'Updated source for class local macros.',
-    binding_variant: 'Service binding variant (service binding update).',
-    desired_publication_state:
-      'Target publication state (service binding update).',
-
-    lock_handle_own:
-      ' Required, except for a message class or a message, whose update takes its own locks.',
-    source_code_lead: 'The content written: the source',
-    source_code_metadata:
-      ', or the whole metadata document for a type written as one',
-    source_code_include:
-      ', or for an INCLUDE with part metadata its metadata document',
-    implementation_code_class:
-      ' The main source of the behavior pool is written as CLASS.',
-    part_lead: 'The part written:',
-    part_include:
-      'for an INCLUDE source (when absent) its source, metadata its metadata document',
-    part_form:
-      "for an ADOBE_FORM (required) metadata its metadata document as read back (source_code), layout its XDP (layout), source its data provider (data_provider); SAP keeps a form's writes only in this order: metadata, layout, source",
-    part_alone: ' No other type takes it.',
   },
   HandlerGetPartial: {
     address_type: 'ADT element type.',
@@ -871,37 +733,6 @@ export const FIELD_TEXTS = {
       "Content address of the new version from the object's version history on the connected system.",
     parts_lead: 'The text elements parts to read',
   },
-  HandlerDelete: {
-    package_name: 'ABAP package name.',
-    class_name: 'ABAP class name.',
-    program_name: 'ABAP program name.',
-    domain_name: 'ABAP domain name.',
-    function_module_name: 'ABAP function module name.',
-    function_group_name: 'ABAP function group name.',
-    ddl_name: 'DDL source name (CDS view, AMDP table function, etc.).',
-    transport_request:
-      'Transport request id, sent with the deletion (or the include write).',
-    table_name: 'Table name.',
-    structure_name: 'Structure name.',
-    data_element_name: 'Data element name.',
-    interface_name: 'Interface name.',
-    include_name: 'Include name.',
-    type_group_name: 'Type group name, up to 5 characters.',
-    adobe_form_name: 'Adobe form name, up to 30 characters.',
-    table_type_name: 'Table type name.',
-    service_definition_name: 'Service definition name.',
-    service_binding_name: 'Service binding name.',
-    behavior_definition_name: 'Behavior definition name.',
-    behavior_implementation_name: 'Behavior implementation name.',
-    metadata_extension_name: 'Metadata extension name.',
-
-    lock_handle_include:
-      'The lock handle of the class, for a class include or a unit test: the include is written empty under it.',
-    lock_handle_type_group:
-      ' The lock handle of the type group (TYPE_GROUP): it is deleted under it.',
-    lock_handle_form:
-      ' The lock handle of the Adobe form (ADOBE_FORM): it is deleted under it.',
-  },
   HandlerFeed: {
     action: 'The read',
     feed_type: 'Which runtime feed to list; the ABAP short dumps when omitted.',
@@ -1270,7 +1101,6 @@ export const PURPOSE_TEXTS = {
  * says so in `OBJECT_TYPE_TEXTS`.
  */
 export const ROUTED_PURPOSE_TEXTS = {
-  HandlerCreate: 'Creates a repository object of the type object_type names.',
   HandlerGet:
     'reads a repository object of the type object_type names, or the part of it asked',
   HandlerGetDraft:
@@ -1284,10 +1114,8 @@ export const ROUTED_PURPOSE_TEXTS = {
     "reads an object's historical versions, one of them, or the difference of two",
   HandlerReadTraces: 'lists the ABAP profiler traces recorded in the system',
   HandlerReadTraceView: 'reads or analyzes a view of a profiler trace',
-  HandlerUpdate: 'Updates a repository object of the type object_type names.',
   HandlerUpdatePartial:
     'Updates part of a source object under the lock object_type names, by a unified diff relative to the part or to the whole source it lies in.',
-  HandlerDelete: 'Deletes a repository object of the type object_type names.',
   HandlerLock: 'a repository object of the type object_type names for editing',
   HandlerActivate:
     'Activates a repository object of the type object_type names, another object by its ADT type, or several objects together.',
@@ -1305,9 +1133,7 @@ export const OBJECT_TYPE_TEXTS = {
         'SERVICE_BINDING reads the binding definition, metadata and URLs, not source code.',
     },
   },
-  HandlerCreate: { base: 'ABAP object type.', facts: {} },
   HandlerUpdate: {
-    base: 'ABAP object type.',
     facts: {
       SERVICE_BINDING: 'SERVICE_BINDING publishes or unpublishes the binding.',
       MESSAGE_CLASS:
@@ -1317,7 +1143,6 @@ export const OBJECT_TYPE_TEXTS = {
     },
   },
   HandlerDelete: {
-    base: 'Object type.',
     facts: {
       CDS_UNIT_TEST:
         "CDS_UNIT_TEST deletes the CDS view's global test class whole.",

@@ -60,7 +60,7 @@ import { answer } from '../../../lib/answer';
 import { createAdtClient } from '../../../lib/clients';
 import {
   COMPACT_CREATE_TAKES,
-  type compactCreateSchema,
+  type CompactCreateArgs,
 } from '../../../lib/compact/compactSchemas';
 import {
   defineTool,
@@ -163,8 +163,8 @@ function notSentRefusal(names: string[]) {
   );
 }
 
-/** HandlerWrite create's arguments, as its schema parses them. */
-type Args = z.output<typeof compactCreateSchema>;
+/** HandlerWrite create's arguments, placed as its type's create reads them. */
+type Args = CompactCreateArgs;
 
 /**
  * A target tool's call over the arguments it declares. `HandlerWrite` create's

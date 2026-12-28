@@ -13,16 +13,14 @@ import { TOOL_DEFINITION as UpdateBehaviorDefinition } from '../../../handlers/b
 import { TOOL_DEFINITION as GetEnhancementSpot } from '../../../handlers/enhancement/readonly/handleGetEnhancementSpot';
 import { TOOL_DEFINITION as GetEnhancements } from '../../../handlers/enhancement/readonly/handleGetEnhancements';
 import { TOOL_DEFINITION as GetWhereUsed } from '../../../handlers/system/readonly/handleGetWhereUsed';
-import { COMPACT_LOCK, COMPACT_UPDATE } from '../../../lib/adtProjections';
-import {
-  compactLockSchemaFor,
-  compactUpdateSchemaFor,
-} from '../../../lib/compact/compactSchemas';
+import { COMPACT_LOCK } from '../../../lib/adtProjections';
+import { compactLockSchemaFor } from '../../../lib/compact/compactSchemas';
 import { TOOL_DEFINITION as HandlerDebug } from '../../../lib/compact/debug/handleHandlerDebug';
 import {
   handlerSearchDefinitionFor,
   SEARCH_ACTIONS,
 } from '../../../lib/compact/searchGroup';
+import { handlerWriteDefinitionFor } from '../../../lib/compact/write/definitions';
 
 /** The text of the argument `name` of `schema`. */
 function text(schema: z.ZodObject, name: string): string {
@@ -91,14 +89,16 @@ describe('what a model would get wrong is said at the argument', () => {
   it('a behavior pool is locked and its main source written as a class', () => {
     const lock =
       'A behavior implementation is locked by the lock of its class.';
-    const main = 'The main source of the behavior pool is written as CLASS.';
+    const main =
+      'The main source of the behavior pool is written as its class.';
     const locked = COMPACT_LOCK.onprem;
-    const updated = COMPACT_UPDATE.onprem;
     assert.ok(text(compactLockSchemaFor(locked), 'object_type').includes(lock));
+    // HandlerWrite says it where implementation_code is taken.
     assert.ok(
-      text(compactUpdateSchemaFor(updated), 'implementation_code').includes(
-        main,
-      ),
+      text(
+        handlerWriteDefinitionFor('onprem', ['update']).inputSchema,
+        'implementation_code',
+      ).includes(main),
     );
     for (const gone of ['CLASS', 'BEHAVIOR_IMPLEMENTATION']) {
       assert.ok(
@@ -109,11 +109,5 @@ describe('what a model would get wrong is said at the argument', () => {
         gone,
       );
     }
-    assert.ok(
-      !text(
-        compactUpdateSchemaFor(without(updated, 'CLASS'), updated),
-        'implementation_code',
-      ).includes(main),
-    );
   });
 });

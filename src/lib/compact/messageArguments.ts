@@ -3,7 +3,7 @@
  * CRUD tools: what is given and not taken is refused by name, never dropped.
  *
  * `HandlerWrite` update and `HandlerWrite` delete refuse it for every type, by the table
- * their schema is projected from (`ownArgumentsRule`). A message-class member
+ * of what each type takes (`misplacedArguments`). A message-class member
  * (`MESSAGE_CLASS`, `MESSAGE_CLASS_MESSAGE`) takes exactly what its core tool
  * takes, read off that tool's own schema; on `HandlerRead` an argument only
  * these members take is refused for any other type.
@@ -11,7 +11,6 @@
  * `version` every read answers at anyway — is no misplaced argument: it is
  * left out.
  */
-import type * as z from 'zod';
 import type { ToolArgs, ToolArgValue } from '../handlers/interfaces';
 import { isMessageClassType } from './compactObjectTypes';
 
@@ -57,20 +56,6 @@ export function takesArgument(
   name: string,
 ): boolean {
   return every.includes(name) || (members[type] ?? []).includes(name);
-}
-
-/**
- * The rule of a tool whose arguments belong to its object types: each one
- * `takes` names, given for a type that does not take it, is refused by name
- * before anything is sent. An undeclared one is the schema's own to refuse
- * (`declaredArguments`).
- */
-export function ownArgumentsRule(takes: Takes) {
-  return (args: ToolArgs, ctx: z.RefinementCtx): void => {
-    for (const { path, message } of misplacedArguments(takes, args)) {
-      ctx.addIssue({ code: 'custom', path, message });
-    }
-  };
 }
 
 /** A refusal of one argument, at its name. */

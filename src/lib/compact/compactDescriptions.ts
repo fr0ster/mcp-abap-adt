@@ -19,11 +19,9 @@ import {
   type DescriptionParts,
   lockAnswersStateHandle,
   toolDescription,
-  underLock,
   unlockUnderLock,
 } from '../description/index';
 import { purpose } from '../description/purpose';
-import { isMessageClassType } from './compactObjectTypes';
 import { LOCK_ACTIONS } from './compactSchemas';
 import { ROUTED_PURPOSE_TEXTS } from './fieldTexts';
 import { READ_TYPES, type ReadType } from './readGroup';
@@ -69,24 +67,6 @@ const CREATE_TOKENS: Tokens<CreateMember> = {
 /** A HandlerCreate member with the arguments it takes, as the description names it. */
 export function createToken(member: CreateMember): string {
   return CREATE_TOKENS[member];
-}
-
-/** HandlerCreate's parts on `variant`, naming `members` (default: all the variant's). */
-export function compactCreateParts(
-  variant: ProjectionVariant,
-  _members: readonly CreateMember[] = COMPACT_CREATE[variant],
-): DescriptionParts {
-  return {
-    purpose: purpose(ROUTED_PURPOSE_TEXTS.HandlerCreate),
-  };
-}
-
-/** HandlerCreate's description on `variant`, naming `members` (default: all the variant's). */
-export function compactCreateDescription(
-  variant: ProjectionVariant,
-  members: readonly CreateMember[] = COMPACT_CREATE[variant],
-): string {
-  return toolDescription(compactCreateParts(variant, members));
 }
 
 type ReadMember = (typeof COMPACT_READ.onprem)[number];
@@ -242,28 +222,6 @@ export function updateToken(member: UpdateMember): string {
   return UPDATE_TOKENS[member];
 }
 
-/** HandlerUpdate's parts on `variant`, naming `members` (default: all the variant's). */
-export function compactUpdateParts(
-  variant: ProjectionVariant,
-  members: readonly UpdateMember[] = COMPACT_UPDATE[variant],
-): DescriptionParts {
-  return {
-    // A member whose write is not an update says so in its object_type words.
-    purpose: purpose(ROUTED_PURPOSE_TEXTS.HandlerUpdate),
-    notes: members.some((member) => !isMessageClassType(member))
-      ? [underLock]
-      : [],
-  };
-}
-
-/** HandlerUpdate's description on `variant`, naming `members` (default: all the variant's). */
-export function compactUpdateDescription(
-  variant: ProjectionVariant,
-  members: readonly UpdateMember[] = COMPACT_UPDATE[variant],
-): string {
-  return toolDescription(compactUpdateParts(variant, members));
-}
-
 type DeleteMember = (typeof COMPACT_DELETE.onprem)[number];
 
 const DELETE_TOKENS: Tokens<DeleteMember> = {
@@ -309,25 +267,6 @@ const DELETE_TOKENS: Tokens<DeleteMember> = {
 /** A HandlerDelete member with the arguments it takes, as the description names it. */
 export function deleteToken(member: DeleteMember): string {
   return DELETE_TOKENS[member];
-}
-
-/** HandlerDelete's parts on `variant`, naming `members` (default: all the variant's). */
-export function compactDeleteParts(
-  variant: ProjectionVariant,
-  _members: readonly DeleteMember[] = COMPACT_DELETE[variant],
-): DescriptionParts {
-  return {
-    purpose: purpose(ROUTED_PURPOSE_TEXTS.HandlerDelete),
-    notes: [underLock],
-  };
-}
-
-/** HandlerDelete's description on `variant`, naming `members` (default: all the variant's). */
-export function compactDeleteDescription(
-  variant: ProjectionVariant,
-  members: readonly DeleteMember[] = COMPACT_DELETE[variant],
-): string {
-  return toolDescription(compactDeleteParts(variant, members));
 }
 
 /** `M(rest)` for a member of a lifecycle list, unless `special` names it otherwise. */

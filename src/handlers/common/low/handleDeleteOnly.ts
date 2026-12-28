@@ -30,7 +30,6 @@ import {
   adobeFormDocuments,
   typeGroupDocuments,
 } from '@mcp-abap-adt/adt-clients';
-import type * as z from 'zod';
 import { adtOperation } from '../../../lib/adtHeaders/defaultPairs';
 import { withAdtHeaders } from '../../../lib/adtHeaders/withAdtHeaders';
 import { COMPACT_DELETE, supported } from '../../../lib/adtProjections';
@@ -41,7 +40,7 @@ import {
   createOnPremAdtClient,
   variantOf,
 } from '../../../lib/clients';
-import type { compactDeleteSchema } from '../../../lib/compact/compactSchemas';
+import type { CompactDeleteArgs } from '../../../lib/compact/compactSchemas';
 import {
   DELETION_CHECK_TYPES,
   DELETION_NAME_FIELDS,
@@ -70,7 +69,7 @@ import { CLASS_INCLUDES } from './handleUpdateUnderLock';
  * HandlerWrite delete's arguments, as its schema parses them; `object_type` as any
  * string, since the boundary below reads the value as given (`acceptedOf`).
  */
-type Args = Omit<z.output<typeof compactDeleteSchema>, 'object_type'> & {
+type Args = Omit<CompactDeleteArgs, 'object_type'> & {
   readonly object_type?: string;
 };
 

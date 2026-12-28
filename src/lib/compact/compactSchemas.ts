@@ -14,12 +14,12 @@ import { runTargetField } from '../../handlers/unit_test/shared/runTarget';
 import {
   ACTIVATION_CODES,
   COMPACT_ACTIVATE,
-  COMPACT_CREATE,
-  COMPACT_DELETE,
+  type COMPACT_CREATE,
+  type COMPACT_DELETE,
   COMPACT_DELETION_CHECK,
   COMPACT_LOCK,
   type COMPACT_READ,
-  COMPACT_UPDATE,
+  type COMPACT_UPDATE,
   type ProjectionVariant,
 } from '../adtProjections';
 import { parentedCodesOf } from '../adtTypeCode';
@@ -36,19 +36,12 @@ import {
   stated,
   withInCallSchema,
 } from '../handlers/argumentRules';
-import {
-  createArguments,
-  declaredArguments,
-  listedClosed,
-  notArgumentsOf,
-} from '../handlers/createArguments';
+import { notArgumentsOf } from '../handlers/createArguments';
 import { listedValues } from '../handlers/listedValues';
 import { FEED_PAGE_MAX } from '../strategies/feedPages';
-import { isMessageClassType } from './compactObjectTypes';
 import { contractSchema, groupContract } from './contract';
 import { FIELD_TEXTS, objectTypeText } from './fieldTexts';
-import { type Left, leftOf, when } from './memberTexts';
-import { ownArgumentsRule } from './messageArguments';
+import { when } from './memberTexts';
 import { COMPACT_DETAIL_SHAPE } from './ownFields';
 import {
   backgroundText,
@@ -72,22 +65,6 @@ const objectTypeOf = <const M extends readonly string[]>(
  * taken as written (upper case) only.
  */
 const codeEnum = (codes: readonly string[]) => listedValues(codes).optional();
-
-/**
- * `properties` with the descriptions of `texts` in place of their own: the
- * texts that name members, rendered from those the deny list left.
- */
-function redescribed<P extends Record<string, z.ZodType>>(
-  properties: P,
-  texts: { readonly [K in keyof P]?: string },
-): P {
-  const out = { ...properties };
-  for (const key in texts) {
-    const text = texts[key];
-    if (text !== undefined) out[key] = out[key].describe(text);
-  }
-  return out;
-}
 
 /**
  * `field` required: its type without the optional wrapper, described as the
@@ -162,21 +139,12 @@ function offered<P extends object, M extends string>(
 }
 
 /** The arguments of a message class and of its messages, one declaration per name. */
-const MESSAGE_CLASS_NAME = z
-  .string()
-  .optional()
-  .describe(FIELD_TEXTS.common.MESSAGE_CLASS_NAME);
-const MESSAGE_NUMBER = z
-  .string()
-  .optional()
-  .describe(FIELD_TEXTS.common.MESSAGE_NUMBER);
+const MESSAGE_CLASS_NAME = z.string().optional();
+const MESSAGE_NUMBER = z.string().optional();
 const MESSAGE_WRITE_FIELDS = {
   msgno: MESSAGE_NUMBER,
-  msgtext: z.string().optional().describe(FIELD_TEXTS.common.msgtext),
-  self_explanatory: z
-    .boolean()
-    .optional()
-    .describe(FIELD_TEXTS.common.self_explanatory),
+  msgtext: z.string().optional(),
+  self_explanatory: z.boolean().optional(),
 };
 
 /**
@@ -189,136 +157,40 @@ const MESSAGE_WRITE_FIELDS = {
 const CREATE_PROPERTIES = {
   message_class_name: MESSAGE_CLASS_NAME,
   ...MESSAGE_WRITE_FIELDS,
-  class_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerCreate.class_name),
-  behavior_definition: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerCreate.behavior_definition),
-  program_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerCreate.program_name),
-  domain_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerCreate.domain_name),
-  function_module_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerCreate.function_module_name),
-  function_group_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerCreate.function_group_name),
-  package_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerCreate.package_name),
-  ddl_name: z.string().optional().describe(FIELD_TEXTS.HandlerCreate.ddl_name),
-  description: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerCreate.description),
-  transport_request: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerCreate.transport_request),
-  master_language: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerCreate.master_language),
-  super_package: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerCreate.super_package),
-  package_type: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerCreate.package_type),
-  software_component: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerCreate.software_component),
-  transport_layer: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerCreate.transport_layer),
-  record_changes: z
-    .boolean()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerCreate.record_changes),
-  application_component: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerCreate.application_component),
-  superclass: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerCreate.superclass),
-  final: z.boolean().optional().describe(FIELD_TEXTS.HandlerCreate.final),
-  create_protected: z
-    .boolean()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerCreate.create_protected),
-  application: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerCreate.application),
-  table_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerCreate.table_name),
-  structure_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerCreate.structure_name),
-  data_element_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerCreate.data_element_name),
-  interface_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerCreate.interface_name),
-  include_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerCreate.include_name),
-  type_group_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerCreate.type_group_name),
-  adobe_form_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerCreate.adobe_form_name),
-  abap_language_version: z
-    .enum(ADOBE_FORM_LANGUAGE_VERSIONS)
-    .optional()
-    .describe(FIELD_TEXTS.HandlerCreate.abap_language_version),
-  table_type_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerCreate.table_type_name),
-  service_definition_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerCreate.service_definition_name),
-  service_binding_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerCreate.service_binding_name),
-  service_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerCreate.service_name),
-  service_version: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerCreate.service_version),
+  class_name: z.string().optional(),
+  behavior_definition: z.string().optional(),
+  program_name: z.string().optional(),
+  domain_name: z.string().optional(),
+  function_module_name: z.string().optional(),
+  function_group_name: z.string().optional(),
+  package_name: z.string().optional(),
+  ddl_name: z.string().optional(),
+  description: z.string().optional(),
+  transport_request: z.string().optional(),
+  master_language: z.string().optional(),
+  super_package: z.string().optional(),
+  package_type: z.string().optional(),
+  software_component: z.string().optional(),
+  transport_layer: z.string().optional(),
+  record_changes: z.boolean().optional(),
+  application_component: z.string().optional(),
+  superclass: z.string().optional(),
+  final: z.boolean().optional(),
+  create_protected: z.boolean().optional(),
+  application: z.string().optional(),
+  table_name: z.string().optional(),
+  structure_name: z.string().optional(),
+  data_element_name: z.string().optional(),
+  interface_name: z.string().optional(),
+  include_name: z.string().optional(),
+  type_group_name: z.string().optional(),
+  adobe_form_name: z.string().optional(),
+  abap_language_version: z.enum(ADOBE_FORM_LANGUAGE_VERSIONS).optional(),
+  table_type_name: z.string().optional(),
+  service_definition_name: z.string().optional(),
+  service_binding_name: z.string().optional(),
+  service_name: z.string().optional(),
+  service_version: z.string().optional(),
   binding_variant: z
     .enum([
       'ODATA_V2_UI',
@@ -326,13 +198,11 @@ const CREATE_PROPERTIES = {
       'ODATA_V4_UI',
       'ODATA_V4_WEB_API',
     ])
-    .optional()
-    .describe(FIELD_TEXTS.HandlerCreate.binding_variant),
-  name: z.string().optional().describe(FIELD_TEXTS.HandlerCreate.generic_name),
+    .optional(),
+  name: z.string().optional(),
   implementation_type: z
     .enum(['Managed', 'Unmanaged', 'Abstract', 'Projection'])
-    .optional()
-    .describe(FIELD_TEXTS.HandlerCreate.implementation_type),
+    .optional(),
   ...COMPACT_DETAIL_SHAPE,
 };
 
@@ -412,36 +282,10 @@ export const COMPACT_CREATE_TAKES = takesOf<
   },
 });
 
-/** HandlerCreate's texts that name more than one member. */
-function createTexts(left: Left) {
-  const T = FIELD_TEXTS.HandlerCreate;
-  return {
-    class_name: `${T.class_name}${when(left.has('BEHAVIOR_IMPLEMENTATION'), ` ${T.class_name_behavior}`)}`,
-    function_group_name: `${T.function_group_name}${when(left.has('FUNCTION_MODULE'), ` ${T.function_group_of_module}`)}`,
-    service_definition_name: `${T.service_definition_name}${when(left.has('SERVICE_BINDING'), ` ${T.service_definition_of_binding}`)}`,
-  };
-}
-
-export function compactCreateSchemaFor<const M extends readonly CreateMember[]>(
-  members: M,
-  full: readonly CreateMember[] = members,
-) {
-  const properties = {
-    object_type: objectTypeOf(
-      members,
-      objectTypeText('HandlerCreate', members),
-    ),
-    ...redescribed(CREATE_PROPERTIES, createTexts(leftOf(full, members))),
-  } as const;
-  return createArguments('HandlerCreate', {
-    ...offered(properties, COMPACT_CREATE_TAKES, members),
-    object_type: requiredField(properties.object_type),
-  });
-}
-
-export const compactCreateSchema = compactCreateSchemaFor(
-  COMPACT_CREATE.onprem,
-);
+/** What `handleCreateOnly` reads: the type, and the fields some type's create takes. */
+export type CompactCreateArgs = z.output<
+  z.ZodObject<typeof CREATE_PROPERTIES>
+> & { readonly object_type: CreateMember };
 
 /** A member of `HandlerGet`'s `object_type`. */
 type ReadMember = (typeof COMPACT_READ.onprem)[number];
@@ -641,165 +485,70 @@ export const COMPACT_READ_TAKES = takesOf<ReadTakenField, ReadMember>()({
   },
 });
 
+/**
+ * The words the update fields are built with: their own nested words, and
+ * at the top of a field the words `HandlerWrite` shows it with (it
+ * describes each field it takes itself).
+ */
+const UPDATE_WORDS = {
+  ...FIELD_TEXTS.HandlerUpdate,
+  data_class: FIELD_TEXTS.HandlerWrite.data_class,
+  size_category: FIELD_TEXTS.HandlerWrite.size_category,
+  buffering: FIELD_TEXTS.HandlerWrite.buffering,
+  storage_type: FIELD_TEXTS.HandlerWrite.storage_type,
+  sharing_type: FIELD_TEXTS.HandlerWrite.sharing_type,
+  load_unit: FIELD_TEXTS.HandlerWrite.load_unit,
+  translation: FIELD_TEXTS.HandlerWrite.translation,
+  logging_enabled: FIELD_TEXTS.HandlerWrite.logging_enabled,
+  symbols: FIELD_TEXTS.HandlerWrite.symbols,
+  selections: FIELD_TEXTS.HandlerWrite.selections,
+  headings: FIELD_TEXTS.HandlerWrite.headings,
+};
+
 /** UpdateTableSettings' settings, each written over the stored one (TABLE_SETTINGS). */
 function settingsFields() {
-  return settingsFieldsIn(FIELD_TEXTS.HandlerUpdate);
-}
-
-/**
- * HandlerUpdate's `part`, as the members offered take it: an INCLUDE's
- * source or metadata, an ADOBE_FORM's metadata, layout or source — `layout`
- * offered only where an ADOBE_FORM is.
- */
-function updatePartField(
-  include: boolean,
-  form: boolean,
-):
-  | z.ZodOptional<
-      z.ZodEnum<{ [P in (typeof ADOBE_FORM_LOCKED_PARTS)[number]]: P }>
-    >
-  | z.ZodOptional<z.ZodEnum<{ source: 'source'; metadata: 'metadata' }>> {
-  const T = FIELD_TEXTS.HandlerUpdate;
-  const words = `${T.part_lead} ${[...(include ? [T.part_include] : []), ...(form ? [T.part_form] : [])].join('; ')}.${T.part_alone}`;
-  return form
-    ? z.enum(ADOBE_FORM_LOCKED_PARTS).optional().describe(words)
-    : z.enum(['source', 'metadata']).optional().describe(words);
+  return settingsFieldsIn(UPDATE_WORDS);
 }
 
 const UPDATE_PROPERTIES = {
   message_class_name: MESSAGE_CLASS_NAME,
   ...MESSAGE_WRITE_FIELDS,
-  description: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerUpdate.description),
+  description: z.string().optional(),
   ...COMPACT_DETAIL_SHAPE,
-  lock_handle: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerUpdate.lock_handle),
-  transport_request: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerUpdate.transport_request),
-  class_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerUpdate.class_name),
-  program_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerUpdate.program_name),
-  domain_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerUpdate.domain_name),
-  function_module_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerUpdate.function_module_name),
-  function_group_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerUpdate.function_group_name),
-  package_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerUpdate.package_name),
-  ddl_name: z.string().optional().describe(FIELD_TEXTS.HandlerUpdate.ddl_name),
-  // Described where its members are known (`updateTexts`).
+  lock_handle: z.string().optional(),
+  transport_request: z.string().optional(),
+  class_name: z.string().optional(),
+  program_name: z.string().optional(),
+  domain_name: z.string().optional(),
+  function_module_name: z.string().optional(),
+  function_group_name: z.string().optional(),
+  package_name: z.string().optional(),
+  ddl_name: z.string().optional(),
   source_code: z.string().optional(),
-  part: updatePartField(true, true),
-  ddl_source: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerUpdate.ddl_source),
-  table_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerUpdate.table_name),
-  structure_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerUpdate.structure_name),
-  data_element_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerUpdate.data_element_name),
-  interface_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerUpdate.interface_name),
-  include_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerUpdate.include_name),
-  type_group_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerUpdate.type_group_name),
-  adobe_form_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerUpdate.adobe_form_name),
-  data_provider: z
-    .string()
-    .optional()
-    .describe(
-      `${FIELD_TEXTS.HandlerUpdate.data_provider} The content of ADOBE_FORM part source: the tool sets it in the inactive source.`,
-    ),
-  layout: z
-    .string()
-    .optional()
-    .describe(
-      `${FIELD_TEXTS.HandlerUpdate.layout} The content of ADOBE_FORM part layout, replacing the form's.`,
-    ),
-  table_type_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerUpdate.table_type_name),
-  service_definition_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerUpdate.service_definition_name),
-  service_binding_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerUpdate.service_binding_name),
-  service_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerUpdate.service_name),
-  service_version: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerUpdate.service_version),
-  name: z.string().optional().describe(FIELD_TEXTS.HandlerUpdate.generic_name),
-  ddl_code: z.string().optional().describe(FIELD_TEXTS.HandlerUpdate.ddl_code),
-  implementation_code: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerUpdate.implementation_code),
-  test_class_source: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerUpdate.test_class_source),
-  test_class_code: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerUpdate.test_class_code),
-  local_types_code: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerUpdate.local_types_code),
-  definitions_code: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerUpdate.definitions_code),
-  macros_code: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerUpdate.macros_code),
+  part: z.enum(ADOBE_FORM_LOCKED_PARTS).optional(),
+  ddl_source: z.string().optional(),
+  table_name: z.string().optional(),
+  structure_name: z.string().optional(),
+  data_element_name: z.string().optional(),
+  interface_name: z.string().optional(),
+  include_name: z.string().optional(),
+  type_group_name: z.string().optional(),
+  adobe_form_name: z.string().optional(),
+  data_provider: z.string().optional(),
+  layout: z.string().optional(),
+  table_type_name: z.string().optional(),
+  service_definition_name: z.string().optional(),
+  service_binding_name: z.string().optional(),
+  service_name: z.string().optional(),
+  service_version: z.string().optional(),
+  name: z.string().optional(),
+  ddl_code: z.string().optional(),
+  implementation_code: z.string().optional(),
+  test_class_source: z.string().optional(),
+  test_class_code: z.string().optional(),
+  local_types_code: z.string().optional(),
+  definitions_code: z.string().optional(),
+  macros_code: z.string().optional(),
   binding_variant: z
     .enum([
       'ODATA_V2_UI',
@@ -807,20 +556,13 @@ const UPDATE_PROPERTIES = {
       'ODATA_V4_UI',
       'ODATA_V4_WEB_API',
     ])
-    .optional()
-    .describe(FIELD_TEXTS.HandlerUpdate.binding_variant),
-  desired_publication_state: z
-    .enum(['published', 'unpublished'])
-    .optional()
-    .describe(FIELD_TEXTS.HandlerUpdate.desired_publication_state),
+    .optional(),
+  desired_publication_state: z.enum(['published', 'unpublished']).optional(),
   ...settingsFields(),
-  is_writable_by_amdp: z
-    .boolean()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerUpdate.is_writable_by_amdp),
-  symbols: symbolsField(FIELD_TEXTS.HandlerUpdate),
-  selections: selectionsField(FIELD_TEXTS.HandlerUpdate),
-  headings: headingsField(FIELD_TEXTS.HandlerUpdate),
+  is_writable_by_amdp: z.boolean().optional(),
+  symbols: symbolsField(UPDATE_WORDS),
+  selections: selectionsField(UPDATE_WORDS),
+  headings: headingsField(UPDATE_WORDS),
 };
 
 /** A member of `HandlerUpdate`'s `object_type`. */
@@ -1057,71 +799,10 @@ export const COMPACT_UPDATE_TAKES = takesOf<
   },
 });
 
-/** HandlerUpdate's texts that name more than one member. */
-function updateTexts(left: Left) {
-  const T = FIELD_TEXTS.HandlerUpdate;
-  const metadata =
-    left.of<UpdateMember>([
-      'PACKAGE',
-      'DOMAIN',
-      'DATA_ELEMENT',
-      'FUNCTION_GROUP',
-      'TABLE_TYPE',
-    ]).length > 0;
-  const ownLocks =
-    left.of<UpdateMember>(['MESSAGE_CLASS', 'MESSAGE_CLASS_MESSAGE']).length >
-    0;
-  return {
-    lock_handle: `${T.lock_handle}${when(ownLocks, T.lock_handle_own)}`,
-    source_code: `${T.source_code_lead}${when(metadata, T.source_code_metadata)}${when(left.has('INCLUDE'), T.source_code_include)}.`,
-    ddl_code: T.ddl_code,
-    implementation_code: `${T.implementation_code}${when(left.has('CLASS'), T.implementation_code_class)}`,
-    test_class_source: T.test_class_source,
-  };
-}
-
-export function compactUpdateSchemaFor<const M extends readonly UpdateMember[]>(
-  members: M,
-  full: readonly UpdateMember[] = members,
-) {
-  const properties = {
-    object_type: objectTypeOf(
-      members,
-      objectTypeText('HandlerUpdate', members),
-    ),
-    ...redescribed(UPDATE_PROPERTIES, updateTexts(leftOf(full, members))),
-    part: updatePartField(
-      members.some((member) => member === 'INCLUDE'),
-      members.some((member) => member === 'ADOBE_FORM'),
-    ),
-  } as const;
-  const allUseCallerLock = members.every(
-    (member) => !isMessageClassType(member),
-  );
-  const schema = declaredArguments('HandlerUpdate', {
-    ...offered(properties, COMPACT_UPDATE_TAKES, members),
-    object_type: requiredField(properties.object_type),
-    ...(allUseCallerLock && {
-      lock_handle: requiredField(properties.lock_handle),
-    }),
-  })
-    .superRefine(ownArgumentsRule(COMPACT_UPDATE_TAKES))
-    .superRefine(({ object_type, lock_handle }, ctx) => {
-      if (!isMessageClassType(object_type) && lock_handle === undefined) {
-        ctx.addIssue({
-          code: 'invalid_type',
-          expected: 'string',
-          input: undefined,
-          path: ['lock_handle'],
-        });
-      }
-    });
-  return listedClosed(schema);
-}
-
-export const compactUpdateSchema = compactUpdateSchemaFor(
-  COMPACT_UPDATE.onprem,
-);
+/** What `handleUpdateUnderLock` reads: the type, and the fields some type's update takes. */
+export type CompactUpdateArgs = z.output<
+  z.ZodObject<typeof UPDATE_PROPERTIES>
+> & { readonly object_type: UpdateMember };
 
 /** The types a deletion request removes, each with its deletion check. */
 export const DELETION_CHECK_TYPES = COMPACT_DELETION_CHECK.onprem;
@@ -1153,89 +834,28 @@ const DELETE_PROPERTIES = {
   message_class_name: MESSAGE_CLASS_NAME,
   msgno: MESSAGE_NUMBER,
   ...COMPACT_DETAIL_SHAPE,
-  // Described where its members are known (`deleteTexts`).
   lock_handle: z.string().optional(),
-  package_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerDelete.package_name),
-  class_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerDelete.class_name),
-  program_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerDelete.program_name),
-  domain_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerDelete.domain_name),
-  function_module_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerDelete.function_module_name),
-  function_group_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerDelete.function_group_name),
-  ddl_name: z.string().optional().describe(FIELD_TEXTS.HandlerDelete.ddl_name),
-  transport_request: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerDelete.transport_request),
-  table_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerDelete.table_name),
-  structure_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerDelete.structure_name),
-  data_element_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerDelete.data_element_name),
-  interface_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerDelete.interface_name),
-  include_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerDelete.include_name),
-  type_group_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerDelete.type_group_name),
-  adobe_form_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerDelete.adobe_form_name),
-  table_type_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerDelete.table_type_name),
-  service_definition_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerDelete.service_definition_name),
-  service_binding_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerDelete.service_binding_name),
-  behavior_definition_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerDelete.behavior_definition_name),
-  behavior_implementation_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerDelete.behavior_implementation_name),
-  metadata_extension_name: z
-    .string()
-    .optional()
-    .describe(FIELD_TEXTS.HandlerDelete.metadata_extension_name),
+  package_name: z.string().optional(),
+  class_name: z.string().optional(),
+  program_name: z.string().optional(),
+  domain_name: z.string().optional(),
+  function_module_name: z.string().optional(),
+  function_group_name: z.string().optional(),
+  ddl_name: z.string().optional(),
+  transport_request: z.string().optional(),
+  table_name: z.string().optional(),
+  structure_name: z.string().optional(),
+  data_element_name: z.string().optional(),
+  interface_name: z.string().optional(),
+  include_name: z.string().optional(),
+  type_group_name: z.string().optional(),
+  adobe_form_name: z.string().optional(),
+  table_type_name: z.string().optional(),
+  service_definition_name: z.string().optional(),
+  service_binding_name: z.string().optional(),
+  behavior_definition_name: z.string().optional(),
+  behavior_implementation_name: z.string().optional(),
+  metadata_extension_name: z.string().optional(),
 };
 
 /** A type a deletion request removes. */
@@ -1318,35 +938,10 @@ export const COMPACT_DELETE_TAKES = takesOf<
   },
 });
 
-/** HandlerDelete's texts that name more than one member. */
-function deleteTexts(left: Left) {
-  const T = FIELD_TEXTS.HandlerDelete;
-  return {
-    lock_handle: `${T.lock_handle_include}${when(left.has('TYPE_GROUP'), T.lock_handle_type_group)}${when(left.has('ADOBE_FORM'), T.lock_handle_form)}`,
-  };
-}
-
-export function compactDeleteSchemaFor<const M extends readonly DeleteMember[]>(
-  members: M,
-  full: readonly DeleteMember[] = members,
-) {
-  const properties = {
-    object_type: listedValues(members)
-      .optional()
-      .describe(objectTypeText('HandlerDelete', members)),
-    ...redescribed(DELETE_PROPERTIES, deleteTexts(leftOf(full, members))),
-  } as const;
-  return listedClosed(
-    declaredArguments('HandlerDelete', {
-      ...offered(properties, COMPACT_DELETE_TAKES, members),
-      object_type: requiredField(properties.object_type),
-    }).superRefine(ownArgumentsRule(COMPACT_DELETE_TAKES)),
-  );
-}
-
-export const compactDeleteSchema = compactDeleteSchemaFor(
-  COMPACT_DELETE.onprem,
-);
+/** What `handleDeleteOnly` reads: the type, and the fields some type's delete takes. */
+export type CompactDeleteArgs = z.output<
+  z.ZodObject<typeof DELETE_PROPERTIES>
+> & { readonly object_type: DeleteMember };
 
 export const compactUnitTestRunSchema = z.object({
   tests: z

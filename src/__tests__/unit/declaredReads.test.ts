@@ -10,8 +10,8 @@ import { describe, it } from 'node:test';
 import { format } from 'node:util';
 import { TOOL_DEFINITION as GetEnhancements } from '../../handlers/enhancement/readonly/handleGetEnhancements';
 import { TOOL_DEFINITION as GetUnitTestResult } from '../../handlers/unit_test/high/handleGetUnitTestResult';
-import { compactCreateSchema } from '../../lib/compact/compactSchemas';
 import { handlerTestToolDefinition } from '../../lib/compact/test/definitions';
+import { handlerWriteDefinitionFor } from '../../lib/compact/write/definitions';
 import { assertMatchObject } from '../helpers/assertions';
 
 describe('the arguments a handler reads are declared by its schema', () => {
@@ -59,9 +59,14 @@ describe('the arguments a handler reads are declared by its schema', () => {
     });
   }
 
-  it('HandlerCreate takes detail', () => {
+  it('HandlerWrite create takes detail', () => {
     assertMatchObject(
-      compactCreateSchema.parse({ object_type: 'PACKAGE', detail: 'raw' }),
+      handlerWriteDefinitionFor('onprem', ['create']).inputSchema.parse({
+        action: 'create',
+        object_type: 'PACKAGE',
+        object_name: 'ZPKG',
+        detail: 'raw',
+      }),
       { detail: 'raw' },
     );
   });

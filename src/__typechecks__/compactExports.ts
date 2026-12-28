@@ -49,3 +49,17 @@ export type GetParts = typeof compactShared.compactGetParts;
 export type GetDescription = typeof compactShared.compactGetDescription;
 // @ts-expect-error HandlerGet's answer schema is no export: HandlerRead's own
 export type GetOutput = typeof handlers.compactGetOutputSchema;
+// @ts-expect-error HandlerCreate's schema is no export: HandlerWrite create
+export type Create = typeof compactShared.compactCreateSchema;
+// @ts-expect-error HandlerCreate's schema builder is no export: HandlerWrite create
+export type CreateFor = typeof compactShared.compactCreateSchemaFor;
+// @ts-expect-error HandlerUpdate's schema is no export: HandlerWrite update
+export type Update = typeof compactShared.compactUpdateSchema;
+// @ts-expect-error HandlerUpdate's schema builder is no export: HandlerWrite update
+export type UpdateFor = typeof compactShared.compactUpdateSchemaFor;
+// @ts-expect-error HandlerDelete's schema is no export: HandlerWrite delete
+export type Delete = typeof compactShared.compactDeleteSchema;
+// @ts-expect-error HandlerDelete's schema builder is no export: HandlerWrite delete
+export type DeleteFor = typeof compactShared.compactDeleteSchemaFor;
+// @ts-expect-error compact-modify's write routes are no export: HandlerWrite create, update and delete
+export type WriteRoutes = typeof import('@mcp-abap-adt/compact-modify/routes');

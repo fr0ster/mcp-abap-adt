@@ -19,7 +19,7 @@
  * moved), but the conversion also changed what
  * `compactSchemaCompleteness.test.ts` could see: a zod-shaped handler's
  * `required[]` is unreadable to that test's `requiredOf()` helper, which is
- * why it had never flagged `compactCreateSchema` missing `super_package` in
+ * why it had never flagged HandlerCreate's schema (now HandlerWrite create) missing `super_package` in
  * the first place. Reverted to zod, `detail` added as a proper zod field
  * (not a plain object mixed into a zod raw shape) alongside its siblings.
  */

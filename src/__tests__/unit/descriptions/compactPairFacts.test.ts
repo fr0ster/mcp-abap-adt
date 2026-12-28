@@ -12,11 +12,7 @@ import { TOOL_DEFINITION as GetFunctionInclude } from '../../../handlers/functio
 import { TOOL_DEFINITION as GetInclude } from '../../../handlers/include/readonly/handleGetInclude';
 import { TOOL_DEFINITION as GetObjectStructure } from '../../../handlers/system/readonly/handleGetObjectStructure';
 import { NARROWINGS } from '../../../lib/access/narrowing';
-import {
-  compactDeleteDescription,
-  compactLockDescription,
-  compactUpdateDescription,
-} from '../../../lib/compact/compactDescriptions';
+import { compactLockDescription } from '../../../lib/compact/compactDescriptions';
 import {
   fullReadLeft,
   handlerReadDefinitionFor,
@@ -83,7 +79,7 @@ describe('the compact pairs say what each route does', () => {
     }
     for (const variant of ['onprem', 'cloud'] as const) {
       for (const text of [
-        compactDeleteDescription(variant),
+        handlerWriteDefinitionFor(variant, ['delete']).description,
         handlerWriteDefinitionFor(variant, ['delete_check']).description,
       ]) {
         assert.equal(text.includes('unit tests of a CDS view'), false, text);
@@ -152,7 +148,7 @@ describe('the compact pairs say what each route does', () => {
     }
   });
 
-  it('HandlerUpdate publishes or unpublishes a service binding: its object_type words say so', () => {
+  it('HandlerWrite update publishes or unpublishes a service binding: its object_type words say so', () => {
     const text = typeWordsOf('HandlerWrite', ['SERVICE_BINDING']);
     assert.ok(
       text.includes('SERVICE_BINDING publishes or unpublishes the binding.'),
@@ -160,7 +156,9 @@ describe('the compact pairs say what each route does', () => {
     );
     for (const variant of ['onprem', 'cloud'] as const) {
       assert.equal(
-        compactUpdateDescription(variant).includes('updates a service binding'),
+        handlerWriteDefinitionFor(variant, ['update']).description.includes(
+          'updates a service binding',
+        ),
         false,
       );
     }

@@ -680,6 +680,9 @@ entry builders stay, and each entry carries its `toolDefinition`: `@mcp-abap-adt
 it held (`HandlerCreate`, `HandlerUpdate`, `HandlerDelete`) are gone. Call `HandlerWrite` with `action` `create`,
 `update` or `delete` (its entry is among `compactModifyEntries()`), or the targets it calls, exported by
 `@mcp-abap-adt/lib/handlers/write`: `handleCreateOnly`, `handleUpdateUnderLock`, `handleDeleteOnly`.
+`@mcp-abap-adt/lib/compact-shared` no longer exports the routes' schemas either: `compactCreateSchema`,
+`compactCreateSchemaFor`, `compactUpdateSchema`, `compactUpdateSchemaFor`, `compactDeleteSchema` and
+`compactDeleteSchemaFor`. `HandlerWrite`'s schema is its entry's `toolDefinition.inputSchema`.
 
 ## Compact resources under HandlerResource
 

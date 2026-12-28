@@ -42,7 +42,6 @@ import {
   SERVICE_BINDING_VARIANT_MAP,
   type ServiceBindingVariant,
 } from '@mcp-abap-adt/interfaces-adt';
-import type * as z from 'zod';
 import {
   type AdtObjectWith,
   adtOperation,
@@ -54,7 +53,7 @@ import {
   createOnPremAdtClient,
   variantOf,
 } from '../../../lib/clients';
-import type { compactUpdateSchema } from '../../../lib/compact/compactSchemas';
+import type { CompactUpdateArgs } from '../../../lib/compact/compactSchemas';
 import {
   defineTool,
   type HandlerContext,
@@ -197,8 +196,8 @@ function partRefusal(args: Args): Error | undefined {
   return undefined;
 }
 
-/** HandlerWrite update's arguments, as its schema parses them. */
-type Args = z.output<typeof compactUpdateSchema>;
+/** HandlerWrite update's arguments, placed as its type's update reads them. */
+type Args = CompactUpdateArgs;
 
 /**
  * The writes a type delegates to: each the target tool's entry, so the

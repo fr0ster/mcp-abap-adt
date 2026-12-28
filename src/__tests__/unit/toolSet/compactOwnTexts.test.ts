@@ -224,10 +224,7 @@ function textsOf(tools: readonly Frozen[]): string[] {
  */
 const ROUTES = [
   ['compact-modify', 'HandlerActivate'],
-  ['compact-modify', 'HandlerCreate'],
-  ['compact-modify', 'HandlerDelete'],
   ['compact-modify', 'HandlerLock'],
-  ['compact-modify', 'HandlerUpdate'],
   ['compact-modify', 'HandlerUpdatePartial'],
 ] as const;
 

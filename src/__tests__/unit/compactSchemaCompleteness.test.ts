@@ -1,35 +1,25 @@
 /**
- * Runtime guard (issue #123): every argument the compact create, update and
- * delete descriptions advertise as `TYPE(arg*)` is a property of the matching
- * compact schema — a description never names an argument the SDK would strip.
+ * Runtime guard (issue #123): every argument HandlerWrite's description
+ * advertises as `TYPE(arg*)` is a property of its schema — a description
+ * never names an argument the SDK would strip.
  */
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { format } from 'node:util';
 import { compactModifyEntries } from '@mcp-abap-adt/compact-modify';
-import {
-  compactCreateSchema,
-  compactDeleteSchema,
-  compactUpdateSchema,
-} from '../../lib/compact/compactSchemas';
 import { listedJson } from '../helpers/listedJson';
 
 /**
- * The create, update and delete routes are compact's own one-request handlers
- * (`handleCreateOnly`, `handleUpdateUnderLock`, `handleDeleteOnly`), not the
- * full `Create<Type>` / `Update<Type>` / `Delete<Type>`, so their required
- * arguments are not those tools' — `createSingleCall.test.ts`,
+ * HandlerWrite's create, update and delete call compact's own one-request
+ * targets (`handleCreateOnly`, `handleUpdateUnderLock`, `handleDeleteOnly`),
+ * not the full `Create<Type>` / `Update<Type>` / `Delete<Type>`, so their
+ * required arguments are not those tools' — `createSingleCall.test.ts`,
  * `updateSingleCall.test.ts` and `deleteSingleCall.test.ts`
- * (`compact-modify/src/__tests__/`) pin what their schemas and descriptions
- * name. What stays here: every argument a description advertises is in the
- * schema.
+ * (`compact-modify/src/__tests__/`) pin what they take. What stays here:
+ * every argument the description advertises is in HandlerWrite's schema, the
+ * one the client sees.
  */
-const SCHEMA = {
-  create: compactCreateSchema,
-  update: compactUpdateSchema,
-  delete: compactDeleteSchema,
-} as const;
 
 /**
  * Guard (Task 2): every arg advertised in the facade TOOL_DEFINITION.description
@@ -78,7 +68,9 @@ const FACADE = {
 
 for (const op of ['create', 'update', 'delete'] as const) {
   describe(`compact ${op} facade description only advertises schema-backed args`, () => {
-    const props = Object.keys(listedJson(SCHEMA[op]).properties ?? {});
+    const props = Object.keys(
+      listedJson(FACADE[op].inputSchema).properties ?? {},
+    );
     const advertised = parseDescriptionArgs(FACADE[op].description);
     for (const [_type, arg] of advertised) {
       it(format('%s(%s*) is backed by schema', _type, arg), () => {

@@ -25,6 +25,7 @@ import {
   handleCreateAdobeForm,
   handleCreateBehaviorDefinition,
   handleCreateBehaviorImplementation,
+  handleCreateCdsUnitTest,
   handleCreateClass,
   handleCreateDataElement,
   handleCreateDdl,
@@ -228,17 +229,14 @@ const CHAINS: Array<[string, string, Record<string, unknown>]> = [
     'CreateUnitTest',
     { class_name: 'ZCL_A', test_class_source: 'CLASS ltc DEFINITION.' },
   ],
-  [
-    'CDS_UNIT_TEST',
-    'CreateCdsUnitTest',
-    {
-      cds_view_name: 'ZDDL_A',
-      class_name: 'ZCL_T',
-      package_name: 'ZPKG_A',
-      test_class_source: 'CLASS ltc DEFINITION.',
-    },
-  ],
 ];
+
+/** A CDS unit test's create: the full set's CreateCdsUnitTest, its chain whole. */
+const CDS_UNIT_TEST_FIELDS = {
+  cds_view_name: 'ZDDL_A',
+  package_name: 'ZPKG_A',
+  test_class_source: 'CLASS ltc DEFINITION.',
+};
 
 type Full = (context: HandlerContext, args: never) => Promise<unknown>;
 
@@ -315,9 +313,10 @@ const withSystemContext = () => {
 
 /**
  * The message class and its messages run their core tools' chains, held to
- * them in `src/__tests__/unit/compact/messageClasses.test.ts`.
+ * them in `src/__tests__/unit/compact/messageClasses.test.ts`; a CDS unit
+ * test runs CreateCdsUnitTest's (the owner, 2026-12-26), held to it below.
  */
-const CORE_CHAINS = ['MESSAGE_CLASS', 'MESSAGE_CLASS_MESSAGE'];
+const CORE_CHAINS = ['MESSAGE_CLASS', 'MESSAGE_CLASS_MESSAGE', 'CDS_UNIT_TEST'];
 
 describe('HandlerWrite create is one POST', () => {
   withSystemContext();
@@ -552,6 +551,28 @@ describe('HandlerWrite create is one POST', () => {
     );
   }
 
+  it('CDS_UNIT_TEST: runs CreateCdsUnitTest, sending what it sends — the view checked first', async () => {
+    const answered = await run(
+      'answered',
+      create('CDS_UNIT_TEST', {
+        ...CDS_UNIT_TEST_FIELDS,
+        object_name: 'ZCL_T',
+      }),
+    );
+    const full = await run('answered', (context) =>
+      handleCreateCdsUnitTest(context, {
+        ...CDS_UNIT_TEST_FIELDS,
+        class_name: 'ZCL_T',
+      }),
+    );
+    assert.deepStrictEqual(answered.sent, full.sent);
+    assert.deepStrictEqual(textOf(answered.answer), textOf(full.answer));
+    assert.equal(
+      answered.sent[0]?.url,
+      '/sap/bc/adt/aunit/dbtestdoubles/cds/validation?ddlName=ZDDL_A',
+    );
+  });
+
   for (const objectType of ['LOCAL_TYPES', 'RUNTIME_DUMP', 'NO_SUCH_TYPE']) {
     it(
       format(
@@ -621,6 +642,7 @@ const CARRIES: Record<string, string[]> = {
     'create_protected',
     'master_language',
   ],
+  CDS_UNIT_TEST: ['class_name', 'cds_view_name', 'test_class_source'],
   PROGRAM: ['program_name', 'application', 'master_language'],
   INTERFACE: ['interface_name', 'master_language'],
   FUNCTION_GROUP: ['function_group_name', 'master_language'],

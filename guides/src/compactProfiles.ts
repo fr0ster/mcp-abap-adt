@@ -229,6 +229,7 @@ export const COMPACT_PROFILES: Readonly<
     'HandlerWrite.create.ADOBE_FORM',
     'HandlerWrite.create.BEHAVIOR_DEFINITION',
     'HandlerWrite.create.BEHAVIOR_IMPLEMENTATION',
+    'HandlerWrite.create.CDS_UNIT_TEST',
     'HandlerWrite.create.CLASS',
     'HandlerWrite.create.DATA_ELEMENT',
     'HandlerWrite.create.DDL',

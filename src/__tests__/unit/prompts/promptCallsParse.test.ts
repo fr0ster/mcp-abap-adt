@@ -116,7 +116,7 @@ const SERVED_COUNTS: Readonly<
   // (§12.8, 2026-12-27): the same counts as core's.
   compact: {
     onprem: {
-      create: 20,
+      create: 21,
       get: 26,
       update: 26,
       delete: 26,
@@ -127,7 +127,7 @@ const SERVED_COUNTS: Readonly<
       transport: 10,
     },
     cloud: {
-      create: 16,
+      create: 17,
       get: 25,
       update: 22,
       delete: 22,

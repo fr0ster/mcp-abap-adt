@@ -556,9 +556,20 @@ export const COMPACT_CLUSTERS: FamilyClusters = {
         'HandlerTest.unit_result',
       ],
     },
+    // A CDS view's unit tests: written, run and read as one, as core's
+    // cds-unit-tests (owner, 2026-12-26); deleting one goes by script.
     {
-      name: 'cds-unit-test-run',
-      members: ['HandlerTest.cds_status', 'HandlerTest.cds_result'],
+      name: 'cds-unit-tests',
+      members: [
+        'HandlerWrite.create.CDS_UNIT_TEST',
+        'HandlerWrite.update.CDS_UNIT_TEST',
+        'HandlerTest.cds_status',
+        'HandlerTest.cds_result',
+      ],
+      writes: [
+        'HandlerWrite.create.CDS_UNIT_TEST',
+        'HandlerWrite.update.CDS_UNIT_TEST',
+      ],
     },
     // Runs, dumps and traces.
     {
@@ -784,8 +795,6 @@ export const COMPACT_CLUSTERS: FamilyClusters = {
     // Written under locks of their own.
     'HandlerWrite.update.MESSAGE_CLASS',
     'HandlerWrite.update.MESSAGE_CLASS_MESSAGE',
-    // A second way to write what LOCAL_TEST_CLASS of the class writes.
-    'HandlerWrite.update.CDS_UNIT_TEST',
     // Deletions without a deletion check.
     'HandlerWrite.delete.TYPE_GROUP',
     'HandlerWrite.delete.ADOBE_FORM',

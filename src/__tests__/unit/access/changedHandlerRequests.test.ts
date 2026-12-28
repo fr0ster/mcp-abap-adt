@@ -121,6 +121,7 @@ const VALUES: Readonly<Record<string, unknown>> = {
   function_module_name: 'FM_A',
   name: 'NAME_A',
   behavior_definition: 'BDEF_A',
+  cds_view_name: 'DDLS_A',
   behavior_definition_name: 'BDEF_A',
   behavior_implementation_name: 'BIMP_A',
   metadata_extension_name: 'DDLX_A',

@@ -35,6 +35,8 @@ const CREATE_TOKENS: Tokens<CreateMember> = {
   SERVICE_BINDING:
     'SERVICE_BINDING(service_binding_name*, service_definition_name*, package_name*)',
   CLASS: 'CLASS(class_name*, package_name*)',
+  CDS_UNIT_TEST:
+    'CDS_UNIT_TEST(class_name*, cds_view_name*, test_class_source*, package_name*)',
   PROGRAM: 'PROGRAM(program_name*, package_name*)',
   INCLUDE: 'INCLUDE(include_name*, package_name*)',
   TYPE_GROUP: 'TYPE_GROUP(type_group_name*, package_name*)',

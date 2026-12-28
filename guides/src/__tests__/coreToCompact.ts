@@ -452,7 +452,7 @@ export const CORE_TO_COMPACT: Readonly<
     'HandlerWrite.activate.BEHAVIOR_DEFINITION',
   ],
   CreateBehaviorImplementation: ['HandlerWrite.create.BEHAVIOR_IMPLEMENTATION'],
-  CreateCdsUnitTest: ['HandlerWrite.update.CDS_UNIT_TEST'],
+  CreateCdsUnitTest: ['HandlerWrite.create.CDS_UNIT_TEST'],
   CreateClass: ['HandlerWrite.create.CLASS'],
   CreateDataElement: ['HandlerWrite.create.DATA_ELEMENT'],
   CreateDdl: ['HandlerWrite.create.DDL'],

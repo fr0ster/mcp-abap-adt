@@ -30,11 +30,13 @@
  * Each type is proven to send
  * exactly one request (`compact-modify/src/__tests__/createSingleCall.test.ts`).
  *
- * UNIT_TEST and CDS_UNIT_TEST have no create of one request — their create is
- * the test classes' lock, write, unlock and activation (a CDS unit test also
- * checks the view and creates the class first) — and are refused before
- * anything is sent, pointing to the full set's `CreateUnitTest` /
- * `CreateCdsUnitTest`.
+ * UNIT_TEST has no create of one request — its create is the test classes'
+ * lock, write, unlock and activation — and is refused before anything is
+ * sent, pointing to the full set's `CreateUnitTest`. CDS_UNIT_TEST is the one
+ * create of a chain served here (the owner, 2026-12-26): the full set's
+ * `CreateCdsUnitTest` checks the view, creates the class, writes its tests
+ * and activates it, so the development profile creates CDS unit tests in
+ * both families.
  */
 
 import {
@@ -118,6 +120,10 @@ import {
   TOOL_DEFINITION as CreateTypeGroup_Tool,
   handleCreateTypeGroup,
 } from '../../type_group/high/handleCreateTypeGroup';
+import {
+  TOOL_DEFINITION as CreateCdsUnitTest_Tool,
+  handleCreateCdsUnitTest,
+} from '../../unit_test/high/handleCreateCdsUnitTest';
 
 /** Accepted for every type: they take no part in the request. */
 const ALWAYS = ['object_type', 'detail'] as const;
@@ -199,6 +205,7 @@ const create = {
   TABLE: delegate(CreateTable_Tool, handleCreateTable),
   DDL: delegate(CreateDdl_Tool, handleCreateDdl),
   CLASS: delegate(CreateClass_Tool, handleCreateClass),
+  CDS_UNIT_TEST: delegate(CreateCdsUnitTest_Tool, handleCreateCdsUnitTest),
   PROGRAM: delegate(CreateProgram_Tool, handleCreateProgram),
   INCLUDE: delegate(CreateInclude_Tool, handleCreateInclude),
   TYPE_GROUP: delegate(CreateTypeGroup_Tool, handleCreateTypeGroup),
@@ -221,7 +228,6 @@ type TextField = {
 /** The types whose create is a chain, each with the full set's tool that runs it. */
 const CHAIN_CREATES: Readonly<Record<string, string>> = {
   UNIT_TEST: 'CreateUnitTest',
-  CDS_UNIT_TEST: 'CreateCdsUnitTest',
 };
 
 /**
@@ -311,6 +317,8 @@ export async function handleCreateOnly(
       return create.DDL(context, args);
     case 'CLASS':
       return create.CLASS(context, args);
+    case 'CDS_UNIT_TEST':
+      return create.CDS_UNIT_TEST(context, args);
     case 'PROGRAM':
       return create.PROGRAM(context, args);
     case 'INCLUDE':

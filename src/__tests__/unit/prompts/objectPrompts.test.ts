@@ -286,13 +286,13 @@ describe('served counts (spec §6)', () => {
         'onprem',
         // A class's local includes, the unit tests among them, are deleted
         // as CLASS with their include: the same rows as core (§12.8).
-        { create: 20, get: 26, delete: 26, activate: 20, check: 14 },
+        { create: 21, get: 26, delete: 26, activate: 20, check: 14 },
       ],
       [
         'compact',
         compactToolSet,
         'cloud',
-        { create: 16, get: 25, delete: 22, activate: 16, check: 14 },
+        { create: 17, get: 25, delete: 22, activate: 16, check: 14 },
       ],
       [
         'compact-ro',
@@ -481,7 +481,7 @@ describe('blank required arguments of the other object prompts (review focus 3)'
 });
 
 describe('completion', () => {
-  it('create on compact onprem completes the 20 types in lowercase, in member order', async () => {
+  it('create on compact onprem completes the 21 types in lowercase, in member order', async () => {
     assert.deepEqual(
       await completionOf(promptOf(createPrompt, compactOnprem), 'object_type'),
       [
@@ -505,6 +505,7 @@ describe('completion', () => {
         'behavior_definition',
         'behavior_implementation',
         'metadata_extension',
+        'cds_unit_test',
       ],
     );
   });

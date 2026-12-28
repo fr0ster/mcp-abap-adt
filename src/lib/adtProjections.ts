@@ -1119,6 +1119,8 @@ export const COMPACT_CREATE_ROUTES = {
   SERVICE_DEFINITION: { api: 'serviceDefinition', operation: 'create' },
   SERVICE_BINDING: { api: 'serviceBinding', operation: 'create' },
   CLASS: { api: 'class', operation: 'create' },
+  // The full set's CreateCdsUnitTest: the view's check, the class, its tests.
+  CDS_UNIT_TEST: { api: 'class', operation: 'create' },
   PROGRAM: { api: 'program', operation: 'create' },
   INCLUDE: { api: 'include', operation: 'create' },
   TYPE_GROUP: { api: 'typeGroup', operation: 'create' },
@@ -1159,6 +1161,7 @@ const CREATE_ONPREM = [
   'METADATA_EXTENSION',
   'MESSAGE_CLASS',
   'MESSAGE_CLASS_MESSAGE',
+  'CDS_UNIT_TEST',
 ] as const;
 
 /** HandlerWrite `create`'s `object_type`. */

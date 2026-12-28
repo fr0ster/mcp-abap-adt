@@ -868,6 +868,18 @@
     ],
     "ended": "answered"
   },
+  "onprem HandlerCreate CDS_UNIT_TEST": {
+    "requests": [
+      {
+        "method": "POST",
+        "url": "/sap/bc/adt/aunit/dbtestdoubles/cds/validation?ddlName=DDLS_A",
+        "headers": {
+          "Accept": "application/vnd.sap.as+xml;charset=UTF-8;dataname=com.sap.adt.StatusMessage"
+        }
+      }
+    ],
+    "ended": "error answer: {\"message\":\"CDS test doubles check failed with severity: (none)\",\"origin\":\"refusal\",\"step\":\"check test doubles\",\"status\":200,\"request\":{\"method\":\"POST\",\"url\":\"/sap/bc/adt/aunit/dbtestdoubles/cds/validation?ddlName=DDLS_A\"},\"messages\":[{\"type\":\"E\",\"text\":\"CDS test doubles check failed with severity: (none)\"}]}"
+  },
   "onprem HandlerDelete PACKAGE": {
     "requests": [
       {
@@ -9652,6 +9664,18 @@
       }
     ],
     "ended": "answered"
+  },
+  "cloud HandlerCreate CDS_UNIT_TEST": {
+    "requests": [
+      {
+        "method": "POST",
+        "url": "/sap/bc/adt/aunit/dbtestdoubles/cds/validation?ddlName=DDLS_A",
+        "headers": {
+          "Accept": "application/vnd.sap.as+xml;charset=UTF-8;dataname=com.sap.adt.StatusMessage"
+        }
+      }
+    ],
+    "ended": "error answer: {\"message\":\"CDS test doubles check failed with severity: (none)\",\"origin\":\"refusal\",\"step\":\"check test doubles\",\"status\":200,\"request\":{\"method\":\"POST\",\"url\":\"/sap/bc/adt/aunit/dbtestdoubles/cds/validation?ddlName=DDLS_A\"},\"messages\":[{\"type\":\"E\",\"text\":\"CDS test doubles check failed with severity: (none)\"}]}"
   },
   "cloud HandlerDelete PACKAGE": {
     "requests": [

@@ -240,11 +240,12 @@ is created inactive with what the create carries. Its schema lists only what a c
 `activate`, `fields`, `source_code`, `fixed_values`, `test_class_source`, a class's `abstract`, a
 behavior definition's `root_entity`, a behavior implementation's `behavior_definition` are gone
 from it: the content goes in through the write phase, the activation through `HandlerWrite` `activate`.
-`UNIT_TEST` and `CDS_UNIT_TEST` are refused before anything is
-sent: their create is a chain (the test classes' lock, write, unlock and activation; a CDS unit
-test also checks the view and creates the class first) — "HandlerWrite does not create <type>:
-its create is a chain of requests, not one — use CreateUnitTest / CreateCdsUnitTest of the full
-set". A `PACKAGE` is recorded over HTTP only: over RFC a package is created in an ABAP session of
+`UNIT_TEST` is refused before anything is
+sent: its create is a chain (the test classes' lock, write, unlock and activation) — "HandlerWrite
+create does not create UNIT_TEST: its create is a chain of requests, not one — use CreateUnitTest of
+the full set". `CDS_UNIT_TEST` is the one create that runs a chain: the full set's
+`CreateCdsUnitTest` (the view's check, the class, its tests, the activation), so it is not
+recorded in batch mode. A `PACKAGE` is recorded over HTTP only: over RFC a package is created in an ABAP session of
 its own, outside the batch.
 
 Compact `HandlerWrite` `update` is one request for every other type, in batch mode and outside it alike: the

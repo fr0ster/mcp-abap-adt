@@ -105,6 +105,8 @@ const CREATE_PROPERTIES = {
   message_class_name: MESSAGE_CLASS_NAME,
   ...MESSAGE_WRITE_FIELDS,
   class_name: z.string().optional(),
+  cds_view_name: z.string().optional(),
+  test_class_source: z.string().optional(),
   behavior_definition: z.string().optional(),
   program_name: z.string().optional(),
   domain_name: z.string().optional(),
@@ -207,6 +209,8 @@ export const COMPACT_CREATE_TAKES = takesOf<
       'create_protected',
       'master_language',
     ],
+    // CreateCdsUnitTest's: the view under test, the class and its tests.
+    CDS_UNIT_TEST: ['class_name', 'cds_view_name', 'test_class_source'],
     PROGRAM: ['program_name', 'application', 'master_language'],
     INCLUDE: ['include_name', 'master_language'],
     TYPE_GROUP: ['type_group_name', 'master_language'],

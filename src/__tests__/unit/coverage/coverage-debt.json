@@ -314,6 +314,7 @@
   "HandlerWrite#BEHAVIOR_IMPLEMENTATION#-#unlock",
   "HandlerWrite#BEHAVIOR_IMPLEMENTATION#-#update",
   "HandlerWrite#BEHAVIOR_IMPLEMENTATION#-#validate",
+  "HandlerWrite#CDS_UNIT_TEST#-#create",
   "HandlerWrite#CDS_UNIT_TEST#-#delete",
   "HandlerWrite#CDS_UNIT_TEST#-#delete_check",
   "HandlerWrite#CDS_UNIT_TEST#-#update",

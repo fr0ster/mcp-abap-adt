@@ -77,6 +77,7 @@ const CREATE_NAMES: { readonly [T in CreateType]: WritePlacement } = {
   SERVICE_DEFINITION: named('service_definition_name'),
   SERVICE_BINDING: named('service_binding_name'),
   CLASS: named('class_name'),
+  CDS_UNIT_TEST: named('class_name'),
   PROGRAM: named('program_name'),
   INCLUDE: named('include_name'),
   TYPE_GROUP: named('type_group_name'),

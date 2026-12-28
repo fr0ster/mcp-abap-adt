@@ -822,6 +822,10 @@ own that calls the tool.
 | `HandlerServiceBindingListTypes` | `action: "binding_types"` | `HandlerWrite.binding_types` |
 | an activation run's status or results | `action: "activation_status"` / `"activation_results"`, `run_id` | `HandlerWrite.activation_status` / `.activation_results` |
 
+`HandlerWrite` `create` also creates a `CDS_UNIT_TEST`, which `HandlerCreate` refused: it runs the full set's
+`CreateCdsUnitTest` — the view's check (`cds_view_name`), the class, its tests (`test_class_source`) and the
+activation, in one call. The development profile grants it (`HandlerWrite.create.CDS_UNIT_TEST`) beside the update.
+
 The object is `object_type` + `object_name`; its holder is `parent_name` (a function module's or include's group, a
 behaviour implementation's definition), in place of the per-type name fields (`class_name`, `function_group_name`,
 …). The local parts of a class (`LOCAL_TYPES`, `LOCAL_DEFINITIONS`, `LOCAL_MACROS`, `LOCAL_TEST_CLASS`) and

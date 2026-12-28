@@ -435,6 +435,8 @@ export const FIELD_TEXTS = {
     implementation_type: "A behavior definition's implementation type.",
     behavior_definition:
       'The behavior definition a behavior implementation is for.',
+    cds_view_name:
+      'The CDS view a CDS unit test tests; active, and testable with test doubles.',
     root_entity: 'The CDS root entity of the behavior definition validated.',
     msgtext: 'Message text. May contain placeholders &1 &2 &3 &4 (or &).',
     self_explanatory:

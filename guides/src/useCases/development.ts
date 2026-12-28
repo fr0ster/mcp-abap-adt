@@ -3189,10 +3189,11 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         tool: 'HandlerWrite',
         args: {
           action: 'create',
-          object_type: 'CLASS',
+          object_type: 'CDS_UNIT_TEST',
           object_name: 'ZCL_DEMO_TEST',
-          description: 'Tests of the view',
+          cds_view_name: 'ZI_DEMO',
           package_name: 'ZDEMO',
+          test_class_source: '<the test classes>',
         },
         when: 'the test class of a CDS view',
       },
@@ -3213,7 +3214,7 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
           test_class_source: '<the test classes>',
           lock_handle: '<lock_handle>',
         },
-        when: 'the test class of a CDS view',
+        when: 'the tests of a CDS view, changed',
       },
       {
         tool: 'HandlerRead',

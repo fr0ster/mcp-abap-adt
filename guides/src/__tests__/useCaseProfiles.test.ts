@@ -741,8 +741,10 @@ describe('what a profile holds on one family it holds on the other', () => {
           call.args.action === action &&
           (type === undefined || call.args.object_type === type),
       )?.args;
-    const name = of('create', 'CLASS')?.object_name;
+    const created = of('create', 'CDS_UNIT_TEST');
+    const name = created?.object_name;
     assert.equal(name, 'ZCL_DEMO_TEST');
+    assert.equal(created?.cds_view_name, 'ZI_DEMO');
     assert.equal(of('lock', 'CLASS')?.object_name, name);
     const written = of('update', 'CDS_UNIT_TEST');
     assert.equal(written?.object_name, name);

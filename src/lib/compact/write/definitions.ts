@@ -286,6 +286,7 @@ export function writeContract(
         schema: z.string(),
         text: TEXTS.behavior_definition,
       },
+      cds_view_name: { schema: z.string(), text: TEXTS.cds_view_name },
       implementation_type: {
         schema: C.implementation_type.unwrap(),
         text: TEXTS.implementation_type,
@@ -420,6 +421,8 @@ export function writeContract(
           'application',
           'abap_language_version',
           'behavior_definition',
+          'cds_view_name',
+          'test_class_source',
           'implementation_type',
           'service_definition_name',
           'service_name',

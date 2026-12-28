@@ -263,6 +263,7 @@ export {
   type RouteArguments,
   type RoutedAction,
   routeArgumentsOf,
+  routedObjectName,
 } from './write/arguments.js';
 export {
   HANDLER_WRITE,

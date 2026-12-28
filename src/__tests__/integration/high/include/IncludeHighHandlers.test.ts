@@ -47,9 +47,8 @@ import {
   handleHandlerLock as lockOrUnlock,
 } from '../../../../../compact-modify/src/handlers/handleHandlerLock';
 import { handleHandlerUpdate } from '../../../../../compact-modify/src/handlers/handleHandlerUpdate';
-import { handleHandlerDeletionCheck } from '../../../../../compact-readonly-entries/src/handlers/handleHandlerDeletionCheck';
 import { handleHandlerGet } from '../../../../../compact-readonly-entries/src/handlers/handleHandlerGet';
-import { handleHandlerValidate } from '../../../../../compact-readonly-entries/src/handlers/handleHandlerValidate';
+import { handleHandlerWriteReads } from '../../../../../compact-readonly-entries/src/handlers/handleHandlerWriteReads';
 import { handleActivateObjects } from '../../../../handlers/common/high/handleActivateObjects';
 import { handleCreateInclude } from '../../../../handlers/include/high/handleCreateInclude';
 import { handleDeleteInclude } from '../../../../handlers/include/high/handleDeleteInclude';
@@ -442,16 +441,18 @@ systemsDescribe(['onprem'], 'Include High-Level Handlers Integration', () => {
         true,
       );
 
-      await must(`HandlerValidate INCLUDE ${FREE_NAME}`, () =>
-        handleHandlerValidate(context, {
+      await must(`HandlerWrite validate INCLUDE ${FREE_NAME}`, () =>
+        handleHandlerWriteReads(context, {
+          action: 'validate',
           object_type: 'INCLUDE',
           object_name: FREE_NAME,
           package_name: PACKAGE,
           description,
         }),
       );
-      await must(`HandlerDeletionCheck INCLUDE ${INCLUDE}`, () =>
-        handleHandlerDeletionCheck(context, {
+      await must(`HandlerWrite delete_check INCLUDE ${INCLUDE}`, () =>
+        handleHandlerWriteReads(context, {
+          action: 'delete_check',
           object_type: 'INCLUDE',
           object_name: INCLUDE,
         }),
@@ -724,9 +725,10 @@ systemsDescribe(['cloud'], CLOUD_SUITE, () => {
       );
       // SAP's verdict on a delivered include, recorded as answered.
       record(
-        `HandlerDeletionCheck INCLUDE ${includeName}`,
+        `HandlerWrite delete_check INCLUDE ${includeName}`,
         answerOf(
-          await handleHandlerDeletionCheck(context, {
+          await handleHandlerWriteReads(context, {
+            action: 'delete_check',
             object_type: 'INCLUDE',
             object_name: includeName,
           }),

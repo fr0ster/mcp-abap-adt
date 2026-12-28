@@ -662,6 +662,15 @@ export type HandlerWriteArgs = {
   readonly response_format?: 'xml' | 'json' | 'plain' | undefined;
   readonly run_id?: string | undefined;
   readonly with_long_polling?: boolean | undefined;
+  readonly package_name?: string | undefined;
+  readonly description?: string | undefined;
+  readonly super_package?: string | undefined;
+  readonly superclass?: string | undefined;
+  readonly behavior_definition?: string | undefined;
+  readonly root_entity?: string | undefined;
+  readonly implementation_type?: string | undefined;
+  readonly service_definition_name?: string | undefined;
+  readonly service_binding_version?: string | undefined;
   readonly [field: string]: unknown;
 };
 

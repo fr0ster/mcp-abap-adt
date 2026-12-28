@@ -1,7 +1,7 @@
 /**
  * The service-binding validation's verdict is the CTS transport check's own
- * `RESULT` (#329, D4). `ValidateServiceBinding`, compact `HandlerValidate`
- * (`SERVICE_BINDING`) and compact `HandlerWrite` validate all post
+ * `RESULT` (#329, D4). `ValidateServiceBinding` and compact `HandlerWrite`
+ * validate (`SERVICE_BINDING`) both post
  * `/sap/bc/adt/cts/transportchecks`; SAP answers a `checkData` document whose
  * verdict is `DATA/RESULT` and whose messages are `DATA/MESSAGES/CTS_MESSAGE`.
  *
@@ -18,10 +18,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { format } from 'node:util';
-import { handleHandlerValidate } from '../../../compact-readonly-entries/src/handlers/handleHandlerValidate';
 import { handleHandlerWriteReads } from '../../../compact-readonly-entries/src/handlers/handleHandlerWriteReads';
 import { handleValidateServiceBinding } from '../../handlers/service_binding/high/handleValidateServiceBinding';
-import { compactValidateDescription } from '../../lib/compact/compactDescriptions';
 import { declareSystemKind } from '../../lib/systemKind';
 import {
   type RecordingConnection,
@@ -129,19 +127,6 @@ const TOOLS: readonly Tool[] = [
         { connection },
         {
           service_binding_name: 'zsrvb_a',
-          service_definition_name: 'ZSRVD_A',
-          package_name: 'zpkg_a',
-        },
-      ),
-  },
-  {
-    name: 'HandlerValidate SERVICE_BINDING',
-    call: (connection) =>
-      handleHandlerValidate(
-        { connection },
-        {
-          object_type: 'SERVICE_BINDING',
-          object_name: 'zsrvb_a',
           service_definition_name: 'ZSRVD_A',
           package_name: 'zpkg_a',
         },

@@ -22,13 +22,13 @@ import {
   compactDataEntries,
   compactReadOnlyEntries,
 } from '@mcp-abap-adt/compact-readonly-entries';
+import * as z from 'zod';
 import * as activateRoute from '../../../../compact-modify/src/handlers/handleHandlerActivate';
 import * as createRoute from '../../../../compact-modify/src/handlers/handleHandlerCreate';
 import * as deleteRoute from '../../../../compact-modify/src/handlers/handleHandlerDelete';
 import * as lockRoute from '../../../../compact-modify/src/handlers/handleHandlerLock';
 import * as updateRoute from '../../../../compact-modify/src/handlers/handleHandlerUpdate';
-import * as deletionCheckRoute from '../../../../compact-readonly-entries/src/handlers/handleHandlerDeletionCheck';
-import * as validateRoute from '../../../../compact-readonly-entries/src/handlers/handleHandlerValidate';
+import * as writeReads from '../../../../compact-readonly-entries/src/handlers/handleHandlerWriteReads';
 import {
   isObjectTypeTool,
   memberTokens,
@@ -36,6 +36,7 @@ import {
 import { isMessageClassType } from '../../../lib/compact/compactObjectTypes';
 import { LOCK_ACTIONS } from '../../../lib/compact/compactSchemas';
 import { syntaxTypesOn } from '../../../lib/compact/test/definitions';
+import { writeTypesOf } from '../../../lib/compact/write/definitions';
 import {
   defineTool,
   type HandlerContext,
@@ -182,15 +183,63 @@ const WRITE_ROUTES: readonly HandlerEntry[] = [
     activateRoute.TOOL_DEFINITION,
     activateRoute.handleHandlerActivate,
   ),
-  defineTool(
-    deletionCheckRoute.TOOL_DEFINITION,
-    deletionCheckRoute.handleHandlerDeletionCheck,
-  ),
-  defineTool(
-    validateRoute.TOOL_DEFINITION,
-    validateRoute.handleHandlerValidate,
-  ),
+  throughWrite('HandlerDeletionCheck', 'delete_check', []),
+  throughWrite('HandlerValidate', 'validate', [
+    'package_name',
+    'super_package',
+    'superclass',
+    'description',
+    'behavior_definition',
+    'root_entity',
+    'implementation_type',
+    'service_definition_name',
+    'service_binding_version',
+  ]),
 ];
+
+/**
+ * A read HandlerWrite serves itself (no route of its own since 26.6.0),
+ * kept under the name the record keeps: its cases are the action's types on
+ * each kind, each given the arguments the former route took (`object_type`,
+ * `object_name` and `taken`), and sent through HandlerWrite with `action`.
+ */
+function throughWrite(
+  name: string,
+  action: 'delete_check' | 'validate',
+  taken: readonly string[],
+): HandlerEntry {
+  // Each field as HandlerWrite declares it: an enum's first value is what
+  // the case gives (`implementation_type`).
+  const shape = writeReads.TOOL_DEFINITION.inputSchema.shape;
+  const inputSchema = z.object(
+    Object.fromEntries(
+      ['object_type', 'object_name', ...taken].map((field) => [
+        field,
+        Object.entries(shape).find(([name]) => name === field)?.[1] ??
+          z.never(),
+      ]),
+    ),
+  );
+  const variant = (kind: Variant) => ({
+    description: '',
+    inputSchema,
+    members: writeTypesOf(action, kind),
+  });
+  const write = defineTool(
+    writeReads.TOOL_DEFINITION,
+    writeReads.handleHandlerWriteReads,
+  );
+  return {
+    toolDefinition: {
+      name,
+      available_in: ['onprem', 'cloud'],
+      description: '',
+      inputSchema,
+      variants: { onprem: variant('onprem'), cloud: variant('cloud') },
+    },
+    call: (context, args) => write.call(context, { ...args, action }),
+  };
+}
 
 function entries(): ReadonlyMap<string, HandlerEntry> {
   return new Map(

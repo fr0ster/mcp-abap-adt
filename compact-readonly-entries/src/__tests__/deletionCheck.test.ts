@@ -1,5 +1,5 @@
 /**
- * Compact `HandlerDeletionCheck`: the deletion check alone, one request
+ * Compact `HandlerWrite` `delete_check`: the deletion check alone, one request
  * (`POST /sap/bc/adt/deletion/check`, adt-clients' `checkDeletion`), read by
  * `analyseDeletion` — SAP's verdict as it came. It asks about exactly the
  * object `HandlerDelete` removes, for every type a deletion request removes.
@@ -12,11 +12,11 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { format, isDeepStrictEqual } from 'node:util';
 import { compactRunEntries } from '@mcp-abap-adt/compact-modify';
-import { memberTokens } from '@mcp-abap-adt/lib/compact-shared';
-import type { HandlerContext } from '@mcp-abap-adt/lib/handlers';
+import { memberTokens, writeTypesOf } from '@mcp-abap-adt/lib/compact-shared';
+import { defineTool, type HandlerContext } from '@mcp-abap-adt/lib/handlers';
+import { handleDeletionCheck } from '@mcp-abap-adt/lib/handlers/read';
 import { corpusBody } from '../../../src/__tests__/helpers/adtCorpus';
 import { moduleMetadataDocument } from '../../../src/__tests__/helpers/functionModuleMetadata';
-import { jsonAt, listedJson } from '../../../src/__tests__/helpers/listedJson';
 import { DELETION_TYPES } from '../../../src/handlers/common/low/deletionTargets';
 import {
   compactReadOnlyToolSetOf,
@@ -24,9 +24,9 @@ import {
 } from '../../../src/lib/toolSet';
 import { compactDataEntries, compactReadOnlyEntries } from '../group';
 import {
-  handleHandlerDeletionCheck,
+  handleHandlerWriteReads,
   TOOL_DEFINITION,
-} from '../handlers/handleHandlerDeletionCheck';
+} from '../handlers/handleHandlerWriteReads';
 
 // The process declares its system type, as every launcher requires: the ADT
 // client is the declared variant's (`variantOf`), never a default.
@@ -106,14 +106,21 @@ async function settle(): Promise<void> {
   }
 }
 
+/** HandlerWrite's reads, as a call reaches them: parsed by the group's contract first. */
+const WRITE_READS = defineTool(TOOL_DEFINITION, handleHandlerWriteReads);
+
+/** `args` sent through HandlerWrite `delete_check`, or (`direct`) to the deletion check itself. */
 async function check(
   reply: Reply,
   args: Record<string, unknown>,
+  direct = false,
 ): Promise<{ sent: Sent[]; answer?: Answer }> {
   const { connection, sent } = recording(reply);
-  const pending = handleHandlerDeletionCheck(
-    { connection, logger: silent } as unknown as HandlerContext,
-    args as never,
+  const context = { connection, logger: silent } as unknown as HandlerContext;
+  const pending = (
+    direct
+      ? handleDeletionCheck(context, args as never)
+      : WRITE_READS.call(context, { action: 'delete_check', ...args })
   ) as Promise<Answer>;
   if (reply === 'pending') {
     pending.catch(() => undefined);
@@ -146,7 +153,7 @@ const TYPES: Array<[string, string, string]> = [
   ['FUNCTION_GROUP', 'ZFG_A', '/sap/bc/adt/functions/groups/zfg_a'],
   [
     'FUNCTION_MODULE',
-    'ZFG_A|Z_FM_A',
+    'Z_FM_A',
     '/sap/bc/adt/functions/groups/zfg_a/fmodules/z_fm_a',
   ],
   [
@@ -161,17 +168,14 @@ const TYPES: Array<[string, string, string]> = [
   ['MESSAGE_CLASS', 'ZMSAG_A', '/sap/bc/adt/messageclass/zmsag_a'],
 ];
 
-describe('HandlerDeletionCheck is the one deletion check', () => {
+describe('HandlerWrite delete_check is the one deletion check', () => {
   it('covers every type a deletion request removes, and only those', () => {
     assert.deepStrictEqual(
       TYPES.map(([t]) => t).sort(),
       [...DELETION_TYPES].sort(),
     );
     assert.deepStrictEqual(
-      [
-        ...(jsonAt(listedJson(TOOL_DEFINITION.inputSchema), 'object_type')
-          .enum ?? []),
-      ].sort(),
+      [...writeTypesOf('delete_check', 'onprem')].sort(),
       [...DELETION_TYPES].sort(),
     );
   });
@@ -183,7 +187,11 @@ describe('HandlerDeletionCheck is the one deletion check', () => {
         object_type,
       ),
       async () => {
-        const args = { object_type, object_name };
+        // A function module is named alone, its group in parent_name (SC2).
+        const args =
+          object_type === 'FUNCTION_MODULE'
+            ? { object_type, object_name, parent_name: 'ZFG_A' }
+            : { object_type, object_name };
         const held = await check('pending', args);
         const answered = await check({ status: 200, data: ALLOWS }, args);
         const notFound = await check({ status: 404, data: '' }, args);
@@ -252,14 +260,18 @@ describe('HandlerDeletionCheck is the one deletion check', () => {
   });
 
   for (const [args, words] of [
-    [{ object_type: 'CLASS' }, 'object_name is required'],
+    [{ object_type: 'CLASS', object_name: '  ' }, 'object_name is required'],
     [
-      { object_type: 'FUNCTION_MODULE', object_name: '|Z_FM_A' },
+      {
+        object_type: 'FUNCTION_MODULE',
+        object_name: 'Z_FM_A',
+        parent_name: '',
+      },
       'GROUP|MODULE',
     ],
     [
-      { object_type: 'LOCAL_TYPES', object_name: 'ZCL_A' },
-      'Unsupported deletion check for object_type: LOCAL_TYPES',
+      { object_type: 'FUNCTION_MODULE', object_name: 'ZFG_A|Z_FM_A' },
+      'object_name names the function module alone; its function group goes in parent_name; nothing was sent',
     ],
   ] satisfies [Record<string, unknown>, string][]) {
     it(format('%j: refused before any request', args), async () => {
@@ -269,6 +281,47 @@ describe('HandlerDeletionCheck is the one deletion check', () => {
       assert.ok(textOf(answered.answer).includes(words));
     });
   }
+
+  for (const [args, words] of [
+    [
+      { object_type: 'CLASS' },
+      'Input validation error: Invalid arguments for tool HandlerWrite: object_name is required for delete_check at object_name',
+    ],
+    [
+      { object_type: 'LOCAL_TYPES', object_name: 'ZCL_A' },
+      'Invalid arguments for tool HandlerWrite: Invalid option: expected one of "PACKAGE"|',
+    ],
+  ] satisfies [Record<string, unknown>, string][]) {
+    it(
+      format('%j: refused by the group contract, nothing sent', args),
+      async () => {
+        const { connection, sent } = recording({ status: 200, data: ALLOWS });
+        await assert.rejects(
+          WRITE_READS.call(
+            { connection, logger: silent } as unknown as HandlerContext,
+            { action: 'delete_check', ...args },
+          ),
+          (error: Error) => error.message.includes(words),
+        );
+        assert.deepStrictEqual(sent, []);
+      },
+    );
+  }
+
+  it('a type outside the deletion check is refused by the check itself, before any request', async () => {
+    const answered = await check(
+      { status: 200, data: ALLOWS },
+      { object_type: 'LOCAL_TYPES', object_name: 'ZCL_A' },
+      true,
+    );
+    assert.deepStrictEqual(answered.sent, []);
+    assert.equal(answered.answer?.isError, true);
+    assert.ok(
+      textOf(answered.answer).includes(
+        'Unsupported deletion check for object_type: LOCAL_TYPES',
+      ),
+    );
+  });
 
   it('a function module named alone: the repository search for its group first', async () => {
     const answered = await check('pending', {
@@ -286,9 +339,7 @@ describe('HandlerDeletionCheck is the one deletion check', () => {
   });
 
   it('asks about an include and a table type on ABAP cloud too', () => {
-    const cloud = TOOL_DEFINITION.variants.cloud;
-    const named = jsonAt(listedJson(cloud.inputSchema), 'object_type').enum;
-    assert.ok(Array.isArray(named));
+    const named = writeTypesOf('delete_check', 'cloud');
     for (const type of ['INCLUDE', 'TABLE_TYPE']) {
       assert.ok(named.some((e) => isDeepStrictEqual(e, type)));
     }

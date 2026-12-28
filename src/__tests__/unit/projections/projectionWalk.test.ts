@@ -46,16 +46,12 @@ import {
   TOOL_DEFINITION as HandlerUpdate,
   handleHandlerUpdate,
 } from '../../../../compact-modify/src/handlers/handleHandlerUpdate';
-import { handleHandlerDeletionCheck } from '../../../../compact-readonly-entries/src/handlers/handleHandlerDeletionCheck';
 import {
   TOOL_DEFINITION as HandlerRead,
   handleHandlerRead,
 } from '../../../../compact-readonly-entries/src/handlers/handleHandlerRead';
 import { handleHandlerTest } from '../../../../compact-readonly-entries/src/handlers/handleHandlerTest';
-import {
-  TOOL_DEFINITION as HandlerValidate,
-  handleHandlerValidate,
-} from '../../../../compact-readonly-entries/src/handlers/handleHandlerValidate';
+import { handleHandlerWriteReads } from '../../../../compact-readonly-entries/src/handlers/handleHandlerWriteReads';
 import { handleActivateObjects } from '../../../handlers/common/high/handleActivateObjects';
 import { handleGetObjectVersionDiff } from '../../../handlers/common/readonly/handleGetObjectVersionDiff';
 import { handleGetObjectVersionSource } from '../../../handlers/common/readonly/handleGetObjectVersionSource';
@@ -331,6 +327,12 @@ const objectNameOf = (member: string): string =>
 const groupOf = (member: string): { function_group_name?: string } =>
   member === 'FUNCTION_INCLUDE' ? { function_group_name: 'ZFG_A' } : {};
 
+/** The object HandlerWrite's reads name: a function module alone, its group beside it (SC2). */
+const writeObjectOf = (member: string) =>
+  member === 'FUNCTION_MODULE'
+    ? { object_name: 'Z_FM_A', parent_name: 'ZFG_A' }
+    : { object_name: objectNameOf(member) };
+
 /** One value of one walk: how it is sent, and where it must go. */
 interface Step {
   readonly value: string;
@@ -552,13 +554,18 @@ const WALKS: Readonly<Record<string, Walk>> = {
       }),
     routes: routesOf(COMPACT_UNLOCK_ROUTES),
   }),
+  // HandlerWrite validate, walked under the name the projected values keep.
   'HandlerValidate.object_type': walk({
     values: COMPACT_VALIDATE,
     send: (context, value, variant) =>
-      handleHandlerValidate(context, {
-        ...compactArguments(stated(HandlerValidate, variant), value),
+      handleHandlerWriteReads(context, {
+        ...compactArguments(
+          stated({ name: 'HandlerValidate' }, variant),
+          value,
+        ),
+        action: 'validate',
         object_type: value,
-        object_name: objectNameOf(value),
+        ...writeObjectOf(value),
       }),
     routes: routesOf(COMPACT_VALIDATE_ROUTES),
   }),
@@ -575,12 +582,14 @@ const WALKS: Readonly<Record<string, Walk>> = {
       }),
     routes: routesOf(COMPACT_CHECK_ROUTES),
   }),
+  // HandlerWrite delete_check, walked under the name the projected values keep.
   'HandlerDeletionCheck.object_type': walk({
     values: COMPACT_DELETION_CHECK,
     send: (context, value) =>
-      handleHandlerDeletionCheck(context, {
+      handleHandlerWriteReads(context, {
+        action: 'delete_check',
         object_type: value,
-        object_name: objectNameOf(value),
+        ...writeObjectOf(value),
       }),
     routes: routesOf(COMPACT_DELETION_CHECK_ROUTES),
   }),

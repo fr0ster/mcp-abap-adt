@@ -224,8 +224,6 @@ function textsOf(tools: readonly Frozen[]): string[] {
  */
 const ROUTES = [
   ['compact-readonly-entries', 'HandlerGet'],
-  ['compact-readonly-entries', 'HandlerDeletionCheck'],
-  ['compact-readonly-entries', 'HandlerValidate'],
   ['compact-modify', 'HandlerActivate'],
   ['compact-modify', 'HandlerCreate'],
   ['compact-modify', 'HandlerDelete'],

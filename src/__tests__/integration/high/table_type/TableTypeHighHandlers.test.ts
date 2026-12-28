@@ -48,11 +48,10 @@ import {
   handleHandlerLock as lockOrUnlock,
 } from '../../../../../compact-modify/src/handlers/handleHandlerLock';
 import { handleHandlerUpdate } from '../../../../../compact-modify/src/handlers/handleHandlerUpdate';
-import { handleHandlerDeletionCheck } from '../../../../../compact-readonly-entries/src/handlers/handleHandlerDeletionCheck';
 import { handleHandlerGet } from '../../../../../compact-readonly-entries/src/handlers/handleHandlerGet';
 import { handleHandlerSearch } from '../../../../../compact-readonly-entries/src/handlers/handleHandlerSearch';
 import { handleHandlerTest } from '../../../../../compact-readonly-entries/src/handlers/handleHandlerTest';
-import { handleHandlerValidate } from '../../../../../compact-readonly-entries/src/handlers/handleHandlerValidate';
+import { handleHandlerWriteReads } from '../../../../../compact-readonly-entries/src/handlers/handleHandlerWriteReads';
 import { handleActivateObjects } from '../../../../handlers/common/high/handleActivateObjects';
 import {
   TOOL_DEFINITION as GetObjectVersionSource,
@@ -650,8 +649,9 @@ describe('TableType High-Level Handlers Integration', () => {
         `HandlerUnlock TABLE_TYPE ${COMPACT_TABLE_TYPE}`,
       );
 
-      await must(`HandlerValidate TABLE_TYPE ${FREE_NAME}`, () =>
-        handleHandlerValidate(context, {
+      await must(`HandlerWrite validate TABLE_TYPE ${FREE_NAME}`, () =>
+        handleHandlerWriteReads(context, {
+          action: 'validate',
           object_type: 'TABLE_TYPE',
           object_name: FREE_NAME,
           package_name: packageName,
@@ -666,11 +666,14 @@ describe('TableType High-Level Handlers Integration', () => {
           version: 'inactive',
         }),
       );
-      await must(`HandlerDeletionCheck TABLE_TYPE ${COMPACT_TABLE_TYPE}`, () =>
-        handleHandlerDeletionCheck(context, {
-          object_type: 'TABLE_TYPE',
-          object_name: COMPACT_TABLE_TYPE,
-        }),
+      await must(
+        `HandlerWrite delete_check TABLE_TYPE ${COMPACT_TABLE_TYPE}`,
+        () =>
+          handleHandlerWriteReads(context, {
+            action: 'delete_check',
+            object_type: 'TABLE_TYPE',
+            object_name: COMPACT_TABLE_TYPE,
+          }),
       );
       const activation = await must(
         `HandlerActivate TABLE_TYPE ${COMPACT_TABLE_TYPE}`,

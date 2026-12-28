@@ -16,9 +16,9 @@ import {
   handleHandlerTest,
 } from '../../../compact-readonly-entries/src/handlers/handleHandlerTest';
 import {
-  TOOL_DEFINITION as HandlerValidate,
-  handleHandlerValidate,
-} from '../../../compact-readonly-entries/src/handlers/handleHandlerValidate';
+  TOOL_DEFINITION as HandlerWriteReads,
+  handleHandlerWriteReads,
+} from '../../../compact-readonly-entries/src/handlers/handleHandlerWriteReads';
 import {
   handleValidateServiceBinding,
   TOOL_DEFINITION as ValidateServiceBinding,
@@ -48,6 +48,11 @@ interface Need {
   readonly token: string;
   /** The refusal of a call without `missing`, the others given. */
   readonly refusal: (missing: string) => string;
+  /**
+   * The refusal of an argument given empty that HandlerWrite's contract
+   * types as an enum: refused there, before the handler.
+   */
+  readonly emptyRefused?: Readonly<Record<string, string>>;
   /** The variants that offer the type; both when absent. */
   readonly variants?: readonly ProjectionVariant[];
 }
@@ -67,6 +72,10 @@ const NEEDS: readonly Need[] = [
       'BEHAVIOR_DEFINITION(object_name*, package_name*, description*, root_entity*, implementation_type*)',
     refusal: (missing) =>
       `Behavior definition validation requires package_name, description, root_entity and implementation_type; missing: ${missing}`,
+    emptyRefused: {
+      implementation_type:
+        'Input validation error: Invalid arguments for tool HandlerWrite: Invalid option: expected one of \\"Managed\\"|\\"Unmanaged\\"|\\"Abstract\\"|\\"Projection\\" at implementation_type',
+    },
   },
   {
     tool: 'HandlerValidate',
@@ -117,12 +126,14 @@ const NEEDS: readonly Need[] = [
   },
 ];
 
-/** Each tool's entry: the model's call, parsed with the tool's schema first. */
+/** HandlerWrite's reads, as the model's call reaches them: parsed with the group's contract first. */
+const WRITE_READS = defineTool(HandlerWriteReads, handleHandlerWriteReads);
+
+/** Each member table's entry: the model's call, parsed with the tool's schema first. */
 const TOOLS = {
   HandlerValidate: {
-    definition: HandlerValidate,
     send: (context: HandlerContext, args: Record<string, string>) =>
-      defineTool(HandlerValidate, handleHandlerValidate).call(context, args),
+      WRITE_READS.call(context, { action: 'validate', ...args }),
   },
 } as const;
 
@@ -233,8 +244,14 @@ describe('the arguments a compact tool needs for one object type', () => {
             ...need.rest,
             ...absent,
           });
-          assert.ok(answered.includes(need.refusal(argument)));
-          assert.ok(answered.includes('"isError":true'));
+          const contracted =
+            absent[argument] === '' ? need.emptyRefused?.[argument] : undefined;
+          if (contracted === undefined) {
+            assert.ok(answered.includes(need.refusal(argument)));
+            assert.ok(answered.includes('"isError":true'));
+          } else {
+            assert.ok(answered.includes(contracted), answered);
+          }
           assert.equal(requests, 0);
         }
       },
@@ -246,7 +263,7 @@ describe('the arguments a compact tool needs for one object type', () => {
  * The table type's validation and check: one request each, on both variants,
  * named in the descriptions.
  */
-describe('HandlerValidate and HandlerTest syntax take a table type', () => {
+describe('HandlerWrite validate and HandlerTest syntax take a table type', () => {
   const previous = process.env.SAP_SYSTEM_TYPE;
 
   afterEach(() => {
@@ -264,9 +281,13 @@ describe('HandlerValidate and HandlerTest syntax take a table type', () => {
           'TABLE_TYPE(object_name*, description)',
         ),
       );
-      await handleHandlerValidate(
+      await WRITE_READS.call(
         { connection },
-        { object_type: 'TABLE_TYPE', object_name: 'ZTTYP_A' },
+        {
+          action: 'validate',
+          object_type: 'TABLE_TYPE',
+          object_name: 'ZTTYP_A',
+        },
       );
       assert.equal(connection.requests.length, 1);
       assert.ok(
@@ -371,13 +392,13 @@ describe('ValidateServiceBinding requires package_name', () => {
 });
 
 /**
- * HandlerValidate's SERVICE_BINDING branch hands its arguments to
+ * HandlerWrite validate's SERVICE_BINDING branch hands its arguments to
  * ValidateServiceBinding's handler, which refuses a missing one in a fixed
  * order: the binding's name, the service definition, the package. Through the
  * tool's entry, as the model's call: each refusal names its argument, in that
  * order, and nothing is sent.
  */
-describe('HandlerValidate SERVICE_BINDING: the callee’s refusals, in its order', () => {
+describe('HandlerWrite validate SERVICE_BINDING: the callee’s refusals, in its order', () => {
   const cases: ReadonlyArray<
     readonly [string, Readonly<Record<string, string>>, string]
   > = [
@@ -440,10 +461,10 @@ describe('HandlerValidate SERVICE_BINDING: the callee’s refusals, in its order
       process.env.SAP_SYSTEM_TYPE = 'onprem';
       const connection = recordingConnection();
       declareSystemKind(connection, 'onprem');
-      const answered = await defineTool(
-        HandlerValidate,
-        handleHandlerValidate,
-      ).call({ connection }, { object_type: 'SERVICE_BINDING', ...given });
+      const answered = await WRITE_READS.call(
+        { connection },
+        { action: 'validate', object_type: 'SERVICE_BINDING', ...given },
+      );
       assert.ok(textOf(answered).includes(words));
       assert.ok(textOf(answered).includes('"isError":true'));
       assert.deepStrictEqual(connection.requests, []);

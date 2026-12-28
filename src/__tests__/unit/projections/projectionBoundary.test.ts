@@ -32,10 +32,6 @@ import {
   handleHandlerUpdate,
 } from '../../../../compact-modify/src/handlers/handleHandlerUpdate';
 import {
-  TOOL_DEFINITION as HandlerDeletionCheck,
-  handleHandlerDeletionCheck,
-} from '../../../../compact-readonly-entries/src/handlers/handleHandlerDeletionCheck';
-import {
   TOOL_DEFINITION as HandlerRead,
   handleHandlerRead,
 } from '../../../../compact-readonly-entries/src/handlers/handleHandlerRead';
@@ -44,9 +40,9 @@ import {
   handleHandlerTest,
 } from '../../../../compact-readonly-entries/src/handlers/handleHandlerTest';
 import {
-  TOOL_DEFINITION as HandlerValidate,
-  handleHandlerValidate,
-} from '../../../../compact-readonly-entries/src/handlers/handleHandlerValidate';
+  TOOL_DEFINITION as HandlerWriteReads,
+  handleHandlerWriteReads,
+} from '../../../../compact-readonly-entries/src/handlers/handleHandlerWriteReads';
 import { handleActivateObjects } from '../../../handlers/common/high/handleActivateObjects';
 import {
   TOOL_DEFINITION as CheckObjectLow,
@@ -503,18 +499,19 @@ const CASES: readonly Case[] = VARIANTS.flatMap((variant) => [
   // Through the tool's entry, as the model's call: a value outside its
   // schema's members is refused there, before the handler.
   ...family(
-    'HandlerValidate.object_type',
+    'HandlerWrite validate.object_type',
     variant,
     (context, value) =>
-      defineTool(HandlerValidate, handleHandlerValidate).call(context, {
+      defineTool(HandlerWriteReads, handleHandlerWriteReads).call(context, {
+        action: 'validate',
         object_type: value,
         object_name: 'ZA',
       }),
     {
       valid: 'CLASS',
-      lower: schemaRefused('HandlerValidate'),
-      name: ['CLAS/OC', schemaRefused('HandlerValidate')],
-      wrong: ['TRANSPORT', schemaRefused('HandlerValidate')],
+      lower: schemaRefused('HandlerWrite'),
+      name: ['CLAS/OC', schemaRefused('HandlerWrite')],
+      wrong: ['TRANSPORT', schemaRefused('HandlerWrite')],
     },
   ),
   ...family(
@@ -540,21 +537,19 @@ const CASES: readonly Case[] = VARIANTS.flatMap((variant) => [
   // Through the tool's entry, as the model's call: a value outside its
   // schema's members is refused there, before the handler.
   ...family(
-    'HandlerDeletionCheck.object_type',
+    'HandlerWrite delete_check.object_type',
     variant,
     (context, value) =>
-      defineTool(HandlerDeletionCheck, handleHandlerDeletionCheck).call(
-        context,
-        {
-          object_type: value,
-          object_name: 'ZA',
-        },
-      ),
+      defineTool(HandlerWriteReads, handleHandlerWriteReads).call(context, {
+        action: 'delete_check',
+        object_type: value,
+        object_name: 'ZA',
+      }),
     {
       valid: 'CLASS',
-      lower: schemaRefused('HandlerDeletionCheck'),
-      name: ['CLAS/OC', schemaRefused('HandlerDeletionCheck')],
-      wrong: ['TRANSPORT', schemaRefused('HandlerDeletionCheck')],
+      lower: schemaRefused('HandlerWrite'),
+      name: ['CLAS/OC', schemaRefused('HandlerWrite')],
+      wrong: ['TRANSPORT', schemaRefused('HandlerWrite')],
     },
   ),
 ]);

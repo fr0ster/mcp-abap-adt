@@ -7,10 +7,6 @@
 import { defineTool, type HandlerContext } from '@mcp-abap-adt/lib/handlers';
 import type * as z from 'zod';
 import {
-  TOOL_DEFINITION as HandlerDeletionCheck,
-  handleHandlerDeletionCheck,
-} from '../../handlers/handleHandlerDeletionCheck';
-import {
   TOOL_DEFINITION as HandlerFeed,
   handleHandlerFeed,
 } from '../../handlers/handleHandlerFeed';
@@ -31,10 +27,6 @@ import {
   handleHandlerTest,
 } from '../../handlers/handleHandlerTest';
 import {
-  TOOL_DEFINITION as HandlerValidate,
-  handleHandlerValidate,
-} from '../../handlers/handleHandlerValidate';
-import {
   TOOL_DEFINITION as HandlerWriteReads,
   handleHandlerWriteReads,
 } from '../../handlers/handleHandlerWriteReads';
@@ -51,9 +43,7 @@ type Accepts<S extends z.ZodType, H> = [z.output<S>] extends [ArgsOf<H>]
 
 export const pairings = [
   defineTool(HandlerTest, handleHandlerTest),
-  defineTool(HandlerDeletionCheck, handleHandlerDeletionCheck),
   defineTool(HandlerGetData, handleHandlerGetData),
-  defineTool(HandlerValidate, handleHandlerValidate),
   defineTool(HandlerSearch, handleHandlerSearch),
   defineTool(HandlerGet, handleHandlerGet),
   defineTool(HandlerFeed, handleHandlerFeed),
@@ -68,26 +58,6 @@ export const handlerTestOnprem: Accepts<
 export const handlerTestCloud: Accepts<
   (typeof HandlerTest.variants)['cloud']['inputSchema'],
   typeof handleHandlerTest
-> = true;
-
-export const handlerDeletionCheckOnprem: Accepts<
-  (typeof HandlerDeletionCheck.variants)['onprem']['inputSchema'],
-  typeof handleHandlerDeletionCheck
-> = true;
-
-export const handlerDeletionCheckCloud: Accepts<
-  (typeof HandlerDeletionCheck.variants)['cloud']['inputSchema'],
-  typeof handleHandlerDeletionCheck
-> = true;
-
-export const handlerValidateOnprem: Accepts<
-  (typeof HandlerValidate.variants)['onprem']['inputSchema'],
-  typeof handleHandlerValidate
-> = true;
-
-export const handlerValidateCloud: Accepts<
-  (typeof HandlerValidate.variants)['cloud']['inputSchema'],
-  typeof handleHandlerValidate
 > = true;
 
 export const handlerSearchOnprem: Accepts<

@@ -211,6 +211,31 @@ export function placementOf(
   }
 }
 
+/**
+ * The name delete_check's or validate's route reads for the object of
+ * `args`: `object_name`, a function module's joined to its group in
+ * `parent_name` (`GROUP|MODULE`), as {@link routeArgumentsOf} places it.
+ */
+export function routedObjectName(
+  action: 'delete_check' | 'validate',
+  args: {
+    readonly object_type?: string | undefined;
+    readonly object_name?: string | undefined;
+    readonly parent_name?: string | undefined;
+  },
+): string | undefined {
+  const {
+    object_type: type,
+    object_name: objectName,
+    parent_name: parentName,
+  } = args;
+  if (type === undefined || objectName === undefined) return objectName;
+  if (parentName === undefined) return objectName;
+  return placementOf(action, type)?.parent === MODULE_GROUP
+    ? `${parentName}${MODULE_GROUP}${objectName}`
+    : objectName;
+}
+
 /** The fields that address the object: the contract's, never sent as they are. */
 const ADDRESS_FIELDS = [
   'action',

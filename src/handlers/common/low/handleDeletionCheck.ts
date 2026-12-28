@@ -9,12 +9,10 @@
  * deletion request removes (`deletionTargets.ts`). Nothing is changed.
  */
 
-import type * as z from 'zod';
 import { COMPACT_DELETION_CHECK, supported } from '../../../lib/adtProjections';
 import { acceptedOf } from '../../../lib/adtTypeCode';
 import { answer, answerFailure } from '../../../lib/answer';
 import { createAdtClient, variantOf } from '../../../lib/clients';
-import type { compactDeletionCheckSchema } from '../../../lib/compact/compactSchemas';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { analyseDeletion } from '../../../lib/strategies/deletionRefusal';
 import { groupedModuleName } from '../../../lib/strategies/functionModuleGroup';
@@ -28,7 +26,11 @@ import { return_error } from '../../../lib/utils';
 import { DELETION_TARGETS } from './deletionTargets';
 
 /** HandlerWrite delete_check's arguments, as its schema parses them: the one caller's. */
-type Args = z.output<typeof compactDeletionCheckSchema>;
+/** The object a deletion check asks about: its compact type and its name (a function module's `GROUP|MODULE` or alone). */
+type Args = {
+  readonly object_type: string | undefined;
+  readonly object_name: string | undefined;
+};
 
 const ANSWER = { tool: 'HandlerWrite', detail: 'terse' } as const;
 

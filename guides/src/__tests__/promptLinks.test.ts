@@ -246,6 +246,27 @@ describe('the prompt links', () => {
     }
   });
 
+  it('the CDS hint names the create of a CDS unit test only where HandlerWrite create is served', async () => {
+    const provider = guidesProvider();
+    const uri = 'mcp-abap://guide/tools/cds';
+    const create: Link = {
+      tool: { compact: 'HandlerWrite', compactValue: 'create' },
+    };
+    const named = (text: string) =>
+      text.includes('`HandlerWrite` `create` of a `CDS_UNIT_TEST`');
+    const seen: Record<string, boolean> = {};
+    for (const [name, set] of Object.entries(TOOL_SETS)) {
+      const view = await viewOf(set);
+      const text = provider.read(uri, view)?.text;
+      if (text === undefined) continue;
+      assert.equal(named(text), served(view, create), name);
+      seen[name] = named(text);
+    }
+    // Both ways seen: compact names it, compact-ro does not.
+    assert.equal(seen.compact, true);
+    assert.equal(seen['compact-ro'], false);
+  });
+
   it('a guide page states no caller: every page of every set renders as before', async () => {
     const library = scriptLibraryProvider();
     const seen: Record<string, string> = {};

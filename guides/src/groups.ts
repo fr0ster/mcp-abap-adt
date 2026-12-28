@@ -7,7 +7,7 @@
  */
 
 import type { SetText, ToolNames } from './pages.js';
-import { SQL_READ, TABLE_READ } from './pageTools.js';
+import { CDS_UNIT_TEST_CREATE, SQL_READ, TABLE_READ } from './pageTools.js';
 import { cdsText as compactCds } from './texts/compact/cds.js';
 import { classInterfaceText as compactClassInterface } from './texts/compact/classInterface.js';
 import { ddicText as compactDdic } from './texts/compact/ddic.js';
@@ -129,6 +129,12 @@ export const TOOL_HINTS: Readonly<Record<ToolGroup, HintText>> = {
     core: coreCds,
     compact: compactCds,
     extras: [
+      {
+        // Where the set creates a CDS unit test: compact's development and
+        // full, never compact-ro; core names its own tools in its text.
+        text: '`HandlerWrite` `create` of a `CDS_UNIT_TEST` creates its class alone; then `lock` the class (`object_type: CLASS`), `update` the `CDS_UNIT_TEST` with its tests (`test_class_source`) and the `lock_handle`, `unlock`, and `activate` the class, each a call of its own. Many tests go as one batch per step: the creates in one, the locks in the next, then the updates, the unlocks, the activations.',
+        needs: [CDS_UNIT_TEST_CREATE],
+      },
       TABLE_ROWS,
       {
         text: "An ABAP SQL SELECT reads a view's chosen columns and rows, its associations' fields included.",

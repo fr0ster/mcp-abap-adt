@@ -7664,8 +7664,19 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         description:
           'Tool hint: CDS views and metadata extensions (DDLS, DDLX): read, change, test, read data.',
         group: 'cds',
-        head: "# CDS views and metadata extensions\n\nObject types: `DDL` (a CDS view's source), `METADATA_EXTENSION`, and `CDS_UNIT_TEST`, a view's\ntest class.\n\nActivate a view together with the views, metadata extensions and behavior definitions related to\nit, in one activation: the group activation finds the order from their dependencies.\n\nCDS unit tests: `HandlerWrite` `create` of a `CDS_UNIT_TEST` checks the view (`cds_view_name`), creates the\ntest class with its tests (`test_class_source`) and activates it, in one call; `update` rewrites the tests under\nthe class's lock. A run answers its id at once; CDS tests have status and result reads of their own.\n\nPitfalls: an activation error names the first broken dependency, not always the view you changed.\n",
+        head: "# CDS views and metadata extensions\n\nObject types: `DDL` (a CDS view's source), `METADATA_EXTENSION`, and `CDS_UNIT_TEST`, a view's\ntest class.\n\nActivate a view together with the views, metadata extensions and behavior definitions related to\nit, in one activation: the group activation finds the order from their dependencies.\n\nCDS unit tests: a run answers its id at once; CDS tests have status and result reads of their own.\n\nPitfalls: an activation error names the first broken dependency, not always the view you changed.\n",
         extras: [
+          {
+            text: '`HandlerWrite` `create` of a `CDS_UNIT_TEST` creates its class alone; then `lock` the class (`object_type: CLASS`), `update` the `CDS_UNIT_TEST` with its tests (`test_class_source`) and the `lock_handle`, `unlock`, and `activate` the class, each a call of its own. Many tests go as one batch per step: the creates in one, the locks in the next, then the updates, the unlocks, the activations.',
+            needs: [
+              {
+                kind: 'tool',
+                name: '`HandlerWrite` `create`',
+                tool: 'HandlerWrite',
+                value: 'create',
+              },
+            ],
+          },
           {
             text: "Data: the table read returns a table's or a view's rows.",
             needs: [

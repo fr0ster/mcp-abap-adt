@@ -447,7 +447,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'compact library mcp-abap://guide/tools/function':
     '841a8894cae496d246e8735ea08d852fb9e542d10a6ebe0ab93c0fc65c4e6ac1',
   'compact library mcp-abap://guide/tools/cds':
-    '6a0918632f9315731c49a53339562bb30c77dc2a96bf19a9b2a3b93ff9242356',
+    '788f527e53fdf66d04f770b38d7bc8abbd19a808dff4c50072d074574c8671fe',
   'compact library mcp-abap://guide/tools/ddic':
     '51ccac9525611bde926149573eae60b85e50c485103521de4f1cd3756557a78a',
   'compact library mcp-abap://guide/tools/texts':
@@ -505,7 +505,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'compact alone mcp-abap://guide/tools/function':
     '841a8894cae496d246e8735ea08d852fb9e542d10a6ebe0ab93c0fc65c4e6ac1',
   'compact alone mcp-abap://guide/tools/cds':
-    '6a0918632f9315731c49a53339562bb30c77dc2a96bf19a9b2a3b93ff9242356',
+    '788f527e53fdf66d04f770b38d7bc8abbd19a808dff4c50072d074574c8671fe',
   'compact alone mcp-abap://guide/tools/ddic':
     '51ccac9525611bde926149573eae60b85e50c485103521de4f1cd3756557a78a',
   'compact alone mcp-abap://guide/tools/texts':
@@ -563,7 +563,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'compact-ro library mcp-abap://guide/tools/function':
     '74a2511daca5d71aa6f62e692b0668b933abe0521649888ba11ce28d471b6cc0',
   'compact-ro library mcp-abap://guide/tools/cds':
-    '55c10c45e3413957c849f72eb8d9568439ba46c476d53cd2ff74d80d0dea7fb1',
+    'e364be7a77fe02c2724d8f2e55c471d4026e41cae6337f863016764492b269d1',
   'compact-ro library mcp-abap://guide/tools/ddic':
     '22bb0bb0904cbac6a0ac1bf97d31d2a0199ca8ed94561f777d05f1aa23926c03',
   'compact-ro library mcp-abap://guide/tools/texts':
@@ -605,7 +605,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'compact-ro alone mcp-abap://guide/tools/function':
     '74a2511daca5d71aa6f62e692b0668b933abe0521649888ba11ce28d471b6cc0',
   'compact-ro alone mcp-abap://guide/tools/cds':
-    '55c10c45e3413957c849f72eb8d9568439ba46c476d53cd2ff74d80d0dea7fb1',
+    'e364be7a77fe02c2724d8f2e55c471d4026e41cae6337f863016764492b269d1',
   'compact-ro alone mcp-abap://guide/tools/ddic':
     '22bb0bb0904cbac6a0ac1bf97d31d2a0199ca8ed94561f777d05f1aa23926c03',
   'compact-ro alone mcp-abap://guide/tools/texts':

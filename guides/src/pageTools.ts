@@ -252,6 +252,11 @@ export const TABLE_READ: ToolNames = {
   compact: 'HandlerGetData',
   compactProperty: 'object_name',
 };
+/** A CDS unit test's create: compact `HandlerWrite` `create`; core says its own. */
+export const CDS_UNIT_TEST_CREATE: ToolNames = {
+  compact: 'HandlerWrite',
+  compactValue: 'create',
+};
 /** An ABAP SQL SELECT: on compact, `HandlerGetData` with `sql_query`. */
 export const SQL_READ: ToolNames = {
   core: 'GetSqlQuery',

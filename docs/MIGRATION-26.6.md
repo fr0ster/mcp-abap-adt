@@ -666,6 +666,16 @@ binary (`mcp-abap-adt-compact`) serves the leftover sessions, `mcp-abap-adt-comp
 An access entry with an old name stops the start: it names nothing among the compact tools; write the new entry from
 the table. `HandlerSession` alone covers every action of the transport.
 
+## Compact per-tool schemas no longer exported
+
+`@mcp-abap-adt/lib/compact-shared` no longer exports `compactDeletionCheckSchema`, `compactUnitTestRunSchema` and
+`compactProfileScheduleSchema`: the tools they described (`HandlerDeletionCheck`, `HandlerUnitTestRun`,
+`HandlerProfileSchedule`) are gone from compact; their calls are `HandlerWrite` `delete_check`, `HandlerRun` `unit_run` and `HandlerRun`
+`schedule` now. An embedder that built its own tool from one of them takes the served definition instead: the
+entry builders stay, and each entry carries its `toolDefinition`: `@mcp-abap-adt/compact-readonly-entries` exports
+`compactReadOnlyEntries` and `compactDataEntries`, `@mcp-abap-adt/compact-modify` `compactModifyEntries` and
+`compactRunEntries`, each with its handler groups and routes, as before.
+
 ## Compact resources under HandlerResource
 
 The compact binaries serve the resource tools as actions of one tool, `HandlerResource`. A resource is the MCP

@@ -262,7 +262,9 @@ const FULL: BatchEntryCase[] = [
   },
   { tool: 'GetTableContents', args: { table_name: 'TAB_A', max_rows: 100 } },
   { tool: 'GetATCRunStatus', args: { run_id: 'RUN_A' } },
+  { tool: 'GetATCFindings', args: { worklist_id: 'WORKLIST_A' } },
   { tool: 'ListATCResults', args: { created_by: '*' } },
+  { tool: 'GetATCResult', args: { display_id: 'RESULT_A' } },
   { tool: 'RuntimeListProfilerTraceFiles', args: {} },
   ...['hitlist', 'statements', 'db_accesses'].map((view) => ({
     tool: 'RuntimeGetProfilerTraceData',
@@ -567,7 +569,15 @@ const COMPACT: BatchEntryCase[] = [
     },
   },
   { tool: 'HandlerTest', args: { action: 'atc_status', run_id: 'RUN_A' } },
+  {
+    tool: 'HandlerTest',
+    args: { action: 'atc_findings', worklist_id: 'WORKLIST_A' },
+  },
   { tool: 'HandlerTest', args: { action: 'atc_results', created_by: '*' } },
+  {
+    tool: 'HandlerTest',
+    args: { action: 'atc_result', display_id: 'RESULT_A' },
+  },
   {
     tool: 'HandlerGetData',
     args: { sql_query: 'SELECT * FROM TAB_A', max_rows: 100 },

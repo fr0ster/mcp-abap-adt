@@ -175,8 +175,8 @@
       },
       {
         "name": "GetATCFindings",
-        "description": "[read-only] Reads the findings of an ATC run by its worklist, whether the run was waited for or goes on in the background. Runs on an ABAP session of its own and answers its result in the call.",
-        "schema": "57dfa5fdeb507291373d7fcf8966ee717c47a86e7229427a47d10c46abf05938"
+        "description": "[read-only] Reads the findings of an ATC run by its worklist, whether the run was waited for or goes on in the background. Runs on an ABAP session of its own and answers its result in the call. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "schema": "784e021643af294fa172c60991461b73dd59bc101d8b5413dc5074b41e5f417f"
       },
       {
         "name": "ListATCResults",
@@ -185,8 +185,8 @@
       },
       {
         "name": "GetATCResult",
-        "description": "[read-only] Reads a stored ATC result by its display ID: its findings and the counts per priority. Runs on an ABAP session of its own and answers its result in the call.",
-        "schema": "213b52ab885f01574ebe7b19ea74e645c48b50993c20bb4ff7e104117b8d25ae"
+        "description": "[read-only] Reads a stored ATC result by its display ID: its findings and the counts per priority. Runs on an ABAP session of its own and answers its result in the call. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "schema": "beaaaf32f72bf2d2f1915bdb4495626d09f4522d723a75e7536ac276c8500ce4"
       },
       {
         "name": "RuntimeAnalyzeProfilerTrace",

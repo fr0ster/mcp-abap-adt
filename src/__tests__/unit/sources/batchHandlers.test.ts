@@ -101,11 +101,9 @@ const LONG_BY_REQUESTS: Readonly<
   ListTransports: 'independent',
   GetSqlQuery: 'independent',
   GetTableContents: 'independent',
-  // A class method finding's line: the class's object structure, read
-  // after the findings (#496).
-  GetATCFindings: 'chained',
+  GetATCFindings: 'independent',
   ListATCResults: 'independent',
-  GetATCResult: 'chained',
+  GetATCResult: 'independent',
   RuntimeGetProfilerTraceData: 'independent',
   RuntimeAnalyzeProfilerTrace: 'independent',
   HandlerGetData: 'independent',

@@ -185,10 +185,14 @@ function placed(
  * `findings` with each class method finding's `line` placed in the class
  * source; every other finding as it is. Each class's object structure is
  * read once (`read`); a read that ends the call is answered as it came.
+ * Without `read` — a call recorded in a batch or an envelope, where no
+ * request can follow an answer (owner, 2026-12-28) — a class method finding
+ * keeps `method` and `method_line`, and `line_note` says where its line
+ * comes from.
  */
 export async function placeMethodLines(
   findings: readonly AtcFindingFull[],
-  read: ClassStructureRead,
+  read: ClassStructureRead | undefined,
 ): Promise<IAdtResponse<AtcFindingFull[], IAdtError>> {
   const structures = new Map<string, ClassStructure>();
   const out: AtcFindingFull[] = [];
@@ -201,6 +205,13 @@ export async function placeMethodLines(
       finding.line_note !== undefined
     ) {
       out.push(finding);
+      continue;
+    }
+    if (read === undefined) {
+      out.push({
+        ...finding,
+        line_note: `Line ${method_line} of method ${method}: the class source line is read only by a direct call, not in a batch or an envelope.`,
+      });
       continue;
     }
     const className = classOf(finding.location);

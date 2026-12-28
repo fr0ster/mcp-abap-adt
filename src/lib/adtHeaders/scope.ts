@@ -53,3 +53,12 @@ export const adtCallScope = new AsyncLocalStorage<AdtCallScope>();
 export function asRecordedCall<T>(fn: () => T): T {
   return adtCallScope.run({ recorded: true }, fn);
 }
+
+/**
+ * Whether the running call is recorded in batch mode or in a read envelope
+ * (`asRecordedCall`): its requests are answered only at the batch end, so a
+ * request built from an earlier answer cannot be made.
+ */
+export function inRecordedCall(): boolean {
+  return adtCallScope.getStore()?.recorded === true;
+}

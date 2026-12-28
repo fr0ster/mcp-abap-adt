@@ -1,5 +1,6 @@
 import { AdtRuntimeClient } from '@mcp-abap-adt/adt-clients';
 import * as z from 'zod';
+import { inRecordedCall } from '../../../lib/adtHeaders/scope';
 import { answer } from '../../../lib/answer';
 import {
   longRunning,
@@ -89,12 +90,24 @@ type GetATCResultArgs = z.output<typeof TOOL_DEFINITION.inputSchema>;
 
 /**
  * The tool's answer; at `raw` what ADT sent — the documents the call's
- * reads answered, read with the tool at full (`wireAnswer`).
+ * reads answered, read with the tool at full (`wireAnswer`). A call recorded
+ * in a batch or an envelope reads the one document and nothing after it
+ * (owner, 2026-12-28): its raw is that document, as it came.
  */
 export async function handleGetATCResult(
   context: HandlerContext,
   args: GetATCResultArgs,
 ) {
+  if (levelOf(args) === 'raw' && inRecordedCall()) {
+    const { connection, logger } = context;
+    const atc = new AdtRuntimeClient(connection, logger).getAtc(ourAtc);
+    return answer(
+      { tool: 'GetATCResult', detail: detailOf(args) },
+      () =>
+        atc.getResult(args.display_id.trim(), { analyse: analyseException }),
+      (document) => String(document ?? ''),
+    );
+  }
   if (levelOf(args) === 'raw') {
     return wireAnswer(
       {
@@ -128,7 +141,8 @@ async function answeredGetATCResult(
       const reading = parseAtcResult(String(response.getResult().value ?? ''));
       const placed = await placeMethodLines(
         reading.findings,
-        classStructureRead(context),
+        // Recorded in a batch or an envelope, no request follows an answer.
+        inRecordedCall() ? undefined : classStructureRead(context),
       );
       if (!placed.ok) return placed;
       return succeeded({ ...reading, findings: placed.getResult().value });

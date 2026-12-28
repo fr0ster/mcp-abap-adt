@@ -40,6 +40,7 @@ import {
   handleRunATC,
   TOOL_DEFINITION,
 } from '../../handlers/atc/high/handleRunATC';
+import { asRecordedCall } from '../../lib/adtHeaders/scope';
 import { ATC_OBJECT_TYPES } from '../../lib/adtProjections';
 import { defineTool } from '../../lib/handlers/interfaces';
 import {
@@ -501,6 +502,74 @@ describe("a class method finding's line, placed in the class source (#496)", () 
       { status: 200, body: worklist },
       { status: 403, body: 'No authorization' },
     ]);
+  });
+
+  // Kept in batch mode and in envelopes (owner, 2026-12-28): a recorded
+  // call's requests are answered at the batch end, so no structure read can
+  // follow the findings. The recorded call runs as the dispatch runs it.
+  describe('recorded in a batch or an envelope', () => {
+    async function recorded(
+      worklist: string,
+      detail: 'terse' | 'full' | 'raw' = 'full',
+    ) {
+      const connection = recordingConnection([]);
+      declareSystemKind(connection, 'onprem');
+      atc = { getFindings: async () => okResponse(worklist) };
+      const result: any = await asRecordedCall(() =>
+        handleGetATCFindings({ connection, logger: undefined } as any, {
+          worklist_id: 'WL1',
+          detail,
+        }),
+      );
+      return { result, urls: connection.requests.map((r) => r.url) };
+    }
+
+    it('an absolute link gives its line, and nothing more is read', async () => {
+      const { result, urls } = await recorded(
+        exampleWorklist(`${EXAMPLE_SOURCE}#start=138,0`),
+      );
+      assertMatchObject(payload(result).findings[0], { line: 138 });
+      assert.equal('line_note' in payload(result).findings[0], false);
+      assert.deepStrictEqual(urls, []);
+    });
+
+    it('a class method finding: method and method_line, no line, line_note says a direct call reads it; nothing more is read', async () => {
+      const { result, urls } = await recorded(
+        exampleWorklist(methodAt('EXAMPLE_METHOD', 5)),
+      );
+      assert.equal(result.isError, false, result.content[0].text);
+      const [finding] = payload(result).findings;
+      assert.equal(finding.line, undefined);
+      assertMatchObject(finding, {
+        method: 'EXAMPLE_METHOD',
+        method_line: 5,
+        line_note:
+          'Line 5 of method EXAMPLE_METHOD: the class source line is read only by a direct call, not in a batch or an envelope.',
+      });
+      assert.deepStrictEqual(urls, []);
+    });
+
+    it('raw: the one document as it came, not an array', async () => {
+      const worklist = exampleWorklist(methodAt('EXAMPLE_METHOD', 5));
+      const { result, urls } = await recorded(worklist, 'raw');
+      assert.equal(result.isError, false);
+      assert.equal(result.content[0].text, worklist);
+      assert.deepStrictEqual(urls, []);
+    });
+
+    it('GetATCResult raw: the one document as it came', async () => {
+      const RESULT_DOCUMENT = '<?xml version="1.0"?><atcresult:result/>';
+      atc = { getResult: async () => okResponse(RESULT_DOCUMENT) };
+      const connection = recordingConnection([]);
+      declareSystemKind(connection, 'onprem');
+      const raw: any = await asRecordedCall(() =>
+        handleGetATCResult({ connection, logger: undefined } as any, {
+          display_id: 'D1',
+          detail: 'raw',
+        }),
+      );
+      assert.equal(raw.content[0].text, RESULT_DOCUMENT);
+    });
   });
 
   it('GetATCResult places the line the same way', async () => {

@@ -10,7 +10,8 @@
  * - routes sql+temporary-class (`--enable-data-tools
  *   --allow-workaround`), sql (`--enable-data-tools` alone) and
  *   temporary-class (`--allow-workaround` alone): each screen's type
- *   is D020S's (a blank there is N, a normal screen), its titles D020T's,
+ *   is D020S's (a blank there is N, a normal screen), its size D020S's
+ *   (defined NOLI / NOCO, used BZMX / BZBR), its titles D020T's,
  *   language for language, and its field texts D021T's (`GetSqlQuery`);
  *   where the class ran, the header, fields and flow logic are there
  *   (4001: 33 fields; a flow logic opening with PROCESS BEFORE OUTPUT);
@@ -93,6 +94,8 @@ interface Screen {
   /** `language|title`, sorted. */
   readonly titles: readonly string[];
   readonly fieldTexts: number;
+  /** D020S's sizes, each named: defined NOLI / NOCO, used BZMX / BZBR. */
+  readonly size: unknown;
 }
 
 /** A screen type as SE51 names it: D020S-TYPE holds a blank for a normal screen. */
@@ -113,7 +116,7 @@ function expectedOn(core: ScriptServer): Promise<ReadonlyMap<string, Screen>> {
       const list = numbers.map((screen) => `'${screen}'`).join(', ');
       const types = await sqlRows(
         core,
-        `SELECT dnum, type FROM d020s WHERE prog = '${program}' AND dnum IN ( ${list} )`,
+        `SELECT dnum, type, noli, noco, bzmx, bzbr FROM d020s WHERE prog = '${program}' AND dnum IN ( ${list} )`,
       );
       const titles = await sqlRows(
         core,
@@ -134,6 +137,16 @@ function expectedOn(core: ScriptServer): Promise<ReadonlyMap<string, Screen>> {
               .map((row) => `${col(row, 'LANG')}|${col(row, 'DTXT')}`),
           ),
           fieldTexts: texts.filter((row) => col(row, 'DYNR') === screen).length,
+          size: {
+            defined: {
+              lines: Number(col(type, 'NOLI')),
+              columns: Number(col(type, 'NOCO')),
+            },
+            used: {
+              lines: Number(col(type, 'BZMX')),
+              columns: Number(col(type, 'BZBR')),
+            },
+          },
         });
       }
     }
@@ -256,6 +269,7 @@ function listFacts(unit: unknown): Screen {
       ),
     ),
     fieldTexts: fieldTextCount(member(unit, 'field_texts')),
+    size: member(unit, 'size'),
   };
 }
 

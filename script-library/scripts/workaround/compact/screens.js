@@ -16,7 +16,7 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "{ summary, data }. read: summary — unread first, only where something was not read: each { what, why, how? }: what was not read (of every screen, or of the screens it names), why, and the option that opens a route; then screens, each { program, screen, type, field_texts, fields?, flow_lines?, routes } (field_texts the number of texts, fields and flow_lines where the class read them, routes those that gave it something: sql, temporary-class), absent: each program, or program and screen, asked for with no screen found, and class_name, deleted and delete_failed? where a temporary class was created: deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. data — each screen { program, screen, type, titles, field_texts, header?, containers?, fields?, flow_logic?, params?, unread? }: its type (N normal, M modal dialog box, I subscreen, S selection screen; from D020S, else from the header), its titles and its field texts by language ({ E: text } and { FIELD: { E: text } }), and, where the class read it, RPY_DYNPRO_READ's header, containers and fields (each with SAP's component names in lower case, a component left out where it is initial) and the flow logic as its source lines; params where the screen has any; unread says why one screen's header, fields and flow logic were not read. write: summary { written: { program, screen, created }, transport?, generated, fields, flow_lines, class_name, deleted, delete_failed? }: created true where the screen was new; data — the screen as SAP holds it after the write, read back by RPY_DYNPRO_READ in the read's shape, without titles and field texts.",
+ *   "description": "{ summary, data }. read: summary — unread first, only where something was not read: each { what, why, how? }: what was not read (of every screen, or of the screens it names), why, and the option that opens a route; then screens, each { program, screen, type, field_texts, fields?, flow_lines?, routes } (field_texts the number of texts, fields and flow_lines where the class read them, routes those that gave it something: sql, temporary-class), absent: each program, or program and screen, asked for with no screen found, and class_name, deleted and delete_failed? where a temporary class was created: deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. data — each screen { program, screen, type, size?, titles, field_texts, header?, containers?, fields?, flow_logic?, params?, unread? }: its type (N normal, M modal dialog box, I subscreen, S selection screen; from D020S, else from the header), its size from D020S, each value named — size.defined { lines, columns } the size the screen's attributes set (the header's lines and columns), size.used { lines, columns } the area its elements occupy —, its titles and its field texts by language ({ E: text } and { FIELD: { E: text } }), and, where the class read it, RPY_DYNPRO_READ's header, containers and fields (each with SAP's component names in lower case, a component left out where it is initial) and the flow logic as its source lines; params where the screen has any; unread says why one screen's header, fields and flow logic were not read. write: summary { written: { program, screen, created }, transport?, generated, fields, flow_lines, class_name, deleted, delete_failed? }: created true where the screen was new; data — the screen as SAP holds it after the write, read back by RPY_DYNPRO_READ in the read's shape, without titles and field texts.",
  *   "properties": {
  *     "summary": {"type": "object"},
  *     "data": {"type": "array"}
@@ -359,6 +359,7 @@ function readOutput(output) {
   const titles = [];
   const texts = [];
   const write = { unknown: [] };
+  const sizes = new Map();
   let current;
   let row;
   let ended = false;
@@ -393,6 +394,8 @@ function readOutput(output) {
       if (equals > 0) row[named.slice(0, equals).toLowerCase()] = named.slice(equals + 1).trimEnd();
     } else if (tag === 'L' && reading) {
       current.flow.push(rest.slice(1).trimEnd());
+    } else if (tag === 'Z') {
+      sizes.set(`${field(0)} ${field(1)}`, { NOLI: field(2), NOCO: field(3), BZMX: field(4), BZBR: field(5) });
     } else if (tag === 'T') {
       titles.push({ PROG: field(0), DYNR: field(1), LANG: field(2), DTXT: from(3) });
     } else if (tag === 'X') {
@@ -408,7 +411,27 @@ function readOutput(output) {
     }
   }
   if (!ended) throw new Error('the temporary class wrote no end mark: its output is incomplete');
+  for (const row of listed) Object.assign(row, sizes.get(`${row.PROG} ${row.DNUM}`) ?? {});
   return { read, listed, titles, texts, write };
+}
+
+/**
+ * A screen's size as D020S holds it, each value named: `defined` the size
+ * the screen's attributes set (NOLI lines, NOCO columns: the header's
+ * `lines` and `columns`), `used` the area its elements occupy (BZMX lines,
+ * BZBR columns); `{}` where the row carries neither (the list read by the
+ * class gives them on its Z lines).
+ */
+function sizeOf(row) {
+  const number = (name) => {
+    const text = cell(row, name).trim();
+    return text === '' ? undefined : Number(text);
+  };
+  const defined = { lines: number('NOLI'), columns: number('NOCO') };
+  const used = { lines: number('BZMX'), columns: number('BZBR') };
+  const given = (pair) => pair.lines !== undefined && pair.columns !== undefined;
+  if (!given(defined) && !given(used)) return {};
+  return { size: { ...(given(defined) ? { defined } : {}), ...(given(used) ? { used } : {}) } };
 }
 
 /**
@@ -433,7 +456,7 @@ function screensOf(listed, titleRows, textRows, read, order) {
     const program = cell(row, 'PROG');
     const screen = cell(row, 'DNUM');
     const key = `${program} ${screen}`;
-    const answer = { program, screen, type: cell(row, 'TYPE'), titles: {}, field_texts: {} };
+    const answer = { program, screen, type: cell(row, 'TYPE'), ...sizeOf(row), titles: {}, field_texts: {} };
     for (const title of titles.get(key) ?? []) answer.titles[cell(title, 'LANG')] = cell(title, 'DTXT');
     const fieldTexts = [...(texts.get(key) ?? [])].sort((first, second) => cell(first, 'FLDN').localeCompare(cell(second, 'FLDN')));
     for (const text of fieldTexts) {
@@ -464,7 +487,7 @@ function screensOf(listed, titleRows, textRows, read, order) {
 
 // ---- read ---------------------------------------------------------------------
 
-const LIST = 'SELECT prog, dnum, type FROM d020s';
+const LIST = 'SELECT prog, dnum, type, noli, noco, bzmx, bzbr FROM d020s';
 const TITLES = 'SELECT prog, dynr, lang, dtxt FROM d020t';
 const TEXTS = 'SELECT prog, dynr, lang, fldn, dtxt FROM d021t';
 
@@ -518,7 +541,15 @@ async function readScreens() {
     const whereLines = (column) => conditionParts(column).map((part) => `        ${part}`);
     const fill = [];
     if (listed === undefined) {
-      fill.push(`    ${LIST}`, '      WHERE', ...whereLines('dnum'), '      INTO CORRESPONDING FIELDS OF TABLE @screens.');
+      fill.push(
+        `    ${LIST}`,
+        '      WHERE',
+        ...whereLines('dnum'),
+        '      INTO CORRESPONDING FIELDS OF TABLE @screens.',
+        '    LOOP AT screens INTO DATA(sized).',
+        `      out->write( |${MARK}Z{ sized-prog };{ sized-dnum };{ sized-noli };{ sized-noco };{ sized-bzmx };{ sized-bzbr }| ).`,
+        '    ENDLOOP.',
+      );
     } else {
       fill.push(...listed.map((row) => `    APPEND VALUE #( prog = ${literal(cell(row, 'PROG'))} dnum = ${literal(cell(row, 'DNUM'))} type = ${literal(cell(row, 'TYPE'))} ) TO screens.`));
     }

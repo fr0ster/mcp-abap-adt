@@ -7918,13 +7918,78 @@ for (const set of SETS) {
       ]);
       const source = server.sources[0] ?? '';
       for (const fragment of [
-        'SELECT prog, dnum, type FROM d020s',
+        'SELECT prog, dnum, type, noli, noco, bzmx, bzbr FROM d020s',
         'SELECT prog, dynr, lang, dtxt FROM d020t',
         'SELECT prog, dynr, lang, fldn, dtxt FROM d021t',
       ]) {
         assert.ok(source.includes(fragment), fragment);
       }
       assert.equal(source.includes('APPEND VALUE'), false, source);
+      shortLines(server);
+    });
+
+    it('read: each screen size named from D020S — defined (NOLI, NOCO) and used (BZMX, BZBR) — by SQL, and by the class where SQL gave no list', async () => {
+      const sized = (statement: string) =>
+        statement.includes('FROM d020s')
+          ? [
+              {
+                PROG: 'ZPROG',
+                DNUM: '0100',
+                TYPE: '',
+                NOLI: '27',
+                NOCO: '120',
+                BZMX: '13',
+                BZBR: '71',
+              },
+            ]
+          : [];
+      const SIZE = {
+        defined: { lines: 27, columns: 120 },
+        used: { lines: 13, columns: 71 },
+      };
+      const bySql = objectOf(
+        await runScript(
+          code(),
+          { action: 'read', programs: ['ZPROG'] },
+          new WorkaroundServer(set, undefined, '', sized),
+          undefined,
+          { temporary: NO_TEMPORARY },
+        ),
+      );
+      assert.deepEqual(objectsOf(bySql.data)[0]?.size, SIZE);
+      assert.deepEqual(Object.keys(objectsOf(bySql.data)[0] ?? {}), [
+        'program',
+        'screen',
+        'type',
+        'size',
+        'titles',
+        'field_texts',
+      ]);
+      const output = [
+        'RSC:ZZPROG;0100;27;120;13;71',
+        'RSC:S0;ZPROG;0100;',
+        'RSC:H',
+        'RSC:VTYPE=N',
+        'RSC:VLINES=027',
+        'RSC:VCOLUMNS=120',
+        'RSC:END',
+      ].join('\n');
+      const server = new WorkaroundServer(set, undefined, output, undefined);
+      const byClass = objectOf(
+        await runScript(
+          code(),
+          { action: 'read', programs: ['ZPROG'] },
+          server,
+        ),
+      );
+      assert.deepEqual(objectsOf(byClass.data)[0]?.size, SIZE);
+      const source = server.sources[0] ?? '';
+      assert.ok(
+        source.includes(
+          '{ sized-noli };{ sized-noco };{ sized-bzmx };{ sized-bzbr }',
+        ),
+        source,
+      );
       shortLines(server);
     });
 

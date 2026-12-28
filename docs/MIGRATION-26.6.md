@@ -569,7 +569,7 @@ a person wrote it down: in an access list or a tool profile, and in a script of 
 | `HandlerAbapGit` with a write or `branch_info` | unchanged | unchanged |
 
 `--set ro` serves `HandlerAbapGit` with its reads alone, `branch_info` among them on the cloud, hinted read-only; the
-writes are not served there. A field one action needs is refused as `<field> is required for <action>`, and a field
+writes are not served there. Core's `--set ro` serves `GetAbapGitBranchInfo` on the cloud the same way. A field one action needs is refused as `<field> is required for <action>`, and a field
 the chosen action does not take as `<field> is not an argument of action <action>`: a call that carried an unused
 argument (a `repository_key` beside `link`) is refused now.
 

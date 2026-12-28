@@ -514,7 +514,9 @@ const READ_ONLY_CHECK_RUN = [
 
 /**
  * What both `ro` sets serve and is no read: the tools that debug or run code
- * (owner, 2026-12-19: writing code is `rw`, running it is `ro`).
+ * (owner, 2026-12-19: writing code is `rw`, running it is `ro`), and the
+ * abapGit branch info, which links and unlinks to answer and changes no
+ * development object (spec §12.8, as compact's `branch_info`).
  */
 const RUNS_CODE: ReadonlySet<string> = new Set([
   'RuntimeRunClass',
@@ -532,6 +534,8 @@ const RUNS_CODE: ReadonlySet<string> = new Set([
   'HandlerScript',
   // A session ended at SAP, which frees its locks.
   'LogoffLeftoverSession',
+  // A branch read by linking the repository and removing the link.
+  'GetAbapGitBranchInfo',
 ]);
 const debugsOrRuns = (name: string): boolean =>
   RUNS_CODE.has(name) ||

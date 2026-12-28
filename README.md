@@ -645,7 +645,7 @@ operation is offered where that system's abapGit serves it:
 |---|---|---|---|---|---|
 | List the linked repositories (key, package, branch, remote URL; on cloud the run state and its log key) | `ListAbapGitRepos` | `HandlerAbapGit` `repos` | yes | yes | yes |
 | Check a remote before linking: access mode and branches | `CheckAbapGitExternalRepo` | `HandlerAbapGit` `external_repo` | yes | yes | yes |
-| Read one remote branch for a package (SAP links the repository and removes the link to answer it) | `GetAbapGitBranchInfo` | `HandlerAbapGit` `branch_info` | — | yes | no |
+| Read one remote branch for a package (SAP links the repository and removes the link to answer it) | `GetAbapGitBranchInfo` | `HandlerAbapGit` `branch_info` | — | yes | yes |
 | Link a package to a remote | `LinkAbapGitRepo` | `HandlerAbapGit` `link` | yes, and imports the branch | yes, the link only | no |
 | Unlink (the objects stay) | `UnlinkAbapGitRepo` | `HandlerAbapGit` `unlink` | yes | yes | no |
 | Pull | `PullAbapGitRepo` | `HandlerAbapGit` `pull` | yes, in the call | yes, as SAP's job | no |
@@ -748,8 +748,9 @@ operation is offered where that system's abapGit serves it:
   repository list shows for that repository.
 - **On premise, `CheckAbapGitRepo` meets SAP's fault.** The on-premise backend answers the check
   with SAP's runtime error `SYNTAX_ERROR` (measured); the call returns SAP's answer as it is.
-- **Reads under `--set ro`, writes under `--set rw` alone.** `GetAbapGitBranchInfo` is a write: SAP links the
-  repository, reads the branch and removes the link, and commits. Each tool and each compact
+- **Reads under `--set ro`, writes under `--set rw` alone.** `GetAbapGitBranchInfo` (compact `branch_info`) is
+  served under `--set ro` too: SAP links the repository, reads the branch and removes the link, and commits, so it
+  is no read, but it changes no development object, which is what `ro` keeps (both families alike). Each tool and each compact
   action can be denied with `--deny-actions` (`HandlerAbapGit.push`).
 - The abapGit tools need the MCP server's admission (the repository-list read, the endpoint
   binding): an embedder's plain registration (`HandlerExporter`) registers none of them.

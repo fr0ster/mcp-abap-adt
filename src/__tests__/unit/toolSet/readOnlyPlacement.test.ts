@@ -9,7 +9,9 @@
  *   debugger start answers, and no read-only set starts a debugger;
  * - the debugger batch: its calls replay the steps of a stopped debuggee.
  *
- * And the other way round: every tool core-ro serves carries `[read-only]`.
+ * And the other way round: every tool core-ro serves carries `[read-only]`,
+ * but the runs, the debugger, the logoff and the abapGit branch info, which
+ * changes no development object.
  *
  * Run: npm test -- src/__tests__/unit/toolSet/readOnlyPlacement.test.ts
  */
@@ -42,10 +44,18 @@ const RUN_TOOLS: ReadonlySet<string> = new Set([
 /** A session ended at SAP: both sets serve it, and it is no read. */
 const LOGOFF = 'LogoffLeftoverSession';
 
-/** A tool that debugs or runs code, or ends a session. */
+/**
+ * The abapGit branch info: SAP links the repository and removes the link to
+ * answer it, so it is no read; no development object changes, so both sets
+ * serve it, as compact's `ro` serves `branch_info` (spec §12.8).
+ */
+const BRANCH_INFO = 'GetAbapGitBranchInfo';
+
+/** A tool that debugs or runs code, ends a session, or reads a branch by linking. */
 const isRuntime = (tool: ServedTool) =>
   RUN_TOOLS.has(tool.name) ||
   tool.name === LOGOFF ||
+  tool.name === BRANCH_INFO ||
   tool.name.startsWith('Debug') ||
   tool.name.startsWith('AmdpDebug');
 

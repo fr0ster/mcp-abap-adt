@@ -474,8 +474,8 @@ describe('HandlerWrite create is one POST', () => {
         assert.deepStrictEqual(answered.sent, []);
         assert.equal(answered.answer?.isError, true);
         assert.ok(
-          textOf(answered.answer).includes(
-            'Input validation error: Invalid arguments for tool HandlerWrite: object_name is required for create at object_name',
+          textOf(answered.answer).endsWith(
+            'Input validation error: Invalid arguments for tool HandlerWrite: object_name is required for create',
           ),
         );
         const alone = await run(

@@ -215,7 +215,12 @@ async function refusedWith(args: ToolArgs, words: string) {
       ),
       error.message,
     );
-    assert.ok(error.message.includes(words), error.message);
+    // One issue ends with the words: a field-led issue (§12) carries no
+    // ` at <path>` tail, so a tail after it fails here.
+    assert.ok(
+      error.message.split('\n').some((line) => line.endsWith(words)),
+      error.message,
+    );
     return true;
   });
   assert.deepEqual(connection.lines(), []);
@@ -249,7 +254,7 @@ describe('compact HandlerRead: a rule on a blank or absent field keeps its words
     [
       'a blank unit_name to a read that takes none',
       { ...CLASS, read: 'CLASS_DEFINITION', unit_name: ' ' },
-      'unit_name is not an argument of read CLASS_DEFINITION at unit_name',
+      'unit_name is not an argument of read CLASS_DEFINITION',
     ],
   ] as const) {
     it(name, async () => {
@@ -279,22 +284,22 @@ describe('compact HandlerRead read and list: refused by the schema, nothing sent
     [
       'a method read without its name',
       { ...CLASS, read: 'METHOD_BODY' },
-      'unit_name is required for CLASS at unit_name',
+      'unit_name is required for CLASS',
     ],
     [
       'a method read with a blank name',
       { ...CLASS, read: 'METHOD_BODY', unit_name: ' ' },
-      'unit_name is required for CLASS at unit_name',
+      'unit_name is required for CLASS',
     ],
     [
       'a class definition with a name',
       { ...CLASS, read: 'CLASS_DEFINITION', unit_name: 'PUB' },
-      'unit_name is not an argument of read CLASS_DEFINITION at unit_name',
+      'unit_name is not an argument of read CLASS_DEFINITION',
     ],
     [
       'read and list together',
       { ...CLASS, read: 'CLASS_DEFINITION', list: 'METHODS' },
-      'read and list cannot be used together at read',
+      'read and list cannot be used together',
     ],
     [
       'read beside targets',
@@ -303,47 +308,47 @@ describe('compact HandlerRead read and list: refused by the schema, nothing sent
         read: 'CLASS_DEFINITION',
         targets: [{ address: { type: 'CLAS/OM', name: 'PUB' } }],
       },
-      'targets is not an argument of read CLASS_DEFINITION at targets',
+      'targets is not an argument of read CLASS_DEFINITION',
     ],
     [
       'list beside targets',
       { ...PROGRAM, list: 'EVENTS', targets: PROGRAM_TARGET },
-      'targets is not an argument of list EVENTS at targets',
+      'targets is not an argument of list EVENTS',
     ],
     [
       'list beside a view',
       { ...PROGRAM, list: 'EVENTS', view: 'kinds' },
-      'view is not an argument of HandlerRead',
+      'view is not an argument of HandlerRead: name the object by object_name.',
     ],
     [
       'list with a line range',
       { ...PROGRAM, list: 'EVENTS', start_line: 1 },
-      'start_line is not an argument of list EVENTS at start_line',
+      'start_line is not an argument of list EVENTS',
     ],
     [
       'list with a unit name',
       { ...PROGRAM, list: 'EVENTS', unit_name: 'CALC' },
-      'unit_name is not an argument of list EVENTS at unit_name',
+      'unit_name is not an argument of list EVENTS',
     ],
     [
       'an end line alone on a signature',
       { ...CLASS, read: 'METHOD_DEFINITION', unit_name: 'PUB', end_line: 3 },
-      'end_line is not an argument of read METHOD_DEFINITION at end_line',
+      'end_line is not an argument of read METHOD_DEFINITION',
     ],
     [
       'an occurrence outside EVENT_BODY',
       { ...PROGRAM, read: 'FORM_BODY', unit_name: 'CALC', occurrence: 1 },
-      'occurrence is not an argument of read FORM_BODY at occurrence',
+      'occurrence is not an argument of read FORM_BODY',
     ],
     [
       'a range on a signature',
       { ...CLASS, read: 'METHOD_DEFINITION', unit_name: 'PUB', start_line: 3 },
-      'start_line is not an argument of read METHOD_DEFINITION at start_line',
+      'start_line is not an argument of read METHOD_DEFINITION',
     ],
     [
       'a name without read',
       { ...PROGRAM, unit_name: 'CALC' },
-      'part elements needs targets, read or list',
+      'part elements needs targets, read or list; part outline browses the outline',
     ],
     [
       'a name beside targets, without read',
@@ -370,12 +375,12 @@ describe('compact HandlerRead read and list: refused by the schema, nothing sent
         read: 'FUNCTION_MODULE_BODY',
         parent_name: '',
       },
-      'parent_name is required for FUNCTION_MODULE at parent_name',
+      'parent_name is required for FUNCTION_MODULE',
     ],
     [
       'a local_class outside a method read',
       { ...CLASS, read: 'CLASS_DEFINITION', local_class: 'LCL' },
-      'local_class is not an argument of read CLASS_DEFINITION at local_class',
+      'local_class is not an argument of read CLASS_DEFINITION',
     ],
     [
       'a local_class on a program',
@@ -390,7 +395,7 @@ describe('compact HandlerRead read and list: refused by the schema, nothing sent
         unit_name: 'CALC',
         program_include: 'ZINC',
       },
-      'program_include is not an argument of read FORM_BODY at program_include',
+      'program_include is not an argument of read FORM_BODY',
     ],
     [
       'a line range over two targets',
@@ -405,9 +410,20 @@ describe('compact HandlerRead read and list: refused by the schema, nothing sent
       'a line range requires exactly one target at targets',
     ],
     [
+      'a blank enhancement host, by its place',
+      {
+        part: 'enhancements',
+        objects: [
+          { object_type: 'CLASS', object_name: 'ZCL_A' },
+          { object_type: 'PROGRAM', object_name: '  ' },
+        ],
+      },
+      'objects[1].object_name is required for enhancements',
+    ],
+    [
       'elements of a blank name',
       { ...CLASS, object_name: '  ', read: 'CLASS_DEFINITION' },
-      'object_name is required for CLASS at object_name',
+      'object_name is required for CLASS',
     ],
   ] as const) {
     it(`${name}`, async () => {
@@ -440,7 +456,7 @@ describe('compact HandlerRead list: a unit field is refused once, by the list', 
           assert.ok(error instanceof Error);
           assert.equal(
             error.message,
-            `Input validation error: Invalid arguments for tool HandlerRead: ${field} is not an argument of list ${field === 'local_class' ? 'METHODS' : 'EVENTS'} at ${field}`,
+            `Input validation error: Invalid arguments for tool HandlerRead: ${field} is not an argument of list ${field === 'local_class' ? 'METHODS' : 'EVENTS'}`,
           );
           return true;
         },
@@ -471,12 +487,12 @@ describe('compact HandlerRead outline: its view rules, refused by the schema, no
     [
       'an offset without limit',
       { ...OUTLINE, outline_view: 'index', offset: 1 },
-      'limit is required for CLASS at limit',
+      'limit is required for CLASS',
     ],
     [
       'an outline naming no object',
       { object_type: 'CLASS', part: 'outline' },
-      'object_name is required for CLASS at object_name',
+      'object_name is required for CLASS',
     ],
     [
       'an outline at detail medium',
@@ -502,32 +518,32 @@ describe('compact HandlerRead history parts: refused by the schema, nothing sent
     [
       'a version list naming no object',
       { object_type: 'CLASS', part: 'versions' },
-      'object_name is required for versions at object_name',
+      'object_name is required for versions',
     ],
     [
       'a version list of a blank name',
       { object_type: 'CLASS', object_name: '  ', part: 'versions' },
-      'object_name is required for versions at object_name',
+      'object_name is required for versions',
     ],
     [
       'a version source without its link',
       { object_type: 'CLASS', part: 'version_source' },
-      'content_uri is required for version_source at content_uri',
+      'content_uri is required for version_source',
     ],
     [
       'a version source with a blank link',
       { object_type: 'CLASS', part: 'version_source', content_uri: '' },
-      'content_uri is required for version_source at content_uri',
+      'content_uri is required for version_source',
     ],
     [
       'a version diff without its old link',
       { object_type: 'CLASS', part: 'version_diff', content_uri_to: LINK },
-      'content_uri_from is required for version_diff at content_uri_from',
+      'content_uri_from is required for version_diff',
     ],
     [
       'a version diff without its new link',
       { object_type: 'CLASS', part: 'version_diff', content_uri_from: LINK },
-      'content_uri_to is required for version_diff at content_uri_to',
+      'content_uri_to is required for version_diff',
     ],
     [
       'a version source at detail full',
@@ -558,7 +574,7 @@ describe('compact HandlerRead history parts: refused by the schema, nothing sent
         part: 'versions',
         parent_name: 'ZPROG',
       },
-      'parent_name names the holder of a FUNCTION_MODULE (its function group)',
+      'parent_name names the holder of a FUNCTION_MODULE (its function group), a MESSAGE_CLASS_MESSAGE (its message class), a PROGRAM_VARIANT (its program) and, with part enhancements, an INCLUDE (its main program)',
     ],
   ] as const) {
     it(`${name}`, async () => {

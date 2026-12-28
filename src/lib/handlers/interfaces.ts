@@ -1,6 +1,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type * as z from 'zod';
 import type { HandlerContext } from '../../handlers/interfaces.js';
+import { isCompactGroupTool } from '../compact/groupTools';
 import { systemKindOf } from '../connectionFactory.js';
 import { type OutOfFlowContext, outOfFlowHandler } from '../debugger/access.js';
 import type { OwnConnectionToolName } from '../debugger/ownConnectionTools.js';
@@ -411,16 +412,37 @@ export function argumentsRefusalOf(
       );
 }
 
-/** The refusal of arguments a tool's schema does not parse: each issue, at its path. */
+/**
+ * The refusal of arguments a tool's schema does not parse: each issue, at
+ * its path. A compact group tool's issue that already begins with its field
+ * (§12: `<field> is required for <action>`, `<field> is not an argument of
+ * …`) is its whole refusal, with no path tail; every other tool's issue
+ * keeps the tail.
+ */
 export function invalidArgumentsWords(
   tool: string,
   issues: readonly z.core.$ZodIssue[],
 ): string {
-  const each = issues.map((issue) =>
-    issue.path.length === 0
+  const fieldLed = isCompactGroupTool(tool);
+  const each = issues.map((issue) => {
+    if (issue.path.length === 0) return issue.message;
+    const at = issue.path.map(String).join('.');
+    // The field as the words write it: an item by its place, `objects[1].object_name`.
+    const shown = issue.path
+      .map((key, place) =>
+        typeof key === 'number'
+          ? `[${key}]`
+          : place === 0
+            ? String(key)
+            : `.${String(key)}`,
+      )
+      .join('');
+    return fieldLed &&
+      (issue.message.startsWith(`${at} `) ||
+        issue.message.startsWith(`${shown} `))
       ? issue.message
-      : `${issue.message} at ${issue.path.map(String).join('.')}`,
-  );
+      : `${issue.message} at ${at}`;
+  });
   return `Input validation error: Invalid arguments for tool ${tool}: ${each.join('\n')}`;
 }
 

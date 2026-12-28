@@ -427,7 +427,11 @@ describe('what an action does not take is refused by name, nothing sent', () => 
       // it alone served: the schema requires it, and refuses it by name.
       for (const [entry, absent] of [
         [TRANSPORT, (name: string) => `${name} is required for ${action}`],
-        [narrowedTo(action), (name: string) => `at ${name}`],
+        // Served alone, the schema refuses it in the same words, the whole issue.
+        [
+          narrowedTo(action),
+          (name: string) => `${name} is required for ${action}"`,
+        ],
       ] as const) {
         for (const name of required) {
           const { [name]: given, ...rest } = LEAST[action];

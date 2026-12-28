@@ -783,7 +783,7 @@
     "core GetATCFindings": "cf63f467563fb104",
     "core GetATCResult": "a59363624cd91e15",
     "core GetATCRunStatus": "e567f500ce7b6422",
-    "core GetAbapGitBranchInfo": "a8e6c4f25070e612",
+    "core GetAbapGitBranchInfo": "e3353deba27c5810",
     "core GetAbapGitErrorLog": "71cbcf866abeb4d1",
     "core GetAbapGitFile": "6883412afa91b373",
     "core GetAbapGitModifiedObjects": "5786ad643ad2a6ab",

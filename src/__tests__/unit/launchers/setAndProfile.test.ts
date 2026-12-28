@@ -625,6 +625,16 @@ const runtimeOf = (names: readonly string[]): string[] =>
       LOGOFFS.includes(name) ||
       DEBUGGER_PREFIXES.some((prefix) => name.startsWith(prefix)),
   );
+/**
+ * The tools moved to the read half on purpose since the record (2026-12-28):
+ * `GetAbapGitBranchInfo` reads a remote branch and changes nothing, as
+ * compact's `HandlerAbapGit` `branch_info` under `ro` — so `ro` serves it
+ * wherever the former full set did (on a cloud system).
+ */
+const MOVED_TO_RO = ['GetAbapGitBranchInfo'];
+/** Of `names`, those moved to the read half since the record. */
+const movedOf = (names: readonly string[]): string[] =>
+  names.filter((name) => MOVED_TO_RO.includes(name));
 const without = (names: readonly string[], gone: readonly string[]) =>
   names.filter((name) => !gone.includes(name));
 const joined = (...lists: ReadonlyArray<readonly string[]>): string[] =>
@@ -852,11 +862,19 @@ describe('each pair against the binary it replaces', () => {
           ]);
           assert.deepEqual(
             now.tools,
-            joined(without(was.tools, ['UseProfile']), runtimeOf(all.tools)),
+            joined(
+              without(was.tools, ['UseProfile']),
+              runtimeOf(all.tools),
+              movedOf(all.tools),
+            ),
           );
           assert.deepEqual(
             now.scriptTools,
-            joined(was.scriptTools, runtimeOf(all.scriptTools)),
+            joined(
+              was.scriptTools,
+              runtimeOf(all.scriptTools),
+              movedOf(all.scriptTools),
+            ),
           );
           assert.deepEqual(
             now.prompts,
@@ -888,7 +906,11 @@ describe('each pair against the binary it replaces', () => {
         const all = former('core', transport, system);
         assert.deepEqual(await surface(transport, system, coreToolSets), {
           ...was,
-          scriptTools: joined(was.scriptTools, runtimeOf(all.scriptTools)),
+          scriptTools: joined(
+            was.scriptTools,
+            runtimeOf(all.scriptTools),
+            movedOf(all.scriptTools),
+          ),
         });
       });
 
@@ -965,7 +987,10 @@ describe('the deny list of the migration guide gives the former -ro', () => {
     }
 
     it(`${family}: every entry names a tool ro added, and nothing the former -ro served`, () => {
-      const added = runtimeOf(former(family, 'stdio', 'onprem').tools);
+      const added = joined(
+        runtimeOf(former(family, 'stdio', 'onprem').tools),
+        movedOf(former(family, 'stdio', 'cloud').tools),
+      );
       const was = former(`${family}-ro`, 'stdio', 'onprem').tools;
       for (const entry of documentedDenyList(command).split(',')) {
         const formerTool = FORMER_TOOL_OF.get(entry);

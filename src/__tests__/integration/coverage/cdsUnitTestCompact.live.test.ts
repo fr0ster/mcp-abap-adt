@@ -3,9 +3,11 @@
  * 2026-12-28): its create is its class's create request alone; its tests go
  * in through the explicit chain every type takes — `lock` of the class,
  * `update` of the `CDS_UNIT_TEST` with the `lock_handle`, `unlock`,
- * `activate` — and `HandlerWrite` `delete` removes it. The view under test
- * is the configuration's shared one (`cds_unit_test` case `full_workflow`),
- * read only. The class is the run's own, in the package the coverage suites
+ * `activate` — and `HandlerWrite` `delete` removes it (the class's
+ * deletion). The create, the update and the delete are its coverage rows
+ * (`liveCall`); the lock, unlock, activate and reads are other suites'
+ * (`livePrepare`). The view under test is the configuration's shared one
+ * (`cds_unit_test` case `full_workflow`), read only. The class is the run's own, in the package the coverage suites
  * create in (`ownPackage`, `$TMP` on premise): its name read free first and
  * recorded for cleanup before its create, deleted at the end and read
  * absent.
@@ -130,7 +132,7 @@ liveSuite(
           lock_handle: handle,
         });
       }
-      const written = await livePrepare('HandlerWrite', {
+      const written = await liveCall('HandlerWrite', {
         action: 'update',
         object_type: 'CDS_UNIT_TEST',
         object_name: CLASS_NAME,
@@ -166,15 +168,13 @@ liveSuite(
       );
       assert.ok(read.text.toLowerCase().includes('methods passes'), read.text);
 
-      succeeded(
-        'HandlerWrite delete CDS_UNIT_TEST',
-        await livePrepare('HandlerWrite', {
-          action: 'delete',
-          object_type: 'CDS_UNIT_TEST',
-          object_name: CLASS_NAME,
-          transport_request: request(),
-        }),
-      );
+      const deleted = await liveCall('HandlerWrite', {
+        action: 'delete',
+        object_type: 'CDS_UNIT_TEST',
+        object_name: CLASS_NAME,
+        transport_request: request(),
+      });
+      succeeded('HandlerWrite delete CDS_UNIT_TEST', deleted);
       await expectAbsent(classRead);
       forgetCreated('DeleteCdsUnitTest', {
         class_name: CLASS_NAME,

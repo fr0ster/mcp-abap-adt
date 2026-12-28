@@ -16,7 +16,6 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { after, describe, it } from 'node:test';
-import { handleGetAbapGitBranchInfo } from '../../../handlers/abapgit/high/handleGetAbapGitBranchInfo';
 import { handleLinkAbapGitRepo } from '../../../handlers/abapgit/high/handleLinkAbapGitRepo';
 import { handlePullAbapGitRepo } from '../../../handlers/abapgit/high/handlePullAbapGitRepo';
 import { handleCheckAbapGitExternalRepo } from '../../../handlers/abapgit/readonly/handleCheckAbapGitExternalRepo';
@@ -1005,18 +1004,6 @@ CASES['CheckAbapGitExternalRepo its branches'] = (detail) =>
       }),
     ABAPGIT_BOUND,
     externalRepo(),
-  );
-CASES['GetAbapGitBranchInfo a branch with its folder logic'] = (detail) =>
-  abapGitRun(
-    (context) =>
-      handleGetAbapGitBranchInfo(context, {
-        url: REPO_URL,
-        branch: 'refs/heads/main',
-        package_name: REPO_PACKAGE,
-        detail: abapGitLevel(detail),
-      }),
-    { sendUrl: REPO_URL, credentials: null },
-    externalRepo({ folderLogic: true }),
   );
 CASES['GetAbapGitModifiedObjects what a pull would overwrite'] = (detail) =>
   abapGitRun(

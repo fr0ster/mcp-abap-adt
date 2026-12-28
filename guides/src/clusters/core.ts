@@ -459,7 +459,6 @@ export const CORE_CLUSTERS: FamilyClusters = {
     'ListAbapGitRepos',
     'CheckAbapGitRepo',
     'GetAbapGitFile',
-    'GetAbapGitBranchInfo',
     'GetAbapGitModifiedObjects',
     'GetAbapGitErrorLog',
     'PullAbapGitRepo',

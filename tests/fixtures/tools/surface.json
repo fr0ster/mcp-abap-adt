@@ -1969,12 +1969,6 @@
   },
   {
     "group": "abapgit",
-    "name": "GetAbapGitBranchInfo",
-    "inputs": "url*, branch*, package_name*, detail",
-    "available_in": "cloud"
-  },
-  {
-    "group": "abapgit",
     "name": "LinkAbapGitRepo",
     "inputs": "package_name*, url*, branch*, transport_request, background",
     "available_in": "(everywhere)"

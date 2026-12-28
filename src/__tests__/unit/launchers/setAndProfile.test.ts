@@ -222,9 +222,14 @@ function recorded(kind: string): readonly string[] {
 
 /**
  * The tools removed on purpose since the record: GetIncludesList (owner,
- * 2026-12-25; a program's includes are its outline's `PROG/I` elements).
+ * 2026-12-25; a program's includes are its outline's `PROG/I` elements),
+ * GetAbapGitBranchInfo (owner, 2026-12-28; SAP answers it only through a
+ * temporary link: the workaround script abapgit-branch-info).
  */
-const REMOVED_TOOLS: ReadonlySet<string> = new Set(['GetIncludesList']);
+const REMOVED_TOOLS: ReadonlySet<string> = new Set([
+  'GetIncludesList',
+  'GetAbapGitBranchInfo',
+]);
 
 /**
  * The group of the library's scripts renamed on purpose since the record,
@@ -1089,6 +1094,9 @@ for (const transport of TRANSPORTS) {
               'HandlerTransportCreate',
               'HandlerDumpList',
               'GetIncludesList',
+              // Removed: SAP answers it only through a temporary link (owner, 2026-12-28).
+              'GetAbapGitBranchInfo',
+              'HandlerAbapGit.branch_info',
               // Joined into HandlerScript (compact regroup).
               'HandlerScriptRun',
               'HandlerBackgroundRunGet',

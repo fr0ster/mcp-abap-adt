@@ -27,7 +27,6 @@ import type {
   IAbapRequestOptions,
   IAdtWireResponse,
 } from '@mcp-abap-adt/interfaces-adt-connection';
-import { handleGetAbapGitBranchInfo } from '../../../handlers/abapgit/high/handleGetAbapGitBranchInfo';
 import { handleLinkAbapGitRepo } from '../../../handlers/abapgit/high/handleLinkAbapGitRepo';
 import { handlePullAbapGitRepo } from '../../../handlers/abapgit/high/handlePullAbapGitRepo';
 import { handlePushAbapGitRepo } from '../../../handlers/abapgit/high/handlePushAbapGitRepo';
@@ -100,18 +99,6 @@ const TOOLS: ReadonlyArray<{
       }),
     admission: URL_ROUTE,
     document: externalRepo(),
-  },
-  {
-    name: 'GetAbapGitBranchInfo',
-    call: (context) =>
-      handleGetAbapGitBranchInfo(context, {
-        url: REPO_URL,
-        branch: 'refs/heads/main',
-        package_name: 'ZPKG',
-        detail: 'full',
-      }),
-    admission: URL_ROUTE,
-    document: externalRepo({ folderLogic: true }),
   },
   {
     name: 'LinkAbapGitRepo',

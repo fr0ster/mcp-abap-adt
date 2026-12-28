@@ -655,10 +655,10 @@ describe('the --init-conf file names only what its binary serves', () => {
       textOf(core).includes('(cloud only)'),
       'a cloud-only tool is marked',
     );
-    const gitBranch = actionCatalogue(coreToolSets).find(
-      (each) => each.text === 'GetAbapGitBranchInfo',
+    const gitErrorLog = actionCatalogue(coreToolSets).find(
+      (each) => each.text === 'GetAbapGitErrorLog',
     );
-    assert.ok(gitBranch?.words.endsWith(' (cloud only)'));
+    assert.ok(gitErrorLog?.words.endsWith(' (cloud only)'));
   });
 
   it('allow-actions says a (w) entry does nothing under set: ro, the default', () => {

@@ -566,9 +566,9 @@ a person wrote it down: in an access list or a tool profile, and in a script of 
 | Old call | `HandlerAbapGit` with | Access entry |
 | --- | --- | --- |
 | `HandlerAbapGitGet` with `action: "<read>"` (`repos`, `external_repo`, `modified_objects`, `staging`, `checks`, `file`, `error_log`) | the same `action` and arguments | `HandlerAbapGit.<read>` |
-| `HandlerAbapGit` with a write or `branch_info` | unchanged | unchanged |
+| `HandlerAbapGit` with a write | unchanged | unchanged |
 
-`--set ro` serves `HandlerAbapGit` with its reads alone, `branch_info` among them on the cloud, hinted read-only; the
+`--set ro` serves `HandlerAbapGit` with its reads alone, hinted read-only; the
 writes are not served there. A field one action needs is refused as `<field> is required for <action>`, and a field
 the chosen action does not take as `<field> is not an argument of action <action>`: a call that carried an unused
 argument (a `repository_key` beside `link`) is refused now.
@@ -852,6 +852,19 @@ elements of type `PROG/I` in its outline; read each one on its own.
 | --- | --- | --- |
 | `GetIncludesList` | `GetObjectOutline` with `element_types: ["PROG/I"]`, then `GetInclude` or `GetSourcePart` per include | `GetObjectOutline`, `GetInclude`, `GetSourcePart` |
 | `HandlerRepository` with `action: "include_tree"` | `HandlerRead` `PROGRAM` with `part: "outline"` and `element_types: ["PROG/I"]`, then `HandlerRead` `INCLUDE` per include | `HandlerRead.PROGRAM.outline`, `HandlerRead.INCLUDE` |
+
+An access entry naming either (`--deny-actions`, `--allow-actions`, `--script-only-actions`, a profile of the YAML
+file) stops the start: it names nothing among the core or the compact tools, and the message says so.
+
+## The branch info of a remote repository (removed tools)
+
+`GetAbapGitBranchInfo` and the `branch_info` action of compact `HandlerAbapGit` are gone, from every set and profile.
+SAP answers a branch's settings for a package only by linking the repository to the package, reading its settings,
+removing the link and committing: a write to read, which a tool does not do on its own.
+
+| Old call | Now | Access entry |
+| --- | --- | --- |
+| `GetAbapGitBranchInfo`, `HandlerAbapGit` with `action: "branch_info"` (ABAP Cloud) | the library's workaround script `abapgit-branch-info` (`RunScripts` / compact `HandlerScript`), served under `--allow-workaround`: it links the repository, reads the branch's settings and removes only the link it made; the branches of a remote without a link: `CheckAbapGitExternalRepo` / `HandlerAbapGit` `external_repo` | the script's run tool; `LinkAbapGitRepo`, `UnlinkAbapGitRepo` (`HandlerAbapGit.link`, `.unlink`) for its calls |
 
 An access entry naming either (`--deny-actions`, `--allow-actions`, `--script-only-actions`, a profile of the YAML
 file) stops the start: it names nothing among the core or the compact tools, and the message says so.

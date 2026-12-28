@@ -156,7 +156,8 @@ describe('the coverage ledger guard', () => {
     // five): one more.
     // GetCdsUnitTest, GetCdsUnitTestStatus and GetCdsUnitTestResult (owner,
     // 2026-12-26): three more.
-    assert.equal(new Set(served.map((tool) => tool.name)).size, 353);
+    // GetAbapGitBranchInfo removed (owner, 2026-12-28): one fewer.
+    assert.equal(new Set(served.map((tool) => tool.name)).size, 352);
     assertEquals(of(findings, 'served-mismatch'), []);
   });
 

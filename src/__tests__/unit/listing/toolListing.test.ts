@@ -207,7 +207,6 @@ const COMPACT_ROUTES: Readonly<Record<string, readonly Route[]>> = {
     ['modified_objects', 'GetAbapGitModifiedObjects'],
     ['staging', 'GetAbapGitStaging'],
     ['error_log', 'GetAbapGitErrorLog'],
-    ['branch_info', 'GetAbapGitBranchInfo'],
   ].map(([action = '', target = '']) => ({
     target,
     prefix: [on('action', action)],

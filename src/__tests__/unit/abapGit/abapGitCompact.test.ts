@@ -1,7 +1,7 @@
 /**
  * The compact abapGit tool (spec §7, §12): `HandlerAbapGit` in the compact
- * set with every action, in the compact read-only set with the reads alone
- * (`branch_info` counted as a read), hinted there; each variant's enum
+ * set with every action, in the compact read-only set with the reads alone,
+ * hinted there; `branch_info` in no set (owner, 2026-12-28); each variant's enum
  * holds only what that system kind serves; each action is deniable; each
  * action reaches its full tool's path with the same handoff — the same
  * request, the same answer.
@@ -64,6 +64,7 @@ function compactEntry(name: string, readOnly = false): HandlerEntry {
   return found;
 }
 
+/** Every candidate value, `branch_info` (removed) among them so the enums are seen to refuse it. */
 const ALL_ACTIONS = [
   'repos',
   'external_repo',
@@ -99,7 +100,6 @@ const CLOUD_READS = [
   'checks',
   'file',
   'error_log',
-  'branch_info',
 ];
 
 describe('the compact abapGit tool: registration', () => {
@@ -133,7 +133,15 @@ describe('the compact abapGit tool: registration', () => {
     assert.equal(tool.description.startsWith('[read-only]'), false);
   });
 
-  it('ro serves the reads alone, branch_info included, tagged and hinted', () => {
+  it('no set and no kind takes branch_info: SAP answers it only through a temporary link (owner, 2026-12-28)', () => {
+    for (const readOnly of [false, true]) {
+      const tool = compactEntry('HandlerAbapGit', readOnly).toolDefinition;
+      for (const kind of ['onprem', 'cloud'] as const)
+        assert.equal(actionsOn(tool, kind).includes('branch_info'), false);
+    }
+  });
+
+  it('ro serves the reads alone, tagged and hinted', () => {
     const tool = compactEntry('HandlerAbapGit', true).toolDefinition;
     assert.deepEqual(actionsOn(tool, 'onprem'), ONPREM_READS);
     assert.deepEqual(actionsOn(tool, 'cloud'), CLOUD_READS);
@@ -330,17 +338,6 @@ const CASES: ReadonlyArray<{
     admission: R1,
     data: '',
   },
-  {
-    action: 'branch_info',
-    kind: 'cloud',
-    args: {
-      url: REPO_URL,
-      branch: 'refs/heads/main',
-      package_name: 'ZPKG',
-    },
-    admission: URL_ROUTE,
-    data: externalRepo({ folderLogic: true }),
-  },
 ];
 
 const FULL_TOOL: Readonly<Record<string, string>> = {
@@ -356,7 +353,6 @@ const FULL_TOOL: Readonly<Record<string, string>> = {
   pull: 'PullAbapGitRepo',
   push: 'PushAbapGitRepo',
   switch_branch: 'SwitchAbapGitBranch',
-  branch_info: 'GetAbapGitBranchInfo',
 };
 
 async function runEntry(

@@ -228,21 +228,6 @@ describe('abapGitFacts — the kept fields per route', () => {
     },
   );
 
-  it('R14 branchInfo: also the folder logic, which SAP writes in the branch', () => {
-    const reduced = abapGitFacts.branchInfo(
-      answer(externalRepo('sha', { folderLogic: true })),
-    );
-    assertEqual(keysOf(reduced.facts), ['accessMode', 'branches']);
-    for (const branch of reduced.facts.branches)
-      assertEqual(keysOf(branch), [...BRANCH_KEYS, 'folderLogic'].sort());
-    assert.equal(reduced.facts.branches[0]?.folderLogic, 'FULL');
-    assert.equal(
-      reduced.facts.branches[0]?.sha1,
-      '0123456789abcdef0123456789abcdef01234567',
-    );
-    holdsNoCanary(reduced);
-  });
-
   it('R12 file: the content, with the filename and version it was asked for', () => {
     const reduced = abapGitFacts.file(answer('CLASS zcl_demo DEFINITION.'), {
       filename: 'zcl_demo.clas.abap',

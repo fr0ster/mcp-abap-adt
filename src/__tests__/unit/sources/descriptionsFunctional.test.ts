@@ -111,14 +111,12 @@ const CHANGES_THE_SYSTEM: ReadonlySet<string> = new Set([
   'DebugTakeOverListener',
   'DebugTerminate',
   'HandlerDebug',
-  // abapGit: a link, its removal, a pull, a push, a branch switch, and the
-  // read of a branch SAP answers by linking and unlinking the repository.
+  // abapGit: a link, its removal, a pull, a push, a branch switch.
   'LinkAbapGitRepo',
   'UnlinkAbapGitRepo',
   'PullAbapGitRepo',
   'PushAbapGitRepo',
   'SwitchAbapGitBranch',
-  'GetAbapGitBranchInfo',
   'HandlerAbapGit',
   // A script run, in the sets that change the system: its program calls
   // their writes.

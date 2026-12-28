@@ -9,7 +9,7 @@
  * 1b. the run log on premise, whose R1 carries no `log_link`: refused;
  * 2. link and pull while an allowed-packages or allowed-requests entry is
  *    configured (the restriction signal): refused;
- * 3. a blank `package_name` on link and branch info: refused;
+ * 3. a blank `package_name` on link: refused;
  * 4. availability: the system's discovery lists `/abapgit/repos`;
  * 5. the R1 pre-read (`listReposQuiet`), once, for a call addressed by
  *    `repository_key`; a key it does not list, an entry with a blank package
@@ -17,7 +17,7 @@
  *    refusal of the list read is the call's answer as SAP gave it (status,
  *    SAP's text), not a key it does not know;
  * 6. the package check through `IAccessChecks`, when configured: the
- *    `package_name` argument for branch info, the R1 entry's package for
+ *    `package_name` argument for link, the R1 entry's package for
  *    push, unlink and branch switch;
  * 7. the run-log pairing: `app_log_key` must be the key of the entry's
  *    `log_link` (a matching `status_link` alone does not authorise);
@@ -112,7 +112,6 @@ export interface AbapGitAdmission {
 export type AbapGitOperation =
   | 'repos'
   | 'external_repo'
-  | 'branch_info'
   | 'link'
   | 'unlink'
   | 'pull'
@@ -127,7 +126,6 @@ export type AbapGitOperation =
 const FULL_OPERATIONS: Readonly<Record<string, AbapGitOperation>> = {
   ListAbapGitRepos: 'repos',
   CheckAbapGitExternalRepo: 'external_repo',
-  GetAbapGitBranchInfo: 'branch_info',
   LinkAbapGitRepo: 'link',
   UnlinkAbapGitRepo: 'unlink',
   PullAbapGitRepo: 'pull',
@@ -150,7 +148,6 @@ const COMPACT_ACTIONS: Readonly<Record<string, readonly AbapGitOperation[]>> = {
     'checks',
     'file',
     'error_log',
-    'branch_info',
     'link',
     'unlink',
     'pull',
@@ -216,7 +213,6 @@ const KEYED_CREDENTIALED: ReadonlySet<AbapGitOperation> = new Set([
 /** The operations that send a `url` argument, bound to the approved endpoints. */
 const URL_ROUTES: ReadonlySet<AbapGitOperation> = new Set([
   'external_repo',
-  'branch_info',
   'link',
 ]);
 
@@ -308,8 +304,8 @@ export function rawAbapGitRefusal(
   if (operation === 'pull' && namesOneObjectTwice(call.args.overwrite)) {
     return new ServerRefusal('abapgit_overwrite_duplicate');
   }
-  // 3. A blank package on link and branch info.
-  if (operation === 'link' || operation === 'branch_info') {
+  // 3. A blank package on link.
+  if (operation === 'link') {
     const packageName = stringArg(call.args, 'package_name');
     if (packageName === undefined || packageName.trim() === '') {
       return new ServerRefusal('abapgit_package_required');
@@ -762,7 +758,7 @@ function packageChecked(
       : [{ argument: 'transport_request', value: request }];
   })();
   const dispatch = stringArg(call.args, 'action');
-  if (operation === 'branch_info' || operation === 'link') {
+  if (operation === 'link') {
     const packageName = stringArg(call.args, 'package_name') ?? '';
     return {
       tool: call.tool,

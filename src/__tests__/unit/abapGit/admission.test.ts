@@ -240,12 +240,10 @@ describe('the raw steps: nothing taken, nothing sent', () => {
     }
   });
 
-  it('a blank package_name is refused for link and branch info', async () => {
+  it('a blank package_name is refused for link', async () => {
     for (const [tool, args] of [
       ['LinkAbapGitRepo', { ...LINK_ARGS, package_name: ' ' }],
-      ['GetAbapGitBranchInfo', { url: REPO_URL, branch: 'main' }],
       ['HandlerAbapGit', { action: 'link', ...LINK_ARGS, package_name: '' }],
-      ['HandlerAbapGit', { action: 'branch_info', url: REPO_URL, branch: 'b' }],
     ] as const) {
       const sap = sapWith(r1());
       const { context, counts } = contextOf(sap.connection, { kind: 'cloud' });

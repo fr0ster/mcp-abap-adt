@@ -40,7 +40,6 @@ import {
   writeMediumListing,
 } from '../detail';
 import type {
-  IAbapGitBranchInfoFacts,
   IAbapGitExternalRepoFacts,
   IAbapGitModifiedObjectsFacts,
   IAbapGitObjectsFacts,
@@ -165,15 +164,12 @@ export const REPOS_ANSWERS: ListAnswerTable<
 /** A branch as the external repository answers it. */
 type Branch = IAbapGitExternalRepoFacts['branches'][number];
 
-/** A branch with its folder logic, as the branch info answers it. */
-type InfoBranch = IAbapGitBranchInfoFacts['branches'][number];
-
 /** The access mode of an external repository, its head line. */
 const accessMode = (value: { readonly accessMode: string }) => [
   { head: 'access_mode' as const, value: value.accessMode },
 ];
 
-/** The heads R13 and R14 write: the repository's access mode. */
+/** The heads R13 writes: the repository's access mode. */
 export const ACCESS_MODE_HEADS = [
   headShape(
     'access_mode',
@@ -249,85 +245,6 @@ export const EXTERNAL_REPO_ANSWERS: ListAnswerTable<
   medium: (value) =>
     writeMediumListing({
       declaration: { heads: ACCESS_MODE_HEADS, lists: EXTERNAL_REPO_MEDIUM },
-      heads: accessMode(value.facts),
-      reading: value.facts,
-    }),
-  full: facts,
-});
-
-/** R14 at terse: the branch by its name and folder logic. */
-export const BRANCH_INFO_TERSE: RowSchemas<IAbapGitBranchInfoFacts> = {
-  branches: about(
-    'for the branch',
-    rows('branches', {
-      columns: [
-        {
-          name: 'name',
-          means: 'its name',
-          cell: (branch: InfoBranch) => branch.name,
-        },
-        {
-          name: 'folder_logic',
-          means: 'how its folders map to packages',
-          cell: (branch: InfoBranch) => branch.folderLogic,
-        },
-      ],
-      header: 'always',
-    }),
-  ),
-};
-
-/** R14 at medium: the branch with its type, head and commit. */
-export const BRANCH_INFO_MEDIUM: RowSchemas<IAbapGitBranchInfoFacts> = {
-  branches: about(
-    'for the branch',
-    rows('branches', {
-      columns: [
-        {
-          name: 'name',
-          means: 'its name',
-          cell: (branch: InfoBranch) => branch.name,
-        },
-        {
-          name: 'type',
-          means: 'its type',
-          cell: (branch: InfoBranch) => branch.type,
-        },
-        {
-          name: 'is_head',
-          means: 'whether it is the head',
-          cell: (branch: InfoBranch) => yesNo(branch.isHead),
-        },
-        {
-          name: 'sha1',
-          means: 'its commit',
-          cell: (branch: InfoBranch) => branch.sha1,
-        },
-        {
-          name: 'folder_logic',
-          means: 'how its folders map to packages',
-          cell: (branch: InfoBranch) => branch.folderLogic,
-        },
-      ],
-      header: 'always',
-    }),
-  ),
-};
-
-/** R14, one branch with its folder logic, under its access mode. */
-export const BRANCH_INFO_ANSWERS: ListAnswerTable<
-  IAbapGitFactsResponse<IAbapGitBranchInfoFacts>,
-  string
-> = table({
-  terse: (value) =>
-    writeListing({
-      declaration: BRANCH_INFO_LISTING[declared],
-      heads: accessMode(value.facts),
-      reading: value.facts,
-    }),
-  medium: (value) =>
-    writeMediumListing({
-      declaration: { heads: ACCESS_MODE_HEADS, lists: BRANCH_INFO_MEDIUM },
       heads: accessMode(value.facts),
       reading: value.facts,
     }),
@@ -690,12 +607,6 @@ const EXTERNAL_REPO_TERSE_DECLARATION = {
   lists: EXTERNAL_REPO_TERSE,
 };
 
-/** BRANCH_INFO_TERSE's listing: its heads and its lists, the tool's and its writer's. */
-const BRANCH_INFO_TERSE_DECLARATION = {
-  heads: ACCESS_MODE_HEADS,
-  lists: BRANCH_INFO_TERSE,
-};
-
 /** MODIFIED_TERSE's listing: its heads and its lists, the tool's and its writer's. */
 const MODIFIED_TERSE_DECLARATION = { heads: [], lists: MODIFIED_TERSE };
 
@@ -715,9 +626,6 @@ export const REPOS_LISTING = toolListing(REPOS_TERSE_DECLARATION);
 export const EXTERNAL_REPO_LISTING = toolListing(
   EXTERNAL_REPO_TERSE_DECLARATION,
 );
-
-/** R14's terse answer as a tool's listing: its access mode, then the branch. */
-export const BRANCH_INFO_LISTING = toolListing(BRANCH_INFO_TERSE_DECLARATION);
 
 /** R6's terse answer as a tool's listing: each object a pull would overwrite a row, under its list. */
 export const MODIFIED_LISTING = toolListing(MODIFIED_TERSE_DECLARATION);

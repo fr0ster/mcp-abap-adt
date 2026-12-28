@@ -645,7 +645,6 @@ decides. The grounds, read in SAP's code:
 | Tool (compact action) | Checked | From |
 |---|---|---|
 | `LinkAbapGitRepo` (`link`), `PullAbapGitRepo` (`pull`) | refused while any entry is configured | — |
-| `GetAbapGitBranchInfo` (`branch_info`, cloud) | `package_name` against the allowed packages | the argument: the package SAP links into to answer (`CL_ABAPGIT_RES_REPO_BRANCH_EXT->post` L120, the link removed at L184) |
 | `PushAbapGitRepo` (`push`), `UnlinkAbapGitRepo` (`unlink`), `SwitchAbapGitBranch` (`switch_branch`, on premise) | the repository's package against the allowed packages | the repository list's entry for `repository_key` |
 | the reads (`ListAbapGitRepos`, `CheckAbapGitExternalRepo`, `GetAbapGitModifiedObjects`, `GetAbapGitStaging`, `CheckAbapGitRepo`, `GetAbapGitFile`, `GetAbapGitErrorLog`; the reads of `HandlerAbapGit`) | not checked, as every read | — |
 
@@ -696,7 +695,7 @@ refusal.
 ### Denied actions
 
 Each full tool is denied by its name (`PushAbapGitRepo`). The compact tool is narrowed by `action`: `HandlerAbapGit.repos`,
-`.external_repo`, `.modified_objects`, `.staging`, `.checks`, `.file`, `.error_log`, `.branch_info`,
+`.external_repo`, `.modified_objects`, `.staging`, `.checks`, `.file`, `.error_log`,
 `.link`, `.unlink`, `.pull`, `.push`, `.switch_branch`. A denied
 action leaves the tool's `action` enum and its description; a denied action given with
 `background` is refused before anything, as any denied action.

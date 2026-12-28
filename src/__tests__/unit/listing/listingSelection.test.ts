@@ -153,11 +153,6 @@ const ACTION_BESIDES: Readonly<
     modified_objects: () => ({ repository_key: 'ZX' }),
     staging: () => ({ repository_key: 'ZX' }),
     error_log: () => ({ repository_key: 'ZX', app_log_key: 'ZX' }),
-    branch_info: () => ({
-      url: 'https://example.invalid/repo.git',
-      branch: 'main',
-      package_name: 'ZX',
-    }),
   },
   HandlerSearch: {
     search_source: () => ({ query: 'x', packages: ['ZX'] }),

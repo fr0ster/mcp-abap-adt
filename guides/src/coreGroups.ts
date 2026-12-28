@@ -296,7 +296,6 @@ export const CORE_GROUP_TOOLS: Readonly<Record<ToolGroup, readonly string[]>> =
       'CheckAbapGitExternalRepo',
       'LinkAbapGitRepo',
       'CheckAbapGitRepo',
-      'GetAbapGitBranchInfo',
       'GetAbapGitStaging',
       'GetAbapGitModifiedObjects',
       'GetAbapGitFile',

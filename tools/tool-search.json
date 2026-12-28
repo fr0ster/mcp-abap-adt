@@ -4984,20 +4984,6 @@
     ],
     "semantic": "Check a remote git repository before linking it: whether it is public or private, and which branches it has."
   },
-  "GetAbapGitBranchInfo": {
-    "keywords": [
-      "abapGit",
-      "git",
-      "repository",
-      "repo",
-      "branch",
-      "branch info",
-      "folder logic",
-      "remote branch",
-      "before linking"
-    ],
-    "semantic": "Read one branch of a remote git repository for a package: its head and the folder logic it uses."
-  },
   "LinkAbapGitRepo": {
     "keywords": [
       "abapGit",
@@ -5183,8 +5169,7 @@
       "commit",
       "switch branch",
       "import",
-      "export",
-      "branch info"
+      "export"
     ],
     "members": {
       "staging": ["staging"],
@@ -5197,8 +5182,7 @@
       "unlink": ["unlink"],
       "pull": ["pull", "import"],
       "push": ["push", "commit", "export"],
-      "switch_branch": ["switch branch"],
-      "branch_info": ["branch info"]
+      "switch_branch": ["switch branch"]
     },
     "semantic": {
       "before": "Read and change abapGit repositories: ",
@@ -5210,7 +5194,6 @@
         { "member": "checks", "text": "checks" },
         { "member": "error_log", "text": "run logs" },
         { "member": "modified_objects", "text": "the modified objects" },
-        { "member": "branch_info", "text": "the branch info" },
         { "member": "link", "text": "link" },
         { "member": "unlink", "text": "unlink" },
         { "member": "pull", "text": "pull from the remote" },

@@ -37,7 +37,6 @@ const LISTED: Readonly<Record<SystemKind, readonly string[]>> = {
   cloud: [
     'ListAbapGitRepos',
     'CheckAbapGitExternalRepo',
-    'GetAbapGitBranchInfo',
     'LinkAbapGitRepo',
     'UnlinkAbapGitRepo',
     'PullAbapGitRepo',

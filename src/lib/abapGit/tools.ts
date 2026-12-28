@@ -9,7 +9,6 @@
 export const ABAPGIT_FULL_TOOLS = [
   'ListAbapGitRepos',
   'CheckAbapGitExternalRepo',
-  'GetAbapGitBranchInfo',
   'LinkAbapGitRepo',
   'UnlinkAbapGitRepo',
   'PullAbapGitRepo',

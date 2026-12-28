@@ -384,7 +384,7 @@
     "compact DiscardResource": null,
     "compact FindGuide": null,
     "compact FindTool": null,
-    "compact HandlerAbapGit": "e23eabe0baf59615",
+    "compact HandlerAbapGit": "5b3037efda155183",
     "compact HandlerAbapGitGet": null,
     "compact HandlerActivate": null,
     "compact HandlerBackgroundRunDiscard": null,
@@ -482,6 +482,7 @@
     "core GetATCFindings": "59f2ea427307e0fc",
     "core GetATCResult": "487231581e8a4f68",
     "core GetATCRunStatus": "59997a81dfa351d6",
+    "core GetAbapGitBranchInfo": null,
     "core GetAbapGitErrorLog": "e9e972f3ff322257",
     "core GetAbapGitFile": "393e2262d600e680",
     "core GetAbapGitModifiedObjects": "57e4fba0f429ff7e",
@@ -632,7 +633,7 @@
     "core WriteScript": "8bf5079d9376649a"
   },
   "pairs": {
-    "compact HandlerAbapGit": "bdecc9a160a268f2",
+    "compact HandlerAbapGit": "fefaaa549133f01f",
     "compact HandlerBatch": "8a0c894d82c9a22a",
     "compact HandlerDebug": "391b18fff54091dd",
     "compact HandlerFeed": "89e52d396f1a212d",
@@ -783,7 +784,6 @@
     "core GetATCFindings": "cf63f467563fb104",
     "core GetATCResult": "a59363624cd91e15",
     "core GetATCRunStatus": "e567f500ce7b6422",
-    "core GetAbapGitBranchInfo": "a8e6c4f25070e612",
     "core GetAbapGitErrorLog": "71cbcf866abeb4d1",
     "core GetAbapGitFile": "6883412afa91b373",
     "core GetAbapGitModifiedObjects": "5786ad643ad2a6ab",

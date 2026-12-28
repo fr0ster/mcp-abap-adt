@@ -93,9 +93,9 @@ describe('a document that is not well-formed XML is unreadable', () => {
         ),
     ],
     [
-      'R14 branch info',
+      'R13 external repo, the sha form with folder logic',
       () =>
-        abapGitFacts.branchInfo(
+        abapGitFacts.externalRepoFacts(
           answer(
             mismatched(
               externalRepo('sha', { folderLogic: true }),

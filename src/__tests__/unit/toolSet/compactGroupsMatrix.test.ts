@@ -268,7 +268,6 @@ const LAUNCH_ONLY: Partial<
   HandlerAbapGit: {
     modified_objects: { kind: 'cloud' },
     error_log: { kind: 'cloud' },
-    branch_info: { kind: 'cloud' },
     switch_branch: { kind: 'onprem' },
   },
   // The switch of the tool profile: none under `full` (spec §7, T12).

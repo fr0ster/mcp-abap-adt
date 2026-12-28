@@ -292,7 +292,6 @@
   "CheckAbapGitRepo",
   "GetAbapGitFile",
   "GetAbapGitErrorLog",
-  "GetAbapGitBranchInfo",
   "LinkAbapGitRepo",
   "UnlinkAbapGitRepo",
   "PullAbapGitRepo",
@@ -1773,11 +1772,6 @@
    "description": "4b6396e1061d0787bbf5ec9ff2235b5d8680dd413d22ea11a74634810b6b9a9c",
    "inputSchema": "11f9238029a42d24c7b73c9482937a0b0b99327433f899e2d4374c1bb40e613c",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
-  },
-  "GetAbapGitBranchInfo": {
-   "description": "5e336837f8f1035d624388892a5e8f4e98044dc379db20e42b686562ddfb0d2b",
-   "inputSchema": "629605f15c9acbf11de8404d05648494c7b133268c1d3cc1095b3c6b3ebe0447",
-   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
   "LinkAbapGitRepo": {
    "description": "40f1f862f57f7971320dda4dbc7cc38ec39286bc91a53587202eab527806d5c2",

@@ -339,7 +339,7 @@ whatever the host takes), and optional `aliases`:
   is not an endpoint: in a configuration it stops the start, in a tool's `url` argument the call is
   refused `abapgit_url_refused`, nothing sent.
 - **Which URL is compared.** On a tool that takes `url` (`CheckAbapGitExternalRepo`,
-  `GetAbapGitBranchInfo`, `LinkAbapGitRepo`), the argument. On a tool addressed by
+  `LinkAbapGitRepo`), the argument. On a tool addressed by
   `repository_key`, the URL SAP's repository list keeps for that key, read first — never a URL
   of the arguments.
 - **The alias rule.** An alias is another exact URL by which the same remote is reached. On a

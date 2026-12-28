@@ -137,7 +137,6 @@ export const ADMITTED: ReadonlySet<string> = new Set([
   'GetATCFindings',
   'GetATCResult',
   'GetATCRunStatus',
-  'GetAbapGitBranchInfo',
   'GetAbapGitErrorLog',
   'GetAbapGitFile',
   'GetAbapGitModifiedObjects',

@@ -7,10 +7,6 @@
  * (`abapGit/admission.ts`).
  */
 import {
-  TOOL_DEFINITION as GetAbapGitBranchInfo_Tool,
-  handleGetAbapGitBranchInfo,
-} from '../../../handlers/abapgit/high/handleGetAbapGitBranchInfo';
-import {
   handleLinkAbapGitRepo,
   TOOL_DEFINITION as LinkAbapGitRepo_Tool,
 } from '../../../handlers/abapgit/high/handleLinkAbapGitRepo';
@@ -82,7 +78,6 @@ export function abapGitReadEntries(): HandlerEntry[] {
 /** The writes: what changes the system or the remote repository. */
 export function abapGitWriteEntries(): HandlerEntry[] {
   return [
-    defineTool(GetAbapGitBranchInfo_Tool, handleGetAbapGitBranchInfo),
     defineKindTool(LinkAbapGitRepo_Tool, handleLinkAbapGitRepo),
     defineTool(UnlinkAbapGitRepo_Tool, handleUnlinkAbapGitRepo),
     defineKindTool(PullAbapGitRepo_Tool, handlePullAbapGitRepo),

@@ -6,13 +6,12 @@
  * tools carry them.
  *
  * Each system kind serves its own actions (`ABAPGIT_ON`): the run log and
- * the modified objects are cloud's, the branch switch is on premise's, the
- * branch info cloud's. What an action takes differs by kind too —
+ * the modified objects are cloud's, the branch switch is on premise's. What
+ * an action takes differs by kind too —
  * `folder_logic` is cloud's link's, `overwrite` cloud's pull's,
  * `background` on premise's link, pull and push (spec §4.6) — so the
  * contract is stated per kind ({@link abapGitContract}), one declaration of
- * every field. The `ro` set serves the reads alone (SC14): `branch_info` is
- * counted as a read (spec §7).
+ * every field. The `ro` set serves the reads alone (SC14).
  */
 
 import type * as z from 'zod';
@@ -42,7 +41,7 @@ import { sharedBackground, sharedDetail } from '../sharedFields';
 
 export const HANDLER_ABAPGIT = 'HandlerAbapGit';
 
-/** The reads: `branch_info` among them (spec §7). */
+/** The reads (spec §7). */
 export const ABAPGIT_READS = [
   'repos',
   'external_repo',
@@ -51,7 +50,6 @@ export const ABAPGIT_READS = [
   'checks',
   'file',
   'error_log',
-  'branch_info',
 ] as const;
 
 /** The writes: what changes the system or the remote repository. */
@@ -86,7 +84,6 @@ export const ABAPGIT_ACTION_TOOLS = {
   checks: 'CheckAbapGitRepo',
   file: 'GetAbapGitFile',
   error_log: 'GetAbapGitErrorLog',
-  branch_info: 'GetAbapGitBranchInfo',
   link: 'LinkAbapGitRepo',
   unlink: 'UnlinkAbapGitRepo',
   pull: 'PullAbapGitRepo',
@@ -118,7 +115,6 @@ export const ABAPGIT_ON: {
     'checks',
     'file',
     'error_log',
-    'branch_info',
     'link',
     'unlink',
     'pull',
@@ -217,10 +213,6 @@ export function abapGitContract(kind: AbapGitKind) {
       error_log: {
         takes: ['repository_key', 'app_log_key', 'detail'],
         needs: ['repository_key', 'app_log_key'],
-      },
-      branch_info: {
-        takes: ['url', 'branch', 'package_name', 'detail'],
-        needs: ['url', 'branch', 'package_name'],
       },
       link: {
         takes: [

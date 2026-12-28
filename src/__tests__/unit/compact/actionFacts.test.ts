@@ -85,7 +85,7 @@ describe('the facts of each action', () => {
     assert.deepEqual(writes, ['run', 'schedule', 'unit_run', 'atc_run']);
   });
 
-  it('HandlerAbapGit: branch_info counts as a read, the changes do not', () => {
+  it('HandlerAbapGit: the reads count as reads, the changes do not; branch_info is gone', () => {
     const { reads, writes } = kinds('HandlerAbapGit');
     assert.deepEqual(writes.sort(), [
       'link',
@@ -94,7 +94,8 @@ describe('the facts of each action', () => {
       'switch_branch',
       'unlink',
     ]);
-    assert.ok(reads.includes('branch_info') && reads.includes('repos'));
+    assert.ok(reads.includes('repos'));
+    assert.equal(ACTION_FACTS.get('HandlerAbapGit')?.has('branch_info'), false);
   });
 
   it('HandlerScript: reads and the changes of server state; none ordered', () => {
@@ -156,7 +157,7 @@ describe('the facts of each action', () => {
 
 describe('the hint of the actions a group serves', () => {
   it('is set when every action is a read and none is ordered', () => {
-    assert.equal(hintOfActions('HandlerAbapGit', [['branch_info']]), true);
+    assert.equal(hintOfActions('HandlerAbapGit', [['repos']]), true);
     assert.equal(
       hintOfActions('HandlerTest', [['syntax', 'atc_status']]),
       true,
@@ -171,10 +172,7 @@ describe('the hint of the actions a group serves', () => {
   });
 
   it('reads the actions of every system kind served', () => {
-    assert.equal(
-      hintOfActions('HandlerAbapGit', [['branch_info'], ['link']]),
-      false,
-    );
+    assert.equal(hintOfActions('HandlerAbapGit', [['repos'], ['link']]), false);
   });
 
   it('leaves a tool with no actions of its own to its own mark', () => {
@@ -202,7 +200,7 @@ describe('the narrowed definition', () => {
     return undefined;
   };
 
-  it('HandlerAbapGit with only branch_info left is hinted; with a change left it is not', () => {
+  it('HandlerAbapGit with only the reads left is hinted; with a change left it is not', () => {
     assert.equal(
       hintOf(
         narrowed(

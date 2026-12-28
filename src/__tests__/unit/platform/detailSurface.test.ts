@@ -223,7 +223,6 @@ const JSON_ANSWERING: readonly string[] = [
   'DescribeByList',
   'GetATCFindings',
   'GetATCResult',
-  'GetAbapGitBranchInfo',
   'GetAbapGitErrorLog',
   'GetAbapGitModifiedObjects',
   'GetAbapGitStaging',

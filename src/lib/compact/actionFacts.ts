@@ -107,8 +107,6 @@ export const GROUP_FACTS = {
     checks: READ,
     file: READ,
     error_log: READ,
-    // Counted as a read (spec §7).
-    branch_info: READ,
     link: WRITE,
     unlink: WRITE,
     pull: WRITE,

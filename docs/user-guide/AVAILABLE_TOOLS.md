@@ -4,9 +4,9 @@ Generated from the tool definitions the server builds (not from docs).
 
 ## Summary
 
-- Total tools: 404
+- Total tools: 403
 - Read-only tools: 156
-- High-level tools: 213
+- High-level tools: 212
 - Debug tools: 33
 - Session tools: 2
 
@@ -234,7 +234,6 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
     - [GetUnitTestResult](#getunittestresult-read-only-unit-test)
 - [High-Level Group](#high-level-group)
   - [Abapgit](#high-level-abapgit)
-    - [GetAbapGitBranchInfo](#getabapgitbranchinfo-high-level-abapgit)
     - [LinkAbapGitRepo](#linkabapgitrepo-high-level-abapgit)
     - [PullAbapGitRepo](#pullabapgitrepo-high-level-abapgit)
     - [PushAbapGitRepo](#pushabapgitrepo-high-level-abapgit)
@@ -2966,20 +2965,6 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="high-level-abapgit"></a>
 ### High-Level / Abapgit
-
-<a id="getabapgitbranchinfo-high-level-abapgit"></a>
-#### GetAbapGitBranchInfo (High-Level / Abapgit)
-**Description:** Reads the abapGit branch information of a remote repository for the package (DEVC) it would be linked to.
-
-**Source:** `src/handlers/abapgit/high/handleGetAbapGitBranchInfo.ts`
-
-**Parameters:**
-- `branch` (string, required) - The branch, as CheckAbapGitExternalRepo lists it (for example refs/heads/main).
-- `detail` (string, optional, one of: `terse`, `medium`, `full`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer.
-- `package_name` (string, required) - The ABAP package the repository is linked to.
-- `url` (string, required) - The remote repository URL over HTTPS, without a user, a password, a query or a fragment.
-
----
 
 <a id="linkabapgitrepo-high-level-abapgit"></a>
 #### LinkAbapGitRepo (High-Level / Abapgit)

@@ -314,17 +314,16 @@ const CASES: readonly HiddenCase[] = [
         'commit',
         'import',
         'export',
-        'branch info',
       ],
       semantic:
-        "Read and change abapGit repositories: the linked list, a remote's branches, staging, files, checks, run logs, the modified objects, the branch info, link, unlink, pull from the remote, and push to the remote.",
+        "Read and change abapGit repositories: the linked list, a remote's branches, staging, files, checks, run logs, the modified objects, link, unlink, pull from the remote, and push to the remote.",
     },
     entries: ['HandlerAbapGit.error_log'],
     label: 'HandlerAbapGit.error_log denied',
     absent: ['error log'],
     phrases: ['run logs'],
     semantic:
-      "Read and change abapGit repositories: the linked list, a remote's branches, staging, files, checks, the modified objects, the branch info, link, unlink, pull from the remote, and push to the remote.",
+      "Read and change abapGit repositories: the linked list, a remote's branches, staging, files, checks, the modified objects, link, unlink, pull from the remote, and push to the remote.",
   },
   {
     tool: 'HandlerBatch',
@@ -650,7 +649,7 @@ describe('a tool narrowed to one action promises only that action', () => {
 });
 
 describe('HandlerAbapGit on ABAP cloud', () => {
-  it('lists branch info and no switch branch: the words follow the cloud set', () => {
+  it('lists no switch branch: the words follow the cloud set', () => {
     const { keywords, semantic } = searchOf(
       definitionOf(compact(), 'HandlerAbapGit'),
       'cloud',
@@ -660,7 +659,7 @@ describe('HandlerAbapGit on ABAP cloud', () => {
     assert.equal(keywords.includes('import'), true);
     assert.equal(
       semantic,
-      "Read and change abapGit repositories: the linked list, a remote's branches, staging, files, checks, run logs, the modified objects, the branch info, link, unlink, pull from the remote, and push to the remote.",
+      "Read and change abapGit repositories: the linked list, a remote's branches, staging, files, checks, run logs, the modified objects, link, unlink, pull from the remote, and push to the remote.",
     );
   });
 

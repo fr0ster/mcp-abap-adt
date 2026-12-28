@@ -97,16 +97,6 @@ export interface IAbapGitExternalRepoFacts {
   readonly branches: readonly IAbapGitBranchFacts[];
 }
 
-/** R14: a branch with its folder logic (`FULL` or `PREFIX`; `''` when absent). */
-export interface IAbapGitBranchInfoBranchFacts extends IAbapGitBranchFacts {
-  readonly folderLogic: string;
-}
-
-export interface IAbapGitBranchInfoFacts {
-  readonly accessMode: string;
-  readonly branches: readonly IAbapGitBranchInfoBranchFacts[];
-}
-
 /** R12: the file's content, with the name and version it was asked for. */
 export interface IAbapGitFileFacts {
   readonly filename: string;
@@ -156,8 +146,6 @@ export interface IAbapGitFactsReducers {
   ) => IAbapGitFactsResponse<IAbapGitFileFacts>;
   /** R13, the new form of `checkExternalRepo`. */
   readonly externalRepoFacts: Reducer<IAbapGitExternalRepoFacts>;
-  /** R14 `getBranchInfo`. */
-  readonly branchInfo: Reducer<IAbapGitBranchInfoFacts>;
   /** R15 `switchBranch`. */
   readonly switched: Reducer<IAbapGitNoFacts>;
 }
@@ -327,16 +315,6 @@ export const abapGitFacts: IAbapGitFactsReducers = Object.freeze({
     return respond(answer, {
       accessMode: read.accessMode,
       branches: read.branches.map(branchFacts),
-    });
-  },
-  branchInfo: (answer: IAdtWireResponse) => {
-    const read = abapGitBranchInfo(answer);
-    return respond(answer, {
-      accessMode: read.accessMode,
-      branches: read.branches.map((branch) => ({
-        ...branchFacts(branch),
-        folderLogic: branch.folderLogic ?? '',
-      })),
     });
   },
   switched: noFacts,

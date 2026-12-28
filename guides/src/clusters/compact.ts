@@ -829,7 +829,6 @@ export const COMPACT_CLUSTERS: FamilyClusters = {
     'HandlerAbapGit.pull',
     'HandlerAbapGit.switch_branch',
     'HandlerAbapGit.unlink',
-    'HandlerAbapGit.branch_info',
   ],
   supportOnly: [
     'HandlerDebug.set_variable_value',

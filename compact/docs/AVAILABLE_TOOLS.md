@@ -597,15 +597,15 @@ per request.
 - `detail` — repos, external_repo, staging: "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer.
 - `background` — link, pull, push: Default false: the result comes in the call, however long it takes. true: the run goes on in the background on an ABAP session of its own and the call answers at once with a run_handle; HandlerScript run_get answers its result once, run_discard removes it. A started run cannot be stopped. Over Streamable HTTP, true needs the state_handle of a long session.
 
-**On ABAP Cloud (`cloud`):** Reads the linked abapGit repositories, checks a remote repository, reads what an import would change, reads a repository's staging, checks a repository's connection to its remote, reads a repository file, reads a run's error log, reads a remote branch's information, links a package to a remote repository, unlinks a repository from its package, pulls a repository, pushes a commit to a remote branch.
+**On ABAP Cloud (`cloud`):** Reads the linked abapGit repositories, checks a remote repository, reads what an import would change, reads a repository's staging, checks a repository's connection to its remote, reads a repository file, reads a run's error log, links a package to a remote repository, unlinks a repository from its package, pulls a repository, pushes a commit to a remote branch.
 
 **Parameters (`cloud`):**
 
-- `action` (required) — The operation, required: repos (the linked repositories), external_repo (what a remote repository offers), modified_objects (what an import would change), staging (what changed), checks (the repository's connection to its remote), file (one file of the repository), error_log (a run's log), branch_info (one remote branch for a package, SAP links and unlinks to answer it), link (link a package to a remote repository), unlink (end a repository's binding to its package), pull (import the remote branch), push (commit and push chosen objects).
+- `action` (required) — The operation, required: repos (the linked repositories), external_repo (what a remote repository offers), modified_objects (what an import would change), staging (what changed), checks (the repository's connection to its remote), file (one file of the repository), error_log (a run's log), link (link a package to a remote repository), unlink (end a repository's binding to its package), pull (import the remote branch), push (commit and push chosen objects).
 - `repository_key` — modified_objects, staging, checks, file, error_log, unlink, pull, push: required. repos: optional. The key of a linked repository, as the repository list answers it; where it is optional, only the repository with this key is listed.
-- `package_name` — branch_info, link: required. repos: optional. The ABAP package the repository is linked to, or that the call links; where it is optional, only the repository linked to this package is listed.
-- `url` — external_repo, branch_info, link: required. The remote repository URL over HTTPS, without a user, a password, a query or a fragment.
-- `branch` — branch_info, link: required. The branch, as the check of the remote repository lists it (for example refs/heads/main).
+- `package_name` — link: required. repos: optional. The ABAP package the repository is linked to, or that the call links; where it is optional, only the repository linked to this package is listed.
+- `url` — external_repo, link: required. The remote repository URL over HTTPS, without a user, a password, a query or a fragment.
+- `branch` — link: required. The branch, as the check of the remote repository lists it (for example refs/heads/main).
 - `filename` — file: required. The name, as the read of staged changes lists it (for example zcl_demo.clas.abap).
 - `version` — file: required. Which version of the file: local (the system's) or remote (the remote branch's).
 - `app_log_key` — error_log: required. The run log key the repository list answers for the repository's last run.
@@ -616,7 +616,7 @@ per request.
 - `comment` — push: required. The commit message.
 - `author` — push: required. The commit author: name and email (the read of staged changes answers this system's proposal).
 - `committer` — push: required. The committer: name and email (the read of staged changes answers this system's proposal).
-- `detail` — repos, external_repo, modified_objects, staging, error_log, branch_info: "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer.
+- `detail` — repos, external_repo, modified_objects, staging, error_log: "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer.
 
 ## Streamable HTTP Binaries
 

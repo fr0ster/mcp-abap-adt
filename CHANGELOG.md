@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased] - 2026-12-28
+## [Unreleased] - 2026-12-29
 
 ### Added
 
@@ -603,6 +603,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Release** (2026-12-12): `scripts/publish-all.sh` and `scripts/verify-registry.mjs` read the package list and its order from `tools/release-dirs.json` (23 packages).
 
 ### Removed
+
+- **Breaking — `GetAbapGitBranchInfo` and compact `HandlerAbapGit` `branch_info` are removed, from every set and profile** (2026-12-29, owner 2026-12-28): SAP answers a remote branch's settings for a package only by linking the repository to the package, reading `.abapgit` and removing the link, and commits — a write to read, a workaround a tool must not take on its own. Their definitions, words, facts and the `branch_info` value of `HandlerAbapGit`'s `action` enum go with them; `CheckAbapGitExternalRepo` (compact `external_repo`) still reads a remote's branches with no link. The route stays open as the library's workaround script `abapgit-branch-info`, which links, reads and removes only the link it made, served under `--allow-workaround`. A config naming either stops the start, as every removed name. See [the migration note](docs/MIGRATION-26.6.md#the-branch-info-of-a-remote-repository-removed-tools).
 
 - **Breaking — `@mcp-abap-adt/compact-modify` no longer exports `./routes` (`compactWriteRouterMap`, `routeCompactWrite`)** (2026-12-28, compact regroup): the compact routes it held (`HandlerCreate`, `HandlerUpdate`, `HandlerDelete`) are gone. `HandlerWrite` `create`, `update` and `delete` call the same targets (`handleCreateOnly`, `handleUpdateUnderLock`, `handleDeleteOnly`, and a message class's and a message's core tools) with the same arguments, parsed once, by `HandlerWrite`'s own contract; what the routes' schemas checked per type is the group's rule (`writeTypeIssues`), declared beside the contract. Nothing a call sends changed (a probe of 31,464 `HandlerWrite` calls, before and after). Three refusals change their words: an `update` without `lock_handle` is refused as `lock_handle is required for update` (was zod's `Invalid input: expected string, received undefined`); `edits`, `source_hash` or `version` beside a whole update as `<field> is taken by update with part edits alone` (was `<field> is not an argument of HandlerUpdate`); and a refusal of several arguments lists them in the call's order. **Migrating:** call `HandlerWrite` with `action` `create`, `update` or `delete` (an entry of `compactModifyEntries()`), or the targets of `@mcp-abap-adt/lib/handlers/write`. See [the migration note](docs/MIGRATION-26.6.md#compact-per-tool-schemas-no-longer-exported).
 

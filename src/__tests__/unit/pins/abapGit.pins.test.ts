@@ -1136,51 +1136,6 @@ describe('cloud', () => {
       ],
     },
     {
-      tool: 'GetAbapGitBranchInfo',
-      variant: 'cloud',
-      stand: 'server',
-      before: LOGGED_ON,
-      args: {
-        url: 'https://git.example.invalid/team/repo.git',
-        branch: 'refs/heads/main',
-        package_name: 'ZPKG_GIT',
-      },
-      matched: sap('cloud', 1, [
-        [
-          'POST',
-          '/sap/bc/adt/abapgit/externalrepoinfo/branchinfo',
-          'branchInfo',
-        ],
-      ]),
-      expected: [
-        {
-          method: 'POST',
-          url: '/sap/bc/adt/abapgit/externalrepoinfo/branchinfo',
-          headers: {
-            accept: 'application/abapgit.adt.repo.info.ext.response.v2+xml',
-            'content-type':
-              'application/abapgit.adt.repo.info.ext.request.v2+xml',
-            'sap-adt-saplb': 'fetch',
-            'x-sap-security-session': 'use',
-            'sap-adt-connection-id': 'a67ae68b-2ab9-44b7-acc1-6bd347a688b6',
-            'sap-adt-request-id': '7c0ff945d4db4769a04dfe7e68d1c544',
-            'x-sap-adt-profiling': 'server-time',
-            authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
-            'x-csrf-token': 'csrf-placeholder',
-            'sap-client': '100',
-            cookie:
-              'SAP_SESSIONID_X01_100=session-1; sap-usercontext=sap-client=100',
-            'user-agent': 'axios/1.23.0',
-            'content-length': '432',
-            'accept-encoding': 'gzip, compress, deflate, br',
-            host: PIN_STAND_HOST,
-            connection: 'keep-alive',
-          },
-          body: '<?xml version="1.0" encoding="UTF-8"?><abapgitexternalrepo:externalRepoInfoRequest xmlns:abapgitexternalrepo="http://www.sap.com/adt/abapgit/externalRepo"><abapgitexternalrepo:url>https://git.example.invalid/team/repo.git</abapgitexternalrepo:url><abapgitexternalrepo:branch>refs/heads/main</abapgitexternalrepo:branch><abapgitexternalrepo:package>ZPKG_GIT</abapgitexternalrepo:package></abapgitexternalrepo:externalRepoInfoRequest>',
-        },
-      ],
-    },
-    {
       tool: 'LinkAbapGitRepo',
       variant: 'cloud',
       stand: 'server',
@@ -1768,52 +1723,6 @@ describe('cloud', () => {
             connection: 'keep-alive',
           },
           body: '<?xml version="1.0" encoding="UTF-8"?><abapgitexternalrepo:externalRepoInfoRequest xmlns:abapgitexternalrepo="http://www.sap.com/adt/abapgit/externalRepo"><abapgitexternalrepo:url>https://git.example.invalid/team/repo.git</abapgitexternalrepo:url></abapgitexternalrepo:externalRepoInfoRequest>',
-        },
-      ],
-    },
-    {
-      tool: 'HandlerAbapGit',
-      variant: 'cloud',
-      stand: 'server',
-      before: LOGGED_ON,
-      args: {
-        action: 'branch_info',
-        url: 'https://git.example.invalid/team/repo.git',
-        branch: 'refs/heads/main',
-        package_name: 'ZPKG_GIT',
-      },
-      matched: sap('cloud', 1, [
-        [
-          'POST',
-          '/sap/bc/adt/abapgit/externalrepoinfo/branchinfo',
-          'branchInfo',
-        ],
-      ]),
-      expected: [
-        {
-          method: 'POST',
-          url: '/sap/bc/adt/abapgit/externalrepoinfo/branchinfo',
-          headers: {
-            accept: 'application/abapgit.adt.repo.info.ext.response.v2+xml',
-            'content-type':
-              'application/abapgit.adt.repo.info.ext.request.v2+xml',
-            'sap-adt-saplb': 'fetch',
-            'x-sap-security-session': 'use',
-            'sap-adt-connection-id': 'f3950b02-d5e5-457d-a6ab-6e2a0443c2f2',
-            'sap-adt-request-id': 'f9b73359b2dd4c9ba19a396df9c79d20',
-            'x-sap-adt-profiling': 'server-time',
-            authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
-            'x-csrf-token': 'csrf-placeholder',
-            'sap-client': '100',
-            cookie:
-              'SAP_SESSIONID_X01_100=session-1; sap-usercontext=sap-client=100',
-            'user-agent': 'axios/1.23.0',
-            'content-length': '432',
-            'accept-encoding': 'gzip, compress, deflate, br',
-            host: PIN_STAND_HOST,
-            connection: 'keep-alive',
-          },
-          body: '<?xml version="1.0" encoding="UTF-8"?><abapgitexternalrepo:externalRepoInfoRequest xmlns:abapgitexternalrepo="http://www.sap.com/adt/abapgit/externalRepo"><abapgitexternalrepo:url>https://git.example.invalid/team/repo.git</abapgitexternalrepo:url><abapgitexternalrepo:branch>refs/heads/main</abapgitexternalrepo:branch><abapgitexternalrepo:package>ZPKG_GIT</abapgitexternalrepo:package></abapgitexternalrepo:externalRepoInfoRequest>',
         },
       ],
     },

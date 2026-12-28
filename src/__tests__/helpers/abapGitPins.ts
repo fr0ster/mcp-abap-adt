@@ -46,7 +46,6 @@ export const ANSWERS = {
   staging: xml(staging),
   modifiedObjects: xml(modifiedObjects),
   externalRepo: xml(externalRepo()),
-  branchInfo: xml(externalRepo({ folderLogic: true })),
   file: {
     status: 200,
     headers: { 'content-type': 'text/plain' },

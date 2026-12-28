@@ -51,7 +51,6 @@ export {
 } from './result';
 // The facts reducer of abapGit's new forms: structure and facts only.
 export type {
-  IAbapGitBranchInfoFacts,
   IAbapGitExternalRepoFacts,
   IAbapGitModifiedObjectsFacts,
   IAbapGitObjectsFacts,

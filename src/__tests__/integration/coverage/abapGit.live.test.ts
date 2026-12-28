@@ -43,18 +43,6 @@ liveSuite(['onprem', 'cloud'], 'abapGit, the full tools', () => {
     assert.ok(names.includes(run.branch), names.join(', '));
   });
 
-  it('1b. on the cloud: reads the branch info of the run’s branch', async (t) => {
-    if (run.skippedUnless(t, 'cloud')) return;
-    const answer = await liveCall('GetAbapGitBranchInfo', {
-      url: run.url,
-      branch: run.branch,
-      package_name: run.packageName,
-      detail: 'full',
-    });
-    const info = json('GetAbapGitBranchInfo', answer);
-    assert.ok(list(member(info, 'branches')).length > 0);
-  });
-
   it('2. links the package on the run’s branch; R1 lists the key with the package, URL and branch', async (t) => {
     if (run.skipped(t)) return;
     run.journalLink();

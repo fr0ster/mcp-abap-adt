@@ -119,7 +119,7 @@
     "unit": "src/__tests__/unit/pins/abapGit.pins.test.ts",
     "live": {
       "onprem": {
-        "reason": "on the onprem system named by abapgit.check_repo_fault_system, whose abapGit cannot answer it: ZCL_ABAPGIT_RES_REPO_CHECKS ends in SYNTAX_ERROR (no value for the mandatory IV_SERVICE at L53, measured 2026-11-22); there the live case asserts that refusal whole, 500 with no T100 key, and on any other system it must answer \u2014 the ledger cannot name a system, so this row stands for every onprem run"
+        "reason": "on the onprem system named by abapgit.check_repo_fault_system, whose abapGit cannot answer it: ZCL_ABAPGIT_RES_REPO_CHECKS ends in SYNTAX_ERROR (no value for the mandatory IV_SERVICE at L53, measured 2026-11-22); there the live case asserts that refusal whole, 500 with no T100 key, and on any other system it must answer — the ledger cannot name a system, so this row stands for every onprem run"
       },
       "cloud": "src/__tests__/integration/coverage/abapGit.live.test.ts"
     }
@@ -307,12 +307,6 @@
     "live": {
       "onprem": "src/__tests__/integration/coverage/guideTools.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/guideTools.live.test.ts"
-    }
-  },
-  "GetAbapGitBranchInfo": {
-    "unit": "src/__tests__/unit/pins/abapGit.pins.test.ts",
-    "live": {
-      "cloud": "src/__tests__/integration/coverage/abapGit.live.test.ts"
     }
   },
   "GetAbapGitErrorLog": {
@@ -1474,17 +1468,11 @@
       "cloud": "src/__tests__/integration/coverage/typeGroups.live.test.ts"
     }
   },
-  "HandlerAbapGit#branch_info": {
-    "unit": "src/__tests__/unit/pins/abapGit.pins.test.ts",
-    "live": {
-      "cloud": "src/__tests__/integration/coverage/abapGitCompact.live.test.ts"
-    }
-  },
   "HandlerAbapGit#checks": {
     "unit": "src/__tests__/unit/pins/abapGit.pins.test.ts",
     "live": {
       "onprem": {
-        "reason": "on the onprem system named by abapgit.check_repo_fault_system, whose abapGit cannot answer it: ZCL_ABAPGIT_RES_REPO_CHECKS ends in SYNTAX_ERROR (no value for the mandatory IV_SERVICE at L53, measured 2026-11-22); there the live case asserts that refusal whole, 500 with no T100 key, and on any other system it must answer \u2014 the ledger cannot name a system, so this row stands for every onprem run"
+        "reason": "on the onprem system named by abapgit.check_repo_fault_system, whose abapGit cannot answer it: ZCL_ABAPGIT_RES_REPO_CHECKS ends in SYNTAX_ERROR (no value for the mandatory IV_SERVICE at L53, measured 2026-11-22); there the live case asserts that refusal whole, 500 with no T100 key, and on any other system it must answer — the ledger cannot name a system, so this row stands for every onprem run"
       },
       "cloud": "src/__tests__/integration/coverage/abapGitCompact.live.test.ts"
     }

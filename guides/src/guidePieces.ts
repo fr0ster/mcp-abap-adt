@@ -445,7 +445,6 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'CheckAbapGitExternalRepo' },
           { tool: 'LinkAbapGitRepo' },
           { tool: 'CheckAbapGitRepo' },
-          { tool: 'GetAbapGitBranchInfo' },
           { tool: 'GetAbapGitStaging' },
           { tool: 'GetAbapGitModifiedObjects' },
           { tool: 'GetAbapGitFile' },
@@ -4989,11 +4988,6 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         objects: ['package'],
       },
       CheckAbapGitRepo: {
-        groups: ['package'],
-        actions: ['git'],
-        objects: ['package'],
-      },
-      GetAbapGitBranchInfo: {
         groups: ['package'],
         actions: ['git'],
         objects: ['package'],

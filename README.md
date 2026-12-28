@@ -633,7 +633,7 @@ A family on one system kind says so; the rest are onprem and cloud.
 - **🔑 Destination-Based Authentication**: Service key-based authentication with automatic token management (see [Client Configuration](docs/user-guide/CLIENT_CONFIGURATION.md#destinations))
 - **💾 Data tools, off unless enabled**: `GetSqlQuery` (freestyle ABAP SQL), `GetTableContents` (the data preview), compact `HandlerGetData` — see [The data tools](#the-data-tools-off-unless-enabled)
 
-- **🌿 abapGit**: `ListAbapGitRepos`, `CheckAbapGitExternalRepo`, `GetAbapGitBranchInfo`, `LinkAbapGitRepo`, `UnlinkAbapGitRepo`, `PullAbapGitRepo`, `GetAbapGitModifiedObjects`, `GetAbapGitStaging`, `PushAbapGitRepo`, `CheckAbapGitRepo`, `GetAbapGitFile`, `SwitchAbapGitBranch`, `GetAbapGitErrorLog`; compact `HandlerAbapGit` - The git loop on a package, see [abapGit](#abapgit-the-git-loop-on-a-package)
+- **🌿 abapGit**: `ListAbapGitRepos`, `CheckAbapGitExternalRepo`, `LinkAbapGitRepo`, `UnlinkAbapGitRepo`, `PullAbapGitRepo`, `GetAbapGitModifiedObjects`, `GetAbapGitStaging`, `PushAbapGitRepo`, `CheckAbapGitRepo`, `GetAbapGitFile`, `SwitchAbapGitBranch`, `GetAbapGitErrorLog`; compact `HandlerAbapGit` - The git loop on a package, see [abapGit](#abapgit-the-git-loop-on-a-package)
 
 ### abapGit: the git loop on a package
 
@@ -645,7 +645,6 @@ operation is offered where that system's abapGit serves it:
 |---|---|---|---|---|---|
 | List the linked repositories (key, package, branch, remote URL; on cloud the run state and its log key) | `ListAbapGitRepos` | `HandlerAbapGit` `repos` | yes | yes | yes |
 | Check a remote before linking: access mode and branches | `CheckAbapGitExternalRepo` | `HandlerAbapGit` `external_repo` | yes | yes | yes |
-| Read one remote branch for a package (SAP links the repository and removes the link to answer it) | `GetAbapGitBranchInfo` | `HandlerAbapGit` `branch_info` | — | yes | no |
 | Link a package to a remote | `LinkAbapGitRepo` | `HandlerAbapGit` `link` | yes, and imports the branch | yes, the link only | no |
 | Unlink (the objects stay) | `UnlinkAbapGitRepo` | `HandlerAbapGit` `unlink` | yes | yes | no |
 | Pull | `PullAbapGitRepo` | `HandlerAbapGit` `pull` | yes, in the call | yes, as SAP's job | no |
@@ -682,7 +681,7 @@ operation is offered where that system's abapGit serves it:
 - **Answers are facts only.** A tool answers the facts SAP's document states — statuses, object
   lists, SAP's message class and number — never SAP's message texts, bodies or headers, and
   nothing is cut. The tools that answer lists (`ListAbapGitRepos`, `CheckAbapGitExternalRepo`,
-  `GetAbapGitBranchInfo`, `GetAbapGitModifiedObjects`, `GetAbapGitStaging`,
+  `GetAbapGitModifiedObjects`, `GetAbapGitStaging`,
   `GetAbapGitErrorLog`; the compact actions alike) take `detail`: `terse` (the default: TSV of
   the identifiers and a short description), `medium` (TSV of every fact field) or `full` (the
   whole facts object as JSON); there is no `raw`. A refusal from SAP is its fixed words and its
@@ -740,17 +739,21 @@ operation is offered where that system's abapGit serves it:
 - **Link and pull are refused under access restrictions.** While any `allowed-packages` or
   `allowed-requests` entry is configured, link and pull (full and compact) are refused
   `abapgit_import_not_allowed`, nothing sent: what they write is not bounded by the packages and
-  requests they name. Push, unlink, branch switch and cloud branch info are checked against the
-  repository's package, read from SAP's repository list first. See
+  requests they name. Push, unlink and branch switch are checked against the repository's
+  package, read from SAP's repository list first. See
   [Access restrictions: abapGit](docs/user-guide/ACCESS_RESTRICTIONS.md#abapgit).
 - **The run log is cloud's.** On-premise abapGit keeps no run log in its repository list, so
   `GetAbapGitErrorLog` (compact `error_log`) is cloud only; its `app_log_key` must be the one the
   repository list shows for that repository.
 - **On premise, `CheckAbapGitRepo` meets SAP's fault.** The on-premise backend answers the check
   with SAP's runtime error `SYNTAX_ERROR` (measured); the call returns SAP's answer as it is.
-- **Reads under `--set ro`, writes under `--set rw` alone.** `GetAbapGitBranchInfo` is a write: SAP links the
-  repository, reads the branch and removes the link, and commits. Each tool and each compact
+- **Reads under `--set ro`, writes under `--set rw` alone.** Each tool and each compact
   action can be denied with `--deny-actions` (`HandlerAbapGit.push`).
+- **No tool reads a remote branch's settings for a package.** SAP answers that only after linking
+  the repository to the package, reading its settings and removing the link — a write to read, so
+  no tool does it. The library's workaround script `abapgit-branch-info` (ABAP Cloud, under
+  `--allow-workaround`) takes that route in the open: it links, reads and removes only the link it
+  made. `CheckAbapGitExternalRepo` (compact `external_repo`) reads the remote's branches with no link.
 - The abapGit tools need the MCP server's admission (the repository-list read, the endpoint
   binding): an embedder's plain registration (`HandlerExporter`) registers none of them.
 

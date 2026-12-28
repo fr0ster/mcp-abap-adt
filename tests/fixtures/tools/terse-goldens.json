@@ -633,24 +633,6 @@
       "{\"accessMode\":\"PRIVATE\",\"branches\":[{\"sha1\":\"0123456789abcdef0123456789abcdef01234567\",\"name\":\"refs/heads/main\",\"type\":\"HD\",\"isHead\":true}]}"
     ]
   },
-  "GetAbapGitBranchInfo a branch with its folder logic @terse": {
-    "isError": false,
-    "parts": [
-      "# access_mode PRIVATE\nname\tfolder_logic\nrefs/heads/main\tFULL"
-    ]
-  },
-  "GetAbapGitBranchInfo a branch with its folder logic @medium": {
-    "isError": false,
-    "parts": [
-      "# access_mode PRIVATE\nname\ttype\tis_head\tsha1\tfolder_logic\nrefs/heads/main\tHD\tX\t0123456789abcdef0123456789abcdef01234567\tFULL"
-    ]
-  },
-  "GetAbapGitBranchInfo a branch with its folder logic @full": {
-    "isError": false,
-    "parts": [
-      "{\"accessMode\":\"PRIVATE\",\"branches\":[{\"sha1\":\"0123456789abcdef0123456789abcdef01234567\",\"name\":\"refs/heads/main\",\"type\":\"HD\",\"isHead\":true,\"folderLogic\":\"FULL\"}]}"
-    ]
-  },
   "GetAbapGitModifiedObjects what a pull would overwrite @terse": {
     "isError": false,
     "parts": [

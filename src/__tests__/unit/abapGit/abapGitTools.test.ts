@@ -9,7 +9,6 @@
 
 import assert from 'node:assert/strict';
 import { describe, it, mock } from 'node:test';
-import { handleGetAbapGitBranchInfo } from '../../../handlers/abapgit/high/handleGetAbapGitBranchInfo';
 import { handleLinkAbapGitRepo } from '../../../handlers/abapgit/high/handleLinkAbapGitRepo';
 import { handlePullAbapGitRepo } from '../../../handlers/abapgit/high/handlePullAbapGitRepo';
 import { handlePushAbapGitRepo } from '../../../handlers/abapgit/high/handlePushAbapGitRepo';
@@ -113,6 +112,17 @@ describe('the abapGit tools: registration', () => {
     assert.deepEqual([...names].sort(), [...ABAPGIT_FULL_TOOLS].sort());
   });
 
+  it('no set registers GetAbapGitBranchInfo: SAP answers it only through a temporary link (owner, 2026-12-28)', () => {
+    for (const set of [fullToolSet, fullReadOnlyToolSet]) {
+      assert.equal(
+        entriesOf(set).some(
+          (entry) => entry.toolDefinition.name === 'GetAbapGitBranchInfo',
+        ),
+        false,
+      );
+    }
+  });
+
   it('the read-only set registers the reads alone', () => {
     const names = entriesOf(fullReadOnlyToolSet)
       .map((entry) => entry.toolDefinition.name)
@@ -136,9 +146,7 @@ describe('the abapGit tools: registration', () => {
       on('onprem'),
       ABAPGIT_FULL_TOOLS.filter(
         (name) =>
-          name !== 'GetAbapGitBranchInfo' &&
-          name !== 'GetAbapGitModifiedObjects' &&
-          name !== 'GetAbapGitErrorLog',
+          name !== 'GetAbapGitModifiedObjects' && name !== 'GetAbapGitErrorLog',
       )
         .slice()
         .sort(),
@@ -149,7 +157,6 @@ describe('the abapGit tools: registration', () => {
     const expected: Record<string, readonly string[]> = {
       ListAbapGitRepos: ['detail', 'package_name', 'repository_key'],
       CheckAbapGitExternalRepo: ['detail', 'url'],
-      GetAbapGitBranchInfo: ['branch', 'detail', 'package_name', 'url'],
       UnlinkAbapGitRepo: ['repository_key'],
       PullAbapGitRepo: ['background', 'repository_key', 'transport_request'],
       GetAbapGitModifiedObjects: ['detail', 'repository_key'],
@@ -316,25 +323,6 @@ describe('the abapGit tools: requests', () => {
       'name\tis_head',
       'refs/heads/main\tX',
     ]);
-  });
-
-  it('GetAbapGitBranchInfo sends the bound URL, the branch and the package', async () => {
-    const { sent } = await run(
-      (context) =>
-        handleGetAbapGitBranchInfo(context, {
-          url: REPO_URL,
-          branch: 'refs/heads/main',
-          package_name: 'ZPKG_GIT',
-        }),
-      { sendUrl: REPO_URL, credentials: null },
-      () => ({ status: 200, data: externalRepo({ folderLogic: true }) }),
-    );
-    const request = only(sent);
-    assert.equal(
-      pathOf(request.url),
-      '/sap/bc/adt/abapgit/externalrepoinfo/branchinfo',
-    );
-    assert.equal(String(request.data).includes('ZPKG_GIT'), true);
   });
 
   it('LinkAbapGitRepo sends the bound URL on the branch asked', async () => {
@@ -862,10 +850,6 @@ function recordingClient(calls: Array<{ member: string; options: unknown }>) {
       'checkExternalRepo',
       facts({ accessMode: 'PUBLIC', branches: [] }),
     ),
-    getBranchInfo: record(
-      'getBranchInfo',
-      facts({ accessMode: 'PUBLIC', branches: [] }),
-    ),
     link: record('link', facts({ objects: [] })),
     unlink: record('unlink', ok(undefined)),
     pullRepo: record('pullRepo', facts({ objects: [] })),
@@ -910,11 +894,6 @@ describe('the abapGit tools: client forms', () => {
         contextOn(stubSap().connection, admission);
       await handleListAbapGitRepos(context({}), {});
       await handleCheckAbapGitExternalRepo(context(url), { url: REPO_URL });
-      await handleGetAbapGitBranchInfo(context(url), {
-        url: REPO_URL,
-        branch: 'b',
-        package_name: 'P',
-      });
       await handleLinkAbapGitRepo(context(url), {
         package_name: 'P',
         url: REPO_URL,
@@ -967,6 +946,6 @@ describe('the abapGit tools: client forms', () => {
         `${member} is called with a credentials key`,
       );
     }
-    assert.equal(calls.length, 13);
+    assert.equal(calls.length, 12);
   });
 });

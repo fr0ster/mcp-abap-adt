@@ -510,8 +510,6 @@ export const FIELD_TEXTS = {
       checks: "checks (the repository's connection to its remote)",
       file: 'file (one file of the repository)',
       error_log: "error_log (a run's log)",
-      branch_info:
-        'branch_info (one remote branch for a package, SAP links and unlinks to answer it)',
       link: 'link (link a package to a remote repository)',
       unlink: "unlink (end a repository's binding to its package)",
       pull: 'pull (import the remote branch)',
@@ -526,7 +524,6 @@ export const FIELD_TEXTS = {
       checks: "checks a repository's connection to its remote",
       file: 'reads a repository file',
       error_log: "reads a run's error log",
-      branch_info: "reads a remote branch's information",
       link: 'links a package to a remote repository',
       unlink: 'unlinks a repository from its package',
       pull: 'pulls a repository',

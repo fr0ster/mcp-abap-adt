@@ -32621,7 +32621,7 @@ return stored({ documents, route: 'helper-class', ...helper });
  * for each its spot, interface, implementations with their classes and whether each is active; stores each in a session resource, returns the index and counts.
  * @input {
  *   "type": "object",
- *   "description": "Reads the implementations of enhancements, which ADT lists for none of them, by the fullest way the server serves, named in route. sql (--enable-data-tools): SAP's tables — for a new BAdI BADI_MAIN, BADI_SPOT and BADI_IMPL (an implementation there is active), each inactive one from the metadata ADT reads of the spot's other enhancement implementations (ENHOBJ); for a classic BAdI SXS_ATTR, SXS_INTER and SXC_EXIT, SXC_ATTR, SXC_CLASS; for a customer exit function MODSAP, MODACT and MODATTR, and who calls it from SAP's cross-reference index (CROSS, type F: CALL FUNCTION and CALL CUSTOMER-FUNCTION) with the programs of each calling include (D010INC). helper-class (--allow-temporary-objects, no SQL read): the same tables read by a temporary helper class in the package and under the name the server gives, deleted at the end, also when a step failed. adt (neither): ADT alone — a new BAdI's definition found by its exact name, its spot and interface read, the interface's where-used list naming its enhancement implementations, each read for its implementations, classes and active state; a classic BAdI's interface IF_EX_<name> (SAP's convention) and the classes its where-used list names, SAP's proxy left out; a customer exit's function, its group and the code of the includes it names; what only the tables hold (its callers included) is a named gap. Takes the names, or the enhancement_calls table of a code-facts run. Creates nothing but the helper class.",
+ *   "description": "Reads the implementations of enhancements, which ADT lists for none of them: each one by ADT first, then what only SAP's tables hold by the SQL read, else by a temporary helper class; route names the last way taken. adt: a new BAdI's definition found by its exact name, its spot and interface read, the interface's where-used list naming its enhancement implementations, each read for its implementations, classes and active state; a classic BAdI's interface IF_EX_<name> (SAP's convention) and the classes its where-used list names, SAP's proxy left out; a customer exit's function, its group and the code of the includes it names. sql (--enable-data-tools) adds what only the tables hold: for a new BAdI BADI_MAIN (single use, default class), and where ADT could not read it BADI_SPOT and BADI_IMPL (its active implementations); for a classic BAdI SXS_ATTR, SXS_INTER and SXC_EXIT, SXC_ATTR, SXC_CLASS; for a customer exit function MODSAP, MODACT and MODATTR, and who calls it from SAP's cross-reference index (CROSS, type F: CALL FUNCTION and CALL CUSTOMER-FUNCTION) with the programs of each calling include (D010INC). helper-class (--allow-temporary-objects, no SQL read): the same tables read by a temporary helper class in the package and under the name the server gives, deleted at the end, also when a step failed. adt alone (neither): what only the tables hold (a customer exit's callers included) is a named gap. Takes the names, or the enhancement_calls table of a code-facts run. Creates nothing but the helper class.",
  *   "properties": {
  *     "badis": {"type": "array", "items": {"type": ["string", "object"]}, "description": "With badis: new BAdIs (BAdI definitions of an enhancement spot), each its name, or { name, interface?, spot? } where the interface or the spot is known: a value given is used as it is."},
  *     "classic": {"type": "array", "items": {"type": ["string", "object"]}, "description": "With classic: classic BAdIs (BAdI definitions of SE18 of old), each its name, or { name, interface? } where the interface is known."},
@@ -32632,7 +32632,7 @@ return stored({ documents, route: 'helper-class', ...helper });
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { route, badis: [{ badi, spot?, interface?, single_use?, default_class?, implementations: [{ implementation, enhancement, class?, default?, active? }] }], classic: [{ badi, interface?, interface_by?, multiple_use?, filter_type?, internal?, migrated_to?, implementations?: [{ implementation, class?, active }], classes?: [], example_classes?: [] }], functions: [{ function, enhancement?, projects?: [{ project, status, active }], callers?: [{ include, programs }], function_group?, includes?: [{ include, lines?, created? }] }], absent?, gaps?, incomplete?, class_name?, deleted?, delete_failed? }: route sql, helper-class or adt, as said in the input; each enhancement asked for that SAP knows, with its implementations, none where none is there. On sql and helper-class: a new BAdI's implementations from BADI_IMPL are active, an inactive one comes from ADT's metadata of the spot's other enhancement implementations (one that sits beside an active implementation of the same BAdI in one enhancement implementation is not found); a classic one's active as SXC_ATTR has it; a project is active where MODATTR has status A; a customer exit's callers are each include whose code calls it (CALL FUNCTION, CALL CUSTOMER-FUNCTION), with the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it, a call by a name held in a variable left out as the index leaves it out. On adt: a new BAdI's implementations, classes and active state from ADT; a classic one's classes those its interface's where-used list names, SAP's proxy CL_EX_ left out — its implementing classes, SAP's example class CL_EXM_IM_ also named in example_classes, and any class that uses it —, interface_by convention where the interface was taken as IF_EX_<name>; a customer exit's group and the code of each include its function names, created false for one never created; what only the tables hold (single use, default class, a classic implementation, its activity and whether it uses SAP's example class, the SAP enhancement, project and callers of a customer exit) is a gap. absent names each name SAP knows nothing of; gaps names each thing not known, { target, code, message }; incomplete is there only when a read served fewer rows or usages than SAP counts, a line for each such read, and the result is then not all there is; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, each enhancement a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+ *   "description": "The result, JSON { route, badis: [{ badi, spot?, interface?, single_use?, default_class?, implementations: [{ implementation, enhancement, class?, default?, active? }] }], classic: [{ badi, interface?, interface_by?, multiple_use?, filter_type?, internal?, migrated_to?, implementations?: [{ implementation, class?, active }], classes?: [], example_classes?: [] }], functions: [{ function, enhancement?, projects?: [{ project, status, active }], callers?: [{ include, programs }], function_group?, includes?: [{ include, lines?, created? }] }], absent?, gaps?, incomplete?, class_name?, deleted?, delete_failed? }: route adt, sql or helper-class, the last way taken, as said in the input; each enhancement asked for that SAP knows, with its implementations, none where none is there. A new BAdI's implementations, classes and active state are ADT's; where ADT could not read the BAdI, those BADI_IMPL holds, all active, its inactive ones a gap. On sql and helper-class: a classic one's implementations, each active as SXC_ATTR has it, beside the classes its interface's where-used list names where the tables give the same interface; a project is active where MODATTR has status A; a customer exit's callers are each include whose code calls it (CALL FUNCTION, CALL CUSTOMER-FUNCTION), with the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it, a call by a name held in a variable left out as the index leaves it out, beside its group and includes as ADT reads them. On adt alone: a classic one's classes those its interface's where-used list names, SAP's proxy CL_EX_ left out — its implementing classes, SAP's example class CL_EXM_IM_ also named in example_classes, and any class that uses it —, interface_by convention where the interface was taken as IF_EX_<name>; a customer exit's group and the code of each include its function names, created false for one never created; what only the tables hold (single use, default class, a classic implementation, its activity and whether it uses SAP's example class, the SAP enhancement, project and callers of a customer exit) is a gap. absent names each name SAP knows nothing of; gaps names each thing not known, { target, code, message }; incomplete is there only when a read served fewer rows or usages than SAP counts, a line for each such read, and the result is then not all there is; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, each enhancement a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -32665,11 +32665,11 @@ return stored({ documents, route: 'helper-class', ...helper });
  * @calls GetInclude
  * @calls ReadResource
  * @calls WriteResource
+ * @route adt: tool GetEnhancementImpl, tool SearchObject, tool GetEnhancementSpot, tool GetWhereUsed, tool GetFunctionModule, tool GetInclude
  * @route sql: tool GetSqlQuery
  * @route helper-class: temporary-class
- * @route adt: tool GetEnhancementImpl, tool SearchObject, tool GetEnhancementSpot, tool GetWhereUsed, tool GetFunctionModule, tool GetInclude
  * @kind onprem
- * @tables BADI_IMPL, BADI_MAIN, BADI_SPOT, CROSS, D010INC, ENHHEADER, ENHOBJ, MODACT, MODATTR, MODSAP, SXC_ATTR, SXC_CLASS, SXC_EXIT, SXS_ATTR, SXS_INTER
+ * @tables BADI_IMPL, BADI_MAIN, BADI_SPOT, CROSS, D010INC, MODACT, MODATTR, MODSAP, SXC_ATTR, SXC_CLASS, SXC_EXIT, SXS_ATTR, SXS_INTER
  * @set core
  * @group workaround
  */
@@ -33082,30 +33082,29 @@ async function fromFacts() {
   }
 }
 
-// ---- the tables: what route sql and route helper-class read -------------------------
+// ---- the tables: what route sql and route helper-class add -------------------------
 
 /**
- * The reads of the tables, each { id, table, fields, where }: independent of
- * each other (what one needs of another is a subquery), so the SQL read
- * runs them side by side and a helper class runs them all at once.
+ * The reads of the tables for what ADT did not give (\`need\`: the names of
+ * each kind), each { id, table, fields, where }: independent of each other
+ * (what one needs of another is a subquery), so the SQL read runs them side
+ * by side and a helper class runs them all at once. A new BAdI ADT read is
+ * read in BADI_MAIN alone; one ADT could not read also in BADI_SPOT and
+ * BADI_IMPL.
  */
-function tableReads() {
+function tableReads(need) {
   const reads = [];
   const read = (id, table, fields, where) => reads.push({ id, table, fields, where });
-  if (badis.length > 0) {
-    const named = \`badi_name IN ( \${listOf(badis.map((each) => each.name))} )\`;
-    read('main', 'BADI_MAIN', 'BADI_NAME, INTERFACE_NAME, SINGLE_USE, DEFAULT_CLASS', named);
+  if (need.badis.length > 0) {
+    read('main', 'BADI_MAIN', 'BADI_NAME, INTERFACE_NAME, SINGLE_USE, DEFAULT_CLASS', \`badi_name IN ( \${listOf(need.badis)} )\`);
+  }
+  if (need.unreadBadis.length > 0) {
+    const named = \`badi_name IN ( \${listOf(need.unreadBadis)} )\`;
     read('spot', 'BADI_SPOT', 'BADI_NAME, ENHSPOTNAME', named);
     read('impl', 'BADI_IMPL', 'BADI_NAME, POS, ENHNAME, BADI_IMPL, CLASS_NAME, IS_DEFAULT', named);
-    read(
-      'spot_enhos',
-      'ENHOBJ',
-      'ENHNAME, OBJ_NAME',
-      \`obj_type = 'ENHS' AND version = 'A' AND obj_name IN ( SELECT enhspotname FROM badi_spot WHERE \${named} ) AND enhname IN ( SELECT enhname FROM enhheader WHERE enhtooltype = 'BADI_IMPL' AND version = 'A' )\`,
-    );
   }
-  if (classic.length > 0) {
-    const named = \`exit_name IN ( \${listOf(classic.map((each) => each.name))} )\`;
+  if (need.classic.length > 0) {
+    const named = \`exit_name IN ( \${listOf(need.classic)} )\`;
     const implemented = \`imp_name IN ( SELECT imp_name FROM sxc_exit WHERE \${named} )\`;
     read('sxs_attr', 'SXS_ATTR', 'EXIT_NAME, MLTP_USE, FLT_TYPE, INTERNAL, MIG_BADI_NAME', named);
     read('sxs_inter', 'SXS_INTER', 'EXIT_NAME, INTER_NAME', named);
@@ -33113,14 +33112,14 @@ function tableReads() {
     read('sxc_attr', 'SXC_ATTR', 'IMP_NAME, ACTIVE', implemented);
     read('sxc_class', 'SXC_CLASS', 'IMP_NAME, INTER_NAME, IMP_CLASS', implemented);
   }
-  if (functions.length > 0) {
-    const enhancements = \`SELECT name FROM modsap WHERE typ = 'E' AND member IN ( \${listOf(functions)} )\`;
-    read('modsap', 'MODSAP', 'NAME, MEMBER', \`typ = 'E' AND member IN ( \${listOf(functions)} )\`);
+  if (need.functions.length > 0) {
+    const enhancements = \`SELECT name FROM modsap WHERE typ = 'E' AND member IN ( \${listOf(need.functions)} )\`;
+    read('modsap', 'MODSAP', 'NAME, MEMBER', \`typ = 'E' AND member IN ( \${listOf(need.functions)} )\`);
     read('modact', 'MODACT', 'NAME, MEMBER', \`member IN ( \${enhancements} )\`);
     read('modattr', 'MODATTR', 'NAME, STATUS', \`name IN ( SELECT name FROM modact WHERE member IN ( \${enhancements} ) )\`);
     // Who calls each exit, as read-callers.js reads it: the calling includes
     // from the cross-reference index, and the programs of each.
-    const called = \`type = 'F' AND name IN ( \${listOf(functions)} )\`;
+    const called = \`type = 'F' AND name IN ( \${listOf(need.functions)} )\`;
     read('cross', 'CROSS', 'NAME, INCLUDE', called);
     read('d010inc', 'D010INC', 'MASTER, INCLUDE', \`include IN ( SELECT include FROM cross WHERE \${called} )\`);
   }
@@ -33228,53 +33227,58 @@ const flag = (row, name) => cell(row, name) === 'X';
 /** The rows a read answered, none where it answered none. */
 const rowsOf = (tables, id) => tables.get(id) ?? [];
 
+/** The names the tables answered with a row: their gaps of what the tables give are dropped. */
+const tablesAnswered = new Set();
+
 /**
- * The new BAdIs from the tables: an implementation in BADI_IMPL is active;
- * an inactive one is found in the metadata ADT reads of the spot's
- * enhancement implementations BADI_IMPL does not name for the BAdI.
+ * The new BAdIs ADT read, with what the tables add: whether each is for
+ * single use and its default class (BADI_MAIN). A BAdI ADT could not read
+ * is the tables' alone: its spot (BADI_SPOT), its interface and its
+ * implementations BADI_IMPL holds, all active; its inactive ones, which
+ * only ADT lists, a gap saying why ADT did not read them. One ADT found no
+ * definition of is not read again.
  */
-async function badisFromTables(tables) {
+function badisWithTables(tables, byAdt) {
   const main = rowsOf(tables, 'main');
   const spots = rowsOf(tables, 'spot');
   const implementations = rowsOf(tables, 'impl');
-  const spotEnhancements = rowsOf(tables, 'spot_enhos');
   const found = [];
-  const candidates = new Map();
   for (const { name } of badis) {
+    const adt = byAdt.get(name);
+    if (adt === undefined) continue;
     const row = main.find((each) => cell(each, 'BADI_NAME') === name);
-    if (row === undefined) continue;
+    if (row === undefined) {
+      // BADI_MAIN has no row: what ADT read stands, its gaps with it.
+      if (!adtUnread.has(name)) found.push(adt);
+      continue;
+    }
+    tablesAnswered.add(name);
+    const extra = { single_use: flag(row, 'SINGLE_USE') };
+    if (cell(row, 'DEFAULT_CLASS') !== '') extra.default_class = cell(row, 'DEFAULT_CLASS');
+    if (!adtUnread.has(name)) {
+      found.push({ ...adt, ...extra });
+      continue;
+    }
     const spot = cell(spots.find((each) => cell(each, 'BADI_NAME') === name) ?? {}, 'ENHSPOTNAME');
-    const badi = { badi: name, spot, interface: cell(row, 'INTERFACE_NAME'), single_use: flag(row, 'SINGLE_USE') };
-    if (cell(row, 'DEFAULT_CLASS') !== '') badi.default_class = cell(row, 'DEFAULT_CLASS');
     const own = implementations.filter((each) => cell(each, 'BADI_NAME') === name).sort((first, second) => Number(cell(first, 'POS')) - Number(cell(second, 'POS')));
-    badi.implementations = own.map((each) => {
-      const implementation = { implementation: cell(each, 'BADI_IMPL'), enhancement: cell(each, 'ENHNAME'), class: cell(each, 'CLASS_NAME') };
-      if (flag(each, 'IS_DEFAULT')) implementation.default = true;
-      implementation.active = true;
-      return implementation;
+    const why = gaps
+      .filter((gap) => gap.target === name && gap.code !== 'tables_only')
+      .map((gap) => gap.message)
+      .join('; ');
+    gaps.push({ target: name, code: 'inactive_unknown', message: \`its inactive implementations are not known: BADI_IMPL holds only the active ones, and ADT, which lists them all, did not read it: \${why}\` });
+    found.push({
+      badi: name,
+      spot,
+      interface: cell(row, 'INTERFACE_NAME'),
+      ...extra,
+      implementations: own.map((each) => {
+        const implementation = { implementation: cell(each, 'BADI_IMPL'), enhancement: cell(each, 'ENHNAME'), class: cell(each, 'CLASS_NAME') };
+        if (flag(each, 'IS_DEFAULT')) implementation.default = true;
+        implementation.active = true;
+        return implementation;
+      }),
     });
-    const named = new Set(own.map((each) => cell(each, 'ENHNAME')));
-    for (const each of spotEnhancements) {
-      const enhancement = cell(each, 'ENHNAME');
-      if (cell(each, 'OBJ_NAME') !== spot || named.has(enhancement)) continue;
-      if (!candidates.has(enhancement)) candidates.set(enhancement, []);
-      candidates.get(enhancement).push(badi);
-    }
-    found.push(badi);
   }
-  const names = [...candidates.keys()].sort();
-  const read = await inLanes(names, (name, key) => settled(() => call(...TOOL.metadata(name), key)));
-  names.forEach((name, at) => {
-    if (read[at].failed !== undefined) {
-      gaps.push({ target: name, code: 'implementation_unread', message: \`its BAdI implementations, which BADI_IMPL does not hold (inactive ones), are not known: \${read[at].failed}\` });
-      return;
-    }
-    for (const each of read[at].read.metadata?.badi_implementations ?? []) {
-      const badi = candidates.get(name).find((one) => one.badi === String(each.badi_definition ?? '').toUpperCase());
-      if (badi === undefined) continue;
-      badi.implementations.push(implementationOf(name, each));
-    }
-  });
   return found;
 }
 
@@ -33287,8 +33291,11 @@ function implementationOf(enhancement, each) {
   return implementation;
 }
 
-/** The classic BAdIs from the tables. */
-function classicFromTables(tables) {
+/**
+ * The classic BAdIs from the tables, each with the classes ADT's where-used
+ * list of its interface names where the tables give that interface.
+ */
+function classicWithTables(tables, byAdt) {
   const attributes = rowsOf(tables, 'sxs_attr');
   const interfaces = rowsOf(tables, 'sxs_inter');
   const exits = rowsOf(tables, 'sxc_exit');
@@ -33317,13 +33324,19 @@ function classicFromTables(tables) {
         own.active = state !== undefined && flag(state, 'ACTIVE');
         return own;
       });
+    const adt = byAdt.get(name);
+    if (adt?.classes !== undefined && adt.interface === badi.interface) {
+      badi.classes = adt.classes;
+      if (adt.example_classes !== undefined) badi.example_classes = adt.example_classes;
+    }
+    tablesAnswered.add(name);
     found.push(badi);
   }
   return found;
 }
 
-/** The customer exits from the tables. */
-function functionsFromTables(tables) {
+/** The customer exits from the tables, each with its group and includes where ADT read them. */
+function functionsWithTables(tables, byAdt) {
   const members = rowsOf(tables, 'modsap');
   const projects = rowsOf(tables, 'modact');
   const statuses = rowsOf(tables, 'modattr');
@@ -33343,7 +33356,11 @@ function functionsFromTables(tables) {
     const member = members.find((each) => cell(each, 'MEMBER') === name);
     if (member === undefined) continue;
     const enhancement = cell(member, 'NAME');
+    const adt = byAdt.get(name);
+    tablesAnswered.add(name);
     found.push({
+      ...(adt?.function_group === undefined ? {} : { function_group: adt.function_group }),
+      ...(adt?.includes === undefined ? {} : { includes: adt.includes }),
       function: name,
       enhancement,
       projects: projects
@@ -33360,7 +33377,16 @@ function functionsFromTables(tables) {
   return found;
 }
 
-// ---- ADT alone: route adt --------------------------------------------------------
+// ---- ADT first: route adt --------------------------------------------------------
+
+/** The new BAdIs ADT could not read (no definition read, no interface, no where-used list): the tables read them whole. */
+const adtUnread = new Set();
+
+/** A new BAdI ADT could not read, marked so, with no implementation. */
+function unread(badi) {
+  adtUnread.add(badi.badi);
+  return { ...badi, implementations: [] };
+}
 
 /** What only the tables hold, as a gap of route adt names it. */
 const TABLES_WAY = 'the SQL read (GetSqlQuery: start the server with --enable-data-tools) or a temporary helper class (start the server with --allow-temporary-objects)';
@@ -33406,7 +33432,7 @@ async function badiByAdt(given, key) {
     const found = await settled(() => call(...TOOL.definition(given.name), key));
     if (found.failed !== undefined) {
       gaps.push({ target: given.name, code: 'definition_unread', message: \`its spot and interface are not known: the search for its definition failed: \${found.failed}\` });
-      return { ...badi, implementations: [] };
+      return unread(badi);
     }
     const exact = (found.read.items ?? []).find((item) => item.object_type === 'ENHS/XB' && String(item.object_name ?? '').toUpperCase() === given.name);
     if (exact === undefined) return undefined;
@@ -33421,13 +33447,13 @@ async function badiByAdt(given, key) {
   } else if (face === undefined) {
     gaps.push({ target: given.name, code: 'interface_unknown', message: 'its interface is not known: its definition names no spot; give it as { name, interface }' });
   }
-  if (face === undefined) return { ...badi, implementations: [] };
+  if (face === undefined) return unread(badi);
   badi.interface = face;
   gaps.push({ target: given.name, code: 'tables_only', message: \`whether it is for single use and its default class are in BADI_MAIN, which this route does not read: \${TABLES_WAY}\` });
   const users = await settled(() => usersOf('INTF/OI', face, key));
   if (users.failed !== undefined) {
     gaps.push({ target: given.name, code: 'implementations_unread', message: users.failed });
-    return { ...badi, implementations: [] };
+    return unread(badi);
   }
   const enhancements = [...new Set(users.read.filter((item) => item.object_type === 'ENHO/XHB').map((item) => String(item.object_name ?? '').toUpperCase()))].sort();
   badi.implementations = [];
@@ -33512,10 +33538,23 @@ async function functionByAdt(name, key) {
 // ---- the run ----------------------------------------------------------------------
 
 if (factsUri !== undefined) await fromFacts();
-const reads = tableReads();
+// Each case by ADT first (the library README, rule 2): what it gives is read
+// by it, and only what the tables alone hold goes on to them.
+const cases = [...badis.map((each) => ['badi', each]), ...classic.map((each) => ['classic', each]), ...functions.map((each) => ['function', each])];
+const lanes = await inLanes(cases, ([kind, each], key) => (kind === 'badi' ? badiByAdt(each, key) : kind === 'classic' ? classicByAdt(each, key) : functionByAdt(each, key)));
+const byAdt = { badi: new Map(), classic: new Map(), function: new Map() };
+cases.forEach(([kind, each], at) => {
+  if (lanes[at] !== undefined) byAdt[kind].set(kind === 'function' ? each : each.name, lanes[at]);
+});
+const reads = tableReads({
+  badis: badis.map((each) => each.name).filter((name) => byAdt.badi.has(name)),
+  unreadBadis: badis.map((each) => each.name).filter((name) => adtUnread.has(name)),
+  classic: classic.map((each) => each.name),
+  functions,
+});
 let route = 'adt';
 let helper = {};
-// Nothing asked for (a code-facts table that names none): nothing is read.
+// Nothing left for the tables: they are not read.
 let tables = reads.length === 0 ? undefined : await bySql(reads);
 if (tables !== undefined) route = 'sql';
 else if (reads.length > 0 && temporary.allowed) {
@@ -33525,20 +33564,11 @@ else if (reads.length > 0 && temporary.allowed) {
   tables = made.result;
   helper = made.helper;
 }
-let found;
-if (tables !== undefined) {
-  found = { badis: await badisFromTables(tables), classic: classicFromTables(tables), functions: functionsFromTables(tables) };
-} else {
-  const lanes = await inLanes(
-    [...badis.map((each) => ['badi', each]), ...classic.map((each) => ['classic', each]), ...functions.map((each) => ['function', each])],
-    ([kind, each], key) => (kind === 'badi' ? badiByAdt(each, key) : kind === 'classic' ? classicByAdt(each, key) : functionByAdt(each, key)),
-  );
-  found = {
-    badis: lanes.slice(0, badis.length).filter((each) => each !== undefined),
-    classic: lanes.slice(badis.length, badis.length + classic.length).filter((each) => each !== undefined),
-    functions: lanes.slice(badis.length + classic.length).filter((each) => each !== undefined),
-  };
-}
+const adtFound = (kind, names) => names.map((name) => byAdt[kind].get(name)).filter((each) => each !== undefined);
+const found =
+  tables === undefined
+    ? { badis: adtFound('badi', badis.map((each) => each.name)), classic: adtFound('classic', classic.map((each) => each.name)), functions: adtFound('function', functions) }
+    : { badis: badisWithTables(tables, byAdt.badi), classic: classicWithTables(tables, byAdt.classic), functions: functionsWithTables(tables, byAdt.function) };
 // Where a read is short, a name without a row may still have one; route adt
 // tells absence only of a new BAdI its search did not find.
 const known = (list, key) => new Set(list.map((each) => each[key]));
@@ -33552,11 +33582,14 @@ const absent =
           ...classic.map((each) => each.name).filter((name) => !known(found.classic, 'badi').has(name)),
           ...functions.filter((name) => !known(found.functions, 'function').has(name)),
         ];
+/** What ADT could not give and the tables gave: its gap goes where the tables answered. */
+const TABLES_GAVE = ['tables_only', 'definition_unread', 'interface_unknown', 'implementations_unread', 'classes_unread'];
+const reported = gaps.filter((gap) => !absent.includes(gap.target) && !(tablesAnswered.has(gap.target) && TABLES_GAVE.includes(gap.code)));
 return stored({
   route,
   ...found,
   ...(absent.length === 0 ? {} : { absent }),
-  ...(gaps.length === 0 ? {} : { gaps }),
+  ...(reported.length === 0 ? {} : { gaps: reported }),
   ...(short.length === 0 ? {} : { incomplete: short }),
   ...helper,
 });
@@ -41618,7 +41651,7 @@ return stored({ documents, route: 'helper-class', ...helper });
  * for each its spot, interface, implementations with their classes and whether each is active; stores each in a session resource, returns the index and counts.
  * @input {
  *   "type": "object",
- *   "description": "Reads the implementations of enhancements, which ADT lists for none of them, by the fullest way the server serves, named in route. sql (--enable-data-tools): SAP's tables — for a new BAdI BADI_MAIN, BADI_SPOT and BADI_IMPL (an implementation there is active), each inactive one from the metadata ADT reads of the spot's other enhancement implementations (ENHOBJ); for a classic BAdI SXS_ATTR, SXS_INTER and SXC_EXIT, SXC_ATTR, SXC_CLASS; for a customer exit function MODSAP, MODACT and MODATTR, and who calls it from SAP's cross-reference index (CROSS, type F: CALL FUNCTION and CALL CUSTOMER-FUNCTION) with the programs of each calling include (D010INC). helper-class (--allow-temporary-objects, no SQL read): the same tables read by a temporary helper class in the package and under the name the server gives, deleted at the end, also when a step failed. adt (neither): ADT alone — a new BAdI's definition found by its exact name, its spot and interface read, the interface's where-used list naming its enhancement implementations, each read for its implementations, classes and active state; a classic BAdI's interface IF_EX_<name> (SAP's convention) and the classes its where-used list names, SAP's proxy left out; a customer exit's function, its group and the code of the includes it names; what only the tables hold (its callers included) is a named gap. Takes the names, or the enhancement_calls table of a code-facts run. Creates nothing but the helper class.",
+ *   "description": "Reads the implementations of enhancements, which ADT lists for none of them: each one by ADT first, then what only SAP's tables hold by the SQL read, else by a temporary helper class; route names the last way taken. adt: a new BAdI's definition found by its exact name, its spot and interface read, the interface's where-used list naming its enhancement implementations, each read for its implementations, classes and active state; a classic BAdI's interface IF_EX_<name> (SAP's convention) and the classes its where-used list names, SAP's proxy left out; a customer exit's function, its group and the code of the includes it names. sql (--enable-data-tools) adds what only the tables hold: for a new BAdI BADI_MAIN (single use, default class), and where ADT could not read it BADI_SPOT and BADI_IMPL (its active implementations); for a classic BAdI SXS_ATTR, SXS_INTER and SXC_EXIT, SXC_ATTR, SXC_CLASS; for a customer exit function MODSAP, MODACT and MODATTR, and who calls it from SAP's cross-reference index (CROSS, type F: CALL FUNCTION and CALL CUSTOMER-FUNCTION) with the programs of each calling include (D010INC). helper-class (--allow-temporary-objects, no SQL read): the same tables read by a temporary helper class in the package and under the name the server gives, deleted at the end, also when a step failed. adt alone (neither): what only the tables hold (a customer exit's callers included) is a named gap. Takes the names, or the enhancement_calls table of a code-facts run. Creates nothing but the helper class.",
  *   "properties": {
  *     "badis": {"type": "array", "items": {"type": ["string", "object"]}, "description": "With badis: new BAdIs (BAdI definitions of an enhancement spot), each its name, or { name, interface?, spot? } where the interface or the spot is known: a value given is used as it is."},
  *     "classic": {"type": "array", "items": {"type": ["string", "object"]}, "description": "With classic: classic BAdIs (BAdI definitions of SE18 of old), each its name, or { name, interface? } where the interface is known."},
@@ -41629,7 +41662,7 @@ return stored({ documents, route: 'helper-class', ...helper });
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { route, badis: [{ badi, spot?, interface?, single_use?, default_class?, implementations: [{ implementation, enhancement, class?, default?, active? }] }], classic: [{ badi, interface?, interface_by?, multiple_use?, filter_type?, internal?, migrated_to?, implementations?: [{ implementation, class?, active }], classes?: [], example_classes?: [] }], functions: [{ function, enhancement?, projects?: [{ project, status, active }], callers?: [{ include, programs }], function_group?, includes?: [{ include, lines?, created? }] }], absent?, gaps?, incomplete?, class_name?, deleted?, delete_failed? }: route sql, helper-class or adt, as said in the input; each enhancement asked for that SAP knows, with its implementations, none where none is there. On sql and helper-class: a new BAdI's implementations from BADI_IMPL are active, an inactive one comes from ADT's metadata of the spot's other enhancement implementations (one that sits beside an active implementation of the same BAdI in one enhancement implementation is not found); a classic one's active as SXC_ATTR has it; a project is active where MODATTR has status A; a customer exit's callers are each include whose code calls it (CALL FUNCTION, CALL CUSTOMER-FUNCTION), with the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it, a call by a name held in a variable left out as the index leaves it out. On adt: a new BAdI's implementations, classes and active state from ADT; a classic one's classes those its interface's where-used list names, SAP's proxy CL_EX_ left out — its implementing classes, SAP's example class CL_EXM_IM_ also named in example_classes, and any class that uses it —, interface_by convention where the interface was taken as IF_EX_<name>; a customer exit's group and the code of each include its function names, created false for one never created; what only the tables hold (single use, default class, a classic implementation, its activity and whether it uses SAP's example class, the SAP enhancement, project and callers of a customer exit) is a gap. absent names each name SAP knows nothing of; gaps names each thing not known, { target, code, message }; incomplete is there only when a read served fewer rows or usages than SAP counts, a line for each such read, and the result is then not all there is; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, each enhancement a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+ *   "description": "The result, JSON { route, badis: [{ badi, spot?, interface?, single_use?, default_class?, implementations: [{ implementation, enhancement, class?, default?, active? }] }], classic: [{ badi, interface?, interface_by?, multiple_use?, filter_type?, internal?, migrated_to?, implementations?: [{ implementation, class?, active }], classes?: [], example_classes?: [] }], functions: [{ function, enhancement?, projects?: [{ project, status, active }], callers?: [{ include, programs }], function_group?, includes?: [{ include, lines?, created? }] }], absent?, gaps?, incomplete?, class_name?, deleted?, delete_failed? }: route adt, sql or helper-class, the last way taken, as said in the input; each enhancement asked for that SAP knows, with its implementations, none where none is there. A new BAdI's implementations, classes and active state are ADT's; where ADT could not read the BAdI, those BADI_IMPL holds, all active, its inactive ones a gap. On sql and helper-class: a classic one's implementations, each active as SXC_ATTR has it, beside the classes its interface's where-used list names where the tables give the same interface; a project is active where MODATTR has status A; a customer exit's callers are each include whose code calls it (CALL FUNCTION, CALL CUSTOMER-FUNCTION), with the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it, a call by a name held in a variable left out as the index leaves it out, beside its group and includes as ADT reads them. On adt alone: a classic one's classes those its interface's where-used list names, SAP's proxy CL_EX_ left out — its implementing classes, SAP's example class CL_EXM_IM_ also named in example_classes, and any class that uses it —, interface_by convention where the interface was taken as IF_EX_<name>; a customer exit's group and the code of each include its function names, created false for one never created; what only the tables hold (single use, default class, a classic implementation, its activity and whether it uses SAP's example class, the SAP enhancement, project and callers of a customer exit) is a gap. absent names each name SAP knows nothing of; gaps names each thing not known, { target, code, message }; incomplete is there only when a read served fewer rows or usages than SAP counts, a line for each such read, and the result is then not all there is; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, each enhancement a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -41659,11 +41692,11 @@ return stored({ documents, route: 'helper-class', ...helper });
  * @calls HandlerRead INCLUDE
  * @calls HandlerResource read
  * @calls HandlerResource write
+ * @route adt: tool HandlerRead, tool HandlerSearch
  * @route sql: tool HandlerGetData
  * @route helper-class: temporary-class
- * @route adt: tool HandlerRead, tool HandlerSearch
  * @kind onprem
- * @tables BADI_IMPL, BADI_MAIN, BADI_SPOT, CROSS, D010INC, ENHHEADER, ENHOBJ, MODACT, MODATTR, MODSAP, SXC_ATTR, SXC_CLASS, SXC_EXIT, SXS_ATTR, SXS_INTER
+ * @tables BADI_IMPL, BADI_MAIN, BADI_SPOT, CROSS, D010INC, MODACT, MODATTR, MODSAP, SXC_ATTR, SXC_CLASS, SXC_EXIT, SXS_ATTR, SXS_INTER
  * @set compact
  * @group workaround
  */
@@ -42090,30 +42123,29 @@ async function fromFacts() {
   }
 }
 
-// ---- the tables: what route sql and route helper-class read -------------------------
+// ---- the tables: what route sql and route helper-class add -------------------------
 
 /**
- * The reads of the tables, each { id, table, fields, where }: independent of
- * each other (what one needs of another is a subquery), so the SQL read
- * runs them side by side and a helper class runs them all at once.
+ * The reads of the tables for what ADT did not give (\`need\`: the names of
+ * each kind), each { id, table, fields, where }: independent of each other
+ * (what one needs of another is a subquery), so the SQL read runs them side
+ * by side and a helper class runs them all at once. A new BAdI ADT read is
+ * read in BADI_MAIN alone; one ADT could not read also in BADI_SPOT and
+ * BADI_IMPL.
  */
-function tableReads() {
+function tableReads(need) {
   const reads = [];
   const read = (id, table, fields, where) => reads.push({ id, table, fields, where });
-  if (badis.length > 0) {
-    const named = \`badi_name IN ( \${listOf(badis.map((each) => each.name))} )\`;
-    read('main', 'BADI_MAIN', 'BADI_NAME, INTERFACE_NAME, SINGLE_USE, DEFAULT_CLASS', named);
+  if (need.badis.length > 0) {
+    read('main', 'BADI_MAIN', 'BADI_NAME, INTERFACE_NAME, SINGLE_USE, DEFAULT_CLASS', \`badi_name IN ( \${listOf(need.badis)} )\`);
+  }
+  if (need.unreadBadis.length > 0) {
+    const named = \`badi_name IN ( \${listOf(need.unreadBadis)} )\`;
     read('spot', 'BADI_SPOT', 'BADI_NAME, ENHSPOTNAME', named);
     read('impl', 'BADI_IMPL', 'BADI_NAME, POS, ENHNAME, BADI_IMPL, CLASS_NAME, IS_DEFAULT', named);
-    read(
-      'spot_enhos',
-      'ENHOBJ',
-      'ENHNAME, OBJ_NAME',
-      \`obj_type = 'ENHS' AND version = 'A' AND obj_name IN ( SELECT enhspotname FROM badi_spot WHERE \${named} ) AND enhname IN ( SELECT enhname FROM enhheader WHERE enhtooltype = 'BADI_IMPL' AND version = 'A' )\`,
-    );
   }
-  if (classic.length > 0) {
-    const named = \`exit_name IN ( \${listOf(classic.map((each) => each.name))} )\`;
+  if (need.classic.length > 0) {
+    const named = \`exit_name IN ( \${listOf(need.classic)} )\`;
     const implemented = \`imp_name IN ( SELECT imp_name FROM sxc_exit WHERE \${named} )\`;
     read('sxs_attr', 'SXS_ATTR', 'EXIT_NAME, MLTP_USE, FLT_TYPE, INTERNAL, MIG_BADI_NAME', named);
     read('sxs_inter', 'SXS_INTER', 'EXIT_NAME, INTER_NAME', named);
@@ -42121,14 +42153,14 @@ function tableReads() {
     read('sxc_attr', 'SXC_ATTR', 'IMP_NAME, ACTIVE', implemented);
     read('sxc_class', 'SXC_CLASS', 'IMP_NAME, INTER_NAME, IMP_CLASS', implemented);
   }
-  if (functions.length > 0) {
-    const enhancements = \`SELECT name FROM modsap WHERE typ = 'E' AND member IN ( \${listOf(functions)} )\`;
-    read('modsap', 'MODSAP', 'NAME, MEMBER', \`typ = 'E' AND member IN ( \${listOf(functions)} )\`);
+  if (need.functions.length > 0) {
+    const enhancements = \`SELECT name FROM modsap WHERE typ = 'E' AND member IN ( \${listOf(need.functions)} )\`;
+    read('modsap', 'MODSAP', 'NAME, MEMBER', \`typ = 'E' AND member IN ( \${listOf(need.functions)} )\`);
     read('modact', 'MODACT', 'NAME, MEMBER', \`member IN ( \${enhancements} )\`);
     read('modattr', 'MODATTR', 'NAME, STATUS', \`name IN ( SELECT name FROM modact WHERE member IN ( \${enhancements} ) )\`);
     // Who calls each exit, as read-callers.js reads it: the calling includes
     // from the cross-reference index, and the programs of each.
-    const called = \`type = 'F' AND name IN ( \${listOf(functions)} )\`;
+    const called = \`type = 'F' AND name IN ( \${listOf(need.functions)} )\`;
     read('cross', 'CROSS', 'NAME, INCLUDE', called);
     read('d010inc', 'D010INC', 'MASTER, INCLUDE', \`include IN ( SELECT include FROM cross WHERE \${called} )\`);
   }
@@ -42236,53 +42268,58 @@ const flag = (row, name) => cell(row, name) === 'X';
 /** The rows a read answered, none where it answered none. */
 const rowsOf = (tables, id) => tables.get(id) ?? [];
 
+/** The names the tables answered with a row: their gaps of what the tables give are dropped. */
+const tablesAnswered = new Set();
+
 /**
- * The new BAdIs from the tables: an implementation in BADI_IMPL is active;
- * an inactive one is found in the metadata ADT reads of the spot's
- * enhancement implementations BADI_IMPL does not name for the BAdI.
+ * The new BAdIs ADT read, with what the tables add: whether each is for
+ * single use and its default class (BADI_MAIN). A BAdI ADT could not read
+ * is the tables' alone: its spot (BADI_SPOT), its interface and its
+ * implementations BADI_IMPL holds, all active; its inactive ones, which
+ * only ADT lists, a gap saying why ADT did not read them. One ADT found no
+ * definition of is not read again.
  */
-async function badisFromTables(tables) {
+function badisWithTables(tables, byAdt) {
   const main = rowsOf(tables, 'main');
   const spots = rowsOf(tables, 'spot');
   const implementations = rowsOf(tables, 'impl');
-  const spotEnhancements = rowsOf(tables, 'spot_enhos');
   const found = [];
-  const candidates = new Map();
   for (const { name } of badis) {
+    const adt = byAdt.get(name);
+    if (adt === undefined) continue;
     const row = main.find((each) => cell(each, 'BADI_NAME') === name);
-    if (row === undefined) continue;
+    if (row === undefined) {
+      // BADI_MAIN has no row: what ADT read stands, its gaps with it.
+      if (!adtUnread.has(name)) found.push(adt);
+      continue;
+    }
+    tablesAnswered.add(name);
+    const extra = { single_use: flag(row, 'SINGLE_USE') };
+    if (cell(row, 'DEFAULT_CLASS') !== '') extra.default_class = cell(row, 'DEFAULT_CLASS');
+    if (!adtUnread.has(name)) {
+      found.push({ ...adt, ...extra });
+      continue;
+    }
     const spot = cell(spots.find((each) => cell(each, 'BADI_NAME') === name) ?? {}, 'ENHSPOTNAME');
-    const badi = { badi: name, spot, interface: cell(row, 'INTERFACE_NAME'), single_use: flag(row, 'SINGLE_USE') };
-    if (cell(row, 'DEFAULT_CLASS') !== '') badi.default_class = cell(row, 'DEFAULT_CLASS');
     const own = implementations.filter((each) => cell(each, 'BADI_NAME') === name).sort((first, second) => Number(cell(first, 'POS')) - Number(cell(second, 'POS')));
-    badi.implementations = own.map((each) => {
-      const implementation = { implementation: cell(each, 'BADI_IMPL'), enhancement: cell(each, 'ENHNAME'), class: cell(each, 'CLASS_NAME') };
-      if (flag(each, 'IS_DEFAULT')) implementation.default = true;
-      implementation.active = true;
-      return implementation;
+    const why = gaps
+      .filter((gap) => gap.target === name && gap.code !== 'tables_only')
+      .map((gap) => gap.message)
+      .join('; ');
+    gaps.push({ target: name, code: 'inactive_unknown', message: \`its inactive implementations are not known: BADI_IMPL holds only the active ones, and ADT, which lists them all, did not read it: \${why}\` });
+    found.push({
+      badi: name,
+      spot,
+      interface: cell(row, 'INTERFACE_NAME'),
+      ...extra,
+      implementations: own.map((each) => {
+        const implementation = { implementation: cell(each, 'BADI_IMPL'), enhancement: cell(each, 'ENHNAME'), class: cell(each, 'CLASS_NAME') };
+        if (flag(each, 'IS_DEFAULT')) implementation.default = true;
+        implementation.active = true;
+        return implementation;
+      }),
     });
-    const named = new Set(own.map((each) => cell(each, 'ENHNAME')));
-    for (const each of spotEnhancements) {
-      const enhancement = cell(each, 'ENHNAME');
-      if (cell(each, 'OBJ_NAME') !== spot || named.has(enhancement)) continue;
-      if (!candidates.has(enhancement)) candidates.set(enhancement, []);
-      candidates.get(enhancement).push(badi);
-    }
-    found.push(badi);
   }
-  const names = [...candidates.keys()].sort();
-  const read = await inLanes(names, (name, key) => settled(() => call(...TOOL.metadata(name), key)));
-  names.forEach((name, at) => {
-    if (read[at].failed !== undefined) {
-      gaps.push({ target: name, code: 'implementation_unread', message: \`its BAdI implementations, which BADI_IMPL does not hold (inactive ones), are not known: \${read[at].failed}\` });
-      return;
-    }
-    for (const each of read[at].read.metadata?.badi_implementations ?? []) {
-      const badi = candidates.get(name).find((one) => one.badi === String(each.badi_definition ?? '').toUpperCase());
-      if (badi === undefined) continue;
-      badi.implementations.push(implementationOf(name, each));
-    }
-  });
   return found;
 }
 
@@ -42295,8 +42332,11 @@ function implementationOf(enhancement, each) {
   return implementation;
 }
 
-/** The classic BAdIs from the tables. */
-function classicFromTables(tables) {
+/**
+ * The classic BAdIs from the tables, each with the classes ADT's where-used
+ * list of its interface names where the tables give that interface.
+ */
+function classicWithTables(tables, byAdt) {
   const attributes = rowsOf(tables, 'sxs_attr');
   const interfaces = rowsOf(tables, 'sxs_inter');
   const exits = rowsOf(tables, 'sxc_exit');
@@ -42325,13 +42365,19 @@ function classicFromTables(tables) {
         own.active = state !== undefined && flag(state, 'ACTIVE');
         return own;
       });
+    const adt = byAdt.get(name);
+    if (adt?.classes !== undefined && adt.interface === badi.interface) {
+      badi.classes = adt.classes;
+      if (adt.example_classes !== undefined) badi.example_classes = adt.example_classes;
+    }
+    tablesAnswered.add(name);
     found.push(badi);
   }
   return found;
 }
 
-/** The customer exits from the tables. */
-function functionsFromTables(tables) {
+/** The customer exits from the tables, each with its group and includes where ADT read them. */
+function functionsWithTables(tables, byAdt) {
   const members = rowsOf(tables, 'modsap');
   const projects = rowsOf(tables, 'modact');
   const statuses = rowsOf(tables, 'modattr');
@@ -42351,7 +42397,11 @@ function functionsFromTables(tables) {
     const member = members.find((each) => cell(each, 'MEMBER') === name);
     if (member === undefined) continue;
     const enhancement = cell(member, 'NAME');
+    const adt = byAdt.get(name);
+    tablesAnswered.add(name);
     found.push({
+      ...(adt?.function_group === undefined ? {} : { function_group: adt.function_group }),
+      ...(adt?.includes === undefined ? {} : { includes: adt.includes }),
       function: name,
       enhancement,
       projects: projects
@@ -42368,7 +42418,16 @@ function functionsFromTables(tables) {
   return found;
 }
 
-// ---- ADT alone: route adt --------------------------------------------------------
+// ---- ADT first: route adt --------------------------------------------------------
+
+/** The new BAdIs ADT could not read (no definition read, no interface, no where-used list): the tables read them whole. */
+const adtUnread = new Set();
+
+/** A new BAdI ADT could not read, marked so, with no implementation. */
+function unread(badi) {
+  adtUnread.add(badi.badi);
+  return { ...badi, implementations: [] };
+}
 
 /** What only the tables hold, as a gap of route adt names it. */
 const TABLES_WAY = 'the SQL read (HandlerGetData: start the server with --enable-data-tools) or a temporary helper class (start the server with --allow-temporary-objects)';
@@ -42414,7 +42473,7 @@ async function badiByAdt(given, key) {
     const found = await settled(() => call(...TOOL.definition(given.name), key));
     if (found.failed !== undefined) {
       gaps.push({ target: given.name, code: 'definition_unread', message: \`its spot and interface are not known: the search for its definition failed: \${found.failed}\` });
-      return { ...badi, implementations: [] };
+      return unread(badi);
     }
     const exact = (found.read.items ?? []).find((item) => item.object_type === 'ENHS/XB' && String(item.object_name ?? '').toUpperCase() === given.name);
     if (exact === undefined) return undefined;
@@ -42429,13 +42488,13 @@ async function badiByAdt(given, key) {
   } else if (face === undefined) {
     gaps.push({ target: given.name, code: 'interface_unknown', message: 'its interface is not known: its definition names no spot; give it as { name, interface }' });
   }
-  if (face === undefined) return { ...badi, implementations: [] };
+  if (face === undefined) return unread(badi);
   badi.interface = face;
   gaps.push({ target: given.name, code: 'tables_only', message: \`whether it is for single use and its default class are in BADI_MAIN, which this route does not read: \${TABLES_WAY}\` });
   const users = await settled(() => usersOf('INTF/OI', face, key));
   if (users.failed !== undefined) {
     gaps.push({ target: given.name, code: 'implementations_unread', message: users.failed });
-    return { ...badi, implementations: [] };
+    return unread(badi);
   }
   const enhancements = [...new Set(users.read.filter((item) => item.object_type === 'ENHO/XHB').map((item) => String(item.object_name ?? '').toUpperCase()))].sort();
   badi.implementations = [];
@@ -42520,10 +42579,23 @@ async function functionByAdt(name, key) {
 // ---- the run ----------------------------------------------------------------------
 
 if (factsUri !== undefined) await fromFacts();
-const reads = tableReads();
+// Each case by ADT first (the library README, rule 2): what it gives is read
+// by it, and only what the tables alone hold goes on to them.
+const cases = [...badis.map((each) => ['badi', each]), ...classic.map((each) => ['classic', each]), ...functions.map((each) => ['function', each])];
+const lanes = await inLanes(cases, ([kind, each], key) => (kind === 'badi' ? badiByAdt(each, key) : kind === 'classic' ? classicByAdt(each, key) : functionByAdt(each, key)));
+const byAdt = { badi: new Map(), classic: new Map(), function: new Map() };
+cases.forEach(([kind, each], at) => {
+  if (lanes[at] !== undefined) byAdt[kind].set(kind === 'function' ? each : each.name, lanes[at]);
+});
+const reads = tableReads({
+  badis: badis.map((each) => each.name).filter((name) => byAdt.badi.has(name)),
+  unreadBadis: badis.map((each) => each.name).filter((name) => adtUnread.has(name)),
+  classic: classic.map((each) => each.name),
+  functions,
+});
 let route = 'adt';
 let helper = {};
-// Nothing asked for (a code-facts table that names none): nothing is read.
+// Nothing left for the tables: they are not read.
 let tables = reads.length === 0 ? undefined : await bySql(reads);
 if (tables !== undefined) route = 'sql';
 else if (reads.length > 0 && temporary.allowed) {
@@ -42533,20 +42605,11 @@ else if (reads.length > 0 && temporary.allowed) {
   tables = made.result;
   helper = made.helper;
 }
-let found;
-if (tables !== undefined) {
-  found = { badis: await badisFromTables(tables), classic: classicFromTables(tables), functions: functionsFromTables(tables) };
-} else {
-  const lanes = await inLanes(
-    [...badis.map((each) => ['badi', each]), ...classic.map((each) => ['classic', each]), ...functions.map((each) => ['function', each])],
-    ([kind, each], key) => (kind === 'badi' ? badiByAdt(each, key) : kind === 'classic' ? classicByAdt(each, key) : functionByAdt(each, key)),
-  );
-  found = {
-    badis: lanes.slice(0, badis.length).filter((each) => each !== undefined),
-    classic: lanes.slice(badis.length, badis.length + classic.length).filter((each) => each !== undefined),
-    functions: lanes.slice(badis.length + classic.length).filter((each) => each !== undefined),
-  };
-}
+const adtFound = (kind, names) => names.map((name) => byAdt[kind].get(name)).filter((each) => each !== undefined);
+const found =
+  tables === undefined
+    ? { badis: adtFound('badi', badis.map((each) => each.name)), classic: adtFound('classic', classic.map((each) => each.name)), functions: adtFound('function', functions) }
+    : { badis: badisWithTables(tables, byAdt.badi), classic: classicWithTables(tables, byAdt.classic), functions: functionsWithTables(tables, byAdt.function) };
 // Where a read is short, a name without a row may still have one; route adt
 // tells absence only of a new BAdI its search did not find.
 const known = (list, key) => new Set(list.map((each) => each[key]));
@@ -42560,11 +42623,14 @@ const absent =
           ...classic.map((each) => each.name).filter((name) => !known(found.classic, 'badi').has(name)),
           ...functions.filter((name) => !known(found.functions, 'function').has(name)),
         ];
+/** What ADT could not give and the tables gave: its gap goes where the tables answered. */
+const TABLES_GAVE = ['tables_only', 'definition_unread', 'interface_unknown', 'implementations_unread', 'classes_unread'];
+const reported = gaps.filter((gap) => !absent.includes(gap.target) && !(tablesAnswered.has(gap.target) && TABLES_GAVE.includes(gap.code)));
 return stored({
   route,
   ...found,
   ...(absent.length === 0 ? {} : { absent }),
-  ...(gaps.length === 0 ? {} : { gaps }),
+  ...(reported.length === 0 ? {} : { gaps: reported }),
   ...(short.length === 0 ? {} : { incomplete: short }),
   ...helper,
 });

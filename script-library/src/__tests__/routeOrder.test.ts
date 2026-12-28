@@ -522,22 +522,13 @@ interface KnownRed {
 const NAMED = {
   core: {
     sql: 'GetSqlQuery',
-    update: 'UpdateClass',
     whereUsed: 'GetWhereUsed',
   },
   compact: {
     sql: 'HandlerGetData',
-    update: 'HandlerWrite',
     whereUsed: 'HandlerSearch',
   },
 } as const;
-
-/** read-enhancements' ADT route, never called for any of its kinds while `taken` was. */
-const adtSkipped = (taken: string): string[] =>
-  ['ZBADI', 'ZCLASSIC', 'EXIT_SAPMV45A_001'].map(
-    (key) =>
-      `skipped adt for ${key}: it is open, its adt never called, and ${taken} was taken`,
-  );
 
 /**
  * The reds known and left to their rework, by `<set>/<script>: <case>`
@@ -549,28 +540,8 @@ const adtSkipped = (taken: string): string[] =>
  */
 function knownRed(set: 'core' | 'compact', key: string): KnownRed | undefined {
   const tool = NAMED[set];
-  const enhancements = 'Task 8 read-enhancements';
   const classEnhancement = 'Task 12 read-class-enhancement';
   const known: Readonly<Record<string, KnownRed>> = {
-    'read-enhancements: declared order': {
-      rework: enhancements,
-      problems: [
-        '@route adt (adt) is declared after @route helper-class (temporary-class)',
-      ],
-    },
-    'read-enhancements: every kind, every route open': {
-      rework: enhancements,
-      problems: adtSkipped(`${tool.sql} (sql)`),
-    },
-    'read-enhancements: every kind, the SQL read not served': {
-      rework: enhancements,
-      problems: adtSkipped(`${tool.update} (temporary-class)`),
-    },
-    'read-enhancements: every kind, no table read (no SQL read, RFC_READ_TABLE not allowed)':
-      {
-        rework: enhancements,
-        problems: adtSkipped(`${tool.update} (temporary-class)`),
-      },
     'read-class-enhancement: a class, the SQL read not served': {
       rework: classEnhancement,
       problems: [

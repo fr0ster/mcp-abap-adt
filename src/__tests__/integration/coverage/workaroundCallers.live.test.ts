@@ -9,7 +9,9 @@
  *   `EXIT_SAPMM06E_012` (`LMEOUTD32`, `MM06EF0C_CUSTOMER_DATA_CHECK`) and
  *   one that sends message `FE` `752` (`RFBILA00_F01`);
  * - `workaround/read-enhancements.js` with the exit in `functions` answers,
- *   on route `sql`, its SAP enhancement `MM06E005` and the same callers;
+ *   by ADT first, its function group `XM06` and the includes its function
+ *   names, then, on route `sql`, its SAP enhancement `MM06E005` and the same
+ *   callers;
  * - `GetWhereUsed` of the exit answers no usage and names read-callers.js in
  *   `next`; of message `FE` `752` (`MSAG/NN`, `FE|752`) it answers SAP's
  *   where-used list of that message: its three uses, `RFBILA00_F01`,
@@ -186,7 +188,7 @@ liveSuite(
       );
     });
 
-    it('read-enhancements: the customer exit with its enhancement and its callers, on route sql', async () => {
+    it('read-enhancements: the customer exit by ADT first, its group and includes, then its enhancement and its callers, on route sql', async () => {
       const started = child();
       if (started === undefined) return;
       const result = await ran(started, ENHANCEMENTS_URI, {
@@ -197,6 +199,17 @@ liveSuite(
       const [exit] = read.functions ?? [];
       assert.equal(member(exit, 'function'), EXIT);
       assert.equal(member(exit, 'enhancement'), 'MM06E005');
+      // ADT's read, taken first: the group and the includes its function names.
+      assert.equal(
+        member(exit, 'function_group'),
+        'XM06',
+        JSON.stringify(exit),
+      );
+      const includes = member(exit, 'includes');
+      assert.ok(
+        Array.isArray(includes) && includes.length > 0,
+        JSON.stringify(exit),
+      );
       for (const include of EXIT_CALLERS) {
         assert.ok(includesOf(exit).includes(include), JSON.stringify(exit));
       }

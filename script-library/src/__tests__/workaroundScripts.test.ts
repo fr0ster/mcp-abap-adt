@@ -9000,7 +9000,7 @@ for (const set of SETS) {
 }
 
 // ---------------------------------------------------------------------------
-// read-enhancements: the tables by SQL or a helper class, else ADT alone; the answer names its route
+// read-enhancements: each case by ADT first, then what only the tables hold by SQL or a helper class; the answer names the last route taken
 
 const FACTS_URI = 'mcp-abap://transfer/facts-enhancement-calls';
 
@@ -9069,6 +9069,8 @@ function askedName(kind: string, args: JsonValue): string {
 /** A server with the tables by `rowsOf` (undefined: no SQL read), the helper class's `output`, the ADT facts and a code-facts table. */
 class EnhancementServer extends WorkaroundServer {
   readonly adtCalls: string[] = [];
+  /** Each ADT read (`adt`) and SQL read (`sql`) in the order the script made them. */
+  readonly order: string[] = [];
   constructor(
     set: SetName,
     rowsOf: ((statement: string) => JsonObject[]) | undefined,
@@ -9085,6 +9087,7 @@ class EnhancementServer extends WorkaroundServer {
     if (kind !== undefined) {
       const asked = askedName(kind, args);
       this.adtCalls.push(`${kind} ${asked}`);
+      this.order.push('adt');
       if (kind === 'include' && this.adt.include?.[asked] === null) {
         return refused('{"status":404,"adt_type":"ExceptionResourceNotFound"}');
       }
@@ -9098,6 +9101,7 @@ class EnhancementServer extends WorkaroundServer {
     ) {
       return ok({ text: JSON.stringify(this.facts) });
     }
+    if (name === SQL_TOOL[this.setName]) this.order.push('sql');
     return super.answer(name, args);
   }
 
@@ -9172,15 +9176,6 @@ const ENHANCEMENT_TABLES: Readonly<Record<string, JsonObject[]>> = {
       IS_DEFAULT: '',
     },
   ],
-  ENHOBJ: [
-    { ENHNAME: 'ZENH_A', OBJ_NAME: 'ZSPOT' },
-    { ENHNAME: 'ZENH_B', OBJ_NAME: 'ZSPOT' },
-    // Not in BADI_IMPL: its implementations are read from ADT.
-    { ENHNAME: 'ZENH_C', OBJ_NAME: 'ZSPOT' },
-    { ENHNAME: 'ZENH_GONE', OBJ_NAME: 'ZSPOT' },
-    // Another spot's.
-    { ENHNAME: 'ZENH_D', OBJ_NAME: 'ZSPOT_OTHER' },
-  ],
   SXS_ATTR: [
     {
       EXIT_NAME: 'ZCLASSIC',
@@ -9246,7 +9241,6 @@ function helperOutput(tables: Readonly<Record<string, JsonObject[]>>): string {
     BADI_MAIN: 'main',
     BADI_SPOT: 'spot',
     BADI_IMPL: 'impl',
-    ENHOBJ: 'spot_enhos',
     SXS_ATTR: 'sxs_attr',
     SXS_INTER: 'sxs_inter',
     SXC_EXIT: 'sxc_exit',
@@ -9270,9 +9264,65 @@ function helperOutput(tables: Readonly<Record<string, JsonObject[]>>): string {
   return [...lines, 'RSE:END'].join('\n');
 }
 
-/** ZENH_C's implementations as ADT reads them: an inactive one of ZBADI, one of another BAdI. */
-const INACTIVE_METADATA: AdtFacts = {
+/** A BAdI definition as the repository search answers it, in the spot `spot`. */
+const definitionIn = (badi: string, spot: string): JsonObject[] => [
+  {
+    object_type: 'ENHS/XB',
+    object_name: badi,
+    uri: `/sap/bc/adt/enhancements/enhsxsb/${spot.toLowerCase()}#type=enhs%2fxb;name=${badi.toLowerCase()}`,
+  },
+];
+
+/** An enhancement implementation a where-used list names. */
+const enhancementUser = (name: string): JsonObject => ({
+  role: 'result',
+  object_type: 'ENHO/XHB',
+  object_name: name,
+});
+
+/**
+ * What ADT reads, read first: ZBADI whole — its spot, its interface, the
+ * three enhancement implementations its where-used list names, ZENH_C's an
+ * inactive one of ZBADI beside one of another BAdI; ZBADI_NONE found, its
+ * spot not read, so the tables read it whole; ZNOWHERE has no definition;
+ * EXIT_SAPMV45A_001's group and its include. Nothing else is known.
+ */
+const ENHANCEMENT_ADT: AdtFacts = {
+  search: {
+    ZBADI: definitionIn('ZBADI', 'ZSPOT'),
+    ZBADI_NONE: definitionIn('ZBADI_NONE', 'ZSPOT_NONE'),
+  },
+  spot: { ZSPOT: [{ name: 'ZBADI', interface: 'ZIF_BADI' }] },
+  whereUsed: {
+    ZIF_BADI: {
+      items: [
+        enhancementUser('ZENH_A'),
+        enhancementUser('ZENH_B'),
+        enhancementUser('ZENH_C'),
+      ],
+      totals: { references_sap: 3, references_returned: 3 },
+      errors: [],
+    },
+  },
   metadata: {
+    ZENH_A: [
+      {
+        name: 'ZIMPL_A',
+        active: true,
+        default: false,
+        badi_definition: 'ZBADI',
+        implementing_class: 'ZCL_A',
+      },
+    ],
+    ZENH_B: [
+      {
+        name: 'ZIMPL_B',
+        active: true,
+        default: true,
+        badi_definition: 'ZBADI',
+        implementing_class: 'ZCL_B',
+      },
+    ],
     ZENH_C: [
       {
         name: 'zimpl_c',
@@ -9284,9 +9334,24 @@ const INACTIVE_METADATA: AdtFacts = {
       { name: 'ZIMPL_OTHER', active: true, badi_definition: 'ZOTHER' },
     ],
   },
+  function: {
+    EXIT_SAPMV45A_001: {
+      function_module_name: 'EXIT_SAPMV45A_001',
+      function_group_name: 'xv45',
+      source: 'FUNCTION exit_sapmv45a_001.\n  INCLUDE zxv45u01 .\nENDFUNCTION.',
+    },
+  },
+  include: { ZXV45U01: 'x = 1.' },
 };
 
-/** What the tables give, on route sql and helper-class alike. */
+/** The gap of ZBADI_NONE, which ADT could not read: its inactive implementations, with why. */
+const noneUnread = (set: SetName): JsonObject => ({
+  target: 'ZBADI_NONE',
+  code: 'inactive_unknown',
+  message: `its inactive implementations are not known: BADI_IMPL holds only the active ones, and ADT, which lists them all, did not read it: its interface is not known: the spot ZSPOT_NONE was not read: ${set === 'core' ? 'GetEnhancementSpot' : 'HandlerRead'}: not found; give it as { name, interface }`,
+});
+
+/** What ADT and the tables give together, on route sql and helper-class alike. */
 const TABLE_ANSWER = {
   badis: [
     {
@@ -9339,6 +9404,8 @@ const TABLE_ANSWER = {
   functions: [
     {
       function: 'EXIT_SAPMV45A_001',
+      function_group: 'XV45',
+      includes: [{ include: 'ZXV45U01', lines: ['x = 1.'] }],
       enhancement: 'V45A0001',
       projects: [
         { project: 'ZPROJ', status: 'A', active: true },
@@ -9363,11 +9430,11 @@ for (const set of SETS) {
   describe(`workaround/${set}/read-enhancements.js`, () => {
     const code = () => codeOf(set, 'read-enhancements');
 
-    it('route sql: a BADI_IMPL row is active; an inactive implementation comes from ADT, read only for the enhancement implementations of the spot BADI_IMPL does not name; classic and customer exits from their tables; no class', async () => {
+    it("route sql: each case by ADT first — a new BAdI, its implementations, inactive ones too, a customer exit's group and includes —, then only what the tables hold: BADI_MAIN for a BAdI ADT read, its spot and BADI_IMPL too for one it could not; classic and customer exits from their tables; no class", async () => {
       const server = new EnhancementServer(
         set,
         enhancementRows,
-        INACTIVE_METADATA,
+        ENHANCEMENT_ADT,
       );
       const answer = answerObject(
         await runStored(code(), ALL_KINDS, server, undefined, {
@@ -9377,25 +9444,23 @@ for (const set of SETS) {
       assert.deepEqual(answer, {
         route: 'sql',
         ...TABLE_ANSWER,
-        gaps: [
-          {
-            target: 'ZENH_GONE',
-            code: 'implementation_unread',
-            message: `its BAdI implementations, which BADI_IMPL does not hold (inactive ones), are not known: ${set === 'core' ? 'GetEnhancementImpl' : 'HandlerRead'}: not found`,
-          },
-        ],
+        gaps: [noneUnread(set)],
       });
-      assert.deepEqual(server.adtCalls, [
-        'metadata ZENH_C',
-        'metadata ZENH_GONE',
-      ]);
-      const enhobj =
-        server.statements.find((each) => each.includes('FROM enhobj')) ?? '';
-      assert.ok(
-        enhobj.includes(
-          "obj_type = 'ENHS' AND version = 'A' AND obj_name IN ( SELECT enhspotname FROM badi_spot WHERE badi_name IN ( 'ZBADI', 'ZBADI_NONE', 'ZNOWHERE' ) ) AND enhname IN ( SELECT enhname FROM enhheader WHERE enhtooltype = 'BADI_IMPL' AND version = 'A' )",
-        ),
-        enhobj,
+      // Every ADT read before the first SQL read.
+      const firstSql = server.order.indexOf('sql');
+      assert.ok(firstSql > 0, server.order.join(' '));
+      assert.equal(
+        server.order.lastIndexOf('adt') < firstSql,
+        true,
+        server.order.join(' '),
+      );
+      assert.deepEqual(
+        server.statements.filter((each) => each.includes(' FROM badi_')),
+        [
+          "SELECT badi_name, interface_name, single_use, default_class FROM badi_main WHERE badi_name IN ( 'ZBADI', 'ZBADI_NONE' )",
+          "SELECT badi_name, enhspotname FROM badi_spot WHERE badi_name IN ( 'ZBADI_NONE' )",
+          "SELECT badi_name, pos, enhname, badi_impl, class_name, is_default FROM badi_impl WHERE badi_name IN ( 'ZBADI_NONE' )",
+        ],
       );
       assert.ok(
         server.statements.some((each) =>
@@ -9419,10 +9484,49 @@ for (const set of SETS) {
         assert.ok(server.statements.includes(statement), statement);
       }
       assert.deepEqual(classSteps(server), []);
+      // The classes ADT's where-used list names stand beside the tables'
+      // implementations where the tables give the interface ADT read.
+      const same = new EnhancementServer(set, enhancementRows, {
+        whereUsed: {
+          ZIF_EX_CLASSIC: {
+            items: [
+              {
+                role: 'result',
+                object_type: 'CLAS/OC',
+                object_name: 'ZCL_IM_ON',
+              },
+              {
+                role: 'result',
+                object_type: 'CLAS/OC',
+                object_name: 'CL_EXM_IM_ZCLASSIC',
+              },
+            ],
+            totals: {},
+            errors: [],
+          },
+        },
+      });
+      const both = answerObject(
+        await runStored(
+          code(),
+          { classic: [{ name: 'ZCLASSIC', interface: 'ZIF_EX_CLASSIC' }] },
+          same,
+          undefined,
+          { temporary: NO_TEMPORARY },
+        ),
+      );
+      assert.deepEqual(both.classic, [
+        {
+          ...TABLE_ANSWER.classic[0],
+          classes: ['CL_EXM_IM_ZCLASSIC', 'ZCL_IM_ON'],
+          example_classes: ['CL_EXM_IM_ZCLASSIC'],
+        },
+      ]);
+      assert.equal(both.gaps, undefined);
     });
 
-    it('route helper-class: without the SQL read, one temporary class selects the same tables and the answer is that of route sql; the class is deleted', async () => {
-      const server = new EnhancementServer(set, undefined, INACTIVE_METADATA, {
+    it('route helper-class: without the SQL read, after ADT one temporary class selects the same tables and the answer is that of route sql; the class is deleted', async () => {
+      const server = new EnhancementServer(set, undefined, ENHANCEMENT_ADT, {
         output: helperOutput(ENHANCEMENT_TABLES),
       });
       const answer = answerObject(await runStored(code(), ALL_KINDS, server));
@@ -9431,13 +9535,7 @@ for (const set of SETS) {
       assert.deepEqual(rest, {
         route: 'helper-class',
         ...TABLE_ANSWER,
-        gaps: [
-          {
-            target: 'ZENH_GONE',
-            code: 'implementation_unread',
-            message: `its BAdI implementations, which BADI_IMPL does not hold (inactive ones), are not known: ${set === 'core' ? 'GetEnhancementImpl' : 'HandlerRead'}: not found`,
-          },
-        ],
+        gaps: [noneUnread(set)],
         deleted: true,
       });
       const source = server.sources.join('\n');
@@ -9745,7 +9843,7 @@ for (const set of SETS) {
       const server = new EnhancementServer(
         set,
         enhancementRows,
-        INACTIVE_METADATA,
+        ENHANCEMENT_ADT,
         {
           facts: {
             table: 'enhancement_calls',

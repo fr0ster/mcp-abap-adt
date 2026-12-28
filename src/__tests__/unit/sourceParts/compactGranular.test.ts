@@ -202,23 +202,64 @@ describe('compact HandlerRead read and list: the core tools answer', () => {
   }
 });
 
+/** A call refused by HandlerRead's schema before any request, in these words. */
+async function refusedWith(args: ToolArgs, words: string) {
+  const entry = servedEntries('onprem').get('HandlerRead');
+  assert.ok(entry !== undefined);
+  const connection = world();
+  await assert.rejects(entry.call({ connection }, args), (error: unknown) => {
+    assert.ok(error instanceof Error);
+    assert.ok(
+      error.message.startsWith(
+        'Input validation error: Invalid arguments for tool HandlerRead: ',
+      ),
+      error.message,
+    );
+    assert.ok(error.message.includes(words), error.message);
+    return true;
+  });
+  assert.deepEqual(connection.lines(), []);
+}
+
+const PROGRAM_TARGET = [{ address: { type: 'PROG/PU', name: 'CALC' } }];
+
 describe('compact HandlerRead read and list: refused by the schema, nothing sent', () => {
-  for (const [name, args] of [
-    ['an unknown read', { ...CLASS, read: 'METHOD_SOURCE', unit_name: 'PUB' }],
-    ['an unknown list', { ...PROGRAM, list: 'MODULES' }],
+  for (const [name, args, words] of [
+    [
+      'an unknown read',
+      { ...CLASS, read: 'METHOD_SOURCE', unit_name: 'PUB' },
+      ' at read',
+    ],
+    ['an unknown list', { ...PROGRAM, list: 'MODULES' }, ' at list'],
     [
       'a read of another type',
       { ...PROGRAM, read: 'METHOD_BODY', unit_name: 'X' },
+      'read METHOD_BODY is of a CLASS at object_type',
     ],
-    ['a list of another type', { ...CLASS, list: 'FORMS' }],
-    ['a method read without its name', { ...CLASS, read: 'METHOD_BODY' }],
+    [
+      'a list of another type',
+      { ...CLASS, list: 'FORMS' },
+      'list FORMS is of a PROGRAM at object_type',
+    ],
+    [
+      'a method read without its name',
+      { ...CLASS, read: 'METHOD_BODY' },
+      'unit_name is required for CLASS at unit_name',
+    ],
+    [
+      'a method read with a blank name',
+      { ...CLASS, read: 'METHOD_BODY', unit_name: ' ' },
+      'unit_name is required for CLASS at unit_name',
+    ],
     [
       'a class definition with a name',
       { ...CLASS, read: 'CLASS_DEFINITION', unit_name: 'PUB' },
+      'read CLASS_DEFINITION takes no unit_name at unit_name',
     ],
     [
       'read and list together',
       { ...CLASS, read: 'CLASS_DEFINITION', list: 'METHODS' },
+      'read and list cannot be used together at read',
     ],
     [
       'read beside targets',
@@ -227,44 +268,212 @@ describe('compact HandlerRead read and list: refused by the schema, nothing sent
         read: 'CLASS_DEFINITION',
         targets: [{ address: { type: 'CLAS/OM', name: 'PUB' } }],
       },
+      'read and list take no targets at read',
     ],
-    ['list beside a view', { ...PROGRAM, list: 'EVENTS', view: 'kinds' }],
+    [
+      'list beside targets',
+      { ...PROGRAM, list: 'EVENTS', targets: PROGRAM_TARGET },
+      'read and list take no targets at list',
+    ],
+    [
+      'list beside a view',
+      { ...PROGRAM, list: 'EVENTS', view: 'kinds' },
+      'view is not an argument of HandlerRead',
+    ],
+    [
+      'list with a line range',
+      { ...PROGRAM, list: 'EVENTS', start_line: 1 },
+      'list takes no unit_name, occurrence, program_include, local_class or line range at list',
+    ],
     [
       'an occurrence outside EVENT_BODY',
       { ...PROGRAM, read: 'FORM_BODY', unit_name: 'CALC', occurrence: 1 },
+      'occurrence applies to read EVENT_BODY at occurrence',
     ],
     [
       'a range on a signature',
       { ...CLASS, read: 'METHOD_DEFINITION', unit_name: 'PUB', start_line: 3 },
+      'read METHOD_DEFINITION takes no line range at start_line',
     ],
-    ['a name without read', { ...PROGRAM, unit_name: 'CALC' }],
+    [
+      'a name without read',
+      { ...PROGRAM, unit_name: 'CALC' },
+      'part elements needs targets, read or list',
+    ],
+    [
+      'a name beside targets, without read',
+      { ...PROGRAM, targets: PROGRAM_TARGET, unit_name: 'CALC' },
+      'unit_name, occurrence, program_include and local_class apply to read at unit_name',
+    ],
     [
       'a module read naming another module',
       {
         object_type: 'FUNCTION_MODULE',
         object_name: 'z_fg_run',
+        part: 'elements',
         read: 'FUNCTION_MODULE_BODY',
         unit_name: 'Z_OTHER',
       },
+      'read FUNCTION_MODULE_BODY of a FUNCTION_MODULE reads object_name; unit_name, when given, must be the same module at unit_name',
+    ],
+    [
+      'a module read with a blank group',
+      {
+        object_type: 'FUNCTION_MODULE',
+        object_name: 'z_fg_run',
+        part: 'elements',
+        read: 'FUNCTION_MODULE_BODY',
+        parent_name: '',
+      },
+      'parent_name is required for FUNCTION_MODULE at parent_name',
     ],
     [
       'a local_class outside a method read',
+      { ...CLASS, read: 'CLASS_DEFINITION', local_class: 'LCL' },
+      'local_class applies to read METHOD_DEFINITION and METHOD_BODY at local_class',
+    ],
+    [
+      'a local_class on a program',
       { ...PROGRAM, read: 'FORM_BODY', unit_name: 'CALC', local_class: 'X' },
+      'local_class is not an argument of part elements of a PROGRAM',
     ],
     [
       'an include outside EVENT_BODY',
-      { ...PROGRAM, read: 'FORM_BODY', unit_name: 'CALC', include: 'X' },
+      {
+        ...PROGRAM,
+        read: 'FORM_BODY',
+        unit_name: 'CALC',
+        program_include: 'ZINC',
+      },
+      'program_include applies to read EVENT_BODY at program_include',
+    ],
+    [
+      'a line range over two targets',
+      {
+        ...PROGRAM,
+        targets: [
+          ...PROGRAM_TARGET,
+          { address: { type: 'PROG/PU', name: 'RUN' } },
+        ],
+        start_line: 2,
+      },
+      'a line range requires exactly one target at targets',
+    ],
+    [
+      'elements of a blank name',
+      { ...CLASS, object_name: '  ', read: 'CLASS_DEFINITION' },
+      'object_name is required for CLASS at object_name',
     ],
   ] as const) {
     it(`${name}`, async () => {
-      const entry = servedEntries('onprem').get('HandlerRead');
-      assert.ok(entry !== undefined);
-      const connection = world();
-      await assert.rejects(
-        entry.call({ connection }, args),
-        /Invalid arguments for tool HandlerRead/,
-      );
-      assert.deepEqual(connection.lines(), []);
+      await refusedWith(args, words);
+    });
+  }
+});
+
+describe('compact HandlerRead outline: its view rules, refused by the schema, nothing sent', () => {
+  const OUTLINE = { ...CLASS, part: 'outline' };
+  for (const [name, args, words] of [
+    [
+      'filters in the kinds view',
+      { ...OUTLINE, outline_view: 'kinds', element_name: 'PUB' },
+      'filters apply to the index or parts view at outline_view',
+    ],
+    [
+      'source_of in the index view',
+      { ...OUTLINE, outline_view: 'index', source_of: ['CLAS/OM'] },
+      'source_of applies to the parts view at outline_view',
+    ],
+    [
+      'a page in the parts view',
+      { ...OUTLINE, outline_view: 'parts', limit: 5 },
+      'pagination applies to the index view at outline_view',
+    ],
+    [
+      'an offset without limit',
+      { ...OUTLINE, outline_view: 'index', offset: 1 },
+      'limit is required for CLASS at limit',
+    ],
+    [
+      'an outline naming no object',
+      { object_type: 'CLASS', part: 'outline' },
+      'object_name is required for CLASS at object_name',
+    ],
+  ] as const) {
+    it(`${name}`, async () => {
+      await refusedWith(args, words);
+    });
+  }
+});
+
+describe('compact HandlerRead history parts: refused by the schema, nothing sent', () => {
+  const LINK =
+    '/sap/bc/adt/oo/classes/zcl/source/main/versions/1/00001/content';
+  for (const [name, args, words] of [
+    [
+      'a version list naming no object',
+      { object_type: 'CLASS', part: 'versions' },
+      'object_name is required for versions at object_name',
+    ],
+    [
+      'a version list of a blank name',
+      { object_type: 'CLASS', object_name: '  ', part: 'versions' },
+      'object_name is required for versions at object_name',
+    ],
+    [
+      'a version source without its link',
+      { object_type: 'CLASS', part: 'version_source' },
+      'content_uri is required for version_source at content_uri',
+    ],
+    [
+      'a version source with a blank link',
+      { object_type: 'CLASS', part: 'version_source', content_uri: '' },
+      'content_uri is required for version_source at content_uri',
+    ],
+    [
+      'a version diff without its old link',
+      { object_type: 'CLASS', part: 'version_diff', content_uri_to: LINK },
+      'content_uri_from is required for version_diff at content_uri_from',
+    ],
+    [
+      'a version diff without its new link',
+      { object_type: 'CLASS', part: 'version_diff', content_uri_from: LINK },
+      'content_uri_to is required for version_diff at content_uri_to',
+    ],
+    [
+      'a version source at detail full',
+      {
+        object_type: 'CLASS',
+        part: 'version_source',
+        content_uri: LINK,
+        detail: 'full',
+      },
+      'part version_source takes detail terse at detail',
+    ],
+    [
+      'a version diff at detail medium',
+      {
+        object_type: 'CLASS',
+        part: 'version_diff',
+        content_uri_from: LINK,
+        content_uri_to: LINK,
+        detail: 'medium',
+      },
+      'part version_diff takes detail terse at detail',
+    ],
+    [
+      "an include's version list naming a holder",
+      {
+        object_type: 'INCLUDE',
+        object_name: 'ZINC',
+        part: 'versions',
+        parent_name: 'ZPROG',
+      },
+      'parent_name names the holder of a FUNCTION_MODULE (its function group)',
+    ],
+  ] as const) {
+    it(`${name}`, async () => {
+      await refusedWith(args, words);
     });
   }
 });

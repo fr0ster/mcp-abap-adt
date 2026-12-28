@@ -5,9 +5,11 @@
  * chosen elements, its history.
  *
  * The reads are today's, unchanged: each call is turned into the arguments
- * of the read it was (the whole-object read, the partial read, the version
- * read, GetTransaction), checked by that read's own schema, and answered by
- * its handler. Nothing is sent before the call is checked.
+ * of the read it was (the whole-object read, GetTransaction), checked by that
+ * read's own schema, and answered by its handler. The outline and elements
+ * parts and the history parts are HandlerRead's own: their rules are checked
+ * here, in HandlerRead's names, and the core reads are called directly
+ * (T23b). Nothing is sent before the call is checked.
  */
 import {
   asReadType,
@@ -19,11 +21,14 @@ import {
   handlerReadSchemaFor,
   MODULE_ALONE_WORDS,
   namesModuleWithGroup,
+  READ_PART_DEFAULTS,
+  READ_PART_NEEDS,
   READ_PARTS,
   type ReadPart,
   readDefaultPart,
   readFieldsFor,
   readPartsOn,
+  readVersionOf,
   routedListing,
   servesRead,
   TABLE_CODES,
@@ -35,6 +40,7 @@ import {
   compactAnswer,
   defineTool,
   type HandlerContext,
+  type HandlerEntry,
   outputSchemaField,
   ruledOnAllGiven,
   type ToolArgs,
@@ -43,6 +49,9 @@ import {
   withInCallSchema,
 } from '@mcp-abap-adt/lib/handlers';
 import {
+  handleGetObjectVersionDiff,
+  handleGetObjectVersionSource,
+  handleGetObjectVersions,
   handleGetTransaction,
   handleRuntimeAnalyzeProfilerTrace,
   handleRuntimeGetProfilerTraceData,
@@ -52,17 +61,19 @@ import {
 import { return_error } from '@mcp-abap-adt/lib/utils';
 import * as z from 'zod';
 import {
+  type ElementPart,
+  type ElementsRead,
+  type ElementType,
+  elementIssues,
+  elementTypeOf,
+  type FieldIssue,
+  isAbsent,
+  readElements,
+} from './compactElementReads';
+import {
   TOOL_DEFINITION as GET_DEFINITION,
   handleHandlerGet,
 } from './handleHandlerGet';
-import {
-  handleHandlerGetPartial,
-  TOOL_DEFINITION as PARTIAL_DEFINITION,
-} from './handleHandlerGetPartial';
-import {
-  handleHandlerVersionHistory,
-  TOOL_DEFINITION as VERSION_DEFINITION,
-} from './handleHandlerVersionHistory';
 
 /** A view of a profiler trace, a part of a RUNTIME_PROFILE. */
 type TraceView = (typeof TRACE_VIEWS)[number];
@@ -81,7 +92,10 @@ function fieldsOn(variant: Variant) {
 }
 
 /** The call's arguments, as HandlerRead's schema parses them. */
-type ReadGiven = z.output<ReturnType<typeof fieldsOn>>;
+export type ReadGiven = z.output<ReturnType<typeof fieldsOn>>;
+
+/** A history part. */
+type HistoryPart = (typeof HISTORY_PARTS)[number];
 
 /** GetTransaction's entry: a TRANSACTION's properties. */
 const TRANSACTION_READ = defineTool(
@@ -95,11 +109,38 @@ const TRACE_LIST = defineTool(
   handleRuntimeListProfilerTraceFiles,
 );
 
+/** The version reads, one per history part: called directly with the call's links (T23b). */
+const VERSION_READS = {
+  versions: defineTool(
+    READ_DEFINITIONS.GetObjectVersions,
+    handleGetObjectVersions,
+  ),
+  version_source: defineTool(
+    READ_DEFINITIONS.GetObjectVersionSource,
+    handleGetObjectVersionSource,
+  ),
+  version_diff: defineTool(
+    READ_DEFINITIONS.GetObjectVersionDiff,
+    handleGetObjectVersionDiff,
+  ),
+} as const satisfies Readonly<Record<HistoryPart, HandlerEntry>>;
+
 /** What a call reads, past the boundary: the read it was, with that read's arguments. */
 type Plan =
   | { readonly kind: 'get'; readonly args: ToolArgs }
-  | { readonly kind: 'partial'; readonly args: ToolArgs }
-  | { readonly kind: 'versions'; readonly args: ToolArgs }
+  | {
+      readonly kind: 'partial';
+      readonly given: ReadGiven;
+      readonly type: ElementType;
+      readonly part: ElementPart;
+      readonly detail: 'terse' | 'full';
+      readonly version: ElementsRead['version'];
+    }
+  | {
+      readonly kind: 'versions';
+      readonly part: HistoryPart;
+      readonly args: ToolArgs;
+    }
   | { readonly kind: 'transaction'; readonly args: ToolArgs }
   | { readonly kind: 'traces'; readonly args: ToolArgs }
   | {
@@ -279,13 +320,15 @@ function refused(path: string, message: string): Plan {
   return { kind: 'refused', path, message };
 }
 
-/** The partial read of a call's outline or elements part. */
-function partialArgs(given: ReadGiven, type: string, part: ReadPart): Plan {
-  if (
-    given.detail !== undefined &&
-    given.detail !== 'terse' &&
-    given.detail !== 'full'
-  ) {
+/** The outline or elements read of a call: its detail, the contract's default where none is given. */
+function partialArgs(given: ReadGiven, type: string, part: ElementPart): Plan {
+  const detail =
+    given.detail === undefined
+      ? READ_PART_DEFAULTS[part].detail
+      : given.detail === 'terse' || given.detail === 'full'
+        ? given.detail
+        : undefined;
+  if (detail === undefined) {
     return refused('detail', `part ${part} takes detail terse or full`);
   }
   if (part === 'elements') {
@@ -300,50 +343,44 @@ function partialArgs(given: ReadGiven, type: string, part: ReadPart): Plan {
       );
     }
   }
-  return {
-    kind: 'partial',
-    args: {
-      object_type: type,
-      object_name: given.object_name,
-      ...(given.parent_name === undefined
-        ? {}
-        : { function_group_name: given.parent_name }),
-      version: given.version,
-      detail: given.detail,
-      start_line: given.start_line,
-      end_line: given.end_line,
-      targets: given.targets,
-      read: given.read,
-      name: given.unit_name,
-      occurrence: given.occurrence,
-      include: given.program_include,
-      local_class: given.local_class,
-      list: given.list,
-      view: given.outline_view,
-      element_types: given.element_types,
-      element_name: given.element_name,
-      parent: given.element_parent,
-      source_of: given.source_of,
-      limit: given.limit,
-      offset: given.offset,
-    },
-  };
+  // HandlerRead's enum has admitted the version: typed here as one.
+  const version =
+    given.version === undefined
+      ? READ_PART_DEFAULTS[part].version
+      : readVersionOf(given.version);
+  if (version === undefined) {
+    return refused(
+      'version',
+      `part ${part} takes version active, inactive or workingArea`,
+    );
+  }
+  // servesRead has admitted the type: an outline or elements type.
+  const element = elementTypeOf(type);
+  if (element === undefined) {
+    return refused('object_type', `Unsupported read for object_type: ${type}`);
+  }
+  return { kind: 'partial', given, type: element, part, detail, version };
 }
 
-/** The version read of a call's history part. */
-function versionArgs(given: ReadGiven, type: string, part: ReadPart): Plan {
-  const action =
-    part === 'versions'
-      ? 'list'
-      : part === 'version_source'
-        ? 'source'
-        : 'diff';
+/**
+ * The version read of a call's history part: the arguments its core read
+ * takes. A version list names a holder only for a function module (its
+ * group); an include's main program is no holder of its versions.
+ */
+function versionArgs(given: ReadGiven, type: string, part: HistoryPart): Plan {
+  if (
+    part === 'versions' &&
+    type !== 'FUNCTION_MODULE' &&
+    given.parent_name !== undefined
+  ) {
+    return refused('parent_name', PARENT_WORDS);
+  }
   return {
     kind: 'versions',
+    part,
     args: {
-      action,
       object_type: versionKindOf(type),
-      ...(action === 'list'
+      ...(part === 'versions'
         ? {
             object_name: given.object_name,
             ...(given.parent_name === undefined
@@ -351,8 +388,8 @@ function versionArgs(given: ReadGiven, type: string, part: ReadPart): Plan {
               : { function_group_name: given.parent_name }),
           }
         : {}),
-      ...(action === 'source' ? { content_uri: given.content_uri } : {}),
-      ...(action === 'diff'
+      ...(part === 'version_source' ? { content_uri: given.content_uri } : {}),
+      ...(part === 'version_diff'
         ? {
             content_uri_from: given.content_uri_from,
             content_uri_to: given.content_uri_to,
@@ -423,9 +460,8 @@ function planOf(variant: Variant, given: ReadGiven): Plan {
   if (part === 'outline' || part === 'elements') {
     return partialArgs(given, type, part);
   }
-  if (HISTORY_PARTS.some((history) => history === part)) {
-    return versionArgs(given, type, part);
-  }
+  const history = HISTORY_PARTS.find((each) => each === part);
+  if (history !== undefined) return versionArgs(given, type, history);
   if (type === 'RUNTIME_PROFILE') return traceOf(given, part);
   if (type === 'TRANSACTION') {
     return {
@@ -497,9 +533,6 @@ interface Issue {
 function pathOf(path: readonly PropertyKey[], plan: Plan): PropertyKey[] {
   const [first, ...rest] = path;
   if (typeof first !== 'string') return [...path];
-  if (plan.kind === 'partial' && first === 'include') {
-    return ['program_include', ...rest];
-  }
   if (plan.kind === 'get' && first === 'program_name') {
     return [
       plan.args.object_type === 'PROGRAM_VARIANT'
@@ -537,17 +570,20 @@ function renamedWords(message: string): string {
 }
 
 /**
- * `error`'s issues, in HandlerRead's names. An issue on a field the call
- * left out is the read requiring it: refused in §12.3's form, `<field> is
- * required for <type>` — the read's own words name a tool and a field
- * HandlerRead has not.
+ * `issues`, in HandlerRead's names. An issue on a field the call left out is
+ * the read requiring it: refused in §12.3's form, `<field> is required for
+ * <type>` — the read's own words name a tool and a field HandlerRead has not.
  */
-function issuesOf(error: z.ZodError, plan: Plan, given: ReadGiven): Issue[] {
+function issuesOf(
+  issues: readonly FieldIssue[],
+  plan: Plan,
+  given: ReadGiven,
+): Issue[] {
   const type =
     given.object_type === undefined ? undefined : String(given.object_type);
   // A history part's own fields (its links) are the part's, not the type's.
   const subject = plan.kind === 'versions' ? given.part : type;
-  return error.issues.map((issue) => {
+  return issues.map((issue) => {
     const path = pathOf(issue.path, plan);
     const [field] = path;
     const absent =
@@ -584,35 +620,28 @@ function parsedOf(
         ? ({ kind: 'get', data: parsed.data } as const)
         : ({
             kind: 'refused',
-            issues: issuesOf(parsed.error, plan, given),
+            issues: issuesOf(parsed.error.issues, plan, given),
           } as const);
     }
     case 'partial': {
-      const parsed = PARTIAL_DEFINITION.inputSchema.safeParse(plan.args);
-      return parsed.success
-        ? ({ kind: 'partial', data: parsed.data } as const)
-        : ({
-            kind: 'refused',
-            issues: issuesOf(parsed.error, plan, given),
-          } as const);
-    }
-    case 'versions': {
-      const parsed = VERSION_DEFINITION.inputSchema.safeParse(plan.args);
-      const own = VERSION_DEFINITION.variants[variant].inputSchema.safeParse(
-        plan.args,
-      );
-      if (!own.success) {
+      const issues = elementIssues(plan.given, plan.type, plan.part);
+      const name = plan.given.object_name;
+      if (issues.length > 0 || name === undefined) {
         return {
           kind: 'refused',
-          issues: issuesOf(own.error, plan, given),
+          issues: issuesOf(issues, plan, given),
         } as const;
       }
-      return parsed.success
-        ? ({ kind: 'versions', data: parsed.data } as const)
-        : ({
-            kind: 'refused',
-            issues: issuesOf(parsed.error, plan, given),
-          } as const);
+      return {
+        kind: 'partial',
+        read: elementsRead(plan, name),
+      } as const;
+    }
+    case 'versions': {
+      const issues = versionIssues(plan.part, given);
+      return issues.length > 0
+        ? ({ kind: 'refused', issues } as const)
+        : ({ kind: 'versions', part: plan.part, args: plan.args } as const);
     }
     case 'traces': {
       const parsed = TRACE_LIST.toolDefinition.inputSchema.safeParse(plan.args);
@@ -620,7 +649,7 @@ function parsedOf(
         ? ({ kind: 'traces', data: parsed.data } as const)
         : ({
             kind: 'refused',
-            issues: issuesOf(parsed.error, plan, given),
+            issues: issuesOf(parsed.error.issues, plan, given),
           } as const);
     }
     case 'trace':
@@ -633,10 +662,69 @@ function parsedOf(
         ? ({ kind: 'transaction', data: parsed.data } as const)
         : ({
             kind: 'refused',
-            issues: issuesOf(parsed.error, plan, given),
+            issues: issuesOf(parsed.error.issues, plan, given),
           } as const);
     }
   }
+}
+
+/** An outline or elements read of `given`, checked: the contract's defaults where none is given. */
+function elementsRead(
+  plan: Extract<Plan, { kind: 'partial' }>,
+  name: string,
+): ElementsRead {
+  const { given, type, detail, version } = plan;
+  return {
+    object_type: type,
+    object_name: name,
+    parent_name: given.parent_name,
+    version,
+    detail,
+    start_line: given.start_line,
+    end_line: given.end_line,
+    targets: given.targets,
+    read: given.read,
+    unit_name: given.unit_name,
+    occurrence: given.occurrence,
+    program_include: given.program_include,
+    local_class: given.local_class,
+    list: given.list,
+    outline_view: given.outline_view,
+    element_types: given.element_types,
+    element_name: given.element_name,
+    element_parent: given.element_parent,
+    source_of: given.source_of,
+    limit: given.limit,
+    offset: given.offset,
+  };
+}
+
+/**
+ * What a history part refuses before its read: a detail it does not take
+ * (the content and the diff answer at terse alone), and each link or name it
+ * needs (`READ_PART_NEEDS`), absent or blank.
+ */
+function versionIssues(part: HistoryPart, given: ReadGiven): Issue[] {
+  const issues: Issue[] = [];
+  if (
+    part !== 'versions' &&
+    given.detail !== undefined &&
+    given.detail !== 'terse'
+  ) {
+    issues.push({
+      path: ['detail'],
+      message: `part ${part} takes detail terse`,
+    });
+  }
+  for (const field of READ_PART_NEEDS[part]) {
+    if (isAbsent(given[field])) {
+      issues.push({
+        path: [field],
+        message: `${field} is required for ${part}`,
+      });
+    }
+  }
+  return issues;
 }
 
 /** The arguments a call wrapper adds to HandlerRead's schema and routes itself. */
@@ -761,10 +849,10 @@ export async function handleHandlerRead(
     case 'get':
       return handleHandlerGet(context, parsed.data);
     case 'partial':
-      return handleHandlerGetPartial(context, parsed.data);
+      return readElements(context, parsed.read);
     case 'versions':
       return compactAnswer(
-        await handleHandlerVersionHistory(context, parsed.data),
+        await VERSION_READS[parsed.part].call(context, parsed.args),
         'versions',
         false,
       );

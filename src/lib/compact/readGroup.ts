@@ -48,6 +48,7 @@ import {
   isEnhancementHost,
 } from './readParts';
 import {
+  ADT_VERSIONS,
   backgroundText,
   fieldPrefix,
   type SharedField,
@@ -416,6 +417,39 @@ export type ReadField = keyof typeof TAKES;
 
 /** The parts and types each field of HandlerRead is read for (D4: a field none of whose parts and types is open drops). */
 export const READ_FIELD_TAKES: Readonly<Record<ReadField, Takes>> = TAKES;
+
+/**
+ * What a part requires of the fields it takes (§12.3), the parts HandlerRead
+ * reads itself: a field absent or blank is refused `<field> is required for
+ * <subject>` — the part for a history part, the type for outline and elements.
+ */
+export const READ_PART_NEEDS = {
+  outline: ['object_name'],
+  elements: ['object_name'],
+  versions: ['object_name'],
+  version_source: ['content_uri'],
+  version_diff: ['content_uri_from', 'content_uri_to'],
+} as const satisfies Readonly<Partial<Record<ReadPart, readonly ReadField[]>>>;
+
+/** A `version` HandlerRead's enum admits, typed as one: its schema's type is the shared field's, a string. */
+export function readVersionOf(
+  value: string,
+): (typeof ADT_VERSIONS)[number] | undefined {
+  return ADT_VERSIONS.find((each) => each === value);
+}
+
+/** What outline and elements read where the call gives none: the active version, at terse. */
+export const READ_PART_DEFAULTS = {
+  outline: { version: 'active', detail: 'terse' },
+  elements: { version: 'active', detail: 'terse' },
+} as const satisfies Readonly<
+  Partial<
+    Record<
+      ReadPart,
+      { readonly version: 'active'; readonly detail: 'terse' | 'full' }
+    >
+  >
+>;
 
 /** What is left of HandlerRead: its pairs of a type and a part, and whether objects named by ADT code are. */
 export interface ReadLeft {

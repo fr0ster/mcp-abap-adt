@@ -71,9 +71,6 @@ const COMPACT_SOURCES: Readonly<
   'compact-readonly-entries/src/handlers/handleHandlerSearch.ts': {
     tool: 'HandlerSearch',
   },
-  'compact-readonly-entries/src/handlers/handleHandlerVersionHistory.ts': {
-    tool: 'HandlerRead',
-  },
   'compact-readonly-entries/src/handlers/handleHandlerGet.ts': {
     tool: 'HandlerRead',
   },
@@ -102,7 +99,7 @@ const COMPACT_SOURCES: Readonly<
   'compact-readonly-entries/src/group.ts': {
     none: 'the group: it names the data tools in its words alone',
   },
-  'compact-readonly-entries/src/handlers/handleHandlerGetPartial.ts': {
+  'compact-readonly-entries/src/handlers/compactElementReads.ts': {
     none: "an outline's views and index page: GetObjectOutline's answers that are no listing",
   },
   'compact-modify/src/handlers/compactConfirmWith.ts': {

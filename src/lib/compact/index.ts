@@ -152,6 +152,8 @@ export {
   handlerReadSchemaFor,
   isReadPart,
   READ_FIELD_TAKES,
+  READ_PART_DEFAULTS,
+  READ_PART_NEEDS,
   READ_PARTS,
   READ_TYPE_PARTS,
   READ_TYPES,
@@ -163,6 +165,7 @@ export {
   readPartsOf,
   readPartsOn,
   readTypesOf,
+  readVersionOf,
   servesRead,
   type Takes as ReadFieldTakes,
   TRACE_PARTS,
@@ -225,6 +228,7 @@ export {
 } from './sourceless.js';
 export {
   COMPACT_PARTIAL_ROWS,
+  COMPACT_PARTIAL_TYPES,
   COMPACT_SOURCE_PART_ADT_TYPES,
   COMPACT_SOURCE_PART_CODES,
   COMPACT_UPDATE_PARTIAL,
@@ -232,7 +236,10 @@ export {
   handlerUpdatePartialDefinitionFor,
   PARTIAL_LISTS,
   PARTIAL_READS,
+  type PartialList,
+  type PartialRead,
   partialOutlineViewOf,
+  WHOLE_READS,
 } from './sourceParts';
 export {
   LEGACY_SUB_RESOURCE_WORDS,

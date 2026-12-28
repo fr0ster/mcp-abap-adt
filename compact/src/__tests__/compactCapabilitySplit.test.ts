@@ -147,8 +147,10 @@ describe('the compact capability split holds across the packages', () => {
     const write = handlersOf('compact-modify');
     // HandlerRun (2026-12-27): the profiler's reads and runs and the test
     // runs, three files, one in the modifying half. The binding-types route
-    // went (T23b, 2026-12-28): HandlerWrite calls its read directly.
-    assert.equal(read.length, 11);
+    // went (T23b, 2026-12-28): HandlerWrite calls its read directly. The
+    // version-history and partial-read routes went (T23b step 1): HandlerRead
+    // calls the version and element reads directly.
+    assert.equal(read.length, 9);
     assert.equal(write.length, 9);
     assert.deepStrictEqual(
       read.filter((name) => write.includes(name)),

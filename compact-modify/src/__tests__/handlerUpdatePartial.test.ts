@@ -281,18 +281,30 @@ async function call(
 }
 
 /**
- * Whether a call with `HANDLE` held is refused: rejected by the contract, or
- * answered as an error by the group's own rules.
+ * The words a call with `HANDLE` held is refused in: the contract's
+ * rejection, or the error the group's own rules answer; `undefined` when it
+ * is not refused.
  */
-async function refusedCall(
+async function refusalOf(
   connection: IAbapConnection,
   args: ToolArgs,
-): Promise<boolean> {
+): Promise<string | undefined> {
   try {
-    return (await call(connection, args)).isError;
-  } catch {
-    return true;
+    const answer = await call(connection, args);
+    if (!answer.isError) return undefined;
+    const { message } = answer.payload;
+    return typeof message === 'string'
+      ? message
+      : JSON.stringify(answer.payload);
+  } catch (error) {
+    assert.ok(error instanceof Error);
+    return error.message;
   }
+}
+
+/** Asserts `refusal` holds `words`. */
+function refusedWith(refusal: string | undefined, words: string): void {
+  assert.ok(refusal?.includes(words), `${words}\n${refusal}`);
 }
 
 const isPut = (s: Sent) => s.method === 'PUT';
@@ -639,22 +651,50 @@ describe('HandlerWrite part edits: what it takes', () => {
     )) {
       const ours = routed();
       declareSystemKind(ours.connection, 'cloud');
-      assert.equal(await refusedCall(ours.connection, callOf(row)), true);
+      refusedWith(
+        await refusalOf(ours.connection, callOf(row)),
+        'Invalid arguments for tool HandlerWrite: Invalid option: expected one of "PACKAGE"|"DOMAIN"|"DATA_ELEMENT"|"TABLE"|"STRUCTURE"|"TABLE_TYPE"|"DDL"|"SERVICE_DEFINITION"|"SERVICE_BINDING"|"CLASS"|"INTERFACE"|"FUNCTION_GROUP"|"FUNCTION_MODULE"|"BEHAVIOR_DEFINITION"|"BEHAVIOR_IMPLEMENTATION"|"METADATA_EXTENSION"|"MESSAGE_CLASS"|"MESSAGE_CLASS_MESSAGE"|"CDS_UNIT_TEST"|"TABLE_SETTINGS"|"FUNCTION_GROUP_TEXT_ELEMENTS"|"CLASS_TEXT_ELEMENTS"|"FUNCTION_INCLUDE" at object_type',
+      );
       assert.deepStrictEqual(ours.sent, []);
     }
   });
 
-  for (const [what, args] of [
-    ['without lock_handle', { lock_handle: undefined }],
-    ['with a blank lock_handle', { lock_handle: '  ' }],
-    ['without source_hash', { source_hash: undefined }],
-    ['without edits', { edits: undefined }],
-    ['with no edit', { edits: [] }],
+  for (const [what, args, words] of [
+    [
+      'without lock_handle',
+      { lock_handle: undefined },
+      'lock_handle is required for part edits: lock the object first and pass the handle the lock gave; nothing was sent',
+    ],
+    [
+      'with a blank lock_handle',
+      { lock_handle: '  ' },
+      'lock_handle is not held by this instance',
+    ],
+    [
+      'without source_hash',
+      { source_hash: undefined },
+      'source_hash and edits are required for part edits; nothing was sent',
+    ],
+    [
+      'without edits',
+      { edits: undefined },
+      'source_hash and edits are required for part edits; nothing was sent',
+    ],
+    [
+      'with no edit',
+      { edits: [] },
+      'Invalid arguments for tool HandlerWrite: Too small: expected array to have >=1 items at edits',
+    ],
     [
       'a part edit without its lines',
       { edits: [{ relative_to: 'part', diff: CHANGE_LINE_3.diff }] },
+      'Invalid arguments for tool HandlerWrite: Invalid input at edits.0',
     ],
-    ['version workingArea', { version: 'workingArea' }],
+    [
+      'version workingArea',
+      { version: 'workingArea' },
+      'Invalid arguments for tool HandlerWrite: Invalid option: expected one of "active"|"inactive" at version',
+    ],
   ] as const) {
     it(`a call ${what}: refused, nothing sent`, async () => {
       const ours = routed();
@@ -662,7 +702,7 @@ describe('HandlerWrite part edits: what it takes', () => {
       const sent = Object.fromEntries(
         Object.entries(base).filter(([, value]) => value !== undefined),
       );
-      assert.equal(await refusedCall(ours.connection, sent), true);
+      refusedWith(await refusalOf(ours.connection, sent), words);
       assert.deepStrictEqual(ours.sent, []);
     });
   }

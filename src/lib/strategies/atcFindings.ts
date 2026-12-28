@@ -395,6 +395,25 @@ export function parseAtcWorklist(document: string): AtcWorklistReading {
   return readAtcObjects(childAt(parsed, 'worklist', 'objects'));
 }
 
+/**
+ * What reading a document of SAP's gave: the reading, or the throw that
+ * stopped it. A handler reads inside `answer()`'s `call` (the next step needs
+ * the reading), where a throw is named `client_threw` — a claim about
+ * adt-clients; a parse failure is ours, so it is carried out of `call` and
+ * thrown again by the projection, which `answer()` names `adapter_threw`.
+ */
+export type Parsed<T> =
+  | { readonly reading: T }
+  | { readonly unreadable: { readonly thrown: unknown } };
+
+export function parsedOrCarried<T>(parse: () => T): Parsed<T> {
+  try {
+    return { reading: parse() };
+  } catch (thrown) {
+    return { unreadable: { thrown } };
+  }
+}
+
 /** The XML parser every ATC document here is read with: SAP's document, unread. */
 export function parseAtcDocument(document: string): XmlRead {
   return parseXml(parser, document);

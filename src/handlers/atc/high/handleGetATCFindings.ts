@@ -1,4 +1,5 @@
 import { AdtRuntimeClient } from '@mcp-abap-adt/adt-clients';
+import type { IAdtError, IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
 import * as z from 'zod';
 import { inRecordedCall } from '../../../lib/adtHeaders/scope';
 import { answer } from '../../../lib/answer';
@@ -24,8 +25,10 @@ import {
   type AtcWorklistReading,
   FINDINGS_LISTS,
   findingsText,
+  type Parsed,
   PRIORITY_HEAD,
   parseAtcWorklist,
+  parsedOrCarried,
 } from '../../../lib/strategies/atcFindings';
 import {
   classStructureRead,
@@ -138,24 +141,33 @@ async function answeredGetATCFindings(
 
   return answer(
     { tool: 'GetATCFindings', detail },
-    async () => {
+    async (): Promise<IAdtResponse<Parsed<AtcWorklistReading>, IAdtError>> => {
       const response = await atc.getFindings(worklistId, {
         analyse: analyseException,
       });
       if (!response.ok) return response;
-      const reading = parseAtcWorklist(
-        String(response.getResult().value ?? ''),
+      const parsed = parsedOrCarried(() =>
+        parseAtcWorklist(String(response.getResult().value ?? '')),
       );
+      if (!('reading' in parsed)) return succeeded(parsed);
+      const { reading } = parsed;
       const placed = await placeMethodLines(
         reading.findings,
         // Recorded in a batch or an envelope, no request follows an answer.
         inRecordedCall() ? undefined : classStructureRead(context),
       );
       if (!placed.ok) return placed;
-      return succeeded({ ...reading, findings: placed.getResult().value });
+      return succeeded({
+        reading: { ...reading, findings: placed.getResult().value },
+      });
     },
-    (reading) =>
-      listAnswerAt(findingsAnswers(worklistId), levelOf(args))(reading),
+    (parsed) => {
+      if ('unreadable' in parsed) throw parsed.unreadable.thrown;
+      return listAnswerAt(
+        findingsAnswers(worklistId),
+        levelOf(args),
+      )(parsed.reading);
+    },
   );
 }
 

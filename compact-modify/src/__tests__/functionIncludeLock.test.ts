@@ -1,9 +1,9 @@
 /**
- * `HandlerLock` with `object_type: FUNCTION_INCLUDE` (spec §8, last bullet):
+ * `HandlerWrite` `lock` with `object_type: FUNCTION_INCLUDE` (spec §8, last bullet):
  * the lock and the unlock of a function group's include, named by
  * `object_name` and `function_group_name`, are the requests
  * `UpdateFunctionInclude` sends for its own lock and unlock — so a compact
- * model can lock the include `HandlerUpdatePartial` writes.
+ * model can lock the include `HandlerWrite` `update` with part edits writes.
  *
  * Real adt-clients code runs over a recording connection. Pinned: the lock
  * and the unlock request equal `UpdateFunctionInclude`'s; without its group
@@ -79,7 +79,7 @@ function textOf(answer: object): string {
   return JSON.stringify(Reflect.get(answer, 'content'));
 }
 
-describe('HandlerLock FUNCTION_INCLUDE: the requests of UpdateFunctionInclude', () => {
+describe('HandlerWrite lock FUNCTION_INCLUDE: the requests of UpdateFunctionInclude', () => {
   it("the lock and the unlock are UpdateFunctionInclude's own", async () => {
     const full = connectionOn();
     const updated = await handleUpdateFunctionInclude(

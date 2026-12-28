@@ -2,7 +2,7 @@
 
 Compact read-only tools that change nothing: 17 by default, 18 with the data tool `HandlerGetData` on (`--enable-data-tools`).
 
-`HandlerSearch` and `HandlerVersionHistory` are part of this read-only group. See [Compact repository reads](../docs/user-guide/COMPACT_REPOSITORY_READS.md).
+`HandlerRead` (its history parts `versions`, `version_source` and `version_diff` included) and `HandlerSearch` are part of this read-only group. See [Compact repository reads](../docs/user-guide/COMPACT_REPOSITORY_READS.md).
 
 > **A library, not a server.** To run the compact server, install [`@mcp-abap-adt/compact`](https://www.npmjs.com/package/@mcp-abap-adt/compact) (`mcp-abap-adt-compact`); with `--set ro`, its default, it serves these tools beside those that run and debug code; see [Installation variants](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/installation/INSTALLATION.md#installation-variants).
 >
@@ -38,14 +38,14 @@ smaller install, and it is not a sandbox — code that deliberately reaches into
 
 ## The routes entry point
 
-`@mcp-abap-adt/compact-readonly-entries/routes` exports the read routes `HandlerGet` dispatches
-by: `compactSourceEntries` and the part routes (`includePartRoute`, `typeGroupPartRoute`,
+`@mcp-abap-adt/compact-readonly-entries/routes` exports the read routes `HandlerRead`'s object
+parts dispatch by: `compactSourceEntries` and the part routes (`includePartRoute`, `typeGroupPartRoute`,
 `mainProgramsRoute`, `transportRoute`, `tableTypeRoute`), each with the definition of the tool it
 calls, and the calls kept under their earlier names (`compactSourceRoutes`, `readIncludePart`,
 `readTypeGroupPart`, `readMainPrograms`, `readTransport`, `readTableType`).
-`compactReadRouterMap`, the map `HandlerGet` dispatches through, is **read-only from 26.5.12**: typed
-read-only and frozen, so the routes `HandlerGet` calls are the ones its `listing` is walked from. A
-consumer that replaced an entry of it wraps `HandlerGet` instead.
+`compactReadRouterMap`, the map `HandlerRead`'s object parts dispatch through, is **read-only from
+26.5.12**: typed read-only and frozen, so the routes `HandlerRead` calls are the ones its `listing` is
+walked from. A consumer that replaced an entry of it wraps `HandlerRead` instead.
 
 ## Licence
 

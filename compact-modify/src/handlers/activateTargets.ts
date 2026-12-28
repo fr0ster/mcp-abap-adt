@@ -25,8 +25,8 @@ import { return_error } from '@mcp-abap-adt/lib/utils';
 /**
  * A function module is activated in a group activation addressed under its
  * function group (`FUGR/FF` with the group as `parentName`): the group comes
- * from `object_name` as `GROUP|MODULE`, from `function_group_name`, as
- * HandlerGet takes a function module, or — the module named alone — from
+ * from `object_name` as `GROUP|MODULE` or from `function_group_name` (what
+ * HandlerWrite's `parent_name` is placed as), or — the module named alone — from
  * SAP's repository search, one search before anything else is sent
  * (`withModuleParents`). Both may be given when they name the same group.
  */

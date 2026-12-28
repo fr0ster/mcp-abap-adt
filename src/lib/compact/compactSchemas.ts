@@ -94,7 +94,7 @@ const MESSAGE_WRITE_FIELDS = {
 };
 
 /**
- * `HandlerCreate`: one request, the type's create alone (spec §4.6) — a
+ * `HandlerWrite` `create`: one request, the type's create alone (spec §4.6) — a
  * message's is its core tool's write under the locks the call takes. Only
  * what some type's create sends is named; anything else a caller gives is
  * refused by `handleCreateOnly`, naming it.
@@ -152,11 +152,11 @@ const CREATE_PROPERTIES = {
   ...COMPACT_DETAIL_SHAPE,
 };
 
-/** A member of `HandlerCreate`'s `object_type`. */
+/** A member of `HandlerWrite` `create`'s `object_type`. */
 type CreateMember = (typeof COMPACT_CREATE.onprem)[number];
 
 /**
- * What `HandlerCreate` takes: `transport_request`, `package_name` and
+ * What `HandlerWrite` `create` takes: `transport_request`, `package_name` and
  * `description` for every type (the controller's ruling), and per type the
  * arguments its create request carries — measured: each string argument's
  * value found in the request sent, each boolean or enum read off the
@@ -210,7 +210,7 @@ export const COMPACT_CREATE_TAKES = takesOf<
     INCLUDE: ['include_name', 'master_language'],
     TYPE_GROUP: ['type_group_name', 'master_language'],
     // The create request alone: the data provider and the layout are
-    // HandlerUpdate's writes under the caller's lock.
+    // HandlerWrite `update`'s writes under the caller's lock.
     ADOBE_FORM: ['adobe_form_name', 'master_language', 'abap_language_version'],
     INTERFACE: ['interface_name', 'master_language'],
     FUNCTION_GROUP: ['function_group_name', 'master_language'],
@@ -233,7 +233,7 @@ export type CompactCreateArgs = z.output<
   z.ZodObject<typeof CREATE_PROPERTIES>
 > & { readonly object_type: CreateMember };
 
-/** A member of `HandlerGet`'s `object_type`. */
+/** A member of `HandlerRead`'s `object_type`. */
 type ReadMember = (typeof COMPACT_READ.onprem)[number];
 
 /**
@@ -330,7 +330,7 @@ type ReadTakenField =
   | 'include';
 
 /**
- * What `HandlerGet` takes: the part, and the repository-address and
+ * What `HandlerRead` takes: the part, and the repository-address and
  * activation-run parts' arguments, on every call; per type the name its read
  * takes, and `version` where its `Get<Type>` reads one.
  */
@@ -511,11 +511,11 @@ const UPDATE_PROPERTIES = {
   headings: headingsField(UPDATE_WORDS),
 };
 
-/** A member of `HandlerUpdate`'s `object_type`. */
+/** A member of `HandlerWrite` `update`'s `object_type`. */
 type UpdateMember = (typeof COMPACT_UPDATE.onprem)[number];
 
 /**
- * What `HandlerUpdate` takes, per type: its name and the content it writes —
+ * What `HandlerWrite` `update` takes, per type: its name and the content it writes —
  * `source_code`, or the source argument the type names otherwise
  * (`source_code` taken beside it) — under the caller's `lock_handle`
  * (`handleUpdateUnderLock`), and the `transport_request` its write sends (a
@@ -765,14 +765,14 @@ export const EMPTIED_INCLUDE_TYPES = [
   'UNIT_TEST',
 ] as const;
 
-/** The types `HandlerDelete` removes: by the deletion request, or by an empty include write. */
+/** The types `HandlerWrite` `delete` removes: by the deletion request, or by an empty include write. */
 export const DELETABLE_TYPES = [
   ...DELETION_CHECK_TYPES,
   ...EMPTIED_INCLUDE_TYPES,
 ] as const;
 
 /**
- * `HandlerDelete`: one request (spec §4.6) — the deletion request, or for a
+ * `HandlerWrite` `delete`: one request (spec §4.6) — the deletion request, or for a
  * class include and the unit tests the include written empty under
  * `lock_handle`. Only what that request sends is named.
  */
@@ -833,11 +833,11 @@ export const DELETION_NAME_FIELDS = {
   Record<DeletionMember, keyof typeof DELETE_PROPERTIES>
 >;
 
-/** A member of `HandlerDelete`'s `object_type`. */
+/** A member of `HandlerWrite` `delete`'s `object_type`. */
 type DeleteMember = (typeof COMPACT_DELETE.onprem)[number];
 
 /**
- * What `HandlerDelete` takes (`handleDeleteOnly`): `transport_request` on
+ * What `HandlerWrite` `delete` takes (`handleDeleteOnly`): `transport_request` on
  * every call; a type a deletion request removes its name (and a function
  * module its group); a class include and the unit tests the class's name and
  * lock handle.

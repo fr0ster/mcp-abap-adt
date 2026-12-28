@@ -29,7 +29,7 @@ export type SetText =
  * `compactProperty`, only where its schema has that argument
  * (`HandlerGetData`'s `sql_query`, gone where `sql` is denied); with
  * `compactPart`, only where its schema's `part` enum lists that part
- * (`HandlerRead` `PACKAGE` with `contents`) — or, with `compactField`, that
+ * (`HandlerRead` `TABLE` with `fields`) — or, with `compactField`, that
  * field's enum (`HandlerRead` `PROGRAM` with `list` `EVENTS`).
  */
 export interface ToolNames {

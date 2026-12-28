@@ -29,7 +29,7 @@ function bare() {
   return { connection, context };
 }
 
-it('HandlerLock without held locks is refused, sending nothing', async () => {
+it('HandlerWrite lock without held locks is refused, sending nothing', async () => {
   const { connection, context } = bare();
   const answered = await callLock(context, {
     object_type: 'CLASS',

@@ -3,7 +3,7 @@
  * as they were — calls of a context and arguments — beside the routes that
  * carry their tool (#465), and the read router map it keeps for its
  * importers is what dispatch reads, each call its type's source entry; it is
- * read-only, so dispatch and HandlerGet's listing come from the same routes.
+ * read-only, so dispatch and HandlerRead's listing come from the same routes.
  */
 
 import assert from 'node:assert/strict';
@@ -57,7 +57,7 @@ describe('the routes entry point keeps its names', () => {
     assert.deepEqual(viaCall, viaRoute);
   });
 
-  it("the router map calls each type's source entry, the one HandlerGet's listing is walked from, and nothing else", () => {
+  it("the router map calls each type's source entry, the one HandlerRead's listing is walked from, and nothing else", () => {
     const entries: Partial<Record<CompactObjectType, CompactRoute>> =
       compactSourceEntries;
     for (const type of COMPACT_OBJECT_TYPES) {

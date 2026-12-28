@@ -9,7 +9,6 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { format } from 'node:util';
 import {
-  CONTENTS_REFUSALS,
   draftRefusals,
   METADATA_REFUSALS,
   mainProgramsRefusals,
@@ -17,7 +16,6 @@ import {
   URL_REFUSALS,
 } from '../handlers/compactGetRefusals';
 import {
-  compactContentsRoutes,
   compactDraftRoutes,
   compactMainProgramsRoutes,
   compactMetadataRoutes,
@@ -39,7 +37,6 @@ describe('HandlerRead: every route has its refusal', () => {
   for (const [_part, refusals, routes] of [
     ['metadata', METADATA_REFUSALS, compactMetadataRoutes],
     ['urls', URL_REFUSALS, compactUrlRoutes],
-    ['contents', CONTENTS_REFUSALS, compactContentsRoutes],
   ] as const) {
     it(format('%s', _part), () => {
       assert.deepStrictEqual(keys(refusals), keys(routes));

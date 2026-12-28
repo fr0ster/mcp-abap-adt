@@ -507,7 +507,7 @@ export function whereUsedTypeDescription(variant: ProjectionVariant): string {
 }
 
 // ---------------------------------------------------------------------------
-// Activation (ActivateObjects, HandlerActivate)
+// Activation (ActivateObjects, HandlerWrite `activate`)
 // ---------------------------------------------------------------------------
 
 /**
@@ -721,7 +721,7 @@ export const SINGLE_ACTIVATION_NAMES = projected<
 });
 
 /**
- * HandlerActivate's `object_type`: each compact name with the code it is
+ * HandlerWrite `activate`'s `object_type`: each compact name with the code it is
  * activated as — through its family when {@link SINGLE_ACTIVATION} names it,
  * else in a group activation. A function module is activated in a group
  * activation under its function group, which the call names; a behaviour
@@ -755,7 +755,7 @@ export const COMPACT_ACTIVATE_ROUTES = {
   CLASS_TEXT_ELEMENTS: 'CLAS/OCX',
 } as const satisfies Readonly<Partial<Record<CompactObjectType, AdtTypeCode>>>;
 
-/** HandlerActivate's `object_type`. */
+/** HandlerWrite `activate`'s `object_type`. */
 export const COMPACT_ACTIVATE = projected<
   ServedCodeName<typeof COMPACT_ACTIVATE_ROUTES, ActivationCode<'onprem'>>,
   Exclude<
@@ -823,7 +823,7 @@ type CompactSingleActivation<V extends ProjectionVariant> = {
     : never;
 }[keyof typeof COMPACT_ACTIVATE_ROUTES];
 
-/** The compact names HandlerActivate activates directly, one object alone. */
+/** The compact names HandlerWrite `activate` activates directly, one object alone. */
 export const COMPACT_SINGLE_ACTIVATION = projected<
   CompactSingleActivation<'onprem'>,
   CompactSingleActivation<'cloud'>
@@ -1107,7 +1107,7 @@ export const VERSION_SOURCE_KINDS = projected<
 // filter's narrowed element type is what `projected` checks against the
 // cloud projection.
 
-/** What `HandlerCreate` creates, each with its API. */
+/** What `HandlerWrite` `create` creates, each with its API. */
 export const COMPACT_CREATE_ROUTES = {
   PACKAGE: { api: 'package', operation: 'create' },
   DOMAIN: { api: 'domain', operation: 'create' },
@@ -1161,7 +1161,7 @@ const CREATE_ONPREM = [
   'MESSAGE_CLASS_MESSAGE',
 ] as const;
 
-/** HandlerCreate's `object_type`. */
+/** HandlerWrite `create`'s `object_type`. */
 export const COMPACT_CREATE = projected<
   ServedName<'onprem', typeof COMPACT_CREATE_ROUTES>,
   ServedName<'cloud', typeof COMPACT_CREATE_ROUTES>
@@ -1293,7 +1293,7 @@ export const COMPACT_READ = projected<
   ),
 });
 
-/** What `HandlerUpdate` writes, each with its API. */
+/** What `HandlerWrite` `update` writes, each with its API. */
 export const COMPACT_UPDATE_ROUTES = {
   PACKAGE: { api: 'package', operation: 'updateMetadata' },
   DOMAIN: { api: 'domain', operation: 'updateMetadata' },
@@ -1367,7 +1367,7 @@ const UPDATE_ONPREM = [
   'MESSAGE_CLASS_MESSAGE',
 ] as const;
 
-/** HandlerUpdate's `object_type`. */
+/** HandlerWrite `update`'s `object_type`. */
 export const COMPACT_UPDATE = projected<
   ServedName<'onprem', typeof COMPACT_UPDATE_ROUTES>,
   Exclude<
@@ -1390,7 +1390,7 @@ export const COMPACT_UPDATE = projected<
 });
 
 /**
- * What `HandlerDelete` removes, each with its API. A class include and the
+ * What `HandlerWrite` `delete` removes, each with its API. A class include and the
  * unit tests are deleted by writing the include empty under the class's
  * lock (`handleDeleteOnly`).
  */
@@ -1459,7 +1459,7 @@ const DELETE_ONPREM = [
   'MESSAGE_CLASS_MESSAGE',
 ] as const;
 
-/** HandlerDelete's `object_type`. */
+/** HandlerWrite `delete`'s `object_type`. */
 export const COMPACT_DELETE = projected<
   ServedName<'onprem', typeof COMPACT_DELETE_ROUTES>,
   ServedName<'cloud', typeof COMPACT_DELETE_ROUTES>
@@ -1476,7 +1476,7 @@ export const COMPACT_DELETE = projected<
   ),
 });
 
-/** What `HandlerLock` locks, each with its API. */
+/** What `HandlerWrite` `lock` locks, each with its API. */
 export const COMPACT_LOCK_ROUTES = {
   CLASS: { api: 'class', operation: 'lock' },
   PROGRAM: { api: 'program', operation: 'lock' },
@@ -1505,7 +1505,7 @@ export const COMPACT_LOCK_ROUTES = {
   CLASS_TEXT_ELEMENTS: { api: 'textElements', operation: 'lock' },
 } as const satisfies Readonly<Partial<Record<CompactObjectType, AdtNeed>>>;
 
-/** What `HandlerLock` with `action: 'unlock'` unlocks, each with its API. */
+/** What `HandlerWrite` `unlock` unlocks, each with its API. */
 export const COMPACT_UNLOCK_ROUTES = {
   CLASS: { api: 'class', operation: 'unlock' },
   PROGRAM: { api: 'program', operation: 'unlock' },
@@ -1565,7 +1565,7 @@ const LOCK_ONPREM = [
   'CLASS_TEXT_ELEMENTS',
 ] as const;
 
-/** HandlerLock's `object_type`. */
+/** HandlerWrite `lock`'s `object_type`. */
 export const COMPACT_LOCK = projected<
   ServedName<'onprem', typeof COMPACT_LOCK_ROUTES>,
   Exclude<
@@ -1575,7 +1575,7 @@ export const COMPACT_LOCK = projected<
 >()({
   onprem: LOCK_ONPREM,
   // ABAP Cloud holds no program of the customer's: its text elements are
-  // locked for no write (HandlerUpdate leaves them out there; the lock of a
+  // locked for no write (HandlerWrite `update` leaves them out there; the lock of a
   // delivered program is refused, Code on the cloud: `RS_ACCESS_PERMISSION`,
   // `RS_EXTEND_CHECK`, design fact T11).
   cloud: LOCK_ONPREM.filter(
@@ -1588,7 +1588,7 @@ export const COMPACT_LOCK = projected<
   ),
 });
 
-/** HandlerLock's `object_type` with `action: 'unlock'`. */
+/** HandlerWrite `unlock`'s `object_type`. */
 export const COMPACT_UNLOCK = projected<
   ServedName<'onprem', typeof COMPACT_UNLOCK_ROUTES>,
   Exclude<
@@ -1598,7 +1598,7 @@ export const COMPACT_UNLOCK = projected<
 >()({
   onprem: LOCK_ONPREM,
   // ABAP Cloud holds no program of the customer's: its text elements are
-  // locked for no write (HandlerUpdate leaves them out there; the lock of a
+  // locked for no write (HandlerWrite `update` leaves them out there; the lock of a
   // delivered program is refused, Code on the cloud: `RS_ACCESS_PERMISSION`,
   // `RS_EXTEND_CHECK`, design fact T11).
   cloud: LOCK_ONPREM.filter(
@@ -1611,7 +1611,7 @@ export const COMPACT_UNLOCK = projected<
   ),
 });
 
-/** What `HandlerValidate` validates, each with its API. */
+/** What `HandlerWrite` `validate` validates, each with its API. */
 export const COMPACT_VALIDATE_ROUTES = {
   CLASS: { api: 'class', operation: 'validate' },
   PROGRAM: { api: 'program', operation: 'validate' },
@@ -1659,7 +1659,7 @@ const VALIDATE_ONPREM = [
   'SERVICE_BINDING',
 ] as const;
 
-/** HandlerValidate's `object_type`. */
+/** HandlerWrite `validate`'s `object_type`. */
 export const COMPACT_VALIDATE = projected<
   ServedName<'onprem', typeof COMPACT_VALIDATE_ROUTES>,
   ServedName<'cloud', typeof COMPACT_VALIDATE_ROUTES>
@@ -1714,7 +1714,7 @@ export const COMPACT_CHECK = projected<
   ServedName<'cloud', typeof COMPACT_CHECK_ROUTES>
 >()({ onprem: CHECK_ONPREM, cloud: CHECK_ONPREM });
 
-/** What `HandlerDeletionCheck` asks about, each with its API. */
+/** What `HandlerWrite` `delete_check` asks about, each with its API. */
 export const COMPACT_DELETION_CHECK_ROUTES = {
   PACKAGE: { api: 'package', operation: 'deletionCheck' },
   DOMAIN: { api: 'domain', operation: 'deletionCheck' },
@@ -1767,7 +1767,7 @@ const DELETION_CHECK_ONPREM = [
   'MESSAGE_CLASS',
 ] as const;
 
-/** HandlerDeletionCheck's `object_type`: a program's and an include's on both variants. */
+/** HandlerWrite `delete_check`'s `object_type`: a program's and an include's on both variants. */
 export const COMPACT_DELETION_CHECK = projected<
   ServedName<'onprem', typeof COMPACT_DELETION_CHECK_ROUTES>,
   ServedName<'cloud', typeof COMPACT_DELETION_CHECK_ROUTES>
@@ -2060,7 +2060,7 @@ export const UNLOCK_KINDS = projected<
   ),
 });
 
-/** HandlerLock's members, each with the kind it is locked as. */
+/** HandlerWrite `lock`'s members, each with the kind it is locked as. */
 export const COMPACT_LOCK_KINDS = {
   CLASS: 'class',
   PROGRAM: 'program',
@@ -2158,7 +2158,7 @@ export const VALIDATE_KINDS = projected<
 });
 
 /**
- * HandlerValidate's members, each with the kind it is validated as; a
+ * HandlerWrite `validate`'s members, each with the kind it is validated as; a
  * service binding is validated by its own tool.
  */
 export const COMPACT_VALIDATE_KINDS = {

@@ -127,15 +127,15 @@ function inCompactWords<T>(answer: T): T {
     JSON.stringify(answer)
       .replaceAll(
         'ReadTransportActionLog',
-        'HandlerGet with object_type TRANSPORT and part action_log',
+        'HandlerRead with object_type TRANSPORT and part action_log',
       )
       .replaceAll(
         'ReadTransportObjects',
-        'HandlerGet with object_type TRANSPORT',
+        'HandlerRead with object_type TRANSPORT',
       )
       .replaceAll(
         'GetTransport',
-        'HandlerGet with object_type TRANSPORT and part metadata',
+        'HandlerRead with object_type TRANSPORT and part metadata',
       )
       .replaceAll(
         'AddTransportObject',

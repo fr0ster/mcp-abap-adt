@@ -2,7 +2,7 @@
  * lib's `SOURCELESS` is the handler's own choice of parts: a type in it offers
  * `metadata` and no source, and every other read type offers `source`. A prompt
  * reads the same set to pass `part: "metadata"`, so what it asks is what
- * `HandlerGet` answers.
+ * `HandlerRead` answers.
  */
 
 import assert from 'node:assert/strict';

@@ -1,5 +1,5 @@
 /**
- * `HandlerLock` answers from the typed lock handle beside the instance's
+ * `HandlerWrite` `lock` answers from the typed lock handle beside the instance's
  * `state_handle` (Codex P2 on terse answers), never from a parse of another
  * tool's serialized answer: `LockObjectLow`'s answer text is replaced here
  * with text no parse can read, and the lock still answers its handle, keeps
@@ -11,7 +11,7 @@ import { it, mock } from 'node:test';
 import * as lockModule from '../../../src/handlers/common/low/handleLockObject';
 
 // LockObjectLow's answer, replaced on the module that defines it before the
-// facade loads: a HandlerLock that parsed it would find no handle.
+// facade loads: a lock that parsed it would find no handle.
 mock.method(lockModule, 'lockObject', async () => ({
   isError: false,
   content: [{ type: 'text', text: 'LOCK_TEXT_NO_PARSE_CAN_READ' }],

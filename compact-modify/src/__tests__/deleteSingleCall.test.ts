@@ -6,7 +6,7 @@
  *
  * - every type a deletion request removes: that request alone — no lock (a
  *   held lock is what makes ADT refuse a deletion), no deletion check (its own
- *   tool, `HandlerDeletionCheck`);
+ *   action, `HandlerWrite` `delete_check`);
  * - LOCAL_TEST_CLASS, LOCAL_TYPES, LOCAL_DEFINITIONS, LOCAL_MACROS and
  *   UNIT_TEST: one `PUT` of empty content under the caller's `lock_handle`
  *   (a `DELETE` on an include answers `405`, measured on premise) — no lock or

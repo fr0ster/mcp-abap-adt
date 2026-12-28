@@ -2,7 +2,7 @@
  * Compact `HandlerWrite` `delete_check`: the deletion check alone, one request
  * (`POST /sap/bc/adt/deletion/check`, adt-clients' `checkDeletion`), read by
  * `analyseDeletion` — SAP's verdict as it came. It asks about exactly the
- * object `HandlerDelete` removes, for every type a deletion request removes.
+ * object `HandlerWrite` `delete` removes, for every type a deletion request removes.
  * Served by compact's two sets: it changes nothing.
  *
  * Real adt-clients code runs over a recording connection.

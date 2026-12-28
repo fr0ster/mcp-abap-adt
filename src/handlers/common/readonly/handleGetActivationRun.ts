@@ -1,7 +1,7 @@
 /**
  * An activation run read by its id: its status, and the messages it produced.
- * One request each, the document as SAP answered it (compact `HandlerGet`
- * parts `activation_status` and `activation_results`; spec §4.6).
+ * One request each, the document as SAP answered it (compact `HandlerWrite`
+ * actions `activation_status` and `activation_results`; spec §4.6).
  *
  * A run is started by `POST /activation/runs`, which answers its id in
  * `Location`. `GET /activation/runs/{id}` states `runs:status` — `running`

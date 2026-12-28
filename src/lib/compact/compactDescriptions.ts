@@ -55,7 +55,7 @@ const CREATE_TOKENS: Tokens<CreateMember> = {
     'MESSAGE_CLASS_MESSAGE(message_class_name*, msgno*, msgtext*, self_explanatory, description, transport_request)',
 };
 
-/** A HandlerCreate member with the arguments it takes, as the description names it. */
+/** A HandlerWrite `create` member with the arguments it takes, as its member token names it. */
 export function createToken(member: CreateMember): string {
   return CREATE_TOKENS[member];
 }
@@ -208,7 +208,7 @@ const UPDATE_TOKENS: Tokens<UpdateMember> = {
     'CLASS_TEXT_ELEMENTS(class_name*, symbols, transport_request)',
 };
 
-/** A HandlerUpdate member with the arguments it takes, as the description names it. */
+/** A HandlerWrite `update` member with the arguments it takes, as its member token names it. */
 export function updateToken(member: UpdateMember): string {
   return UPDATE_TOKENS[member];
 }
@@ -255,7 +255,7 @@ const DELETE_TOKENS: Tokens<DeleteMember> = {
     'MESSAGE_CLASS_MESSAGE(message_class_name*, msgno*, transport_request)',
 };
 
-/** A HandlerDelete member with the arguments it takes, as the description names it. */
+/** A HandlerWrite `delete` member with the arguments it takes, as its member token names it. */
 export function deleteToken(member: DeleteMember): string {
   return DELETE_TOKENS[member];
 }
@@ -271,7 +271,7 @@ function objectNamed<M extends string>(
 
 type LockMember = (typeof COMPACT_LOCK.onprem)[number];
 
-/** A HandlerLock member with the arguments it takes, as the member table names it. */
+/** A HandlerWrite `lock` member with the arguments it takes, as its member token names it. */
 export function lockToken(member: LockMember): string {
   return objectNamed<LockMember>(
     member,
@@ -282,7 +282,7 @@ export function lockToken(member: LockMember): string {
 
 type ValidateMember = (typeof COMPACT_VALIDATE.onprem)[number];
 
-/** A HandlerValidate member with the arguments it takes. */
+/** A HandlerWrite `validate` member with the arguments it takes. */
 export function validateToken(member: ValidateMember): string {
   return objectNamed<ValidateMember>(
     member,
@@ -309,7 +309,7 @@ export function validateToken(member: ValidateMember): string {
 
 type DeletionCheckMember = (typeof COMPACT_DELETION_CHECK.onprem)[number];
 
-/** A HandlerDeletionCheck member with what names it. */
+/** A HandlerWrite `delete_check` member with what names it. */
 export function deletionCheckToken(member: DeletionCheckMember): string {
   return member === 'CDS_UNIT_TEST'
     ? 'CDS_UNIT_TEST (its test class)'
@@ -321,7 +321,7 @@ export function deletionCheckToken(member: DeletionCheckMember): string {
 type ActivateMember = (typeof COMPACT_ACTIVATE.onprem)[number];
 
 /**
- * A HandlerActivate member as the description's single form names it: the type
+ * A HandlerWrite `activate` member as its member token names it: the type
  * alone where object_type is enough, FUNCTION_MODULE with the arguments that
  * name it under its function group.
  */
@@ -331,7 +331,11 @@ export function activateToken(member: ActivateMember): string {
     : member;
 }
 
-/** The compact tools whose `object_type` picks the object. */
+/**
+ * The member tables by the per-object routes' names, which no compact tool
+ * carries any more (HandlerRead and HandlerWrite's actions took them, 26.6.0);
+ * the tests and prompts read the tables under these names.
+ */
 export const OBJECT_TYPE_TOOLS = [
   'HandlerCreate',
   'HandlerRead',
@@ -344,16 +348,17 @@ export const OBJECT_TYPE_TOOLS = [
 ] as const;
 export type ObjectTypeTool = (typeof OBJECT_TYPE_TOOLS)[number];
 
-/** Whether `name` is a compact tool whose `object_type` picks the object. */
+/** Whether `name` names one of {@link OBJECT_TYPE_TOOLS}' member tables. */
 export function isObjectTypeTool(name: string): name is ObjectTypeTool {
   return OBJECT_TYPE_TOOLS.some((tool) => tool === name);
 }
 
 /**
  * The members `tool` takes on `variant`, each with the arguments it needs:
- * `object_type required: A(a*), B(b*).` — the member table the schema
- * serves and the prompts quote; a description names no parameter (owner),
- * so this is the one place the members are written as text.
+ * `object_type required: A(a*), B(b*).` — the member table the prompts
+ * quote and the tests derive each type's arguments from; a description names
+ * no parameter (owner), so this is the one place the members are written as
+ * text.
  */
 export function memberTokens(
   tool: ObjectTypeTool,

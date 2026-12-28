@@ -63,7 +63,7 @@ access configuration denies. The guides add no check of their own:
   and an example, not its description;
 - an example is the first of `COMPACT_EXAMPLES` (verified least arguments per route) whose route
   the caller's registered schema still offers; with none, no example; beside it, each of
-  `COMPACT_UNIT_EXAMPLES` (`HandlerGetPartial`'s `read` and `list`, verified the same way) whose route
+  `COMPACT_UNIT_EXAMPLES` (`HandlerRead` part `elements`'s `read` and `list`, verified the same way) whose route
   and values the schema offers, as a `By name` line;
 - a workaround names a tool, a value, a hint, a workaround or a library script only
   where it is served; a step that needs one that is not is left out whole, and a page whose
@@ -89,8 +89,8 @@ pieces:generate` writes them into `src/profilePieces.ts`, which is committed; `u
 fails when it differs. A server picks from them what its set serves. The generator stops, naming what to
 correct, where a use case calls a tool its family has not, or that a kind of system does not serve and the call
 does not say so; where a tool is in no cluster and not listed as standing alone; where a transport, a kind of
-system or a set leaves a profile a part of a cluster; where a compact profile activates and holds no
-`HandlerGet`, which reads the result, or an example names an ADT code its profile does not open; and where `development` would change a debug variable or end the debugged
+system or a set leaves a profile a part of a cluster; where an example names an ADT code its profile
+does not open; and where `development` would change a debug variable or end the debugged
 program, itself or by a script, which `support` alone does. It lists the members no use case calls. With the variable `CI`
 set it writes nothing and ends with the name of a file that is not current.
 
@@ -108,7 +108,7 @@ Beside the links a guide page uses, three serve the prompts: `{ kind: 'onprem' |
 where the server states that system kind (`view.systemKind`; nowhere where it states none);
 `{ caller: 'model' | 'script', link }`, `link` with its tools checked against that caller's tools
 alone; and a tool link's `compactPart`, served where the compact tool's `part` enum lists that part
-(or the enum of `compactField`, the granular reads' `HandlerGetPartial` `list` and `read`, which
+(or the enum of `compactField`, the granular reads' `HandlerRead` `elements` `list` and `read`, which
 pages name).
 None is named. A guide page states no caller: a tool counts as served where the model or a script
 may call it (`servedTool(view, names, caller?)`).

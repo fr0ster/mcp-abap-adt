@@ -233,13 +233,6 @@ export const URL_REFUSALS: Partial<Record<CompactObjectType, RouteRefusal>> = {
   SERVICE_BINDING: of(D.GetServiceBindingPreviewUrl),
 };
 
-/** `part: 'contents'` (`compactContentsRoutes`): GetPackageContents' rules too. */
-export const CONTENTS_REFUSALS: Partial<
-  Record<CompactObjectType, RouteRefusal>
-> = {
-  PACKAGE: of(D.GetPackageContents),
-};
-
 /** `part: 'fields'` (`compactFieldsRoutes`): GetDdicFields', on the arguments the fields read hands it. */
 export const FIELDS_REFUSALS: Partial<Record<CompactObjectType, RouteRefusal>> =
   {

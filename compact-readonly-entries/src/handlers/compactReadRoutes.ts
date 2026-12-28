@@ -71,7 +71,7 @@ const D = READ_DEFINITIONS;
 /** GetTextElements' entry: the text elements reads go through it. */
 const textElements = defineTool(D.GetTextElements, handleGetTextElements);
 
-/** GetTextElements' arguments for the object HandlerGet names. */
+/** GetTextElements' arguments for the object the read names. */
 export function textElementsArgsOf(
   kind: 'program' | 'function_group' | 'class',
   name: unknown,
@@ -121,7 +121,7 @@ export function spotArgsOf(args: ToolArgs): ToolArgs {
 
 const longText = defineTool(D.GetLongText, handleGetLongText);
 
-/** A SAPscript text given to `HandlerGet`: its `text_object`, when it is a text. */
+/** A SAPscript text given to the read: its `text_object`, when it is a text. */
 export function textObjectOf(args: ToolArgs): string | undefined {
   return typeof args.text_object === 'string' ? args.text_object : undefined;
 }
@@ -151,7 +151,7 @@ const longTextRoute = (type: LongTextKind): CompactRoute => ({
 
 const applicationLog = defineTool(D.GetApplicationLog, handleGetApplicationLog);
 
-/** `HandlerGet`'s `log_` arguments and the core tool's each one names. */
+/** The read's `log_` arguments and the core tool's each one names. */
 const LOG_ARGUMENTS = [
   ['log_number', 'log_number'],
   ['log_object', 'object'],
@@ -177,7 +177,7 @@ export function applicationLogArgsOf(args: ToolArgs): ToolArgs {
 
 const programVariant = defineTool(D.GetProgramVariant, handleGetProgramVariant);
 
-/** `HandlerGet`'s program-variant arguments and the core tool's each one names. */
+/** The read's program-variant arguments and the core tool's each one names. */
 const VARIANT_ARGUMENTS = [
   ['program_name', 'program'],
   ['variant_name', 'variant'],
@@ -220,12 +220,11 @@ const route = {
   // A unit-test run's result, read once: the status is the caller's to read.
   // Both read what GetUnitTestResult declares (a run of either kind).
   UNIT_TEST: defineTool(D.GetUnitTestResult, (context, args) =>
-    handleGetUnitTestResultOnce(context, args, 'HandlerGet'),
+    handleGetUnitTestResultOnce(context, args),
   ),
   CDS_UNIT_TEST: defineTool(
     { ...D.GetCdsUnitTestResult, inputSchema: D.GetUnitTestResult.inputSchema },
-    (context, args) =>
-      handleGetCdsUnitTestResultOnce(context, args, 'HandlerGet'),
+    (context, args) => handleGetCdsUnitTestResultOnce(context, args),
   ),
   LOCAL_TEST_CLASS: defineTool(D.GetLocalTestClass, handleGetLocalTestClass),
   LOCAL_TYPES: defineTool(D.GetLocalTypes, handleGetLocalTypes),
@@ -283,7 +282,7 @@ const route = {
     handleGetMessageClassMessage,
   ),
   TABLE_SETTINGS: defineTool(D.GetTableSettings, handleGetTableSettings),
-  // The text elements of the object HandlerGet names by its own argument:
+  // The text elements of the object the read names by its own argument:
   // GetTextElements' read of every part the kind has.
   PROGRAM_TEXT_ELEMENTS: {
     toolDefinition: textElements.toolDefinition,
@@ -374,7 +373,7 @@ export const readTableType: CompactHandler = tableTypeRoute.call;
 /**
  * The source read of each object type: the route `part: 'source'` takes,
  * with the tool each calls — what `routeCompactRead` dispatches by and
- * HandlerGet's listing is walked from.
+ * HandlerRead's listing is walked from.
  */
 export const compactSourceEntries = {
   PACKAGE: route.PACKAGE,
@@ -481,9 +480,9 @@ function frozenRouterMap(map: CompactRouterMap): ReadonlyRouterMap {
  * `compactSourceEntries` — one table, the map its calls (a test holds each
  * to be the entry's). `routeCompactRead` dispatches through it.
  *
- * Read-only from 26.5.12, by type and frozen: HandlerGet's dispatch and its
+ * Read-only from 26.5.12, by type and frozen: HandlerRead's dispatch and its
  * `listing` both come from the shipped routes, so what the listing states
- * is what is called. A consumer that replaced an entry wraps HandlerGet
+ * is what is called. A consumer that replaced an entry wraps HandlerRead
  * instead.
  */
 export const compactReadRouterMap: ReadonlyRouterMap = frozenRouterMap({

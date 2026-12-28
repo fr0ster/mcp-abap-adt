@@ -37,7 +37,7 @@ export const COMPACT_SOURCE_PART_CODES: ReadonlyMap<
 );
 
 /**
- * The units `HandlerGetPartial` reads by name (`read`, the granular reads):
+ * The units `HandlerRead` `elements` reads by name (`read`, the granular reads):
  * the server builds the address. Each is of the types named, with `name`
  * the unit's (`required`), none (`none`: the object is the unit), or the
  * module's on a function group (`group`).
@@ -81,7 +81,7 @@ export const UNIT_OF = {
   keyof typeof FIELD_TEXTS.HandlerGetPartial.name_units
 >;
 
-/** The units `HandlerGetPartial` lists (`list`): names with their include and lines. */
+/** The units `HandlerRead` `elements` lists (`list`): names with their include and lines. */
 export const PARTIAL_LISTS = {
   METHODS: 'CLASS',
   EVENTS: 'PROGRAM',
@@ -145,7 +145,7 @@ export function readOf(read: PartialRead, kept: readonly string[]): string {
 type PartialType = (typeof COMPACT_PARTIAL_TYPES)[number];
 
 /**
- * The types `HandlerUpdatePartial` writes in parts, per variant: on the cloud
+ * The types `HandlerWrite` `update` with part edits writes in parts, per variant: on the cloud
  * no program and no include — a cloud system has no program of one's own to
  * write, and the program and include writes are on-premise only (spec §2).
  */
@@ -156,7 +156,7 @@ export const COMPACT_UPDATE_PARTIAL = {
 
 /**
  * The rows of spec §3 each compact type writes: every object under its own
- * type, so a denial of `HandlerUpdate` for a type closes its partial write
+ * type, so a denial of `HandlerWrite` `update` for a type closes its partial write
  * too — `PROGRAM` its main source alone (a program's include is `INCLUDE`),
  * `FUNCTION_GROUP` its function includes alone (a module is
  * `FUNCTION_MODULE`). The full `UpdateSourcePart` writes every row; there a

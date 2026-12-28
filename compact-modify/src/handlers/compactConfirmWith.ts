@@ -1,7 +1,7 @@
 /**
  * The full transport writes say how to confirm them, and what to do next,
  * by naming the full set's tools. Compact has none of them under those
- * names: the same reads are `HandlerGet` with `object_type: TRANSPORT`. So
+ * names: the same reads are `HandlerRead` with `object_type: TRANSPORT`. So
  * the compact tools rewrite those sentences in the answer, and nothing
  * else — the full tools keep naming the full tools.
  */
@@ -15,12 +15,12 @@ import {
 
 /** Each full tool an answer names, and the compact call that does the same. */
 const COMPACT_CALLS: ReadonlyArray<readonly [string, string]> = [
-  ['ReadTransportObjects', 'HandlerGet with object_type TRANSPORT'],
+  ['ReadTransportObjects', 'HandlerRead with object_type TRANSPORT'],
   [
     'ReadTransportActionLog',
-    'HandlerGet with object_type TRANSPORT and part action_log',
+    'HandlerRead with object_type TRANSPORT and part action_log',
   ],
-  ['GetTransport', 'HandlerGet with object_type TRANSPORT and part metadata'],
+  ['GetTransport', 'HandlerRead with object_type TRANSPORT and part metadata'],
   ['AddTransportObject', 'HandlerTransport with action add_object'],
 ];
 

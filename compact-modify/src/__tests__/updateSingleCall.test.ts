@@ -5,8 +5,8 @@
  * function module's metadata is read first, at the group given, and the
  * write is sent only when that group holds it (#2: SAP ignores the group of
  * a module's address) (spec §4.6, the owner's rule:
- * compact is one request per tool call, the consumer chains HandlerLock →
- * HandlerUpdate → HandlerUnlock → HandlerActivate). There is no flag and no mode.
+ * compact is one request per tool call, the consumer chains HandlerWrite
+ * `lock` → `update` → `unlock` → `activate`). There is no flag and no mode.
  *
  * Real adt-clients code runs over a recording connection; nothing of it is
  * doubled. Pinned per type:
@@ -18,7 +18,7 @@
  * - without `lock_handle`, refused before any request;
  * - the schema names `lock_handle` required, and no argument the write does
  *   not carry;
- * - HandlerLock and HandlerUnlock take SERVICE_DEFINITION and SERVICE_BINDING,
+ * - HandlerWrite `lock` and `unlock` take SERVICE_DEFINITION and SERVICE_BINDING,
  *   one request each.
  */
 
@@ -152,7 +152,7 @@ async function run(
 
 const textOf = (answer?: Answer) => answer?.content?.[0]?.text ?? '';
 
-/** A metadata document as `HandlerGet` part `metadata` answers it, changed by the caller. */
+/** A metadata document as `HandlerRead` part `metadata` answers it, changed by the caller. */
 const DOCUMENT = (root: string) =>
   `<?xml version="1.0" encoding="utf-8"?><${root} xmlns:adtcore="http://www.sap.com/adt/core" adtcore:name="Z_A" adtcore:description="Changed  text &amp; more">\n  <keep untouched="yes"/>\n</${root}>`;
 

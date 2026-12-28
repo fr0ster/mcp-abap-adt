@@ -1,5 +1,5 @@
 /**
- * Compact `HandlerActivate` and an activation run (spec §4.6, the owner's
+ * Compact `HandlerWrite` `activate` and an activation run (spec §4.6, the owner's
  * rule: compact is one ADT request per tool call; the consumer chains and
  * polls).
  *
@@ -130,7 +130,7 @@ const RESULTS_DOCUMENT = corpusBody('refusal-activation-fails--01-activation');
  * module's address): its metadata read at the group given, then the one run
  * start when that group holds it. The corpus module, at its group.
  */
-describe('compact HandlerActivate: a function module, its group checked, then the one run start', () => {
+describe('compact HandlerWrite activate: a function module, its group checked, then the one run start', () => {
   const metadata =
     'GET /sap/bc/adt/functions/groups/zmcp_shr_fgrp/fmodules/z_mcp_shr_fm?version=workingArea';
   for (const [_label, args] of [
@@ -173,10 +173,10 @@ describe('compact HandlerActivate: a function module, its group checked, then th
   }
 });
 
-describe('compact HandlerActivate: an activation run is started in one request', () => {
+describe('compact HandlerWrite activate: an activation run is started in one request', () => {
   for (const [_label, args] of RUN_CALLS) {
     describe(format('%s', _label), () => {
-      it('HandlerActivate run path issues exactly one request and answers the run_id', async () => {
+      it('HandlerWrite activate run path issues exactly one request and answers the run_id', async () => {
         const [held, documented, refused] = await Promise.all(
           MODES.map((mode) => activate(mode, args)),
         );

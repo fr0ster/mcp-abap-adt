@@ -16,7 +16,6 @@
 
 import {
   type COMPACT_ACTION_LOG_MEMBERS,
-  type COMPACT_CONTENTS_MEMBERS,
   type COMPACT_FIELDS_MEMBERS,
   type COMPACT_FORM_FILE_MEMBERS,
   COMPACT_MAIN_PROGRAMS,
@@ -40,7 +39,6 @@ import {
 import {
   handleGetDdicFields,
   handleGetObjectDraft,
-  handleGetPackageContents,
   handleGetServiceBindingPreviewUrl,
   handleReadTransportActionLog,
   READ_DEFINITIONS,
@@ -63,7 +61,7 @@ const route = compactSourceEntries;
 
 /**
  * The metadata routes: the same target entries as the source reads, each
- * given `part` metadata by the read (`handleHandlerGet` passes it on).
+ * given `part` metadata by the read (`readGet` passes it on).
  */
 export const compactMetadataRoutes: Partial<
   Record<CompactObjectType, CompactRoute>
@@ -114,20 +112,6 @@ export const compactActionLogRoutes: Partial<
     handleReadTransportActionLog,
   ),
 } satisfies Record<(typeof COMPACT_ACTION_LOG_MEMBERS)[number], CompactRoute>;
-
-/** GetPackageContents' entry: the contents part reads through it. */
-const packageContents = defineTool(
-  READ_DEFINITIONS.GetPackageContents,
-  handleGetPackageContents,
-);
-
-export const compactContentsRoutes: Partial<
-  Record<CompactObjectType, CompactRoute>
-> = {
-  // GetPackageContents' answer at the level asked (compact parity): every
-  // member, nothing cut.
-  PACKAGE: packageContents,
-} satisfies Record<(typeof COMPACT_CONTENTS_MEMBERS)[number], CompactRoute>;
 
 /** GetDdicFields' entry: the fields part reads through it. */
 const ddicFields = defineTool(
@@ -262,7 +246,6 @@ export type CompactReadPart =
   | 'source'
   | 'metadata'
   | 'urls'
-  | 'contents'
   | 'fields'
   | 'layout'
   | 'schema'
@@ -306,7 +289,6 @@ export function partsFor(
   if (compactMetadataRoutes[objectType]) parts.push('metadata');
   if (compactUrlRoutes[objectType]) parts.push('urls');
   if (compactActionLogRoutes[objectType]) parts.push('action_log');
-  if (compactContentsRoutes[objectType]) parts.push('contents');
   if (compactFieldsRoutes[objectType]) parts.push('fields');
   if (compactLayoutRoutes[objectType]) parts.push('layout');
   if (compactSchemaRoutes[objectType]) parts.push('schema');
@@ -329,21 +311,19 @@ export async function routeCompactPart(
   const routes =
     part === 'metadata'
       ? compactMetadataRoutes
-      : part === 'contents'
-        ? compactContentsRoutes
-        : part === 'fields'
-          ? compactFieldsRoutes
-          : part === 'layout'
-            ? compactLayoutRoutes
-            : part === 'schema'
-              ? compactSchemaRoutes
-              : part === 'action_log'
-                ? compactActionLogRoutes
-                : part === 'main_programs'
-                  ? compactMainProgramsRoutes(variant)
-                  : part === 'draft'
-                    ? compactDraftRoutes(variant)
-                    : compactUrlRoutes;
+      : part === 'fields'
+        ? compactFieldsRoutes
+        : part === 'layout'
+          ? compactLayoutRoutes
+          : part === 'schema'
+            ? compactSchemaRoutes
+            : part === 'action_log'
+              ? compactActionLogRoutes
+              : part === 'main_programs'
+                ? compactMainProgramsRoutes(variant)
+                : part === 'draft'
+                  ? compactDraftRoutes(variant)
+                  : compactUrlRoutes;
   const routed = routes[args.object_type];
   if (routed === undefined) {
     // Answered as a refusal rather than thrown, the way the router answers an

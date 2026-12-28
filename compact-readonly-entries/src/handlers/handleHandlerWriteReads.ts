@@ -89,6 +89,7 @@ async function validate(
   }
 
   return validateObject(context, {
+    // The contract's needs hold object_name given; its type cannot show it.
     object_name: objectName ?? '',
     object_type: COMPACT_VALIDATE_KINDS[member],
     package_name: args.package_name,

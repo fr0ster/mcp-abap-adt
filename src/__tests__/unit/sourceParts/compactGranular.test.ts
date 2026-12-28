@@ -444,6 +444,16 @@ describe('compact HandlerRead outline: its view rules, refused by the schema, no
       { object_type: 'CLASS', part: 'outline' },
       'object_name is required for CLASS at object_name',
     ],
+    [
+      'an outline at detail medium',
+      { ...OUTLINE, detail: 'medium' },
+      'part outline takes detail terse or full at detail',
+    ],
+    [
+      'elements at detail raw',
+      { ...CLASS, read: 'CLASS_DEFINITION', detail: 'raw' },
+      'part elements takes detail terse or full at detail',
+    ],
   ] as const) {
     it(`${name}`, async () => {
       await refusedWith(args, words);

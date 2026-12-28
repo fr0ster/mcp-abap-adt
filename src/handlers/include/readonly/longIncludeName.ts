@@ -69,6 +69,10 @@ export interface VersionTools {
   readonly list: (includeName: string) => string;
   /** The call that reads one version's content, with its arguments. */
   readonly source: string;
+  /** The call that reads a method's implementation in class `className`. */
+  readonly classMethod: (className: string) => string;
+  /** The call that finds includes by a name pattern. */
+  readonly search: string;
 }
 
 /** The core family: `GetObjectVersions`, `GetObjectVersionSource`. */
@@ -76,6 +80,9 @@ export const CORE_VERSION_TOOLS: VersionTools = {
   list: (includeName) =>
     `GetObjectVersions (object_type include, object_name ${includeName})`,
   source: 'GetObjectVersionSource (object_type include, content_uri)',
+  classMethod: (className) =>
+    `GetSourcePart (object_type CLAS/OC, object_name ${className}, targets [{ address: { type: CLAS/OM, name: <the method>, side: implementation } }])`,
+  search: 'SearchObject (object_name <pattern>, object_type PROG/I)',
 };
 
 /** The compact family: `HandlerRead` history parts. */
@@ -83,7 +90,62 @@ export const COMPACT_VERSION_TOOLS: VersionTools = {
   list: (includeName) =>
     `HandlerRead (object_type INCLUDE, object_name ${includeName}, part versions)`,
   source: 'HandlerRead (object_type INCLUDE, part version_source, content_uri)',
+  classMethod: (className) =>
+    `HandlerRead (object_type CLASS, object_name ${className}, part elements, targets [{ address: { type: CLAS/OM, name: <the method>, side: implementation } }])`,
+  search:
+    'HandlerSearch (action search_object, query <pattern>, object_type PROG/I)',
 };
+
+/** The code of the error answered for an include of a class pool's method. */
+export const CLASS_METHOD_INCLUDE = 'ADT_CLASS_METHOD_INCLUDE';
+
+/** The code of the error answered for an include absent from the system. */
+export const INCLUDE_NOT_FOUND = 'ADT_INCLUDE_NOT_FOUND';
+
+/** The section of a class pool's include that holds one method's implementation. */
+const METHOD_SECTION = 'CM';
+
+/**
+ * The class whose pool holds `includeName` as one method's implementation
+ * — `<class, padded with = to 30 characters>CMnnn` — or `undefined`. Plain
+ * code over the name's layout: SAP names a class pool's includes by the
+ * class name padded with `=` to 30 characters and a section; `CM` and three
+ * characters is a method's (the method a short dump names beside it).
+ */
+export function classOfMethodInclude(includeName: string): string | undefined {
+  if (includeName.length !== ADT_INCLUDE_NAME_LIMIT + 5) return undefined;
+  const section = includeName.slice(ADT_INCLUDE_NAME_LIMIT);
+  if (!section.startsWith(METHOD_SECTION)) return undefined;
+  const head = includeName.slice(0, ADT_INCLUDE_NAME_LIMIT);
+  let end = head.length;
+  while (end > 0 && head[end - 1] === '=') end -= 1;
+  const className = head.slice(0, end);
+  return className === '' || className.includes('=') ? undefined : className;
+}
+
+/** The words for a class pool's method include: what it is, and the read that works. */
+export function classMethodIncludeWords(
+  includeName: string,
+  className: string,
+  tools: VersionTools,
+): string {
+  return (
+    `${includeName} is the include of one method's implementation in the class pool of ${className}. ${refusalWords(includeName)} ` +
+    `A method is read through its class: ${tools.classMethod(className)}, the method the include holds named (a short dump names it beside the include); line numbers within the include are the method's own.`
+  );
+}
+
+/** The words for an include absent from the system, by its version list. */
+export function includeAbsentWords(
+  includeName: string,
+  version: ReadVersion | undefined,
+  tools: VersionTools,
+): string {
+  return (
+    `Include ${includeName} does not exist on this system: its ${version === undefined ? 'metadata' : `${version} source`} answers HTTP 404 and its version list WB_VERSIONING 001. ` +
+    `A source may name an include that was never created. Includes that exist are found by name with ${tools.search}.`
+  );
+}
 
 /**
  * Whether `error` is ADT's refusal of `includeName` for its length: the name
@@ -244,18 +306,45 @@ export async function includeReadOrRefusal<T>(
   const answered = await read();
   if (answered.ok) return answered;
   const error = answered.getError();
+  const refusal = (
+    code: string,
+    message: string,
+  ): IAdtResponse<T, IAdtError> => {
+    const refused: IAdtError = { ...error, code, message };
+    return { ok: false, getError: () => refused };
+  };
+  if (
+    includeName.length <= ADT_INCLUDE_NAME_LIMIT &&
+    error.response?.status === 404
+  ) {
+    // SAP's 404 to the source: the version list says whether the include
+    // is absent; anything else it says leaves SAP's answer as it came.
+    const listed = await fallback.listVersions();
+    return presenceOf(listed) === 'absent'
+      ? refusal(
+          INCLUDE_NOT_FOUND,
+          includeAbsentWords(includeName, fallback.version, tools),
+        )
+      : answered;
+  }
   if (!refusedForItsLength(error, includeName)) return answered;
+  const className = classOfMethodInclude(includeName);
+  if (className !== undefined) {
+    // A method's include: its version list is the method's, not the
+    // include's (it answers WB_VERSIONING 001 for one that exists).
+    return refusal(
+      CLASS_METHOD_INCLUDE,
+      classMethodIncludeWords(includeName, className, tools),
+    );
+  }
   const refusedWith = (
     presence: IncludePresence,
     failure: string | undefined,
-  ): IAdtResponse<T, IAdtError> => {
-    const refused: IAdtError = {
-      ...error,
-      code: INCLUDE_NAME_TOO_LONG,
-      message: nameTooLongWords(includeName, presence, tools, failure),
-    };
-    return { ok: false, getError: () => refused };
-  };
+  ): IAdtResponse<T, IAdtError> =>
+    refusal(
+      INCLUDE_NAME_TOO_LONG,
+      nameTooLongWords(includeName, presence, tools, failure),
+    );
   const listed = await fallback.listVersions();
   if (!listed.ok) {
     return refusedWith(presenceOf(listed), listed.getError().message);

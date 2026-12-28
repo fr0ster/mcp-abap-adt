@@ -539,3 +539,98 @@ for (const { family, tool, args, list, source, foreign } of FAMILIES) {
     }
   });
 }
+
+/** A class pool's include of one method: the class padded to 30 characters, then CM003. */
+const METHOD_INCLUDE = 'CL_OO_ADT_RES_CLASSRUN========CM003';
+
+/** A short include name the source answers 404. */
+const ABSENT_SHORT = 'ZXM06U43';
+
+/** SAP's 404 to the source of an include that is not there (measured on premise 2026-12-28). */
+const NOT_FOUND: Answer = {
+  status: 404,
+  data: '<?xml version="1.0" encoding="utf-8"?><exc:exception xmlns:exc="http://www.sap.com/abapxml/types/communicationframework"><namespace id="com.sap.adt"/><type id="ExceptionResourceNotFound"/><message lang="EN">I::000</message><localizedMessage lang="EN">I::000</localizedMessage><properties><entry key="T100KEY-ID"/><entry key="T100KEY-NO">000</entry></properties></exc:exception>',
+};
+
+const CLASS_ROUTES: Readonly<Record<string, string>> = {
+  GetInclude:
+    'GetSourcePart (object_type CLAS/OC, object_name CL_OO_ADT_RES_CLASSRUN, targets [{ address: { type: CLAS/OM, name: <the method>, side: implementation } }])',
+  HandlerRead:
+    'HandlerRead (object_type CLASS, object_name CL_OO_ADT_RES_CLASSRUN, part elements, targets [{ address: { type: CLAS/OM, name: <the method>, side: implementation } }])',
+};
+
+const SEARCHES: Readonly<Record<string, string>> = {
+  GetInclude: 'SearchObject (object_name <pattern>, object_type PROG/I)',
+  HandlerRead:
+    'HandlerSearch (action search_object, query <pattern>, object_type PROG/I)',
+};
+
+for (const { family, tool, args } of FAMILIES) {
+  describe(`${family}: a class method's include and an include that is not there`, () => {
+    it('a class pool method include (…CMnnn): its class and the read through the class, no version list asked', async () => {
+      const { connection, sent } = answering(
+        {
+          status: 500,
+          data: refusalDocument(METHOD_INCLUDE, 'SADT_RESOURCE', '028'),
+        },
+        { status: 404, data: absentDocument(METHOD_INCLUDE) },
+      );
+      const result = await call(tool, { connection }, args(METHOD_INCLUDE));
+      assert.equal(result.isError, true);
+      const payload = payloadOf(result);
+      assert.equal(payload.code, 'ADT_CLASS_METHOD_INCLUDE');
+      assert.ok(
+        payload.message.startsWith(
+          `${METHOD_INCLUDE} is the include of one method's implementation in the class pool of CL_OO_ADT_RES_CLASSRUN.`,
+        ),
+        payload.message,
+      );
+      assert.ok(
+        payload.message.includes(CLASS_ROUTES[tool] ?? '?'),
+        payload.message,
+      );
+      assert.ok(
+        !payload.message.includes('absent from this system'),
+        payload.message,
+      );
+      assert.equal(payload.status, 500);
+      assert.equal(sent.length, 1);
+    });
+
+    it('a short include SAP answers 404 and whose version list says absent: not on this system, and how to find one', async () => {
+      const { connection, sent } = answering(NOT_FOUND, {
+        status: 404,
+        data: absentDocument(ABSENT_SHORT),
+      });
+      const result = await call(tool, { connection }, args(ABSENT_SHORT));
+      assert.equal(result.isError, true);
+      const payload = payloadOf(result);
+      assert.equal(payload.code, 'ADT_INCLUDE_NOT_FOUND');
+      assert.ok(
+        payload.message.startsWith(
+          `Include ${ABSENT_SHORT} does not exist on this system: its active source answers HTTP 404 and its version list WB_VERSIONING 001.`,
+        ),
+        payload.message,
+      );
+      assert.ok(
+        payload.message.includes(SEARCHES[tool] ?? '?'),
+        payload.message,
+      );
+      assert.equal(payload.status, 404);
+      assert.equal(sent.length, 2);
+      assert.ok(sent[1]?.endsWith('/source/main/versions'), sent[1]);
+    });
+
+    it("a short include SAP answers 404 whose version list answers: SAP's 404 as it came", async () => {
+      const { connection } = answering(NOT_FOUND, {
+        status: 200,
+        data: feed('99999'),
+      });
+      const result = await call(tool, { connection }, args(ABSENT_SHORT));
+      assert.equal(result.isError, true);
+      const payload = payloadOf(result);
+      assert.notEqual(payload.code, 'ADT_INCLUDE_NOT_FOUND');
+      assert.equal(payload.status, 404);
+    });
+  });
+}

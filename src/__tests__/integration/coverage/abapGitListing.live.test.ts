@@ -63,8 +63,6 @@ const LISTED_RO: Readonly<Record<SystemKind, readonly string[]>> = {
   cloud: [
     'ListAbapGitRepos',
     'CheckAbapGitExternalRepo',
-    // Links and unlinks to answer, changing no development object.
-    'GetAbapGitBranchInfo',
     'GetAbapGitModifiedObjects',
     'GetAbapGitStaging',
     'CheckAbapGitRepo',

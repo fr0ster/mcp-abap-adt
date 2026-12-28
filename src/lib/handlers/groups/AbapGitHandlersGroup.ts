@@ -66,12 +66,7 @@ import {
   type HandlerEntry,
 } from '../interfaces.js';
 
-/**
- * What the read-only sets serve too (spec §4.1, "-ro"): the reads, and the
- * branch info, which SAP answers by linking the repository and removing the
- * link — no development object changes, so `ro` serves it as compact's `ro`
- * serves `branch_info` (spec §7, §12.8).
- */
+/** The reads: in the read-only sets too (spec §4.1, "-ro"). */
 export function abapGitReadEntries(): HandlerEntry[] {
   return [
     defineTool(ListAbapGitRepos_Tool, handleListAbapGitRepos),
@@ -81,13 +76,13 @@ export function abapGitReadEntries(): HandlerEntry[] {
     defineTool(CheckAbapGitRepo_Tool, handleCheckAbapGitRepo),
     defineTool(GetAbapGitFile_Tool, handleGetAbapGitFile),
     defineTool(GetAbapGitErrorLog_Tool, handleGetAbapGitErrorLog),
-    defineTool(GetAbapGitBranchInfo_Tool, handleGetAbapGitBranchInfo),
   ];
 }
 
-/** The writes: what changes a development object or the remote repository. */
+/** The writes: what changes the system or the remote repository. */
 export function abapGitWriteEntries(): HandlerEntry[] {
   return [
+    defineTool(GetAbapGitBranchInfo_Tool, handleGetAbapGitBranchInfo),
     defineKindTool(LinkAbapGitRepo_Tool, handleLinkAbapGitRepo),
     defineTool(UnlinkAbapGitRepo_Tool, handleUnlinkAbapGitRepo),
     defineKindTool(PullAbapGitRepo_Tool, handlePullAbapGitRepo),

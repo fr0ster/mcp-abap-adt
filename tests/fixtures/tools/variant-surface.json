@@ -1659,7 +1659,6 @@
         "GetATCFindings",
         "GetATCResult",
         "GetATCRunStatus",
-        "GetAbapGitBranchInfo",
         "GetAbapGitErrorLog",
         "GetAbapGitFile",
         "GetAbapGitModifiedObjects",

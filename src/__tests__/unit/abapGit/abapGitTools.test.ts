@@ -79,8 +79,6 @@ const READS = [
   'CheckAbapGitRepo',
   'GetAbapGitFile',
   'GetAbapGitErrorLog',
-  // Links and unlinks to answer, changing no development object: ro serves it.
-  'GetAbapGitBranchInfo',
 ];
 
 /** Whether `definition` is registered on `kind` (`available_in`). */

@@ -147,7 +147,6 @@
   "CheckAbapGitRepo",
   "GetAbapGitFile",
   "GetAbapGitErrorLog",
-  "GetAbapGitBranchInfo",
   "GetBackgroundRun",
   "ListBackgroundRuns",
   "DiscardBackgroundRun",
@@ -947,11 +946,6 @@
    "description": "4b6396e1061d0787bbf5ec9ff2235b5d8680dd413d22ea11a74634810b6b9a9c",
    "inputSchema": "fbd0894da6bfc88de31a56a8ec61c67af517f5756bdccce612e17487aa0a52a9",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
-  },
-  "GetAbapGitBranchInfo": {
-   "description": "5e336837f8f1035d624388892a5e8f4e98044dc379db20e42b686562ddfb0d2b",
-   "inputSchema": "e17b6eaad126cf8a0d6cc9c2c1831ee5ae9f34adda3ca55483f71872db4adab5",
-   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
   "GetBackgroundRun": {
    "description": "d13e0aa0997fe5b62663fa2f90341529f7e383b455345f2a2ac06a776fd45867",

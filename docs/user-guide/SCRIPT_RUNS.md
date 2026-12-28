@@ -397,7 +397,7 @@ kind not yet at hand comes from a script that stores it, in an earlier call. No 
 
 Data is the only dependency declared. Shared SAP resources were measured on premise (2026-12-21,
 the installed packages, stdio) and called for no declaration: the workarounds that create a temporary class
-(`--allow-temporary-objects`) and those that read over RFC ran side by side in one call with the
+(`--allow-workaround`) and those that read over RFC ran side by side in one call with the
 same results, unit for unit, as each alone, every class created and deleted by its own run (each
 name carries a random suffix), no lock or activation error, `$TMP` as before:
 
@@ -948,9 +948,10 @@ return TEXT_LINES.map((line) => line.TDLINE);
 New in 26.6.0. A script that needs code no tool runs — a function module with no RFC path, a
 `READ REPORT`, a `SELECT` the SQL read cannot express — writes it into a temporary class
 implementing `if_oo_adt_classrun`, runs it, and deletes it. The server allows that only when it was
-started with `--allow-temporary-objects` (`MCP_ALLOW_TEMPORARY_OBJECTS`, YAML
-`script-runs.allow-temporary-objects`; [CLI options](CLI_OPTIONS.md)); it is off by default, and the
-start log names it when it is on. The server enforces the rule, not the script:
+started with `--allow-workaround` (`MCP_ALLOW_WORKAROUND`, YAML
+`script-runs.allow-workaround`; [CLI options](CLI_OPTIONS.md)); it is off by default, and the
+start log names it when it is on. The same parameter serves the library's workaround scripts at all
+(without it none is listed, found, run or offered as a prompt), whatever each does. The server enforces the rule, not the script:
 
 - **A create goes only to the local package**, `$TMP`, under a class name with the server's prefix
   `ZCL_TMP_` (at most 30 characters, letters, digits and `_`), and without a transport request.
@@ -973,7 +974,7 @@ start log names it when it is on. The server enforces the rule, not the script:
 
 ```js
 if (!mcp.temporaryObjects.allowed) {
-  throw new Error('this read needs a temporary class: start the server with --allow-temporary-objects');
+  throw new Error('this read needs a temporary class: start the server with --allow-workaround');
 }
 const name = `${mcp.temporaryObjects.prefix}MY_${suffix}`;
 await mcp.call('CreateClass', { class_name: name, package_name: mcp.temporaryObjects.package, description: 'Temporary' });

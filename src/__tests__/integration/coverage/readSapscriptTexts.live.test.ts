@@ -14,8 +14,8 @@
  * needs to run.
  *
  * - route sql+temporary-class (`--enable-data-tools
- *   --allow-temporary-objects`) and route temporary-class
- *   (`--allow-temporary-objects` alone): every text answered is one of
+ *   --allow-workaround`) and route temporary-class
+ *   (`--allow-workaround` alone): every text answered is one of
  *   `STXH`'s rows of the key and the pattern, and every row is answered;
  *   each text's title, creation and last change are `STXH`'s, its lines as
  *   many as `STXH` counts (`TDTXTLINES`); nothing unread; the summary's
@@ -867,7 +867,7 @@ function rfcCases(binary: Binary): void {
         JSON.stringify(entry),
       );
       assert.ok(
-        String(member(entry, 'how')).includes('--allow-temporary-objects'),
+        String(member(entry, 'how')).includes('--allow-workaround'),
         JSON.stringify(entry),
       );
     }

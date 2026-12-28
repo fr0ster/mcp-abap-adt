@@ -700,8 +700,10 @@ export interface HandlerExporterOptions extends ToolActionPolicy {
    */
   scriptRuns?: HandlerExporterScriptRuns | undefined;
   /**
-   * Whether a script run may create temporary objects
-   * (`--allow-temporary-objects`): a class in the local package under the
+   * Whether the library's workaround scripts are served
+   * (`--allow-workaround`, the group `workaround`: without it none is
+   * listed, found, run or offered as a prompt) and a script run may
+   * create temporary objects: a class in the local package under the
    * server's prefix, and change, activate, run and delete only the classes
    * that run created; what it leaves is deleted by its cleanup. Never on
    * ABAP Cloud (`systemType` `cloud`), which has no local package. It
@@ -709,7 +711,7 @@ export interface HandlerExporterOptions extends ToolActionPolicy {
    * groups give them, and only the class tools those groups serve can be
    * called. Default `false`.
    */
-  allowTemporaryObjects?: boolean | undefined;
+  allowWorkaround?: boolean | undefined;
   /**
    * What `mcp.writes` tells every script run of this exporter: whether the
    * groups it hands out write (the launchers: `--set rw`). It tells, and
@@ -806,8 +808,8 @@ export class HandlerExporter {
   private readonly systemContextResolver: SystemContextResolver | null;
   private readonly systemContextRules: SystemContextRules | null;
   private readonly systemType: SapEnvironment | undefined;
-  /** Whether a script run may create temporary objects (`allowTemporaryObjects`). */
-  private readonly allowTemporaryObjects: boolean;
+  /** Whether the workaround scripts are served and a script run may create temporary objects (`allowWorkaround`). */
+  private readonly allowWorkaround: boolean;
   /** What `mcp.writes` tells a script run (`scriptWrites`). */
   private readonly scriptWrites: boolean;
   /** The host's owner of the capability maps (`adtHeaderPairs`), else one of its own. */
@@ -869,7 +871,7 @@ export class HandlerExporter {
         : requestsInFlightOf(options.requestsInFlight, 'requestsInFlight');
     this.sqlLineBreak = options?.sqlLineBreak;
     this.systemType = options?.systemType;
-    this.allowTemporaryObjects = options?.allowTemporaryObjects === true;
+    this.allowWorkaround = options?.allowWorkaround === true;
     this.scriptWrites = options?.scriptWrites === true;
     this.adtHeaderPairs = options?.adtHeaderPairs ?? new AdtHeaderPairs();
     this.connectionType = options?.connectionType;
@@ -1205,9 +1207,11 @@ export class HandlerExporter {
       systemKind: variant,
       codeRuns: statedCodeRuns(this.systemType),
       rfc: rfcViewOf(this.connectionType, owner?.rfcModules),
+      // The workaround scripts' gate (`--allow-workaround`).
+      workaround: this.allowWorkaround,
       // What a run's snapshot is given (`mcp.temporaryObjects`).
       temporaryObjects: temporaryObjectsServed(
-        this.allowTemporaryObjects,
+        this.allowWorkaround,
         this.systemType,
       ),
     });
@@ -1644,7 +1648,7 @@ export class HandlerExporter {
               systemType: this.systemType,
             },
             temporaryObjects: temporaryObjectsServed(
-              this.allowTemporaryObjects,
+              this.allowWorkaround,
               this.systemType,
             ),
             writes: this.scriptWrites,

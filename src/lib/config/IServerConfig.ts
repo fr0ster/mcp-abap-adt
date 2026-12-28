@@ -169,11 +169,12 @@ export interface IServerConfig {
    */
   rfcModules?: readonly string[] | undefined;
   /**
-   * Whether a script run may create temporary objects
-   * (`--allow-temporary-objects`, `MCP_ALLOW_TEMPORARY_OBJECTS`, YAML
-   * `script-runs.allow-temporary-objects`). Default `false`.
+   * Whether the library's workaround scripts are served and a script run
+   * may create temporary objects (`--allow-workaround`,
+   * `MCP_ALLOW_WORKAROUND`, YAML `script-runs.allow-workaround`). Default
+   * `false`.
    */
-  allowTemporaryObjects?: boolean | undefined;
+  allowWorkaround?: boolean | undefined;
 
   /**
    * Whether the script library is served beside the guides

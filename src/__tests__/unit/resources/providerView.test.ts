@@ -73,8 +73,8 @@ interface Served {
   readonly batches?: true;
   /** The system type the server states; absent, `onprem`. */
   readonly systemType?: 'onprem' | 'cloud' | 'legacy' | 'none';
-  /** `--allow-temporary-objects`; absent, off. */
-  readonly allowTemporaryObjects?: true;
+  /** `--allow-workaround`; absent, off. */
+  readonly allowWorkaround?: true;
 }
 
 function registryFor(set: ToolSet, served: Served): CompositeHandlersRegistry {
@@ -114,7 +114,7 @@ async function viewOf(
       providers: [provider],
       systemType: served.systemType,
       batches: served.batches,
-      allowTemporaryObjects: served.allowTemporaryObjects,
+      allowWorkaround: served.allowWorkaround,
     }),
   );
   try {
@@ -410,21 +410,21 @@ describe('the provider view', () => {
         (
           await viewOf(fullToolSet, {
             systemType,
-            allowTemporaryObjects: true,
+            allowWorkaround: true,
           })
         ).temporaryObjects,
         status,
         systemType,
       );
     }
-    for (const [allowTemporaryObjects, status] of [
+    for (const [allowWorkaround, status] of [
       [true, allowed],
       [false, none],
     ] as const) {
       const provider = fakeProvider();
       const entries = new HandlerExporter({
         systemType: 'onprem',
-        allowTemporaryObjects,
+        allowWorkaround,
         resourceProviders: [provider],
       }).getHandlerEntries();
       const list = entries.find(

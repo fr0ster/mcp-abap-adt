@@ -38,7 +38,7 @@ import {
   compactReadOnlySet,
   compactSet,
   type Served,
-  viewOf,
+  viewOf as servedViewOf,
 } from './stand';
 
 /**
@@ -62,6 +62,14 @@ const ALL_MODULES = [
 
 const library = scriptLibraryProvider();
 
+/**
+ * The view of `served` with the workaround gate open (`--allow-workaround`,
+ * the owner 2026-12-28): every case here reads the workaround scripts'
+ * routes, the gate itself is tested at its own case below.
+ */
+const viewOf = (served: Served = {}) =>
+  servedViewOf({ workaround: true, ...served });
+
 /** `view` with its RFC part replaced: a host states an RFC destination with its allow list. */
 function withRfc(view: ProviderView, rfc: RfcView | undefined): ProviderView {
   return providerViewOf({
@@ -76,6 +84,7 @@ function withRfc(view: ProviderView, rfc: RfcView | undefined): ProviderView {
     nestingDepth: view.nestingDepth,
     systemKind: view.systemKind,
     codeRuns: view.codeRuns,
+    workaround: view.workaround,
     temporaryObjects: view.temporaryObjects.allowed,
     ...(rfc === undefined ? {} : { rfc }),
   });
@@ -149,6 +158,51 @@ async function everyView(): Promise<
   }
   return views;
 }
+
+describe('the workaround scripts are served only under --allow-workaround (owner, 2026-12-28)', () => {
+  for (const [name, set] of [
+    ['core rw', fullToolSet],
+    ['core ro', fullReadOnlyToolSet],
+    ['compact rw', compactSet],
+    ['compact ro', compactReadOnlySet],
+  ] as const) {
+    it(`${name}: none is listed, read or found without it, every other route open; all are with it`, async () => {
+      const shut = withRfc(
+        await servedViewOf({ set, dataTools: true, library }),
+        rfcOf(ALL_MODULES),
+      );
+      const open = withRfc(
+        await servedViewOf({
+          set,
+          dataTools: true,
+          temporaryObjects: true,
+          library,
+        }),
+        rfcOf(ALL_MODULES),
+      );
+      assert.equal(shut.workaround, false);
+      assert.equal(open.workaround, true);
+      const workarounds = (view: ProviderView) =>
+        library
+          .list(view)
+          .filter((entry) => entry.uri.startsWith(`${WORKAROUND}/`));
+      assert.deepEqual(workarounds(shut), []);
+      assert.ok(workarounds(open).length > 0);
+      assert.equal(library.read(WORKAROUND, shut), undefined);
+      for (const entry of workarounds(open)) {
+        assert.equal(library.read(entry.uri, shut), undefined, entry.uri);
+      }
+      assert.deepEqual(
+        (library.scriptInterfaces?.(shut) ?? []).filter((each) =>
+          each.uri.startsWith(`${WORKAROUND}/`),
+        ),
+        [],
+      );
+      // The other groups stay as they were.
+      assert.ok(library.read(ANALYSIS, shut) !== undefined);
+    });
+  }
+});
 
 describe('a script none of whose routes runs here is not listed (owner, 2026-12-23)', () => {
   /** Whether `name` is listed under `view`. */
@@ -382,7 +436,7 @@ describe('what a run of a script does on this server', () => {
     );
     assert.equal(
       hereOf(blockOf(textOf(WORKAROUND, view), 'read-sapscript-texts')),
-      '- Here for texts named by their whole key, language included, their title, creation and change unread, it reads only, over RFC with RFC_READ_TEXT; other cases need one of these: HandlerGetData served to scripts and RFC_READ_TEXT allowed over the RFC destination; or HandlerGetData served to scripts and temporary objects (--allow-temporary-objects); or temporary objects (--allow-temporary-objects).',
+      '- Here for texts named by their whole key, language included, their title, creation and change unread, it reads only, over RFC with RFC_READ_TEXT; other cases need one of these: HandlerGetData served to scripts and RFC_READ_TEXT allowed over the RFC destination; or HandlerGetData served to scripts and temporary objects (--allow-workaround); or temporary objects (--allow-workaround).',
     );
     const versions = await viewOf({
       set: fullToolSet,
@@ -391,7 +445,7 @@ describe('what a run of a script does on this server', () => {
     });
     assert.equal(
       hereOf(blockOf(textOf(WORKAROUND, versions), 'read-version-history')),
-      '- Here for the version directory alone, it reads only, with GetSqlQuery; other cases need one of these: temporary objects (--allow-temporary-objects).',
+      '- Here for the version directory alone, it reads only, with GetSqlQuery; other cases need one of these: temporary objects (--allow-workaround).',
     );
   });
 

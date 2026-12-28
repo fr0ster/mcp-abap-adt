@@ -231,10 +231,10 @@ export interface StreamableHttpServerOptions {
   scriptRunOwner?: ScriptRunOwner | undefined;
   /**
    * Whether a script run may create temporary objects
-   * (`--allow-temporary-objects`), handed to every instance
-   * (BaseMcpServer's `allowTemporaryObjects`). Default `false`.
+   * (`--allow-workaround`), handed to every instance
+   * (BaseMcpServer's `allowWorkaround`). Default `false`.
    */
-  allowTemporaryObjects?: boolean | undefined;
+  allowWorkaround?: boolean | undefined;
   /**
    * What `mcp.writes` tells a script run: whether the served set writes
    * (`--set rw`), handed to every instance (BaseMcpServer's
@@ -490,8 +490,8 @@ export class StreamableHttpServer extends BaseMcpServer {
   private readonly stateLogger: StateLogger;
   private readonly backgroundRunsStore: IBackgroundRuns | undefined;
   private readonly instanceScriptRunOwner: ScriptRunOwner | undefined;
-  /** Whether a script run may create temporary objects (`allowTemporaryObjects`). */
-  private readonly instanceAllowTemporaryObjects: boolean;
+  /** Whether a script run may create temporary objects (`allowWorkaround`). */
+  private readonly instanceAllowWorkaround: boolean;
   /** What `mcp.writes` tells a script run (`scriptWrites`). */
   private readonly instanceScriptWrites: boolean;
   /**
@@ -575,7 +575,7 @@ export class StreamableHttpServer extends BaseMcpServer {
     this.stateLogger = stateLoggerOf(opts ?? {});
     this.backgroundRunsStore = opts?.backgroundRuns;
     this.instanceScriptRunOwner = opts?.scriptRunOwner;
-    this.instanceAllowTemporaryObjects = opts?.allowTemporaryObjects === true;
+    this.instanceAllowWorkaround = opts?.allowWorkaround === true;
     this.instanceScriptWrites = opts?.scriptWrites === true;
     this.instanceSessionKeys =
       opts?.liveSessionKeys ??
@@ -1273,7 +1273,7 @@ export class StreamableHttpServer extends BaseMcpServer {
           abapGitRestrictions?: AbapGitRestrictionSignal;
           backgroundRunOwner?: BackgroundRunOwner;
           scriptRunOwner?: ScriptRunOwner;
-          allowTemporaryObjects?: boolean;
+          allowWorkaround?: boolean;
           scriptWrites?: boolean;
           sapAnswerStrategy?: SapAnswerStrategy;
           lineMatchStrategy?: LineMatchStrategy;
@@ -1407,7 +1407,7 @@ export class StreamableHttpServer extends BaseMcpServer {
         ...(this.instanceScriptRunOwner !== undefined && {
           scriptRunOwner: this.instanceScriptRunOwner,
         }),
-        allowTemporaryObjects: this.instanceAllowTemporaryObjects,
+        allowWorkaround: this.instanceAllowWorkaround,
         scriptWrites: this.instanceScriptWrites,
         // Batch mode: this pooled instance's own, never shared with another.
         ...(this.batchSettings !== undefined && {

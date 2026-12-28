@@ -152,7 +152,7 @@ export interface HandlerEntry<R extends ToolResultLike = ToolResultLike> {
    */
   readonly scriptBatch?: true;
   /**
-   * A class writing tool the permission `--allow-temporary-objects` added
+   * A class writing tool the permission `--allow-workaround` added
    * to a set `ro` for scripts alone: a script's call of it is admitted only
    * under the temporary objects' rule (`RunTemporaryObjects`); the model
    * never sees it.

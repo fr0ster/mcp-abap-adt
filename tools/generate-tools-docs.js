@@ -655,13 +655,13 @@ function catalogPrompt(listed, key, name) {
 
 /**
  * The prompt catalog: its subgroups, as the core stdio binary lists them on
- * \`onprem\` with \`--allow-temporary-objects\` — where every library script's
+ * \`onprem\` with \`--allow-workaround\` — where every library script's
  * route is given, so every catalog prompt is described —, and the four
  * \`client\` values.
  */
 function catalogSection(listed) {
   const key =
-    'onprem mcp-abap-adt --set rw --profile full --allow-temporary-objects';
+    'onprem mcp-abap-adt --set rw --profile full --allow-workaround';
   const names = (listed.listings[key] || []).filter(
     (name) => !OPERATION_PROMPTS.includes(name),
   );

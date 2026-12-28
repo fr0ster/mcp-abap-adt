@@ -129,10 +129,11 @@ describe('a script in words, and the pointer of the run tools', () => {
   });
 });
 
-/** A stdio server of `toolSet` as a launcher makes it, `library` on or off, and a client of it. */
+/** A stdio server of `toolSet` as a launcher makes it, `library` on or off (and `--allow-workaround` with `workaround`), and a client of it. */
 async function clientOf(
   toolSet: ToolSet,
   library: boolean,
+  workaround = false,
 ): Promise<{ client: Client; tools: Tool[] }> {
   const server = new StdioServer(
     registryOf(toolSet, 'stdio', { dataTools: true }),
@@ -144,6 +145,7 @@ async function clientOf(
         : {}),
       ...scriptRunsOf(toolSet),
       resourceProviders: launcherResourceProviders({ scriptLibrary: library }),
+      allowWorkaround: workaround,
     },
   );
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
@@ -466,7 +468,8 @@ describe('the run tools of every binary list the served library scripts', () => 
     process.env.SAP_SYSTEM_TYPE = 'onprem';
     try {
       for (const toolSet of [tinyToolSet, toolSets.stdio.compact]) {
-        const { client } = await clientOf(toolSet, true);
+        // --allow-workaround: the workaround scripts are served.
+        const { client } = await clientOf(toolSet, true, true);
         clients.push(client);
         for (const query of [
           'customer exit',
@@ -493,7 +496,8 @@ describe('the run tools of every binary list the served library scripts', () => 
     process.env.SAP_SYSTEM_TYPE = 'onprem';
     try {
       for (const toolSet of [tinyToolSet, toolSets.stdio.compact]) {
-        const { client } = await clientOf(toolSet, true);
+        // --allow-workaround: the workaround scripts are served.
+        const { client } = await clientOf(toolSet, true, true);
         clients.push(client);
         for (const [query, uri, all] of [
           ['ALV field catalog', 'workaround/read-field-catalog.js', false],
@@ -523,9 +527,11 @@ describe('the run tools of every binary list the served library scripts', () => 
             }
           }
           // Measured before: 1.3–15.6 KB; the whole catalogue where no
-          // script held every word.
+          // script held every word. Under --allow-workaround (2026-12-29)
+          // a script's `here` names its temporary class too: 3,015 for
+          // `job log` on compact, under 3,200.
           assert.ok(
-            JSON.stringify(answer).length < 3000,
+            JSON.stringify(answer).length < 3200,
             `${query}: ${JSON.stringify(answer).length}`,
           );
         }

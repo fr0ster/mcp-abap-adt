@@ -1,5 +1,5 @@
 /**
- * Temporary objects of a script run (`--allow-temporary-objects`): the
+ * Temporary objects of a script run (`--allow-workaround`): the
  * server enforces the rule, not the script.
  *
  * - without the permission a run is told none is allowed, and nothing of
@@ -37,7 +37,7 @@ import {
   temporaryDeletedWords,
   temporaryName,
   temporaryObjectsServed,
-  temporaryObjectsStartLine,
+  workaroundStartLine,
 } from '../../../lib/scriptRuns/temporaryObjects';
 import {
   type FakeChild,
@@ -373,13 +373,11 @@ describe('the rule of a temporary class', () => {
     assert.equal(temporaryObjectsServed(true, 'cloud'), false);
     assert.equal(temporaryObjectsServed(false, 'onprem'), false);
     assert.equal(temporaryObjectsServed(undefined, undefined), false);
-    assert.equal(temporaryObjectsStartLine(false, 'onprem'), undefined);
+    assert.equal(workaroundStartLine(false, 'onprem'), undefined);
     assert.ok(
-      temporaryObjectsStartLine(true, 'onprem')?.includes(
-        '--allow-temporary-objects',
-      ),
+      workaroundStartLine(true, 'onprem')?.includes('--allow-workaround'),
     );
-    assert.ok(temporaryObjectsStartLine(true, 'cloud')?.includes('ABAP Cloud'));
+    assert.ok(workaroundStartLine(true, 'cloud')?.includes('ABAP Cloud'));
   });
 });
 
@@ -389,29 +387,28 @@ const READERS = [
 ] as const;
 
 for (const [name, read] of READERS) {
-  describe(`${name}: --allow-temporary-objects is read`, () => {
+  describe(`${name}: --allow-workaround is read`, () => {
     it('off when not given', () => {
-      assert.equal(read([], {}, null).allowTemporaryObjects, false);
+      assert.equal(read([], {}, null).allowWorkaround, false);
     });
 
     it('on from the CLI, the environment and YAML', () => {
       assert.equal(
-        read(['--allow-temporary-objects'], {}, null).allowTemporaryObjects,
+        read(['--allow-workaround'], {}, null).allowWorkaround,
         true,
       );
       assert.equal(
-        read([], { MCP_ALLOW_TEMPORARY_OBJECTS: 'true' }, null)
-          .allowTemporaryObjects,
+        read([], { MCP_ALLOW_WORKAROUND: 'true' }, null).allowWorkaround,
         true,
       );
       assert.equal(
-        read([], {}, { 'script-runs': { 'allow-temporary-objects': true } })
-          .allowTemporaryObjects,
+        read([], {}, { 'script-runs': { 'allow-workaround': true } })
+          .allowWorkaround,
         true,
       );
       assert.equal(
-        read([], {}, { 'script-runs': { 'allow-temporary-objects': false } })
-          .allowTemporaryObjects,
+        read([], {}, { 'script-runs': { 'allow-workaround': false } })
+          .allowWorkaround,
         false,
       );
     });

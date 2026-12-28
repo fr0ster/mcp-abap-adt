@@ -632,10 +632,6 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `analysis-examine-change-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-write-specification-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `workaround-texts-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `workaround-field-catalog-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `workaround-transport-keys-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `workaround-version-history-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -745,10 +741,6 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `analysis-examine-change-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-write-specification-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `workaround-texts-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `workaround-field-catalog-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `workaround-transport-keys-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `workaround-version-history-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -799,10 +791,6 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `analysis-examine-change-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-write-specification-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `workaround-texts-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `workaround-field-catalog-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `workaround-transport-keys-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `workaround-version-history-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -849,7 +837,7 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `analysis-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-read-sapscript-form` - `client`: `claude`, `codex`, `antigravity`, `other`
 
-### `mcp-abap-adt --set rw --profile full --allow-temporary-objects`
+### `mcp-abap-adt --set rw --profile full --allow-workaround`
 
 - `create` - `object_type`: `package`, `domain`, `data_element`, `table`, `structure`, `table_type`, `ddl`, `service_definition`, `service_binding`, `class`, `program`, `include`, `type_group`, `adobe_form`, `interface`, `function_group`, `function_module`, `behavior_definition`, `behavior_implementation`, `metadata_extension`, `unit_test`, `cds_unit_test`
 - `get` - `object_type`: `package`, `domain`, `data_element`, `table`, `structure`, `table_type`, `ddl`, `service_definition`, `service_binding`, `class`, `local_test_class`, `local_types`, `local_definitions`, `local_macros`, `program`, `include`, `type_group`, `adobe_form`, `interface`, `function_group`, `function_module`, `behavior_definition`, `behavior_implementation`, `metadata_extension`, `enhancement_implementation`, `enhancement_spot`
@@ -923,7 +911,7 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `analysis-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-read-sapscript-form` - `client`: `claude`, `codex`, `antigravity`, `other`
 
-### `mcp-abap-adt-compact --set rw --profile full --allow-temporary-objects`
+### `mcp-abap-adt-compact --set rw --profile full --allow-workaround`
 
 - `create` - `object_type`: `package`, `domain`, `data_element`, `table`, `structure`, `table_type`, `ddl`, `service_definition`, `service_binding`, `class`, `program`, `include`, `type_group`, `adobe_form`, `interface`, `function_group`, `function_module`, `behavior_definition`, `behavior_implementation`, `metadata_extension`, `cds_unit_test`
 - `get` - `object_type`: `package`, `domain`, `data_element`, `table`, `structure`, `table_type`, `ddl`, `service_definition`, `service_binding`, `class`, `local_test_class`, `local_types`, `local_definitions`, `local_macros`, `program`, `include`, `type_group`, `adobe_form`, `interface`, `function_group`, `function_module`, `behavior_definition`, `behavior_implementation`, `metadata_extension`, `enhancement_implementation`, `enhancement_spot`
@@ -999,7 +987,7 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 
 ## Cloud system (`cloud`)
 
-### `mcp-abap-adt --set rw --profile full`, `mcp-abap-adt-http --set rw --profile full`, `mcp-abap-adt --set rw --profile full --allow-temporary-objects`
+### `mcp-abap-adt --set rw --profile full`, `mcp-abap-adt-http --set rw --profile full`, `mcp-abap-adt --set rw --profile full --allow-workaround`
 
 - `create` - `object_type`: `package`, `domain`, `data_element`, `table`, `structure`, `table_type`, `ddl`, `service_definition`, `service_binding`, `class`, `interface`, `function_group`, `function_module`, `behavior_definition`, `behavior_implementation`, `metadata_extension`, `unit_test`, `cds_unit_test`
 - `get` - `object_type`: `package`, `domain`, `data_element`, `table`, `structure`, `table_type`, `ddl`, `service_definition`, `service_binding`, `class`, `local_test_class`, `local_types`, `local_definitions`, `local_macros`, `program`, `include`, `type_group`, `interface`, `function_group`, `function_module`, `behavior_definition`, `behavior_implementation`, `metadata_extension`, `enhancement_implementation`, `enhancement_spot`
@@ -1094,7 +1082,7 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `analysis-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 
-### `mcp-abap-adt-compact --set rw --profile full`, `mcp-abap-adt-compact-http --set rw --profile full`, `mcp-abap-adt-compact --set rw --profile full --allow-temporary-objects`
+### `mcp-abap-adt-compact --set rw --profile full`, `mcp-abap-adt-compact-http --set rw --profile full`, `mcp-abap-adt-compact --set rw --profile full --allow-workaround`
 
 - `create` - `object_type`: `package`, `domain`, `data_element`, `table`, `structure`, `table_type`, `ddl`, `service_definition`, `service_binding`, `class`, `interface`, `function_group`, `function_module`, `behavior_definition`, `behavior_implementation`, `metadata_extension`, `cds_unit_test`
 - `get` - `object_type`: `package`, `domain`, `data_element`, `table`, `structure`, `table_type`, `ddl`, `service_definition`, `service_binding`, `class`, `local_test_class`, `local_types`, `local_definitions`, `local_macros`, `program`, `include`, `type_group`, `interface`, `function_group`, `function_module`, `behavior_definition`, `behavior_implementation`, `metadata_extension`, `enhancement_implementation`, `enhancement_spot`
@@ -1230,7 +1218,7 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 
 ## No system kind stated (stdio inspection mode, an embedder that states none)
 
-### `mcp-abap-adt --set rw --profile full`, `mcp-abap-adt-http --set rw --profile full`, `mcp-abap-adt --set rw --profile full --allow-temporary-objects`
+### `mcp-abap-adt --set rw --profile full`, `mcp-abap-adt-http --set rw --profile full`, `mcp-abap-adt --set rw --profile full --allow-workaround`
 
 - `create` - `object_type`: `package`, `domain`, `data_element`, `table`, `structure`, `table_type`, `ddl`, `service_definition`, `service_binding`, `class`, `program`, `include`, `type_group`, `adobe_form`, `interface`, `function_group`, `function_module`, `behavior_definition`, `behavior_implementation`, `metadata_extension`, `unit_test`, `cds_unit_test`
 - `get` - `object_type`: `package`, `domain`, `data_element`, `table`, `structure`, `table_type`, `ddl`, `service_definition`, `service_binding`, `class`, `local_test_class`, `local_types`, `local_definitions`, `local_macros`, `program`, `include`, `type_group`, `adobe_form`, `interface`, `function_group`, `function_module`, `behavior_definition`, `behavior_implementation`, `metadata_extension`, `enhancement_implementation`, `enhancement_spot`
@@ -1330,7 +1318,7 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `analysis-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 
-### `mcp-abap-adt-compact --set rw --profile full`, `mcp-abap-adt-compact-http --set rw --profile full`, `mcp-abap-adt-compact --set rw --profile full --allow-temporary-objects`
+### `mcp-abap-adt-compact --set rw --profile full`, `mcp-abap-adt-compact-http --set rw --profile full`, `mcp-abap-adt-compact --set rw --profile full --allow-workaround`
 
 - `create` - `object_type`: `package`, `domain`, `data_element`, `table`, `structure`, `table_type`, `ddl`, `service_definition`, `service_binding`, `class`, `program`, `include`, `type_group`, `adobe_form`, `interface`, `function_group`, `function_module`, `behavior_definition`, `behavior_implementation`, `metadata_extension`, `cds_unit_test`
 - `get` - `object_type`: `package`, `domain`, `data_element`, `table`, `structure`, `table_type`, `ddl`, `service_definition`, `service_binding`, `class`, `local_test_class`, `local_types`, `local_definitions`, `local_macros`, `program`, `include`, `type_group`, `adobe_form`, `interface`, `function_group`, `function_module`, `behavior_definition`, `behavior_implementation`, `metadata_extension`, `enhancement_implementation`, `enhancement_spot`
@@ -1476,7 +1464,7 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 
 ## Legacy system (`legacy`)
 
-### `mcp-abap-adt --set rw --profile full`, `mcp-abap-adt-http --set rw --profile full`, `mcp-abap-adt-compact --set rw --profile full`, `mcp-abap-adt-compact-http --set rw --profile full`, `mcp-abap-adt --set rw --profile tiny`, `mcp-abap-adt-http --set rw --profile tiny`, `mcp-abap-adt --set rw --profile full --allow-temporary-objects`, `mcp-abap-adt-compact --set rw --profile full --allow-temporary-objects`
+### `mcp-abap-adt --set rw --profile full`, `mcp-abap-adt-http --set rw --profile full`, `mcp-abap-adt-compact --set rw --profile full`, `mcp-abap-adt-compact-http --set rw --profile full`, `mcp-abap-adt --set rw --profile tiny`, `mcp-abap-adt-http --set rw --profile tiny`, `mcp-abap-adt --set rw --profile full --allow-workaround`, `mcp-abap-adt-compact --set rw --profile full --allow-workaround`
 
 - `development-use-abapgit`
 - `tiny-write-script`

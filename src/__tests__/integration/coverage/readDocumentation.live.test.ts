@@ -5,7 +5,7 @@
  * element documentation of `MATNR` and the long text of message `V1` `001`:
  *
  * - route sql (`--enable-data-tools`) and route helper-class
- *   (`--allow-temporary-objects` alone): the data element's document is
+ *   (`--allow-workaround` alone): the data element's document is
  *   DOKHL's active version in E and its lines DOKTL's lines of that
  *   version (`GetSqlQuery`);
  * - the message's long text, which DOKHL holds in another language but not

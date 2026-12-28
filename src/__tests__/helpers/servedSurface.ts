@@ -134,6 +134,8 @@ export async function bodiesOf(
   providers: readonly ResourceProvider[],
   /** `--tool-prompts`: the operation prompts listed; default off, as launched. */
   toolPrompts = false,
+  /** `--allow-workaround`: the workaround scripts served; default off, as launched. */
+  allowWorkaround = false,
 ): Promise<ReadonlyArray<readonly [string, string]>> {
   const owner = stand().owner;
   Object.assign(owner, { resources: new MemoryResourceStore() });
@@ -150,6 +152,7 @@ export async function bodiesOf(
     },
     toolSetKind: set,
     toolPrompts,
+    allowWorkaround,
   });
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: 'bodies', version: '1.0.0' });

@@ -15,7 +15,7 @@
  * - ADT and SQL (`--profile=full`, the data tools on, no temporary objects,
  *   no RFC): the field list by `GetDdicFields`, the dictionary facts by the
  *   SQL read; the offsets said unread, first, with why and how;
- * - the temporary class (`--allow-temporary-objects`), full and compact: the
+ * - the temporary class (`--allow-workaround`), full and compact: the
  *   same, and the offsets from `DDIF_FIELDINFO_GET` in one helper class,
  *   which is deleted;
  * - RFC (`DDIF_FIELDINFO_GET` over RFC): only where the test config's
@@ -97,7 +97,12 @@ function launched(
   return launchStdio({
     set,
     kind: 'onprem',
-    args: [...scriptDestinationArgs(false), ...extra],
+    // The workaround scripts are served only under --allow-workaround.
+    args: [
+      ...scriptDestinationArgs(false),
+      ...extra.filter((flag) => flag !== '--allow-workaround'),
+      '--allow-workaround',
+    ],
     logOn: testConnectionLogOn,
   });
 }
@@ -438,7 +443,7 @@ liveSuite(['onprem'], 'read-field-catalog on every route', () => {
         { why: member(unread[0], 'why'), how: member(unread[0], 'how') },
         {
           why: "no table holds them; DDIF_FIELDINFO_GET over RFC: the run's connection is no RFC one; a temporary helper class: the server allows no temporary objects",
-          how: 'an RFC destination (--connection-type=rfc) whose rfc.allow lists DDIF_FIELDINFO_GET, or start the server with --allow-temporary-objects',
+          how: 'an RFC destination (--connection-type=rfc) whose rfc.allow lists DDIF_FIELDINFO_GET, or start the server with --allow-workaround',
         },
       );
       // Beside the offsets, only the sizes DD03L leaves empty (a substructure's, a field's typed without a data element), each named.
@@ -483,7 +488,7 @@ liveSuite(['onprem'], 'read-field-catalog on every route', () => {
       if (!runsHere()) return;
       const { structure, table } = await bothObjects(
         set,
-        ['--allow-temporary-objects'],
+        ['--allow-workaround'],
         'adt+sql+temporary-class',
       );
       assertWhole(structure, STRUCTURE, ['adt', 'sql', 'temporary-class']);

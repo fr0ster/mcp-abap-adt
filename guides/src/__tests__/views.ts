@@ -82,7 +82,7 @@ export interface Served {
   readonly transport?: 'stdio' | 'http';
   /** The system type the instance states; absent, `onprem`; `none`, none. */
   readonly systemType?: 'onprem' | 'cloud' | 'legacy' | 'none';
-  /** `--allow-temporary-objects`; absent, off, as a server starts. */
+  /** `--allow-workaround`; absent, off, as a server starts. */
   readonly temporaryObjects?: boolean;
 }
 
@@ -103,6 +103,7 @@ export async function viewOf(
     served.transport ?? 'stdio',
     {
       dataTools: served.dataTools ?? true,
+      workaround: served.temporaryObjects === true,
       temporaryObjects: served.temporaryObjects === true,
     },
     (served.denied ?? []).map((entry) => parseDeniedEntry(entry, 'test')),
@@ -143,7 +144,7 @@ export async function viewOf(
         ? new InMemoryBackgroundRuns()
         : undefined,
     systemType: served.systemType,
-    allowTemporaryObjects: served.temporaryObjects === true,
+    allowWorkaround: served.temporaryObjects === true,
   });
   try {
     return server.view();

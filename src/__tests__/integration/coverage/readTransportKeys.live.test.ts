@@ -6,7 +6,7 @@
  * keys of its own, and a request that is not there:
  *
  * - route sql (`--enable-data-tools`) and route helper-class
- *   (`--allow-temporary-objects` alone): every table key of each request
+ *   (`--allow-workaround` alone): every table key of each request
  *   and its tasks is the request's E071K rows, read directly with
  *   `GetSqlQuery` (E070 for the tasks), key for key, each in the task that
  *   carries it; the request E070 does not hold is answered missing;

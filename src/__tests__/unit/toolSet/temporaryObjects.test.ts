@@ -1,5 +1,5 @@
 /**
- * `--allow-temporary-objects` on the sets (`served.temporaryObjects`): the
+ * `--allow-workaround` on the sets (`served.temporaryObjects`): the
  * set `ro` adds the class writing tools to the script view alone, each
  * marked `temporaryObject`, so the model's view never holds them and a
  * script's call of one is judged by the temporary objects' rule. Without
@@ -93,7 +93,7 @@ function servesWrite(
     });
 }
 
-describe('the sets with and without --allow-temporary-objects', () => {
+describe('the sets with and without --allow-workaround', () => {
   for (const set of SETS) {
     it(`${set.name} ro: the class writing tools reach the script view alone, marked`, () => {
       const registry = registryOf(set.ro, 'stdio', {

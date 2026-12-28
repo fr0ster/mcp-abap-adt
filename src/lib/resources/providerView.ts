@@ -206,7 +206,14 @@ export interface ProviderView {
    */
   readonly rfc: RfcView | undefined;
   /**
-   * What a script run may create here (`--allow-temporary-objects`, never
+   * Whether the library's workaround scripts are served here
+   * (`--allow-workaround`, on top of any set and profile): without it no
+   * script of the group `workaround` is listed, found, run or offered as a
+   * prompt, whatever its routes.
+   */
+  readonly workaround: boolean;
+  /**
+   * What a script run may create here (`--allow-workaround`, never
    * on ABAP Cloud): a class in the server's package under its prefix,
    * deleted at the end of the run — what `mcp.temporaryObjects` tells a
    * script. The tools alone cannot tell it: the set `rw` serves the class
@@ -238,6 +245,8 @@ export interface ProviderViewInput {
   readonly codeRuns: boolean;
   /** What a script reaches with `mcp.rfcCall`; absent, `undefined`. */
   readonly rfc?: RfcView | undefined;
+  /** Whether the workaround scripts are served (`--allow-workaround`); absent, not. */
+  readonly workaround?: boolean | undefined;
   /** Whether a script run may create temporary objects (`temporaryObjectsServed`); absent, not. */
   readonly temporaryObjects?: boolean | undefined;
 }
@@ -280,6 +289,7 @@ export function providerViewOf(input: ProviderViewInput): ProviderView {
     systemKind: input.systemKind,
     codeRuns: input.codeRuns,
     rfc: input.rfc,
+    workaround: input.workaround === true,
     temporaryObjects: temporaryObjectsStatus(input.temporaryObjects === true),
   });
 }

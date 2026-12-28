@@ -758,19 +758,23 @@ describe('the prompt catalog', () => {
         .split('\n')
         .filter((line) => line.startsWith('In a script of your own'));
     };
-    const tiny = await lines({});
+    // The workaround prompts are listed only under --allow-workaround.
+    const tiny = await lines({ temporaryObjects: true });
     assert.equal(tiny.length, 1, tiny.join('\n'));
     assert.ok(
       tiny[0]?.startsWith('In a script of your own, with mcp.call: '),
       tiny.join('\n'),
     );
     assert.ok(tiny[0]?.includes('`GetObjectVersions`'), tiny.join('\n'));
-    const denied = await lines({ denied: ['GetObjectVersions'] });
+    const denied = await lines({
+      denied: ['GetObjectVersions'],
+      temporaryObjects: true,
+    });
     assert.ok(
       !denied.some((line) => line.includes('`GetObjectVersions`')),
       denied.join('\n'),
     );
-    assert.deepEqual(await lines({}, fullToolSet), []);
+    assert.deepEqual(await lines({ temporaryObjects: true }, fullToolSet), []);
     // No step worded as a script of its own: no script inside a script.
     for (const line of tiny) {
       assert.ok(!line.includes('one script'), line);

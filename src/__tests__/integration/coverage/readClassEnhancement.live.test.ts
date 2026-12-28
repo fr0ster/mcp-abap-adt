@@ -4,7 +4,7 @@
  * each route the test system serves (`workaroundScripts.ts`), read the code
  * of the SAP class enhancement `EI_TRM_SW_CHECK_C18S03`:
  *
- * - route helper-class (`--allow-temporary-objects` alone): its includes
+ * - route helper-class (`--allow-workaround` alone): its includes
  *   are the ones TRDIR lists under its name (`GetSqlQuery`), and each
  *   include's lines are the source `GetInclude` reads (ADT reads an include
  *   name over 30 characters through its version history);

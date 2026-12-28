@@ -7,7 +7,7 @@
  * transported version and the active one), and version 0 of each:
  *
  * - route sql (`--enable-data-tools`, the directory alone) and route
- *   helper-class (`--allow-temporary-objects` alone): the directory lists
+ *   helper-class (`--allow-workaround` alone): the directory lists
  *   the versions ADT's version list lists (`GetObjectVersions`), number for
  *   number, each with ADT's request and author — version 0 the active
  *   version, the newest transported one numbered above the others;

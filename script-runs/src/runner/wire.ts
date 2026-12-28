@@ -34,7 +34,7 @@ export type RfcStatus = {
 
 /**
  * What `mcp.temporaryObjects` tells a script: whether the server lets its
- * runs create temporary objects (`--allow-temporary-objects`), the package
+ * runs create temporary objects (`--allow-workaround`), the package
  * they go to and the prefix their names start with.
  */
 export type TemporaryObjectsStatus = {

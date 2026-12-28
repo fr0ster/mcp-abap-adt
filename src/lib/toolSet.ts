@@ -260,7 +260,7 @@ export interface ToolSet {
     served: ServedTools,
   ): IHandlerGroup[];
   /**
-   * What `--allow-temporary-objects` adds for scripts alone: the class
+   * What `--allow-workaround` adds for scripts alone: the class
    * writing tools the set does not serve, each entry marked
    * `temporaryObject`, so a script's call of one is admitted only under the
    * temporary objects' rule. A set `ro`'s; absent on `rw`, which serves
@@ -338,8 +338,14 @@ export function scriptWritesOf(set: ToolSet): boolean {
 export interface ServedTools {
   readonly dataTools: boolean;
   /**
-   * `--allow-temporary-objects` (`MCP_ALLOW_TEMPORARY_OBJECTS`,
-   * `allow-temporary-objects`; off by default, never on ABAP Cloud): a set
+   * `--allow-workaround` as given (on top of any set and profile): the
+   * library's workaround scripts are served (the provider view's
+   * `workaround`). Absent: `false`.
+   */
+  readonly workaround?: boolean | undefined;
+  /**
+   * `--allow-workaround` (`MCP_ALLOW_WORKAROUND`,
+   * `allow-workaround`; off by default, never on ABAP Cloud): a set
    * `ro` adds the class writing tools to the script view alone
    * ({@link ToolSet.temporaryObjectGroups}), each marked `temporaryObject`.
    * Absent: `false`.
@@ -774,7 +780,7 @@ export interface CompactHalves {
 
 /**
  * What the compact set `ro` is built of. Without `run` it serves the reads
- * and the debugger alone; with `modify`, `--allow-temporary-objects` adds
+ * and the debugger alone; with `modify`, `--allow-workaround` adds
  * its class writing tools for scripts.
  */
 export type CompactReadOnlyHalf = Pick<CompactHalves, 'readOnly' | 'data'> &
@@ -1660,6 +1666,7 @@ export function setProviderView(
     nestingDepth: runs ? host.nestingDepth : undefined,
     systemKind,
     codeRuns: statedCodeRuns(host.systemType),
+    workaround: served.workaround === true,
     temporaryObjects: temporaryObjectsServed(
       served.temporaryObjects,
       host.systemType,

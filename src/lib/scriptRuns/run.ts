@@ -283,7 +283,7 @@ export interface RunContext {
    */
   rfcOpener?(connection: IAbapConnection): RfcOpener | undefined;
   /**
-   * The run's temporary objects (`--allow-temporary-objects`): the rule its
+   * The run's temporary objects (`--allow-workaround`): the rule its
    * calls are judged by and the classes it created. Absent: no permission,
    * and `mcp.temporaryObjects` tells none allowed.
    */

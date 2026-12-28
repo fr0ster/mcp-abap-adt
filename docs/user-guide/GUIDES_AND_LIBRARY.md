@@ -95,7 +95,7 @@ of your own: [Your own profiles, prompts and guides](OWN_PROFILES_PROMPTS_GUIDES
   the library script `workaround/read-version-history.js` does it in one run), and a class
   enhancement's code, which ADT does not serve (`class-enhancement`: its …E, …EIMP and …EMnnn
   includes found in `TRDIR` and read with `READ REPORT`, by the enhancement or by the class it
-  enhances; `workaround/read-class-enhancement.js`). The include read (`GetInclude`, compact `HandlerRead` `INCLUDE`) reads an include named by more than 30 characters — ADT refuses such a name before reading it, `500` `SADT_RESOURCE 028` — from its version history: the active source from the list's `00000` entry, the inactive one from `99999` (else `00000`), the answer marked `read_from`. Where the list holds no such entry, for the working area and the metadata, it answers `ADT_INCLUDE_NAME_TOO_LONG`: whether the include exists (`WB_VERSIONING 001`: absent), and for one that exists or is open the ways to its source — the version history tools of its family, `RPY_PROGRAM_READ` from a script, and this script. Its helper class needs the class tools: `--set rw` serves them to the model; under `--set ro` a library workaround script gets them only with `--allow-temporary-objects`, for its own temporary class. Where a
+  enhances; `workaround/read-class-enhancement.js`). The include read (`GetInclude`, compact `HandlerRead` `INCLUDE`) reads an include named by more than 30 characters — ADT refuses such a name before reading it, `500` `SADT_RESOURCE 028` — from its version history: the active source from the list's `00000` entry, the inactive one from `99999` (else `00000`), the answer marked `read_from`. Where the list holds no such entry, for the working area and the metadata, it answers `ADT_INCLUDE_NAME_TOO_LONG`: whether the include exists (`WB_VERSIONING 001`: absent), and for one that exists or is open the ways to its source — the version history tools of its family, `RPY_PROGRAM_READ` from a script, and this script. Its helper class needs the class tools: `--set rw` serves them to the model; under `--set ro` a library workaround script gets them only with `--allow-workaround`, for its own temporary class. Where a
   tool already covers the work — a table read (the data hints name the SQL read, customizing kept
   in plain tables included), short dumps, text elements, system messages, the SAP Gateway error
   log — there is no workaround; the tool hint names it. The data tools are off by default, though,
@@ -278,15 +278,22 @@ result — its name (`development.js's development_uri`, `the corpus script`) or
 script answers (`index_uri`) — has no kind, where a kind an arg takes is stored by no shipped script,
 where a script that answers such a field lacks its `@stores`, or where the two families differ.
 
+**Served only under `--allow-workaround`.** A workaround script (the group `workaround`) is
+served only where the server was started with `--allow-workaround` (`MCP_ALLOW_WORKAROUND`, YAML
+`script-runs.allow-workaround`; on top of any set and profile), whatever it does — an SQL or RFC
+read, a temporary class, a temporary link: without it none is listed, found by `FindScript`, run or
+offered as a prompt (owner, 2026-12-28; script signing will later compensate its weak sides).
+
 **What a run does here.** A workaround script reads by one of several ways, in order of preference:
 the SQL read where it is served to scripts, a function module over the run's RFC destination where
 the operator's allow list holds it (`rfc.allow` in the config file), a temporary helper class where the server
-allows temporary objects (`--allow-temporary-objects`). Its catalog block and `FindScript` say, for
+allows temporary objects (`--allow-workaround`). Its catalog block and `FindScript` say, for
 this server, which way it takes and whether a run only reads — "Here it reads only, over RFC with
 RFC_READ_TEXT." — or creates a class: "Here it creates a temporary class in $TMP under the prefix
 ZCL_TMP_, runs it to read, and deletes it at the end." Where the server gives none of its ways, the
 script is not listed and its prompt is not offered (owner, 2026-12-23): start the server with what one
-of its routes needs — `--enable-data-tools`, the module in `rfc.allow`, `--allow-temporary-objects`.
+of its routes needs — `--enable-data-tools`, the module in `rfc.allow`; a temporary class is given
+by `--allow-workaround` itself, on premise.
 `--set ro` or `rw` is no condition of its own: it counts only through the tools it serves.
 
 The groups are the kinds of work, `analysis`, `development` and `support`, and `workaround`,
@@ -1115,7 +1122,7 @@ serves it; `screens`, which reads the screens of programs and writes one; `read-
 (`[CreateClass]` …, compact `[HandlerWrite create]` …), a script that reads table rows uses the SQL read
 where it is served (`[GetSqlQuery]`, compact `[HandlerGetData]`), one that needs a function module
 calls it over RFC where the operator allows it (`@rfc [MODULE]`), and a helper class is created only
-where the server was started with `--allow-temporary-objects`
+where the server was started with `--allow-workaround`
 ([Temporary objects](SCRIPT_RUNS.md#temporary-objects)). Without a way, a script names what it
 lacks and creates nothing. ABAP Cloud lists none of them.
 `mcp-abap://library/workaround` carries the text below.
@@ -1127,7 +1134,7 @@ module is named under each script). Where those do not reach, it creates a tempo
 implementing `if_oo_adt_classrun`, runs it, takes its result from the console output, and deletes it
 at the end, also when a step failed — an error then says whether the class was deleted, and names
 it when it was not. The class is created only where the server was started with
-`--allow-temporary-objects`, in the package and under the name the server gives
+`--allow-workaround`, in the package and under the name the server gives
 (`mcp.temporaryObjects`); the server refuses any other, and deletes in the run's cleanup a class a
 stopped run left. Without the permission, and without another way, a script says what it lacks —
 the parameter or the module — and creates nothing. ABAP Cloud has no local package, so there is no
@@ -1460,7 +1467,7 @@ a route refused for one object or one kind of fact leaves the rest read:
    `DDIF_FIELDINFO_GET` (`ALL_TYPES = 'X'`, `DO_NOT_WRITE = 'X'`: it writes nothing) where the run's
    RFC destination allows it (`rfc.allow`), one call per object, and one per field for fixed values
    the SQL read did not give;
-4. **a temporary class** (`--allow-temporary-objects`): the same module in one class for every
+4. **a temporary class** (`--allow-workaround`): the same module in one class for every
    object still lacking (the server's prefix, `RFD_` and 8 hex digits), deleted at the end, also
    when a step failed.
 
@@ -1528,7 +1535,7 @@ route refused for one text leaves the others read:
 2. **The lines** by `RFC_READ_TEXT`, one call for every text, wherever the RFC destination allows
    it (route `rfc`), before any temporary class. The module answers lines only (`TEXT_LINES`:
    object, name, ID, language, counter, paragraph format, line): the header comes from step 1.
-3. **The temporary class** (route `temporary-class`, only with `--allow-temporary-objects`), in
+3. **The temporary class** (route `temporary-class`, only with `--allow-workaround`), in
    the server's prefix, `RST_` and 8 hex digits, deleted at the end, also when a step failed: it
    selects `STXH` for the keys no table read gave the headers of (reading their lines with
    `READ_TEXT` in the same class where `RFC_READ_TEXT` is not allowed), and reads with `READ_TEXT`
@@ -1577,7 +1584,7 @@ and a route refused for one table leaves the others read:
 
 1. **SQL** (`--enable-data-tools`): the list (`D020S`), the titles (`D020T`) and the field texts
    (`D021T`), in every language, one read per table, side by side;
-2. **a temporary class** (`--allow-temporary-objects`): the header, the containers, the fields, the
+2. **a temporary class** (`--allow-workaround`): the header, the containers, the fields, the
    flow logic and the params from `RPY_DYNPRO_READ`, which is not RFC-enabled, in one class for
    every screen (the server's prefix, `RSC_` and 8 hex digits), which also selects the screen
    tables the SQL read did not give; deleted at the end, also when a step failed.
@@ -1703,7 +1710,7 @@ read, else by a temporary class; `route` names the last way taken:
   exit from `MODSAP`, `MODACT` and `MODATTR` (a project is active where its status is `A`), and who
   calls it from SAP's cross-reference index (`CROSS`, type `F`) with the programs of each calling
   include (`D010INC`), as `read-callers` reads them, beside its group and includes.
-- **`helper-class`** (no SQL read, `--allow-temporary-objects`): the same tables, read by one
+- **`helper-class`** (no SQL read, `--allow-workaround`): the same tables, read by one
   temporary class, deleted at the end; the same answer.
 
 Where neither is served, what only the tables hold is a gap: single use and default class, a

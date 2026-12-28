@@ -1551,32 +1551,35 @@ export const SCRIPT_ANSWER_MAX_KB_ROW: Parameter = {
   help: `The size of a script's answer above which its result is not handed to the model whole, in KiB of the result's JSON text. A whole number of at least 1. Default (not given or blank): ${DEFAULT_SCRIPT_ANSWER_MAX_KB}.`,
 };
 
-export const ALLOW_TEMPORARY_OBJECTS_CLI = '--allow-temporary-objects';
-export const ALLOW_TEMPORARY_OBJECTS_ENV = 'MCP_ALLOW_TEMPORARY_OBJECTS';
-export const ALLOW_TEMPORARY_OBJECTS_YAML =
-  'script-runs.allow-temporary-objects';
+export const ALLOW_WORKAROUND_CLI = '--allow-workaround';
+export const ALLOW_WORKAROUND_ENV = 'MCP_ALLOW_WORKAROUND';
+export const ALLOW_WORKAROUND_YAML = 'script-runs.allow-workaround';
 
 /**
- * `--allow-temporary-objects` / `MCP_ALLOW_TEMPORARY_OBJECTS` / YAML
- * `script-runs.allow-temporary-objects`: whether a script run may create
- * temporary objects — a class in the local package under the server's
- * prefix — and change, activate, run and delete only the classes that same
- * run created; the server enforces it on every call of a run, and a run's
- * cleanup deletes what it left. On the set `ro` it adds those class tools
- * for scripts alone. Never on ABAP Cloud, which has no local package; the
- * model's own calls stay as the set gives them. `true` or `false`, default
- * `false`; an empty value is not given. In the table of every binary that
- * serves script runs.
+ * `--allow-workaround` / `MCP_ALLOW_WORKAROUND` / YAML
+ * `script-runs.allow-workaround`: whether the library's workaround scripts
+ * (the group `workaround`) are served — listed, found, run and offered as
+ * prompts — whatever each does (SQL or RFC reads, temporary objects,
+ * temporary links); without it none is. Under it a script run may also
+ * create temporary objects — a class in the local package under the
+ * server's prefix — and change, activate, run and delete only the classes
+ * that same run created; the server enforces it on every call of a run,
+ * and a run's cleanup deletes what it left. On the set `ro` it adds those
+ * class tools for scripts alone. No temporary object on ABAP Cloud, which
+ * has no local package; the model's own calls stay as the set gives them.
+ * On top of any set and profile. `true` or `false`, default `false`; an
+ * empty value is not given. In the table of every binary that serves
+ * script runs.
  */
-export const ALLOW_TEMPORARY_OBJECTS_ROW: Parameter = {
-  key: 'allowTemporaryObjects',
-  cli: ALLOW_TEMPORARY_OBJECTS_CLI,
-  env: ALLOW_TEMPORARY_OBJECTS_ENV,
-  yaml: ALLOW_TEMPORARY_OBJECTS_YAML,
+export const ALLOW_WORKAROUND_ROW: Parameter = {
+  key: 'allowWorkaround',
+  cli: ALLOW_WORKAROUND_CLI,
+  env: ALLOW_WORKAROUND_ENV,
+  yaml: ALLOW_WORKAROUND_YAML,
   kind: 'flag',
   default: false,
   section: 'OPTIONS',
-  help: "Lets a script run create temporary classes: in the local package, under the server's prefix, changed, run and deleted only by the run that created them, and deleted by the run's cleanup when it leaves one. Adds those class tools for scripts on the set ro; the model's tools stay the set's. Not on ABAP Cloud. true or false; off by default (an empty value counts as not given).",
+  help: "Serves the library's workaround scripts, whatever each does (SQL or RFC reads, temporary objects, temporary links); without it none is listed, found or run. Lets a script run create temporary classes: in the local package, under the server's prefix, changed, run and deleted only by the run that created them, and deleted by the run's cleanup when it leaves one. Adds those class tools for scripts on the set ro; the model's tools stay the set's. No temporary class on ABAP Cloud. On top of any set and profile. true or false; off by default (an empty value counts as not given).",
 };
 
 export const SCRIPT_LIBRARY_CLI = '--script-library';

@@ -107,10 +107,10 @@ export interface StdioServerOptions {
   scriptRunOwner?: ScriptRunOwner;
   /**
    * Whether a script run may create temporary objects
-   * (`--allow-temporary-objects`; BaseMcpServer's `allowTemporaryObjects`).
+   * (`--allow-workaround`; BaseMcpServer's `allowWorkaround`).
    * Default `false`.
    */
-  allowTemporaryObjects?: boolean | undefined;
+  allowWorkaround?: boolean | undefined;
   /**
    * What `mcp.writes` tells a script run: whether the served set writes
    * (`--set rw`; BaseMcpServer's `scriptWrites`). Default `false`.
@@ -308,7 +308,7 @@ export class StdioServer extends BaseMcpServer {
       ...(opts?.scriptRunOwner !== undefined && {
         scriptRunOwner: opts.scriptRunOwner,
       }),
-      allowTemporaryObjects: opts?.allowTemporaryObjects === true,
+      allowWorkaround: opts?.allowWorkaround === true,
       scriptWrites: opts?.scriptWrites === true,
       ...(opts?.liveSessionKeys !== undefined && {
         liveSessionKeys: opts.liveSessionKeys,

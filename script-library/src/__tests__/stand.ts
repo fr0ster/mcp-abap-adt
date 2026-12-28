@@ -159,8 +159,14 @@ export interface Served {
   readonly library?: ResourceProvider;
   /** The owner's RFC allow list; absent, none. */
   readonly rfcModules?: readonly string[];
-  /** `--allow-temporary-objects`: served on the set `ro` for scripts too; absent, off. */
+  /** `--allow-workaround`: the workaround scripts served, the temporary objects too (on the set `ro` for scripts); absent, off. */
   readonly temporaryObjects?: boolean;
+  /**
+   * The view's workaround gate open with the temporary objects off — what a
+   * test of the other routes reads; a start opens both at once
+   * (`temporaryObjects`). Only {@link viewOf} reads it. Absent, off.
+   */
+  readonly workaround?: boolean;
 }
 
 /** A provider stand that hands out the view its instance built. */
@@ -198,6 +204,7 @@ export function serverOf(served: Served = {}): {
     'stdio',
     {
       dataTools: served.dataTools === true,
+      workaround: served.temporaryObjects === true,
       temporaryObjects: served.temporaryObjects === true,
     },
     (served.denied ?? []).map((entry) => parseDeniedEntry(entry, 'test')),
@@ -215,7 +222,7 @@ export function serverOf(served: Served = {}): {
       owner: s.owner,
       providers: [served.library ?? provider],
       systemType: served.systemType,
-      allowTemporaryObjects: served.temporaryObjects === true,
+      allowWorkaround: served.temporaryObjects === true,
     }),
     stand: s,
   };
@@ -225,7 +232,10 @@ export function serverOf(served: Served = {}): {
 export async function viewOf(served: Served = {}): Promise<ProviderView> {
   const { server } = serverOf(served);
   try {
-    return server.view();
+    const view = server.view();
+    return served.workaround === true
+      ? Object.freeze({ ...view, workaround: true })
+      : view;
   } finally {
     await server.close();
   }

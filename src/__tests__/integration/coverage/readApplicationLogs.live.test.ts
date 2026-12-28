@@ -6,8 +6,8 @@
  * `METADATA_SYNC`, and a log number BALHDR does not hold:
  *
  * - route sql+helper-class (`--enable-data-tools
- *   --allow-temporary-objects`) and route helper-class
- *   (`--allow-temporary-objects` alone): the log's object, subobject and
+ *   --allow-workaround`) and route helper-class
+ *   (`--allow-workaround` alone): the log's object, subobject and
  *   message count are its BALHDR header's (`GetSqlQuery`), and its messages
  *   by type the header's counts of errors and successes; the number BALHDR
  *   does not hold is answered missing;

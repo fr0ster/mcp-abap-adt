@@ -279,7 +279,7 @@ review found:
    2. **tables**: the dictionary or database tables, by the SQL read (`--enable-data-tools`);
    3. **a function module over RFC**: a module on the RFC destination's allow list;
    4. **a temporary class**: the last route, only where the configuration enables temporary
-      objects (`--allow-temporary-objects`), for what nothing before it gives.
+      objects (`--allow-workaround`), for what nothing before it gives.
 
    A route is chosen per case of the request, not for the whole request: what an earlier route
    gives is read by it, and only the rest goes on to a later one.

@@ -295,10 +295,12 @@ describe('--guides=off: nothing of the guides is listed, read or found', () => {
     }
 
     it(`${set}: no resource or prompt body names a guide, the library's catalogs among them`, async () => {
-      // The operation prompts on: their bodies are searched too.
+      // The operation prompts on: their bodies are searched too; and
+      // --allow-workaround, so the workaround catalog is read too.
       const bodies = await bodiesOf(
         set,
         launcherResourceProviders({ guides: false }),
+        true,
         true,
       );
       assert.ok(

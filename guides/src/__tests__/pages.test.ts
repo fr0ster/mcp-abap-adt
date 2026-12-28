@@ -235,14 +235,17 @@ describe('a page whose requirements are gone', () => {
     }
   });
 
-  it('the version-history workaround names its script, where the library serves it', async () => {
+  it('the version-history workaround names its script, where the library serves it (--allow-workaround)', async () => {
     for (const set of [fullToolSet, compactSet]) {
-      const view = await viewOf(set);
+      const view = await viewOf(set, { temporaryObjects: true });
       const uri = workaroundUri('version-history');
       const script = 'mcp-abap://library/workaround/read-version-history.js';
       const text = withLibrary.read(uri, view)?.text ?? '';
       assert.ok(text.includes(`\`${script}\``), text);
       assert.equal(alone.read(uri, view)?.text.includes(script), false);
+      // Without the flag the library serves no workaround script to name.
+      const shut = await viewOf(set);
+      assert.equal(withLibrary.read(uri, shut)?.text.includes(script), false);
     }
   });
 

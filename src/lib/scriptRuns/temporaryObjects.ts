@@ -1,9 +1,16 @@
 /**
- * Temporary objects of a script run (`--allow-temporary-objects`, the
- * owner's decisions of 2026-12-20): off by default. With the permission a
- * script run may create a class in the local package under the server's
- * prefix, and change, lock, activate, run and delete only the classes that
- * same run created. The server enforces it, not the script:
+ * The workaround permission (`--allow-workaround`, the owner's decisions of
+ * 2026-12-20 and 2026-12-28): off by default, on top of any set and profile.
+ * It serves every library script of the group `workaround` — whatever it
+ * does: SQL or RFC reads, temporary objects — and without it none is
+ * listed, found, run or offered as a prompt (the catalog's gate,
+ * `script-library/src/catalog.ts`). A permanent design: script signing will
+ * compensate its weak sides, not replace it.
+ *
+ * Under it a script run may also create temporary objects: a class in the
+ * local package under the server's prefix, changed, locked, activated, run
+ * and deleted only by the run that created it. The server enforces it, not
+ * the script:
  *
  * - **on the set `ro`** the class writing tools are added for scripts alone
  *   (`temporaryObject` on their entries, never in the model's view), and a
@@ -20,8 +27,8 @@
 import type { CallAnswer } from '../../embeddable/admission/admitAndExecute';
 import { isJsonObject, type JsonObject, type JsonValue } from '../json';
 
-/** The start parameter, as the words of a refusal or of a gap name it. */
-export const ALLOW_TEMPORARY_OBJECTS = '--allow-temporary-objects';
+/** The start parameter, as the words of a refusal, a gap or the start log name it. */
+export const ALLOW_WORKAROUND = '--allow-workaround';
 
 /** The package a temporary object is created in: the local one. */
 export const TEMPORARY_PACKAGE = '$TMP';
@@ -185,12 +192,12 @@ function classCallOf(
 
 /** The words of a create the rule refuses. */
 export function temporaryCreateWords(tool: string): string {
-  return `${tool} creates only a temporary class here: in ${TEMPORARY_PACKAGE}, no transport request, its name starting with ${TEMPORARY_PREFIX}, up to ${CLASS_NAME_MOST} characters of letters, digits and underscores (${ALLOW_TEMPORARY_OBJECTS}); nothing was sent`;
+  return `${tool} creates only a temporary class here: in ${TEMPORARY_PACKAGE}, no transport request, its name starting with ${TEMPORARY_PREFIX}, up to ${CLASS_NAME_MOST} characters of letters, digits and underscores (${ALLOW_WORKAROUND}); nothing was sent`;
 }
 
 /** The words of a change, a lock, an activation, a run or a delete the rule refuses. */
 export function temporaryChangeWords(tool: string): string {
-  return `${tool} works here only on a temporary class this run created (${ALLOW_TEMPORARY_OBJECTS}); nothing was sent`;
+  return `${tool} works here only on a temporary class this run created (${ALLOW_WORKAROUND}); nothing was sent`;
 }
 
 /** The words of a temporary class the cleanup deleted. */
@@ -296,16 +303,16 @@ function deleteToolOf(createTool: string): string {
 
 /**
  * The start's line of the permission: what a launch with
- * `--allow-temporary-objects` lets its script runs do, or why it lets them
+ * `--allow-workaround` lets its script runs do, or why it lets them
  * do nothing; `undefined` without the permission.
  */
-export function temporaryObjectsStartLine(
+export function workaroundStartLine(
   allowed: boolean | undefined,
   systemType: string | undefined,
 ): string | undefined {
   if (allowed !== true) return undefined;
   if (systemType === 'cloud') {
-    return `[MCP] ${ALLOW_TEMPORARY_OBJECTS}: ABAP Cloud has no ${TEMPORARY_PACKAGE}, so no script run creates a temporary object`;
+    return `[MCP] ${ALLOW_WORKAROUND}: the library's workaround scripts are served; ABAP Cloud has no ${TEMPORARY_PACKAGE}, so no script run creates a temporary object`;
   }
-  return `[MCP] ${ALLOW_TEMPORARY_OBJECTS}: a script run may create temporary classes in ${TEMPORARY_PACKAGE} named ${TEMPORARY_PREFIX}…, change, run and delete only those it created, and its cleanup deletes what it leaves`;
+  return `[MCP] ${ALLOW_WORKAROUND}: the library's workaround scripts are served; a script run may create temporary classes in ${TEMPORARY_PACKAGE} named ${TEMPORARY_PREFIX}…, change, run and delete only those it created, and its cleanup deletes what it leaves`;
 }

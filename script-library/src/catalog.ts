@@ -222,6 +222,7 @@ function visibleUnder(
   const inner = new Set([...open, script]);
   return (
     view.codeRuns &&
+    workaroundServed(script, view) &&
     script.set === view.setKind &&
     (header.kind === undefined || header.kind === view.systemKind) &&
     header.calls.every((call) => {
@@ -250,11 +251,26 @@ function visibleUnder(
   );
 }
 
+/** The group of the workaround scripts: served only under `--allow-workaround`. */
+export const WORKAROUND_GROUP = 'workaround';
+
+/**
+ * Whether `view` serves `script` as far as the workaround permission goes:
+ * a script of the group `workaround` only under `--allow-workaround`
+ * (`view.workaround`, on top of any set and profile; owner, 2026-12-28),
+ * whatever its routes do — SQL or RFC reads, temporary objects, temporary
+ * links; any other script always. The one gate: what is not visible is not
+ * listed, found, run or offered as a prompt.
+ */
+function workaroundServed(script: LibraryScript, view: ProviderView): boolean {
+  return script.group !== WORKAROUND_GROUP || view.workaround;
+}
+
 /**
  * Whether a script declares routes (`@route`) and this start gives none of
  * them whole: the tools of the set, the SQL read (`--enable-data-tools`),
  * the function modules over the RFC destination (`rfc.allow`) and the
- * temporary class (`--allow-temporary-objects`) are what a route needs.
+ * temporary class (`--allow-workaround`) are what a route needs.
  * Such a script is not listed, nor its prompt offered (owner, 2026-12-23:
  * "ховай" — a script none of whose routes runs here is hidden). The set
  * (`ro`/`rw`) is not a condition of its own: it counts only through the
@@ -420,7 +436,7 @@ function neededWords(means: RouteMeans): string {
   if (means.kind === 'rfc') {
     return `${means.module} allowed over the RFC destination`;
   }
-  return 'temporary objects (--allow-temporary-objects)';
+  return 'temporary objects (--allow-workaround)';
 }
 
 /** Whether `means` is a function module its script declares writing (`@rfc <MODULE> writes`). */

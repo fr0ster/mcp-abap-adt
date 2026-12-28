@@ -2,7 +2,7 @@
  * The tools every start serves, read as a client reads them (`tools/list`):
  * the four binaries, each with `--set ro` and `rw` under `--profile full`,
  * core's two under `tiny`, and the two `rw` sets over stdio with
- * `--allow-temporary-objects`, fourteen servers — stdio over an in-memory transport,
+ * `--allow-workaround`, fourteen servers — stdio over an in-memory transport,
  * Streamable HTTP over real HTTP — per declared
  * system type (`SAP_SYSTEM_TYPE`, which a launcher requires).
  *
@@ -111,7 +111,7 @@ export interface ServedStart {
   readonly kind: ToolSetKind;
   readonly profile: 'full' | 'tiny';
   readonly toolSet: ToolSet;
-  /** `--allow-temporary-objects`: a script run may create temporary objects (never on ABAP Cloud). */
+  /** `--allow-workaround`: a script run may create temporary objects (never on ABAP Cloud). */
   readonly temporaryObjects: boolean;
   /** The command with its set, profile and switches: what a listing is named by. */
   readonly bin: string;
@@ -126,11 +126,11 @@ export function startOf(
 ): string {
   const family = toolSet.kind.startsWith('compact') ? 'compact' : 'core';
   const start = `${BINARIES[transport][family].bin} --set ${toolSetNameOf(toolSet)} --profile ${profile}`;
-  return temporaryObjects ? `${start} --allow-temporary-objects` : start;
+  return temporaryObjects ? `${start} --allow-workaround` : start;
 }
 
 /**
- * The families' `rw` sets over stdio with `--allow-temporary-objects`: the
+ * The families' `rw` sets over stdio with `--allow-workaround`: the
  * starts where every route a library script declares is given (the data
  * tools are on in every listing), so every library prompt is listed — and
  * documented — on some recorded start.
@@ -243,11 +243,12 @@ async function stdioTools(
   const server = new StdioServer(
     registryOf(toolSet, 'stdio', {
       dataTools: true,
+      workaround: temporaryObjects,
       temporaryObjects: temporary,
     }),
     undefined,
     {
-      allowTemporaryObjects: temporary,
+      allowWorkaround: temporaryObjects,
       batch: new InstanceBatch({ keepRawParts: false }),
       ...backgroundRunsOf(toolSet),
       ...scriptRunsOf(toolSet),
@@ -268,10 +269,11 @@ async function httpTools(
   const mcp = new StreamableHttpServer(
     registryOf(toolSet, 'http', {
       dataTools: true,
+      workaround: temporaryObjects,
       temporaryObjects: temporary,
     }),
     {
-      allowTemporaryObjects: temporary,
+      allowWorkaround: temporaryObjects,
       host: '127.0.0.1',
       port: 0,
       batch: { keepRawParts: false },
@@ -317,7 +319,7 @@ export function binaryClient(
 /**
  * A client of a server of `toolSet` on `transport`, started as
  * {@link binaryClient} starts one; with `temporaryObjects`, as
- * `--allow-temporary-objects` starts it.
+ * `--allow-workaround` starts it.
  */
 export async function toolSetClient(
   transport: ServedTransport,
@@ -327,13 +329,17 @@ export async function toolSetClient(
 ): Promise<BinaryClient> {
   const client = new Client({ name: 'binary-client', version: '1' });
   const temporary = temporaryObjectsOf(temporaryObjects);
-  const served = { dataTools: true, temporaryObjects: temporary };
+  const served = {
+    dataTools: true,
+    workaround: temporaryObjects,
+    temporaryObjects: temporary,
+  };
   if (transport === 'stdio') {
     const server = new StdioServer(
       registryOf(toolSet, 'stdio', served),
       undefined,
       {
-        allowTemporaryObjects: temporary,
+        allowWorkaround: temporaryObjects,
         batch: new InstanceBatch({ keepRawParts: false }),
         ...backgroundRunsOf(toolSet),
         ...scriptRunsOf(toolSet),
@@ -347,7 +353,7 @@ export async function toolSetClient(
   }
   const headers = sapHeaders(standIn.url);
   const mcp = new StreamableHttpServer(registryOf(toolSet, 'http', served), {
-    allowTemporaryObjects: temporary,
+    allowWorkaround: temporaryObjects,
     host: '127.0.0.1',
     port: 0,
     batch: { keepRawParts: false },
@@ -422,7 +428,7 @@ export interface PromptListing {
   readonly profile: 'full' | 'tiny';
   /** The binary's own tool set, the one its server was started with. */
   readonly toolSet: ToolSet;
-  /** Whether it was started with `--allow-temporary-objects`. */
+  /** Whether it was started with `--allow-workaround`. */
   readonly temporaryObjects: boolean;
   readonly prompts: readonly ListedPrompt[];
 }

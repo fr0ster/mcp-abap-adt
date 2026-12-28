@@ -34,7 +34,7 @@ export type TemporaryStatus = {
   readonly prefix: string;
 };
 
-/** The permission as a server started with `--allow-temporary-objects` on premise tells it. */
+/** The permission as a server started with `--allow-workaround` on premise tells it. */
 export const TEMPORARY_ALLOWED: TemporaryStatus = {
   allowed: true,
   package: '$TMP',

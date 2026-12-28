@@ -19,7 +19,7 @@ import {
   skipSapAnswers,
   substringLineMatch,
   temporaryObjectsServed,
-  temporaryObjectsStartLine,
+  workaroundStartLine,
 } from '@mcp-abap-adt/lib/embeddable';
 import { installTransportShutdown } from '@mcp-abap-adt/lib/http-transport';
 import { noopLogger } from '@mcp-abap-adt/lib/logger';
@@ -250,8 +250,9 @@ export async function launch(
     'http',
     {
       dataTools: config.enableDataTools === true,
+      workaround: config.allowWorkaround === true,
       temporaryObjects: temporaryObjectsServed(
-        config.allowTemporaryObjects,
+        config.allowWorkaround,
         config.systemType,
       ),
     },
@@ -279,8 +280,9 @@ export async function launch(
     // request header does.
     {
       dataTools: config.enableDataTools === true,
+      workaround: config.allowWorkaround === true,
       temporaryObjects: temporaryObjectsServed(
-        config.allowTemporaryObjects,
+        config.allowWorkaround,
         config.systemType,
       ),
     },
@@ -296,9 +298,9 @@ export async function launch(
   );
   deps.stderr(restricted.startLine);
   for (const line of start.startLines) deps.stderr(line);
-  // --allow-temporary-objects: named on the start log when it is on.
-  const temporaryLine = temporaryObjectsStartLine(
-    config.allowTemporaryObjects,
+  // --allow-workaround: named on the start log when it is on.
+  const temporaryLine = workaroundStartLine(
+    config.allowWorkaround,
     config.systemType,
   );
   if (temporaryLine !== undefined) deps.stderr(temporaryLine);
@@ -345,8 +347,8 @@ export async function launch(
       backgroundRuns: new InMemoryBackgroundRuns(),
     }),
     ...(scriptRuns !== undefined && { scriptRunOwner: scriptRuns }),
-    // --allow-temporary-objects: the server's rule over its script runs.
-    allowTemporaryObjects: config.allowTemporaryObjects === true,
+    // --allow-workaround: the server's rule over its script runs.
+    allowWorkaround: config.allowWorkaround === true,
     // --set: what `mcp.writes` tells a script run (`rw` writes).
     scriptWrites: scriptWritesOf(toolSet),
     // The guides unless --guides=off, and the script library unless

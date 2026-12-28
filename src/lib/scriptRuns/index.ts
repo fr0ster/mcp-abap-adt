@@ -102,12 +102,12 @@ export type {
   StartRefusal,
 } from './start';
 export {
-  ALLOW_TEMPORARY_OBJECTS,
+  ALLOW_WORKAROUND,
   TEMPORARY_PACKAGE,
   TEMPORARY_PREFIX,
   type TemporaryObjectsStatus,
   temporaryObjectsServed,
-  temporaryObjectsStartLine,
   temporaryObjectsStatus,
+  workaroundStartLine,
 } from './temporaryObjects';
 export { isScriptRunTool } from './tools';

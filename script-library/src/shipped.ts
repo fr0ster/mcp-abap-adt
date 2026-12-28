@@ -30470,7 +30470,7 @@ return logon === undefined ? answer : { summary: { ...answer.summary, logon }, d
  * messages; stores each in a session resource, returns the index and counts.
  * @input {
  *   "type": "object",
- *   "description": "Reads application logs (SLG1), which ADT does not serve: the log headers from the log table BALHDR, by log object, subobject, external number (a * pattern), date and user, or by log number; then all their messages with one call of BAPI_APPLICATIONLOG_GETDETAIL for the whole list, inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Where the run's RFC destination allows BAPI_APPLICATIONLOG_GETDETAIL, the messages are read with it directly, no class created. The headers are read with the SQL read where the server serves it (no class is created when no log matches), else by the helper class itself. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RAL_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there.",
+ *   "description": "Reads application logs (SLG1), which ADT does not serve: the log headers from the log table BALHDR, by log object, subobject, external number (a * pattern), date and user, or by log number; then all their messages with one call of BAPI_APPLICATIONLOG_GETDETAIL for the whole list, inside a temporary helper class, only where the server allows temporary objects (--allow-workaround; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Where the run's RFC destination allows BAPI_APPLICATIONLOG_GETDETAIL, the messages are read with it directly, no class created. The headers are read with the SQL read where the server serves it (no class is created when no log matches), else by the helper class itself. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RAL_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there.",
  *   "properties": {
  *     "lognumbers": {"type": "array", "items": {"type": "string"}, "description": "The log numbers, as SLG1 shows them (leading zeros may be left out)."},
  *     "object": {"type": "string", "description": "The log object."},
@@ -30676,13 +30676,13 @@ if (numbers.length === 0 && object === undefined) throw new Error('give lognumbe
 
 /**
  * Where and under which name a temporary helper class may be created: the
- * server's rule (\`--allow-temporary-objects\`), as \`mcp.temporaryObjects\`
+ * server's rule (\`--allow-workaround\`), as \`mcp.temporaryObjects\`
  * tells it. Without the permission no class is created.
  */
 const temporary = mcp.temporaryObjects;
 
 /** The way through a temporary helper class, as a lacking read names it. */
-const HELPER_WAY = 'a temporary helper class (start the server with --allow-temporary-objects)';
+const HELPER_WAY = 'a temporary helper class (start the server with --allow-workaround)';
 
 /** Whether \`module\` can be called here: an RFC destination whose allow list holds it. */
 const callable = (module) => mcp.rfc.connected && mcp.rfc.modules.includes(module);
@@ -31480,7 +31480,7 @@ return stored({
  * they enhance; stores each include in a session resource, returns the index.
  * @input {
  *   "type": "object",
- *   "description": "Reads the code of class enhancements — which ADT does not serve. Where the run's RFC destination allows RPY_PROGRAM_READ, each include is read with it, no class created: the includes listed in TRDIR by the SQL read where it is served, else E, EIMP and EM001, EM002, … in turn until one is not found. Else through a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): creates it in the package and under the name the server gives, writes its main method to find the includes of each enhancement (TRDIR: the include named after it, padded with = to 30 characters and followed by E, and every one whose name continues it — EIMP, EM001, EM002, …) and READ REPORT each, writing every line out; activates it, runs it, takes the lines from its console output, and deletes it at the end, also when a step failed. Given a class, it first finds the class's active class enhancements (ENHOBJ with ENHHEADER, tool CLASENH): by SQL where the SQL read is served; else, over RFC, by the class's where-used list (each class enhancement it names whose E include RPY_PROGRAM_READ finds and whose EIMP makes it a friend of the class); else inside the helper class. The worked example of the helper-class workaround. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RCE_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there. Over RFC the module's exception NOT_FOUND ends the EMnnn includes; any other failure of the module is an error. An enhancement given by name with no include is an error.",
+ *   "description": "Reads the code of class enhancements — which ADT does not serve. Where the run's RFC destination allows RPY_PROGRAM_READ, each include is read with it, no class created: the includes listed in TRDIR by the SQL read where it is served, else E, EIMP and EM001, EM002, … in turn until one is not found. Else through a temporary helper class, only where the server allows temporary objects (--allow-workaround; else it says so and creates nothing): creates it in the package and under the name the server gives, writes its main method to find the includes of each enhancement (TRDIR: the include named after it, padded with = to 30 characters and followed by E, and every one whose name continues it — EIMP, EM001, EM002, …) and READ REPORT each, writing every line out; activates it, runs it, takes the lines from its console output, and deletes it at the end, also when a step failed. Given a class, it first finds the class's active class enhancements (ENHOBJ with ENHHEADER, tool CLASENH): by SQL where the SQL read is served; else, over RFC, by the class's where-used list (each class enhancement it names whose E include RPY_PROGRAM_READ finds and whose EIMP makes it a friend of the class); else inside the helper class. The worked example of the helper-class workaround. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RCE_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there. Over RFC the module's exception NOT_FOUND ends the EMnnn includes; any other failure of the module is an error. An enhancement given by name with no include is an error.",
  *   "properties": {
  *     "enhancement": {"type": "string", "description": "With enhancement: the class enhancement's name (an enhancement implementation of a class); all its includes are read."},
  *     "class": {"type": "string", "description": "With class: the enhanced class; each of its active class enhancements is found and all its includes read."}
@@ -31658,13 +31658,13 @@ if (enhanced !== undefined && !plainName(enhanced)) {
 }
 /**
  * Where and under which name a temporary helper class may be created: the
- * server's rule (\`--allow-temporary-objects\`), as \`mcp.temporaryObjects\`
+ * server's rule (\`--allow-workaround\`), as \`mcp.temporaryObjects\`
  * tells it. Without the permission no class is created.
  */
 const temporary = mcp.temporaryObjects;
 
 /** The way through a temporary helper class, as a lacking read names it. */
-const HELPER_WAY = 'a temporary helper class (start the server with --allow-temporary-objects)';
+const HELPER_WAY = 'a temporary helper class (start the server with --allow-workaround)';
 
 /** Whether \`module\` can be called here: an RFC destination whose allow list holds it. */
 const callable = (module) => mcp.rfc.connected && mcp.rfc.modules.includes(module);
@@ -32082,7 +32082,7 @@ return stored({
  * not serve; stores each in a session resource, returns the index and counts.
  * @input {
  *   "type": "object",
- *   "description": "Reads object documentation and message long texts (SE61 documents: a data element's, a function module's, a class's, a message's long text, …), which ADT does not serve: each document's newest active version, line by line in SAP's ITF. With the SQL read served it reads the document tables (DOKHL, DOKTL) and creates nothing; else it calls DOCU_GET for each document inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RDO_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there.",
+ *   "description": "Reads object documentation and message long texts (SE61 documents: a data element's, a function module's, a class's, a message's long text, …), which ADT does not serve: each document's newest active version, line by line in SAP's ITF. With the SQL read served it reads the document tables (DOKHL, DOKTL) and creates nothing; else it calls DOCU_GET for each document inside a temporary helper class, only where the server allows temporary objects (--allow-workaround; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RDO_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there.",
  *   "properties": {
  *     "documents": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "string"}, "object": {"type": "string"}, "language": {"type": "string"}, "type": {"enum": ["E", "T"]}}, "required": ["id", "object"]}, "description": "The documents, each { id, object, language?, type? }: id the document class (DE data element, FU function module, CL class, NA message long text, …), object its name as SE61 keeps it, language a one-letter SAP language key where it differs from the top-level language, type E or T (without it: where SQL is read, the newest active version of either, E before T in the same version; in the helper class E, as DOCU_GET reads by default, so a document with a T version only is found by SQL alone)."},
  *     "messages": {"type": "array", "items": {"type": "object", "properties": {"class": {"type": "string"}, "number": {"type": ["integer", "string"]}, "language": {"type": "string"}}, "required": ["class", "number"]}, "description": "Message long texts, each { class, number, language? }: the message class and the message number, language where it differs from the top-level language; read as the document NA <class><number>."},
@@ -32288,13 +32288,13 @@ if (asked.length === 0) throw new Error('give documents or messages, at least on
 
 /**
  * Where and under which name a temporary helper class may be created: the
- * server's rule (\`--allow-temporary-objects\`), as \`mcp.temporaryObjects\`
+ * server's rule (\`--allow-workaround\`), as \`mcp.temporaryObjects\`
  * tells it. Without the permission no class is created.
  */
 const temporary = mcp.temporaryObjects;
 
 /** The way through a temporary helper class, as a lacking read names it. */
-const HELPER_WAY = 'a temporary helper class (start the server with --allow-temporary-objects)';
+const HELPER_WAY = 'a temporary helper class (start the server with --allow-workaround)';
 
 /** Whether \`module\` can be called here: an RFC destination whose allow list holds it. */
 const callable = (module) => mcp.rfc.connected && mcp.rfc.modules.includes(module);
@@ -32621,7 +32621,7 @@ return stored({ documents, route: 'helper-class', ...helper });
  * for each its spot, interface, implementations with their classes and whether each is active; stores each in a session resource, returns the index and counts.
  * @input {
  *   "type": "object",
- *   "description": "Reads the implementations of enhancements, which ADT lists for none of them: each one by ADT first, then what only SAP's tables hold by the SQL read, else by a temporary helper class; route names the last way taken. adt: a new BAdI's definition found by its exact name, its spot and interface read, the interface's where-used list naming its enhancement implementations, each read for its implementations, classes and active state; a classic BAdI's interface IF_EX_<name> (SAP's convention) and the classes its where-used list names, SAP's proxy left out; a customer exit's function, its group and the code of the includes it names. sql (--enable-data-tools) adds what only the tables hold: for a new BAdI BADI_MAIN (single use, default class), and where ADT could not read it BADI_SPOT and BADI_IMPL (its active implementations); for a classic BAdI SXS_ATTR, SXS_INTER and SXC_EXIT, SXC_ATTR, SXC_CLASS; for a customer exit function MODSAP, MODACT and MODATTR, and who calls it from SAP's cross-reference index (CROSS, type F: CALL FUNCTION and CALL CUSTOMER-FUNCTION) with the programs of each calling include (D010INC). helper-class (--allow-temporary-objects, no SQL read): the same tables read by a temporary helper class in the package and under the name the server gives, deleted at the end, also when a step failed. adt alone (neither): what only the tables hold (a customer exit's callers included) is a named gap. Takes the names, or the enhancement_calls table of a code-facts run. Creates nothing but the helper class.",
+ *   "description": "Reads the implementations of enhancements, which ADT lists for none of them: each one by ADT first, then what only SAP's tables hold by the SQL read, else by a temporary helper class; route names the last way taken. adt: a new BAdI's definition found by its exact name, its spot and interface read, the interface's where-used list naming its enhancement implementations, each read for its implementations, classes and active state; a classic BAdI's interface IF_EX_<name> (SAP's convention) and the classes its where-used list names, SAP's proxy left out; a customer exit's function, its group and the code of the includes it names. sql (--enable-data-tools) adds what only the tables hold: for a new BAdI BADI_MAIN (single use, default class), and where ADT could not read it BADI_SPOT and BADI_IMPL (its active implementations); for a classic BAdI SXS_ATTR, SXS_INTER and SXC_EXIT, SXC_ATTR, SXC_CLASS; for a customer exit function MODSAP, MODACT and MODATTR, and who calls it from SAP's cross-reference index (CROSS, type F: CALL FUNCTION and CALL CUSTOMER-FUNCTION) with the programs of each calling include (D010INC). helper-class (--allow-workaround, no SQL read): the same tables read by a temporary helper class in the package and under the name the server gives, deleted at the end, also when a step failed. adt alone (neither): what only the tables hold (a customer exit's callers included) is a named gap. Takes the names, or the enhancement_calls table of a code-facts run. Creates nothing but the helper class.",
  *   "properties": {
  *     "badis": {"type": "array", "items": {"type": ["string", "object"]}, "description": "With badis: new BAdIs (BAdI definitions of an enhancement spot), each its name, or { name, interface?, spot? } where the interface or the spot is known: a value given is used as it is."},
  *     "classic": {"type": "array", "items": {"type": ["string", "object"]}, "description": "With classic: classic BAdIs (BAdI definitions of SE18 of old), each its name, or { name, interface? } where the interface is known."},
@@ -32841,13 +32841,13 @@ if (factsUri !== undefined && !factsUri.startsWith('mcp-abap://')) throw new Err
 
 /**
  * Where and under which name a temporary helper class may be created: the
- * server's rule (\`--allow-temporary-objects\`), as \`mcp.temporaryObjects\`
+ * server's rule (\`--allow-workaround\`), as \`mcp.temporaryObjects\`
  * tells it. Without the permission no class is created.
  */
 const temporary = mcp.temporaryObjects;
 
 /** The way through a temporary helper class, as a lacking read names it. */
-const HELPER_WAY = 'a temporary helper class (start the server with --allow-temporary-objects)';
+const HELPER_WAY = 'a temporary helper class (start the server with --allow-workaround)';
 
 /** The error of a read with no way here: what it needs, and each way it could take. */
 function lacking(need, ways) {
@@ -33389,7 +33389,7 @@ function unread(badi) {
 }
 
 /** What only the tables hold, as a gap of route adt names it. */
-const TABLES_WAY = 'the SQL read (GetSqlQuery: start the server with --enable-data-tools) or a temporary helper class (start the server with --allow-temporary-objects)';
+const TABLES_WAY = 'the SQL read (GetSqlQuery: start the server with --enable-data-tools) or a temporary helper class (start the server with --allow-workaround)';
 
 /** The where-used list of an object: its result items, a shortfall kept; a list not read is an error. */
 async function usersOf(type, name, key) {
@@ -33606,7 +33606,7 @@ return stored({
  * not read said first in the summary.
  * @input {
  *   "type": "object",
- *   "description": "Reads the field catalog of tables, structures and database views: each field's position, offset, domain, check table, internal type and lengths, conversion exit, lowercase flag, labels and fixed values, added to the resolved field list of GetDdicFields. Each object is read by the routes in this order, each only for what the ones before it did not give: the field list by GetDdicFields, read for every object side by side; then the dictionary tables by the SQL read where the server serves it (--enable-data-tools): DD03L joined with DD04L, DD04T and DD03T in one read for every object (positions, domains, check tables, internal types and lengths, references, output lengths, conversion exits, lowercase flags, labels), and DD07L with DD07T in one more for the fixed values; then, for what is still unread — the offsets always, which no table holds —, DDIF_FIELDINFO_GET (ALL_TYPES and DO_NOT_WRITE: it writes nothing) over RFC where the run's RFC destination allows it (one call per object, and one per field for fixed values the SQL read did not give); else the same module inside one temporary helper class for every object still lacking, only where the server allows temporary objects (--allow-temporary-objects): created in the package and under the name the server gives (the server's prefix, RFD_ and 8 hex digits), run as the user, its result read from its console output, and deleted at the end, also when a step failed. Without language the labels are read in the logon language: the SQL read finds it by matching the field list's texts in DD04T. A route refused for one object or one kind of fact leaves the others read.",
+ *   "description": "Reads the field catalog of tables, structures and database views: each field's position, offset, domain, check table, internal type and lengths, conversion exit, lowercase flag, labels and fixed values, added to the resolved field list of GetDdicFields. Each object is read by the routes in this order, each only for what the ones before it did not give: the field list by GetDdicFields, read for every object side by side; then the dictionary tables by the SQL read where the server serves it (--enable-data-tools): DD03L joined with DD04L, DD04T and DD03T in one read for every object (positions, domains, check tables, internal types and lengths, references, output lengths, conversion exits, lowercase flags, labels), and DD07L with DD07T in one more for the fixed values; then, for what is still unread — the offsets always, which no table holds —, DDIF_FIELDINFO_GET (ALL_TYPES and DO_NOT_WRITE: it writes nothing) over RFC where the run's RFC destination allows it (one call per object, and one per field for fixed values the SQL read did not give); else the same module inside one temporary helper class for every object still lacking, only where the server allows temporary objects (--allow-workaround): created in the package and under the name the server gives (the server's prefix, RFD_ and 8 hex digits), run as the user, its result read from its console output, and deleted at the end, also when a step failed. Without language the labels are read in the logon language: the SQL read finds it by matching the field list's texts in DD04T. A route refused for one object or one kind of fact leaves the others read.",
  *   "properties": {
  *     "objects": {"type": "array", "items": {"type": "string"}, "description": "The tables, structures or database views."},
  *     "language": {"type": "string", "description": "The one-letter SAP language key of the labels and fixed value texts (default the logon language)."}
@@ -34229,7 +34229,7 @@ async function catalogsInClass(wanted) {
 const HOW = {
   sql: \`start the server with --enable-data-tools (and, where restrictions.allowed-tables is set, allow DD03L, DD03T, DD04L, DD04T, DD07L and DD07T)\`,
   rfc: \`an RFC destination (--connection-type=rfc) whose rfc.allow lists \${MODULE}\`,
-  temporary: 'start the server with --allow-temporary-objects',
+  temporary: 'start the server with --allow-workaround',
 };
 
 /** Why the RFC route is not there, in words. */
@@ -34839,7 +34839,7 @@ return stored({
  * what was not read said first in the summary.
  * @input {
  *   "type": "object",
- *   "description": "Reads SAPscript texts (standard texts of SO10, the long texts of documents and master data), which ADT does not serve. Each text is read by the routes in this order, each only for what the ones before it did not give. The headers — the texts a * pattern or a missing language names, and each text's title, creation and last change — from the text header table STXH by the SQL read where the server serves it (--enable-data-tools), one read for every text; where it serves none (a release without the data preview), by RFC_READ_TABLE where the run's RFC destination allows it, its limits kept (a row it refuses as wider than 512 characters: the fields in parts, each the row's key and one field, joined on the key; a condition line of 72: the condition in lines). A text STXH counts no line of is answered with none. Where no table read gives a key's headers (neither serves them, or its condition is longer than a line of RFC_READ_TABLE), a temporary class selects STXH for it, only where the server allows temporary objects (--allow-temporary-objects; else nothing is created); without the class a text named by its whole key is read by its lines alone (its title, creation and change said unread) and a pattern is said unread. The lines by RFC_READ_TEXT, one call for every text, where the RFC destination allows it; a text it answers no line of, and every text where it is not allowed, by READ_TEXT inside a temporary class (where the class selects STXH and RFC_READ_TEXT is not allowed, the same class reads the lines). A temporary class is created in the package and under the name the server gives (the server's prefix, RST_ and 8 hex digits), run as the user, its result read from its console output, and deleted at the end, also when a step failed; after one that failed no other is created. A route refused for one text leaves the others read.",
+ *   "description": "Reads SAPscript texts (standard texts of SO10, the long texts of documents and master data), which ADT does not serve. Each text is read by the routes in this order, each only for what the ones before it did not give. The headers — the texts a * pattern or a missing language names, and each text's title, creation and last change — from the text header table STXH by the SQL read where the server serves it (--enable-data-tools), one read for every text; where it serves none (a release without the data preview), by RFC_READ_TABLE where the run's RFC destination allows it, its limits kept (a row it refuses as wider than 512 characters: the fields in parts, each the row's key and one field, joined on the key; a condition line of 72: the condition in lines). A text STXH counts no line of is answered with none. Where no table read gives a key's headers (neither serves them, or its condition is longer than a line of RFC_READ_TABLE), a temporary class selects STXH for it, only where the server allows temporary objects (--allow-workaround; else nothing is created); without the class a text named by its whole key is read by its lines alone (its title, creation and change said unread) and a pattern is said unread. The lines by RFC_READ_TEXT, one call for every text, where the RFC destination allows it; a text it answers no line of, and every text where it is not allowed, by READ_TEXT inside a temporary class (where the class selects STXH and RFC_READ_TEXT is not allowed, the same class reads the lines). A temporary class is created in the package and under the name the server gives (the server's prefix, RST_ and 8 hex digits), run as the user, its result read from its console output, and deleted at the end, also when a step failed; after one that failed no other is created. A route refused for one text leaves the others read.",
  *   "properties": {
  *     "texts": {"type": "array", "items": {"type": "object", "properties": {"object": {"type": "string"}, "name": {"type": "string"}, "id": {"type": "string"}, "language": {"type": "string"}}, "required": ["object", "name", "id"]}, "description": "The texts, each { object, name, id, language? }: the text object (TEXT for a standard text), the text name (a * pattern finds every matching one; a _ or a % in it is itself), the text ID (ST for a standard text) and a one-letter SAP language key (absent: every language)."}
  *   },
@@ -34970,7 +34970,7 @@ const READER = 'RFC_READ_TEXT';
 /** How each route is opened, as an unread fact says it. */
 const HOW = {
   sql: 'start the server with --enable-data-tools (and, where restrictions.allowed-tables is set, allow STXH)',
-  temporary: 'start the server with --allow-temporary-objects',
+  temporary: 'start the server with --allow-workaround',
 };
 
 /** How the RFC route of \`module\` is opened, as an unread fact says it. */
@@ -35764,7 +35764,7 @@ if (headerRead.refused !== undefined && !temporary.allowed && (!callable(READER)
     \`the SQL read (\${SQL_TOOL}: start the server with --enable-data-tools; \${headerRead.refused})\`,
     \`\${READ_TABLE} over RFC where the server serves no SQL read (an RFC destination with it on the allow list)\`,
     ...(exact.length === 0 ? [] : [\`\${READER} over RFC for a text named by its whole key (an RFC destination with it on the allow list)\`]),
-    'a temporary class (start the server with --allow-temporary-objects)',
+    'a temporary class (start the server with --allow-workaround)',
   ];
   throw lacking('the texts', ways);
 }
@@ -36014,7 +36014,7 @@ return { summary, data };
  * does not serve; stores them in session resources, returns the index and counts.
  * @input {
  *   "type": "object",
- *   "description": "Reads the table keys of transport requests (E071K: which entries of a table, a view or a customizing object a request carries), which ADT does not serve — the transport tools name such an entry, never its keys. A request is read with its tasks. With the SQL read served it reads the request tables (E070, E071K) and creates nothing; else the same SELECT runs inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RTK_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there.",
+ *   "description": "Reads the table keys of transport requests (E071K: which entries of a table, a view or a customizing object a request carries), which ADT does not serve — the transport tools name such an entry, never its keys. A request is read with its tasks. With the SQL read served it reads the request tables (E070, E071K) and creates nothing; else the same SELECT runs inside a temporary helper class, only where the server allows temporary objects (--allow-workaround; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RTK_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there.",
  *   "properties": {
  *     "requests": {"type": "array", "items": {"type": "string"}, "description": "The transport requests or tasks."}
  *   },
@@ -36179,13 +36179,13 @@ if (requests.length === 0) throw new Error('requests must name a transport reque
 
 /**
  * Where and under which name a temporary helper class may be created: the
- * server's rule (\`--allow-temporary-objects\`), as \`mcp.temporaryObjects\`
+ * server's rule (\`--allow-workaround\`), as \`mcp.temporaryObjects\`
  * tells it. Without the permission no class is created.
  */
 const temporary = mcp.temporaryObjects;
 
 /** The way through a temporary helper class, as a lacking read names it. */
-const HELPER_WAY = 'a temporary helper class (start the server with --allow-temporary-objects)';
+const HELPER_WAY = 'a temporary helper class (start the server with --allow-workaround)';
 
 /** Whether \`module\` can be called here: an RFC destination whose allow list holds it. */
 const callable = (module) => mcp.rfc.connected && mcp.rfc.modules.includes(module);
@@ -36491,7 +36491,7 @@ return stored({ requests: answers, route: 'helper-class', ...helper });
  * and, on request, one version's code; stores it in session resources, returns the index.
  * @input {
  *   "type": "object",
- *   "description": "Reads the version history ADT does not serve (a package, a view, a message class, an enhancement implementation, a data element or a domain where the version tools list none, …): the version directory lists the versions (SVRS_GET_VERSION_DIRECTORY_46 in the helper class) and, when asked, one version's code is read — a program include (REPS) with SVRS_GET_REPS_FROM_OBJECT; an enhancement implementation (ENHO), any version, the way SAP's own version compare reads it (CL_ENH_FACTORY=>GET_ENHANCEMENT with that versno, then GET_DATA): a class enhancement's E and EIMP includes and a summary of what it adds, a hook implementation's sources by position, a BAdI implementation's BAdIs, classes, flags and filter values, an interface enhancement's methods, attributes and events, a function group enhancement's parameters per function module, a Web Dynpro enhancement's controllers, new code and views; a data element (DTED) or a domain (DOMD), any version, with SVRS_GET_VERSION_DTED_40 / SVRS_GET_VERSION_DOMD_40, rendered as text: a data element's domain, type, length, decimals and texts by language (description, short, medium, long and heading labels), a domain's type, length, decimals, conversion exit, value table, descriptions and fixed values with their texts. The version directory is read with the SQL read where the server serves it (VRSD), and a program include's version over the run's RFC destination with SVRS_GET_VERSION_REPS_40 where allowed: then no class is created. Everything else runs inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. The executable form of the version-history workaround. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RVH_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there. In the helper class, SVRS_GET_REPS_FROM_OBJECT reads a REPS version. An ENHO version gives, by its tool: a class enhancement its E include (built by CL_ENH_TOOL_CLASS=>GET_ENHINCINX_AND_EINCLUDE, which writes nothing), its EIMP include and a summary; a hook implementation each implementation's spot, position and source; a BAdI implementation its spot and each implementation's BAdI definition, implementing class, active and is_default flags and filter values; an interface enhancement its added attributes, methods with their parameters, and events; a function group enhancement each function module with the parameters it adds, by kind (importing, exporting, changing, tables); a Web Dynpro enhancement its controllers with their new code (code_body) and its views; these rows come component by component (RTTI), a table as its row count (<name>_count); any other tool (a Web Dynpro configuration enhancement) is named alone. A DTED or DOMD version (0 the active one, read from the dictionary) is written row by row of DD04V and DD04TV, or DD01V, DD01TV, DD07V and DD07TV: a data element's domain, type, length, decimals, output length, the flags that are set (conversion exit, value table, parameter ID, search help, change document, original language), who changed it last and its texts per language with their lengths; a domain's type, length, decimals, output length, conversion exit, value table and other set flags, who changed it last, its descriptions per language and its fixed values, each a value or an interval with its texts per language. Both modules only read. A definition is missing where SAP keeps no such version, the object has only inactive or deleted forms, or SAP stored the version empty. A directory that lists none is an empty list with a note, and a version asked for is read all the same.",
+ *   "description": "Reads the version history ADT does not serve (a package, a view, a message class, an enhancement implementation, a data element or a domain where the version tools list none, …): the version directory lists the versions (SVRS_GET_VERSION_DIRECTORY_46 in the helper class) and, when asked, one version's code is read — a program include (REPS) with SVRS_GET_REPS_FROM_OBJECT; an enhancement implementation (ENHO), any version, the way SAP's own version compare reads it (CL_ENH_FACTORY=>GET_ENHANCEMENT with that versno, then GET_DATA): a class enhancement's E and EIMP includes and a summary of what it adds, a hook implementation's sources by position, a BAdI implementation's BAdIs, classes, flags and filter values, an interface enhancement's methods, attributes and events, a function group enhancement's parameters per function module, a Web Dynpro enhancement's controllers, new code and views; a data element (DTED) or a domain (DOMD), any version, with SVRS_GET_VERSION_DTED_40 / SVRS_GET_VERSION_DOMD_40, rendered as text: a data element's domain, type, length, decimals and texts by language (description, short, medium, long and heading labels), a domain's type, length, decimals, conversion exit, value table, descriptions and fixed values with their texts. The version directory is read with the SQL read where the server serves it (VRSD), and a program include's version over the run's RFC destination with SVRS_GET_VERSION_REPS_40 where allowed: then no class is created. Everything else runs inside a temporary helper class, only where the server allows temporary objects (--allow-workaround; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. The executable form of the version-history workaround. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RVH_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there. In the helper class, SVRS_GET_REPS_FROM_OBJECT reads a REPS version. An ENHO version gives, by its tool: a class enhancement its E include (built by CL_ENH_TOOL_CLASS=>GET_ENHINCINX_AND_EINCLUDE, which writes nothing), its EIMP include and a summary; a hook implementation each implementation's spot, position and source; a BAdI implementation its spot and each implementation's BAdI definition, implementing class, active and is_default flags and filter values; an interface enhancement its added attributes, methods with their parameters, and events; a function group enhancement each function module with the parameters it adds, by kind (importing, exporting, changing, tables); a Web Dynpro enhancement its controllers with their new code (code_body) and its views; these rows come component by component (RTTI), a table as its row count (<name>_count); any other tool (a Web Dynpro configuration enhancement) is named alone. A DTED or DOMD version (0 the active one, read from the dictionary) is written row by row of DD04V and DD04TV, or DD01V, DD01TV, DD07V and DD07TV: a data element's domain, type, length, decimals, output length, the flags that are set (conversion exit, value table, parameter ID, search help, change document, original language), who changed it last and its texts per language with their lengths; a domain's type, length, decimals, output length, conversion exit, value table and other set flags, who changed it last, its descriptions per language and its fixed values, each a value or an interval with its texts per language. Both modules only read. A definition is missing where SAP keeps no such version, the object has only inactive or deleted forms, or SAP stored the version empty. A directory that lists none is an empty list with a note, and a version asked for is read all the same.",
  *   "properties": {
  *     "name": {"type": "string", "description": "The object's name as the version directory (VRSD) keeps it: a program include padded with = as SAP pads it, a class enhancement by its own name."},
  *     "type": {"type": "string", "description": "The version object type (VRSD-OBJTYPE): DTED data element, DOMD domain, DEVC package, VIED view, TABD table, MSAD message class, MESS message, ENHO enhancement implementation, REPS program or include source; DTEL, DOMA, VIEW, TABL and MSAG are taken for theirs."},
@@ -36718,13 +36718,13 @@ const RENDERED = ['CLASENH', 'HOOK_IMPL', 'BADI_IMPL', 'INTFENH', 'FUGRENH', 'WD
 
 /**
  * Where and under which name a temporary helper class may be created: the
- * server's rule (\`--allow-temporary-objects\`), as \`mcp.temporaryObjects\`
+ * server's rule (\`--allow-workaround\`), as \`mcp.temporaryObjects\`
  * tells it. Without the permission no class is created.
  */
 const temporary = mcp.temporaryObjects;
 
 /** The way through a temporary helper class, as a lacking read names it. */
-const HELPER_WAY = 'a temporary helper class (start the server with --allow-temporary-objects)';
+const HELPER_WAY = 'a temporary helper class (start the server with --allow-workaround)';
 
 /** Whether \`module\` can be called here: an RFC destination whose allow list holds it. */
 const callable = (module) => mcp.rfc.connected && mcp.rfc.modules.includes(module);
@@ -37512,7 +37512,7 @@ return stored({ ...answerOf(read.versions, read.code, read.enhancement, read.def
  * returns { summary, data }, what was not read said first in the summary.
  * @input {
  *   "type": "object",
- *   "description": "Reads or writes the screens (dynpros) of programs, which ADT does not serve. action read: each screen's type, its titles and its field texts in every language from the screen tables (D020S, D020T, D021T) by the SQL read where the server serves it (--enable-data-tools), one read per table for every screen; its header, containers, fields, flow logic and params by RPY_DYNPRO_READ inside one temporary class, only where the server allows temporary objects (--allow-temporary-objects), which also selects the screen tables the SQL read did not give. A route refused for one table leaves the others read. action write: one screen in the shape read answers it (program, screen, header, containers, fields, flow_logic, params) is written by RPY_DYNPRO_INSERT inside a temporary class, only where the server allows temporary objects: a screen number the program does not have yet creates the screen, one it has is replaced; RPY_DYNPRO_INSERT takes and releases the screen's lock itself (RS_ACCESS_PERMISSION), records it in the transport request given (RS_CORR_INSERT; none for a local package), generates the screen (GENERATE DYNPRO) and commits; the same class then reads the screen back with RPY_DYNPRO_READ. SAP's refusal (its exception and message) is the run's error, as SAP gives it; nothing is retried. The class is created in the package and under the name the server gives (the server's prefix, RSC_ or WSC_ and 8 hex digits), runs as the user, its result read from its console output, and is deleted at the end, also when a step failed.",
+ *   "description": "Reads or writes the screens (dynpros) of programs, which ADT does not serve. action read: each screen's type, its titles and its field texts in every language from the screen tables (D020S, D020T, D021T) by the SQL read where the server serves it (--enable-data-tools), one read per table for every screen; its header, containers, fields, flow logic and params by RPY_DYNPRO_READ inside one temporary class, only where the server allows temporary objects (--allow-workaround), which also selects the screen tables the SQL read did not give. A route refused for one table leaves the others read. action write: one screen in the shape read answers it (program, screen, header, containers, fields, flow_logic, params) is written by RPY_DYNPRO_INSERT inside a temporary class, only where the server allows temporary objects: a screen number the program does not have yet creates the screen, one it has is replaced; RPY_DYNPRO_INSERT takes and releases the screen's lock itself (RS_ACCESS_PERMISSION), records it in the transport request given (RS_CORR_INSERT; none for a local package), generates the screen (GENERATE DYNPRO) and commits; the same class then reads the screen back with RPY_DYNPRO_READ. SAP's refusal (its exception and message) is the run's error, as SAP gives it; nothing is retried. The class is created in the package and under the name the server gives (the server's prefix, RSC_ or WSC_ and 8 hex digits), runs as the user, its result read from its console output, and is deleted at the end, also when a step failed.",
  *   "properties": {
  *     "action": {"type": "string", "enum": ["read", "write"], "description": "read: read screens; write: write one screen."},
  *     "programs": {"type": "array", "items": {"type": "string"}, "description": "read: the programs whose screens are read: a report, a module pool, or a function group's main program (SAPL and the group's name)."},
@@ -37655,7 +37655,7 @@ const parallel = mcp.parallelCalls;
 /** How each route is opened, as an unread fact says it. */
 const HOW = {
   sql: 'start the server with --enable-data-tools (and, where restrictions.allowed-tables is set, allow D020S, D020T and D021T)',
-  temporary: 'start the server with --allow-temporary-objects',
+  temporary: 'start the server with --allow-workaround',
 };
 
 /** Why the class route is not there, in words. */
@@ -39460,7 +39460,7 @@ return logon === undefined ? answer : { summary: { ...answer.summary, logon }, d
  * messages; stores each in a session resource, returns the index and counts.
  * @input {
  *   "type": "object",
- *   "description": "Reads application logs (SLG1), which ADT does not serve: the log headers from the log table BALHDR, by log object, subobject, external number (a * pattern), date and user, or by log number; then all their messages with one call of BAPI_APPLICATIONLOG_GETDETAIL for the whole list, inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Where the run's RFC destination allows BAPI_APPLICATIONLOG_GETDETAIL, the messages are read with it directly, no class created. The headers are read with the SQL read where the server serves it (no class is created when no log matches), else by the helper class itself. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RAL_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there.",
+ *   "description": "Reads application logs (SLG1), which ADT does not serve: the log headers from the log table BALHDR, by log object, subobject, external number (a * pattern), date and user, or by log number; then all their messages with one call of BAPI_APPLICATIONLOG_GETDETAIL for the whole list, inside a temporary helper class, only where the server allows temporary objects (--allow-workaround; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Where the run's RFC destination allows BAPI_APPLICATIONLOG_GETDETAIL, the messages are read with it directly, no class created. The headers are read with the SQL read where the server serves it (no class is created when no log matches), else by the helper class itself. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RAL_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there.",
  *   "properties": {
  *     "lognumbers": {"type": "array", "items": {"type": "string"}, "description": "The log numbers, as SLG1 shows them (leading zeros may be left out)."},
  *     "object": {"type": "string", "description": "The log object."},
@@ -39663,13 +39663,13 @@ if (numbers.length === 0 && object === undefined) throw new Error('give lognumbe
 
 /**
  * Where and under which name a temporary helper class may be created: the
- * server's rule (\`--allow-temporary-objects\`), as \`mcp.temporaryObjects\`
+ * server's rule (\`--allow-workaround\`), as \`mcp.temporaryObjects\`
  * tells it. Without the permission no class is created.
  */
 const temporary = mcp.temporaryObjects;
 
 /** The way through a temporary helper class, as a lacking read names it. */
-const HELPER_WAY = 'a temporary helper class (start the server with --allow-temporary-objects)';
+const HELPER_WAY = 'a temporary helper class (start the server with --allow-workaround)';
 
 /** Whether \`module\` can be called here: an RFC destination whose allow list holds it. */
 const callable = (module) => mcp.rfc.connected && mcp.rfc.modules.includes(module);
@@ -40481,7 +40481,7 @@ return stored({
  * they enhance; stores each include in a session resource, returns the index.
  * @input {
  *   "type": "object",
- *   "description": "Reads the code of class enhancements — which ADT does not serve. Where the run's RFC destination allows RPY_PROGRAM_READ, each include is read with it, no class created: the includes listed in TRDIR by the SQL read where it is served, else E, EIMP and EM001, EM002, … in turn until one is not found. Else through a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): creates it in the package and under the name the server gives, writes its main method to find the includes of each enhancement (TRDIR: the include named after it, padded with = to 30 characters and followed by E, and every one whose name continues it — EIMP, EM001, EM002, …) and READ REPORT each, writing every line out; activates it, runs it, takes the lines from its console output, and deletes it at the end, also when a step failed. Given a class, it first finds the class's active class enhancements (ENHOBJ with ENHHEADER, tool CLASENH): by SQL where the SQL read is served; else, over RFC, by the class's where-used list (each class enhancement it names whose E include RPY_PROGRAM_READ finds and whose EIMP makes it a friend of the class); else inside the helper class. The worked example of the helper-class workaround. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RCE_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there. Over RFC the module's exception NOT_FOUND ends the EMnnn includes; any other failure of the module is an error. An enhancement given by name with no include is an error.",
+ *   "description": "Reads the code of class enhancements — which ADT does not serve. Where the run's RFC destination allows RPY_PROGRAM_READ, each include is read with it, no class created: the includes listed in TRDIR by the SQL read where it is served, else E, EIMP and EM001, EM002, … in turn until one is not found. Else through a temporary helper class, only where the server allows temporary objects (--allow-workaround; else it says so and creates nothing): creates it in the package and under the name the server gives, writes its main method to find the includes of each enhancement (TRDIR: the include named after it, padded with = to 30 characters and followed by E, and every one whose name continues it — EIMP, EM001, EM002, …) and READ REPORT each, writing every line out; activates it, runs it, takes the lines from its console output, and deletes it at the end, also when a step failed. Given a class, it first finds the class's active class enhancements (ENHOBJ with ENHHEADER, tool CLASENH): by SQL where the SQL read is served; else, over RFC, by the class's where-used list (each class enhancement it names whose E include RPY_PROGRAM_READ finds and whose EIMP makes it a friend of the class); else inside the helper class. The worked example of the helper-class workaround. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RCE_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there. Over RFC the module's exception NOT_FOUND ends the EMnnn includes; any other failure of the module is an error. An enhancement given by name with no include is an error.",
  *   "properties": {
  *     "enhancement": {"type": "string", "description": "With enhancement: the class enhancement's name (an enhancement implementation of a class); all its includes are read."},
  *     "class": {"type": "string", "description": "With class: the enhanced class; each of its active class enhancements is found and all its includes read."}
@@ -40656,13 +40656,13 @@ if (enhanced !== undefined && !plainName(enhanced)) {
 }
 /**
  * Where and under which name a temporary helper class may be created: the
- * server's rule (\`--allow-temporary-objects\`), as \`mcp.temporaryObjects\`
+ * server's rule (\`--allow-workaround\`), as \`mcp.temporaryObjects\`
  * tells it. Without the permission no class is created.
  */
 const temporary = mcp.temporaryObjects;
 
 /** The way through a temporary helper class, as a lacking read names it. */
-const HELPER_WAY = 'a temporary helper class (start the server with --allow-temporary-objects)';
+const HELPER_WAY = 'a temporary helper class (start the server with --allow-workaround)';
 
 /** Whether \`module\` can be called here: an RFC destination whose allow list holds it. */
 const callable = (module) => mcp.rfc.connected && mcp.rfc.modules.includes(module);
@@ -41101,7 +41101,7 @@ return stored({
  * not serve; stores each in a session resource, returns the index and counts.
  * @input {
  *   "type": "object",
- *   "description": "Reads object documentation and message long texts (SE61 documents: a data element's, a function module's, a class's, a message's long text, …), which ADT does not serve: each document's newest active version, line by line in SAP's ITF. With the SQL read served it reads the document tables (DOKHL, DOKTL) and creates nothing; else it calls DOCU_GET for each document inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RDO_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there.",
+ *   "description": "Reads object documentation and message long texts (SE61 documents: a data element's, a function module's, a class's, a message's long text, …), which ADT does not serve: each document's newest active version, line by line in SAP's ITF. With the SQL read served it reads the document tables (DOKHL, DOKTL) and creates nothing; else it calls DOCU_GET for each document inside a temporary helper class, only where the server allows temporary objects (--allow-workaround; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RDO_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there.",
  *   "properties": {
  *     "documents": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "string"}, "object": {"type": "string"}, "language": {"type": "string"}, "type": {"enum": ["E", "T"]}}, "required": ["id", "object"]}, "description": "The documents, each { id, object, language?, type? }: id the document class (DE data element, FU function module, CL class, NA message long text, …), object its name as SE61 keeps it, language a one-letter SAP language key where it differs from the top-level language, type E or T (without it: where SQL is read, the newest active version of either, E before T in the same version; in the helper class E, as DOCU_GET reads by default, so a document with a T version only is found by SQL alone)."},
  *     "messages": {"type": "array", "items": {"type": "object", "properties": {"class": {"type": "string"}, "number": {"type": ["integer", "string"]}, "language": {"type": "string"}}, "required": ["class", "number"]}, "description": "Message long texts, each { class, number, language? }: the message class and the message number, language where it differs from the top-level language; read as the document NA <class><number>."},
@@ -41304,13 +41304,13 @@ if (asked.length === 0) throw new Error('give documents or messages, at least on
 
 /**
  * Where and under which name a temporary helper class may be created: the
- * server's rule (\`--allow-temporary-objects\`), as \`mcp.temporaryObjects\`
+ * server's rule (\`--allow-workaround\`), as \`mcp.temporaryObjects\`
  * tells it. Without the permission no class is created.
  */
 const temporary = mcp.temporaryObjects;
 
 /** The way through a temporary helper class, as a lacking read names it. */
-const HELPER_WAY = 'a temporary helper class (start the server with --allow-temporary-objects)';
+const HELPER_WAY = 'a temporary helper class (start the server with --allow-workaround)';
 
 /** Whether \`module\` can be called here: an RFC destination whose allow list holds it. */
 const callable = (module) => mcp.rfc.connected && mcp.rfc.modules.includes(module);
@@ -41651,7 +41651,7 @@ return stored({ documents, route: 'helper-class', ...helper });
  * for each its spot, interface, implementations with their classes and whether each is active; stores each in a session resource, returns the index and counts.
  * @input {
  *   "type": "object",
- *   "description": "Reads the implementations of enhancements, which ADT lists for none of them: each one by ADT first, then what only SAP's tables hold by the SQL read, else by a temporary helper class; route names the last way taken. adt: a new BAdI's definition found by its exact name, its spot and interface read, the interface's where-used list naming its enhancement implementations, each read for its implementations, classes and active state; a classic BAdI's interface IF_EX_<name> (SAP's convention) and the classes its where-used list names, SAP's proxy left out; a customer exit's function, its group and the code of the includes it names. sql (--enable-data-tools) adds what only the tables hold: for a new BAdI BADI_MAIN (single use, default class), and where ADT could not read it BADI_SPOT and BADI_IMPL (its active implementations); for a classic BAdI SXS_ATTR, SXS_INTER and SXC_EXIT, SXC_ATTR, SXC_CLASS; for a customer exit function MODSAP, MODACT and MODATTR, and who calls it from SAP's cross-reference index (CROSS, type F: CALL FUNCTION and CALL CUSTOMER-FUNCTION) with the programs of each calling include (D010INC). helper-class (--allow-temporary-objects, no SQL read): the same tables read by a temporary helper class in the package and under the name the server gives, deleted at the end, also when a step failed. adt alone (neither): what only the tables hold (a customer exit's callers included) is a named gap. Takes the names, or the enhancement_calls table of a code-facts run. Creates nothing but the helper class.",
+ *   "description": "Reads the implementations of enhancements, which ADT lists for none of them: each one by ADT first, then what only SAP's tables hold by the SQL read, else by a temporary helper class; route names the last way taken. adt: a new BAdI's definition found by its exact name, its spot and interface read, the interface's where-used list naming its enhancement implementations, each read for its implementations, classes and active state; a classic BAdI's interface IF_EX_<name> (SAP's convention) and the classes its where-used list names, SAP's proxy left out; a customer exit's function, its group and the code of the includes it names. sql (--enable-data-tools) adds what only the tables hold: for a new BAdI BADI_MAIN (single use, default class), and where ADT could not read it BADI_SPOT and BADI_IMPL (its active implementations); for a classic BAdI SXS_ATTR, SXS_INTER and SXC_EXIT, SXC_ATTR, SXC_CLASS; for a customer exit function MODSAP, MODACT and MODATTR, and who calls it from SAP's cross-reference index (CROSS, type F: CALL FUNCTION and CALL CUSTOMER-FUNCTION) with the programs of each calling include (D010INC). helper-class (--allow-workaround, no SQL read): the same tables read by a temporary helper class in the package and under the name the server gives, deleted at the end, also when a step failed. adt alone (neither): what only the tables hold (a customer exit's callers included) is a named gap. Takes the names, or the enhancement_calls table of a code-facts run. Creates nothing but the helper class.",
  *   "properties": {
  *     "badis": {"type": "array", "items": {"type": ["string", "object"]}, "description": "With badis: new BAdIs (BAdI definitions of an enhancement spot), each its name, or { name, interface?, spot? } where the interface or the spot is known: a value given is used as it is."},
  *     "classic": {"type": "array", "items": {"type": ["string", "object"]}, "description": "With classic: classic BAdIs (BAdI definitions of SE18 of old), each its name, or { name, interface? } where the interface is known."},
@@ -41868,13 +41868,13 @@ if (factsUri !== undefined && !factsUri.startsWith('mcp-abap://')) throw new Err
 
 /**
  * Where and under which name a temporary helper class may be created: the
- * server's rule (\`--allow-temporary-objects\`), as \`mcp.temporaryObjects\`
+ * server's rule (\`--allow-workaround\`), as \`mcp.temporaryObjects\`
  * tells it. Without the permission no class is created.
  */
 const temporary = mcp.temporaryObjects;
 
 /** The way through a temporary helper class, as a lacking read names it. */
-const HELPER_WAY = 'a temporary helper class (start the server with --allow-temporary-objects)';
+const HELPER_WAY = 'a temporary helper class (start the server with --allow-workaround)';
 
 /** The error of a read with no way here: what it needs, and each way it could take. */
 function lacking(need, ways) {
@@ -42430,7 +42430,7 @@ function unread(badi) {
 }
 
 /** What only the tables hold, as a gap of route adt names it. */
-const TABLES_WAY = 'the SQL read (HandlerGetData: start the server with --enable-data-tools) or a temporary helper class (start the server with --allow-temporary-objects)';
+const TABLES_WAY = 'the SQL read (HandlerGetData: start the server with --enable-data-tools) or a temporary helper class (start the server with --allow-workaround)';
 
 /** The where-used list of an object: its result items, a shortfall kept; a list not read is an error. */
 async function usersOf(type, name, key) {
@@ -42647,7 +42647,7 @@ return stored({
  * not read said first in the summary.
  * @input {
  *   "type": "object",
- *   "description": "Reads the field catalog of tables, structures and database views: each field's position, offset, domain, check table, internal type and lengths, conversion exit, lowercase flag, labels and fixed values, added to the resolved field list of HandlerRead (part fields). Each object is read by the routes in this order, each only for what the ones before it did not give: the field list by HandlerRead (part fields), read for every object side by side; then the dictionary tables by the SQL read where the server serves it (--enable-data-tools): DD03L joined with DD04L, DD04T and DD03T in one read for every object (positions, domains, check tables, internal types and lengths, references, output lengths, conversion exits, lowercase flags, labels), and DD07L with DD07T in one more for the fixed values; then, for what is still unread — the offsets always, which no table holds —, DDIF_FIELDINFO_GET (ALL_TYPES and DO_NOT_WRITE: it writes nothing) over RFC where the run's RFC destination allows it (one call per object, and one per field for fixed values the SQL read did not give); else the same module inside one temporary helper class for every object still lacking, only where the server allows temporary objects (--allow-temporary-objects): created in the package and under the name the server gives (the server's prefix, RFD_ and 8 hex digits), run as the user, its result read from its console output, and deleted at the end, also when a step failed. Without language the labels are read in the logon language: the SQL read finds it by matching the field list's texts in DD04T. A route refused for one object or one kind of fact leaves the others read.",
+ *   "description": "Reads the field catalog of tables, structures and database views: each field's position, offset, domain, check table, internal type and lengths, conversion exit, lowercase flag, labels and fixed values, added to the resolved field list of HandlerRead (part fields). Each object is read by the routes in this order, each only for what the ones before it did not give: the field list by HandlerRead (part fields), read for every object side by side; then the dictionary tables by the SQL read where the server serves it (--enable-data-tools): DD03L joined with DD04L, DD04T and DD03T in one read for every object (positions, domains, check tables, internal types and lengths, references, output lengths, conversion exits, lowercase flags, labels), and DD07L with DD07T in one more for the fixed values; then, for what is still unread — the offsets always, which no table holds —, DDIF_FIELDINFO_GET (ALL_TYPES and DO_NOT_WRITE: it writes nothing) over RFC where the run's RFC destination allows it (one call per object, and one per field for fixed values the SQL read did not give); else the same module inside one temporary helper class for every object still lacking, only where the server allows temporary objects (--allow-workaround): created in the package and under the name the server gives (the server's prefix, RFD_ and 8 hex digits), run as the user, its result read from its console output, and deleted at the end, also when a step failed. Without language the labels are read in the logon language: the SQL read finds it by matching the field list's texts in DD04T. A route refused for one object or one kind of fact leaves the others read.",
  *   "properties": {
  *     "objects": {"type": "array", "items": {"type": "string"}, "description": "The tables, structures or database views."},
  *     "language": {"type": "string", "description": "The one-letter SAP language key of the labels and fixed value texts (default the logon language)."}
@@ -43281,7 +43281,7 @@ async function catalogsInClass(wanted) {
 const HOW = {
   sql: \`start the server with --enable-data-tools (and, where restrictions.allowed-tables is set, allow DD03L, DD03T, DD04L, DD04T, DD07L and DD07T)\`,
   rfc: \`an RFC destination (--connection-type=rfc) whose rfc.allow lists \${MODULE}\`,
-  temporary: 'start the server with --allow-temporary-objects',
+  temporary: 'start the server with --allow-workaround',
 };
 
 /** Why the RFC route is not there, in words. */
@@ -43891,7 +43891,7 @@ return stored({
  * what was not read said first in the summary.
  * @input {
  *   "type": "object",
- *   "description": "Reads SAPscript texts (standard texts of SO10, the long texts of documents and master data), which ADT does not serve. Each text is read by the routes in this order, each only for what the ones before it did not give. The headers — the texts a * pattern or a missing language names, and each text's title, creation and last change — from the text header table STXH by the SQL read where the server serves it (--enable-data-tools), one read for every text; where it serves none (a release without the data preview), by RFC_READ_TABLE where the run's RFC destination allows it, its limits kept (a row it refuses as wider than 512 characters: the fields in parts, each the row's key and one field, joined on the key; a condition line of 72: the condition in lines). A text STXH counts no line of is answered with none. Where no table read gives a key's headers (neither serves them, or its condition is longer than a line of RFC_READ_TABLE), a temporary class selects STXH for it, only where the server allows temporary objects (--allow-temporary-objects; else nothing is created); without the class a text named by its whole key is read by its lines alone (its title, creation and change said unread) and a pattern is said unread. The lines by RFC_READ_TEXT, one call for every text, where the RFC destination allows it; a text it answers no line of, and every text where it is not allowed, by READ_TEXT inside a temporary class (where the class selects STXH and RFC_READ_TEXT is not allowed, the same class reads the lines). A temporary class is created in the package and under the name the server gives (the server's prefix, RST_ and 8 hex digits), run as the user, its result read from its console output, and deleted at the end, also when a step failed; after one that failed no other is created. A route refused for one text leaves the others read.",
+ *   "description": "Reads SAPscript texts (standard texts of SO10, the long texts of documents and master data), which ADT does not serve. Each text is read by the routes in this order, each only for what the ones before it did not give. The headers — the texts a * pattern or a missing language names, and each text's title, creation and last change — from the text header table STXH by the SQL read where the server serves it (--enable-data-tools), one read for every text; where it serves none (a release without the data preview), by RFC_READ_TABLE where the run's RFC destination allows it, its limits kept (a row it refuses as wider than 512 characters: the fields in parts, each the row's key and one field, joined on the key; a condition line of 72: the condition in lines). A text STXH counts no line of is answered with none. Where no table read gives a key's headers (neither serves them, or its condition is longer than a line of RFC_READ_TABLE), a temporary class selects STXH for it, only where the server allows temporary objects (--allow-workaround; else nothing is created); without the class a text named by its whole key is read by its lines alone (its title, creation and change said unread) and a pattern is said unread. The lines by RFC_READ_TEXT, one call for every text, where the RFC destination allows it; a text it answers no line of, and every text where it is not allowed, by READ_TEXT inside a temporary class (where the class selects STXH and RFC_READ_TEXT is not allowed, the same class reads the lines). A temporary class is created in the package and under the name the server gives (the server's prefix, RST_ and 8 hex digits), run as the user, its result read from its console output, and deleted at the end, also when a step failed; after one that failed no other is created. A route refused for one text leaves the others read.",
  *   "properties": {
  *     "texts": {"type": "array", "items": {"type": "object", "properties": {"object": {"type": "string"}, "name": {"type": "string"}, "id": {"type": "string"}, "language": {"type": "string"}}, "required": ["object", "name", "id"]}, "description": "The texts, each { object, name, id, language? }: the text object (TEXT for a standard text), the text name (a * pattern finds every matching one; a _ or a % in it is itself), the text ID (ST for a standard text) and a one-letter SAP language key (absent: every language)."}
  *   },
@@ -44033,7 +44033,7 @@ const READER = 'RFC_READ_TEXT';
 /** How each route is opened, as an unread fact says it. */
 const HOW = {
   sql: 'start the server with --enable-data-tools (and, where restrictions.allowed-tables is set, allow STXH)',
-  temporary: 'start the server with --allow-temporary-objects',
+  temporary: 'start the server with --allow-workaround',
 };
 
 /** How the RFC route of \`module\` is opened, as an unread fact says it. */
@@ -44827,7 +44827,7 @@ if (headerRead.refused !== undefined && !temporary.allowed && (!callable(READER)
     \`the SQL read (\${SQL_TOOL}: start the server with --enable-data-tools; \${headerRead.refused})\`,
     \`\${READ_TABLE} over RFC where the server serves no SQL read (an RFC destination with it on the allow list)\`,
     ...(exact.length === 0 ? [] : [\`\${READER} over RFC for a text named by its whole key (an RFC destination with it on the allow list)\`]),
-    'a temporary class (start the server with --allow-temporary-objects)',
+    'a temporary class (start the server with --allow-workaround)',
   ];
   throw lacking('the texts', ways);
 }
@@ -45077,7 +45077,7 @@ return { summary, data };
  * does not serve; stores them in session resources, returns the index and counts.
  * @input {
  *   "type": "object",
- *   "description": "Reads the table keys of transport requests (E071K: which entries of a table, a view or a customizing object a request carries), which ADT does not serve — the transport tools name such an entry, never its keys. A request is read with its tasks. With the SQL read served it reads the request tables (E070, E071K) and creates nothing; else the same SELECT runs inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RTK_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there.",
+ *   "description": "Reads the table keys of transport requests (E071K: which entries of a table, a view or a customizing object a request carries), which ADT does not serve — the transport tools name such an entry, never its keys. A request is read with its tasks. With the SQL read served it reads the request tables (E070, E071K) and creates nothing; else the same SELECT runs inside a temporary helper class, only where the server allows temporary objects (--allow-workaround; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RTK_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there.",
  *   "properties": {
  *     "requests": {"type": "array", "items": {"type": "string"}, "description": "The transport requests or tasks."}
  *   },
@@ -45239,13 +45239,13 @@ if (requests.length === 0) throw new Error('requests must name a transport reque
 
 /**
  * Where and under which name a temporary helper class may be created: the
- * server's rule (\`--allow-temporary-objects\`), as \`mcp.temporaryObjects\`
+ * server's rule (\`--allow-workaround\`), as \`mcp.temporaryObjects\`
  * tells it. Without the permission no class is created.
  */
 const temporary = mcp.temporaryObjects;
 
 /** The way through a temporary helper class, as a lacking read names it. */
-const HELPER_WAY = 'a temporary helper class (start the server with --allow-temporary-objects)';
+const HELPER_WAY = 'a temporary helper class (start the server with --allow-workaround)';
 
 /** Whether \`module\` can be called here: an RFC destination whose allow list holds it. */
 const callable = (module) => mcp.rfc.connected && mcp.rfc.modules.includes(module);
@@ -45565,7 +45565,7 @@ return stored({ requests: answers, route: 'helper-class', ...helper });
  * and, on request, one version's code; stores it in session resources, returns the index.
  * @input {
  *   "type": "object",
- *   "description": "Reads the version history ADT does not serve (a package, a view, a message class, an enhancement implementation, a data element or a domain where the version tools list none, …): the version directory lists the versions (SVRS_GET_VERSION_DIRECTORY_46 in the helper class) and, when asked, one version's code is read — a program include (REPS) with SVRS_GET_REPS_FROM_OBJECT; an enhancement implementation (ENHO), any version, the way SAP's own version compare reads it (CL_ENH_FACTORY=>GET_ENHANCEMENT with that versno, then GET_DATA): a class enhancement's E and EIMP includes and a summary of what it adds, a hook implementation's sources by position, a BAdI implementation's BAdIs, classes, flags and filter values, an interface enhancement's methods, attributes and events, a function group enhancement's parameters per function module, a Web Dynpro enhancement's controllers, new code and views; a data element (DTED) or a domain (DOMD), any version, with SVRS_GET_VERSION_DTED_40 / SVRS_GET_VERSION_DOMD_40, rendered as text: a data element's domain, type, length, decimals and texts by language (description, short, medium, long and heading labels), a domain's type, length, decimals, conversion exit, value table, descriptions and fixed values with their texts. The version directory is read with the SQL read where the server serves it (VRSD), and a program include's version over the run's RFC destination with SVRS_GET_VERSION_REPS_40 where allowed: then no class is created. Everything else runs inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. The executable form of the version-history workaround. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RVH_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there. In the helper class, SVRS_GET_REPS_FROM_OBJECT reads a REPS version. An ENHO version gives, by its tool: a class enhancement its E include (built by CL_ENH_TOOL_CLASS=>GET_ENHINCINX_AND_EINCLUDE, which writes nothing), its EIMP include and a summary; a hook implementation each implementation's spot, position and source; a BAdI implementation its spot and each implementation's BAdI definition, implementing class, active and is_default flags and filter values; an interface enhancement its added attributes, methods with their parameters, and events; a function group enhancement each function module with the parameters it adds, by kind (importing, exporting, changing, tables); a Web Dynpro enhancement its controllers with their new code (code_body) and its views; these rows come component by component (RTTI), a table as its row count (<name>_count); any other tool (a Web Dynpro configuration enhancement) is named alone. A DTED or DOMD version (0 the active one, read from the dictionary) is written row by row of DD04V and DD04TV, or DD01V, DD01TV, DD07V and DD07TV: a data element's domain, type, length, decimals, output length, the flags that are set (conversion exit, value table, parameter ID, search help, change document, original language), who changed it last and its texts per language with their lengths; a domain's type, length, decimals, output length, conversion exit, value table and other set flags, who changed it last, its descriptions per language and its fixed values, each a value or an interval with its texts per language. Both modules only read. A definition is missing where SAP keeps no such version, the object has only inactive or deleted forms, or SAP stored the version empty. A directory that lists none is an empty list with a note, and a version asked for is read all the same.",
+ *   "description": "Reads the version history ADT does not serve (a package, a view, a message class, an enhancement implementation, a data element or a domain where the version tools list none, …): the version directory lists the versions (SVRS_GET_VERSION_DIRECTORY_46 in the helper class) and, when asked, one version's code is read — a program include (REPS) with SVRS_GET_REPS_FROM_OBJECT; an enhancement implementation (ENHO), any version, the way SAP's own version compare reads it (CL_ENH_FACTORY=>GET_ENHANCEMENT with that versno, then GET_DATA): a class enhancement's E and EIMP includes and a summary of what it adds, a hook implementation's sources by position, a BAdI implementation's BAdIs, classes, flags and filter values, an interface enhancement's methods, attributes and events, a function group enhancement's parameters per function module, a Web Dynpro enhancement's controllers, new code and views; a data element (DTED) or a domain (DOMD), any version, with SVRS_GET_VERSION_DTED_40 / SVRS_GET_VERSION_DOMD_40, rendered as text: a data element's domain, type, length, decimals and texts by language (description, short, medium, long and heading labels), a domain's type, length, decimals, conversion exit, value table, descriptions and fixed values with their texts. The version directory is read with the SQL read where the server serves it (VRSD), and a program include's version over the run's RFC destination with SVRS_GET_VERSION_REPS_40 where allowed: then no class is created. Everything else runs inside a temporary helper class, only where the server allows temporary objects (--allow-workaround; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. The executable form of the version-history workaround. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RVH_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there. In the helper class, SVRS_GET_REPS_FROM_OBJECT reads a REPS version. An ENHO version gives, by its tool: a class enhancement its E include (built by CL_ENH_TOOL_CLASS=>GET_ENHINCINX_AND_EINCLUDE, which writes nothing), its EIMP include and a summary; a hook implementation each implementation's spot, position and source; a BAdI implementation its spot and each implementation's BAdI definition, implementing class, active and is_default flags and filter values; an interface enhancement its added attributes, methods with their parameters, and events; a function group enhancement each function module with the parameters it adds, by kind (importing, exporting, changing, tables); a Web Dynpro enhancement its controllers with their new code (code_body) and its views; these rows come component by component (RTTI), a table as its row count (<name>_count); any other tool (a Web Dynpro configuration enhancement) is named alone. A DTED or DOMD version (0 the active one, read from the dictionary) is written row by row of DD04V and DD04TV, or DD01V, DD01TV, DD07V and DD07TV: a data element's domain, type, length, decimals, output length, the flags that are set (conversion exit, value table, parameter ID, search help, change document, original language), who changed it last and its texts per language with their lengths; a domain's type, length, decimals, output length, conversion exit, value table and other set flags, who changed it last, its descriptions per language and its fixed values, each a value or an interval with its texts per language. Both modules only read. A definition is missing where SAP keeps no such version, the object has only inactive or deleted forms, or SAP stored the version empty. A directory that lists none is an empty list with a note, and a version asked for is read all the same.",
  *   "properties": {
  *     "name": {"type": "string", "description": "The object's name as the version directory (VRSD) keeps it: a program include padded with = as SAP pads it, a class enhancement by its own name."},
  *     "type": {"type": "string", "description": "The version object type (VRSD-OBJTYPE): DTED data element, DOMD domain, DEVC package, VIED view, TABD table, MSAD message class, MESS message, ENHO enhancement implementation, REPS program or include source; DTEL, DOMA, VIEW, TABL and MSAG are taken for theirs."},
@@ -45789,13 +45789,13 @@ const RENDERED = ['CLASENH', 'HOOK_IMPL', 'BADI_IMPL', 'INTFENH', 'FUGRENH', 'WD
 
 /**
  * Where and under which name a temporary helper class may be created: the
- * server's rule (\`--allow-temporary-objects\`), as \`mcp.temporaryObjects\`
+ * server's rule (\`--allow-workaround\`), as \`mcp.temporaryObjects\`
  * tells it. Without the permission no class is created.
  */
 const temporary = mcp.temporaryObjects;
 
 /** The way through a temporary helper class, as a lacking read names it. */
-const HELPER_WAY = 'a temporary helper class (start the server with --allow-temporary-objects)';
+const HELPER_WAY = 'a temporary helper class (start the server with --allow-workaround)';
 
 /** Whether \`module\` can be called here: an RFC destination whose allow list holds it. */
 const callable = (module) => mcp.rfc.connected && mcp.rfc.modules.includes(module);
@@ -46604,7 +46604,7 @@ return stored({ ...answerOf(read.versions, read.code, read.enhancement, read.def
  * returns { summary, data }, what was not read said first in the summary.
  * @input {
  *   "type": "object",
- *   "description": "Reads or writes the screens (dynpros) of programs, which ADT does not serve. action read: each screen's type, its titles and its field texts in every language from the screen tables (D020S, D020T, D021T) by the SQL read where the server serves it (--enable-data-tools), one read per table for every screen; its header, containers, fields, flow logic and params by RPY_DYNPRO_READ inside one temporary class, only where the server allows temporary objects (--allow-temporary-objects), which also selects the screen tables the SQL read did not give. A route refused for one table leaves the others read. action write: one screen in the shape read answers it (program, screen, header, containers, fields, flow_logic, params) is written by RPY_DYNPRO_INSERT inside a temporary class, only where the server allows temporary objects: a screen number the program does not have yet creates the screen, one it has is replaced; RPY_DYNPRO_INSERT takes and releases the screen's lock itself (RS_ACCESS_PERMISSION), records it in the transport request given (RS_CORR_INSERT; none for a local package), generates the screen (GENERATE DYNPRO) and commits; the same class then reads the screen back with RPY_DYNPRO_READ. SAP's refusal (its exception and message) is the run's error, as SAP gives it; nothing is retried. The class is created in the package and under the name the server gives (the server's prefix, RSC_ or WSC_ and 8 hex digits), runs as the user, its result read from its console output, and is deleted at the end, also when a step failed.",
+ *   "description": "Reads or writes the screens (dynpros) of programs, which ADT does not serve. action read: each screen's type, its titles and its field texts in every language from the screen tables (D020S, D020T, D021T) by the SQL read where the server serves it (--enable-data-tools), one read per table for every screen; its header, containers, fields, flow logic and params by RPY_DYNPRO_READ inside one temporary class, only where the server allows temporary objects (--allow-workaround), which also selects the screen tables the SQL read did not give. A route refused for one table leaves the others read. action write: one screen in the shape read answers it (program, screen, header, containers, fields, flow_logic, params) is written by RPY_DYNPRO_INSERT inside a temporary class, only where the server allows temporary objects: a screen number the program does not have yet creates the screen, one it has is replaced; RPY_DYNPRO_INSERT takes and releases the screen's lock itself (RS_ACCESS_PERMISSION), records it in the transport request given (RS_CORR_INSERT; none for a local package), generates the screen (GENERATE DYNPRO) and commits; the same class then reads the screen back with RPY_DYNPRO_READ. SAP's refusal (its exception and message) is the run's error, as SAP gives it; nothing is retried. The class is created in the package and under the name the server gives (the server's prefix, RSC_ or WSC_ and 8 hex digits), runs as the user, its result read from its console output, and is deleted at the end, also when a step failed.",
  *   "properties": {
  *     "action": {"type": "string", "enum": ["read", "write"], "description": "read: read screens; write: write one screen."},
  *     "programs": {"type": "array", "items": {"type": "string"}, "description": "read: the programs whose screens are read: a report, a module pool, or a function group's main program (SAPL and the group's name)."},
@@ -46758,7 +46758,7 @@ const parallel = mcp.parallelCalls;
 /** How each route is opened, as an unread fact says it. */
 const HOW = {
   sql: 'start the server with --enable-data-tools (and, where restrictions.allowed-tables is set, allow D020S, D020T and D021T)',
-  temporary: 'start the server with --allow-temporary-objects',
+  temporary: 'start the server with --allow-workaround',
 };
 
 /** Why the class route is not there, in words. */
@@ -47587,10 +47587,11 @@ and logs. The group holds no script yet; until it does, do this work with script
   },
   {
     group: 'workaround',
-    text: `Scripts that read what ADT leaves unserved. Each declares its ways in order of preference — the SQL
+    text: `Scripts that read what ADT leaves unserved, served only where the server was started with
+\`--allow-workaround\`, whatever they do. Each declares its ways in order of preference — the SQL
 read where the server serves it to scripts, a function module over the run's RFC destination where
 the operator's allow list holds it, and a temporary helper class where the server allows temporary
-objects (\`--allow-temporary-objects\`) — and takes the first this server gives. The **Here** line under
+objects (\`--allow-workaround\`) — and takes the first this server gives. The **Here** line under
 each script says, for this server, which way it takes and whether a run only reads or creates a
 temporary class (in the server's package, under its prefix, deleted at the end of the run and by the
 run's cleanup); where it names what the server would have to give, a run stops at the start and

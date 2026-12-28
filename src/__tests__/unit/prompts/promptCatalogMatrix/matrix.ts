@@ -241,7 +241,7 @@ interface Settings {
   readonly guides: boolean;
   /** `--tool-prompts`: the operation prompts listed; absent, not (the default). */
   readonly toolPrompts?: boolean;
-  /** `--allow-temporary-objects`; absent, off. The case where everything is shown allows them: every library script's route runs there. */
+  /** `--allow-workaround`; absent, off. The case where everything is shown allows them: every library script's route runs there. */
   readonly temporaryObjects?: boolean;
 }
 
@@ -265,6 +265,7 @@ async function serverOf(settings: Settings): Promise<{
     settings.transport,
     {
       dataTools: narrowing.dataTools ?? true,
+      workaround: settings.temporaryObjects === true,
       temporaryObjects: settings.temporaryObjects === true,
     },
     (narrowing.denied ?? []).map((entry) => parseDeniedEntry(entry, 'test')),
@@ -292,7 +293,7 @@ async function serverOf(settings: Settings): Promise<{
     }),
     systemType: settings.kind,
     toolPrompts: settings.toolPrompts === true,
-    allowTemporaryObjects: settings.temporaryObjects === true,
+    allowWorkaround: settings.temporaryObjects === true,
   });
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: 'prompt-matrix', version: '1' });

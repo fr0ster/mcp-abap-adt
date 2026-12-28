@@ -883,8 +883,8 @@ export abstract class BaseMcpServer extends McpServer {
   private readonly scriptRunTools: ScriptRunToolsStatement | undefined;
   /** The strategy a script's calls meet (`scriptRunStrategy`); absent: 26.2.0's runs. */
   private readonly scriptRunStrategy: IScriptTools | undefined;
-  /** Whether a script run may create temporary objects (`allowTemporaryObjects`). */
-  private readonly allowTemporaryObjects: boolean;
+  /** Whether the workaround scripts are served and a script run may create temporary objects (`allowWorkaround`). */
+  private readonly allowWorkaround: boolean;
   /** What `mcp.writes` tells a script run (`scriptWrites`). */
   private readonly scriptWrites: boolean;
 
@@ -1230,8 +1230,10 @@ export abstract class BaseMcpServer extends McpServer {
      */
     scriptRunStrategy?: IScriptTools | undefined;
     /**
-     * Whether a script run may create temporary objects
-     * (`--allow-temporary-objects`): a class in the local package under the
+     * Whether the library's workaround scripts are served
+     * (`--allow-workaround`, the group `workaround`: without it none is
+     * listed, found, run or offered as a prompt) and a script run may
+     * create temporary objects: a class in the local package under the
      * server's prefix, and change, activate, run and delete only the
      * classes that run created; what it leaves is deleted by its cleanup.
      * Never on ABAP Cloud, which has no local package. It reaches script runs
@@ -1239,7 +1241,7 @@ export abstract class BaseMcpServer extends McpServer {
      * class writing tools reach a script only where the registry carries
      * them (`registryOf` with `served.temporaryObjects`). Default `false`.
      */
-    allowTemporaryObjects?: boolean | undefined;
+    allowWorkaround?: boolean | undefined;
     /**
      * What `mcp.writes` tells every script run of this instance: whether
      * the set it serves writes (the launchers: `--set rw`). It tells, and
@@ -1583,7 +1585,7 @@ export abstract class BaseMcpServer extends McpServer {
     this.nativeResourcesMode = options.nativeResources ?? 'http';
     this.scriptRunTools = options.scriptRunTools;
     this.scriptRunStrategy = options.scriptRunStrategy;
-    this.allowTemporaryObjects = options.allowTemporaryObjects === true;
+    this.allowWorkaround = options.allowWorkaround === true;
     this.scriptWrites = options.scriptWrites === true;
     this.state = new InstanceState({
       idleMinutes: options.stateIdleMinutes,
@@ -5355,9 +5357,11 @@ export abstract class BaseMcpServer extends McpServer {
       systemKind: statedSystemKind(this.statedSystemType()),
       codeRuns: statedCodeRuns(this.statedSystemType()),
       rfc: rfcViewOf(this.connectionType(), owner?.rfcModules),
+      // The workaround scripts' gate (`--allow-workaround`).
+      workaround: this.allowWorkaround,
       // What a run's snapshot is given (`mcp.temporaryObjects`).
       temporaryObjects: temporaryObjectsServed(
-        this.allowTemporaryObjects,
+        this.allowWorkaround,
         this.systemType,
       ),
     });
@@ -5653,7 +5657,7 @@ export abstract class BaseMcpServer extends McpServer {
         expectedUser: caller.user,
         sapUserOf: (own) => this.connectionUsers.of(own),
         temporaryObjects: temporaryObjectsServed(
-          this.allowTemporaryObjects,
+          this.allowWorkaround,
           this.systemType,
         ),
         writes: this.scriptWrites,

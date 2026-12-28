@@ -539,7 +539,7 @@ describe('the YAML template and validation come from the table', () => {
     assert.deepStrictEqual(
       Object.keys(parsed['script-runs'] as object).sort(),
       [
-        'allow-temporary-objects',
+        'allow-workaround',
         'answer-max-kb',
         'nesting-depth',
         'parallel',

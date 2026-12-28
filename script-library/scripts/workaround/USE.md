@@ -1,7 +1,8 @@
-Scripts that read what ADT leaves unserved. Each declares its ways in order of preference — the SQL
+Scripts that read what ADT leaves unserved, served only where the server was started with
+`--allow-workaround`, whatever they do. Each declares its ways in order of preference — the SQL
 read where the server serves it to scripts, a function module over the run's RFC destination where
 the operator's allow list holds it, and a temporary helper class where the server allows temporary
-objects (`--allow-temporary-objects`) — and takes the first this server gives. The **Here** line under
+objects (`--allow-workaround`) — and takes the first this server gives. The **Here** line under
 each script says, for this server, which way it takes and whether a run only reads or creates a
 temporary class (in the server's package, under its prefix, deleted at the end of the run and by the
 run's cleanup); where it names what the server would have to give, a run stops at the start and

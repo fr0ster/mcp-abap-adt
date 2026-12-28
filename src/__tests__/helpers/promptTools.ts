@@ -34,7 +34,7 @@ class ProvidedPromptsServer extends StdioServer {
   }
 }
 
-/** The catalog prompts a stdio instance of `toolSet` builds, as a launcher starts it (`--allow-temporary-objects` with `temporaryObjects`). */
+/** The catalog prompts a stdio instance of `toolSet` builds, as a launcher starts it (`--allow-workaround` with `temporaryObjects`). */
 async function providedOf(
   toolSet: ToolSet,
   temporaryObjects: boolean,
@@ -43,11 +43,12 @@ async function providedOf(
   const server = new ProvidedPromptsServer(
     registryOf(toolSet, 'stdio', {
       dataTools: true,
+      workaround: temporaryObjects,
       temporaryObjects: temporary,
     }),
     undefined,
     {
-      allowTemporaryObjects: temporary,
+      allowWorkaround: temporaryObjects,
       batch: new InstanceBatch({ keepRawParts: false }),
       ...(toolSet.backgroundRuns
         ? { backgroundRuns: new InMemoryBackgroundRuns() }

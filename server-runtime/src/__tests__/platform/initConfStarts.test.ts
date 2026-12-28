@@ -139,7 +139,7 @@ const CHOSEN: ReadonlyMap<string, string> = new Map([
   // A free port the system chooses, not the written 3000.
   ['http.port', '0'],
   ['enable-data-tools', 'true'],
-  ['script-runs.allow-temporary-objects', 'true'],
+  ['script-runs.allow-workaround', 'true'],
 ]);
 
 /** What the example values are stated with, per binary. */
@@ -336,9 +336,9 @@ function lineKinds(lines: readonly string[]): readonly string[] {
     }
     if (
       line ===
-      '[MCP] --allow-temporary-objects: a script run may create temporary classes in $TMP named ZCL_TMP_…, change, run and delete only those it created, and its cleanup deletes what it leaves'
+      "[MCP] --allow-workaround: the library's workaround scripts are served; a script run may create temporary classes in $TMP named ZCL_TMP_…, change, run and delete only those it created, and its cleanup deletes what it leaves"
     ) {
-      return 'temporary objects';
+      return 'workaround';
     }
     if (
       line.startsWith('[MCP] Destination ') &&
@@ -357,12 +357,12 @@ const STDIO_LINES = [
   'connection',
   'restrictions',
   'tool set',
-  'temporary objects',
+  'workaround',
   'deferred logon',
 ];
 
 /** A clean HTTP start's lines, in order. */
-const HTTP_LINES = ['restrictions', 'tool set', 'temporary objects'];
+const HTTP_LINES = ['restrictions', 'tool set', 'workaround'];
 
 /** A write tool and a read tool of the family, not the profile's: the deny and script-only examples. */
 function listExamples(

@@ -58,9 +58,10 @@ function blockOf(view: ProviderView, script: string): string {
 
 describe('running together: the instructions say it, the pages hold no paragraph', () => {
   it('no guide page and no library catalog carries the paragraph, on both sets', async () => {
+    // --allow-workaround: the workaround catalog is served.
     for (const view of [
-      await viewOf(fullToolSet, {}),
-      await viewOf(compactSet, {}),
+      await viewOf(fullToolSet, { temporaryObjects: true }),
+      await viewOf(compactSet, { temporaryObjects: true }),
     ]) {
       const pages = pagesOf(view);
       for (const uri of [

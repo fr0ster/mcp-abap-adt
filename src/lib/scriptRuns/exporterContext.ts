@@ -203,7 +203,7 @@ export interface ExporterRunInput {
     | ((uri: string, signal: AbortSignal) => Promise<string>)
     | undefined;
   /**
-   * Whether the run may create temporary objects (`--allow-temporary-objects`,
+   * Whether the run may create temporary objects (`--allow-workaround`,
    * never on ABAP Cloud): its calls are judged by the rule, and its cleanup
    * deletes what it left. Absent: no permission.
    */

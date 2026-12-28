@@ -17,8 +17,8 @@ Nine changes in 26.6.0 can break what you have. The first one touches every inst
 - **An entry of an action list that names nothing stops the start**: `--deny-actions`, `--allow-actions`,
   `--script-only-actions`, in every form. See
   [An action list that names nothing](#an-action-list-that-names-nothing-stops-the-start-changed).
-- **A library workaround script no longer creates its helper class on `--set rw` alone**: it needs
-  `--allow-temporary-objects`. See [Workaround scripts and temporary objects](#workaround-scripts-and-temporary-objects-changed).
+- **A library workaround script is served only under `--allow-workaround`**, whatever it does, and no longer
+  creates its helper class on `--set rw` alone. See [Workaround scripts and temporary objects](#workaround-scripts-and-temporary-objects-changed).
 - **`GetWhereUsed` refuses the main type `MSAG`**: it now names a message class and a message. Send `MSAG/N` for a
   class. See [Where-used of a message](#where-used-of-a-message-changed).
 - **`GetIncludesList` and compact `HandlerRepository` `include_tree` are removed** (`HandlerRepository` itself is now part of `HandlerSearch`): a program's includes are its
@@ -419,15 +419,20 @@ The library's workaround scripts (`workaround/*.js`) used to create their helper
 wherever the class write tools were served — `--set rw` — in the package their `package` argument
 named, under the transport their `transport` argument named. Now:
 
+- **They are served only under `--allow-workaround`** (`MCP_ALLOW_WORKAROUND`, YAML
+  `script-runs.allow-workaround`), on top of any set and profile, whatever each does — an SQL or RFC
+  read, a temporary class, a temporary link. Without it none is listed, found, run or offered as a
+  prompt.
+
 - **They read the existing ways first**: the SQL read where the server serves it
   (`--enable-data-tools`), and, for application logs, SAPscript texts, job logs and old versions of a
   program include, a function module over RFC where the operator's allow list holds it
   (`rfc.allow` in the config file). Where those reach, no class is created.
-- **A helper class needs `--allow-temporary-objects`**, on `ro` and `rw` alike. It goes to `$TMP`,
+- **A helper class needs `--allow-workaround`**, on `ro` and `rw` alike. It goes to `$TMP`,
   under the server's prefix `ZCL_TMP_`; the server refuses any other package or name, and deletes in
   the run's cleanup a class a stopped run left. `--set rw` alone no longer lets a workaround create
-  its class: add `--allow-temporary-objects` (`MCP_ALLOW_TEMPORARY_OBJECTS`, YAML
-  `script-runs.allow-temporary-objects`).
+  its class: add `--allow-workaround` (`MCP_ALLOW_WORKAROUND`, YAML
+  `script-runs.allow-workaround`).
 - **The `package` and `transport` arguments are gone.** A call that passes them is refused by the
   script's input schema: drop them.
 - **Without a way**, a script answers an error that names what it lacks — the parameter or the module —

@@ -4455,7 +4455,7 @@ for (const set of SETS) {
             object: 'ZNONE',
             what: 'the object',
             why: ZNONE_NOT_READ,
-            how: 'an RFC destination (--connection-type=rfc) whose rfc.allow lists DDIF_FIELDINFO_GET, or start the server with --allow-temporary-objects',
+            how: 'an RFC destination (--connection-type=rfc) whose rfc.allow lists DDIF_FIELDINFO_GET, or start the server with --allow-workaround',
           }
         : { object: 'ZNONE', what: 'the object', why: ZNONE_MISSING(route) };
     const ARGS = { objects: ['t1', 'S2', 'ZNONE'], language: 'e' };
@@ -4582,7 +4582,7 @@ for (const set of SETS) {
       const why =
         "no table holds them; DDIF_FIELDINFO_GET over RFC: the run's connection is no RFC one; a temporary helper class: the server allows no temporary objects";
       const how =
-        'an RFC destination (--connection-type=rfc) whose rfc.allow lists DDIF_FIELDINFO_GET, or start the server with --allow-temporary-objects';
+        'an RFC destination (--connection-type=rfc) whose rfc.allow lists DDIF_FIELDINFO_GET, or start the server with --allow-workaround';
       assert.deepEqual(summary, {
         unread: [
           { object: 'T1', what: 'the offsets', why, how },
@@ -5616,7 +5616,7 @@ for (const set of SETS) {
           what: 'the lines',
           texts: ['TEXT Z_A1 ST E'],
           why,
-          how: 'an RFC destination with RFC_READ_TEXT on its allow list, or start the server with --allow-temporary-objects',
+          how: 'an RFC destination with RFC_READ_TEXT on its allow list, or start the server with --allow-workaround',
         },
       ]);
       assert.equal(summary.lines, 0);
@@ -5808,7 +5808,7 @@ for (const set of SETS) {
           what: 'the texts a pattern or a missing language names',
           texts: [`TEXT ${long} ST *`],
           why: 'the text headers (STXH): its condition is longer than a line of RFC_READ_TABLE (72 characters); the server allows no temporary objects',
-          how: 'a pattern of fewer characters, or the SQL read on a release with the data preview (start the server with --enable-data-tools (and, where restrictions.allowed-tables is set, allow STXH)), or start the server with --allow-temporary-objects',
+          how: 'a pattern of fewer characters, or the SQL read on a release with the data preview (start the server with --enable-data-tools (and, where restrictions.allowed-tables is set, allow STXH)), or start the server with --allow-workaround',
         },
       ]);
       const reads = tableReads(rfc);
@@ -5905,19 +5905,19 @@ for (const set of SETS) {
             what: 'the texts a pattern or a missing language names',
             texts: ['TEXT Z* ST *'],
             why: `${notServed}; the server allows no temporary objects`,
-            how: "RFC_READ_TABLE on the RFC destination's allow list, or start the server with --allow-temporary-objects",
+            how: "RFC_READ_TABLE on the RFC destination's allow list, or start the server with --allow-workaround",
           },
           {
             what: 'the text',
             texts: ['TEXT ZNONE ST E'],
             why: `${notServed}; RFC_READ_TEXT answered no line of it: Text ZNONE ID ST language EN not found; the server allows no temporary objects`,
-            how: "RFC_READ_TABLE on the RFC destination's allow list, or start the server with --allow-temporary-objects",
+            how: "RFC_READ_TABLE on the RFC destination's allow list, or start the server with --allow-workaround",
           },
           {
             what: 'the title, creation and last change',
             texts: ['TEXT ZTEXT ST E'],
             why: `${notServed}; the server allows no temporary objects`,
-            how: "RFC_READ_TABLE on the RFC destination's allow list, or start the server with --allow-temporary-objects",
+            how: "RFC_READ_TABLE on the RFC destination's allow list, or start the server with --allow-workaround",
           },
         ],
         texts: 1,
@@ -6350,7 +6350,7 @@ for (const set of SETS) {
         (error: Error) =>
           error.message.includes('RFC_READ_TABLE') &&
           error.message.includes('RFC_READ_TEXT') &&
-          error.message.includes('--allow-temporary-objects') &&
+          error.message.includes('--allow-workaround') &&
           error.message.includes('nothing was created'),
       );
       assert.deepEqual(server.calls.map(callName), [SQL_TOOL[set]]);
@@ -7346,7 +7346,7 @@ const SOME_ARGS: Readonly<Record<string, JsonObject>> = {
 };
 
 for (const set of SETS) {
-  describe(`workaround/${set}: without --allow-temporary-objects`, () => {
+  describe(`workaround/${set}: without --allow-workaround`, () => {
     const step = STEP[set];
 
     for (const [script, args] of Object.entries(SOME_ARGS)) {
@@ -7358,7 +7358,7 @@ for (const set of SETS) {
             temporary: NO_TEMPORARY,
           }),
           (error: Error) =>
-            error.message.includes('--allow-temporary-objects') &&
+            error.message.includes('--allow-workaround') &&
             error.message.includes('nothing was created'),
         );
         await failed;
@@ -7458,7 +7458,7 @@ for (const set of SETS) {
         ),
         (error: Error) =>
           error.message.includes('BAPI_APPLICATIONLOG_GETDETAIL') &&
-          error.message.includes('--allow-temporary-objects'),
+          error.message.includes('--allow-workaround'),
       );
       assert.deepEqual(classSteps(server), []);
     });
@@ -7835,7 +7835,7 @@ for (const set of SETS) {
         {
           what: 'the header, containers, fields and flow logic of every screen',
           why: 'a temporary class is the one way to RPY_DYNPRO_READ and RPY_DYNPRO_INSERT, which are not RFC-enabled, and the server allows no temporary objects',
-          how: 'start the server with --allow-temporary-objects',
+          how: 'start the server with --allow-workaround',
         },
       ]);
       assert.deepEqual(objectOf(answer.summary).absent, ['ZPROG 0300']);
@@ -8166,11 +8166,7 @@ for (const set of SETS) {
 
     it('write without temporary objects, or with what it cannot take, is refused before any call', async () => {
       const cases: Array<[JsonObject, RegExp, boolean]> = [
-        [
-          { action: 'write', screen: WRITTEN },
-          /--allow-temporary-objects/,
-          false,
-        ],
+        [{ action: 'write', screen: WRITTEN }, /--allow-workaround/, false],
         [{ action: 'write' }, /screen must be the screen/, true],
         [
           { action: 'write', screen: { ...WRITTEN, screen: '12345' } },
@@ -8425,7 +8421,7 @@ for (const set of SETS) {
         (error: Error) =>
           error.message.includes('RPY_PROGRAM_READ over RFC') &&
           !error.message.includes('--enable-data-tools') &&
-          error.message.includes('--allow-temporary-objects') &&
+          error.message.includes('--allow-workaround') &&
           error.message.includes('nothing was created'),
       );
     });
@@ -9663,7 +9659,7 @@ for (const set of SETS) {
           {
             target: 'ZBADI',
             code: 'tables_only',
-            message: `whether it is for single use and its default class are in BADI_MAIN, which this route does not read: the SQL read (${SQL_TOOL[set]}: start the server with --enable-data-tools) or a temporary helper class (start the server with --allow-temporary-objects)`,
+            message: `whether it is for single use and its default class are in BADI_MAIN, which this route does not read: the SQL read (${SQL_TOOL[set]}: start the server with --enable-data-tools) or a temporary helper class (start the server with --allow-workaround)`,
           },
         ],
       });

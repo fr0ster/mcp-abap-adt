@@ -8,8 +8,9 @@
  *
  * A server is started with exactly the flags its route group names, so a
  * route the flags do not serve is not served: `--enable-data-tools` for the
- * SQL read, `--allow-temporary-objects` for the helper class, neither for a
- * route that reads ADT alone (the harness's `launchStdio` always adds the
+ * SQL read, and `--allow-workaround` on every one — without it no
+ * workaround script is served (the owner, 2026-12-28), and with it the
+ * helper class is allowed too (the harness's `launchStdio` always adds the
  * data tools, so these servers are launched through `launchStdioScript`).
  * The child's stderr, banner and all, is never printed: a failure names the
  * step and the answer.
@@ -45,10 +46,10 @@ export type Binary = 'core' | 'compact';
 
 /** The flags of each route the test system can serve. */
 export const ROUTE_FLAGS = {
-  sql: ['--enable-data-tools'],
-  'helper-class': ['--allow-temporary-objects'],
-  'sql+helper-class': ['--enable-data-tools', '--allow-temporary-objects'],
-  adt: [],
+  sql: ['--enable-data-tools', '--allow-workaround'],
+  'helper-class': ['--allow-workaround'],
+  'sql+helper-class': ['--enable-data-tools', '--allow-workaround'],
+  adt: ['--allow-workaround'],
 } as const satisfies Record<string, readonly string[]>;
 
 /** A launched binary and which one it is. */

@@ -145,7 +145,11 @@ liveSuite(
       server = await launchStdio({
         set: 'full',
         kind: 'onprem',
-        args: destinationArgs(getHardModeConfig(config), config),
+        // The workaround scripts are served only under --allow-workaround.
+        args: [
+          ...destinationArgs(getHardModeConfig(config), config),
+          '--allow-workaround',
+        ],
         logOn: testConnectionLogOn,
       });
     });

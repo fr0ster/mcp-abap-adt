@@ -8,8 +8,8 @@
  * `DEMO_DYNPRO_INPUT_OUTPUT` 0100 (the typical one):
  *
  * - routes sql+temporary-class (`--enable-data-tools
- *   --allow-temporary-objects`), sql (`--enable-data-tools` alone) and
- *   temporary-class (`--allow-temporary-objects` alone): each screen's type
+ *   --allow-workaround`), sql (`--enable-data-tools` alone) and
+ *   temporary-class (`--allow-workaround` alone): each screen's type
  *   is D020S's (a blank there is N, a normal screen), its titles D020T's,
  *   language for language, and its field texts D021T's (`GetSqlQuery`);
  *   where the class ran, the header, fields and flow logic are there
@@ -317,7 +317,7 @@ function readCases(
         assert.deepEqual(unread[0], {
           what: 'the header, containers, fields and flow logic of every screen',
           why: 'a temporary class is the one way to RPY_DYNPRO_READ and RPY_DYNPRO_INSERT, which are not RFC-enabled, and the server allows no temporary objects',
-          how: 'start the server with --allow-temporary-objects',
+          how: 'start the server with --allow-workaround',
         });
         assert.equal(member(answer.summary, 'class_name'), undefined);
       }

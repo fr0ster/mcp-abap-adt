@@ -426,8 +426,8 @@ export {
   TEMPORARY_PREFIX,
   type TemporaryObjectsStatus,
   temporaryObjectsServed,
-  temporaryObjectsStartLine,
   temporaryObjectsStatus,
+  workaroundStartLine,
 } from '../lib/scriptRuns/index.js';
 /**
  * `SearchSource`'s strategies, the consumer's: passed as

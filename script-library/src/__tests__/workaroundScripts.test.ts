@@ -1362,8 +1362,10 @@ class WhereUsedServer extends WorkaroundServer {
   constructor(
     set: SetName,
     private readonly query: JsonObject,
+    /** The SQL read's rows; absent, the SQL read is not served. */
+    rowsOf?: (statement: string) => JsonObject[],
   ) {
-    super(set, undefined, '', undefined);
+    super(set, undefined, '', rowsOf);
   }
 
   override async answer(name: string, args: JsonValue): Promise<McpResult> {
@@ -8378,35 +8380,49 @@ for (const set of SETS) {
       assert.deepEqual(classSteps(none), []);
     });
 
-    it('a class: its enhancements by SQL, each read over RFC; without the SQL read and the permission it names both ways', async () => {
-      const server = new WorkaroundServer(set, undefined, '', (statement) =>
-        statement.includes('FROM enhobj')
-          ? [{ ENHNAME: 'ZENH_A' }]
-          : statement.includes('FROM trdir')
-            ? [{ NAME: includeOf('ZENH_A') }]
-            : [],
+    it('a class over RFC: its where-used list first, the SQL read of ENHOBJ never asked (the route order, ADT before tables); without the SQL read and the permission it names both ways', async () => {
+      // SQL would name ZENH_A; the where-used list names ZENH_B: the list is taken.
+      const server = new WhereUsedServer(
+        set,
+        {
+          items: [
+            { role: 'result', object_type: 'ENHO/XH', object_name: 'ZENH_B' },
+          ],
+          totals: { references_sap: 1, references_returned: 1 },
+        },
+        (statement) =>
+          statement.includes('FROM enhobj')
+            ? [{ ENHNAME: 'ZENH_A' }]
+            : statement.includes('FROM trdir')
+              ? [
+                  { NAME: includeOf('ZENH_B') },
+                  { NAME: includeOf('ZENH_B', 'IMP') },
+                ]
+              : [],
       );
       const answer = answerObject(
         await runStored(code(), { class: 'ZCL_X' }, server, undefined, {
           temporary: NO_TEMPORARY,
           rfc: programReader({
             [includeOf('ZENH_A')]: ['ENHANCEMENT 1 zenh_a.'],
+            [includeOf('ZENH_B')]: ['ENHANCEMENT 1 zenh_b.'],
+            [includeOf('ZENH_B', 'IMP')]: [
+              'CLASS zcl_x DEFINITION LOCAL FRIENDS lcl_zenh_b.',
+            ],
           }),
         }),
       );
-      assert.deepEqual(answer, {
-        class: 'ZCL_X',
-        found_by: 'sql',
-        enhancements: ['ZENH_A'],
-        includes: [
-          {
-            enhancement: 'ZENH_A',
-            include: includeOf('ZENH_A'),
-            lines: ['ENHANCEMENT 1 zenh_a.'],
-          },
-        ],
-        route: 'rfc',
-      });
+      assert.equal(server.whereUsed.length, 1);
+      assert.equal(
+        server.statements.some((statement) =>
+          statement.includes('FROM enhobj'),
+        ),
+        false,
+        server.statements.join('\n'),
+      );
+      assert.equal(answer.found_by, 'where-used');
+      assert.deepEqual(answer.enhancements, ['ZENH_B']);
+      assert.equal(answer.route, 'rfc');
       await assert.rejects(
         runStored(
           code(),

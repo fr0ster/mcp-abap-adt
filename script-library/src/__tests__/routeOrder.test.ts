@@ -209,6 +209,18 @@ function field(args: JsonValue, name: string): string | undefined {
   return typeof value === 'string' ? value : undefined;
 }
 
+/** Whether a call reads a class's where-used list (GetWhereUsed; compact HandlerSearch where_used) of a CLAS/OC object. */
+function whereUsedOfClass(name: string, args: JsonValue): boolean {
+  const asked =
+    name === 'GetWhereUsed' ||
+    (name === 'HandlerSearch' && field(args, 'action') === 'where_used');
+  if (!asked || args === null || typeof args !== 'object') return false;
+  if (Array.isArray(args)) return false;
+  const objects = args.objects;
+  if (!Array.isArray(objects)) return false;
+  return objects.some((object) => field(object, 'object_type') === 'CLAS/OC');
+}
+
 /** The rows of a table parameter, or none. */
 function rowsOf(value: JsonValue | undefined): JsonObject[] {
   if (!Array.isArray(value)) return [];
@@ -370,6 +382,15 @@ class RouteServer extends FixtureServer {
       const data = { rows, total_rows: rows.length };
       return [ok(data), data];
     }
+    if (whereUsedOfClass(name, args)) {
+      // A class's where-used list, read: it names no user.
+      const data = {
+        queries: [
+          { items: [], totals: { references_sap: 0, references_returned: 0 } },
+        ],
+      };
+      return [ok(data), data];
+    }
     if (
       name === 'HandlerWrite' &&
       (field(args, 'action') === 'lock' || field(args, 'action') === 'unlock')
@@ -518,45 +539,19 @@ interface KnownRed {
   readonly problems: readonly string[];
 }
 
-/** The tools of each set the known reds name. */
-const NAMED = {
-  core: {
-    sql: 'GetSqlQuery',
-    whereUsed: 'GetWhereUsed',
-  },
-  compact: {
-    sql: 'HandlerGetData',
-    whereUsed: 'HandlerSearch',
-  },
-} as const;
-
 /**
  * The reds known and left to their rework, by `<set>/<script>: <case>`
  * (`declared order` for the static check): each runs as a node:test `todo`,
  * reporting its problems without failing the suite, and a guard beside it
  * fails the suite when its problems are no longer exactly these — fixed
- * (remove the todo) or changed. read-sapscript-texts is none of them: its
- * fix is in progress and must turn it green.
+ * (remove the todo) or changed. None is left: read-class-enhancement asks
+ * the where-used list (ADT) before the SQL read (2026-12-29, the owner's
+ * route order).
  */
+const KNOWN_REDS: Readonly<Record<string, KnownRed>> = {};
+
 function knownRed(set: 'core' | 'compact', key: string): KnownRed | undefined {
-  const tool = NAMED[set];
-  const classEnhancement = 'Task 12 read-class-enhancement';
-  const known: Readonly<Record<string, KnownRed>> = {
-    'read-class-enhancement: a class, the SQL read not served': {
-      rework: classEnhancement,
-      problems: [
-        `ZCL_X: ${tool.whereUsed} (adt) after ${tool.sql} (sql): back to an earlier route`,
-      ],
-    },
-    'read-class-enhancement: a class, no table read (no SQL read, RFC_READ_TABLE not allowed)':
-      {
-        rework: classEnhancement,
-        problems: [
-          `ZCL_X: ${tool.whereUsed} (adt) after ${tool.sql} (sql): back to an earlier route`,
-        ],
-      },
-  };
-  return known[key];
+  return KNOWN_REDS[`${set}/${key}`];
 }
 
 /**

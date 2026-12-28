@@ -1179,17 +1179,18 @@ include is read with that module (route `rfc`). The includes are those `TRDIR` l
 include's name, by the SQL read where it is served — one the module does not find is `missing`;
 without the SQL read the script reads `E` and `EIMP` where they are there, then `EM001`, `EM002`,
 … until the module answers that one is not there (its exception `NOT_FOUND`); any other failure of
-the module is an error. Given a `class`, its enhancements are found by the SQL read; without it,
-over RFC, by the class's where-used list (`GetWhereUsed`, compact `HandlerSearch` `where_used`):
+the module is an error. Given a `class`, its enhancements are found by the class's where-used list
+(`GetWhereUsed`, compact `HandlerSearch` `where_used`), ADT before the tables as the library's
+routes go, and the SQL read of `ENHOBJ` is not asked (2026-12-29):
 each class enhancement (`ENHO/XH`) it names is kept where the module finds its `E` include and its
 `EIMP` makes it a friend of the class (`CLASS <class> DEFINITION LOCAL FRIENDS`), as SAP writes it
 for a class enhancement — another class's enhancement that only uses the class is left out.
 
 - **`enhancement`**: the enhancement implementation's name; all its includes are read.
 - **`class`**: instead, the enhanced class: its active class enhancements (`ENHOBJ` with
-  `ENHHEADER`, tool `CLASENH`) are found — by SQL where the SQL read is served (`GetSqlQuery`,
-  compact `HandlerGetData`), which creates no class when there is none; else by the same `SELECT`
-  inside the helper class — and each is read whole.
+  `ENHHEADER`, tool `CLASENH`) are found — over RFC by its where-used list (above); else by SQL
+  where the SQL read is served (`GetSqlQuery`, compact `HandlerGetData`), which creates no class
+  when there is none; else by the same `SELECT` inside the helper class — and each is read whole.
 - Example: `{ enhancement: 'ZMY_CLASS_ENHANCEMENT' }`, or `{ class: 'ZCL_MY_CLASS' }`.
 
 It returns `{ class?, found_by?, enhancements, absent?, note?, includes, route?, class_name?,

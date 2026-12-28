@@ -5,7 +5,7 @@
  * they enhance; stores each include in a session resource, returns the index.
  * @input {
  *   "type": "object",
- *   "description": "Reads the code of class enhancements — which ADT does not serve. Where the run's RFC destination allows RPY_PROGRAM_READ, each include is read with it, no class created: the includes listed in TRDIR by the SQL read where it is served, else E, EIMP and EM001, EM002, … in turn until one is not found. Else through a temporary helper class, only where the server allows temporary objects (--allow-workaround; else it says so and creates nothing): creates it in the package and under the name the server gives, writes its main method to find the includes of each enhancement (TRDIR: the include named after it, padded with = to 30 characters and followed by E, and every one whose name continues it — EIMP, EM001, EM002, …) and READ REPORT each, writing every line out; activates it, runs it, takes the lines from its console output, and deletes it at the end, also when a step failed. Given a class, it first finds the class's active class enhancements (ENHOBJ with ENHHEADER, tool CLASENH): by SQL where the SQL read is served; else, over RFC, by the class's where-used list (each class enhancement it names whose E include RPY_PROGRAM_READ finds and whose EIMP makes it a friend of the class); else inside the helper class. The worked example of the helper-class workaround. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RCE_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there. Over RFC the module's exception NOT_FOUND ends the EMnnn includes; any other failure of the module is an error. An enhancement given by name with no include is an error.",
+ *   "description": "Reads the code of class enhancements — which ADT does not serve. Where the run's RFC destination allows RPY_PROGRAM_READ, each include is read with it, no class created: the includes listed in TRDIR by the SQL read where it is served, else E, EIMP and EM001, EM002, … in turn until one is not found. Else through a temporary helper class, only where the server allows temporary objects (--allow-workaround; else it says so and creates nothing): creates it in the package and under the name the server gives, writes its main method to find the includes of each enhancement (TRDIR: the include named after it, padded with = to 30 characters and followed by E, and every one whose name continues it — EIMP, EM001, EM002, …) and READ REPORT each, writing every line out; activates it, runs it, takes the lines from its console output, and deletes it at the end, also when a step failed. Given a class, it first finds the class's active class enhancements (ENHOBJ with ENHHEADER, tool CLASENH): over RFC, by the class's where-used list (each class enhancement it names whose E include RPY_PROGRAM_READ finds and whose EIMP makes it a friend of the class); else by SQL where the SQL read is served; else inside the helper class. The worked example of the helper-class workaround. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RCE_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there. Over RFC the module's exception NOT_FOUND ends the EMnnn includes; any other failure of the module is an error. An enhancement given by name with no include is an error.",
  *   "properties": {
  *     "enhancement": {"type": "string", "description": "With enhancement: the class enhancement's name (an enhancement implementation of a class); all its includes are read."},
  *     "class": {"type": "string", "description": "With class: the enhanced class; each of its active class enhancements is found and all its includes read."}
@@ -467,7 +467,7 @@ async function includesByRfc(names) {
 const CLASS_ENHANCEMENT = 'ENHO/XH';
 
 /**
- * With class and no SQL read: the class enhancements the class's where-used
+ * With class, over RFC: the class enhancements the class's where-used
  * list names (each user of type ENHO/XH, once, in name order), and a line
  * where SAP counts more usages than its list holds. A list that is not read
  * is an error.
@@ -509,7 +509,12 @@ function enhancesTheClass(name, includes) {
   return own.some((include) => include.include === head) && own.some((include) => include.include === `${head}IMP` && include.lines.some((line) => words(line).startsWith(friends)));
 }
 
-const found = await enhancementsBySql();
+// The routes in the library's order (ADT, tables, RFC, the class): with
+// class, its where-used list first where the module can check its users
+// over RFC; the SQL read (ENHOBJ) only for the class route, whose class
+// then reads only the enhancements it names.
+const byWhereUsed = enhanced !== undefined && callable(READER);
+const found = byWhereUsed ? undefined : await enhancementsBySql();
 if (found !== undefined && found.names.length === 0) {
   // SQL served no class enhancement: nothing to read, no class created.
   const none = found.short.incomplete === undefined ? { note: 'the class has no active class enhancement' } : found.short;
@@ -518,7 +523,7 @@ if (found !== undefined && found.names.length === 0) {
 let names = given !== undefined ? [given] : found?.names;
 let foundBy = 'sql';
 const listShort = [];
-if (enhanced !== undefined && found === undefined && callable(READER)) {
+if (byWhereUsed) {
   const listed = await enhancementsByWhereUsed();
   names = listed.names;
   foundBy = 'where-used';

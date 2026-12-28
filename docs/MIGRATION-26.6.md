@@ -680,15 +680,28 @@ entry builders stay, and each entry carries its `toolDefinition`: `@mcp-abap-adt
 it held (`HandlerCreate`, `HandlerUpdate`, `HandlerDelete`) are gone. Call `HandlerWrite` with `action` `create`,
 `update` or `delete` (its entry is among `compactModifyEntries()`), or the targets it calls, exported by
 `@mcp-abap-adt/lib/handlers/write`: `handleCreateOnly`, `handleUpdateUnderLock`, `handleDeleteOnly`.
-`@mcp-abap-adt/lib/compact-shared` no longer exports the routes' schemas either: `compactCreateSchema`,
-`compactCreateSchemaFor`, `compactUpdateSchema`, `compactUpdateSchemaFor`, `compactDeleteSchema` and
-`compactDeleteSchemaFor`. `HandlerWrite`'s schema is its entry's `toolDefinition.inputSchema`.
 
-Nor those of the lock, activation and part-edit routes (`HandlerLock`, `HandlerActivate`, `HandlerUpdatePartial`):
-`compactLockSchema`, `compactLockSchemaFor`, `LOCK_ACTIONS`, `UNLOCK_NEEDS_HANDLE_WORDS`, `compactActivateSchema`,
-`compactActivateSchemaFor`, `compactActivateSchemaWithNamesFor`, `compactActivateSchemaWithoutNamesFor` and
-`handlerUpdatePartialDefinitionFor`. Call `HandlerWrite` with `action` `lock`, `unlock`, `activate`, or `update` with
-part `edits`.
+The routes that `HandlerRead` and `HandlerWrite` took over (release 26.6.0) take their exports with them: the
+served definition replaces each, as above (`HandlerRead`'s entry among `compactReadOnlyEntries()`, `HandlerWrite`'s
+among `compactModifyEntries()`, each schema its entry's `toolDefinition.inputSchema`), and the targets stay exported
+by `@mcp-abap-adt/lib/handlers/read` and `@mcp-abap-adt/lib/handlers/write`. Every export
+`@mcp-abap-adt/lib/compact-shared` no longer has, by the route it built and the call that does its work now:
+
+| Former route | Exports gone | Call now |
+|---|---|---|
+| `HandlerVersionHistory` | `versionHistoryDefinition`, `VersionAction`, `readArgumentsForAction` | `HandlerRead` part `versions`, `version_source`, `version_diff` |
+| `HandlerGetPartial` | `handlerGetPartialDefinitionFor` | `HandlerRead` part `outline`, `elements` |
+| `HandlerDeletionCheck` | `compactDeletionCheckSchemaFor`, `compactDeletionCheckParts`, `compactDeletionCheckDescription` | `HandlerWrite` `delete_check` |
+| `HandlerValidate` | `compactValidateSchema`, `compactValidateSchemaFor`, `compactValidateParts`, `compactValidateDescription` | `HandlerWrite` `validate` |
+| `HandlerGet` | `compactGetSchema`, `compactGetSchemaFor`, `compactGetSchemaWithNamesFor`, `compactGetSchemaWithoutNamesFor`, `compactGetParts`, `compactGetDescription`; `compactGetOutputSchema` of `@mcp-abap-adt/lib/handlers` | `HandlerRead` with the part |
+| `HandlerCreate`, `HandlerUpdate`, `HandlerDelete` | `compactCreateSchema`, `compactCreateSchemaFor`, `compactUpdateSchema`, `compactUpdateSchemaFor`, `compactDeleteSchema`, `compactDeleteSchemaFor` | `HandlerWrite` `create`, `update`, `delete` |
+| `HandlerLock` | `compactLockSchema`, `compactLockSchemaFor`, `LOCK_ACTIONS`, `UNLOCK_NEEDS_HANDLE_WORDS` | `HandlerWrite` `lock`, `unlock` |
+| `HandlerActivate` | `compactActivateSchema`, `compactActivateSchemaFor`, `compactActivateSchemaWithNamesFor`, `compactActivateSchemaWithoutNamesFor` | `HandlerWrite` `activate` |
+| `HandlerUpdatePartial` | `handlerUpdatePartialDefinitionFor` | `HandlerWrite` `update` with part `edits` |
+
+What the routes' schemas checked beyond the groups' contracts is declared beside them and exported:
+`READ_PART_NEEDS`, `READ_PART_DEFAULTS`, `READ_GET_DEFAULTS` (HandlerRead), `routedObjectName`, `WRITE_TYPE_RULES`,
+`writeTypeIssues`, `WRITE_FILLED_NEEDS`, `blankNeedIssues`, `placedLockArgs` (HandlerWrite).
 
 ## Compact resources under HandlerResource
 

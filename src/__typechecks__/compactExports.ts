@@ -1,6 +1,7 @@
 /**
- * The per-tool compact schemas `@mcp-abap-adt/lib/compact-shared` (and
- * HandlerGet's answer schema, `@mcp-abap-adt/lib/handlers`) no longer
+ * The per-tool compact schemas, definitions and words
+ * `@mcp-abap-adt/lib/compact-shared` (and HandlerGet's answer schema,
+ * `@mcp-abap-adt/lib/handlers`; compact-modify's `./routes`) no longer
  * exports (spec §8, T23): the tools they described are gone from compact,
  * their calls actions of the 14 groups. Each line is a `@ts-expect-error`:
  * the check stops the moment one is exported again. The entry builders
@@ -10,6 +11,16 @@
 import type * as compactShared from '@mcp-abap-adt/lib/compact-shared';
 import type * as handlers from '@mcp-abap-adt/lib/handlers';
 
+// @ts-expect-error HandlerVersionHistory's definition is no export: HandlerRead parts versions, version_source, version_diff
+export type VersionHistory = typeof compactShared.versionHistoryDefinition;
+// @ts-expect-error HandlerVersionHistory's action is no export: HandlerRead's history parts
+export type VersionActionType = compactShared.VersionAction;
+export type ReadArgumentsForAction =
+  // @ts-expect-error HandlerVersionHistory's arguments are no export: HandlerRead's history parts
+  typeof compactShared.readArgumentsForAction;
+export type GetPartialDefinitionFor =
+  // @ts-expect-error HandlerGetPartial's definition is no export: HandlerRead parts outline and elements
+  typeof compactShared.handlerGetPartialDefinitionFor;
 // @ts-expect-error HandlerDeletionCheck's schema is no export: HandlerWrite delete_check
 export type DeletionCheck = typeof compactShared.compactDeletionCheckSchema;
 // @ts-expect-error HandlerUnitTestRun's schema is no export: HandlerRun unit_run

@@ -243,9 +243,11 @@ from it: the content goes in through the write phase, the activation through `Ha
 `UNIT_TEST` is refused before anything is
 sent: its create is a chain (the test classes' lock, write, unlock and activation) — "HandlerWrite
 create does not create UNIT_TEST: its create is a chain of requests, not one — use CreateUnitTest of
-the full set". `CDS_UNIT_TEST` is the one create that runs a chain: the full set's
-`CreateCdsUnitTest` (the view's check, the class, its tests, the activation), so it is not
-recorded in batch mode. A `PACKAGE` is recorded over HTTP only: over RFC a package is created in an ABAP session of
+the full set". A `CDS_UNIT_TEST` create is its class's create request alone (a final class, as
+`CreateCdsUnitTest` creates it), recorded like every other create; its tests go in through
+`HandlerWrite` `lock` of the class, `update` of the `CDS_UNIT_TEST` with the `lock_handle`, `unlock`
+and `activate`. Many tests go as one batch per step: the creates, then the locks, the updates, the
+unlocks and the activations. A `PACKAGE` is recorded over HTTP only: over RFC a package is created in an ABAP session of
 its own, outside the batch.
 
 Compact `HandlerWrite` `update` is one request for every other type, in batch mode and outside it alike: the
@@ -725,7 +727,7 @@ one envelope cannot hold a request built from another's answer. Each is refused
 | `HandlerTransport` | when action is move_objects | POST /sap/bc/adt/cts/transportrequests/{number}/moveobjects with all the objects given |
 | `HandlerTransport` | when action is sort_and_compress | POST /sap/bc/adt/cts/transportrequests/{number}/sortandcompress |
 | `HandlerWrite` | when action is binding_types | GET /sap/bc/adt/businessservices/bindings/bindingtypes |
-| `HandlerWrite` | when action is create and object_type is one of DOMAIN, DATA_ELEMENT, TABLE, STRUCTURE, DDL, SERVICE_DEFINITION, SERVICE_BINDING, CLASS, PROGRAM, INTERFACE, FUNCTION_GROUP, FUNCTION_MODULE, BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION, INCLUDE, TYPE_GROUP, ADOBE_FORM, TABLE_TYPE, MESSAGE_CLASS | POST the create request of the type's create() alone ({collection uri}[?corrNr=…]) — no validate, lock, write, unlock, check or activate |
+| `HandlerWrite` | when action is create and object_type is one of DOMAIN, DATA_ELEMENT, TABLE, STRUCTURE, DDL, SERVICE_DEFINITION, SERVICE_BINDING, CLASS, PROGRAM, INTERFACE, FUNCTION_GROUP, FUNCTION_MODULE, BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION, INCLUDE, TYPE_GROUP, ADOBE_FORM, TABLE_TYPE, MESSAGE_CLASS, CDS_UNIT_TEST | POST the create request of the type's create() alone ({collection uri}[?corrNr=…]) — no validate, lock, write, unlock, check or activate |
 | `HandlerWrite` | when action is create and object_type is PACKAGE and the connection is HTTP | POST /sap/bc/adt/packages[?corrNr=…], the package create alone; over RFC a package is created in an ABAP session of its own, outside the batch |
 | `HandlerWrite` | when action is lock and object_type is one of CLASS, PROGRAM, INTERFACE, FUNCTION_GROUP, TABLE, STRUCTURE, DDL, DOMAIN, DATA_ELEMENT, BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION, SERVICE_DEFINITION, SERVICE_BINDING, INCLUDE, TYPE_GROUP, ADOBE_FORM, TABLE_TYPE, TABLE_SETTINGS, PROGRAM_TEXT_ELEMENTS, FUNCTION_GROUP_TEXT_ELEMENTS, CLASS_TEXT_ELEMENTS | POST {object uri}?_action=LOCK&accessMode=MODIFY, stateful |
 | `HandlerWrite` | when action is lock and object_type is PACKAGE and the connection is HTTP | POST /sap/bc/adt/packages/{name}?_action=LOCK&accessMode=MODIFY, stateful; over RFC the package lock is held in an ABAP session of its own, outside the batch |

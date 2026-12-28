@@ -18,8 +18,9 @@ export const COMPACT_CRUD_MATRIX: Record<
   SERVICE_BINDING: ['create', 'get', 'update', 'delete'],
   CLASS: ['create', 'get', 'update', 'delete'],
   // A unit-test run's result by its id (the read route); compact writes no
-  // ABAP Unit test (D5). A CDS unit test is created by the full set's
-  // CreateCdsUnitTest under HandlerWrite create (the owner, 2026-12-26).
+  // ABAP Unit test (D5). A CDS unit test's create is its class's create
+  // request alone; its tests are written under the class's lock (the owner,
+  // 2026-12-28).
   UNIT_TEST: ['get'],
   CDS_UNIT_TEST: ['create', 'get', 'update', 'delete'],
   LOCAL_TEST_CLASS: ['get', 'update', 'delete'],

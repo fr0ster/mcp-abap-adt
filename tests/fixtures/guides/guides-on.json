@@ -1945,7 +1945,7 @@
       {
         "name": "HandlerWrite",
         "description": "Creates a repository object, writes a repository object under its lock, deletes a repository object, checks whether a repository object can be deleted, locks a repository object for editing, releases a lock, activates repository objects, validates a new repository object's name, lists the OData binding types the system offers, reads an activation run's status, reads an activation run's results. Over Streamable HTTP a lock is taken inside a long session, and a lock that gives a non-empty lock_handle gives the state_handle of that session: send it as the state_handle argument of every call under the lock, the lock itself included (or in the x-mcp-state-handle header). Over Streamable HTTP it runs under the lock's state_handle: send it as the state_handle argument of every call under the lock (or in the x-mcp-state-handle header). Over Streamable HTTP an unlock runs under the state_handle the lock gave: send it as the state_handle argument (or in the x-mcp-state-handle header). With part edits, send the source_hash and the first_line/last_line the source-part read gave; for inactive use the last update's hash; reread on source_changed. A diff holds the bare code: the read's numbers are left out.",
-        "schema": "ea86ca1dcf08a610cbf2dab3074702190118959e3da1faf57f9bd26d9c3c00db"
+        "schema": "f32c33c2a520788e342f63d9ca512bca449cb679266c36de0b45e722dc7d0759"
       },
       {
         "name": "HandlerTransport",

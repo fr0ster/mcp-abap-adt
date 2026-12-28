@@ -102,7 +102,6 @@ import { setSystemContext } from '../../helpers/processSystemContext';
 import { PROJECTED_ARGUMENTS } from '../../helpers/projectedArguments';
 import {
   type RecordedRequest,
-  type RecordingAnswer,
   recordingConnection,
 } from '../../helpers/recordingConnection';
 
@@ -260,7 +259,6 @@ const VALUES: Readonly<Record<string, string>> = {
   behavior_definition_name: 'ZBDEF_A',
   behavior_implementation_name: 'ZBP_A',
   behavior_definition: 'ZBDEF_A',
-  cds_view_name: 'ZDDL_A',
   metadata_extension_name: 'ZDDLX_A',
   source_code: 'X',
   ddl_code: 'X',
@@ -326,11 +324,6 @@ const writeObjectOf = (member: string) =>
     : { object_name: objectNameOf(member) };
 
 /** One value of one walk: how it is sent, and where it must go. */
-/** SAP's verdict that a CDS view can be tested with test doubles. */
-const TEST_DOUBLES_OK =
-  '<?xml version="1.0" encoding="utf-8"?><asx:abap version="1.0" xmlns:asx="http://www.sap.com/abapxml">' +
-  '<asx:values><DATA><SEVERITY>OK</SEVERITY></DATA></asx:values></asx:abap>';
-
 interface Step {
   readonly value: string;
   readonly send: (context: HandlerContext) => Promise<unknown>;
@@ -341,8 +334,6 @@ interface Step {
    * content (`VERSION_LIST_KINDS`).
    */
   readonly unsent: boolean;
-  /** What the connection answers first, in order (else its default answer). */
-  readonly answers: readonly RecordingAnswer[];
 }
 
 /** How the walk sends each value of one projected argument. */
@@ -365,8 +356,6 @@ function walk<M extends string>(spec: {
   readonly routes: ReadonlyMap<string, Route>;
   /** The values answered without a request ({@link Step.unsent}). */
   readonly unsent?: VariantValues<M, M>;
-  /** What the connection answers first for a value ({@link Step.answers}). */
-  readonly answers?: Readonly<Partial<Record<M, readonly RecordingAnswer[]>>>;
 }): Walk {
   return {
     values: (variant) => spec.values[variant],
@@ -379,7 +368,6 @@ function walk<M extends string>(spec: {
           send: (context) => spec.send(context, value, variant),
           route,
           unsent: spec.unsent?.[variant].includes(value) ?? false,
-          answers: spec.answers?.[value] ?? [],
         };
       }),
   };
@@ -464,9 +452,6 @@ const WALKS: Readonly<Record<string, Walk>> = {
         object_type: value,
       }),
     routes: routesOf(COMPACT_CREATE_ROUTES),
-    // CreateCdsUnitTest checks the view first: an OK verdict lets it reach
-    // the class create its route names.
-    answers: { CDS_UNIT_TEST: [{ data: TEST_DOUBLES_OK }] },
   }),
   'HandlerRead.object_type': walk({
     values: READ_TYPES,
@@ -838,7 +823,7 @@ describe('every projected value reaches a served path', () => {
     it(format('%s on %s: %s', key, variant, value), async () => {
       const route = step.route;
       process.env.SAP_SYSTEM_TYPE = variant;
-      const connection = recordingConnection([...step.answers]);
+      const connection = recordingConnection();
       declareSystemKind(connection, variant);
       // The instance locked what the walk writes under.
       const context: HandlerContext = {

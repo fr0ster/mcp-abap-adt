@@ -12,8 +12,9 @@
  *   — is one the full set's `Create<Type>` sends for the same arguments;
  * - an argument its create does not send is refused before any request, by
  *   presence (`false`, `0`, `''` included), naming it;
- * - UNIT_TEST and CDS_UNIT_TEST, whose create is a chain, are refused before
- *   any request, pointing to the full set.
+ * - UNIT_TEST, whose create is a chain, is refused before any request,
+ *   pointing to the full set; CDS_UNIT_TEST's create is its final class's
+ *   create alone, as CreateClass sends it for a final class.
  */
 
 import assert from 'node:assert/strict';
@@ -25,7 +26,6 @@ import {
   handleCreateAdobeForm,
   handleCreateBehaviorDefinition,
   handleCreateBehaviorImplementation,
-  handleCreateCdsUnitTest,
   handleCreateClass,
   handleCreateDataElement,
   handleCreateDdl,
@@ -185,6 +185,8 @@ const TYPES: Array<[string, Record<string, unknown>]> = [
     },
   ],
   ['CLASS', { class_name: 'ZCL_A', package_name: 'ZPKG_A' }],
+  // The test class of a CDS view: a final class.
+  ['CDS_UNIT_TEST', { class_name: 'ZCL_T', package_name: 'ZPKG_A' }],
   ['PROGRAM', { program_name: 'ZPROG_A', package_name: 'ZPKG_A' }],
   ['INTERFACE', { interface_name: 'ZIF_A', package_name: 'ZPKG_A' }],
   ['FUNCTION_GROUP', { function_group_name: 'ZFG_A', package_name: 'ZPKG_A' }],
@@ -231,13 +233,6 @@ const CHAINS: Array<[string, string, Record<string, unknown>]> = [
   ],
 ];
 
-/** A CDS unit test's create: the full set's CreateCdsUnitTest, its chain whole. */
-const CDS_UNIT_TEST_FIELDS = {
-  cds_view_name: 'ZDDL_A',
-  package_name: 'ZPKG_A',
-  test_class_source: 'CLASS ltc DEFINITION.',
-};
-
 type Full = (context: HandlerContext, args: never) => Promise<unknown>;
 
 /**
@@ -257,6 +252,7 @@ const FULL: Record<string, [Full, Record<string, unknown>]> = {
   SERVICE_DEFINITION: [handleCreateServiceDefinition as Full, {}],
   SERVICE_BINDING: [handleCreateServiceBinding as Full, {}],
   CLASS: [handleCreateClass as Full, {}],
+  CDS_UNIT_TEST: [handleCreateClass as Full, { final: true }],
   PROGRAM: [handleCreateProgram as Full, {}],
   INTERFACE: [handleCreateInterface as Full, {}],
   FUNCTION_GROUP: [handleCreateFunctionGroup as Full, {}],
@@ -313,10 +309,9 @@ const withSystemContext = () => {
 
 /**
  * The message class and its messages run their core tools' chains, held to
- * them in `src/__tests__/unit/compact/messageClasses.test.ts`; a CDS unit
- * test runs CreateCdsUnitTest's (the owner, 2026-12-26), held to it below.
+ * them in `src/__tests__/unit/compact/messageClasses.test.ts`.
  */
-const CORE_CHAINS = ['MESSAGE_CLASS', 'MESSAGE_CLASS_MESSAGE', 'CDS_UNIT_TEST'];
+const CORE_CHAINS = ['MESSAGE_CLASS', 'MESSAGE_CLASS_MESSAGE'];
 
 describe('HandlerWrite create is one POST', () => {
   withSystemContext();
@@ -551,28 +546,6 @@ describe('HandlerWrite create is one POST', () => {
     );
   }
 
-  it('CDS_UNIT_TEST: runs CreateCdsUnitTest, sending what it sends — the view checked first', async () => {
-    const answered = await run(
-      'answered',
-      create('CDS_UNIT_TEST', {
-        ...CDS_UNIT_TEST_FIELDS,
-        object_name: 'ZCL_T',
-      }),
-    );
-    const full = await run('answered', (context) =>
-      handleCreateCdsUnitTest(context, {
-        ...CDS_UNIT_TEST_FIELDS,
-        class_name: 'ZCL_T',
-      }),
-    );
-    assert.deepStrictEqual(answered.sent, full.sent);
-    assert.deepStrictEqual(textOf(answered.answer), textOf(full.answer));
-    assert.equal(
-      answered.sent[0]?.url,
-      '/sap/bc/adt/aunit/dbtestdoubles/cds/validation?ddlName=ZDDL_A',
-    );
-  });
-
   for (const objectType of ['LOCAL_TYPES', 'RUNTIME_DUMP', 'NO_SUCH_TYPE']) {
     it(
       format(
@@ -642,7 +615,7 @@ const CARRIES: Record<string, string[]> = {
     'create_protected',
     'master_language',
   ],
-  CDS_UNIT_TEST: ['class_name', 'cds_view_name', 'test_class_source'],
+  CDS_UNIT_TEST: ['class_name', 'master_language'],
   PROGRAM: ['program_name', 'application', 'master_language'],
   INTERFACE: ['interface_name', 'master_language'],
   FUNCTION_GROUP: ['function_group_name', 'master_language'],

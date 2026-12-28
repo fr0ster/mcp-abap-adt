@@ -32,11 +32,10 @@
  *
  * UNIT_TEST has no create of one request — its create is the test classes'
  * lock, write, unlock and activation — and is refused before anything is
- * sent, pointing to the full set's `CreateUnitTest`. CDS_UNIT_TEST is the one
- * create of a chain served here (the owner, 2026-12-26): the full set's
- * `CreateCdsUnitTest` checks the view, creates the class, writes its tests
- * and activates it, so the development profile creates CDS unit tests in
- * both families.
+ * sent, pointing to the full set's `CreateUnitTest`. CDS_UNIT_TEST's create
+ * is the create request of its class alone, final, as `CreateCdsUnitTest`
+ * sends it (the owner, 2026-12-28): its tests go in through `HandlerWrite`
+ * lock, update with the `lock_handle`, unlock and activate, as every type's.
  */
 
 import {
@@ -120,10 +119,6 @@ import {
   TOOL_DEFINITION as CreateTypeGroup_Tool,
   handleCreateTypeGroup,
 } from '../../type_group/high/handleCreateTypeGroup';
-import {
-  TOOL_DEFINITION as CreateCdsUnitTest_Tool,
-  handleCreateCdsUnitTest,
-} from '../../unit_test/high/handleCreateCdsUnitTest';
 
 /** Accepted for every type: they take no part in the request. */
 const ALWAYS = ['object_type', 'detail'] as const;
@@ -205,7 +200,6 @@ const create = {
   TABLE: delegate(CreateTable_Tool, handleCreateTable),
   DDL: delegate(CreateDdl_Tool, handleCreateDdl),
   CLASS: delegate(CreateClass_Tool, handleCreateClass),
-  CDS_UNIT_TEST: delegate(CreateCdsUnitTest_Tool, handleCreateCdsUnitTest),
   PROGRAM: delegate(CreateProgram_Tool, handleCreateProgram),
   INCLUDE: delegate(CreateInclude_Tool, handleCreateInclude),
   TYPE_GROUP: delegate(CreateTypeGroup_Tool, handleCreateTypeGroup),
@@ -318,7 +312,9 @@ export async function handleCreateOnly(
     case 'CLASS':
       return create.CLASS(context, args);
     case 'CDS_UNIT_TEST':
-      return create.CDS_UNIT_TEST(context, args);
+      // The test class of a CDS view: a final class, as CreateCdsUnitTest
+      // creates it.
+      return create.CLASS(context, { ...args, final: true });
     case 'PROGRAM':
       return create.PROGRAM(context, args);
     case 'INCLUDE':

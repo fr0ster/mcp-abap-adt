@@ -170,8 +170,18 @@ describe('eligible', () => {
     assert.deepStrictEqual(eligible('HandlerWrite', domain, 'rfc', 'compact'), {
       ok: true,
     });
+    // A CDS unit test's create is its class's create alone: listed.
+    assert.deepStrictEqual(
+      eligible(
+        'HandlerWrite',
+        { action: 'create', object_type: 'CDS_UNIT_TEST' },
+        'http',
+        'compact',
+      ),
+      { ok: true },
+    );
     // A type whose create is a chain is refused by the tool and not listed.
-    for (const object_type of ['CDS_UNIT_TEST']) {
+    for (const object_type of ['UNIT_TEST']) {
       assert.deepStrictEqual(
         eligible(
           'HandlerWrite',

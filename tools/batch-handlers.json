@@ -312,7 +312,8 @@
           "TYPE_GROUP",
           "ADOBE_FORM",
           "TABLE_TYPE",
-          "MESSAGE_CLASS"
+          "MESSAGE_CLASS",
+          "CDS_UNIT_TEST"
         ]
       }
     ]

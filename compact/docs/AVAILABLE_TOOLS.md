@@ -342,7 +342,6 @@ per request.
 - `application` — create: Application area of a new program.
 - `abap_language_version` — create: The form's ABAP language version: "cloudDevelopment" for a form printed through the released form API, "standard" otherwise. Absent, SAP's default (standard).
 - `behavior_definition` — create: The behavior definition a behavior implementation is for.
-- `cds_view_name` — create: The CDS view a CDS unit test tests; active, and testable with test doubles.
 - `implementation_type` — create: A behavior definition's implementation type.
 - `service_definition_name` — create: The service definition a service binding binds.
 - `service_name` — create, update: The binding's service name; at create the binding's name when absent.
@@ -355,7 +354,7 @@ per request.
 - `ddl_code` — update: Complete DDL source code of the table or structure.
 - `ddl_source` — update: Complete DDL source code of the DDL source.
 - `implementation_code` — update: Behavior implementation methods source code. The main source of the behavior pool is written as its class.
-- `test_class_source` — create, update: ABAP source of the local test classes of a unit test.
+- `test_class_source` — update: ABAP source of the local test classes of a unit test.
 - `data_provider` — update: The service definition the form reads its data from (its leading entity supports #OUTPUT_FORM_DATA_PROVIDER): a form's part source, set in the inactive source.
 - `layout` — update: The layout, a whole XDP document (UTF-8): a form's part layout, replacing the form's.
 - `data_class` — update: Data class. The value help lists APPL0 (master data), APPL1 (transaction data), APPL2 (organization and customizing) and DDIM, DFACT, DODS; SAP checks the value when the table is activated.

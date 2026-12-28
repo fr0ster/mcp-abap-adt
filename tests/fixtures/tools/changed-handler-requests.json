@@ -872,13 +872,15 @@
     "requests": [
       {
         "method": "POST",
-        "url": "/sap/bc/adt/aunit/dbtestdoubles/cds/validation?ddlName=DDLS_A",
+        "url": "/sap/bc/adt/oo/classes?corrNr=XXXK900001",
+        "data": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><class:abapClass xmlns:class=\"http://www.sap.com/adt/oo/classes\" xmlns:adtcore=\"http://www.sap.com/adt/core\" adtcore:description=\"Description\" adtcore:name=\"CLAS_A\" adtcore:type=\"CLAS/OC\" adtcore:masterSystem=\"SYSTEM_PLACEHOLDER\" class:final=\"true\" class:visibility=\"public\">\n\n\n\n  <adtcore:packageRef adtcore:name=\"PKG_A\"/>\n\n\n\n  \n\n\n\n\n\n  <class:include adtcore:name=\"CLAS/OC\" adtcore:type=\"CLAS/OC\" class:includeType=\"testclasses\"/>\n\n\n\n  <class:superClassRef/>\n\n\n\n</class:abapClass>",
         "headers": {
-          "Accept": "application/vnd.sap.as+xml;charset=UTF-8;dataname=com.sap.adt.StatusMessage"
+          "Accept": "application/vnd.sap.adt.oo.classes.v4+xml",
+          "Content-Type": "application/vnd.sap.adt.oo.classes.v4+xml"
         }
       }
     ],
-    "ended": "error answer: {\"message\":\"CDS test doubles check failed with severity: (none)\",\"origin\":\"refusal\",\"step\":\"check test doubles\",\"status\":200,\"request\":{\"method\":\"POST\",\"url\":\"/sap/bc/adt/aunit/dbtestdoubles/cds/validation?ddlName=DDLS_A\"},\"messages\":[{\"type\":\"E\",\"text\":\"CDS test doubles check failed with severity: (none)\"}]}"
+    "ended": "answered"
   },
   "onprem HandlerDelete PACKAGE": {
     "requests": [
@@ -9669,13 +9671,15 @@
     "requests": [
       {
         "method": "POST",
-        "url": "/sap/bc/adt/aunit/dbtestdoubles/cds/validation?ddlName=DDLS_A",
+        "url": "/sap/bc/adt/oo/classes?corrNr=XXXK900001",
+        "data": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><class:abapClass xmlns:class=\"http://www.sap.com/adt/oo/classes\" xmlns:adtcore=\"http://www.sap.com/adt/core\" adtcore:description=\"Description\" adtcore:name=\"CLAS_A\" adtcore:type=\"CLAS/OC\" adtcore:masterSystem=\"SYSTEM_PLACEHOLDER\" class:final=\"true\" class:visibility=\"public\">\n\n\n\n  <adtcore:packageRef adtcore:name=\"PKG_A\"/>\n\n\n\n  \n\n\n\n\n\n  <class:include adtcore:name=\"CLAS/OC\" adtcore:type=\"CLAS/OC\" class:includeType=\"testclasses\"/>\n\n\n\n  <class:superClassRef/>\n\n\n\n</class:abapClass>",
         "headers": {
-          "Accept": "application/vnd.sap.as+xml;charset=UTF-8;dataname=com.sap.adt.StatusMessage"
+          "Accept": "application/vnd.sap.adt.oo.classes.v4+xml",
+          "Content-Type": "application/vnd.sap.adt.oo.classes.v4+xml"
         }
       }
     ],
-    "ended": "error answer: {\"message\":\"CDS test doubles check failed with severity: (none)\",\"origin\":\"refusal\",\"step\":\"check test doubles\",\"status\":200,\"request\":{\"method\":\"POST\",\"url\":\"/sap/bc/adt/aunit/dbtestdoubles/cds/validation?ddlName=DDLS_A\"},\"messages\":[{\"type\":\"E\",\"text\":\"CDS test doubles check failed with severity: (none)\"}]}"
+    "ended": "answered"
   },
   "cloud HandlerDelete PACKAGE": {
     "requests": [

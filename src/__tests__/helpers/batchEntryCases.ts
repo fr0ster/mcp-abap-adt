@@ -827,6 +827,7 @@ const CREATES: Array<[string, Record<string, unknown>]> = [
   ],
   ['TABLE_TYPE', { object_name: 'TTYP_A', package_name: 'PKG_A' }],
   ['MESSAGE_CLASS', { object_name: 'MSAG_A', package_name: 'PKG_A' }],
+  ['CDS_UNIT_TEST', { object_name: 'CLAS_T', package_name: 'PKG_A' }],
 ];
 
 const CREATE_CASES: BatchEntryCase[] = [

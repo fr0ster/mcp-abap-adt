@@ -14,13 +14,16 @@
 import {
   asReadType,
   byVariant,
+  COMPACT_READ,
   fullReadLeft,
   HISTORY_PARTS,
   handlerReadDefinitionFor,
   handlerReadDescriptionParts,
   handlerReadSchemaFor,
+  isEnhancementHost,
   MODULE_ALONE_WORDS,
   namesModuleWithGroup,
+  READ_GET_DEFAULTS,
   READ_PART_DEFAULTS,
   READ_PART_NEEDS,
   READ_PARTS,
@@ -71,9 +74,14 @@ import {
   readElements,
 } from './compactElementReads';
 import {
-  TOOL_DEFINITION as GET_DEFINITION,
-  handleHandlerGet,
-} from './handleHandlerGet';
+  type EnhancementHostItem,
+  type GetGiven,
+  type GetNames,
+  getIssues,
+  getListing,
+  getPartOf,
+  readGet,
+} from './compactGetReads';
 
 /** A view of a profiler trace, a part of a RUNTIME_PROFILE. */
 type TraceView = (typeof TRACE_VIEWS)[number];
@@ -127,7 +135,11 @@ const VERSION_READS = {
 
 /** What a call reads, past the boundary: the read it was, with that read's arguments. */
 type Plan =
-  | { readonly kind: 'get'; readonly args: ToolArgs }
+  | {
+      readonly kind: 'get';
+      readonly given: GetGiven;
+      readonly issues: readonly FieldIssue[];
+    }
   | {
       readonly kind: 'partial';
       readonly given: ReadGiven;
@@ -237,81 +249,122 @@ function takes(variant: Variant, type: string | undefined, part: ReadPart) {
 const PARENT_WORDS =
   'parent_name names the holder of a FUNCTION_MODULE (its function group), a MESSAGE_CLASS_MESSAGE (its message class), a PROGRAM_VARIANT (its program) and, with part enhancements, an INCLUDE (its main program)';
 
-/** The legacy read of a call that names an object by its type's own words. */
-function getArgs(given: ReadGiven, type: string, part: ReadPart): Plan {
+/** The hosts `objects` names (its schema's enum). */
+const HOST_WORDS = 'a PROGRAM, INCLUDE, CLASS or FUNCTION_GROUP by its name';
+
+/** The words of a blank host name in `objects`. */
+const blankHostWords = (index: number) =>
+  `objects[${index}].object_name is required for enhancements`;
+
+/**
+ * The hosts `objects` names, each name trimmed, as the enhancement read takes
+ * them, and a blank name's refusal at its place. HandlerRead's schema has
+ * checked each item's fields, typed `unknown` by the shared field.
+ */
+function hostsOf(objects: ReadGiven['objects']):
+  | {
+      readonly ok: true;
+      readonly items: EnhancementHostItem[] | undefined;
+      readonly issues: readonly FieldIssue[];
+    }
+  | { readonly ok: false } {
+  if (objects === undefined) return { ok: true, items: undefined, issues: [] };
+  const items: EnhancementHostItem[] = [];
+  const issues: FieldIssue[] = [];
+  for (const [index, item] of objects.entries()) {
+    const type = item.object_type;
+    const name = item.object_name;
+    if (typeof type !== 'string' || !isEnhancementHost(type))
+      return { ok: false };
+    if (typeof name !== 'string') return { ok: false };
+    const trimmed = name.trim();
+    if (trimmed === '') {
+      issues.push({
+        path: ['objects', index, 'object_name'],
+        message: blankHostWords(index),
+      });
+    }
+    items.push({ object_type: type, object_name: trimmed });
+  }
+  return { ok: true, items, issues };
+}
+
+/** The object part's read of a call that names an object by its type's own words. */
+function getArgs(given: ReadGiven, type: string, read: ReadPart): Plan {
   const {
     object_name: name,
     parent_name: parent,
     object_type: _type,
     part: _part,
+    objects,
     ...rest
   } = given;
-  const base: ToolArgs = {
+  const part = given.part === undefined ? undefined : getPartOf(given.part);
+  // Every part but the object parts names its type: the call names none.
+  if (given.part !== undefined && part === undefined) {
+    return refused('object_type', 'object_type is required');
+  }
+  const hosts = hostsOf(objects);
+  if (!hosts.ok) {
+    return refused('objects', `objects names ${HOST_WORDS}`);
+  }
+  const base: GetGiven = {
     ...rest,
+    version: rest.version ?? READ_GET_DEFAULTS.version,
     // A read by address (object_structure) or by `objects` names no type.
     ...(type === '' ? {} : { object_type: type }),
-    ...(given.part === undefined ? {} : { part: given.part }),
+    ...(part === undefined ? {} : { part }),
+    ...(hosts.items === undefined ? {} : { objects: hosts.items }),
   };
+  const get = (names: GetNames, issues: readonly FieldIssue[] = []): Plan => ({
+    kind: 'get',
+    given: { ...base, ...names },
+    issues: [...issues, ...hosts.issues],
+  });
   switch (type) {
     case 'FUNCTION_MODULE':
-      return {
-        kind: 'get',
-        args: {
-          ...base,
-          function_module_name: name,
-          ...(parent === undefined ? {} : { function_group_name: parent }),
-        },
-      };
-    case 'INCLUDE':
-      if (parent !== undefined && part !== 'enhancements') {
+      return get({
+        function_module_name: name,
+        ...(parent === undefined ? {} : { function_group_name: parent }),
+      });
+    case 'INCLUDE': {
+      if (parent !== undefined && read !== 'enhancements') {
         return refused('parent_name', PARENT_WORDS);
       }
-      return {
-        kind: 'get',
-        args: {
-          ...base,
+      // The main program of an include's enhancements, trimmed.
+      const program = parent?.trim();
+      return get(
+        {
           object_name: name,
-          ...(parent === undefined ? {} : { program: parent }),
+          ...(program === undefined ? {} : { program }),
         },
-      };
+        program === ''
+          ? [{ path: ['program'], message: 'program is required' }]
+          : [],
+      );
+    }
     case 'MESSAGE_CLASS_MESSAGE':
-      return {
-        kind: 'get',
-        args: { ...base, message_class_name: parent, msgno: name },
-      };
+      return get({ message_class_name: parent, msgno: name });
     case 'PROGRAM_VARIANT':
-      return {
-        kind: 'get',
-        args: {
-          ...base,
-          program_name: parent,
-          ...(name === undefined ? {} : { variant_name: name }),
-        },
-      };
+      return get({
+        program_name: parent,
+        ...(name === undefined ? {} : { variant_name: name }),
+      });
     case 'TRANSPORT':
-      return { kind: 'get', args: { ...base, transport_number: name } };
+      return get({ transport_number: name });
     case 'FORM':
     case 'STYLE':
     case 'STANDARD_TEXT':
     case 'LONG_TEXT':
-      return { kind: 'get', args: { ...base, text_name: name } };
+      return get({ text_name: name });
     case 'APPLICATION_LOG':
-      return {
-        kind: 'get',
-        args: { ...base, ...(name === undefined ? {} : { log_number: name }) },
-      };
+      return get(name === undefined ? {} : { log_number: name });
     case 'ENHANCEMENT_IMPLEMENTATION':
-      return {
-        kind: 'get',
-        args: { ...base, object_name: name, enhancement_name: name },
-      };
+      return get({ object_name: name, enhancement_name: name });
     case 'ENHANCEMENT_SPOT':
-      return {
-        kind: 'get',
-        args: { ...base, object_name: name, enhancement_spot: name },
-      };
+      return get({ object_name: name, enhancement_spot: name });
     default:
-      return { kind: 'get', args: { ...base, object_name: name } };
+      return get({ object_name: name });
   }
 }
 
@@ -454,6 +507,14 @@ function planOf(variant: Variant, given: ReadGiven): Plan {
       );
     }
   }
+  // A structure read by ADT code takes the type of an object part alone.
+  if (
+    part === 'object_structure' &&
+    type !== undefined &&
+    !COMPACT_READ[variant].some((member) => member === type)
+  ) {
+    return refused('object_type', `Unsupported read for object_type: ${type}`);
+  }
   if (part === 'object_structure' || type === undefined) {
     return getArgs(given, type ?? '', part);
   }
@@ -535,7 +596,7 @@ function pathOf(path: readonly PropertyKey[], plan: Plan): PropertyKey[] {
   if (typeof first !== 'string') return [...path];
   if (plan.kind === 'get' && first === 'program_name') {
     return [
-      plan.args.object_type === 'PROGRAM_VARIANT'
+      plan.given.object_type === 'PROGRAM_VARIANT'
         ? 'parent_name'
         : 'object_name',
       ...rest,
@@ -587,6 +648,7 @@ function issuesOf(
     const path = pathOf(issue.path, plan);
     const [field] = path;
     const absent =
+      issue.kept !== true &&
       path.length === 1 &&
       typeof field === 'string' &&
       Object.entries(given).every(
@@ -613,15 +675,10 @@ function parsedOf(
 ) {
   switch (plan.kind) {
     case 'get': {
-      const parsed = GET_DEFINITION.variants[variant].inputSchema.safeParse(
-        plan.args,
-      );
-      return parsed.success
-        ? ({ kind: 'get', data: parsed.data } as const)
-        : ({
-            kind: 'refused',
-            issues: issuesOf(parsed.error.issues, plan, given),
-          } as const);
+      const issues = [...plan.issues, ...getIssues(variant, plan.given)];
+      return issues.length > 0
+        ? ({ kind: 'refused', issues: issuesOf(issues, plan, given) } as const)
+        : ({ kind: 'get', given: plan.given } as const);
     }
     case 'partial': {
       const issues = elementIssues(plan.given, plan.type, plan.part);
@@ -812,7 +869,7 @@ export const TOOL_DEFINITION = {
  */
 function readListing(): ToolListing {
   const parts: readonly string[] = READ_PARTS;
-  const routed = GET_DEFINITION.listing.modes.filter((mode) => {
+  const routed = getListing().modes.filter((mode) => {
     const [first] = mode.when;
     return (
       first !== undefined &&
@@ -847,7 +904,7 @@ export async function handleHandlerRead(
         new Error(parsed.issues.map((issue) => issue.message).join('; ')),
       );
     case 'get':
-      return handleHandlerGet(context, parsed.data);
+      return readGet(context, parsed.given);
     case 'partial':
       return readElements(context, parsed.read);
     case 'versions':

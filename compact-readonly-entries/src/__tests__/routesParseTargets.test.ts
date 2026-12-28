@@ -1,8 +1,8 @@
 /**
  * A compact read or part route is the target tool's entry (spec §3): the
  * call is parsed with the target's own schema before its handler runs. An
- * argument the target requires and `HandlerGet` does not is refused in the
- * target schema's words, naming the target and the argument, and nothing is
+ * argument the target requires and HandlerRead's object parts (`readGet`,
+ * past HandlerRead's own checks) do not is refused in the target schema's words, naming the target and the argument, and nothing is
  * sent. (Before, the target's handler ran on the unchecked arguments and
  * refused in its own words.)
  */
@@ -12,7 +12,7 @@ import { describe, it } from 'node:test';
 import { format } from 'node:util';
 import { recordingConnection } from '../../../src/__tests__/helpers/recordingConnection';
 import { declareSystemKind } from '../../../src/lib/systemKind';
-import { handleHandlerGet } from '../handlers/handleHandlerGet';
+import { readGet } from '../handlers/compactGetReads';
 
 process.env.SAP_SYSTEM_TYPE = 'onprem';
 
@@ -116,7 +116,7 @@ describe('a compact read route parses with its target tool’s schema', () => {
       async () => {
         const connection = recordingConnection();
         declareSystemKind(connection, 'onprem');
-        const thrown = await handleHandlerGet(
+        const thrown = await readGet(
           { connection },
           { object_type: objectType, part },
         ).then(

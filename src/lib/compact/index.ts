@@ -149,6 +149,7 @@ export {
   handlerReadSchemaFor,
   isReadPart,
   READ_FIELD_TAKES,
+  READ_GET_DEFAULTS,
   READ_PART_DEFAULTS,
   READ_PART_NEEDS,
   READ_PARTS,

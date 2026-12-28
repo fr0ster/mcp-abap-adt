@@ -26,7 +26,8 @@
  *   of the three is written to stderr, one `batch-timing` line per path.
  *
  * Tools of Tasks 23 and 24, per package: GetPackageContents, GetPackageTree,
- * GetObjectsList, GetObjectInfo, compact HandlerGet part `contents`,
+ * GetObjectsList, GetObjectInfo, compact HandlerSearch package_tree flat (a
+ * package's contents),
  * SearchSource. Tools of Tasks 25–27, on the config's shared objects
  * (`shared_dependencies`, those served on the system): GetStructuresList (two structures), GetEnhancements (two
  * classes), DescribeByList (a class, a table and a structure), GetWhereUsed (two tables), RuntimeListFeeds (dumps and system messages of a fixed past day).
@@ -39,7 +40,10 @@
 import assert from 'node:assert/strict';
 import { before, describe, it } from 'node:test';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
-import { handleHandlerGet } from '../../../../compact-readonly-entries/src/handlers/handleHandlerGet';
+import {
+  TOOL_DEFINITION as HANDLER_SEARCH,
+  handleHandlerSearch,
+} from '../../../../compact-readonly-entries/src/handlers/handleHandlerSearch';
 import { handleGetEnhancements } from '../../../handlers/enhancement/readonly/handleGetEnhancements';
 import type { HandlerContext } from '../../../handlers/interfaces';
 import { handleGetPackageContents } from '../../../handlers/package/readonly/handleGetPackageContents';
@@ -56,6 +60,7 @@ import {
   createBatchAvailability,
 } from '../../../lib/batch/availability';
 import { isRfcConnection } from '../../../lib/connectionKind';
+import { defineTool } from '../../../lib/handlers/interfaces';
 import {
   configuredSystemKind,
   getSharedDependenciesConfig,
@@ -220,12 +225,12 @@ const CASES: Case[] = [
       }),
   },
   {
-    tool: 'HandlerGet contents',
+    tool: 'HandlerSearch package_tree flat',
     read: (name) => (context) =>
-      handleHandlerGet(context, {
-        object_type: 'PACKAGE',
-        part: 'contents',
+      defineTool(HANDLER_SEARCH, handleHandlerSearch).call(context, {
+        action: 'package_tree',
         package_name: name,
+        flat: true,
       }),
   },
   {

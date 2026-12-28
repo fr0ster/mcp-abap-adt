@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { format } from 'node:util';
 import {
-  TOOL_DEFINITION as compactGet,
-  handleHandlerGet,
-} from '../../../compact-readonly-entries/src/handlers/handleHandlerGet';
+  TOOL_DEFINITION as compactRead,
+  handleHandlerRead,
+} from '../../../compact-readonly-entries/src/handlers/handleHandlerRead';
 import { handleGetEnhancementImpl } from '../../handlers/enhancement/readonly/handleGetEnhancementImpl';
 import { handleGetEnhancementSpot } from '../../handlers/enhancement/readonly/handleGetEnhancementSpot';
 import {
@@ -12,7 +12,11 @@ import {
   handleGetEnhancements,
 } from '../../handlers/enhancement/readonly/handleGetEnhancements';
 import { PROJECTION_VARIANTS } from '../../lib/adtProjections';
-import { compactGetSchemaFor } from '../../lib/compact/compactSchemas';
+import {
+  fullReadLeft,
+  handlerReadSchemaFor,
+  type ReadType,
+} from '../../lib/compact/readGroup';
 import { schemaOn } from '../../lib/handlers';
 import { assertMatchObject } from '../helpers/assertions';
 import {
@@ -26,6 +30,11 @@ import { jsonAt, listedJson } from '../helpers/listedJson';
 // The process declares its system type, as every launcher requires: the ADT
 // client is the declared variant's (`variantOf`), never a default.
 process.env.SAP_SYSTEM_TYPE = 'onprem';
+
+/** HandlerRead's schema on-premise, left only `types` (an access narrowing). */
+function narrowedTo(types: readonly ReadType[]) {
+  return handlerReadSchemaFor({ ...fullReadLeft('onprem', []), types });
+}
 
 /**
  * The enhancement readers against the answers a system gives — what they read
@@ -470,7 +479,7 @@ describe('GetEnhancementImpl', () => {
 });
 
 describe('Enhancement implementation metadata', () => {
-  const schema = schemaOn(compactGet, 'onprem');
+  const schema = schemaOn(compactRead, 'onprem');
   const search = /informationsystem\/search/;
   const badiDocument = /enhancements\/enhoxhb\/zdemo_badi_impl\?/;
   const pluginDocument = /enhancements\/enhoxhh\/zdemo_plugin\?/;
@@ -697,21 +706,26 @@ describe('Enhancement implementation metadata', () => {
     ['ZDEMO_BADI_IMPL', 'ENHO/XHB', badi, badiAnswer],
     ['ZDEMO_PLUGIN', 'ENHO/XHH', plugin, pluginAnswer],
   ] as const) {
-    it(`Compact answers the same metadata of ${type} under either name argument`, async () => {
-      for (const named of ['enhancement_name', 'object_name']) {
-        const connection = answering(document, found(name, type));
-        const result = await handleHandlerGet(
-          ctx(connection),
-          schema.parse({
-            object_type: 'ENHANCEMENT_IMPLEMENTATION',
-            part: 'metadata',
-            [named]: name,
-          }),
-        );
-        assert.equal(result.isError, false, text(result));
-        assert.deepEqual(json(result), answer);
-        assert.equal(connection.calls.length, 2);
-      }
+    it(`Compact answers the same metadata of ${type} by object_name, and refuses the per-type name`, async () => {
+      const connection = answering(document, found(name, type));
+      const result = await handleHandlerRead(
+        ctx(connection),
+        schema.parse({
+          object_type: 'ENHANCEMENT_IMPLEMENTATION',
+          part: 'metadata',
+          object_name: name,
+        }),
+      );
+      assert.equal(result.isError, false, text(result));
+      assert.deepEqual(json(result), answer);
+      assert.equal(connection.calls.length, 2);
+      const named = schema.safeParse({
+        object_type: 'ENHANCEMENT_IMPLEMENTATION',
+        part: 'metadata',
+        enhancement_name: name,
+      });
+      assert.equal(named.success, false);
+      assert.deepEqual(named.error?.issues[0]?.path, ['enhancement_name']);
     });
   }
 });
@@ -752,12 +766,12 @@ describe('Compact enhancement bindings', () => {
       object_type: 'include',
       enhancements: [{ name: 'ZIMPL', type: 'ENHO/XHH' }],
     });
-    const args = schemaOn(compactGet, 'onprem').parse({
+    const args = schemaOn(compactRead, 'onprem').parse({
       part: 'enhancements',
       object_type: 'INCLUDE',
-      include_name: 'zinc',
+      object_name: 'zinc',
     });
-    const result = await handleHandlerGet(ctx(connection), args);
+    const result = await handleHandlerRead(ctx(connection), args);
     assert.equal(result.isError, false);
     assert.equal(connection.calls.length, 2);
     assert.deepEqual(connection.calls, coreConnection.calls);
@@ -806,21 +820,21 @@ describe('Compact enhancement bindings', () => {
         { status: 200, data: '<include:abapInclude/>' },
       ],
     ]);
-    const schema = schemaOn(compactGet, 'onprem');
+    const schema = schemaOn(compactRead, 'onprem');
     const input = {
       part: 'enhancements',
       object_type: 'INCLUDE',
       object_name: 'ZINC',
     };
-    const missing = await handleHandlerGet(
+    const missing = await handleHandlerRead(
       ctx(connection),
       schema.parse(input),
     );
     assert.equal(missing.isError, true);
     assert.equal(connection.calls.length, 1);
-    const result = await handleHandlerGet(
+    const result = await handleHandlerRead(
       ctx(connection),
-      schema.parse({ ...input, program: 'ZMAIN' }),
+      schema.parse({ ...input, parent_name: 'ZMAIN' }),
     );
     assert.equal(result.isError, false);
     assert.equal(connection.calls.length, 3);
@@ -831,11 +845,11 @@ describe('Compact enhancement bindings', () => {
   });
 
   it('reads a program in one request and preserves SAP errors', async () => {
-    const schema = schemaOn(compactGet, 'onprem');
+    const schema = schemaOn(compactRead, 'onprem');
     const args = schema.parse({
       part: 'enhancements',
       object_type: 'PROGRAM',
-      program_name: 'ZMAIN',
+      object_name: 'ZMAIN',
     });
     const connection = connectionAnswering([
       [
@@ -843,19 +857,19 @@ describe('Compact enhancement bindings', () => {
         { status: 403, data: '' },
       ],
     ]);
-    const result = await handleHandlerGet(ctx(connection), args);
+    const result = await handleHandlerRead(ctx(connection), args);
     assert.equal(result.isError, true);
     assert.equal(connection.calls.length, 1);
     assert.equal(JSON.parse(text(result)).status, 403);
   });
 
   it('reads bindings for class and function group hosts', async () => {
-    const schema = schemaOn(compactGet, 'onprem');
+    const schema = schemaOn(compactRead, 'onprem');
     for (const object_type of ['CLASS', 'FUNCTION_GROUP'] as const) {
       const connection = connectionAnswering([
         [/enhancements\/elements/, { status: 200, data: bindingsXml }],
       ]);
-      const result = await handleHandlerGet(
+      const result = await handleHandlerRead(
         ctx(connection),
         schema.parse({
           part: 'enhancements',
@@ -872,7 +886,7 @@ describe('Compact enhancement bindings', () => {
   });
 
   it('lists hosts through the Core read and limits typed lists under access narrowing', async () => {
-    const schema = schemaOn(compactGet, 'onprem');
+    const schema = schemaOn(compactRead, 'onprem');
     const args = {
       part: 'enhancements',
       objects: [{ object_type: 'CLASS', object_name: 'ZHOST' }],
@@ -881,12 +895,12 @@ describe('Compact enhancement bindings', () => {
     const connection = connectionAnswering([
       [/enhancements\/elements/, { status: 200, data: bindingsXml }],
     ]);
-    const result = await handleHandlerGet(ctx(connection), schema.parse(args));
+    const result = await handleHandlerRead(ctx(connection), schema.parse(args));
     assert.equal(result.isError, false, text(result));
     assert.match(text(result), /ZIMPL/);
     // At full the text is the answer: no structured form, never a stub.
     assert.equal(Object.hasOwn(result, 'structuredContent'), false);
-    const classOnly = compactGetSchemaFor(['CLASS']);
+    const classOnly = narrowedTo(['CLASS']);
     assert.equal(classOnly.safeParse(args).success, true);
     assert.equal(
       classOnly.safeParse({
@@ -901,13 +915,13 @@ describe('Compact enhancement bindings', () => {
     const connection = connectionAnswering([
       [/enhancements\/elements/, { status: 200, data: bindingsXml }],
     ]);
-    const args = schemaOn(compactGet, PROJECTION_VARIANTS[0]).parse({
+    const args = schemaOn(compactRead, PROJECTION_VARIANTS[0]).parse({
       part: 'enhancements',
       objects: [{ object_type: 'CLASS', object_name: 'ZHOST' }],
       detailed: true,
       detail: 'terse',
     });
-    const result = await handleHandlerGet(ctx(connection), args);
+    const result = await handleHandlerRead(ctx(connection), args);
     assert.equal(result.isError, false, text(result));
     assert.match(text(result), /ZIMPL/);
     assert.doesNotMatch(text(result), /RU5IQU5DRU1FTlQ=/);
@@ -922,7 +936,7 @@ describe('Compact enhancement bindings', () => {
   });
 
   it('reads named source and spot metadata through the Core endpoints', async () => {
-    const schema = schemaOn(compactGet, 'onprem');
+    const schema = schemaOn(compactRead, 'onprem');
     const connection = connectionAnswering([
       [
         /enhancements\/enhoxhh\/zimpl\/source\/main/,
@@ -930,11 +944,11 @@ describe('Compact enhancement bindings', () => {
       ],
       [/enhancements\/enhsxsb\//, { status: 200, data: BADI_SPOT_XML }],
     ]);
-    const impl = await handleHandlerGet(
+    const impl = await handleHandlerRead(
       ctx(connection),
       schema.parse({
         object_type: 'ENHANCEMENT_IMPLEMENTATION',
-        enhancement_name: 'ZIMPL',
+        object_name: 'ZIMPL',
       }),
     );
     assert.equal(impl.isError, false);
@@ -942,12 +956,12 @@ describe('Compact enhancement bindings', () => {
       enhancement_name: 'ZIMPL',
       source_code: 'ENHANCEMENT 1 ZIMPL.',
     });
-    const spot = await handleHandlerGet(
+    const spot = await handleHandlerRead(
       ctx(connection),
       schema.parse({
         object_type: 'ENHANCEMENT_SPOT',
         part: 'metadata',
-        enhancement_spot: 'SADT_REST_RFC_APPLICATION',
+        object_name: 'SADT_REST_RFC_APPLICATION',
       }),
     );
     assert.equal(spot.isError, false);
@@ -958,7 +972,7 @@ describe('Compact enhancement bindings', () => {
 
 describe('Enhancement response validation', () => {
   const html = '<html>Service unavailable</html>';
-  const schema = schemaOn(compactGet, 'onprem');
+  const schema = schemaOn(compactRead, 'onprem');
   const program = { object_type: 'PROGRAM', object_name: 'ZMAIN' };
 
   for (const detail of ['terse', 'medium', 'full', 'raw'] as const) {
@@ -970,7 +984,7 @@ describe('Enhancement response validation', () => {
         ...program,
         detail,
       });
-      const compact = await handleHandlerGet(
+      const compact = await handleHandlerRead(
         ctx(connection),
         schema.parse({ ...program, part: 'enhancements', detail }),
       );
@@ -986,7 +1000,7 @@ describe('Enhancement response validation', () => {
       ]);
       const args = { objects: [program], detail };
       const core = await handleGetEnhancements(ctx(connection), args);
-      const compact = await handleHandlerGet(
+      const compact = await handleHandlerRead(
         ctx(connection),
         schema.parse({ ...args, part: 'enhancements' }),
       );
@@ -1022,7 +1036,7 @@ describe('Enhancement response validation', () => {
       const core = await handleGetEnhancementSpot(ctx(connection), {
         enhancement_spot: 'ZSPOT',
       });
-      const compact = await handleHandlerGet(
+      const compact = await handleHandlerRead(
         ctx(connection),
         schema.parse({
           object_type: 'ENHANCEMENT_SPOT',
@@ -1057,7 +1071,7 @@ describe('Enhancement response validation', () => {
         enhancement_name: 'ZPLUGIN',
         enhancement_spot: 'enhoxhh',
       });
-      const compact = await handleHandlerGet(
+      const compact = await handleHandlerRead(
         ctx(connection),
         schema.parse({
           object_type: 'ENHANCEMENT_IMPLEMENTATION',
@@ -1086,7 +1100,7 @@ describe('Enhancement response validation', () => {
         enhancement_name: 'ZPLUGIN',
         enhancement_spot: 'enhoxhh',
       });
-      const compact = await handleHandlerGet(
+      const compact = await handleHandlerRead(
         ctx(connection),
         schema.parse({
           object_type: 'ENHANCEMENT_IMPLEMENTATION',
@@ -1118,7 +1132,7 @@ describe('Enhancement response validation', () => {
         ...program,
         detail: 'full',
       });
-      const compact = await handleHandlerGet(
+      const compact = await handleHandlerRead(
         ctx(connection),
         schema.parse({ ...program, part: 'enhancements' }),
       );
@@ -1141,7 +1155,7 @@ describe('Enhancement response validation', () => {
 });
 
 describe('Enhancement read arguments', () => {
-  const schema = schemaOn(compactGet, 'onprem');
+  const schema = schemaOn(compactRead, 'onprem');
   const host = {
     part: 'enhancements',
     object_type: 'PROGRAM',
@@ -1152,7 +1166,7 @@ describe('Enhancement read arguments', () => {
     const connection = connectionAnswering([
       [/enhancements\/elements/, { status: 200, data: bindingsXml }],
     ]);
-    const full = await handleHandlerGet(
+    const full = await handleHandlerRead(
       ctx(connection),
       schema.parse({ ...host, detailed: true }),
     );
@@ -1161,7 +1175,7 @@ describe('Enhancement read arguments', () => {
       detailed: true,
       enhancements: [{ name: 'ZIMPL', sourceCode: 'ENHANCEMENT' }],
     });
-    const terse = await handleHandlerGet(
+    const terse = await handleHandlerRead(
       ctx(connection),
       schema.parse({ ...host, detailed: true, detail: 'terse' }),
     );
@@ -1176,26 +1190,25 @@ describe('Enhancement read arguments', () => {
     {
       object_type: 'ENHANCEMENT_IMPLEMENTATION',
       part: 'source',
-      enhancement_name: 'ZA',
+      object_name: 'ZA',
     },
     {
       object_type: 'ENHANCEMENT_IMPLEMENTATION',
       part: 'metadata',
-      enhancement_name: 'ZA',
+      object_name: 'ZA',
     },
     {
       object_type: 'ENHANCEMENT_SPOT',
       part: 'metadata',
-      enhancement_spot: 'ZA',
+      object_name: 'ZA',
     },
   ]) {
     for (const [extra, field] of [
-      [
-        { object_name: 'ZB' },
-        args.object_type === 'ENHANCEMENT_SPOT'
-          ? 'enhancement_spot'
-          : 'enhancement_name',
-      ],
+      // HandlerRead names every object by object_name: a second name in
+      // the per-type field is no argument of it.
+      args.object_type === 'ENHANCEMENT_SPOT'
+        ? ([{ enhancement_spot: 'ZB' }, 'enhancement_spot'] as const)
+        : ([{ enhancement_name: 'ZB' }, 'enhancement_name'] as const),
       [{ version: 'inactive' }, 'version'],
       [{ detail: 'raw' }, 'detail'],
       [{ detail: 'full' }, 'detail'],
@@ -1224,7 +1237,7 @@ describe('Enhancement read arguments', () => {
           { status: 200, data: searchHit('ZA', 'ENHO/XHH') },
         ],
       ]);
-      const result = await handleHandlerGet(
+      const result = await handleHandlerRead(
         ctx(connection),
         schema.parse({
           ...args,
@@ -1239,20 +1252,21 @@ describe('Enhancement read arguments', () => {
   }
 
   it('asks Compact callers to name only the implementation', () => {
-    const narrow = listedJson(
-      compactGetSchemaFor(['ENHANCEMENT_IMPLEMENTATION']),
-    );
+    const narrow = listedJson(narrowedTo(['ENHANCEMENT_IMPLEMENTATION']));
     assert.equal(narrow.properties?.enhancement_spot, undefined);
     assert.doesNotMatch(JSON.stringify(listedJson(schema)), /enhoxhh/i);
     const attempted = schema.safeParse({
       object_type: 'ENHANCEMENT_IMPLEMENTATION',
-      enhancement_name: 'ZA',
+      object_name: 'ZA',
       enhancement_spot: 'ZSPOT',
     });
     assert.equal(attempted.success, false);
     const message = attempted.error?.issues[0]?.message ?? '';
-    assert.match(message, /enhancement_name or object_name/);
-    assert.doesNotMatch(message, /enhoxhh|enhancement_spot/i);
+    assert.equal(
+      message,
+      'enhancement_spot is not an argument of HandlerRead: name the object by object_name.',
+    );
+    assert.doesNotMatch(message, /enhoxhh/i);
   });
 
   it('explains a BAdI implementation without Core collection instructions', async () => {
@@ -1263,11 +1277,11 @@ describe('Enhancement read arguments', () => {
         { status: 200, data: searchHit('ZBADI', 'ENHO/XHB') },
       ],
     ]);
-    const result = await handleHandlerGet(
+    const result = await handleHandlerRead(
       ctx(connection),
       schema.parse({
         object_type: 'ENHANCEMENT_IMPLEMENTATION',
-        enhancement_name: 'ZBADI',
+        object_name: 'ZBADI',
       }),
     );
     assert.equal(result.isError, true);
@@ -1283,12 +1297,11 @@ describe('Enhancement read arguments', () => {
     include_nested: true,
     max_includes: 0,
     objects: [{ object_type: 'PROGRAM', object_name: 'ZOTHER' }],
-    program: 'ZMAIN',
   };
 
   it('publishes enhancement options only with the permitted hosts', () => {
-    const noHosts = listedJson(compactGetSchemaFor(['DOMAIN']));
-    const oneHost = listedJson(compactGetSchemaFor(['CLASS', 'DOMAIN']));
+    const noHosts = listedJson(narrowedTo(['DOMAIN']));
+    const oneHost = listedJson(narrowedTo(['CLASS', 'DOMAIN']));
     const full = listedJson(schema);
     for (const option of [
       'detailed',
@@ -1314,16 +1327,16 @@ describe('Enhancement read arguments', () => {
   });
 
   for (const input of [
-    { object_type: 'PROGRAM', program_name: 'ZMAIN', part: 'source' },
-    { object_type: 'INCLUDE', include_name: 'ZINC', part: 'main_programs' },
+    { object_type: 'PROGRAM', object_name: 'ZMAIN', part: 'source' },
+    { object_type: 'INCLUDE', object_name: 'ZINC', part: 'main_programs' },
     {
       object_type: 'ENHANCEMENT_IMPLEMENTATION',
-      enhancement_name: 'ZA',
+      object_name: 'ZA',
       part: 'source',
     },
     {
       object_type: 'ENHANCEMENT_SPOT',
-      enhancement_spot: 'ZA',
+      object_name: 'ZA',
       part: 'metadata',
     },
   ]) {
@@ -1334,14 +1347,21 @@ describe('Enhancement read arguments', () => {
         const issue = attempted.error?.issues.find(
           ({ path }) => path[0] === option,
         );
-        assert.match(issue?.message ?? '', /part enhancements/);
+        assert.equal(
+          issue?.message,
+          `${option} is not an argument of part ${input.part} of a ${input.object_type}`,
+        );
       });
     }
+    // HandlerRead takes an option only where a part reads it: false, which
+    // asks for nothing, is refused off part enhancements as any value is.
     for (const option of ['detailed', 'include_nested']) {
-      it(`accepts ${option}: false on ${input.object_type} ${input.part}: it asks for nothing`, () => {
+      it(`refuses ${option}: false on ${input.object_type} ${input.part}: no argument of that part`, () => {
+        const attempted = schema.safeParse({ ...input, [option]: false });
+        assert.equal(attempted.success, false);
         assert.equal(
-          schema.safeParse({ ...input, [option]: false }).success,
-          true,
+          attempted.error?.issues[0]?.message,
+          `${option} is not an argument of part ${input.part} of a ${input.object_type}`,
         );
       });
     }
@@ -1352,9 +1372,9 @@ describe('Enhancement read arguments', () => {
       {
         part: 'enhancements',
         objects: [{ object_type: 'PROGRAM', object_name: 'ZMAIN' }],
-        program: 'ZOTHER',
+        parent_name: 'ZOTHER',
       },
-      'program',
+      'parent_name',
     ],
     [{ ...host, enhancement_name: 'ZIMPL' }, 'enhancement_name'],
     [{ ...host, class_name: 'ZCLASS' }, 'class_name'],

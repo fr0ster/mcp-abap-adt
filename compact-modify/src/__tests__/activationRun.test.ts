@@ -8,8 +8,9 @@
  *   /sap/bc/adt/activation/runs`, answered `{ run_id }`: accepted, no
  *   verdict yet. No status read, no results read, no timer.
  * - The single-object path stays the one `POST /sap/bc/adt/activation`.
- * - `HandlerGet` `part: 'activation_status'` and `part: 'activation_results'`
- *   read the run by `run_id`: one request each, SAP's document as it came.
+ * - `HandlerWrite` `action: 'activation_status'` and `action:
+ *   'activation_results'` read the run by `run_id`: one request each, SAP's
+ *   document as it came.
  *
  * Real adt-clients code runs over the batch proof's counting connection, held
  * open, answered with a document and answered `404` alike.
@@ -18,8 +19,11 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { format } from 'node:util';
-import type { HandlerContext } from '@mcp-abap-adt/lib/handlers';
-import { handleHandlerGet } from '../../../compact-readonly-entries/src/handlers/handleHandlerGet';
+import { defineTool, type HandlerContext } from '@mcp-abap-adt/lib/handlers';
+import {
+  handleHandlerWriteReads,
+  TOOL_DEFINITION as WRITE_READS,
+} from '../../../compact-readonly-entries/src/handlers/handleHandlerWriteReads';
 import { corpusBody } from '../../../src/__tests__/helpers/adtCorpus';
 import { assertNoProperty } from '../../../src/__tests__/helpers/assertions';
 import {
@@ -77,8 +81,14 @@ const activate = (
   body?: string,
   headers?: Record<string, string>,
 ) => runWith(handleHandlerActivate as never, mode, args, body, headers);
+/** HandlerWrite's run reads, through its entry as a client calls them. */
 const get = (mode: Mode, args: Record<string, unknown>, body?: string) =>
-  runWith(handleHandlerGet as never, mode, args, body);
+  runWith(
+    defineTool(WRITE_READS, handleHandlerWriteReads).call as never,
+    mode,
+    args,
+    body,
+  );
 
 const textOf = (answer?: Answer) => answer?.content?.[0]?.text ?? '';
 const jsonOf = (answer?: Answer) =>
@@ -237,7 +247,7 @@ describe('compact HandlerActivate: an activation run is started in one request',
   });
 });
 
-describe('compact HandlerGet: the activation run read by run_id', () => {
+describe('compact HandlerWrite: the activation run read by run_id', () => {
   for (const [part, request, body] of [
     [
       'activation_status',
@@ -256,7 +266,7 @@ describe('compact HandlerGet: the activation run read by run_id', () => {
         part,
       ),
       async () => {
-        const args = { part, run_id: 'RUN_A' };
+        const args = { action: part, run_id: 'RUN_A' };
         const [held, documented, refused] = await Promise.all(
           MODES.map((mode) => get(mode, args, body)),
         );
@@ -279,7 +289,7 @@ describe('compact HandlerGet: the activation run read by run_id', () => {
   it('activation_status answers the run status as SAP stated it', async () => {
     const { answer } = await get(
       'document',
-      { part: 'activation_status', run_id: 'RUN_A' },
+      { action: 'activation_status', run_id: 'RUN_A' },
       STATUS_DOCUMENT,
     );
     assert.equal(jsonOf(answer).status, 'finished');
@@ -288,7 +298,7 @@ describe('compact HandlerGet: the activation run read by run_id', () => {
   it('activation_results answers the messages the run produced', async () => {
     const { answer } = await get(
       'document',
-      { part: 'activation_results', run_id: 'RUN_A' },
+      { action: 'activation_results', run_id: 'RUN_A' },
       RESULTS_DOCUMENT,
     );
     const messages = jsonOf(answer).messages as Array<{ type: string }>;
@@ -299,7 +309,7 @@ describe('compact HandlerGet: the activation run read by run_id', () => {
     it(
       format('%s without run_id is refused before any request', part),
       async () => {
-        const { sent, answer } = await get('document', { part });
+        const { sent, answer } = await get('document', { action: part });
         assert.deepStrictEqual(sent, []);
         assert.equal(answer?.isError, true);
         assert.ok(textOf(answer).includes('run_id'));

@@ -15,10 +15,9 @@ import type {
   IAdtWireResponse,
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import {
-  TOOL_DEFINITION as HANDLER_GET,
-  handleHandlerGet,
-} from '../../../compact-readonly-entries/src/handlers/handleHandlerGet';
-import { TOOL_DEFINITION as HANDLER_READ } from '../../../compact-readonly-entries/src/handlers/handleHandlerRead';
+  TOOL_DEFINITION as HANDLER_READ,
+  handleHandlerRead,
+} from '../../../compact-readonly-entries/src/handlers/handleHandlerRead';
 import {
   handleGetLongText,
   matchesPattern,
@@ -495,7 +494,7 @@ describe('on the server, GetLongText and compact HandlerRead send nothing for an
 });
 
 describe('compact HandlerRead reads SAPscript texts as GetLongText does', () => {
-  const schema = schemaOn(HANDLER_GET, 'onprem');
+  const schema = schemaOn(HANDLER_READ, 'onprem');
   const f = fixture('TEXT_HG-E_ST_E.json');
 
   /** The bodies and answer of GetLongText on `core`, and of HandlerRead with `args` on a fresh connection. */
@@ -509,7 +508,7 @@ describe('compact HandlerRead reads SAPscript texts as GetLongText does', () => 
       viaCore.context,
       TOOL_DEFINITION.inputSchema.parse(core),
     );
-    const compactAnswer = await handleHandlerGet(
+    const compactAnswer = await handleHandlerRead(
       viaCompact.context,
       schema.parse(compactArgs),
     );
@@ -526,7 +525,7 @@ describe('compact HandlerRead reads SAPscript texts as GetLongText does', () => 
         { object, name: 'HG-E', id: 'ST', language: 'E' },
         {
           object_type: type,
-          text_name: 'HG-E',
+          object_name: 'HG-E',
           text_id: 'ST',
           text_language: 'E',
         },
@@ -547,14 +546,14 @@ describe('compact HandlerRead reads SAPscript texts as GetLongText does', () => 
   it('LONG_TEXT: the object given as text_object; no ID given reads every ID', async () => {
     const { viaCore, viaCompact, compactAnswer } = await both(
       { object: 'VBBK', name: 'HG-E' },
-      { object_type: 'LONG_TEXT', text_object: 'vbbk', text_name: 'HG-E' },
+      { object_type: 'LONG_TEXT', text_object: 'vbbk', object_name: 'HG-E' },
     );
     assert.notEqual(compactAnswer.isError, true, JSON.stringify(compactAnswer));
     assert.deepEqual(viaCompact.bodies, viaCore.bodies);
     assert.ok(viaCompact.bodies.every((b) => !b.includes('TDID = ')));
   });
 
-  it('object_name names the text where text_name is not given', async () => {
+  it('object_name names the text', async () => {
     const { viaCore, viaCompact } = await both(
       { object: 'TEXT', name: 'HG-E' },
       { object_type: 'STANDARD_TEXT', object_name: 'HG-E' },
@@ -564,12 +563,12 @@ describe('compact HandlerRead reads SAPscript texts as GetLongText does', () => 
 
   it('refused before anything is sent: text_object beside a type of its own, a form, style or standard text as LONG_TEXT, no name, no object', async () => {
     for (const args of [
-      { object_type: 'FORM', text_object: 'VBBK', text_name: 'X' },
-      { object_type: 'LONG_TEXT', text_object: 'text', text_name: 'X' },
-      { object_type: 'LONG_TEXT', text_object: 'FORM', text_name: 'X' },
-      { object_type: 'LONG_TEXT', text_object: 'STYLE', text_name: 'X' },
+      { object_type: 'FORM', text_object: 'VBBK', object_name: 'X' },
+      { object_type: 'LONG_TEXT', text_object: 'text', object_name: 'X' },
+      { object_type: 'LONG_TEXT', text_object: 'FORM', object_name: 'X' },
+      { object_type: 'LONG_TEXT', text_object: 'STYLE', object_name: 'X' },
       { object_type: 'STANDARD_TEXT' },
-      { object_type: 'LONG_TEXT', text_name: 'X' },
+      { object_type: 'LONG_TEXT', object_name: 'X' },
     ]) {
       assert.equal(schema.safeParse(args).success, false, JSON.stringify(args));
     }

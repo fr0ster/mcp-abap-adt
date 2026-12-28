@@ -48,7 +48,10 @@ import {
   handleHandlerLock as lockOrUnlock,
 } from '../../../../../compact-modify/src/handlers/handleHandlerLock';
 import { handleHandlerUpdate } from '../../../../../compact-modify/src/handlers/handleHandlerUpdate';
-import { handleHandlerGet } from '../../../../../compact-readonly-entries/src/handlers/handleHandlerGet';
+import {
+  TOOL_DEFINITION as HANDLER_READ,
+  handleHandlerRead,
+} from '../../../../../compact-readonly-entries/src/handlers/handleHandlerRead';
 import { handleHandlerSearch } from '../../../../../compact-readonly-entries/src/handlers/handleHandlerSearch';
 import { handleHandlerTest } from '../../../../../compact-readonly-entries/src/handlers/handleHandlerTest';
 import { handleHandlerWriteReads } from '../../../../../compact-readonly-entries/src/handlers/handleHandlerWriteReads';
@@ -105,6 +108,9 @@ import { readCaseParams } from '../../helpers/testConfigSchema';
 import { LambdaTester } from '../../helpers/testers/LambdaTester';
 import type { LambdaTesterContext } from '../../helpers/testers/types';
 import { createHandlerContext } from '../../helpers/testHelpers';
+
+/** HandlerRead, through its entry as a client calls it. */
+const handlerRead = defineTool(HANDLER_READ, handleHandlerRead).call;
 
 /** An unlock, as the merged HandlerLock takes it: `action: 'unlock'`. */
 const handleHandlerUnlock = (
@@ -582,9 +588,9 @@ describe('TableType High-Level Handlers Integration', () => {
       const bare = await must(
         `HandlerRead TABLE_TYPE ${COMPACT_TABLE_TYPE} metadata`,
         () =>
-          handleHandlerGet(context, {
+          handlerRead(context, {
             object_type: 'TABLE_TYPE',
-            table_type_name: COMPACT_TABLE_TYPE,
+            object_name: COMPACT_TABLE_TYPE,
             part: 'metadata',
           }),
       );
@@ -697,8 +703,8 @@ describe('TableType High-Level Handlers Integration', () => {
         const status = await must(
           `HandlerRead activation_status ${runId} (read ${read})`,
           () =>
-            handleHandlerGet(context, {
-              part: 'activation_status',
+            handleHandlerWriteReads(context, {
+              action: 'activation_status',
               run_id: runId,
             }),
         );
@@ -708,9 +714,9 @@ describe('TableType High-Level Handlers Integration', () => {
       const compactRead = await must(
         `HandlerRead TABLE_TYPE ${COMPACT_TABLE_TYPE} metadata (after)`,
         () =>
-          handleHandlerGet(context, {
+          handlerRead(context, {
             object_type: 'TABLE_TYPE',
-            table_type_name: COMPACT_TABLE_TYPE,
+            object_name: COMPACT_TABLE_TYPE,
             part: 'metadata',
           }),
       );

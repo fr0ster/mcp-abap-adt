@@ -11,10 +11,6 @@ import {
   handleHandlerFeed,
 } from '../../handlers/handleHandlerFeed';
 import {
-  TOOL_DEFINITION as HandlerGet,
-  handleHandlerGet,
-} from '../../handlers/handleHandlerGet';
-import {
   TOOL_DEFINITION as HandlerGetData,
   handleHandlerGetData,
 } from '../../handlers/handleHandlerGetData';
@@ -45,7 +41,6 @@ export const pairings = [
   defineTool(HandlerTest, handleHandlerTest),
   defineTool(HandlerGetData, handleHandlerGetData),
   defineTool(HandlerSearch, handleHandlerSearch),
-  defineTool(HandlerGet, handleHandlerGet),
   defineTool(HandlerFeed, handleHandlerFeed),
   defineTool(HandlerWriteReads, handleHandlerWriteReads),
 ];
@@ -68,14 +63,4 @@ export const handlerSearchOnprem: Accepts<
 export const handlerSearchCloud: Accepts<
   (typeof HandlerSearch.variants)['cloud']['inputSchema'],
   typeof handleHandlerSearch
-> = true;
-
-export const handlerGetOnprem: Accepts<
-  (typeof HandlerGet.variants)['onprem']['inputSchema'],
-  typeof handleHandlerGet
-> = true;
-
-export const handlerGetCloud: Accepts<
-  (typeof HandlerGet.variants)['cloud']['inputSchema'],
-  typeof handleHandlerGet
 > = true;

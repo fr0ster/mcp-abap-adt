@@ -1,5 +1,5 @@
 /**
- * `HandlerGet`'s `part`: source, metadata or urls — and a refusal when the object has
+ * HandlerRead's `part`: source, metadata or urls — and a refusal when the object has
  * no such part.
  *
  * **Why a part and not a tool.** Compact is one tool per operation, so "which aspect
@@ -13,13 +13,13 @@
  */
 
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { after, before, describe, it } from 'node:test';
 import {
   compactMetadataRoutes,
   compactUrlRoutes,
   partsFor,
 } from '../handlers/compactPartRoutes';
-import { handleHandlerGet } from '../handlers/handleHandlerGet';
+import { handleHandlerRead } from '../handlers/handleHandlerRead';
 
 // The process declares its system type, as every launcher requires: the
 // type argument is checked against the declared variant's projection.
@@ -27,7 +27,7 @@ process.env.SAP_SYSTEM_TYPE = 'onprem';
 
 /** The refusal text, out of the answer the tool returns. */
 const refusalOf = async (args: Record<string, unknown>) => {
-  const answered = (await handleHandlerGet(
+  const answered = (await handleHandlerRead(
     { connection: { getSessionId: () => null }, logger: undefined } as never,
     args as never,
   )) as { isError?: boolean; content?: { text: string }[] };
@@ -93,19 +93,18 @@ describe('the parts a compact read can answer', () => {
 
   it('refuses a part the type does not have, naming the ones it does', async () => {
     // A class has a source and a metadata document, and no service URL.
-    assert.match(
-      await refusalOf({ object_type: 'CLASS', part: 'urls', class_name: 'X' }),
-      /part=urls is not available[\s\S]*CLASS[\s\S]*offers: source, size, metadata/,
+    assert.equal(
+      await refusalOf({ object_type: 'CLASS', part: 'urls', object_name: 'X' }),
+      'part=urls is not available for object_type=CLASS. It offers: source, metadata, size, enhancements, draft, outline, elements, versions, version_source, version_diff.',
     );
   });
 
   it('refuses a type with no read at all at the boundary, naming what it reads', async () => {
     // A runtime dump has no read route (`COMPACT_READ_ROUTES`), so it is no
-    // member of HandlerGet's object_type: refused before any part is asked,
-    // with the members the declared variant reads.
-    assert.match(
+    // member of HandlerRead's object_type: refused before any part is asked.
+    assert.equal(
       await refusalOf({ object_type: 'RUNTIME_DUMP', part: 'urls' }),
-      /Unsupported read for object_type: RUNTIME_DUMP\. Supported: PACKAGE,/,
+      'Unsupported read for object_type: RUNTIME_DUMP',
     );
   });
 
@@ -114,27 +113,81 @@ describe('the parts a compact read can answer', () => {
       await refusalOf({
         object_type: 'TABLE_TYPE',
         part: 'source',
-        table_type_name: 'X',
+        object_name: 'X',
       }),
-      'part=source is not available for object_type=TABLE_TYPE. It offers: metadata, draft.',
+      'part=source is not available for object_type=TABLE_TYPE. It offers: metadata, draft, versions.',
     );
   });
 
   it('refuses metadata where there is none', async () => {
+    // A transformation has its versions alone, no metadata document.
     assert.match(
       await refusalOf({
-        object_type: 'UNIT_TEST',
+        object_type: 'TRANSFORMATION',
         part: 'metadata',
-        run_id: 'X',
+        object_name: 'X',
       }),
-      /part=metadata is not available[\s\S]*UNIT_TEST/,
+      /part=metadata is not available for object_type=TRANSFORMATION\. It offers: versions/,
     );
   });
 
   it('never silently answers a different part', async () => {
     assert.match(
-      await refusalOf({ object_type: 'UNIT_TEST', part: 'urls', run_id: 'X' }),
-      /not available/,
+      await refusalOf({
+        object_type: 'CLASS',
+        part: 'fields',
+        object_name: 'X',
+      }),
+      /part=fields is not available/,
     );
+  });
+});
+
+/**
+ * The object parts' rules HandlerRead states itself since the object-part
+ * route's second parse went (T23b step 3): each in its words, nothing sent.
+ */
+describe('HandlerRead refuses an object part its own rules refuse', () => {
+  it('object_structure of a type with no object part: no read for that type', async () => {
+    assert.equal(
+      await refusalOf({
+        object_type: 'TRANSACTION',
+        part: 'object_structure',
+        object_adt_type: 'PROG/P',
+        object_name: 'X',
+      }),
+      'Unsupported read for object_type: TRANSACTION',
+    );
+  });
+
+  it('a blank name among the enhancement hosts names the item', async () => {
+    assert.equal(
+      await refusalOf({
+        part: 'enhancements',
+        objects: [
+          { object_type: 'CLASS', object_name: 'ZCL_A' },
+          { object_type: 'PROGRAM', object_name: '  ' },
+        ],
+      }),
+      'objects[1].object_name is required for enhancements',
+    );
+  });
+
+  describe('on ABAP cloud', () => {
+    before(() => {
+      process.env.SAP_SYSTEM_TYPE = 'cloud';
+    });
+    after(() => {
+      process.env.SAP_SYSTEM_TYPE = 'onprem';
+    });
+
+    for (const part of ['layout', 'schema']) {
+      it(`part ${part} with no object_type: the type is required, as on premise`, async () => {
+        assert.equal(
+          await refusalOf({ part, object_name: 'X' }),
+          'object_type is required',
+        );
+      });
+    }
   });
 });

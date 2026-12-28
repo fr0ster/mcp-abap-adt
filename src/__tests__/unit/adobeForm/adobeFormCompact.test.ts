@@ -28,10 +28,10 @@ import {
 } from '../../../../compact-modify/src/handlers/handleHandlerUpdate';
 import {
   TOOL_DEFINITION as HandlerRead,
-  handleHandlerGet,
-} from '../../../../compact-readonly-entries/src/handlers/handleHandlerGet';
+  handleHandlerRead,
+} from '../../../../compact-readonly-entries/src/handlers/handleHandlerRead';
 import { COMPACT_ACTIVATE } from '../../../lib/adtProjections';
-import { schemaOn } from '../../../lib/handlers';
+import { defineTool, schemaOn } from '../../../lib/handlers';
 import { declareSystemKind } from '../../../lib/systemKind';
 import { holding } from '../../helpers/heldLocks';
 import {
@@ -177,11 +177,11 @@ describe('HandlerRead ADOBE_FORM: GetAdobeForm’s reads', () => {
   for (const [part, version, expected] of cases) {
     it(`part ${part ?? '(none)'}, version ${version ?? '(none)'}: ${expected.join(', ')}`, async () => {
       const connection = system();
-      const result = await handleHandlerGet(
+      const result = await defineTool(HandlerRead, handleHandlerRead).call(
         { connection, logger: undefined },
         {
           object_type: 'ADOBE_FORM',
-          adobe_form_name: 'zf1',
+          object_name: 'zf1',
           ...(part === undefined ? {} : { part }),
           ...(version === undefined ? {} : { version }),
         },
@@ -193,9 +193,9 @@ describe('HandlerRead ADOBE_FORM: GetAdobeForm’s reads', () => {
 
   it('the layout part answers the XDP as SAP holds it', async () => {
     const connection = system();
-    const result = await handleHandlerGet(
+    const result = await defineTool(HandlerRead, handleHandlerRead).call(
       { connection, logger: undefined },
-      { object_type: 'ADOBE_FORM', adobe_form_name: 'zf1', part: 'layout' },
+      { object_type: 'ADOBE_FORM', object_name: 'zf1', part: 'layout' },
     );
     assert.ok(text(result).includes('<template>B</template>'), text(result));
   });
@@ -205,7 +205,7 @@ describe('HandlerRead ADOBE_FORM: GetAdobeForm’s reads', () => {
     assert.equal(
       schema.safeParse({
         object_type: 'ADOBE_FORM',
-        adobe_form_name: 'ZF1',
+        object_name: 'ZF1',
         part: 'layout',
       }).success,
       true,
@@ -213,7 +213,7 @@ describe('HandlerRead ADOBE_FORM: GetAdobeForm’s reads', () => {
     assert.equal(
       schema.safeParse({
         object_type: 'PROGRAM',
-        program_name: 'ZP',
+        object_name: 'ZP',
         part: 'layout',
       }).success,
       false,
@@ -393,7 +393,7 @@ describe('ADOBE_FORM on each variant', () => {
     [
       'HandlerRead',
       onBoth(schemaOn(HandlerRead, 'onprem'), schemaOn(HandlerRead, 'cloud')),
-      { adobe_form_name: 'ZF1' },
+      { object_name: 'ZF1' },
     ],
     [
       'HandlerCreate',

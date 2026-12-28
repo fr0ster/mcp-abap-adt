@@ -1,64 +1,57 @@
+/**
+ * HandlerRead's object parts (T23b): the source, metadata and other parts of
+ * an object, its enhancements, and an object's structure by its ADT code.
+ * The rules a call of them keeps (`getIssues`) and the routes that answer it
+ * (`readGet`): the target tools are called directly, each with the
+ * arguments its route hands it, the contract's default applied
+ * (`READ_GET_DEFAULTS`). Plain code, nothing sent before the call is checked.
+ */
 import type {
   CompactObjectType,
   CompactRoute,
 } from '@mcp-abap-adt/lib/compact-shared';
 import {
   acceptedOf,
-  byVariant,
   CLASS_INCLUDE_MEMBERS,
-  COMPACT_MAIN_PROGRAMS,
   COMPACT_OBJECT_TYPES,
   COMPACT_READ,
-  compactGetParts,
-  compactGetSchemaWithNamesFor,
   defaultReadPart,
   ENHANCEMENT_HOST_OPTIONS,
-  HANDLER_GET_DRAFT_TYPES,
   isEnhancementHost,
   isMessageClassType,
   messageMemberArguments,
   routedListing,
   subResourceRefusal,
   supported,
-  TABLE_CODES,
-  toolDescription,
   withoutMessageArguments,
 } from '@mcp-abap-adt/lib/compact-shared';
 import type { ToolArgs, ToolResultLike } from '@mcp-abap-adt/lib/handlers';
 import {
   answerFailure,
   compactAnswer,
-  compactGetOutputSchema,
   defineTool,
   getOperation,
   type HandlerContext,
   moduleGroupOf,
-  outputSchemaField,
-  ruledOnAllGiven,
   schemaOn as schemaOnVariant,
   structuredGetRoute,
   type ToolDefinition,
   type ToolListing,
   variantOf,
-  withInCallSchema,
 } from '@mcp-abap-adt/lib/handlers';
 import {
-  handleGetActivationResults,
-  handleGetActivationStatus,
   handleGetEnhancementBindings,
   handleGetEnhancements,
-  handleGetNodeStructureOnce,
   handleGetObjectStructure,
-  handleGetVirtualFolders,
   READ_DEFINITIONS,
 } from '@mcp-abap-adt/lib/handlers/read';
 import { return_error } from '@mcp-abap-adt/lib/utils';
-import type * as z from 'zod';
+import type { FieldIssue } from './compactElementReads';
 import {
   ACTION_LOG_REFUSALS,
-  CONTENTS_REFUSALS,
   draftRefusals,
   FIELDS_REFUSALS,
+  type IssueSink,
   LAYOUT_REFUSALS,
   METADATA_REFUSALS,
   mainProgramsRefusals,
@@ -69,7 +62,6 @@ import {
 } from './compactGetRefusals';
 import {
   compactActionLogRoutes,
-  compactContentsRoutes,
   compactDraftRoutes,
   compactFieldsRoutes,
   compactLayoutRoutes,
@@ -87,71 +79,104 @@ import {
   includePartRoute,
   routeCompactRead,
 } from './compactReadRoutes';
+import type { ReadGiven } from './handleHandlerRead';
 
-/** HandlerGet's fields on `variant`, before its rules. */
-function fieldsOn(variant: AbapSystemKind) {
-  return compactGetSchemaWithNamesFor(
-    COMPACT_READ[variant],
-    COMPACT_MAIN_PROGRAMS[variant],
-    undefined,
-    COMPACT_READ[variant],
-    HANDLER_GET_DRAFT_TYPES[variant],
-  );
+/** The parts of HandlerRead this module reads: an object's, its enhancements, a structure by ADT code. */
+export const GET_PARTS = [
+  'source',
+  'metadata',
+  'urls',
+  'fields',
+  'layout',
+  'schema',
+  'size',
+  'enhancements',
+  'action_log',
+  'main_programs',
+  'draft',
+  'object_structure',
+] as const;
+
+/** A part of {@link GET_PARTS}. */
+export type GetPart = (typeof GET_PARTS)[number];
+
+/** `part` as one of {@link GET_PARTS}, where it is one. */
+export function getPartOf(part: string): GetPart | undefined {
+  return GET_PARTS.find((each) => each === part);
 }
 
-/** The call's arguments, as HandlerGet's schema parses them. */
-type HandlerGetGiven = z.output<ReturnType<typeof fieldsOn>>;
+/** An argument of a read that names an object, its type's own (`NAME_ARGUMENT`). */
+type OwnName =
+  | 'package_name'
+  | 'domain_name'
+  | 'data_element_name'
+  | 'table_name'
+  | 'structure_name'
+  | 'table_type_name'
+  | 'ddl_name'
+  | 'service_definition_name'
+  | 'service_binding_name'
+  | 'class_name'
+  | 'program_name'
+  | 'include_name'
+  | 'type_group_name'
+  | 'adobe_form_name'
+  | 'interface_name'
+  | 'function_group_name'
+  | 'function_module_name'
+  | 'behavior_definition_name'
+  | 'behavior_implementation_name'
+  | 'metadata_extension_name'
+  | 'message_class_name';
 
-/** HandlerGet's schema on `variant`, its in-the-call twin beside it. */
-function schemaOn(variant: AbapSystemKind) {
-  const fields = fieldsOn(variant);
-  const rules = handlerGetRules(variant);
-  // Undeclared arguments reach the rules, which refuse them beside a message
-  // class or a message; for any other type they are left unread, as before.
-  return withInCallSchema(
-    ruledOnAllGiven(fields, rules),
-    ruledOnAllGiven(fields.omit({ background: true }), rules),
-  );
+/** The names a read takes beside `object_name`: its type's own, the holder's, a text's, a log's. */
+export type GetNames = {
+  readonly [K in
+    | 'object_name'
+    | OwnName
+    | 'program'
+    | 'msgno'
+    | 'variant_name'
+    | 'transport_number'
+    | 'text_name'
+    | 'log_number'
+    | 'enhancement_name'
+    | 'enhancement_spot']?: string | undefined;
+};
+
+/** A type whose enhancements are read: one `objects` may name. */
+type EnhancementHost = Extract<
+  CompactObjectType,
+  'PROGRAM' | 'INCLUDE' | 'CLASS' | 'FUNCTION_GROUP'
+>;
+
+/** An enhancement host named in `objects`. */
+export interface EnhancementHostItem {
+  readonly object_type: EnhancementHost;
+  readonly object_name: string;
 }
 
-/** The address parts' targets: each tool's entry, so its schema parses the call. */
-export const ADDRESS_ROUTES = {
-  virtual_folders: defineTool(
-    READ_DEFINITIONS.GetVirtualFoldersLow,
-    handleGetVirtualFolders,
-  ),
-  node_structure: defineTool(
-    READ_DEFINITIONS.GetNodeStructureLow,
-    handleGetNodeStructureOnce,
-  ),
-  object_structure: defineTool(
-    READ_DEFINITIONS.GetObjectStructure,
-    handleGetObjectStructure,
-  ),
-} as const satisfies Readonly<Record<string, CompactRoute>>;
+/**
+ * A call of an object part, in the arguments its routes read: HandlerRead's
+ * fields, the object named by its type's own argument, the contract's
+ * default applied. `part` is absent when the call names none: the type's
+ * default part is read (`defaultReadPart`).
+ */
+export type GetGiven = Omit<
+  ReadGiven,
+  'object_type' | 'part' | 'parent_name' | 'objects'
+> &
+  GetNames & {
+    readonly object_type?: string | undefined;
+    readonly part?: GetPart | undefined;
+    readonly objects?: EnhancementHostItem[] | undefined;
+  };
 
-export const TOOL_DEFINITION = {
-  name: 'HandlerGet',
-  available_in: ['onprem', 'cloud'] as const,
-  ...byVariant((variant) => ({
-    description: toolDescription(compactGetParts(variant)),
-    inputSchema: schemaOn(variant),
-    ...outputSchemaField(
-      compactGetOutputSchema(
-        COMPACT_READ[variant],
-        COMPACT_MAIN_PROGRAMS[variant],
-        HANDLER_GET_DRAFT_TYPES[variant],
-        TABLE_CODES[variant],
-        true,
-      ),
-    ),
-    members: COMPACT_READ[variant],
-  })),
-  // No variant stated: the fields alone, the members' rules unread (the
-  // call refuses `system_type_required`).
-  inputSchema: fieldsOn('onprem'),
-  listing: handlerGetListing(),
-} as const;
+/** The address part's target: GetObjectStructure, its entry. */
+const OBJECT_STRUCTURE = defineTool(
+  READ_DEFINITIONS.GetObjectStructure,
+  handleGetObjectStructure,
+);
 
 /** A route table: each object type's route, with the tool it calls. */
 type RouteTable = Partial<Record<CompactObjectType, CompactRoute>>;
@@ -177,12 +202,12 @@ function onEveryVariant(
 }
 
 /**
- * HandlerGet's listing, walked from the tables it dispatches with: for each
- * part and object type, the listing of the tool its route calls, where
+ * The object parts' listing, walked from the tables they dispatch with: for
+ * each part and object type, the listing of the tool its route calls, where
  * that tool's terse answer is one. A source read is routed only for a type
  * with a source (`hasSourcePart`); `size` answers a size, never a listing.
  */
-function handlerGetListing(): ToolListing {
+export function getListing(): ToolListing {
   const source: RouteTable = compactSourceEntries;
   const sourced: RouteTable = Object.fromEntries(
     COMPACT_OBJECT_TYPES.filter((member) => hasSourcePart(member)).map(
@@ -196,27 +221,21 @@ function handlerGetListing(): ToolListing {
       source: byObjectType(sourced),
       metadata: byObjectType(compactMetadataRoutes),
       urls: byObjectType(compactUrlRoutes),
-      contents: byObjectType(compactContentsRoutes),
       fields: byObjectType(compactFieldsRoutes),
       layout: byObjectType(compactLayoutRoutes),
       schema: byObjectType(compactSchemaRoutes),
       action_log: byObjectType(compactActionLogRoutes),
       main_programs: byObjectType(onEveryVariant(compactMainProgramsRoutes)),
       draft: byObjectType(onEveryVariant(compactDraftRoutes)),
-      ...Object.fromEntries(
-        Object.entries(ADDRESS_ROUTES).map(([part, route]) => [
-          part,
-          route.toolDefinition.listing,
-        ]),
-      ),
+      object_structure: OBJECT_STRUCTURE.toolDefinition.listing,
     },
     'source',
   );
 }
 
 /** The arguments past the boundary of object_type: the member it names. */
-type HandlerGetArgs = Omit<HandlerGetGiven, 'object_type'> & {
-  object_type?: CompactObjectType | undefined;
+type GetArgs = Omit<GetGiven, 'object_type'> & {
+  readonly object_type?: CompactObjectType | undefined;
 };
 
 const ENHANCEMENT_NAME_FIELDS = {
@@ -239,7 +258,7 @@ const FUNCTION_GROUP_ALIAS_REFUSAL =
 
 /** A typed object name outside the argument for this enhancement host. */
 function otherEnhancementName(
-  args: HandlerGetArgs,
+  args: GetArgs,
   allowed?: string,
 ): string | undefined {
   return Object.entries(args).find(
@@ -251,7 +270,7 @@ function otherEnhancementName(
   )?.[0];
 }
 
-function enhancementReadOf(args: HandlerGetArgs) {
+function enhancementReadOf(args: GetArgs) {
   const type = args.object_type;
   if (args.version !== undefined && args.version !== 'active') {
     return {
@@ -328,8 +347,8 @@ function enhancementReadOf(args: HandlerGetArgs) {
 }
 
 function enhancementArgumentRefusal(
-  args: HandlerGetArgs,
-  part: NonNullable<HandlerGetArgs['part']>,
+  args: GetArgs,
+  part: NonNullable<GetArgs['part']>,
 ): { path: string; message: string } | undefined {
   const hasInclude =
     args.object_type === 'INCLUDE' ||
@@ -411,25 +430,49 @@ function enhancementArgumentRefusal(
  * refusal of an `include` the read has no use for.
  */
 function classIncludeRead(
-  args: HandlerGetArgs,
-  part: NonNullable<HandlerGetArgs['part']>,
-): { ok: true; args: HandlerGetArgs } | { ok: false; refusal: string } {
+  args: GetArgs,
+  part: NonNullable<GetArgs['part']>,
+): { ok: true; args: GetArgs } | { ok: false; refusal: string } {
   const { include, ...read } = args;
   if (include === undefined) return { ok: true, args };
-  if (args.object_type !== 'CLASS' || (part !== 'source' && part !== 'size')) {
+  // HandlerRead's enum has admitted the include: one of the class's.
+  const member = classIncludeMemberOf(include);
+  if (
+    member === undefined ||
+    args.object_type !== 'CLASS' ||
+    (part !== 'source' && part !== 'size')
+  ) {
     return {
       ok: false,
       refusal:
         'include names an include of a class: give it with object_type CLASS and part source or size',
     };
   }
-  return {
-    ok: true,
-    args: { ...read, object_type: CLASS_INCLUDE_MEMBERS[include] },
-  };
+  return { ok: true, args: { ...read, object_type: member } };
 }
 
-/** What every `HandlerGet` call may state beside what the message reads take. */
+/** The member that reads the class's include `include` (`CLASS_INCLUDE_MEMBERS`). */
+function classIncludeMemberOf(include: string) {
+  for (const [name, member] of Object.entries(CLASS_INCLUDE_MEMBERS)) {
+    if (name === include) return member;
+  }
+  return undefined;
+}
+
+/** The level an enhancement read answers at: GetEnhancements' levels. */
+type EnhancementsDetail = NonNullable<
+  Parameters<typeof handleGetEnhancements>[1]['detail']
+>;
+
+/** The levels of {@link EnhancementsDetail}, as HandlerRead's `detail` enum offers them. */
+const ENHANCEMENTS_DETAILS = [
+  'terse',
+  'medium',
+  'full',
+  'raw',
+] as const satisfies readonly EnhancementsDetail[];
+
+/** What every object-part read may state beside what the message reads take. */
 const MESSAGE_READ_COMMON = [
   'object_type',
   'object_name',
@@ -444,8 +487,8 @@ const MESSAGE_READ_COMMON = [
  * take, or that only those reads take, given for another one.
  */
 function messageArgumentRefusal(
-  args: HandlerGetArgs,
-  part: NonNullable<HandlerGetArgs['part']>,
+  args: GetArgs,
+  part: NonNullable<GetArgs['part']>,
 ): { path: string; message: string } | undefined {
   const type = args.object_type;
   const given =
@@ -467,11 +510,20 @@ function messageArgumentRefusal(
     : { path: given.name, message: given.refusal };
 }
 
-async function readEnhancements(context: HandlerContext, args: HandlerGetArgs) {
+async function readEnhancements(context: HandlerContext, args: GetArgs) {
   const target = enhancementReadOf(args);
   if (!target.ok) return return_error(new Error(target.refusal));
   const { input } = target;
-  const detail = args.detail ?? (args.detailed === true ? 'full' : 'terse');
+  const asked = args.detail ?? (args.detailed === true ? 'full' : 'terse');
+  // HandlerRead's enum has admitted the level: typed here as one.
+  const detail = ENHANCEMENTS_DETAILS.find((level) => level === asked);
+  if (detail === undefined) {
+    return return_error(
+      new Error(
+        `part enhancements takes detail ${ENHANCEMENTS_DETAILS.join(', ')}`,
+      ),
+    );
+  }
   const result =
     'object_type' in input &&
     input.object_type !== undefined &&
@@ -501,51 +553,18 @@ async function readEnhancements(context: HandlerContext, args: HandlerGetArgs) {
   };
 }
 
-/** The source-parts reads' entries: each tool's, so its schema parses the call. */
-/** An address part's read: its target and the arguments it hands it, or the refusal. */
-type AddressRead =
-  | {
-      readonly target:
-        | 'virtual_folders'
-        | 'node_structure'
-        | 'object_structure';
-      readonly args: ToolArgs;
-    }
-  | { readonly refusal: string };
+/** The address part's read: the arguments GetObjectStructure takes, or the refusal. */
+type AddressRead = { readonly args: ToolArgs } | { readonly refusal: string };
 
-/** What an address part reads, from the call's arguments: plain code, nothing sent. */
-function addressReadOf(part: string, args: ToolArgs): AddressRead {
-  if (part === 'virtual_folders') {
-    return {
-      target: 'virtual_folders',
-      args: {
-        object_search_pattern: args.object_search_pattern,
-        preselection: args.preselection,
-        facet_order: args.facet_order,
-        with_versions: args.with_versions,
-        ignore_short_descriptions: args.ignore_short_descriptions,
-      },
-    };
-  }
+/** What the address part reads, from the call's arguments: plain code, nothing sent. */
+function addressReadOf(args: GetArgs): AddressRead {
   if (!args.object_adt_type || !args.object_name) {
-    return { refusal: `part=${part} requires object_adt_type and object_name` };
-  }
-  if (part === 'node_structure') {
     return {
-      target: 'node_structure',
-      args: {
-        parent_type: args.object_adt_type,
-        parent_name: args.object_name,
-        node_id: args.node_id,
-        with_short_descriptions: args.with_short_descriptions,
-        // The part answers as GetNodeStructureLow answers, at the level asked.
-        detail: args.detail,
-      },
+      refusal: 'part=object_structure requires object_adt_type and object_name',
     };
   }
   // GetObjectStructure's own arguments: `objecttype`, `objectname`.
   return {
-    target: 'object_structure',
     // `detail` too: the part answers as GetObjectStructure answers, at the
     // level asked.
     args: {
@@ -558,19 +577,18 @@ function addressReadOf(part: string, args: ToolArgs): AddressRead {
 
 function routeAddressPart(
   context: HandlerContext,
-  part: string,
-  args: ToolArgs,
+  args: GetArgs,
 ): Promise<ToolResultLike> | ToolResultLike {
-  const read = addressReadOf(part, args);
+  const read = addressReadOf(args);
   if ('refusal' in read) return return_error(new Error(read.refusal));
-  return ADDRESS_ROUTES[read.target].call(context, read.args);
+  return OBJECT_STRUCTURE.call(context, read.args);
 }
 
-/** An argument of `HandlerGet` that names an object. */
-type NameArgument = Extract<keyof HandlerGetArgs, `${string}_name`>;
+/** An argument of a read that names an object. */
+type NameArgument = Extract<keyof GetArgs, `${string}_name`>;
 
 /**
- * The argument that names the object, per type `HandlerGet` reads by its
+ * The argument that names the object, per type a part reads by its
  * name. `object_name` names it as well — the name the write, lock and
  * delete tools take —, so a read takes the name either way.
  */
@@ -615,7 +633,7 @@ const NAME_ARGUMENT: Readonly<
  * taken, two different ones refused. A type named otherwise (a transport's
  * number, a run id) is left as it is. Nothing is sent.
  */
-function namedByObjectName<A extends HandlerGetArgs>(
+function namedByObjectName<A extends GetArgs>(
   args: A,
 ): { ok: true; args: A } | { ok: false; refusal: string } {
   const type = args.object_type;
@@ -644,7 +662,7 @@ function namedByObjectName<A extends HandlerGetArgs>(
  * the refusal; nothing is sent.
  */
 function functionModuleShape(
-  args: HandlerGetArgs,
+  args: GetArgs,
 ):
   | { ok: true; module: string; group: string | undefined }
   | { ok: false; refusal: string } {
@@ -684,7 +702,7 @@ function functionModuleShape(
  * the refusal — tagged, so nothing of the caller's arguments reads as an
  * answer.
  */
-async function functionModuleArgs<A extends HandlerGetArgs>(
+async function functionModuleArgs<A extends GetArgs>(
   context: HandlerContext,
   args: A,
 ): Promise<
@@ -704,13 +722,15 @@ async function functionModuleArgs<A extends HandlerGetArgs>(
   };
 }
 
-export async function handleHandlerGet(
-  context: HandlerContext,
-  given: HandlerGetGiven,
-) {
+/**
+ * An object part of HandlerRead, checked by `getIssues`: the routes' own
+ * boundary and refusals, then the route's target called with the arguments
+ * its route hands it.
+ */
+export async function readGet(context: HandlerContext, given: GetGiven) {
   // The boundary of object_type: one of the declared variant's members
   // (`COMPACT_READ`); past it, the type is typed by it.
-  let args: HandlerGetArgs;
+  let args: GetArgs;
   if (given.object_type) {
     const variant = variantOf(context.connection);
     const member = acceptedOf(given.object_type, COMPACT_READ[variant]);
@@ -735,7 +755,7 @@ export async function handleHandlerGet(
   const included = classIncludeRead(args, part);
   if (!included.ok) return return_error(new Error(included.refusal));
   args = included.args;
-  const result = await dispatchHandlerGet(context, args, part);
+  const result = await dispatchGet(context, args, part);
   return compactAnswer(
     result,
     getOperation(args.object_type, part),
@@ -745,26 +765,13 @@ export async function handleHandlerGet(
   );
 }
 
-async function dispatchHandlerGet(
+async function dispatchGet(
   context: HandlerContext,
-  args: HandlerGetArgs,
-  part: NonNullable<HandlerGetArgs['part']>,
+  args: GetArgs,
+  part: GetPart,
 ) {
-  switch (part) {
-    case 'object_structure':
-    case 'node_structure':
-    case 'virtual_folders':
-      return routeAddressPart(context, part, args);
-    case 'enhancements':
-      return readEnhancements(context, args);
-    case 'activation_status':
-      return handleGetActivationStatus(context, {
-        run_id: args.run_id,
-        with_long_polling: args.with_long_polling,
-      });
-    case 'activation_results':
-      return handleGetActivationResults(context, { run_id: args.run_id });
-  }
+  if (part === 'object_structure') return routeAddressPart(context, args);
+  if (part === 'enhancements') return readEnhancements(context, args);
   // Every other part reads an object: without object_type the router
   // refuses it, in its own words and through its log, whatever the part.
   if (!args.object_type) {
@@ -837,20 +844,12 @@ async function dispatchHandlerGet(
 /** A variant the compact read tables are stated on. */
 type AbapSystemKind = keyof typeof COMPACT_READ;
 
-/** The address parts' targets' schemas, on the arguments each is handed. */
-const ADDRESS_REFUSALS = {
-  virtual_folders: READ_DEFINITIONS.GetVirtualFoldersLow,
-  node_structure: READ_DEFINITIONS.GetNodeStructureLow,
-  object_structure: READ_DEFINITIONS.GetObjectStructure,
-} as const;
-
 /** The routes' target rules of `part` on `variant`, by object type. */
 function partRefusals(
   part: string,
   variant: AbapSystemKind,
 ): Partial<Record<CompactObjectType, RouteRefusal>> {
   if (part === 'metadata') return METADATA_REFUSALS;
-  if (part === 'contents') return CONTENTS_REFUSALS;
   if (part === 'fields') return FIELDS_REFUSALS;
   if (part === 'layout') return LAYOUT_REFUSALS;
   if (part === 'schema') return SCHEMA_REFUSALS;
@@ -861,151 +860,160 @@ function partRefusals(
 }
 
 /**
- * HandlerGet's rules on `variant`, its schema's: the same steps as
- * `handleHandlerGet` — the member, the part, the function module's
- * address, the route — then the route's target's own schema, each refusal
- * in the words the call answered. The run modes (`activation_status`,
- * `activation_results`) are their targets' to check.
+ * What an object part refuses on `variant`, each at its field: the same
+ * steps as `readGet` — the member, the part, the function module's address,
+ * the route — then the route's target's own schema, each refusal in the
+ * words the call answers. Nothing is sent.
  */
-function handlerGetRules(variant: AbapSystemKind) {
-  return (given: HandlerGetGiven, ctx: z.RefinementCtx): void => {
-    const refuse = (message: string, path: string) =>
-      ctx.addIssue({ code: 'custom', message, path: [path] });
-    let read: HandlerGetArgs;
-    if (given.object_type) {
-      const member = acceptedOf(given.object_type, COMPACT_READ[variant]);
-      if (member === undefined) {
-        refuse(
-          `Unsupported read for object_type: ${given.object_type}. ${supported(COMPACT_READ[variant])}`,
-          'object_type',
-        );
-        return;
-      }
-      read = { ...given, object_type: member };
-    } else {
-      read = { ...given, object_type: undefined };
-    }
-    const part = read.part ?? defaultReadPart(read.object_type);
-    const argument =
-      enhancementArgumentRefusal(read, part) ??
-      messageArgumentRefusal(read, part);
-    if (argument !== undefined) {
-      refuse(argument.message, argument.path);
+export function getIssues(
+  variant: AbapSystemKind,
+  given: GetGiven,
+): FieldIssue[] {
+  const issues: FieldIssue[] = [];
+  const sink: IssueSink = {
+    addIssue: (issue) => {
+      issues.push({ path: issue.path, message: issue.message });
+    },
+  };
+  getRules(variant, given, sink);
+  return issues;
+}
+
+/** The rules of `getIssues`, into `ctx`. */
+function getRules(
+  variant: AbapSystemKind,
+  given: GetGiven,
+  ctx: IssueSink,
+): void {
+  const refuse = (message: string, path: string) =>
+    ctx.addIssue({ code: 'custom', message, path: [path] });
+  let read: GetArgs;
+  if (given.object_type) {
+    const member = acceptedOf(given.object_type, COMPACT_READ[variant]);
+    if (member === undefined) {
+      refuse(
+        `Unsupported read for object_type: ${given.object_type}. ${supported(COMPACT_READ[variant])}`,
+        'object_type',
+      );
       return;
     }
-    const included = classIncludeRead(read, part);
-    if (!included.ok) {
-      refuse(included.refusal, 'include');
+    read = { ...given, object_type: member };
+  } else {
+    read = { ...given, object_type: undefined };
+  }
+  const part = read.part ?? defaultReadPart(read.object_type);
+  const argument =
+    enhancementArgumentRefusal(read, part) ??
+    messageArgumentRefusal(read, part);
+  if (argument !== undefined) {
+    refuse(argument.message, argument.path);
+    return;
+  }
+  const included = classIncludeRead(read, part);
+  if (!included.ok) {
+    refuse(included.refusal, 'include');
+    return;
+  }
+  read = included.args;
+  if (part === 'enhancements') {
+    const target = enhancementReadOf(read);
+    if (!target.ok) refuse(target.refusal, target.path);
+    return;
+  }
+  if (part === 'object_structure') {
+    const address = addressReadOf(read);
+    if ('refusal' in address) {
+      refuse(address.refusal, 'part');
       return;
     }
-    read = included.args;
-    if (part === 'enhancements') {
-      const target = enhancementReadOf(read);
-      if (!target.ok) refuse(target.refusal, target.path);
+    targetRule(READ_DEFINITIONS.GetObjectStructure, address.args, variant, ctx);
+    return;
+  }
+  const objectType = read.object_type;
+  if (!objectType) {
+    refuse('object_type is required', 'object_type');
+    return;
+  }
+  const aliased = namedByObjectName({ ...read, object_type: objectType });
+  if (!aliased.ok) {
+    refuse(aliased.refusal, 'object_name');
+    return;
+  }
+  let routed = aliased.args;
+  if (
+    objectType === 'FUNCTION_MODULE' &&
+    (part === 'source' ||
+      part === 'metadata' ||
+      part === 'draft' ||
+      part === 'size')
+  ) {
+    // The shape alone: a module named without its group is read at the
+    // group the search names, when the call runs.
+    const shape = functionModuleShape(routed);
+    if (!shape.ok) {
+      refuse(shape.refusal, 'function_module_name');
       return;
     }
-    if (
-      part === 'object_structure' ||
-      part === 'node_structure' ||
-      part === 'virtual_folders'
-    ) {
-      const address = addressReadOf(part, read);
-      if ('refusal' in address) {
-        refuse(address.refusal, 'part');
-        return;
-      }
-      targetRule(ADDRESS_REFUSALS[address.target], address.args, variant, ctx);
-      return;
-    }
-    if (part === 'activation_status' || part === 'activation_results') {
-      return;
-    }
-    const objectType = read.object_type;
-    if (!objectType) {
-      refuse('object_type is required', 'object_type');
-      return;
-    }
-    const aliased = namedByObjectName({ ...read, object_type: objectType });
-    if (!aliased.ok) {
-      refuse(aliased.refusal, 'object_name');
-      return;
-    }
-    let routed = aliased.args;
-    if (
-      objectType === 'FUNCTION_MODULE' &&
-      (part === 'source' ||
-        part === 'metadata' ||
-        part === 'draft' ||
-        part === 'size')
-    ) {
-      // The shape alone: a module named without its group is read at the
-      // group the search names, when the call runs.
-      const shape = functionModuleShape(routed);
-      if (!shape.ok) {
-        refuse(shape.refusal, 'function_module_name');
-        return;
-      }
-      routed = {
-        ...routed,
-        function_module_name: shape.module,
-        ...(shape.group === undefined
-          ? {}
-          : { function_group_name: shape.group }),
-      };
-    }
-    const hasSource = hasSourcePart(objectType);
-    if (part === 'size') {
-      const rule = SOURCE_REFUSALS[objectType];
-      if (!hasSizePart(objectType) || rule === undefined) {
-        const offered = partsFor(objectType, hasSource, variant);
-        refuse(
-          `part=size is not available for object_type=${objectType}. ` +
-            `It offers: ${offered.length === 0 ? 'nothing' : offered.join(', ')}.`,
-          'part',
-        );
-        return;
-      }
-      rule(routed, variant, ctx);
-      return;
-    }
-    if (part === 'source') {
-      const offered = partsFor(objectType, false, variant);
-      if (!hasSource && offered.length > 0) {
-        refuse(
-          `part=source is not available for object_type=${objectType}. ` +
-            `It offers: ${offered.join(', ')}.`,
-          'part',
-        );
-        return;
-      }
-      const rule = SOURCE_REFUSALS[objectType];
-      if (rule === undefined) {
-        refuse(`Unsupported get for object_type: ${objectType}`, 'object_type');
-        return;
-      }
-      rule(routed, variant, ctx);
-      return;
-    }
-    const rule = partRefusals(part, variant)[objectType];
-    if (rule === undefined) {
+    routed = {
+      ...routed,
+      function_module_name: shape.module,
+      ...(shape.group === undefined
+        ? {}
+        : { function_group_name: shape.group }),
+    };
+  }
+  const hasSource = hasSourcePart(objectType);
+  if (part === 'size') {
+    const rule = SOURCE_REFUSALS[objectType];
+    if (!hasSizePart(objectType) || rule === undefined) {
       const offered = partsFor(objectType, hasSource, variant);
       refuse(
-        `part=${part} is not available for object_type=${objectType}. ` +
+        `part=size is not available for object_type=${objectType}. ` +
           `It offers: ${offered.length === 0 ? 'nothing' : offered.join(', ')}.`,
         'part',
       );
       return;
     }
     rule(routed, variant, ctx);
-  };
+    return;
+  }
+  if (part === 'source') {
+    const offered = partsFor(objectType, false, variant);
+    if (!hasSource && offered.length > 0) {
+      refuse(
+        `part=source is not available for object_type=${objectType}. ` +
+          `It offers: ${offered.join(', ')}.`,
+        'part',
+      );
+      return;
+    }
+    const rule = SOURCE_REFUSALS[objectType];
+    if (rule === undefined) {
+      refuse(`Unsupported get for object_type: ${objectType}`, 'object_type');
+      return;
+    }
+    rule(routed, variant, ctx);
+    return;
+  }
+  const rule = partRefusals(part, variant)[objectType];
+  if (rule === undefined) {
+    const offered = partsFor(objectType, hasSource, variant);
+    refuse(
+      `part=${part} is not available for object_type=${objectType}. ` +
+        `It offers: ${offered.length === 0 ? 'nothing' : offered.join(', ')}.`,
+      'part',
+    );
+    return;
+  }
+  rule(routed, variant, ctx);
 }
 
-/** `definition`'s schema on the arguments an address part hands it. */
+/** `definition`'s schema on the arguments the address part hands it. */
 function targetRule(
   definition: ToolDefinition,
   args: ToolArgs,
   variant: AbapSystemKind,
-  ctx: z.RefinementCtx,
+  ctx: IssueSink,
 ): void {
   const parsed = schemaOnVariant(definition, variant).safeParse(args);
   if (parsed.success) return;

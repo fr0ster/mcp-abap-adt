@@ -1,8 +1,8 @@
 /**
  * The read operations compact gained for issue #259: data and a package's
  * contents (search and where-used are `HandlerSearch`'s actions, pinned in
- * `handlerSearch.test.ts`; its package_tree flat list is proven equal to
- * the contents below). Each is a routing onto a core reader; these pin
+ * `handlerSearch.test.ts`; a package's contents is its package_tree flat
+ * list, proven equal to GetPackageContents below). Each is a routing onto a core reader; these pin
  * which reader and with which arguments, and what the facade adds of its own.
  */
 
@@ -47,13 +47,13 @@ import {
 import { isJsonObject } from '../../../src/lib/json';
 import { declareSystemKind } from '../../../src/lib/systemKind';
 import {
-  TOOL_DEFINITION as CompactGet,
-  handleHandlerGet,
-} from '../handlers/handleHandlerGet';
-import {
   TOOL_DEFINITION as GetData_Tool,
   handleHandlerGetData,
 } from '../handlers/handleHandlerGetData';
+import {
+  TOOL_DEFINITION as CompactRead,
+  handleHandlerRead,
+} from '../handlers/handleHandlerRead';
 import {
   TOOL_DEFINITION as CompactSearch,
   handleHandlerSearch,
@@ -147,7 +147,7 @@ describe('HandlerGetData', () => {
   });
 });
 
-describe('HandlerRead PACKAGE part contents', () => {
+describe("a package's contents: HandlerSearch package_tree flat, not a HandlerRead part", () => {
   const rows = Array.from(
     { length: 150 },
     (_, i) =>
@@ -158,7 +158,8 @@ describe('HandlerRead PACKAGE part contents', () => {
     READ_DEFINITIONS.GetPackageContents,
     handleGetPackageContents,
   );
-  const compact = defineTool(CompactGet, handleHandlerGet);
+  const search = defineTool(CompactSearch, handleHandlerSearch);
+  const read = defineTool(CompactRead, handleHandlerRead);
   function fresh() {
     const connection = recordingConnection([{ data: document }]);
     declareSystemKind(connection, 'onprem');
@@ -171,17 +172,16 @@ describe('HandlerRead PACKAGE part contents', () => {
     it(`answers what GetPackageContents answers at detail ${detail}, every member`, async () => {
       const a = fresh();
       const b = fresh();
-      const args = {
+      const expected = await full.call(b, {
         package_name: 'PACKAGE',
         include_descriptions: false,
         detail,
-      };
-      const expected = await full.call(b, args);
-      const actual = await compact.call(a, {
-        ...args,
-        object_type: 'PACKAGE',
-        part: 'contents',
-        max_results: 3,
+      });
+      const actual = await search.call(a, {
+        action: 'package_tree',
+        package_name: 'PACKAGE',
+        flat: true,
+        detail,
       });
       assert.notEqual(actual.isError, true, JSON.stringify(actual));
       assert.deepEqual(actual.content, expected.content);
@@ -191,26 +191,27 @@ describe('HandlerRead PACKAGE part contents', () => {
       const answer = expected.structuredContent?.answer;
       assert.ok(answer !== undefined && isJsonObject(answer));
       assert.deepEqual(actual.structuredContent, {
-        answer: { ...answer, operation: 'PACKAGE.contents' },
+        answer: { ...answer, operation: 'package_tree' },
       });
       // HandlerRead serves routes with no structured form, so it declares no
       // output schema; the direct read's schema holds the answer.
-      assert.equal(compact.toolDefinition.outputSchema, undefined);
+      assert.equal(read.toolDefinition.outputSchema, undefined);
       assert.ok(full.toolDefinition.outputSchema);
       await checkedAnswer(full.toolDefinition.outputSchema, expected);
     });
   }
 
-  it('is refused for a type that has no contents, naming what it offers', async () => {
-    const answered = await handleHandlerGet(context, {
-      object_type: 'CLASS',
-      part: 'contents',
-      class_name: 'OBJECT',
-    });
-    assert.equal(answered.isError, true);
-    assert.ok(
-      answered.content?.[0]?.text?.includes('part=contents is not available'),
+  it('is no part of HandlerRead: refused at part, nothing sent', async () => {
+    const a = fresh();
+    await assertRejects(
+      read.call(a, {
+        object_type: 'PACKAGE',
+        part: 'contents',
+        object_name: 'PACKAGE',
+      }),
+      /^Input validation error: Invalid arguments for tool HandlerRead: Invalid option: expected one of .* at part$/,
     );
+    assert.deepEqual(a.connection.requests, []);
     assert.equal(calls.length, 0);
   });
 });
@@ -218,9 +219,9 @@ describe('HandlerRead PACKAGE part contents', () => {
 /**
  * HandlerSearch package_tree with `flat` is the flat list of a package's
  * objects: the same request and the same answer, text and structured, as
- * HandlerGet PACKAGE part `contents`, over every recorded package node
- * structure of the corpus and every level (the regroup moves the scripts
- * from contents to it).
+ * GetPackageContents, the read the former PACKAGE part `contents` routed
+ * to, over every recorded package node structure of the corpus and every
+ * level (the regroup moves the scripts from contents to it).
  */
 describe('HandlerSearch package_tree flat answers what PACKAGE contents answers', () => {
   const CASES = [
@@ -234,7 +235,10 @@ describe('HandlerSearch package_tree flat answers what PACKAGE contents answers'
     'read-object-tree-structure--07-nodestructure',
     'read-object-tree-structure--08-nodestructure',
   ];
-  const get = defineTool(CompactGet, handleHandlerGet);
+  const get = defineTool(
+    READ_DEFINITIONS.GetPackageContents,
+    handleGetPackageContents,
+  );
   const search = defineTool(CompactSearch, handleHandlerSearch);
   /** A connection answering every request with the recorded body. */
   function fresh(body: string) {
@@ -256,8 +260,7 @@ describe('HandlerSearch package_tree flat answers what PACKAGE contents answers'
         const args = { package_name: 'PACKAGE', detail };
         const contents = await get.call(b, {
           ...args,
-          object_type: 'PACKAGE',
-          part: 'contents',
+          include_descriptions: false,
         });
         const flat = await search.call(a, {
           ...args,
@@ -286,8 +289,7 @@ describe('HandlerSearch package_tree flat answers what PACKAGE contents answers'
     const args = { package_names: ['PACKAGE_A', 'PACKAGE_B'], detail: 'full' };
     const contents = await get.call(b, {
       ...args,
-      object_type: 'PACKAGE',
-      part: 'contents',
+      include_descriptions: false,
     });
     const flat = await search.call(a, {
       ...args,

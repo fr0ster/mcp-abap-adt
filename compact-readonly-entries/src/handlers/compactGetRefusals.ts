@@ -1,6 +1,6 @@
 /**
- * The target tool of each `HandlerGet` route, as `HandlerGet`'s schema
- * checks a call: the arguments the route hands its target are checked by
+ * The target tool of each route of HandlerRead's object parts, as HandlerRead
+ * checks a call (`getIssues`): the arguments the route hands its target are checked by
  * that target's own schema on the variant (`schemaOn`), and a refusal
  * names the target and says its words, at the argument. One table per
  * route table of `compactReadRoutes` / `compactPartRoutes`, member for
@@ -21,7 +21,6 @@ import {
   type ToolDefinition,
 } from '@mcp-abap-adt/lib/handlers';
 import { READ_DEFINITIONS } from '@mcp-abap-adt/lib/handlers/read';
-import type * as z from 'zod';
 import { draftArgsOf, fieldsArgsOf } from './compactPartRoutes';
 import {
   applicationLogArgsOf,
@@ -37,11 +36,20 @@ import {
 
 type Variant = keyof typeof COMPACT_MAIN_PROGRAMS;
 
+/** Where a route's check puts its refusals: each at its argument. */
+export interface IssueSink {
+  addIssue(issue: {
+    readonly code: 'custom';
+    readonly message: string;
+    readonly path: PropertyKey[];
+  }): void;
+}
+
 /** A route's check of the arguments it is handed, on `variant`: issues into `ctx`. */
 export type RouteRefusal = (
   args: ToolArgs,
   variant: Variant,
-  ctx: z.RefinementCtx,
+  ctx: IssueSink,
 ) => void;
 
 const D = READ_DEFINITIONS;

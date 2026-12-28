@@ -151,8 +151,9 @@ describe('the compact capability split holds across the packages', () => {
     // version-history and partial-read routes went (T23b step 1): HandlerRead
     // calls the version and element reads directly. The deletion-check and
     // validate routes went (T23b step 2): HandlerWrite calls their targets
-    // directly.
-    assert.equal(read.length, 7);
+    // directly. The object-part route went (T23b step 3): HandlerRead calls
+    // the object parts' reads directly.
+    assert.equal(read.length, 6);
     assert.equal(write.length, 9);
     assert.deepStrictEqual(
       read.filter((name) => write.includes(name)),

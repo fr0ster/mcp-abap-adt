@@ -29,13 +29,16 @@ import { TOOL_DEFINITION as FullRead } from '../../../src/handlers/transport/rea
 import { compactReadOnlyEntries } from '../group';
 import { compactReadRouterMap } from '../handlers/compactReadRoutes';
 import {
-  TOOL_DEFINITION as CompactGet,
-  handleHandlerGet,
-} from '../handlers/handleHandlerGet';
+  TOOL_DEFINITION as CompactRead,
+  handleHandlerRead,
+} from '../handlers/handleHandlerRead';
 
 // The process declares its system type, as every launcher requires: the ADT
 // client is the declared variant's (`variantOf`), never a default.
 process.env.SAP_SYSTEM_TYPE = 'onprem';
+
+/** HandlerRead through its entry, as a client calls it. */
+const compactGetEntry = defineTool(CompactRead, handleHandlerRead).call;
 
 type Sent = { method: string; url: string };
 
@@ -89,7 +92,6 @@ function recording(document: string = DOCUMENT) {
 describe('HandlerRead with object_type TRANSPORT', () => {
   it('routes to the full set’s ReadTransportObjects, and the matrix says get', () => {
     assert.notEqual(compactReadRouterMap.TRANSPORT.get, undefined);
-    assert.notEqual(CompactGet.inputSchema.shape.transport_number, undefined);
     assert.ok(
       memberTokens('HandlerRead', 'onprem').includes('TRANSPORT(object_name*)'),
     );
@@ -107,9 +109,9 @@ describe('HandlerRead with object_type TRANSPORT', () => {
     const compact = recording();
     const full = recording();
 
-    const compactAnswer = (await handleHandlerGet(compact.context, {
+    const compactAnswer = (await compactGetEntry(compact.context, {
       object_type: 'TRANSPORT',
-      transport_number: NUMBER,
+      object_name: NUMBER,
     })) as { isError: boolean; content: { text: string }[] };
     const fullAnswer = await handleReadTransportObjects(full.context, {
       transport_number: NUMBER,
@@ -130,9 +132,9 @@ describe('HandlerRead with object_type TRANSPORT', () => {
     const compact = recording(WITH_AGGREGATE);
     const full = recording(WITH_AGGREGATE);
 
-    const compactAnswer = (await handleHandlerGet(compact.context, {
+    const compactAnswer = (await compactGetEntry(compact.context, {
       object_type: 'TRANSPORT',
-      transport_number: NUMBER,
+      object_name: NUMBER,
     })) as { isError: boolean; content: { text: string }[] };
     const fullAnswer = await handleReadTransportObjects(full.context, {
       transport_number: NUMBER,
@@ -151,26 +153,27 @@ describe('HandlerRead with object_type TRANSPORT', () => {
     assert.ok(text.includes('PROG\tZPROG\t000001'));
   });
 
-  it('refuses a missing transport_number by the full read’s schema, sending nothing', async () => {
+  it('refuses a missing object_name, as the full read’s schema does its transport_number, sending nothing', async () => {
     const compact = recording();
     await assertRejects(
-      handleHandlerGet(compact.context, { object_type: 'TRANSPORT' }),
-      'Invalid arguments for tool ReadTransportObjects: transport_number is required at transport_number',
+      compactGetEntry(compact.context, { object_type: 'TRANSPORT' }),
+      'Invalid arguments for tool HandlerRead: object_name is required for TRANSPORT at object_name',
     );
     assert.deepStrictEqual(compact.sent, []);
   });
 
   it('offers source, metadata and action_log: a urls read is refused naming them', async () => {
     const compact = recording();
-    const refused = (await handleHandlerGet(compact.context, {
-      object_type: 'TRANSPORT',
-      part: 'urls',
-      transport_number: NUMBER,
-    })) as { isError: boolean };
-    assert.equal(refused.isError, true);
-    assert.match(
-      JSON.stringify(refused),
-      /offers: source, metadata, action_log\./,
+    await assert.rejects(
+      compactGetEntry(compact.context, {
+        object_type: 'TRANSPORT',
+        part: 'urls',
+        object_name: NUMBER,
+      }),
+      {
+        message:
+          'Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=TRANSPORT. It offers: source, metadata, action_log. at part',
+      },
     );
     assert.deepStrictEqual(compact.sent, []);
   });
@@ -185,10 +188,10 @@ describe('HandlerRead with object_type TRANSPORT and part metadata', () => {
       const compact = recording(document);
       const full = recording(document);
 
-      const compactAnswer = await handleHandlerGet(compact.context, {
+      const compactAnswer = await compactGetEntry(compact.context, {
         object_type: 'TRANSPORT',
         part: 'metadata',
-        transport_number: number,
+        object_name: number,
       });
       const fullAnswer = await handleGetTransport(full.context, {
         transport_number: number,
@@ -206,9 +209,6 @@ describe('HandlerRead with object_type TRANSPORT and part metadata', () => {
   }
 });
 
-/** HandlerRead through its entry, as a client calls it. */
-const compactGetEntry = defineTool(CompactGet, handleHandlerGet).call;
-
 describe('HandlerRead TRANSPORT answers what the full reads answer at every detail', () => {
   for (const detail of ['terse', 'medium', 'full', 'raw'] as const) {
     it(`the entries (ReadTransportObjects) at detail ${detail}`, async () => {
@@ -217,7 +217,7 @@ describe('HandlerRead TRANSPORT answers what the full reads answer at every deta
       // Through its entry: the compact schema is what lets `detail` through.
       const compactAnswer = await compactGetEntry(compact.context, {
         object_type: 'TRANSPORT',
-        transport_number: NUMBER,
+        object_name: NUMBER,
         detail,
       });
       const fullAnswer = await handleReadTransportObjects(full.context, {
@@ -234,7 +234,7 @@ describe('HandlerRead TRANSPORT answers what the full reads answer at every deta
       const compactAnswer = await compactGetEntry(compact.context, {
         object_type: 'TRANSPORT',
         part: 'metadata',
-        transport_number: TASK,
+        object_name: TASK,
         detail,
       });
       const fullAnswer = await handleGetTransport(full.context, {
@@ -255,7 +255,7 @@ describe('HandlerRead TRANSPORT part action_log is ReadTransportActionLog', () =
       const compactAnswer = await compactGetEntry(compact.context, {
         object_type: 'TRANSPORT',
         part: 'action_log',
-        transport_number: NUMBER,
+        object_name: NUMBER,
         detail,
       });
       const fullAnswer = await handleReadTransportActionLog(full.context, {
@@ -269,11 +269,14 @@ describe('HandlerRead TRANSPORT part action_log is ReadTransportActionLog', () =
     });
   }
 
-  it('refuses a missing transport_number, and a type that keeps no log', async () => {
+  it('refuses a missing object_name, and a type that keeps no log', async () => {
     for (const [args, words] of [
-      [{ object_type: 'TRANSPORT', part: 'action_log' }, 'transport_number'],
       [
-        { object_type: 'CLASS', part: 'action_log', class_name: 'ZCL_A' },
+        { object_type: 'TRANSPORT', part: 'action_log' },
+        'object_name is required for TRANSPORT',
+      ],
+      [
+        { object_type: 'CLASS', part: 'action_log', object_name: 'ZCL_A' },
         'part=action_log is not available for object_type=CLASS',
       ],
     ] as const) {

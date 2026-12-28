@@ -49,6 +49,24 @@ export function elementTypeOf(type: string): ElementType | undefined {
 export interface FieldIssue {
   readonly path: readonly PropertyKey[];
   readonly message: string;
+  /**
+   * The words of a rule on how the field combines with the call, kept as
+   * they are: a blank or absent field is not reworded as one the type
+   * requires (§12.3), since the rule asks for something else.
+   */
+  readonly kept?: true;
+}
+
+/** Whether `read` of `type` names what it reads by unit_name. */
+function readNamesUnit(
+  read: keyof typeof PARTIAL_READS,
+  type: ElementType,
+): boolean {
+  const row = PARTIAL_READS[read];
+  return (
+    row.name === 'required' ||
+    (row.name === 'group' && type === 'FUNCTION_GROUP')
+  );
 }
 
 /** An outline or elements read, checked: what the core reads are called with. */
@@ -126,12 +144,21 @@ export function elementIssues(
   const issues: FieldIssue[] = [];
   const refuse = (field: string, message: string) =>
     issues.push({ path: [field], message });
+  const keep = (field: string, message: string) =>
+    issues.push({ path: [field], message, kept: true });
   for (const field of READ_PART_NEEDS[part]) {
     if (isAbsent(given[field])) refuse(field, `${field} is required`);
   }
   if (given.parent_name !== undefined && isAbsent(given.parent_name))
     refuse('parent_name', 'parent_name must not be blank');
-  if (given.unit_name !== undefined && isAbsent(given.unit_name))
+  // A blank unit_name is refused as blank only where the read names its
+  // unit by it: elsewhere the rule refusing unit_name at all says why.
+  if (
+    given.unit_name !== undefined &&
+    isAbsent(given.unit_name) &&
+    given.read !== undefined &&
+    readNamesUnit(given.read, type)
+  )
     refuse('unit_name', 'unit_name must not be blank');
   const name = given.object_name;
   if (name === undefined) return issues;
@@ -159,9 +186,7 @@ export function elementIssues(
     const types: readonly string[] = row.types;
     if (!types.includes(type))
       refuse('object_type', `read ${read} is of a ${types.join(' or a ')}`);
-    const named =
-      row.name === 'required' ||
-      (row.name === 'group' && type === 'FUNCTION_GROUP');
+    const named = readNamesUnit(read, type);
     // A function module read by itself is named by object_name; the same
     // name given again as unit_name is the natural call (measured: models
     // send it), so it is taken — another name is refused.
@@ -173,11 +198,11 @@ export function elementIssues(
     if (named && unit === undefined)
       refuse('unit_name', `read ${read} needs unit_name`);
     if (!named && unit !== undefined && !moduleNamedTwice)
-      refuse(
+      keep(
         'unit_name',
         row.name === 'group' && type === 'FUNCTION_MODULE'
           ? `read ${read} of a FUNCTION_MODULE reads object_name; unit_name, when given, must be the same module`
-          : `read ${read} takes no unit_name`,
+          : `unit_name is not an argument of read ${read}`,
       );
     if (given.occurrence !== undefined && read !== 'EVENT_BODY')
       refuse('occurrence', 'occurrence applies to read EVENT_BODY');
@@ -205,7 +230,7 @@ export function elementIssues(
       given.program_include !== undefined ||
       given.local_class !== undefined)
   )
-    refuse(
+    keep(
       'unit_name',
       'unit_name, occurrence, program_include and local_class apply to read',
     );
@@ -231,7 +256,7 @@ export function elementIssues(
   if (view === 'kinds' && filters(given))
     refuse('outline_view', 'filters apply to the index or parts view');
   if (given.source_of !== undefined && view !== 'parts')
-    refuse('outline_view', 'source_of applies to the parts view');
+    keep('outline_view', 'source_of applies to the parts view');
   if (
     (given.limit !== undefined || given.offset !== undefined) &&
     view !== 'index'

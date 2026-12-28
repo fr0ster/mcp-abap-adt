@@ -47,7 +47,10 @@ import {
   handleHandlerLock as lockOrUnlock,
 } from '../../../../../compact-modify/src/handlers/handleHandlerLock';
 import { handleHandlerUpdate } from '../../../../../compact-modify/src/handlers/handleHandlerUpdate';
-import { handleHandlerGet } from '../../../../../compact-readonly-entries/src/handlers/handleHandlerGet';
+import {
+  TOOL_DEFINITION as HANDLER_READ,
+  handleHandlerRead,
+} from '../../../../../compact-readonly-entries/src/handlers/handleHandlerRead';
 import { handleHandlerWriteReads } from '../../../../../compact-readonly-entries/src/handlers/handleHandlerWriteReads';
 import { handleActivateObjects } from '../../../../handlers/common/high/handleActivateObjects';
 import { handleCreateInclude } from '../../../../handlers/include/high/handleCreateInclude';
@@ -65,7 +68,10 @@ import { handleSearchObject } from '../../../../handlers/search/readonly/handleS
 import { handleGetInactiveObjects } from '../../../../handlers/system/readonly/handleGetInactiveObjects';
 import { CompactHandlersGroup } from '../../../../lib/compact/group';
 import { writeTypesOf } from '../../../../lib/compact/write/definitions';
-import type { HandlerContext } from '../../../../lib/handlers/interfaces';
+import {
+  defineTool,
+  type HandlerContext,
+} from '../../../../lib/handlers/interfaces';
 import { CompositeHandlersRegistry } from '../../../../lib/handlers/registry/CompositeHandlersRegistry';
 import { TestMcpServer } from '../../../helpers/TestMcpServer';
 import { getSystemType } from '../../helpers/configHelpers';
@@ -86,6 +92,9 @@ import { McpSession } from '../../helpers/testers/hardMode';
 import { LambdaTester } from '../../helpers/testers/LambdaTester';
 import type { LambdaTesterContext } from '../../helpers/testers/types';
 import { createHandlerContext } from '../../helpers/testHelpers';
+
+/** HandlerRead, through its entry as a client calls it. */
+const handlerRead = defineTool(HANDLER_READ, handleHandlerRead).call;
 
 /** An unlock, as the merged HandlerLock takes it: `action: 'unlock'`. */
 const handleHandlerUnlock = (
@@ -384,9 +393,9 @@ systemsDescribe(['onprem'], 'Include High-Level Handlers Integration', () => {
       const compactRead = await must(
         `HandlerRead INCLUDE ${INCLUDE} metadata`,
         () =>
-          handleHandlerGet(context, {
+          handlerRead(context, {
             object_type: 'INCLUDE',
-            include_name: INCLUDE,
+            object_name: INCLUDE,
             part: 'metadata',
             version: 'workingArea',
           }),
@@ -410,9 +419,9 @@ systemsDescribe(['onprem'], 'Include High-Level Handlers Integration', () => {
       const inactiveSource = await must(
         `HandlerRead INCLUDE ${INCLUDE} source (inactive)`,
         () =>
-          handleHandlerGet(context, {
+          handlerRead(context, {
             object_type: 'INCLUDE',
-            include_name: INCLUDE,
+            object_name: INCLUDE,
             version: 'inactive',
           }),
       );
@@ -425,9 +434,9 @@ systemsDescribe(['onprem'], 'Include High-Level Handlers Integration', () => {
       const compactMetadata = await must(
         `HandlerRead INCLUDE ${INCLUDE} metadata (after)`,
         () =>
-          handleHandlerGet(context, {
+          handlerRead(context, {
             object_type: 'INCLUDE',
-            include_name: INCLUDE,
+            object_name: INCLUDE,
             part: 'metadata',
             version: 'workingArea',
           }),
@@ -711,15 +720,15 @@ systemsDescribe(['cloud'], CLOUD_SUITE, () => {
       );
       assert.equal(typeof field(parsed(metadata.text), 'metadata'), 'string');
       await must(`HandlerRead INCLUDE ${includeName}`, () =>
-        handleHandlerGet(context, {
+        handlerRead(context, {
           object_type: 'INCLUDE',
-          include_name: includeName,
+          object_name: includeName,
         }),
       );
       await must(`HandlerRead INCLUDE ${includeName} metadata`, () =>
-        handleHandlerGet(context, {
+        handlerRead(context, {
           object_type: 'INCLUDE',
-          include_name: includeName,
+          object_name: includeName,
           part: 'metadata',
         }),
       );

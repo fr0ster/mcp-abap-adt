@@ -1,6 +1,6 @@
 /**
- * Compact `HandlerGet`: one part, one request (spec §4.6, the owner's rule:
- * compact is one ADT request per tool call).
+ * Compact HandlerRead's object parts: one part, one request (spec §4.6, the
+ * owner's rule: compact is one ADT request per tool call).
  *
  * - `part: 'source'` (and an absent part) reads the source alone, `part:
  *   'metadata'` the metadata document alone — one request each, held open,
@@ -9,14 +9,20 @@
  *   the same keys for every type;
  * - DOMAIN, DATA_ELEMENT, FUNCTION_GROUP, TABLE_TYPE and PACKAGE have no source: `source`
  *   is refused before any request, naming the parts the type has;
- * - FUNCTION_MODULE takes its group in the arguments (`GROUP|MODULE`, or
+ * - FUNCTION_MODULE takes its group in the arguments (`parent_name`; the
+ *   object parts' own reads, `readGet`, take `GROUP|MODULE` or
  *   `function_group_name`): its metadata is read at that group first, and
  *   its source is read there when the metadata names that group (#2: SAP
  *   ignores the group of a module's address) — two requests; its metadata
  *   part is the one metadata read;
- * - `node_structure` of a package (`DEVC/K`) is one request: a blank body
+ * - a package's node structure (`DEVC/K`, GetNodeStructure's one read, a
+ *   part of no group since the regroup) is one request: a blank body
  *   answers an empty listing that states both of its readings;
  * - `urls` is the owner's exception and answers as before.
+ *
+ * Each call goes through HandlerRead's handler (`run`); what HandlerRead
+ * cannot name — a class's local includes, a module named `GROUP|MODULE` —
+ * goes to the object parts' own reads (`runGet`), past HandlerRead's checks.
  *
  * Real adt-clients code runs over the batch proof's counting connection.
  */
@@ -24,8 +30,12 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import { format } from 'node:util';
-import type { HandlerContext } from '@mcp-abap-adt/lib/handlers';
-import { handleGetServiceBindingPreviewUrl } from '@mcp-abap-adt/lib/handlers/read';
+import { defineTool, type HandlerContext } from '@mcp-abap-adt/lib/handlers';
+import {
+  handleGetNodeStructureOnce,
+  handleGetServiceBindingPreviewUrl,
+  READ_DEFINITIONS,
+} from '@mcp-abap-adt/lib/handlers/read';
 import { corpusBody } from '../../../src/__tests__/helpers/adtCorpus';
 import {
   assertMatchObject,
@@ -36,7 +46,11 @@ import {
   countingConnection,
   type Mode,
 } from '../../../src/__tests__/helpers/batchHarness';
-import { handleHandlerGet } from '../handlers/handleHandlerGet';
+import { readGet } from '../handlers/compactGetReads';
+import {
+  TOOL_DEFINITION as HANDLER_READ,
+  handleHandlerRead,
+} from '../handlers/handleHandlerRead';
 
 // The process declares its system type, as every launcher requires: the ADT
 // client is the declared variant's (`variantOf`), never a default.
@@ -79,8 +93,18 @@ async function runWith(
   return { sent: counting.sent, answer };
 }
 
+/** A call of HandlerRead, through its entry as a client calls it. */
 const run = (mode: Mode, args: Record<string, unknown>, body?: string) =>
-  runWith(handleHandlerGet as never, mode, args, body);
+  runWith(
+    defineTool(HANDLER_READ, handleHandlerRead).call as never,
+    mode,
+    args,
+    body,
+  );
+
+/** A call of the object parts' own reads, past HandlerRead's checks. */
+const runGet = (mode: Mode, args: Record<string, unknown>, body?: string) =>
+  runWith(readGet as never, mode, args, body);
 
 const textOf = (answer?: Answer) => answer?.content?.[0]?.text ?? '';
 const jsonOf = (answer?: Answer) =>
@@ -88,22 +112,22 @@ const jsonOf = (answer?: Answer) =>
 
 /** The types with a source and a metadata document. */
 const BOTH: Array<[string, Record<string, unknown>]> = [
-  ['TABLE', { table_name: 'TAB_A' }],
-  ['STRUCTURE', { structure_name: 'STRU_A' }],
-  ['DDL', { ddl_name: 'DDL_A' }],
-  ['SERVICE_DEFINITION', { service_definition_name: 'SRVD_A' }],
-  ['SERVICE_BINDING', { service_binding_name: 'SRVB_A' }],
-  ['CLASS', { class_name: 'CLAS_A' }],
-  ['PROGRAM', { program_name: 'PROG_A' }],
-  ['INCLUDE', { include_name: 'INCL_A' }],
-  ['INTERFACE', { interface_name: 'INTF_A' }],
-  ['FUNCTION_GROUP', { function_group_name: 'FUGR_A' }],
-  ['BEHAVIOR_DEFINITION', { behavior_definition_name: 'BDEF_A' }],
-  ['BEHAVIOR_IMPLEMENTATION', { behavior_implementation_name: 'BIMP_A' }],
-  ['METADATA_EXTENSION', { metadata_extension_name: 'DDLX_A' }],
+  ['TABLE', { object_name: 'TAB_A' }],
+  ['STRUCTURE', { object_name: 'STRU_A' }],
+  ['DDL', { object_name: 'DDL_A' }],
+  ['SERVICE_DEFINITION', { object_name: 'SRVD_A' }],
+  ['SERVICE_BINDING', { object_name: 'SRVB_A' }],
+  ['CLASS', { object_name: 'CLAS_A' }],
+  ['PROGRAM', { object_name: 'PROG_A' }],
+  ['INCLUDE', { object_name: 'INCL_A' }],
+  ['INTERFACE', { object_name: 'INTF_A' }],
+  ['FUNCTION_GROUP', { object_name: 'FUGR_A' }],
+  ['BEHAVIOR_DEFINITION', { object_name: 'BDEF_A' }],
+  ['BEHAVIOR_IMPLEMENTATION', { object_name: 'BIMP_A' }],
+  ['METADATA_EXTENSION', { object_name: 'DDLX_A' }],
 ];
 
-/** The types with a source alone (a class's includes). */
+/** The types with a source alone (a class's includes): read by `runGet`, no HandlerRead type. */
 const SOURCE_ONLY: Array<[string, Record<string, unknown>]> = [
   ['LOCAL_TEST_CLASS', { class_name: 'CLAS_A' }],
   ['LOCAL_TYPES', { class_name: 'CLAS_A' }],
@@ -113,16 +137,27 @@ const SOURCE_ONLY: Array<[string, Record<string, unknown>]> = [
 
 /** The types without a source, and the parts each has. */
 const SOURCELESS: Array<[string, Record<string, unknown>, string]> = [
-  ['DOMAIN', { domain_name: 'DOM_A' }, 'metadata, draft'],
-  ['DATA_ELEMENT', { data_element_name: 'DTEL_A' }, 'metadata, draft'],
-  ['TABLE_TYPE', { table_type_name: 'TTYP_A' }, 'metadata, draft'],
-  ['PACKAGE', { package_name: 'PKG_A' }, 'metadata, contents'],
+  [
+    'DOMAIN',
+    { object_name: 'DOM_A' },
+    'metadata, draft, versions, version_source, version_diff',
+  ],
+  [
+    'DATA_ELEMENT',
+    { object_name: 'DTEL_A' },
+    'metadata, draft, versions, version_source, version_diff',
+  ],
+  ['TABLE_TYPE', { object_name: 'TTYP_A' }, 'metadata, draft, versions'],
+  ['PACKAGE', { object_name: 'PKG_A' }, 'metadata'],
 ];
 
 const MODES: Mode[] = ['pending', 'document', 'not-found'];
 
-describe('compact HandlerGet: one part, one request', () => {
-  for (const [object_type, names] of [...BOTH, ...SOURCE_ONLY]) {
+describe('compact HandlerRead object parts: one part, one request', () => {
+  for (const [object_type, names, read] of [
+    ...BOTH.map(([t, n]) => [t, n, run] as const),
+    ...SOURCE_ONLY.map(([t, n]) => [t, n, runGet] as const),
+  ]) {
     describe(format('%s', object_type), () => {
       for (const [_label, part] of [
         ['source', { part: 'source' }],
@@ -136,7 +171,7 @@ describe('compact HandlerGet: one part, one request', () => {
           async () => {
             const args = { object_type, ...names, ...part };
             const [held, documented, refused] = await Promise.all(
-              MODES.map((mode) => run(mode, args)),
+              MODES.map((mode) => read(mode, args)),
             );
             assert.equal(held.sent.length, 1);
             assert.deepStrictEqual(documented.sent, held.sent);
@@ -146,7 +181,7 @@ describe('compact HandlerGet: one part, one request', () => {
       }
 
       it('source answers the source only', async () => {
-        const { answer } = await run('document', {
+        const { answer } = await read('document', {
           object_type,
           ...names,
           part: 'source',
@@ -256,14 +291,24 @@ describe('compact HandlerGet: one part, one request', () => {
     const MODULE_SOURCE =
       'GET /sap/bc/adt/functions/groups/zmcp_shr_fgrp/fmodules/z_mcp_shr_fm/source/main?version=active';
 
-    for (const [_label, names] of [
-      ['GROUP|MODULE', { function_module_name: 'ZMCP_SHR_FGRP|Z_MCP_SHR_FM' }],
+    for (const [_label, names, read] of [
+      [
+        'parent_name (HandlerRead)',
+        { object_name: 'Z_MCP_SHR_FM', parent_name: 'ZMCP_SHR_FGRP' },
+        run,
+      ],
+      [
+        'GROUP|MODULE',
+        { function_module_name: 'ZMCP_SHR_FGRP|Z_MCP_SHR_FM' },
+        runGet,
+      ],
       [
         'function_group_name',
         {
           function_module_name: 'Z_MCP_SHR_FM',
           function_group_name: 'ZMCP_SHR_FGRP',
         },
+        runGet,
       ],
       [
         'both, agreeing',
@@ -271,8 +316,9 @@ describe('compact HandlerGet: one part, one request', () => {
           function_module_name: 'zmcp_shr_fgrp|z_mcp_shr_fm',
           function_group_name: 'ZMCP_SHR_FGRP',
         },
+        runGet,
       ],
-    ] satisfies [string, Record<string, unknown>][]) {
+    ] satisfies [string, Record<string, unknown>, typeof run][]) {
       it(
         format(
           'source by %s: the metadata read at that group, then the source there when the group holds the module',
@@ -281,7 +327,7 @@ describe('compact HandlerGet: one part, one request', () => {
         async () => {
           const args = { object_type: 'FUNCTION_MODULE', ...names };
           const [held, documented, refused] = await Promise.all(
-            MODES.map((mode) => run(mode, args)),
+            MODES.map((mode) => read(mode, args)),
           );
           assert.deepStrictEqual(held.sent, [MODULE_METADATA]);
           assert.deepStrictEqual(documented.sent, [
@@ -297,7 +343,8 @@ describe('compact HandlerGet: one part, one request', () => {
     it('part metadata: exactly one request, the metadata, held, answered and 404 alike', async () => {
       const args = {
         object_type: 'FUNCTION_MODULE',
-        function_module_name: 'ZMCP_SHR_FGRP|Z_MCP_SHR_FM',
+        object_name: 'Z_MCP_SHR_FM',
+        parent_name: 'ZMCP_SHR_FGRP',
         part: 'metadata',
       };
       const [held, documented, refused] = await Promise.all(
@@ -314,7 +361,9 @@ describe('compact HandlerGet: one part, one request', () => {
     });
 
     it("a caller's own isError argument is sent on as an argument, the read answered", async () => {
-      const { sent, answer } = await run('document', {
+      // HandlerRead refuses an argument it has not; the parts' own read
+      // takes the call's arguments as they come.
+      const { sent, answer } = await runGet('document', {
         object_type: 'FUNCTION_MODULE',
         function_module_name: 'ZMCP_SHR_FGRP|Z_MCP_SHR_FM',
         isError: true,
@@ -327,7 +376,8 @@ describe('compact HandlerGet: one part, one request', () => {
     it('answers the module and its group', async () => {
       const { answer } = await run('document', {
         object_type: 'FUNCTION_MODULE',
-        function_module_name: 'ZMCP_SHR_FGRP|Z_MCP_SHR_FM',
+        object_name: 'Z_MCP_SHR_FM',
+        parent_name: 'ZMCP_SHR_FGRP',
       });
       assert.notEqual(answer?.isError, true);
       assertMatchObject(jsonOf(answer), {
@@ -340,7 +390,7 @@ describe('compact HandlerGet: one part, one request', () => {
     it('no group: the repository search names it first', async () => {
       const { sent } = await run('document', {
         object_type: 'FUNCTION_MODULE',
-        function_module_name: 'FM_A',
+        object_name: 'FM_A',
       });
       assert.equal(
         sent[0],
@@ -366,7 +416,7 @@ describe('compact HandlerGet: one part, one request', () => {
       ],
     ] satisfies [string, Record<string, unknown>, string][]) {
       it(format('%s: refused before any request', _label), async () => {
-        const { sent, answer } = await run('document', {
+        const { sent, answer } = await runGet('document', {
           object_type: 'FUNCTION_MODULE',
           ...names,
         });
@@ -416,7 +466,7 @@ describe('compact HandlerGet: one part, one request', () => {
         for (const mode of MODES) {
           const { sent } = await run(mode, {
             object_type: 'INCLUDE',
-            include_name: 'INCL_A',
+            object_name: 'INCL_A',
             ...part,
           });
           assert.deepStrictEqual(sent, [request]);
@@ -427,13 +477,14 @@ describe('compact HandlerGet: one part, one request', () => {
     it('source answers { part: "source", source } beside the name', async () => {
       const { answer } = await run(
         'document',
-        { object_type: 'INCLUDE', include_name: 'incl_a' },
+        { object_type: 'INCLUDE', object_name: 'incl_a' },
         SOURCE,
       );
       assert.notEqual(answer?.isError, true);
       assert.deepStrictEqual(jsonOf(answer), {
         success: true,
         include_name: 'INCL_A',
+        version: 'active',
         part: 'source',
         source: SOURCE,
       });
@@ -444,7 +495,7 @@ describe('compact HandlerGet: one part, one request', () => {
         'document',
         {
           object_type: 'INCLUDE',
-          include_name: 'INCL_A',
+          object_name: 'INCL_A',
           version: 'inactive',
         },
         SOURCE,
@@ -462,7 +513,7 @@ describe('compact HandlerGet: one part, one request', () => {
       const DOCUMENT = '<include:abapInclude adtcore:name="INCL_A"/>';
       const { answer } = await run(
         'document',
-        { object_type: 'INCLUDE', include_name: 'INCL_A', part: 'metadata' },
+        { object_type: 'INCLUDE', object_name: 'INCL_A', part: 'metadata' },
         DOCUMENT,
       );
       assert.deepStrictEqual(jsonOf(answer), {
@@ -476,13 +527,13 @@ describe('compact HandlerGet: one part, one request', () => {
     for (const part of ['source', 'metadata']) {
       it(
         format(
-          'part %s with another version: refused by GetInclude’s schema before any request, naming the three',
+          'part %s with another version: refused by HandlerRead’s version before any request, naming the three',
           part,
         ),
         async () => {
           const { sent, answer } = await run('document', {
             object_type: 'INCLUDE',
-            include_name: 'INCL_A',
+            object_name: 'INCL_A',
             part,
             version: 'latest',
           });
@@ -490,7 +541,7 @@ describe('compact HandlerGet: one part, one request', () => {
           assert.equal(answer?.isError, true);
           assert.ok(
             textOf(answer).includes(
-              'Invalid arguments for tool GetInclude: Invalid option: expected one of "active"|"inactive"|"workingArea" at version',
+              'Invalid arguments for tool HandlerRead: Invalid option: expected one of "active"|"inactive"|"workingArea" at version',
             ),
           );
         },
@@ -516,7 +567,7 @@ describe('compact HandlerGet: one part, one request', () => {
           for (const mode of MODES) {
             const { sent, answer } = await run(mode, {
               object_type: 'INCLUDE',
-              include_name: 'INCL_A',
+              object_name: 'INCL_A',
               part,
             });
             assert.deepStrictEqual(sent, [request]);
@@ -530,16 +581,22 @@ describe('compact HandlerGet: one part, one request', () => {
     });
   });
 
-  describe('node_structure of a package (DEVC/K)', () => {
-    const args = {
-      part: 'node_structure',
-      object_adt_type: 'DEVC/K',
-      object_name: 'PKG_A',
-    };
+  describe('the node structure of a package (DEVC/K): GetNodeStructure, once', () => {
+    const args = { parent_type: 'DEVC/K', parent_name: 'PKG_A' };
+    const node = (mode: Mode, given: Record<string, unknown>, body?: string) =>
+      runWith(
+        defineTool(
+          READ_DEFINITIONS.GetNodeStructureLow,
+          handleGetNodeStructureOnce,
+        ).call as never,
+        mode,
+        given,
+        body,
+      );
 
     it('a blank body: one request, held, answered and 404 alike', async () => {
       const [held, documented, refused] = await Promise.all(
-        MODES.map((mode) => run(mode, args, '')),
+        MODES.map((mode) => node(mode, args, '')),
       );
       assert.equal(held.sent.length, 1);
       assert.match(
@@ -551,7 +608,7 @@ describe('compact HandlerGet: one part, one request', () => {
     });
 
     it('a blank body answers an empty listing with both readings stated (terse)', async () => {
-      const { answer } = await run('document', args, '');
+      const { answer } = await node('document', args, '');
       assert.notEqual(answer?.isError, true);
       assert.equal(
         textOf(answer).split('\n')[1],
@@ -560,7 +617,11 @@ describe('compact HandlerGet: one part, one request', () => {
     });
 
     it('a blank body answers an empty listing with both readings stated (full)', async () => {
-      const { answer } = await run('document', { ...args, detail: 'full' }, '');
+      const { answer } = await node(
+        'document',
+        { ...args, detail: 'full' },
+        '',
+      );
       assert.notEqual(answer?.isError, true);
       assert.deepStrictEqual(jsonOf(answer), {
         objects: [],
@@ -574,7 +635,7 @@ describe('compact HandlerGet: one part, one request', () => {
       const listing = corpusBody(
         'read-package-contents-structure--01-nodestructure',
       );
-      const { sent, answer } = await run(
+      const { sent, answer } = await node(
         'document',
         { ...args, detail: 'full' },
         listing,
@@ -594,7 +655,7 @@ describe('compact HandlerGet: one part, one request', () => {
     const args = {
       object_type: 'SERVICE_BINDING',
       part: 'urls',
-      service_binding_name: 'SRVB_A',
+      object_name: 'SRVB_A',
     };
 
     for (const mode of MODES.filter((m) => m !== 'pending')) {
@@ -605,7 +666,7 @@ describe('compact HandlerGet: one part, one request', () => {
           const full = await runWith(
             handleGetServiceBindingPreviewUrl as never,
             mode,
-            args,
+            { service_binding_name: 'SRVB_A' },
           );
           assert.deepStrictEqual(compact.sent, full.sent);
           assert.deepStrictEqual(textOf(compact.answer), textOf(full.answer));

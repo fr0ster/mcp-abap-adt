@@ -6,7 +6,10 @@
  * `UNIT_TEST` / `CDS_UNIT_TEST` run each send the one `GET
  * /sap/bc/adt/abapunit/results/{run_id}` — no status read first, no timer —
  * held open, answered with a document and answered `404` alike, and answer
- * the result as SAP gave it, a run that has not finished included.
+ * the result as SAP gave it, a run that has not finished included. The
+ * compact read route of those types (`compactReadRoutes`), which HandlerRead
+ * no longer reaches (§8: the run results are HandlerTest's), reads them the
+ * same way.
  *
  * Real adt-clients code runs over the batch proof's counting connection.
  */
@@ -22,7 +25,7 @@ import {
   countingConnection,
   type Mode,
 } from '../../../src/__tests__/helpers/batchHarness';
-import { handleHandlerGet } from '../handlers/handleHandlerGet';
+import { routeCompactRead } from '../handlers/compactReadRoutes';
 import {
   handleHandlerTest,
   TOOL_DEFINITION as TEST_TOOL,
@@ -109,22 +112,22 @@ const RESULT_CALLS: Array<
     TEST_RESULT_GET,
   ],
   [
-    'HandlerRead UNIT_TEST',
-    handleHandlerGet as never,
+    'read route UNIT_TEST',
+    routeCompactRead as never,
     { object_type: 'UNIT_TEST', run_id: 'RUN_A' },
     'read unit test result',
     RESULT_GET,
   ],
   [
-    'HandlerRead CDS_UNIT_TEST',
-    handleHandlerGet as never,
+    'read route CDS_UNIT_TEST',
+    routeCompactRead as never,
     { object_type: 'CDS_UNIT_TEST', run_id: 'RUN_A' },
     'read CDS unit test result',
     RESULT_GET,
   ],
   [
-    'HandlerRead UNIT_TEST part source',
-    handleHandlerGet as never,
+    'read route UNIT_TEST part source',
+    routeCompactRead as never,
     { object_type: 'UNIT_TEST', part: 'source', run_id: 'RUN_A' },
     'read unit test result',
     RESULT_GET,

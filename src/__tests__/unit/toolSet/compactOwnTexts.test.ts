@@ -223,7 +223,6 @@ function textsOf(tools: readonly Frozen[]): string[] {
  * through, each with its words; by the package that holds its entry.
  */
 const ROUTES = [
-  ['compact-readonly-entries', 'HandlerGet'],
   ['compact-modify', 'HandlerActivate'],
   ['compact-modify', 'HandlerCreate'],
   ['compact-modify', 'HandlerDelete'],

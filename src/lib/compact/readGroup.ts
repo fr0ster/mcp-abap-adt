@@ -451,6 +451,9 @@ export const READ_PART_DEFAULTS = {
   >
 >;
 
+/** What the object parts (source, metadata, …, object_structure) read where the call gives none: the active version. */
+export const READ_GET_DEFAULTS = { version: 'active' } as const;
+
 /** What is left of HandlerRead: its pairs of a type and a part, and whether objects named by ADT code are. */
 export interface ReadLeft {
   readonly variant: ProjectionVariant;

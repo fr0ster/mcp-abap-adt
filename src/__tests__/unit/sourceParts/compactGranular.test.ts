@@ -223,6 +223,41 @@ async function refusedWith(args: ToolArgs, words: string) {
 
 const PROGRAM_TARGET = [{ address: { type: 'PROG/PU', name: 'CALC' } }];
 
+/** `args` refused by HandlerRead's schema in exactly `words`, each issue once, nothing sent. */
+async function refusedExactly(args: ToolArgs, words: string) {
+  const entry = servedEntries('onprem').get('HandlerRead');
+  assert.ok(entry !== undefined);
+  const connection = world();
+  await assert.rejects(entry.call({ connection }, args), {
+    message: `Input validation error: Invalid arguments for tool HandlerRead: ${words}`,
+  });
+  assert.deepEqual(connection.lines(), []);
+}
+
+/**
+ * A field given blank, or a view not given, that the call's own rule
+ * refuses is refused in that rule's words, once: never reworded as a field
+ * the type requires (§12.3).
+ */
+describe('compact HandlerRead: a rule on a blank or absent field keeps its words', () => {
+  for (const [name, args, words] of [
+    [
+      'source_of with no view given',
+      { ...CLASS, part: 'outline', source_of: ['CLAS/OM'] },
+      'source_of applies to the parts view at outline_view',
+    ],
+    [
+      'a blank unit_name to a read that takes none',
+      { ...CLASS, read: 'CLASS_DEFINITION', unit_name: ' ' },
+      'unit_name is not an argument of read CLASS_DEFINITION at unit_name',
+    ],
+  ] as const) {
+    it(name, async () => {
+      await refusedExactly(args, words);
+    });
+  }
+});
+
 describe('compact HandlerRead read and list: refused by the schema, nothing sent', () => {
   for (const [name, args, words] of [
     [
@@ -254,7 +289,7 @@ describe('compact HandlerRead read and list: refused by the schema, nothing sent
     [
       'a class definition with a name',
       { ...CLASS, read: 'CLASS_DEFINITION', unit_name: 'PUB' },
-      'read CLASS_DEFINITION takes no unit_name at unit_name',
+      'unit_name is not an argument of read CLASS_DEFINITION at unit_name',
     ],
     [
       'read and list together',

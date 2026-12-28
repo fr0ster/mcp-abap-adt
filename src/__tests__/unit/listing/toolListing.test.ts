@@ -33,7 +33,6 @@ import {
   hasSourcePart,
 } from '../../../../compact-readonly-entries/src/handlers/compactPartRoutes';
 import { compactSourceEntries } from '../../../../compact-readonly-entries/src/handlers/compactReadRoutes';
-import { ADDRESS_ROUTES } from '../../../../compact-readonly-entries/src/handlers/handleHandlerGet';
 import {
   COMPACT_OBJECT_TYPES,
   type CompactObjectType,
@@ -71,7 +70,7 @@ const COMPACT_SOURCES: Readonly<
   'compact-readonly-entries/src/handlers/handleHandlerSearch.ts': {
     tool: 'HandlerSearch',
   },
-  'compact-readonly-entries/src/handlers/handleHandlerGet.ts': {
+  'compact-readonly-entries/src/handlers/compactGetReads.ts': {
     tool: 'HandlerRead',
   },
   'compact-readonly-entries/src/handlers/compactReadRoutes.ts': {
@@ -475,14 +474,12 @@ describe('a tool declares listing exactly when its terse answer is a listing', (
           })),
         ),
       ),
-      ...Object.entries(ADDRESS_ROUTES)
-        .filter(([name]) => name === 'object_structure')
-        .flatMap(([name, route]) =>
-          (route.toolDefinition.listing?.modes ?? []).map((mode) => ({
-            when: [part(name), ...mode.when],
-            listing: mode.listing,
-          })),
-        ),
+      ...(READ_DEFINITIONS.GetObjectStructure.listing?.modes ?? []).map(
+        (mode) => ({
+          when: [part('object_structure'), ...mode.when],
+          listing: mode.listing,
+        }),
+      ),
       ...(READ_DEFINITIONS.GetObjectVersions.listing?.modes ?? []).map(
         (mode) => ({
           when: [part('versions'), ...mode.when],

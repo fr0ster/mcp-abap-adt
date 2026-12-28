@@ -17,11 +17,14 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 import { format } from 'node:util';
 import type { AdtUtilityCode } from '@mcp-abap-adt/interfaces-adt';
 import { handleHandlerActivate } from '../../../../compact-modify/src/handlers/handleHandlerActivate';
-import { handleHandlerGet } from '../../../../compact-readonly-entries/src/handlers/handleHandlerGet';
+import { handleHandlerRead } from '../../../../compact-readonly-entries/src/handlers/handleHandlerRead';
 import { handleActivateObjects } from '../../../handlers/common/high/handleActivateObjects';
 import { handleGetObjectsByType } from '../../../handlers/search/readonly/handleGetObjectsByType';
 import { handleGetObjectsList } from '../../../handlers/search/readonly/handleGetObjectsList';
-import { handleGetNodeStructure } from '../../../handlers/system/low/handleGetNodeStructure';
+import {
+  handleGetNodeStructure,
+  handleGetNodeStructureOnce,
+} from '../../../handlers/system/low/handleGetNodeStructure';
 import { handleGetObjectInfo } from '../../../handlers/system/readonly/handleGetObjectInfo';
 import { handleGetObjectStructure } from '../../../handlers/system/readonly/handleGetObjectStructure';
 import { handleGetWhereUsed } from '../../../handlers/system/readonly/handleGetWhereUsed';
@@ -128,7 +131,7 @@ const TABLE_TOOLS: readonly Argument[] = [
   {
     tool: 'HandlerRead.object_adt_type (object_structure)',
     send: (context, value) =>
-      handleHandlerGet(context, {
+      handleHandlerRead(context, {
         part: 'object_structure',
         object_adt_type: value,
         object_name: 'ZA',
@@ -137,12 +140,13 @@ const TABLE_TOOLS: readonly Argument[] = [
     shared: ['MSAG', 'MSAG/N, MSAG/NN'],
   },
   {
-    tool: 'HandlerRead.object_adt_type (node_structure)',
+    // The one-request node read the former compact part node_structure
+    // routed object_adt_type to, as parent_type.
+    tool: 'GetNodeStructureLow.parent_type (one request)',
     send: (context, value) =>
-      handleHandlerGet(context, {
-        part: 'node_structure',
-        object_adt_type: value,
-        object_name: 'ZA',
+      handleGetNodeStructureOnce(context, {
+        parent_type: value,
+        parent_name: 'ZA',
       }),
     one: ['ENHS', 'ENHS/XSB'],
     shared: ['ENHO', 'ENHO/XHH, ENHO/XHB'],

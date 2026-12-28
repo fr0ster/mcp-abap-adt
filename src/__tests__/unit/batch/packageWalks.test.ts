@@ -1,6 +1,6 @@
 /**
  * The package walks on internal batches (spec §11, rows `GetPackageContents`
- * / `HandlerGet` part `contents`, `GetPackageTree`, `GetObjectsList`,
+ * / `HandlerSearch` package_tree flat (a package's contents), `GetPackageTree`, `GetObjectsList`,
  * `GetObjectInfo`): each level's independent requests go in one envelope,
  * the answer is the sequential version's, several roots share the envelopes,
  * a part's failure is its root's, a credential refusal ends the call as it
@@ -22,7 +22,7 @@ import type {
   IAbapRequestOptions,
   IAdtWireResponse,
 } from '@mcp-abap-adt/interfaces-adt-connection';
-import { handleHandlerGet } from '../../../../compact-readonly-entries/src/handlers/handleHandlerGet';
+import { handleHandlerSearch } from '../../../../compact-readonly-entries/src/handlers/handleHandlerSearch';
 import type { HandlerContext } from '../../../handlers/interfaces';
 import {
   TOOL_DEFINITION as GetPackageContents,
@@ -671,22 +671,22 @@ describe('GetPackageContents', () => {
   });
 });
 
-describe('HandlerGet part contents', () => {
+describe("HandlerSearch package_tree flat (a package's contents)", () => {
   const contents = (extra: Record<string, unknown>) => ({
-    object_type: 'PACKAGE' as const,
-    part: 'contents' as const,
+    action: 'package_tree' as const,
+    flat: true,
     ...extra,
   });
 
   it('same answer as the sequential version', async () => {
     const a = await withinTurns(
-      handleHandlerGet(
+      handleHandlerSearch(
         contextOn(system()),
         contents({ package_name: 'ZMCP_SHR_PKG' }),
       ) as Promise<unknown>,
     );
     const b = await withinTurns(
-      handleHandlerGet(
+      handleHandlerSearch(
         contextOn(system(), 'absent'),
         contents({ package_name: 'ZMCP_SHR_PKG' }),
       ) as Promise<unknown>,
@@ -704,7 +704,7 @@ describe('HandlerGet part contents', () => {
   it("envelopes per spec §11's row (per level: roots, then type nodes)", async () => {
     const fake = system();
     await withinTurns(
-      handleHandlerGet(
+      handleHandlerSearch(
         contextOn(fake),
         contents({ package_name: 'ZROOT_A' }),
       ) as Promise<unknown>,
@@ -718,7 +718,7 @@ describe('HandlerGet part contents', () => {
   it('no envelope holds a request needing another of its parts', async () => {
     const fake = system();
     await withinTurns(
-      handleHandlerGet(
+      handleHandlerSearch(
         contextOn(fake),
         contents({ package_names: ['ZROOT_A', 'ZROOT_B'] }),
       ) as Promise<unknown>,
@@ -732,7 +732,7 @@ describe('HandlerGet part contents', () => {
   it('several roots: the envelope count does not grow with their number', async () => {
     const fake = system();
     const result = await withinTurns(
-      handleHandlerGet(
+      handleHandlerSearch(
         contextOn(fake),
         contents({ package_names: ['ZROOT_A', 'ZROOT_B'] }),
       ) as Promise<unknown>,
@@ -767,7 +767,7 @@ describe('HandlerGet part contents', () => {
   it("a part failure is that item's", async () => {
     const model = { refuse: { [nodeKey('DEVC/K', 'ZROOT_B', '40')]: 403 } };
     const result = await withinTurns(
-      handleHandlerGet(
+      handleHandlerSearch(
         contextOn(system(model)),
         contents({ package_names: ['ZROOT_A', 'ZROOT_B'] }),
       ) as Promise<unknown>,
@@ -786,7 +786,7 @@ describe('HandlerGet part contents', () => {
       throw credential();
     });
     const result = await withinTurns(
-      handleHandlerGet(
+      handleHandlerSearch(
         contextOn(fake),
         contents({ package_names: ['ZROOT_A', 'ZROOT_B'] }),
       ) as Promise<unknown>,
@@ -798,7 +798,7 @@ describe('HandlerGet part contents', () => {
   it('no communication batch → the sequential path', async () => {
     const fake = system();
     await withinTurns(
-      handleHandlerGet(
+      handleHandlerSearch(
         contextOn(fake, 'absent'),
         contents({ package_names: ['ZROOT_A', 'ZROOT_B'] }),
       ) as Promise<unknown>,
@@ -1939,12 +1939,12 @@ const LISTING_CALLS: Array<{
     ],
   },
   {
-    tool: 'HandlerGet part contents',
+    tool: 'HandlerSearch package_tree flat',
     // GetPackageContents' answer (compact parity), at full: its objects.
     call: (c) =>
-      handleHandlerGet(c, {
-        object_type: 'PACKAGE',
-        part: 'contents',
+      handleHandlerSearch(c, {
+        action: 'package_tree',
+        flat: true,
         package_names: ['ZROOT_A', 'ZROOT_B'],
         include_descriptions: true,
         detail: 'full',
@@ -2258,11 +2258,11 @@ for (const { tool, call } of [
       })) as Call,
   },
   {
-    tool: 'HandlerGet part contents',
+    tool: 'HandlerSearch package_tree flat',
     call: ((c) =>
-      handleHandlerGet(c, {
-        object_type: 'PACKAGE',
-        part: 'contents',
+      handleHandlerSearch(c, {
+        action: 'package_tree',
+        flat: true,
         package_name: 'ZROOT_A',
       }) as Promise<unknown>) as Call,
   },

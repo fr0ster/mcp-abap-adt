@@ -39,13 +39,14 @@ import {
 } from '../../../../compact-modify/src/handlers/handleHandlerUpdate';
 import {
   TOOL_DEFINITION as HandlerRead,
-  handleHandlerGet,
-} from '../../../../compact-readonly-entries/src/handlers/handleHandlerGet';
+  handleHandlerRead,
+} from '../../../../compact-readonly-entries/src/handlers/handleHandlerRead';
 import {
   memberTokens,
   readToken,
   updateToken,
 } from '../../../lib/compact/compactDescriptions';
+import { defineTool } from '../../../lib/handlers';
 import { resetSystemContextCache } from '../../../lib/systemContext';
 import { declareSystemKind } from '../../../lib/systemKind';
 import { readOnlyToolNames } from '../../../lib/toolSet';
@@ -196,6 +197,9 @@ describe('HandlerActivate: the text elements', () => {
   }
 });
 
+/** HandlerRead, through its entry as a client calls it. */
+const handlerRead = defineTool(HandlerRead, handleHandlerRead).call;
+
 const HANDLE = 'B92E65858E83454C783181344F429D4BFD8E395D';
 const SYMBOL = { key: '001', text: 'First symbol', max_length: 20 };
 
@@ -209,17 +213,17 @@ describe('HandlerRead: the sub-resources', () => {
   const reads = [
     [
       'TABLE_SETTINGS',
-      { table_name: 'ZMCP_TS' },
+      { object_name: 'ZMCP_TS' },
       ['GET /sap/bc/adt/ddic/db/settings/zmcp_ts?version=active'],
     ],
     [
       'CLASS_TEXT_ELEMENTS',
-      { class_name: 'ZCL_X' },
+      { object_name: 'ZCL_X' },
       ['GET /sap/bc/adt/textelements/classes/zcl_x/source/symbols'],
     ],
     [
       'FUNCTION_GROUP_TEXT_ELEMENTS',
-      { function_group_name: 'ZFG_X' },
+      { object_name: 'ZFG_X' },
       [
         'GET /sap/bc/adt/textelements/functiongroups/zfg_x/source/symbols',
         'GET /sap/bc/adt/textelements/functiongroups/zfg_x/source/selections',
@@ -228,7 +232,7 @@ describe('HandlerRead: the sub-resources', () => {
     ],
     [
       'PROGRAM_TEXT_ELEMENTS',
-      { program_name: 'ZPROG_X' },
+      { object_name: 'ZPROG_X' },
       [
         'GET /sap/bc/adt/textelements/programs/zprog_x/source/symbols',
         'GET /sap/bc/adt/textelements/programs/zprog_x/source/selections',
@@ -239,7 +243,7 @@ describe('HandlerRead: the sub-resources', () => {
   for (const [objectType, names, sent] of reads) {
     it(`reads ${objectType} through its full tool`, async () => {
       const { connection, requests } = system('onprem');
-      const result = await handleHandlerGet(
+      const result = await handlerRead(
         { connection, logger: undefined },
         { object_type: objectType, ...names },
       );
@@ -255,16 +259,16 @@ describe('HandlerRead: the sub-resources', () => {
 
 describe('HandlerRead: the parts of the text elements', () => {
   for (const [objectType, names, kind] of [
-    ['PROGRAM_TEXT_ELEMENTS', { program_name: 'ZPROG_X' }, 'programs/zprog_x'],
+    ['PROGRAM_TEXT_ELEMENTS', { object_name: 'ZPROG_X' }, 'programs/zprog_x'],
     [
       'FUNCTION_GROUP_TEXT_ELEMENTS',
-      { function_group_name: 'ZFG_X' },
+      { object_name: 'ZFG_X' },
       'functiongroups/zfg_x',
     ],
   ] as const) {
     it(`reads the parts given of ${objectType}, as GetTextElements, and those alone`, async () => {
       const { connection, requests } = system('onprem');
-      const result = await handleHandlerGet(
+      const result = await handlerRead(
         { connection, logger: undefined },
         { object_type: objectType, ...names, parts: ['symbols', 'selections'] },
       );
@@ -282,11 +286,11 @@ describe('HandlerRead: the parts of the text elements', () => {
   it('refuses a part a class does not have, in GetTextElements’ words, with nothing sent', async () => {
     const { connection, requests } = system('onprem');
     await assert.rejects(
-      handleHandlerGet(
+      handlerRead(
         { connection, logger: undefined },
         {
           object_type: 'CLASS_TEXT_ELEMENTS',
-          class_name: 'ZCL_X',
+          object_name: 'ZCL_X',
           parts: ['selections'],
         },
       ),
@@ -463,13 +467,7 @@ describe('HandlerLock, lock and unlock: the sub-resources', () => {
       'CLASS_TEXT_ELEMENTS',
     ] as const) {
       const answers = [
-        await handleHandlerGet(context, {
-          object_type,
-          table_name: 'T',
-          program_name: 'P',
-          function_group_name: 'G',
-          class_name: 'C',
-        }),
+        await handlerRead(context, { object_type, object_name: 'O' }),
         await handleHandlerLock(context, { object_type, object_name: 'O' }),
         await handleHandlerUnlock(context, {
           object_type,

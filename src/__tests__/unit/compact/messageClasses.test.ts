@@ -391,7 +391,9 @@ describe('Compact message class parity', () => {
         tool === 'HandlerWrite'
           ? `${name} is not`
           : name === 'parent_name'
-            ? 'parent_name names the holder of a FUNCTION_MODULE'
+            ? args.object_type === 'MESSAGE_CLASS'
+              ? 'parent_name is not an argument of object_type MESSAGE_CLASS, which reads the whole class named by object_name: one message is object_type MESSAGE_CLASS_MESSAGE, object_name its number, parent_name its message class'
+              : 'parent_name names the holder of a FUNCTION_MODULE'
             : name === 'start_line'
               ? `start_line is not an argument of part metadata of a ${args.object_type}`
               : `${name} is not an argument of object_type ${args.object_type}`;

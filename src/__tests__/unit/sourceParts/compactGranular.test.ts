@@ -574,6 +574,33 @@ describe('compact HandlerRead history parts: refused by the schema, nothing sent
         part: 'versions',
         parent_name: 'ZPROG',
       },
+      'parent_name is not an argument of part versions of an INCLUDE, which is read by object_name alone: leave parent_name out; its main program is parent_name with part enhancements only',
+    ],
+    [
+      "an include's source naming its main program",
+      {
+        object_type: 'INCLUDE',
+        object_name: 'ZINC',
+        parent_name: 'ZPROG',
+      },
+      'parent_name is not an argument of part source of an INCLUDE, which is read by object_name alone: leave parent_name out; its main program is parent_name with part enhancements only',
+    ],
+    [
+      'a message class naming a message by its class',
+      {
+        object_type: 'MESSAGE_CLASS',
+        object_name: '812',
+        parent_name: 'FR',
+      },
+      'parent_name is not an argument of object_type MESSAGE_CLASS, which reads the whole class named by object_name: one message is object_type MESSAGE_CLASS_MESSAGE, object_name its number, parent_name its message class',
+    ],
+    [
+      'a class naming a holder',
+      {
+        object_type: 'CLASS',
+        object_name: 'ZCL_A',
+        parent_name: 'ZPROG',
+      },
       'parent_name names the holder of a FUNCTION_MODULE (its function group), a MESSAGE_CLASS_MESSAGE (its message class), a PROGRAM_VARIANT (its program) and, with part enhancements, an INCLUDE (its main program)',
     ],
   ] as const) {

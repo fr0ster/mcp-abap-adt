@@ -257,6 +257,28 @@ function unsupportedRead(type: string): Refusal {
 const PARENT_WORDS =
   'parent_name names the holder of a FUNCTION_MODULE (its function group), a MESSAGE_CLASS_MESSAGE (its message class), a PROGRAM_VARIANT (its program) and, with part enhancements, an INCLUDE (its main program)';
 
+/**
+ * The refusal of a holder given where `type` takes none, led by
+ * parent_name: a message class and an include name the read that takes
+ * their holder (§12.7: a refusal names what it takes); every other type the
+ * types that take one.
+ */
+function parentRefused(type: string | undefined, part: ReadPart): Refusal {
+  if (type === 'MESSAGE_CLASS') {
+    return notArgumentOf(
+      'parent_name',
+      'object_type MESSAGE_CLASS, which reads the whole class named by object_name: one message is object_type MESSAGE_CLASS_MESSAGE, object_name its number, parent_name its message class',
+    );
+  }
+  if (type === 'INCLUDE') {
+    return notArgumentOf(
+      'parent_name',
+      `part ${part} of an INCLUDE, which is read by object_name alone: leave parent_name out; its main program is parent_name with part enhancements only`,
+    );
+  }
+  return fieldLed(PARENT_WORDS);
+}
+
 /** The hosts `objects` names (its schema's enum). */
 const HOST_WORDS = 'a PROGRAM, INCLUDE, CLASS or FUNCTION_GROUP by its name';
 
@@ -339,7 +361,7 @@ function getArgs(given: ReadGiven, type: string, read: ReadPart): Plan {
       });
     case 'INCLUDE': {
       if (parent !== undefined && read !== 'enhancements') {
-        return refused(fieldLed(PARENT_WORDS));
+        return refused(parentRefused(type, read));
       }
       // The main program of an include's enhancements, trimmed.
       const program = parent?.trim();
@@ -441,7 +463,7 @@ function versionArgs(given: ReadGiven, type: string, part: HistoryPart): Plan {
     type !== 'FUNCTION_MODULE' &&
     given.parent_name !== undefined
   ) {
-    return refused(fieldLed(PARENT_WORDS));
+    return refused(parentRefused(type, part));
   }
   return {
     kind: 'versions',
@@ -516,7 +538,7 @@ function planOf(variant: Variant, given: ReadGiven): Plan {
     if (!scoped(field)) {
       return refused(
         field === 'parent_name'
-          ? fieldLed(PARENT_WORDS)
+          ? parentRefused(type, part)
           : notArgumentOf(
               field,
               `part ${part}${type === undefined ? '' : ` of a ${type}`}`,

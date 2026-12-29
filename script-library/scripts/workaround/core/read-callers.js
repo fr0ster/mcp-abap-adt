@@ -4,7 +4,7 @@
  * from SAP's cross-reference index, where the where-used list refuses a customer exit, and beside the where-used list of one message (GetWhereUsed MSAG/NN): the callers, each include with its programs; stores each module and message in a session resource, returns the index and counts.
  * @input {
  *   "type": "object",
- *   "description": "Reads who calls function modules and where messages are sent, from SAP's cross-reference index (table CROSS: type F for CALL FUNCTION and CALL CUSTOMER-FUNCTION, type N for a MESSAGE statement), with the SQL read where the server serves it (--enable-data-tools; else it says so): each include that calls a module or sends a message, with the programs that include it (D010INC). Use it for the callers of a customer exit (EXIT_<program>_<number>), whose where-used list SAP refuses, and, beside the where-used list of one message (GetWhereUsed, MSAG/NN), for where a message is sent as the index records it. A call by a name held in a variable, and a message whose class or number is held in a variable, are uses the index does not name. A customer exit the index holds no call of is searched in its program's source (SearchSource: the program, or a SAPL program's function group, with every include its source names, for CALL CUSTOMER-FUNCTION '<number>', which the index does not always record, measured on premise): one search per program, reading each of its includes, so a large program takes minutes; an exit the index holds a call of is not searched. Creates nothing.",
+ *   "description": "Reads who calls function modules and where messages are sent, from SAP's cross-reference index (table CROSS: type F for CALL FUNCTION and CALL CUSTOMER-FUNCTION, type N for a MESSAGE statement), with the SQL read where the server serves it (--enable-data-tools; else it says so): each include that calls a module or sends a message, with the programs that include it (D010INC). Use it for the callers of a customer exit (EXIT_<program>_<number>), whose where-used list SAP refuses, and, beside the where-used list of one message (GetWhereUsed, MSAG/NN), for where a message is sent as the index records it. A call by a name held in a variable, and a message whose class or number is held in a variable, are uses the index does not name. No source is searched: the index can miss a customer exit's CALL CUSTOMER-FUNCTION, and the answer names the script that searches the source, workaround/search-exit-callers-in-source.js, a heavy operation. Creates nothing.",
  *   "properties": {
  *     "modules": {"type": "array", "items": {"type": "string"}, "description": "With modules: the function modules, by name (a group is never needed)."},
  *     "messages": {"type": "array", "items": {"type": "object", "properties": {"class": {"type": "string"}, "number": {"type": ["integer", "string"]}}, "required": ["class", "number"]}, "description": "With messages: the messages, each { class, number }: its message class and its number (up to three digits)."}
@@ -13,8 +13,9 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { modules: [{ module, callers: [{ include, programs }] }], messages: [{ class, number, callers: [{ include, programs }] }], absent?, incomplete? }: each module and each message asked for, with each include whose code calls the module or sends the message, by name, and the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it; a message's number has three digits; absent names each module, and each message as <class> <number>, the index holds no use of, a customer exit only where its program's source was searched whole and holds no call of it either; incomplete is there only when an SQL read served fewer rows than SAP counts, or a source search was refused or left a source unread, a line for each such read, and the result is then not all there is. It is stored unit by unit, each module and each message a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+ *   "description": "The result, JSON { callers_from?, modules: [{ module, callers: [{ include, programs }] }], messages: [{ class, number, callers: [{ include, programs }] }], absent?, incomplete? }: each module and each message asked for, with each include whose code calls the module or sends the message, by name, and the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it; a message's number has three digits; callers_from, first, only where a customer exit was asked for: that its callers come from the index alone, no source search ran (the index can miss a call), and the script that searches its program's source, a heavy operation to run only after asking the user; absent names each module, and each message as <class> <number>, the index holds no use of; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each module and each message a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
  *   "properties": {
+ *     "callers_from": {"type": "string"},
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
  *     "next": {"type": "array"},
@@ -28,9 +29,8 @@
  * }
  * @purpose Reads who calls function modules and customer exits, and where messages are sent, from SAP's cross-reference index: each include and its programs.
  * @calls GetSqlQuery
- * @calls SearchSource
  * @calls WriteResource
- * @route sql: tool GetSqlQuery, tool SearchSource
+ * @route sql: tool GetSqlQuery
  * @kind onprem
  * @needs datapreview/freestyle
  * @tables CROSS, D010INC
@@ -315,88 +315,6 @@ for (const read of [calls, sent]) {
   if (read.refused !== undefined) throw lacking(INDEX, [`the SQL read (GetSqlQuery: start the server with --enable-data-tools; ${read.refused})`]);
 }
 const short = [calls, sent].filter((read) => read.incomplete !== undefined).map((read) => read.incomplete);
-
-// ---- the source: CALL CUSTOMER-FUNCTION, which the index may not record -------
-
-/**
- * A customer exit's program and number: EXIT_<program>_<number>, the number
- * three digits, as CALL CUSTOMER-FUNCTION '<number>' in <program> calls it;
- * `undefined` for any other module.
- */
-function customerExitOf(name) {
-  const end = name.lastIndexOf('_');
-  const number = name.slice(end + 1);
-  const program = name.slice('EXIT_'.length, end);
-  if (!name.startsWith('EXIT_') || number.length !== 3 || !digits(number) || program === '') return undefined;
-  return { program, number };
-}
-
-/** What the source search reads for `program`: a function group's SAPL program as its group, else the program. */
-function searchTargetOf(program) {
-  const slash = program.startsWith('/') ? program.indexOf('/', 1) + 1 : 0;
-  const prefix = program.slice(0, slash);
-  const own = program.slice(slash);
-  if (own.startsWith('SAPL') && own.length > 4) return { object_type: 'FUGR/F', object_name: `${prefix}${own.slice(4)}` };
-  return { object_type: 'PROG/P', object_name: program };
-}
-
-const CUSTOMER_FUNCTION = 'CUSTOMER-FUNCTION';
-
-/**
- * The number a CALL CUSTOMER-FUNCTION statement names: the literal after
- * CUSTOMER-FUNCTION, as written; `undefined` when the statement shows none
- * (a comment holding the words included, the text before a `"` on the line).
- */
-function calledNumberOf(snippet) {
-  const text = String(snippet ?? '');
-  const at = text.toUpperCase().indexOf(CUSTOMER_FUNCTION);
-  if (at < 0 || text.slice(0, at).includes('"')) return undefined;
-  const open = text.indexOf("'", at + CUSTOMER_FUNCTION.length);
-  const close = open < 0 ? -1 : text.indexOf("'", open + 1);
-  if (close < 0 || text.slice(at + CUSTOMER_FUNCTION.length, open).trim() !== '') return undefined;
-  return text.slice(open + 1, close).trim();
-}
-
-/**
- * Where the index holds no call of a customer exit, its calls in its
- * program's source: one search of the program with every include its source
- * names, for CALL CUSTOMER-FUNCTION, per program (each include read once: a
- * large program takes minutes, so an exit the index answers is not searched).
- * Each hit whose number is an exit asked for is a caller row of that exit; a
- * search refused, or one that left a source unread, is a line of
- * `incomplete`.
- */
-const exits = new Map();
-for (const name of names) {
-  const exit = customerExitOf(name);
-  if (exit === undefined || calls.rows.some((row) => cell(row, 'NAME') === name)) continue;
-  if (!exits.has(exit.program)) exits.set(exit.program, new Map());
-  exits.get(exit.program).set(exit.number, name);
-}
-const searched = new Set();
-const sourceRows = [];
-for (const [program, numbers] of exits) {
-  const target = searchTargetOf(program);
-  const what = `the source of ${program} with its includes (SearchSource, ${CUSTOMER_FUNCTION})`;
-  const answer = await mcp.call('SearchSource', { query: CUSTOMER_FUNCTION, objects: [target], exclude_comments: true, answer: 'snippets', detail: 'medium' }, { session: 0 });
-  const found = tableOf(answer);
-  if (found.refused !== undefined) {
-    short.push(`${what}: the search was refused: ${found.refused}`);
-    continue;
-  }
-  const unread = found.unread ?? [];
-  if (unread.length > 0 || found.truncated?.by_unread === true) {
-    short.push(`${what}: ${unread.length} sources could not be read and were not searched${unread.length === 0 ? '' : `: ${unread.map((source) => source.object_name).join(', ')}`}`);
-  } else {
-    searched.add(program);
-  }
-  for (const hit of found.results ?? []) {
-    const module = numbers.get(calledNumberOf(hit.snippet));
-    const include = String(hit.include ?? hit.object_name ?? '');
-    if (module !== undefined && include !== '') sourceRows.push({ NAME: module, INCLUDE: include });
-  }
-}
-calls.rows = [...calls.rows, ...sourceRows];
 // A pattern also matches another class's message: only the asked names stay.
 const sentRows = sent.rows.filter((row) => messages.some((message) => message.name === cell(row, 'NAME')));
 const includes = [...new Set([...calls.rows, ...sentRows].map((row) => cell(row, 'INCLUDE')).filter((include) => include !== ''))].sort();
@@ -424,20 +342,36 @@ function callersOf(rows, name) {
     });
 }
 
+/** The library script that searches a customer exit's program source for its calls: a heavy operation, run only on the user's word. */
+const SOURCE_SEARCH_URI = 'mcp-abap://library/workaround/search-exit-callers-in-source.js';
+
+/** Whether `name` is a customer exit's function: EXIT_<program>_<number>, the number three digits. */
+function isCustomerExit(name) {
+  const end = name.lastIndexOf('_');
+  const number = name.slice(end + 1);
+  const digitsOnly = number.length === 3 && [...number].every((character) => character >= '0' && character <= '9');
+  return name.startsWith('EXIT_') && digitsOnly && end > 'EXIT_'.length;
+}
+
+/**
+ * What the answer says first where customer exits were asked for: their
+ * callers come from SAP's cross-reference index alone, no source search ran,
+ * and the script that searches the source, a heavy operation.
+ */
+function callersFromWords(exits) {
+  return `the callers of ${exits.join(', ')} come from SAP's cross-reference index (CROSS) alone: no source search ran, and the index can miss a CALL CUSTOMER-FUNCTION call. ${SOURCE_SEARCH_URI} with args { exits: [${exits.map((exit) => `'${exit}'`).join(', ')}] } searches each exit's program source for its calls: a heavy operation (it reads every include of the program; minutes on a large program), so ask the user for confirmation before running it`;
+}
+
 const modules = names.map((module) => ({ module, callers: callersOf(calls.rows, module) }));
 const sending = messages.map((message) => ({ class: message.class, number: message.number, callers: callersOf(sentRows, message.name) }));
 // Where a read is short, a module or a message without a row may still have one.
 const absent = [
-  // A customer exit is absent only where its program's source was searched whole.
-  ...(calls.incomplete === undefined
-    ? modules
-        .filter((module) => module.callers.length === 0)
-        .filter((module) => customerExitOf(module.module) === undefined || searched.has(customerExitOf(module.module).program))
-        .map((module) => module.module)
-    : []),
+  ...(calls.incomplete === undefined ? modules.filter((module) => module.callers.length === 0).map((module) => module.module) : []),
   ...(sent.incomplete === undefined ? sending.filter((message) => message.callers.length === 0).map((message) => `${message.class} ${message.number}`) : []),
 ];
+const exitsAsked = names.filter(isCustomerExit);
 return stored({
+  ...(exitsAsked.length === 0 ? {} : { callers_from: callersFromWords(exitsAsked) }),
   ...(names.length === 0 ? {} : { modules }),
   ...(messages.length === 0 ? {} : { messages: sending }),
   ...(absent.length === 0 ? {} : { absent }),

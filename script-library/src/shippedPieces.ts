@@ -6183,12 +6183,12 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           ],
           anyOf: [{ required: ['modules'] }, { required: ['messages'] }],
           description:
-            "Reads who calls function modules and where messages are sent, from SAP's cross-reference index (table CROSS: type F for CALL FUNCTION and CALL CUSTOMER-FUNCTION, type N for a MESSAGE statement), with the SQL read where the server serves it (--enable-data-tools; else it says so): each include that calls a module or sends a message, with the programs that include it (D010INC). Use it for the callers of a customer exit (EXIT_<program>_<number>), whose where-used list SAP refuses, and, beside the where-used list of one message (GetWhereUsed, MSAG/NN), for where a message is sent as the index records it. A call by a name held in a variable, and a message whose class or number is held in a variable, are uses the index does not name. A customer exit the index holds no call of is searched in its program's source (SearchSource: the program, or a SAPL program's function group, with every include its source names, for CALL CUSTOMER-FUNCTION '<number>', which the index does not always record, measured on premise): one search per program, reading each of its includes, so a large program takes minutes; an exit the index holds a call of is not searched. Creates nothing.",
+            "Reads who calls function modules and where messages are sent, from SAP's cross-reference index (table CROSS: type F for CALL FUNCTION and CALL CUSTOMER-FUNCTION, type N for a MESSAGE statement), with the SQL read where the server serves it (--enable-data-tools; else it says so): each include that calls a module or sends a message, with the programs that include it (D010INC). Use it for the callers of a customer exit (EXIT_<program>_<number>), whose where-used list SAP refuses, and, beside the where-used list of one message (GetWhereUsed, MSAG/NN), for where a message is sent as the index records it. A call by a name held in a variable, and a message whose class or number is held in a variable, are uses the index does not name. No source is searched: the index can miss a customer exit's CALL CUSTOMER-FUNCTION, and the answer names the script that searches the source, workaround/search-exit-callers-in-source.js, a heavy operation. Creates nothing.",
         },
         inputSource: {
           type: 'object',
           description:
-            "Reads who calls function modules and where messages are sent, from SAP's cross-reference index (table CROSS: type F for CALL FUNCTION and CALL CUSTOMER-FUNCTION, type N for a MESSAGE statement), with the SQL read where the server serves it (--enable-data-tools; else it says so): each include that calls a module or sends a message, with the programs that include it (D010INC). Use it for the callers of a customer exit (EXIT_<program>_<number>), whose where-used list SAP refuses, and, beside the where-used list of one message (GetWhereUsed, MSAG/NN), for where a message is sent as the index records it. A call by a name held in a variable, and a message whose class or number is held in a variable, are uses the index does not name. A customer exit the index holds no call of is searched in its program's source (SearchSource: the program, or a SAPL program's function group, with every include its source names, for CALL CUSTOMER-FUNCTION '<number>', which the index does not always record, measured on premise): one search per program, reading each of its includes, so a large program takes minutes; an exit the index holds a call of is not searched. Creates nothing.",
+            "Reads who calls function modules and where messages are sent, from SAP's cross-reference index (table CROSS: type F for CALL FUNCTION and CALL CUSTOMER-FUNCTION, type N for a MESSAGE statement), with the SQL read where the server serves it (--enable-data-tools; else it says so): each include that calls a module or sends a message, with the programs that include it (D010INC). Use it for the callers of a customer exit (EXIT_<program>_<number>), whose where-used list SAP refuses, and, beside the where-used list of one message (GetWhereUsed, MSAG/NN), for where a message is sent as the index records it. A call by a name held in a variable, and a message whose class or number is held in a variable, are uses the index does not name. No source is searched: the index can miss a customer exit's CALL CUSTOMER-FUNCTION, and the answer names the script that searches the source, workaround/search-exit-callers-in-source.js, a heavy operation. Creates nothing.",
           properties: {
             modules: {
               type: 'array',
@@ -6215,6 +6215,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         output: {
           types: ['object'],
           properties: [
+            { name: 'callers_from', schema: { types: ['string'] } },
             { name: 'stored_in', schema: { types: ['string'] } },
             { name: 'resources', schema: { types: ['array'] } },
             { name: 'next', schema: { types: ['array'] } },
@@ -6226,13 +6227,14 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           ],
           required: ['stored_in', 'resources', 'next', 'counts', 'stored'],
           description:
-            "The result, JSON { modules: [{ module, callers: [{ include, programs }] }], messages: [{ class, number, callers: [{ include, programs }] }], absent?, incomplete? }: each module and each message asked for, with each include whose code calls the module or sends the message, by name, and the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it; a message's number has three digits; absent names each module, and each message as <class> <number>, the index holds no use of, a customer exit only where its program's source was searched whole and holds no call of it either; incomplete is there only when an SQL read served fewer rows than SAP counts, or a source search was refused or left a source unread, a line for each such read, and the result is then not all there is. It is stored unit by unit, each module and each message a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+            "The result, JSON { callers_from?, modules: [{ module, callers: [{ include, programs }] }], messages: [{ class, number, callers: [{ include, programs }] }], absent?, incomplete? }: each module and each message asked for, with each include whose code calls the module or sends the message, by name, and the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it; a message's number has three digits; callers_from, first, only where a customer exit was asked for: that its callers come from the index alone, no source search ran (the index can miss a call), and the script that searches its program's source, a heavy operation to run only after asking the user; absent names each module, and each message as <class> <number>, the index holds no use of; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each module and each message a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
         },
         outputSource: {
           type: 'object',
           description:
-            "The result, JSON { modules: [{ module, callers: [{ include, programs }] }], messages: [{ class, number, callers: [{ include, programs }] }], absent?, incomplete? }: each module and each message asked for, with each include whose code calls the module or sends the message, by name, and the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it; a message's number has three digits; absent names each module, and each message as <class> <number>, the index holds no use of, a customer exit only where its program's source was searched whole and holds no call of it either; incomplete is there only when an SQL read served fewer rows than SAP counts, or a source search was refused or left a source unread, a line for each such read, and the result is then not all there is. It is stored unit by unit, each module and each message a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+            "The result, JSON { callers_from?, modules: [{ module, callers: [{ include, programs }] }], messages: [{ class, number, callers: [{ include, programs }] }], absent?, incomplete? }: each module and each message asked for, with each include whose code calls the module or sends the message, by name, and the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it; a message's number has three digits; callers_from, first, only where a customer exit was asked for: that its callers come from the index alone, no source search ran (the index can miss a call), and the script that searches its program's source, a heavy operation to run only after asking the user; absent names each module, and each message as <class> <number>, the index holds no use of; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each module and each message a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
           properties: {
+            callers_from: { type: 'string' },
             stored_in: { type: 'string' },
             resources: { type: 'array' },
             next: { type: 'array' },
@@ -6250,9 +6252,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
             text: "Reads who calls function modules and customer exits, and where messages are sent, from SAP's cross-reference index: each include and its programs.",
           },
           { name: 'calls', text: 'GetSqlQuery' },
-          { name: 'calls', text: 'SearchSource' },
           { name: 'calls', text: 'WriteResource' },
-          { name: 'route', text: 'sql: tool GetSqlQuery, tool SearchSource' },
+          { name: 'route', text: 'sql: tool GetSqlQuery' },
           { name: 'kind', text: 'onprem' },
           { name: 'needs', text: 'datapreview/freestyle' },
           { name: 'tables', text: 'CROSS, D010INC' },
@@ -6260,11 +6261,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'group', text: 'workaround' },
         ],
       },
-      calls: [
-        { tool: 'GetSqlQuery' },
-        { tool: 'SearchSource' },
-        { tool: 'WriteResource' },
-      ],
+      calls: [{ tool: 'GetSqlQuery' }, { tool: 'WriteResource' }],
       callsWhenServed: [],
       runs: [],
       stores: [],
@@ -6274,15 +6271,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       tables: ['CROSS', 'D010INC'],
       purpose:
         "Reads who calls function modules and customer exits, and where messages are sent, from SAP's cross-reference index: each include and its programs.",
-      routes: [
-        {
-          name: 'sql',
-          needs: [
-            { kind: 'tool', tool: 'GetSqlQuery' },
-            { kind: 'tool', tool: 'SearchSource' },
-          ],
-        },
-      ],
+      routes: [{ name: 'sql', needs: [{ kind: 'tool', tool: 'GetSqlQuery' }] }],
       needs: ['datapreview/freestyle'],
       kind: 'onprem',
       set: 'core',
@@ -6291,10 +6280,10 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
     pieces: {
       uri: 'mcp-abap://library/workaround/read-callers.js',
       signature:
-        "read-callers(modules?: string[], messages?: { class, number }[]; give modules, or messages) → { stored_in: string, resources, next, counts, stored: integer, refused, absent, incomplete } — Reads who calls function modules and customer exits (EXIT_<program>_<number>: CALL FUNCTION, CALL CUSTOMER-FUNCTION) and where messages are sent (MESSAGE <type><number>(<class>)), from SAP's cross-reference index, where the where-used list refuses a customer exit, and beside the where-used list of one message (GetWhereUsed MSAG/NN): the callers, each include with its programs; stores each module and message in a session resource, returns the index and counts.",
-      bytes: 24500,
+        "read-callers(modules?: string[], messages?: { class, number }[]; give modules, or messages) → { callers_from: string, stored_in: string, resources, next, counts, stored: integer, refused, absent, incomplete } — Reads who calls function modules and customer exits (EXIT_<program>_<number>: CALL FUNCTION, CALL CUSTOMER-FUNCTION) and where messages are sent (MESSAGE <type><number>(<class>)), from SAP's cross-reference index, where the where-used list refuses a customer exit, and beside the where-used list of one message (GetWhereUsed MSAG/NN): the callers, each include with its programs; stores each module and message in a session resource, returns the index and counts.",
+      bytes: 21832,
       block:
-        "## read-callers\n\nReads who calls function modules and customer exits, and where messages are sent, from SAP's cross-reference index: each include and its programs.\n\nAnswers: who calls function modules and where messages are sent — each calling include and the\nprograms that include it — from SAP's cross-reference index (`CROSS`). Use it for the callers of a\ncustomer exit (`EXIT_<program>_<number>`), whose where-used list SAP answers as unsupported, and,\nbeside the where-used list of one message (`GetWhereUsed`, `MSAG/NN`), for where a message is sent\nas the index records it. Where the index lacks a customer exit's call, its program's source is\nsearched for `CALL CUSTOMER-FUNCTION`.\n\n- Args: modules?: string[] (with modules), messages?: { class: string, number: integer|string }[] (with messages); give modules, or messages",
+        "## read-callers\n\nReads who calls function modules and customer exits, and where messages are sent, from SAP's cross-reference index: each include and its programs.\n\nAnswers: who calls function modules and where messages are sent — each calling include and the\nprograms that include it — from SAP's cross-reference index (`CROSS`). Use it for the callers of a\ncustomer exit (`EXIT_<program>_<number>`), whose where-used list SAP answers as unsupported, and,\nbeside the where-used list of one message (`GetWhereUsed`, `MSAG/NN`), for where a message is sent\nas the index records it. It searches no source; the index can miss a customer exit's call, and\nthe answer then names `search-exit-callers-in-source`.\n\n- Args: modules?: string[] (with modules), messages?: { class: string, number: integer|string }[] (with messages); give modules, or messages",
       run: {
         model:
           "- Run: `RunScript({ script_uri: 'mcp-abap://library/workaround/read-callers.js', args: { modules } })`",
@@ -6767,12 +6756,12 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
             { required: ['facts'] },
           ],
           description:
-            "Reads the implementations of enhancements, which ADT lists for none of them: each one by ADT first, then what only SAP's tables hold by the SQL read, else by a temporary helper class; route names the last way taken. adt: a new BAdI's definition found by its exact name, its spot and interface read, the interface's where-used list naming its enhancement implementations, each read for its implementations, classes and active state; a classic BAdI's interface IF_EX_<name> (SAP's convention) and the classes its where-used list names, SAP's proxy left out; a customer exit's function, its group and the code of the includes it names, and on every route, where the index read gives it no caller, its calls in its program's source (SearchSource: the program, or a SAPL program's function group, with every include its source names, for CALL CUSTOMER-FUNCTION '<number>', which the cross-reference index does not always record, measured on premise; one search per program, reading each of its includes, so a large program takes minutes). sql (--enable-data-tools) adds what only the tables hold: for a new BAdI BADI_MAIN (single use, default class), and where ADT could not read it BADI_SPOT and BADI_IMPL (its active implementations); for a classic BAdI SXS_ATTR, SXS_INTER and SXC_EXIT, SXC_ATTR, SXC_CLASS; for a customer exit function MODSAP, MODACT and MODATTR, and who calls it from SAP's cross-reference index (CROSS, type F: CALL FUNCTION and CALL CUSTOMER-FUNCTION) with the programs of each calling include (D010INC). helper-class (--allow-workaround, no SQL read): the same tables read by a temporary helper class in the package and under the name the server gives, deleted at the end, also when a step failed. adt alone (neither): what only the tables hold (a customer exit's callers included) is a named gap. Takes the names, or the enhancement_calls table of a code-facts run. Creates nothing but the helper class.",
+            "Reads the implementations of enhancements, which ADT lists for none of them: each one by ADT first, then what only SAP's tables hold by the SQL read, else by a temporary helper class; route names the last way taken. adt: a new BAdI's definition found by its exact name, its spot and interface read, the interface's where-used list naming its enhancement implementations, each read for its implementations, classes and active state; a classic BAdI's interface IF_EX_<name> (SAP's convention) and the classes its where-used list names, SAP's proxy left out; a customer exit's function, its group and the code of the includes it names. sql (--enable-data-tools) adds what only the tables hold: for a new BAdI BADI_MAIN (single use, default class), and where ADT could not read it BADI_SPOT and BADI_IMPL (its active implementations); for a classic BAdI SXS_ATTR, SXS_INTER and SXC_EXIT, SXC_ATTR, SXC_CLASS; for a customer exit function MODSAP, MODACT and MODATTR, and who calls it from SAP's cross-reference index (CROSS, type F: CALL FUNCTION and CALL CUSTOMER-FUNCTION) with the programs of each calling include (D010INC). helper-class (--allow-workaround, no SQL read): the same tables read by a temporary helper class in the package and under the name the server gives, deleted at the end, also when a step failed. adt alone (neither): what only the tables hold (a customer exit's callers included) is a named gap. A customer exit's callers come from the index alone, no source is searched: the answer names the script that searches the source, workaround/search-exit-callers-in-source.js, a heavy operation. Takes the names, or the enhancement_calls table of a code-facts run. Creates nothing but the helper class.",
         },
         inputSource: {
           type: 'object',
           description:
-            "Reads the implementations of enhancements, which ADT lists for none of them: each one by ADT first, then what only SAP's tables hold by the SQL read, else by a temporary helper class; route names the last way taken. adt: a new BAdI's definition found by its exact name, its spot and interface read, the interface's where-used list naming its enhancement implementations, each read for its implementations, classes and active state; a classic BAdI's interface IF_EX_<name> (SAP's convention) and the classes its where-used list names, SAP's proxy left out; a customer exit's function, its group and the code of the includes it names, and on every route, where the index read gives it no caller, its calls in its program's source (SearchSource: the program, or a SAPL program's function group, with every include its source names, for CALL CUSTOMER-FUNCTION '<number>', which the cross-reference index does not always record, measured on premise; one search per program, reading each of its includes, so a large program takes minutes). sql (--enable-data-tools) adds what only the tables hold: for a new BAdI BADI_MAIN (single use, default class), and where ADT could not read it BADI_SPOT and BADI_IMPL (its active implementations); for a classic BAdI SXS_ATTR, SXS_INTER and SXC_EXIT, SXC_ATTR, SXC_CLASS; for a customer exit function MODSAP, MODACT and MODATTR, and who calls it from SAP's cross-reference index (CROSS, type F: CALL FUNCTION and CALL CUSTOMER-FUNCTION) with the programs of each calling include (D010INC). helper-class (--allow-workaround, no SQL read): the same tables read by a temporary helper class in the package and under the name the server gives, deleted at the end, also when a step failed. adt alone (neither): what only the tables hold (a customer exit's callers included) is a named gap. Takes the names, or the enhancement_calls table of a code-facts run. Creates nothing but the helper class.",
+            "Reads the implementations of enhancements, which ADT lists for none of them: each one by ADT first, then what only SAP's tables hold by the SQL read, else by a temporary helper class; route names the last way taken. adt: a new BAdI's definition found by its exact name, its spot and interface read, the interface's where-used list naming its enhancement implementations, each read for its implementations, classes and active state; a classic BAdI's interface IF_EX_<name> (SAP's convention) and the classes its where-used list names, SAP's proxy left out; a customer exit's function, its group and the code of the includes it names. sql (--enable-data-tools) adds what only the tables hold: for a new BAdI BADI_MAIN (single use, default class), and where ADT could not read it BADI_SPOT and BADI_IMPL (its active implementations); for a classic BAdI SXS_ATTR, SXS_INTER and SXC_EXIT, SXC_ATTR, SXC_CLASS; for a customer exit function MODSAP, MODACT and MODATTR, and who calls it from SAP's cross-reference index (CROSS, type F: CALL FUNCTION and CALL CUSTOMER-FUNCTION) with the programs of each calling include (D010INC). helper-class (--allow-workaround, no SQL read): the same tables read by a temporary helper class in the package and under the name the server gives, deleted at the end, also when a step failed. adt alone (neither): what only the tables hold (a customer exit's callers included) is a named gap. A customer exit's callers come from the index alone, no source is searched: the answer names the script that searches the source, workaround/search-exit-callers-in-source.js, a heavy operation. Takes the names, or the enhancement_calls table of a code-facts run. Creates nothing but the helper class.",
           properties: {
             badis: {
               type: 'array',
@@ -6808,6 +6797,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         output: {
           types: ['object'],
           properties: [
+            { name: 'callers_from', schema: { types: ['string'] } },
             { name: 'stored_in', schema: { types: ['string'] } },
             { name: 'resources', schema: { types: ['array'] } },
             { name: 'next', schema: { types: ['array'] } },
@@ -6831,13 +6821,14 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
             'route',
           ],
           description:
-            "The result, JSON { route, badis: [{ badi, spot?, interface?, single_use?, default_class?, implementations: [{ implementation, enhancement, class?, default?, active? }] }], classic: [{ badi, interface?, interface_by?, multiple_use?, filter_type?, internal?, migrated_to?, implementations?: [{ implementation, class?, active }], classes?: [], example_classes?: [] }], functions: [{ function, enhancement?, projects?: [{ project, status, active }], callers?: [{ include, programs }], function_group?, includes?: [{ include, lines?, created? }] }], absent?, gaps?, incomplete?, class_name?, deleted?, delete_failed? }: route adt, sql or helper-class, the last way taken, as said in the input; each enhancement asked for that SAP knows, with its implementations, none where none is there. A new BAdI's implementations, classes and active state are ADT's; where ADT could not read the BAdI, those BADI_IMPL holds, all active, its inactive ones a gap. On sql and helper-class: a classic one's implementations, each active as SXC_ATTR has it, beside the classes its interface's where-used list names where the tables give the same interface; a project is active where MODATTR has status A; a customer exit's callers are each include whose code calls it (CALL FUNCTION, CALL CUSTOMER-FUNCTION), with the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it, a call by a name held in a variable left out as the index leaves it out, beside its group and includes as ADT reads them; on every route, where the index read gives it no caller, each include of its program whose source calls it by CALL CUSTOMER-FUNCTION is its caller, with that program. On adt alone: a classic one's classes those its interface's where-used list names, SAP's proxy CL_EX_ left out — its implementing classes, SAP's example class CL_EXM_IM_ also named in example_classes, and any class that uses it —, interface_by convention where the interface was taken as IF_EX_<name>; a customer exit's group and the code of each include its function names, created false for one never created; what only the tables hold (single use, default class, a classic implementation, its activity and whether it uses SAP's example class, the SAP enhancement, project and CALL FUNCTION callers of a customer exit) is a gap. absent names each name SAP knows nothing of; gaps names each thing not known, { target, code, message }; incomplete is there only when a read served fewer rows or usages than SAP counts, or a source search was refused or left a source unread, a line for each such read, and the result is then not all there is; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, each enhancement a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+            "The result, JSON { callers_from?, route, badis: [{ badi, spot?, interface?, single_use?, default_class?, implementations: [{ implementation, enhancement, class?, default?, active? }] }], classic: [{ badi, interface?, interface_by?, multiple_use?, filter_type?, internal?, migrated_to?, implementations?: [{ implementation, class?, active }], classes?: [], example_classes?: [] }], functions: [{ function, enhancement?, projects?: [{ project, status, active }], callers?: [{ include, programs }], function_group?, includes?: [{ include, lines?, created? }] }], absent?, gaps?, incomplete?, class_name?, deleted?, delete_failed? }: callers_from, first, only where a customer exit SAP knows was asked for: that its callers come from the cross-reference index alone (on route adt: that none was read), no source search ran (the index can miss a call), and the script that searches its program's source, a heavy operation to run only after asking the user; route adt, sql or helper-class, the last way taken, as said in the input; each enhancement asked for that SAP knows, with its implementations, none where none is there. A new BAdI's implementations, classes and active state are ADT's; where ADT could not read the BAdI, those BADI_IMPL holds, all active, its inactive ones a gap. On sql and helper-class: a classic one's implementations, each active as SXC_ATTR has it, beside the classes its interface's where-used list names where the tables give the same interface; a project is active where MODATTR has status A; a customer exit's callers are each include whose code calls it (CALL FUNCTION, CALL CUSTOMER-FUNCTION), with the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it, a call by a name held in a variable left out as the index leaves it out, beside its group and includes as ADT reads them. On adt alone: a classic one's classes those its interface's where-used list names, SAP's proxy CL_EX_ left out — its implementing classes, SAP's example class CL_EXM_IM_ also named in example_classes, and any class that uses it —, interface_by convention where the interface was taken as IF_EX_<name>; a customer exit's group and the code of each include its function names, created false for one never created; what only the tables hold (single use, default class, a classic implementation, its activity and whether it uses SAP's example class, the SAP enhancement, project and callers of a customer exit) is a gap. absent names each name SAP knows nothing of; gaps names each thing not known, { target, code, message }; incomplete is there only when a read served fewer rows or usages than SAP counts, a line for each such read, and the result is then not all there is; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, each enhancement a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
         },
         outputSource: {
           type: 'object',
           description:
-            "The result, JSON { route, badis: [{ badi, spot?, interface?, single_use?, default_class?, implementations: [{ implementation, enhancement, class?, default?, active? }] }], classic: [{ badi, interface?, interface_by?, multiple_use?, filter_type?, internal?, migrated_to?, implementations?: [{ implementation, class?, active }], classes?: [], example_classes?: [] }], functions: [{ function, enhancement?, projects?: [{ project, status, active }], callers?: [{ include, programs }], function_group?, includes?: [{ include, lines?, created? }] }], absent?, gaps?, incomplete?, class_name?, deleted?, delete_failed? }: route adt, sql or helper-class, the last way taken, as said in the input; each enhancement asked for that SAP knows, with its implementations, none where none is there. A new BAdI's implementations, classes and active state are ADT's; where ADT could not read the BAdI, those BADI_IMPL holds, all active, its inactive ones a gap. On sql and helper-class: a classic one's implementations, each active as SXC_ATTR has it, beside the classes its interface's where-used list names where the tables give the same interface; a project is active where MODATTR has status A; a customer exit's callers are each include whose code calls it (CALL FUNCTION, CALL CUSTOMER-FUNCTION), with the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it, a call by a name held in a variable left out as the index leaves it out, beside its group and includes as ADT reads them; on every route, where the index read gives it no caller, each include of its program whose source calls it by CALL CUSTOMER-FUNCTION is its caller, with that program. On adt alone: a classic one's classes those its interface's where-used list names, SAP's proxy CL_EX_ left out — its implementing classes, SAP's example class CL_EXM_IM_ also named in example_classes, and any class that uses it —, interface_by convention where the interface was taken as IF_EX_<name>; a customer exit's group and the code of each include its function names, created false for one never created; what only the tables hold (single use, default class, a classic implementation, its activity and whether it uses SAP's example class, the SAP enhancement, project and CALL FUNCTION callers of a customer exit) is a gap. absent names each name SAP knows nothing of; gaps names each thing not known, { target, code, message }; incomplete is there only when a read served fewer rows or usages than SAP counts, or a source search was refused or left a source unread, a line for each such read, and the result is then not all there is; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, each enhancement a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+            "The result, JSON { callers_from?, route, badis: [{ badi, spot?, interface?, single_use?, default_class?, implementations: [{ implementation, enhancement, class?, default?, active? }] }], classic: [{ badi, interface?, interface_by?, multiple_use?, filter_type?, internal?, migrated_to?, implementations?: [{ implementation, class?, active }], classes?: [], example_classes?: [] }], functions: [{ function, enhancement?, projects?: [{ project, status, active }], callers?: [{ include, programs }], function_group?, includes?: [{ include, lines?, created? }] }], absent?, gaps?, incomplete?, class_name?, deleted?, delete_failed? }: callers_from, first, only where a customer exit SAP knows was asked for: that its callers come from the cross-reference index alone (on route adt: that none was read), no source search ran (the index can miss a call), and the script that searches its program's source, a heavy operation to run only after asking the user; route adt, sql or helper-class, the last way taken, as said in the input; each enhancement asked for that SAP knows, with its implementations, none where none is there. A new BAdI's implementations, classes and active state are ADT's; where ADT could not read the BAdI, those BADI_IMPL holds, all active, its inactive ones a gap. On sql and helper-class: a classic one's implementations, each active as SXC_ATTR has it, beside the classes its interface's where-used list names where the tables give the same interface; a project is active where MODATTR has status A; a customer exit's callers are each include whose code calls it (CALL FUNCTION, CALL CUSTOMER-FUNCTION), with the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it, a call by a name held in a variable left out as the index leaves it out, beside its group and includes as ADT reads them. On adt alone: a classic one's classes those its interface's where-used list names, SAP's proxy CL_EX_ left out — its implementing classes, SAP's example class CL_EXM_IM_ also named in example_classes, and any class that uses it —, interface_by convention where the interface was taken as IF_EX_<name>; a customer exit's group and the code of each include its function names, created false for one never created; what only the tables hold (single use, default class, a classic implementation, its activity and whether it uses SAP's example class, the SAP enhancement, project and callers of a customer exit) is a gap. absent names each name SAP knows nothing of; gaps names each thing not known, { target, code, message }; incomplete is there only when a read served fewer rows or usages than SAP counts, a line for each such read, and the result is then not all there is; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, each enhancement a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
           properties: {
+            callers_from: { type: 'string' },
             stored_in: { type: 'string' },
             resources: { type: 'array' },
             next: { type: 'array' },
@@ -6878,12 +6869,11 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'calls', text: 'GetWhereUsed' },
           { name: 'calls', text: 'GetFunctionModule' },
           { name: 'calls', text: 'GetInclude' },
-          { name: 'calls', text: 'SearchSource' },
           { name: 'calls', text: 'ReadResource' },
           { name: 'calls', text: 'WriteResource' },
           {
             name: 'route',
-            text: 'adt: tool GetEnhancementImpl, tool SearchObject, tool GetEnhancementSpot, tool GetWhereUsed, tool GetFunctionModule, tool GetInclude, tool SearchSource',
+            text: 'adt: tool GetEnhancementImpl, tool SearchObject, tool GetEnhancementSpot, tool GetWhereUsed, tool GetFunctionModule, tool GetInclude',
           },
           { name: 'route', text: 'sql: tool GetSqlQuery' },
           { name: 'route', text: 'helper-class: temporary-class' },
@@ -6903,7 +6893,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         { tool: 'GetWhereUsed' },
         { tool: 'GetFunctionModule' },
         { tool: 'GetInclude' },
-        { tool: 'SearchSource' },
         { tool: 'ReadResource' },
         { tool: 'WriteResource' },
       ],
@@ -6947,7 +6936,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
             { kind: 'tool', tool: 'GetWhereUsed' },
             { kind: 'tool', tool: 'GetFunctionModule' },
             { kind: 'tool', tool: 'GetInclude' },
-            { kind: 'tool', tool: 'SearchSource' },
           ],
         },
         { name: 'sql', needs: [{ kind: 'tool', tool: 'GetSqlQuery' }] },
@@ -6964,8 +6952,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
     pieces: {
       uri: 'mcp-abap://library/workaround/read-enhancements.js',
       signature:
-        'read-enhancements(badis?: (string|object)[], classic?: (string|object)[], functions?: string[], facts?; give badis, or classic, or functions, or facts) → { stored_in: string, resources, next, counts, stored: integer, refused, route: "sql"|"helper-class"|"adt", absent, gaps, incomplete, class_name: string, deleted: boolean, delete_failed: string } — Reads the implementations of BAdIs and customer exits, which ADT does not list: for each its spot, interface, implementations with their classes and whether each is active; stores each in a session resource, returns the index and counts.',
-      bytes: 57499,
+        'read-enhancements(badis?: (string|object)[], classic?: (string|object)[], functions?: string[], facts?; give badis, or classic, or functions, or facts) → { callers_from: string, stored_in: string, resources, next, counts, stored: integer, refused, route: "sql"|"helper-class"|"adt", absent, gaps, incomplete, class_name: string, deleted: boolean, delete_failed: string } — Reads the implementations of BAdIs and customer exits, which ADT does not list: for each its spot, interface, implementations with their classes and whether each is active; stores each in a session resource, returns the index and counts.',
+      bytes: 54361,
       block:
         '## read-enhancements\n\nReads the implementations of BAdIs and customer exits: new and classic BAdIs, their classes, and the exits, projects and callers of customer exits.\n\n- Args: badis?: (string|object)[] (with badis), classic?: (string|object)[] (with classic), functions?: string[] (with functions), facts?: string (with facts); give badis, or classic, or functions, or facts',
       run: {
@@ -8266,6 +8254,130 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
   },
   {
     group: 'workaround',
+    set: 'core',
+    name: 'search-exit-callers-in-source',
+    header: {
+      script: {
+        name: 'search-exit-callers-in-source',
+        description:
+          "Searches the source of a customer exit's program (EXIT_<program>_<number>), every include of it, for CALL CUSTOMER-FUNCTION '<number>', which SAP's cross-reference index can miss: a heavy operation, minutes on a large program, run only after the user confirmed it; stores each exit in a session resource, returns the index and counts.",
+        input: {
+          types: ['object'],
+          properties: [
+            {
+              name: 'exits',
+              schema: {
+                types: ['array'],
+                items: { types: ['string'] },
+                description:
+                  "The customer exits, each by its function's name EXIT_<program>_<number>, the number three digits.",
+              },
+            },
+          ],
+          required: ['exits'],
+          description:
+            "A heavy operation: ask the user for confirmation before running it. It reads every include of each program, so a large program takes minutes (about five for SAPMM06E, measured on premise). For each customer exit (EXIT_<program>_<number>) it searches its program's source (SearchSource: the program, or a SAPL program's function group, with every include its source names) for CALL CUSTOMER-FUNCTION '<number>', one search per program, and answers each include whose statement names the exit's number, a comment left out. Use it where read-callers.js or read-enhancements.js, which read SAP's cross-reference index alone, answer no caller of an exit, or to check what the index answered: the index does not always record a CALL CUSTOMER-FUNCTION (measured on premise). Creates nothing.",
+        },
+        inputSource: {
+          type: 'object',
+          description:
+            "A heavy operation: ask the user for confirmation before running it. It reads every include of each program, so a large program takes minutes (about five for SAPMM06E, measured on premise). For each customer exit (EXIT_<program>_<number>) it searches its program's source (SearchSource: the program, or a SAPL program's function group, with every include its source names) for CALL CUSTOMER-FUNCTION '<number>', one search per program, and answers each include whose statement names the exit's number, a comment left out. Use it where read-callers.js or read-enhancements.js, which read SAP's cross-reference index alone, answer no caller of an exit, or to check what the index answered: the index does not always record a CALL CUSTOMER-FUNCTION (measured on premise). Creates nothing.",
+          properties: {
+            exits: {
+              type: 'array',
+              items: { type: 'string' },
+              description:
+                "The customer exits, each by its function's name EXIT_<program>_<number>, the number three digits.",
+            },
+          },
+          required: ['exits'],
+        },
+        output: {
+          types: ['object'],
+          properties: [
+            { name: 'stored_in', schema: { types: ['string'] } },
+            { name: 'resources', schema: { types: ['array'] } },
+            { name: 'next', schema: { types: ['array'] } },
+            { name: 'counts', schema: { types: ['object'] } },
+            { name: 'stored', schema: { types: ['integer'] } },
+            { name: 'refused', schema: { types: ['array'] } },
+            { name: 'absent', schema: { types: ['array'] } },
+            { name: 'incomplete', schema: { types: ['array'] } },
+          ],
+          required: ['stored_in', 'resources', 'next', 'counts', 'stored'],
+          description:
+            "The result, JSON { exits: [{ exit, program, callers: [{ include, programs }] }], absent?, incomplete? }: each exit asked for, with its program and each include whose source calls it by CALL CUSTOMER-FUNCTION, with the program it was searched in; absent names each exit whose program's source was searched whole and holds no call of it; incomplete is there only when a search was refused or left a source unread, a line for each such search, and the result is then not all there is. It is stored unit by unit, each exit a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+        },
+        outputSource: {
+          type: 'object',
+          description:
+            "The result, JSON { exits: [{ exit, program, callers: [{ include, programs }] }], absent?, incomplete? }: each exit asked for, with its program and each include whose source calls it by CALL CUSTOMER-FUNCTION, with the program it was searched in; absent names each exit whose program's source was searched whole and holds no call of it; incomplete is there only when a search was refused or left a source unread, a line for each such search, and the result is then not all there is. It is stored unit by unit, each exit a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+          properties: {
+            stored_in: { type: 'string' },
+            resources: { type: 'array' },
+            next: { type: 'array' },
+            counts: { type: 'object' },
+            stored: { type: 'integer' },
+            refused: { type: 'array' },
+            absent: { type: 'array' },
+            incomplete: { type: 'array' },
+          },
+          required: ['stored_in', 'resources', 'next', 'counts', 'stored'],
+        },
+        tags: [
+          {
+            name: 'purpose',
+            text: "Searches a customer exit's program source, every include, for its CALL CUSTOMER-FUNCTION calls: a heavy operation, run only after asking the user.",
+          },
+          { name: 'calls', text: 'SearchSource' },
+          { name: 'calls', text: 'WriteResource' },
+          { name: 'route', text: 'adt: tool SearchSource' },
+          { name: 'kind', text: 'onprem' },
+          { name: 'set', text: 'core' },
+          { name: 'group', text: 'workaround' },
+        ],
+      },
+      calls: [{ tool: 'SearchSource' }, { tool: 'WriteResource' }],
+      callsWhenServed: [],
+      runs: [],
+      stores: [],
+      rfc: [],
+      rfcWhenAllowed: [],
+      rfcWrites: [],
+      tables: [],
+      purpose:
+        "Searches a customer exit's program source, every include, for its CALL CUSTOMER-FUNCTION calls: a heavy operation, run only after asking the user.",
+      routes: [
+        { name: 'adt', needs: [{ kind: 'tool', tool: 'SearchSource' }] },
+      ],
+      needs: [],
+      kind: 'onprem',
+      set: 'core',
+      group: 'workaround',
+    },
+    pieces: {
+      uri: 'mcp-abap://library/workaround/search-exit-callers-in-source.js',
+      signature:
+        "search-exit-callers-in-source(exits: string[]) → { stored_in: string, resources, next, counts, stored: integer, refused, absent, incomplete } — Searches the source of a customer exit's program (EXIT_<program>_<number>), every include of it, for CALL CUSTOMER-FUNCTION '<number>', which SAP's cross-reference index can miss: a heavy operation, minutes on a large program, run only after the user confirmed it; stores each exit in a session resource, returns the index and counts.",
+      bytes: 14511,
+      block:
+        "## search-exit-callers-in-source\n\nSearches a customer exit's program source, every include, for its CALL CUSTOMER-FUNCTION calls: a heavy operation, run only after asking the user.\n\nAnswers: a customer exit's callers from its program's source, each include whose\n`CALL CUSTOMER-FUNCTION` names the exit's number, where the index can miss them. A heavy operation:\nit reads every include of the program, minutes on a large program — ask the user for confirmation\nbefore running it.\n\n- Args: exits: string[]",
+      run: {
+        model:
+          "- Run: `RunScript({ script_uri: 'mcp-abap://library/workaround/search-exit-callers-in-source.js', args: { exits } })`",
+        script:
+          "- Run from a script: `mcp.call('RunScript', { script_uri: 'mcp-abap://library/workaround/search-exit-callers-in-source.js', args: { exits } })`",
+      },
+      full: {
+        model:
+          "- In full: `FindScript({ query: 'search-exit-callers-in-source' })`",
+        script:
+          "- In full: `ReadResource({ uri: 'mcp-abap://library/workaround/search-exit-callers-in-source.js' })`, its header at the top of its code",
+      },
+    },
+  },
+  {
+    group: 'workaround',
     set: 'compact',
     name: 'abapgit-branch-info',
     header: {
@@ -9196,12 +9308,12 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           ],
           anyOf: [{ required: ['modules'] }, { required: ['messages'] }],
           description:
-            "Reads who calls function modules and where messages are sent, from SAP's cross-reference index (table CROSS: type F for CALL FUNCTION and CALL CUSTOMER-FUNCTION, type N for a MESSAGE statement), with the SQL read where the server serves it (--enable-data-tools; else it says so): each include that calls a module or sends a message, with the programs that include it (D010INC). Use it for the callers of a customer exit (EXIT_<program>_<number>), whose where-used list SAP refuses, and, beside the where-used list of one message (HandlerSearch where_used, MSAG/NN), for where a message is sent as the index records it. A call by a name held in a variable, and a message whose class or number is held in a variable, are uses the index does not name. A customer exit the index holds no call of is searched in its program's source (HandlerSearch search_source: the program, or a SAPL program's function group, with every include its source names, for CALL CUSTOMER-FUNCTION '<number>', which the index does not always record, measured on premise): one search per program, reading each of its includes, so a large program takes minutes; an exit the index holds a call of is not searched. Creates nothing.",
+            "Reads who calls function modules and where messages are sent, from SAP's cross-reference index (table CROSS: type F for CALL FUNCTION and CALL CUSTOMER-FUNCTION, type N for a MESSAGE statement), with the SQL read where the server serves it (--enable-data-tools; else it says so): each include that calls a module or sends a message, with the programs that include it (D010INC). Use it for the callers of a customer exit (EXIT_<program>_<number>), whose where-used list SAP refuses, and, beside the where-used list of one message (HandlerSearch where_used, MSAG/NN), for where a message is sent as the index records it. A call by a name held in a variable, and a message whose class or number is held in a variable, are uses the index does not name. No source is searched: the index can miss a customer exit's CALL CUSTOMER-FUNCTION, and the answer names the script that searches the source, workaround/search-exit-callers-in-source.js, a heavy operation. Creates nothing.",
         },
         inputSource: {
           type: 'object',
           description:
-            "Reads who calls function modules and where messages are sent, from SAP's cross-reference index (table CROSS: type F for CALL FUNCTION and CALL CUSTOMER-FUNCTION, type N for a MESSAGE statement), with the SQL read where the server serves it (--enable-data-tools; else it says so): each include that calls a module or sends a message, with the programs that include it (D010INC). Use it for the callers of a customer exit (EXIT_<program>_<number>), whose where-used list SAP refuses, and, beside the where-used list of one message (HandlerSearch where_used, MSAG/NN), for where a message is sent as the index records it. A call by a name held in a variable, and a message whose class or number is held in a variable, are uses the index does not name. A customer exit the index holds no call of is searched in its program's source (HandlerSearch search_source: the program, or a SAPL program's function group, with every include its source names, for CALL CUSTOMER-FUNCTION '<number>', which the index does not always record, measured on premise): one search per program, reading each of its includes, so a large program takes minutes; an exit the index holds a call of is not searched. Creates nothing.",
+            "Reads who calls function modules and where messages are sent, from SAP's cross-reference index (table CROSS: type F for CALL FUNCTION and CALL CUSTOMER-FUNCTION, type N for a MESSAGE statement), with the SQL read where the server serves it (--enable-data-tools; else it says so): each include that calls a module or sends a message, with the programs that include it (D010INC). Use it for the callers of a customer exit (EXIT_<program>_<number>), whose where-used list SAP refuses, and, beside the where-used list of one message (HandlerSearch where_used, MSAG/NN), for where a message is sent as the index records it. A call by a name held in a variable, and a message whose class or number is held in a variable, are uses the index does not name. No source is searched: the index can miss a customer exit's CALL CUSTOMER-FUNCTION, and the answer names the script that searches the source, workaround/search-exit-callers-in-source.js, a heavy operation. Creates nothing.",
           properties: {
             modules: {
               type: 'array',
@@ -9228,6 +9340,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         output: {
           types: ['object'],
           properties: [
+            { name: 'callers_from', schema: { types: ['string'] } },
             { name: 'stored_in', schema: { types: ['string'] } },
             { name: 'resources', schema: { types: ['array'] } },
             { name: 'next', schema: { types: ['array'] } },
@@ -9239,13 +9352,14 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           ],
           required: ['stored_in', 'resources', 'next', 'counts', 'stored'],
           description:
-            "The result, JSON { modules: [{ module, callers: [{ include, programs }] }], messages: [{ class, number, callers: [{ include, programs }] }], absent?, incomplete? }: each module and each message asked for, with each include whose code calls the module or sends the message, by name, and the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it; a message's number has three digits; absent names each module, and each message as <class> <number>, the index holds no use of, a customer exit only where its program's source was searched whole and holds no call of it either; incomplete is there only when an SQL read served fewer rows than SAP counts, or a source search was refused or left a source unread, a line for each such read, and the result is then not all there is. It is stored unit by unit, each module and each message a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+            "The result, JSON { callers_from?, modules: [{ module, callers: [{ include, programs }] }], messages: [{ class, number, callers: [{ include, programs }] }], absent?, incomplete? }: each module and each message asked for, with each include whose code calls the module or sends the message, by name, and the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it; a message's number has three digits; callers_from, first, only where a customer exit was asked for: that its callers come from the index alone, no source search ran (the index can miss a call), and the script that searches its program's source, a heavy operation to run only after asking the user; absent names each module, and each message as <class> <number>, the index holds no use of; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each module and each message a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
         },
         outputSource: {
           type: 'object',
           description:
-            "The result, JSON { modules: [{ module, callers: [{ include, programs }] }], messages: [{ class, number, callers: [{ include, programs }] }], absent?, incomplete? }: each module and each message asked for, with each include whose code calls the module or sends the message, by name, and the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it; a message's number has three digits; absent names each module, and each message as <class> <number>, the index holds no use of, a customer exit only where its program's source was searched whole and holds no call of it either; incomplete is there only when an SQL read served fewer rows than SAP counts, or a source search was refused or left a source unread, a line for each such read, and the result is then not all there is. It is stored unit by unit, each module and each message a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+            "The result, JSON { callers_from?, modules: [{ module, callers: [{ include, programs }] }], messages: [{ class, number, callers: [{ include, programs }] }], absent?, incomplete? }: each module and each message asked for, with each include whose code calls the module or sends the message, by name, and the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it; a message's number has three digits; callers_from, first, only where a customer exit was asked for: that its callers come from the index alone, no source search ran (the index can miss a call), and the script that searches its program's source, a heavy operation to run only after asking the user; absent names each module, and each message as <class> <number>, the index holds no use of; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each module and each message a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
           properties: {
+            callers_from: { type: 'string' },
             stored_in: { type: 'string' },
             resources: { type: 'array' },
             next: { type: 'array' },
@@ -9263,12 +9377,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
             text: "Reads who calls function modules and customer exits, and where messages are sent, from SAP's cross-reference index: each include and its programs.",
           },
           { name: 'calls', text: 'HandlerGetData' },
-          { name: 'calls', text: 'HandlerSearch search_source' },
           { name: 'calls', text: 'HandlerResource write' },
-          {
-            name: 'route',
-            text: 'sql: tool HandlerGetData, tool HandlerSearch',
-          },
+          { name: 'route', text: 'sql: tool HandlerGetData' },
           { name: 'kind', text: 'onprem' },
           { name: 'needs', text: 'datapreview/freestyle' },
           { name: 'tables', text: 'CROSS, D010INC' },
@@ -9278,7 +9388,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       },
       calls: [
         { tool: 'HandlerGetData' },
-        { tool: 'HandlerSearch', value: 'search_source' },
         { tool: 'HandlerResource', value: 'write' },
       ],
       callsWhenServed: [],
@@ -9291,13 +9400,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       purpose:
         "Reads who calls function modules and customer exits, and where messages are sent, from SAP's cross-reference index: each include and its programs.",
       routes: [
-        {
-          name: 'sql',
-          needs: [
-            { kind: 'tool', tool: 'HandlerGetData' },
-            { kind: 'tool', tool: 'HandlerSearch' },
-          ],
-        },
+        { name: 'sql', needs: [{ kind: 'tool', tool: 'HandlerGetData' }] },
       ],
       needs: ['datapreview/freestyle'],
       kind: 'onprem',
@@ -9307,10 +9410,10 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
     pieces: {
       uri: 'mcp-abap://library/workaround/read-callers.js',
       signature:
-        "read-callers(modules?: string[], messages?: { class, number }[]; give modules, or messages) → { stored_in: string, resources, next, counts, stored: integer, refused, absent, incomplete } — Reads who calls function modules and customer exits (EXIT_<program>_<number>: CALL FUNCTION, CALL CUSTOMER-FUNCTION) and where messages are sent (MESSAGE <type><number>(<class>)), from SAP's cross-reference index, where the where-used list refuses a customer exit, and beside the where-used list of one message (HandlerSearch where_used, MSAG/NN): the callers, each include with its programs; stores each module and message in a session resource, returns the index and counts.",
-      bytes: 24752,
+        "read-callers(modules?: string[], messages?: { class, number }[]; give modules, or messages) → { callers_from: string, stored_in: string, resources, next, counts, stored: integer, refused, absent, incomplete } — Reads who calls function modules and customer exits (EXIT_<program>_<number>: CALL FUNCTION, CALL CUSTOMER-FUNCTION) and where messages are sent (MESSAGE <type><number>(<class>)), from SAP's cross-reference index, where the where-used list refuses a customer exit, and beside the where-used list of one message (HandlerSearch where_used, MSAG/NN): the callers, each include with its programs; stores each module and message in a session resource, returns the index and counts.",
+      bytes: 21939,
       block:
-        "## read-callers\n\nReads who calls function modules and customer exits, and where messages are sent, from SAP's cross-reference index: each include and its programs.\n\nAnswers: who calls function modules and where messages are sent — each calling include and the\nprograms that include it — from SAP's cross-reference index (`CROSS`). Use it for the callers of a\ncustomer exit (`EXIT_<program>_<number>`), whose where-used list SAP answers as unsupported, and,\nbeside the where-used list of one message (`GetWhereUsed`, `MSAG/NN`), for where a message is sent\nas the index records it. Where the index lacks a customer exit's call, its program's source is\nsearched for `CALL CUSTOMER-FUNCTION`.\n\n- Args: modules?: string[] (with modules), messages?: { class: string, number: integer|string }[] (with messages); give modules, or messages",
+        "## read-callers\n\nReads who calls function modules and customer exits, and where messages are sent, from SAP's cross-reference index: each include and its programs.\n\nAnswers: who calls function modules and where messages are sent — each calling include and the\nprograms that include it — from SAP's cross-reference index (`CROSS`). Use it for the callers of a\ncustomer exit (`EXIT_<program>_<number>`), whose where-used list SAP answers as unsupported, and,\nbeside the where-used list of one message (`GetWhereUsed`, `MSAG/NN`), for where a message is sent\nas the index records it. It searches no source; the index can miss a customer exit's call, and\nthe answer then names `search-exit-callers-in-source`.\n\n- Args: modules?: string[] (with modules), messages?: { class: string, number: integer|string }[] (with messages); give modules, or messages",
       run: {
         model:
           "- Run: `HandlerScript({ action: 'run', runs: [{ script_uri: 'mcp-abap://library/workaround/read-callers.js', args: { modules } }] })`",
@@ -9769,12 +9872,12 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
             { required: ['facts'] },
           ],
           description:
-            "Reads the implementations of enhancements, which ADT lists for none of them: each one by ADT first, then what only SAP's tables hold by the SQL read, else by a temporary helper class; route names the last way taken. adt: a new BAdI's definition found by its exact name, its spot and interface read, the interface's where-used list naming its enhancement implementations, each read for its implementations, classes and active state; a classic BAdI's interface IF_EX_<name> (SAP's convention) and the classes its where-used list names, SAP's proxy left out; a customer exit's function, its group and the code of the includes it names, and on every route, where the index read gives it no caller, its calls in its program's source (HandlerSearch search_source: the program, or a SAPL program's function group, with every include its source names, for CALL CUSTOMER-FUNCTION '<number>', which the cross-reference index does not always record, measured on premise; one search per program, reading each of its includes, so a large program takes minutes). sql (--enable-data-tools) adds what only the tables hold: for a new BAdI BADI_MAIN (single use, default class), and where ADT could not read it BADI_SPOT and BADI_IMPL (its active implementations); for a classic BAdI SXS_ATTR, SXS_INTER and SXC_EXIT, SXC_ATTR, SXC_CLASS; for a customer exit function MODSAP, MODACT and MODATTR, and who calls it from SAP's cross-reference index (CROSS, type F: CALL FUNCTION and CALL CUSTOMER-FUNCTION) with the programs of each calling include (D010INC). helper-class (--allow-workaround, no SQL read): the same tables read by a temporary helper class in the package and under the name the server gives, deleted at the end, also when a step failed. adt alone (neither): what only the tables hold (a customer exit's callers included) is a named gap. Takes the names, or the enhancement_calls table of a code-facts run. Creates nothing but the helper class.",
+            "Reads the implementations of enhancements, which ADT lists for none of them: each one by ADT first, then what only SAP's tables hold by the SQL read, else by a temporary helper class; route names the last way taken. adt: a new BAdI's definition found by its exact name, its spot and interface read, the interface's where-used list naming its enhancement implementations, each read for its implementations, classes and active state; a classic BAdI's interface IF_EX_<name> (SAP's convention) and the classes its where-used list names, SAP's proxy left out; a customer exit's function, its group and the code of the includes it names. sql (--enable-data-tools) adds what only the tables hold: for a new BAdI BADI_MAIN (single use, default class), and where ADT could not read it BADI_SPOT and BADI_IMPL (its active implementations); for a classic BAdI SXS_ATTR, SXS_INTER and SXC_EXIT, SXC_ATTR, SXC_CLASS; for a customer exit function MODSAP, MODACT and MODATTR, and who calls it from SAP's cross-reference index (CROSS, type F: CALL FUNCTION and CALL CUSTOMER-FUNCTION) with the programs of each calling include (D010INC). helper-class (--allow-workaround, no SQL read): the same tables read by a temporary helper class in the package and under the name the server gives, deleted at the end, also when a step failed. adt alone (neither): what only the tables hold (a customer exit's callers included) is a named gap. A customer exit's callers come from the index alone, no source is searched: the answer names the script that searches the source, workaround/search-exit-callers-in-source.js, a heavy operation. Takes the names, or the enhancement_calls table of a code-facts run. Creates nothing but the helper class.",
         },
         inputSource: {
           type: 'object',
           description:
-            "Reads the implementations of enhancements, which ADT lists for none of them: each one by ADT first, then what only SAP's tables hold by the SQL read, else by a temporary helper class; route names the last way taken. adt: a new BAdI's definition found by its exact name, its spot and interface read, the interface's where-used list naming its enhancement implementations, each read for its implementations, classes and active state; a classic BAdI's interface IF_EX_<name> (SAP's convention) and the classes its where-used list names, SAP's proxy left out; a customer exit's function, its group and the code of the includes it names, and on every route, where the index read gives it no caller, its calls in its program's source (HandlerSearch search_source: the program, or a SAPL program's function group, with every include its source names, for CALL CUSTOMER-FUNCTION '<number>', which the cross-reference index does not always record, measured on premise; one search per program, reading each of its includes, so a large program takes minutes). sql (--enable-data-tools) adds what only the tables hold: for a new BAdI BADI_MAIN (single use, default class), and where ADT could not read it BADI_SPOT and BADI_IMPL (its active implementations); for a classic BAdI SXS_ATTR, SXS_INTER and SXC_EXIT, SXC_ATTR, SXC_CLASS; for a customer exit function MODSAP, MODACT and MODATTR, and who calls it from SAP's cross-reference index (CROSS, type F: CALL FUNCTION and CALL CUSTOMER-FUNCTION) with the programs of each calling include (D010INC). helper-class (--allow-workaround, no SQL read): the same tables read by a temporary helper class in the package and under the name the server gives, deleted at the end, also when a step failed. adt alone (neither): what only the tables hold (a customer exit's callers included) is a named gap. Takes the names, or the enhancement_calls table of a code-facts run. Creates nothing but the helper class.",
+            "Reads the implementations of enhancements, which ADT lists for none of them: each one by ADT first, then what only SAP's tables hold by the SQL read, else by a temporary helper class; route names the last way taken. adt: a new BAdI's definition found by its exact name, its spot and interface read, the interface's where-used list naming its enhancement implementations, each read for its implementations, classes and active state; a classic BAdI's interface IF_EX_<name> (SAP's convention) and the classes its where-used list names, SAP's proxy left out; a customer exit's function, its group and the code of the includes it names. sql (--enable-data-tools) adds what only the tables hold: for a new BAdI BADI_MAIN (single use, default class), and where ADT could not read it BADI_SPOT and BADI_IMPL (its active implementations); for a classic BAdI SXS_ATTR, SXS_INTER and SXC_EXIT, SXC_ATTR, SXC_CLASS; for a customer exit function MODSAP, MODACT and MODATTR, and who calls it from SAP's cross-reference index (CROSS, type F: CALL FUNCTION and CALL CUSTOMER-FUNCTION) with the programs of each calling include (D010INC). helper-class (--allow-workaround, no SQL read): the same tables read by a temporary helper class in the package and under the name the server gives, deleted at the end, also when a step failed. adt alone (neither): what only the tables hold (a customer exit's callers included) is a named gap. A customer exit's callers come from the index alone, no source is searched: the answer names the script that searches the source, workaround/search-exit-callers-in-source.js, a heavy operation. Takes the names, or the enhancement_calls table of a code-facts run. Creates nothing but the helper class.",
           properties: {
             badis: {
               type: 'array',
@@ -9810,6 +9913,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         output: {
           types: ['object'],
           properties: [
+            { name: 'callers_from', schema: { types: ['string'] } },
             { name: 'stored_in', schema: { types: ['string'] } },
             { name: 'resources', schema: { types: ['array'] } },
             { name: 'next', schema: { types: ['array'] } },
@@ -9833,13 +9937,14 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
             'route',
           ],
           description:
-            "The result, JSON { route, badis: [{ badi, spot?, interface?, single_use?, default_class?, implementations: [{ implementation, enhancement, class?, default?, active? }] }], classic: [{ badi, interface?, interface_by?, multiple_use?, filter_type?, internal?, migrated_to?, implementations?: [{ implementation, class?, active }], classes?: [], example_classes?: [] }], functions: [{ function, enhancement?, projects?: [{ project, status, active }], callers?: [{ include, programs }], function_group?, includes?: [{ include, lines?, created? }] }], absent?, gaps?, incomplete?, class_name?, deleted?, delete_failed? }: route adt, sql or helper-class, the last way taken, as said in the input; each enhancement asked for that SAP knows, with its implementations, none where none is there. A new BAdI's implementations, classes and active state are ADT's; where ADT could not read the BAdI, those BADI_IMPL holds, all active, its inactive ones a gap. On sql and helper-class: a classic one's implementations, each active as SXC_ATTR has it, beside the classes its interface's where-used list names where the tables give the same interface; a project is active where MODATTR has status A; a customer exit's callers are each include whose code calls it (CALL FUNCTION, CALL CUSTOMER-FUNCTION), with the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it, a call by a name held in a variable left out as the index leaves it out, beside its group and includes as ADT reads them; on every route, where the index read gives it no caller, each include of its program whose source calls it by CALL CUSTOMER-FUNCTION is its caller, with that program. On adt alone: a classic one's classes those its interface's where-used list names, SAP's proxy CL_EX_ left out — its implementing classes, SAP's example class CL_EXM_IM_ also named in example_classes, and any class that uses it —, interface_by convention where the interface was taken as IF_EX_<name>; a customer exit's group and the code of each include its function names, created false for one never created; what only the tables hold (single use, default class, a classic implementation, its activity and whether it uses SAP's example class, the SAP enhancement, project and CALL FUNCTION callers of a customer exit) is a gap. absent names each name SAP knows nothing of; gaps names each thing not known, { target, code, message }; incomplete is there only when a read served fewer rows or usages than SAP counts, or a source search was refused or left a source unread, a line for each such read, and the result is then not all there is; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, each enhancement a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+            "The result, JSON { callers_from?, route, badis: [{ badi, spot?, interface?, single_use?, default_class?, implementations: [{ implementation, enhancement, class?, default?, active? }] }], classic: [{ badi, interface?, interface_by?, multiple_use?, filter_type?, internal?, migrated_to?, implementations?: [{ implementation, class?, active }], classes?: [], example_classes?: [] }], functions: [{ function, enhancement?, projects?: [{ project, status, active }], callers?: [{ include, programs }], function_group?, includes?: [{ include, lines?, created? }] }], absent?, gaps?, incomplete?, class_name?, deleted?, delete_failed? }: callers_from, first, only where a customer exit SAP knows was asked for: that its callers come from the cross-reference index alone (on route adt: that none was read), no source search ran (the index can miss a call), and the script that searches its program's source, a heavy operation to run only after asking the user; route adt, sql or helper-class, the last way taken, as said in the input; each enhancement asked for that SAP knows, with its implementations, none where none is there. A new BAdI's implementations, classes and active state are ADT's; where ADT could not read the BAdI, those BADI_IMPL holds, all active, its inactive ones a gap. On sql and helper-class: a classic one's implementations, each active as SXC_ATTR has it, beside the classes its interface's where-used list names where the tables give the same interface; a project is active where MODATTR has status A; a customer exit's callers are each include whose code calls it (CALL FUNCTION, CALL CUSTOMER-FUNCTION), with the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it, a call by a name held in a variable left out as the index leaves it out, beside its group and includes as ADT reads them. On adt alone: a classic one's classes those its interface's where-used list names, SAP's proxy CL_EX_ left out — its implementing classes, SAP's example class CL_EXM_IM_ also named in example_classes, and any class that uses it —, interface_by convention where the interface was taken as IF_EX_<name>; a customer exit's group and the code of each include its function names, created false for one never created; what only the tables hold (single use, default class, a classic implementation, its activity and whether it uses SAP's example class, the SAP enhancement, project and callers of a customer exit) is a gap. absent names each name SAP knows nothing of; gaps names each thing not known, { target, code, message }; incomplete is there only when a read served fewer rows or usages than SAP counts, a line for each such read, and the result is then not all there is; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, each enhancement a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
         },
         outputSource: {
           type: 'object',
           description:
-            "The result, JSON { route, badis: [{ badi, spot?, interface?, single_use?, default_class?, implementations: [{ implementation, enhancement, class?, default?, active? }] }], classic: [{ badi, interface?, interface_by?, multiple_use?, filter_type?, internal?, migrated_to?, implementations?: [{ implementation, class?, active }], classes?: [], example_classes?: [] }], functions: [{ function, enhancement?, projects?: [{ project, status, active }], callers?: [{ include, programs }], function_group?, includes?: [{ include, lines?, created? }] }], absent?, gaps?, incomplete?, class_name?, deleted?, delete_failed? }: route adt, sql or helper-class, the last way taken, as said in the input; each enhancement asked for that SAP knows, with its implementations, none where none is there. A new BAdI's implementations, classes and active state are ADT's; where ADT could not read the BAdI, those BADI_IMPL holds, all active, its inactive ones a gap. On sql and helper-class: a classic one's implementations, each active as SXC_ATTR has it, beside the classes its interface's where-used list names where the tables give the same interface; a project is active where MODATTR has status A; a customer exit's callers are each include whose code calls it (CALL FUNCTION, CALL CUSTOMER-FUNCTION), with the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it, a call by a name held in a variable left out as the index leaves it out, beside its group and includes as ADT reads them; on every route, where the index read gives it no caller, each include of its program whose source calls it by CALL CUSTOMER-FUNCTION is its caller, with that program. On adt alone: a classic one's classes those its interface's where-used list names, SAP's proxy CL_EX_ left out — its implementing classes, SAP's example class CL_EXM_IM_ also named in example_classes, and any class that uses it —, interface_by convention where the interface was taken as IF_EX_<name>; a customer exit's group and the code of each include its function names, created false for one never created; what only the tables hold (single use, default class, a classic implementation, its activity and whether it uses SAP's example class, the SAP enhancement, project and CALL FUNCTION callers of a customer exit) is a gap. absent names each name SAP knows nothing of; gaps names each thing not known, { target, code, message }; incomplete is there only when a read served fewer rows or usages than SAP counts, or a source search was refused or left a source unread, a line for each such read, and the result is then not all there is; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, each enhancement a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+            "The result, JSON { callers_from?, route, badis: [{ badi, spot?, interface?, single_use?, default_class?, implementations: [{ implementation, enhancement, class?, default?, active? }] }], classic: [{ badi, interface?, interface_by?, multiple_use?, filter_type?, internal?, migrated_to?, implementations?: [{ implementation, class?, active }], classes?: [], example_classes?: [] }], functions: [{ function, enhancement?, projects?: [{ project, status, active }], callers?: [{ include, programs }], function_group?, includes?: [{ include, lines?, created? }] }], absent?, gaps?, incomplete?, class_name?, deleted?, delete_failed? }: callers_from, first, only where a customer exit SAP knows was asked for: that its callers come from the cross-reference index alone (on route adt: that none was read), no source search ran (the index can miss a call), and the script that searches its program's source, a heavy operation to run only after asking the user; route adt, sql or helper-class, the last way taken, as said in the input; each enhancement asked for that SAP knows, with its implementations, none where none is there. A new BAdI's implementations, classes and active state are ADT's; where ADT could not read the BAdI, those BADI_IMPL holds, all active, its inactive ones a gap. On sql and helper-class: a classic one's implementations, each active as SXC_ATTR has it, beside the classes its interface's where-used list names where the tables give the same interface; a project is active where MODATTR has status A; a customer exit's callers are each include whose code calls it (CALL FUNCTION, CALL CUSTOMER-FUNCTION), with the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it, a call by a name held in a variable left out as the index leaves it out, beside its group and includes as ADT reads them. On adt alone: a classic one's classes those its interface's where-used list names, SAP's proxy CL_EX_ left out — its implementing classes, SAP's example class CL_EXM_IM_ also named in example_classes, and any class that uses it —, interface_by convention where the interface was taken as IF_EX_<name>; a customer exit's group and the code of each include its function names, created false for one never created; what only the tables hold (single use, default class, a classic implementation, its activity and whether it uses SAP's example class, the SAP enhancement, project and callers of a customer exit) is a gap. absent names each name SAP knows nothing of; gaps names each thing not known, { target, code, message }; incomplete is there only when a read served fewer rows or usages than SAP counts, a line for each such read, and the result is then not all there is; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, each enhancement a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
           properties: {
+            callers_from: { type: 'string' },
             stored_in: { type: 'string' },
             resources: { type: 'array' },
             next: { type: 'array' },
@@ -9875,7 +9980,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'calls', text: 'HandlerSearch search_object' },
           { name: 'calls', text: 'HandlerRead ENHANCEMENT_SPOT' },
           { name: 'calls', text: 'HandlerSearch where_used' },
-          { name: 'calls', text: 'HandlerSearch search_source' },
           { name: 'calls', text: 'HandlerRead FUNCTION_MODULE' },
           { name: 'calls', text: 'HandlerRead INCLUDE' },
           { name: 'calls', text: 'HandlerResource read' },
@@ -9897,7 +10001,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         { tool: 'HandlerSearch', value: 'search_object' },
         { tool: 'HandlerRead', value: 'ENHANCEMENT_SPOT' },
         { tool: 'HandlerSearch', value: 'where_used' },
-        { tool: 'HandlerSearch', value: 'search_source' },
         { tool: 'HandlerRead', value: 'FUNCTION_MODULE' },
         { tool: 'HandlerRead', value: 'INCLUDE' },
         { tool: 'HandlerResource', value: 'read' },
@@ -9948,8 +10051,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
     pieces: {
       uri: 'mcp-abap://library/workaround/read-enhancements.js',
       signature:
-        'read-enhancements(badis?: (string|object)[], classic?: (string|object)[], functions?: string[], facts?; give badis, or classic, or functions, or facts) → { stored_in: string, resources, next, counts, stored: integer, refused, route: "sql"|"helper-class"|"adt", absent, gaps, incomplete, class_name: string, deleted: boolean, delete_failed: string } — Reads the implementations of BAdIs and customer exits, which ADT does not list: for each its spot, interface, implementations with their classes and whether each is active; stores each in a session resource, returns the index and counts.',
-      bytes: 58680,
+        'read-enhancements(badis?: (string|object)[], classic?: (string|object)[], functions?: string[], facts?; give badis, or classic, or functions, or facts) → { callers_from: string, stored_in: string, resources, next, counts, stored: integer, refused, route: "sql"|"helper-class"|"adt", absent, gaps, incomplete, class_name: string, deleted: boolean, delete_failed: string } — Reads the implementations of BAdIs and customer exits, which ADT does not list: for each its spot, interface, implementations with their classes and whether each is active; stores each in a session resource, returns the index and counts.',
+      bytes: 55417,
       block:
         '## read-enhancements\n\nReads the implementations of BAdIs and customer exits: new and classic BAdIs, their classes, and the exits, projects and callers of customer exits.\n\n- Args: badis?: (string|object)[] (with badis), classic?: (string|object)[] (with classic), functions?: string[] (with functions), facts?: string (with facts); give badis, or classic, or functions, or facts',
       run: {
@@ -11212,6 +11315,133 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           "- In full: `HandlerScript({ action: 'find', query: 'screens' })`",
         script:
           "- In full: `HandlerResource({ action: 'read', uri: 'mcp-abap://library/workaround/screens.js' })`, its header at the top of its code",
+      },
+    },
+  },
+  {
+    group: 'workaround',
+    set: 'compact',
+    name: 'search-exit-callers-in-source',
+    header: {
+      script: {
+        name: 'search-exit-callers-in-source',
+        description:
+          "Searches the source of a customer exit's program (EXIT_<program>_<number>), every include of it, for CALL CUSTOMER-FUNCTION '<number>', which SAP's cross-reference index can miss: a heavy operation, minutes on a large program, run only after the user confirmed it; stores each exit in a session resource, returns the index and counts.",
+        input: {
+          types: ['object'],
+          properties: [
+            {
+              name: 'exits',
+              schema: {
+                types: ['array'],
+                items: { types: ['string'] },
+                description:
+                  "The customer exits, each by its function's name EXIT_<program>_<number>, the number three digits.",
+              },
+            },
+          ],
+          required: ['exits'],
+          description:
+            "A heavy operation: ask the user for confirmation before running it. It reads every include of each program, so a large program takes minutes (about five for SAPMM06E, measured on premise). For each customer exit (EXIT_<program>_<number>) it searches its program's source (HandlerSearch search_source: the program, or a SAPL program's function group, with every include its source names) for CALL CUSTOMER-FUNCTION '<number>', one search per program, and answers each include whose statement names the exit's number, a comment left out. Use it where read-callers.js or read-enhancements.js, which read SAP's cross-reference index alone, answer no caller of an exit, or to check what the index answered: the index does not always record a CALL CUSTOMER-FUNCTION (measured on premise). Creates nothing.",
+        },
+        inputSource: {
+          type: 'object',
+          description:
+            "A heavy operation: ask the user for confirmation before running it. It reads every include of each program, so a large program takes minutes (about five for SAPMM06E, measured on premise). For each customer exit (EXIT_<program>_<number>) it searches its program's source (HandlerSearch search_source: the program, or a SAPL program's function group, with every include its source names) for CALL CUSTOMER-FUNCTION '<number>', one search per program, and answers each include whose statement names the exit's number, a comment left out. Use it where read-callers.js or read-enhancements.js, which read SAP's cross-reference index alone, answer no caller of an exit, or to check what the index answered: the index does not always record a CALL CUSTOMER-FUNCTION (measured on premise). Creates nothing.",
+          properties: {
+            exits: {
+              type: 'array',
+              items: { type: 'string' },
+              description:
+                "The customer exits, each by its function's name EXIT_<program>_<number>, the number three digits.",
+            },
+          },
+          required: ['exits'],
+        },
+        output: {
+          types: ['object'],
+          properties: [
+            { name: 'stored_in', schema: { types: ['string'] } },
+            { name: 'resources', schema: { types: ['array'] } },
+            { name: 'next', schema: { types: ['array'] } },
+            { name: 'counts', schema: { types: ['object'] } },
+            { name: 'stored', schema: { types: ['integer'] } },
+            { name: 'refused', schema: { types: ['array'] } },
+            { name: 'absent', schema: { types: ['array'] } },
+            { name: 'incomplete', schema: { types: ['array'] } },
+          ],
+          required: ['stored_in', 'resources', 'next', 'counts', 'stored'],
+          description:
+            "The result, JSON { exits: [{ exit, program, callers: [{ include, programs }] }], absent?, incomplete? }: each exit asked for, with its program and each include whose source calls it by CALL CUSTOMER-FUNCTION, with the program it was searched in; absent names each exit whose program's source was searched whole and holds no call of it; incomplete is there only when a search was refused or left a source unread, a line for each such search, and the result is then not all there is. It is stored unit by unit, each exit a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+        },
+        outputSource: {
+          type: 'object',
+          description:
+            "The result, JSON { exits: [{ exit, program, callers: [{ include, programs }] }], absent?, incomplete? }: each exit asked for, with its program and each include whose source calls it by CALL CUSTOMER-FUNCTION, with the program it was searched in; absent names each exit whose program's source was searched whole and holds no call of it; incomplete is there only when a search was refused or left a source unread, a line for each such search, and the result is then not all there is. It is stored unit by unit, each exit a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+          properties: {
+            stored_in: { type: 'string' },
+            resources: { type: 'array' },
+            next: { type: 'array' },
+            counts: { type: 'object' },
+            stored: { type: 'integer' },
+            refused: { type: 'array' },
+            absent: { type: 'array' },
+            incomplete: { type: 'array' },
+          },
+          required: ['stored_in', 'resources', 'next', 'counts', 'stored'],
+        },
+        tags: [
+          {
+            name: 'purpose',
+            text: "Searches a customer exit's program source, every include, for its CALL CUSTOMER-FUNCTION calls: a heavy operation, run only after asking the user.",
+          },
+          { name: 'calls', text: 'HandlerSearch search_source' },
+          { name: 'calls', text: 'HandlerResource write' },
+          { name: 'route', text: 'adt: tool HandlerSearch' },
+          { name: 'kind', text: 'onprem' },
+          { name: 'set', text: 'compact' },
+          { name: 'group', text: 'workaround' },
+        ],
+      },
+      calls: [
+        { tool: 'HandlerSearch', value: 'search_source' },
+        { tool: 'HandlerResource', value: 'write' },
+      ],
+      callsWhenServed: [],
+      runs: [],
+      stores: [],
+      rfc: [],
+      rfcWhenAllowed: [],
+      rfcWrites: [],
+      tables: [],
+      purpose:
+        "Searches a customer exit's program source, every include, for its CALL CUSTOMER-FUNCTION calls: a heavy operation, run only after asking the user.",
+      routes: [
+        { name: 'adt', needs: [{ kind: 'tool', tool: 'HandlerSearch' }] },
+      ],
+      needs: [],
+      kind: 'onprem',
+      set: 'compact',
+      group: 'workaround',
+    },
+    pieces: {
+      uri: 'mcp-abap://library/workaround/search-exit-callers-in-source.js',
+      signature:
+        "search-exit-callers-in-source(exits: string[]) → { stored_in: string, resources, next, counts, stored: integer, refused, absent, incomplete } — Searches the source of a customer exit's program (EXIT_<program>_<number>), every include of it, for CALL CUSTOMER-FUNCTION '<number>', which SAP's cross-reference index can miss: a heavy operation, minutes on a large program, run only after the user confirmed it; stores each exit in a session resource, returns the index and counts.",
+      bytes: 14728,
+      block:
+        "## search-exit-callers-in-source\n\nSearches a customer exit's program source, every include, for its CALL CUSTOMER-FUNCTION calls: a heavy operation, run only after asking the user.\n\nAnswers: a customer exit's callers from its program's source, each include whose\n`CALL CUSTOMER-FUNCTION` names the exit's number, where the index can miss them. A heavy operation:\nit reads every include of the program, minutes on a large program — ask the user for confirmation\nbefore running it.\n\n- Args: exits: string[]",
+      run: {
+        model:
+          "- Run: `HandlerScript({ action: 'run', runs: [{ script_uri: 'mcp-abap://library/workaround/search-exit-callers-in-source.js', args: { exits } }] })`",
+        script:
+          "- Run from a script: `mcp.call('HandlerScript', { action: 'run', runs: [{ script_uri: 'mcp-abap://library/workaround/search-exit-callers-in-source.js', args: { exits } }] })`",
+      },
+      full: {
+        model:
+          "- In full: `HandlerScript({ action: 'find', query: 'search-exit-callers-in-source' })`",
+        script:
+          "- In full: `HandlerResource({ action: 'read', uri: 'mcp-abap://library/workaround/search-exit-callers-in-source.js' })`, its header at the top of its code",
       },
     },
   },

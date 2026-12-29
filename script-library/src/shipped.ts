@@ -31252,7 +31252,7 @@ return answered(result.logs, result.refused, helper, 'sql+helper-class', read.in
  * from SAP's cross-reference index, where the where-used list refuses a customer exit, and beside the where-used list of one message (GetWhereUsed MSAG/NN): the callers, each include with its programs; stores each module and message in a session resource, returns the index and counts.
  * @input {
  *   "type": "object",
- *   "description": "Reads who calls function modules and where messages are sent, from SAP's cross-reference index (table CROSS: type F for CALL FUNCTION and CALL CUSTOMER-FUNCTION, type N for a MESSAGE statement), with the SQL read where the server serves it (--enable-data-tools; else it says so): each include that calls a module or sends a message, with the programs that include it (D010INC). Use it for the callers of a customer exit (EXIT_<program>_<number>), whose where-used list SAP refuses, and, beside the where-used list of one message (GetWhereUsed, MSAG/NN), for where a message is sent as the index records it. A call by a name held in a variable, and a message whose class or number is held in a variable, are uses the index does not name. A customer exit the index holds no call of is searched in its program's source (SearchSource: the program, or a SAPL program's function group, with every include its source names, for CALL CUSTOMER-FUNCTION '<number>', which the index does not always record, measured on premise): one search per program, reading each of its includes, so a large program takes minutes; an exit the index holds a call of is not searched. Creates nothing.",
+ *   "description": "Reads who calls function modules and where messages are sent, from SAP's cross-reference index (table CROSS: type F for CALL FUNCTION and CALL CUSTOMER-FUNCTION, type N for a MESSAGE statement), with the SQL read where the server serves it (--enable-data-tools; else it says so): each include that calls a module or sends a message, with the programs that include it (D010INC). Use it for the callers of a customer exit (EXIT_<program>_<number>), whose where-used list SAP refuses, and, beside the where-used list of one message (GetWhereUsed, MSAG/NN), for where a message is sent as the index records it. A call by a name held in a variable, and a message whose class or number is held in a variable, are uses the index does not name. No source is searched: the index can miss a customer exit's CALL CUSTOMER-FUNCTION, and the answer names the script that searches the source, workaround/search-exit-callers-in-source.js, a heavy operation. Creates nothing.",
  *   "properties": {
  *     "modules": {"type": "array", "items": {"type": "string"}, "description": "With modules: the function modules, by name (a group is never needed)."},
  *     "messages": {"type": "array", "items": {"type": "object", "properties": {"class": {"type": "string"}, "number": {"type": ["integer", "string"]}}, "required": ["class", "number"]}, "description": "With messages: the messages, each { class, number }: its message class and its number (up to three digits)."}
@@ -31261,8 +31261,9 @@ return answered(result.logs, result.refused, helper, 'sql+helper-class', read.in
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { modules: [{ module, callers: [{ include, programs }] }], messages: [{ class, number, callers: [{ include, programs }] }], absent?, incomplete? }: each module and each message asked for, with each include whose code calls the module or sends the message, by name, and the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it; a message's number has three digits; absent names each module, and each message as <class> <number>, the index holds no use of, a customer exit only where its program's source was searched whole and holds no call of it either; incomplete is there only when an SQL read served fewer rows than SAP counts, or a source search was refused or left a source unread, a line for each such read, and the result is then not all there is. It is stored unit by unit, each module and each message a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+ *   "description": "The result, JSON { callers_from?, modules: [{ module, callers: [{ include, programs }] }], messages: [{ class, number, callers: [{ include, programs }] }], absent?, incomplete? }: each module and each message asked for, with each include whose code calls the module or sends the message, by name, and the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it; a message's number has three digits; callers_from, first, only where a customer exit was asked for: that its callers come from the index alone, no source search ran (the index can miss a call), and the script that searches its program's source, a heavy operation to run only after asking the user; absent names each module, and each message as <class> <number>, the index holds no use of; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each module and each message a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
  *   "properties": {
+ *     "callers_from": {"type": "string"},
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
  *     "next": {"type": "array"},
@@ -31276,9 +31277,8 @@ return answered(result.logs, result.refused, helper, 'sql+helper-class', read.in
  * }
  * @purpose Reads who calls function modules and customer exits, and where messages are sent, from SAP's cross-reference index: each include and its programs.
  * @calls GetSqlQuery
- * @calls SearchSource
  * @calls WriteResource
- * @route sql: tool GetSqlQuery, tool SearchSource
+ * @route sql: tool GetSqlQuery
  * @kind onprem
  * @needs datapreview/freestyle
  * @tables CROSS, D010INC
@@ -31563,88 +31563,6 @@ for (const read of [calls, sent]) {
   if (read.refused !== undefined) throw lacking(INDEX, [\`the SQL read (GetSqlQuery: start the server with --enable-data-tools; \${read.refused})\`]);
 }
 const short = [calls, sent].filter((read) => read.incomplete !== undefined).map((read) => read.incomplete);
-
-// ---- the source: CALL CUSTOMER-FUNCTION, which the index may not record -------
-
-/**
- * A customer exit's program and number: EXIT_<program>_<number>, the number
- * three digits, as CALL CUSTOMER-FUNCTION '<number>' in <program> calls it;
- * \`undefined\` for any other module.
- */
-function customerExitOf(name) {
-  const end = name.lastIndexOf('_');
-  const number = name.slice(end + 1);
-  const program = name.slice('EXIT_'.length, end);
-  if (!name.startsWith('EXIT_') || number.length !== 3 || !digits(number) || program === '') return undefined;
-  return { program, number };
-}
-
-/** What the source search reads for \`program\`: a function group's SAPL program as its group, else the program. */
-function searchTargetOf(program) {
-  const slash = program.startsWith('/') ? program.indexOf('/', 1) + 1 : 0;
-  const prefix = program.slice(0, slash);
-  const own = program.slice(slash);
-  if (own.startsWith('SAPL') && own.length > 4) return { object_type: 'FUGR/F', object_name: \`\${prefix}\${own.slice(4)}\` };
-  return { object_type: 'PROG/P', object_name: program };
-}
-
-const CUSTOMER_FUNCTION = 'CUSTOMER-FUNCTION';
-
-/**
- * The number a CALL CUSTOMER-FUNCTION statement names: the literal after
- * CUSTOMER-FUNCTION, as written; \`undefined\` when the statement shows none
- * (a comment holding the words included, the text before a \`"\` on the line).
- */
-function calledNumberOf(snippet) {
-  const text = String(snippet ?? '');
-  const at = text.toUpperCase().indexOf(CUSTOMER_FUNCTION);
-  if (at < 0 || text.slice(0, at).includes('"')) return undefined;
-  const open = text.indexOf("'", at + CUSTOMER_FUNCTION.length);
-  const close = open < 0 ? -1 : text.indexOf("'", open + 1);
-  if (close < 0 || text.slice(at + CUSTOMER_FUNCTION.length, open).trim() !== '') return undefined;
-  return text.slice(open + 1, close).trim();
-}
-
-/**
- * Where the index holds no call of a customer exit, its calls in its
- * program's source: one search of the program with every include its source
- * names, for CALL CUSTOMER-FUNCTION, per program (each include read once: a
- * large program takes minutes, so an exit the index answers is not searched).
- * Each hit whose number is an exit asked for is a caller row of that exit; a
- * search refused, or one that left a source unread, is a line of
- * \`incomplete\`.
- */
-const exits = new Map();
-for (const name of names) {
-  const exit = customerExitOf(name);
-  if (exit === undefined || calls.rows.some((row) => cell(row, 'NAME') === name)) continue;
-  if (!exits.has(exit.program)) exits.set(exit.program, new Map());
-  exits.get(exit.program).set(exit.number, name);
-}
-const searched = new Set();
-const sourceRows = [];
-for (const [program, numbers] of exits) {
-  const target = searchTargetOf(program);
-  const what = \`the source of \${program} with its includes (SearchSource, \${CUSTOMER_FUNCTION})\`;
-  const answer = await mcp.call('SearchSource', { query: CUSTOMER_FUNCTION, objects: [target], exclude_comments: true, answer: 'snippets', detail: 'medium' }, { session: 0 });
-  const found = tableOf(answer);
-  if (found.refused !== undefined) {
-    short.push(\`\${what}: the search was refused: \${found.refused}\`);
-    continue;
-  }
-  const unread = found.unread ?? [];
-  if (unread.length > 0 || found.truncated?.by_unread === true) {
-    short.push(\`\${what}: \${unread.length} sources could not be read and were not searched\${unread.length === 0 ? '' : \`: \${unread.map((source) => source.object_name).join(', ')}\`}\`);
-  } else {
-    searched.add(program);
-  }
-  for (const hit of found.results ?? []) {
-    const module = numbers.get(calledNumberOf(hit.snippet));
-    const include = String(hit.include ?? hit.object_name ?? '');
-    if (module !== undefined && include !== '') sourceRows.push({ NAME: module, INCLUDE: include });
-  }
-}
-calls.rows = [...calls.rows, ...sourceRows];
 // A pattern also matches another class's message: only the asked names stay.
 const sentRows = sent.rows.filter((row) => messages.some((message) => message.name === cell(row, 'NAME')));
 const includes = [...new Set([...calls.rows, ...sentRows].map((row) => cell(row, 'INCLUDE')).filter((include) => include !== ''))].sort();
@@ -31672,20 +31590,36 @@ function callersOf(rows, name) {
     });
 }
 
+/** The library script that searches a customer exit's program source for its calls: a heavy operation, run only on the user's word. */
+const SOURCE_SEARCH_URI = 'mcp-abap://library/workaround/search-exit-callers-in-source.js';
+
+/** Whether \`name\` is a customer exit's function: EXIT_<program>_<number>, the number three digits. */
+function isCustomerExit(name) {
+  const end = name.lastIndexOf('_');
+  const number = name.slice(end + 1);
+  const digitsOnly = number.length === 3 && [...number].every((character) => character >= '0' && character <= '9');
+  return name.startsWith('EXIT_') && digitsOnly && end > 'EXIT_'.length;
+}
+
+/**
+ * What the answer says first where customer exits were asked for: their
+ * callers come from SAP's cross-reference index alone, no source search ran,
+ * and the script that searches the source, a heavy operation.
+ */
+function callersFromWords(exits) {
+  return \`the callers of \${exits.join(', ')} come from SAP's cross-reference index (CROSS) alone: no source search ran, and the index can miss a CALL CUSTOMER-FUNCTION call. \${SOURCE_SEARCH_URI} with args { exits: [\${exits.map((exit) => \`'\${exit}'\`).join(', ')}] } searches each exit's program source for its calls: a heavy operation (it reads every include of the program; minutes on a large program), so ask the user for confirmation before running it\`;
+}
+
 const modules = names.map((module) => ({ module, callers: callersOf(calls.rows, module) }));
 const sending = messages.map((message) => ({ class: message.class, number: message.number, callers: callersOf(sentRows, message.name) }));
 // Where a read is short, a module or a message without a row may still have one.
 const absent = [
-  // A customer exit is absent only where its program's source was searched whole.
-  ...(calls.incomplete === undefined
-    ? modules
-        .filter((module) => module.callers.length === 0)
-        .filter((module) => customerExitOf(module.module) === undefined || searched.has(customerExitOf(module.module).program))
-        .map((module) => module.module)
-    : []),
+  ...(calls.incomplete === undefined ? modules.filter((module) => module.callers.length === 0).map((module) => module.module) : []),
   ...(sent.incomplete === undefined ? sending.filter((message) => message.callers.length === 0).map((message) => \`\${message.class} \${message.number}\`) : []),
 ];
+const exitsAsked = names.filter(isCustomerExit);
 return stored({
+  ...(exitsAsked.length === 0 ? {} : { callers_from: callersFromWords(exitsAsked) }),
   ...(names.length === 0 ? {} : { modules }),
   ...(messages.length === 0 ? {} : { messages: sending }),
   ...(absent.length === 0 ? {} : { absent }),
@@ -32850,7 +32784,7 @@ return stored({ documents, route: 'helper-class', ...helper });
  * for each its spot, interface, implementations with their classes and whether each is active; stores each in a session resource, returns the index and counts.
  * @input {
  *   "type": "object",
- *   "description": "Reads the implementations of enhancements, which ADT lists for none of them: each one by ADT first, then what only SAP's tables hold by the SQL read, else by a temporary helper class; route names the last way taken. adt: a new BAdI's definition found by its exact name, its spot and interface read, the interface's where-used list naming its enhancement implementations, each read for its implementations, classes and active state; a classic BAdI's interface IF_EX_<name> (SAP's convention) and the classes its where-used list names, SAP's proxy left out; a customer exit's function, its group and the code of the includes it names, and on every route, where the index read gives it no caller, its calls in its program's source (SearchSource: the program, or a SAPL program's function group, with every include its source names, for CALL CUSTOMER-FUNCTION '<number>', which the cross-reference index does not always record, measured on premise; one search per program, reading each of its includes, so a large program takes minutes). sql (--enable-data-tools) adds what only the tables hold: for a new BAdI BADI_MAIN (single use, default class), and where ADT could not read it BADI_SPOT and BADI_IMPL (its active implementations); for a classic BAdI SXS_ATTR, SXS_INTER and SXC_EXIT, SXC_ATTR, SXC_CLASS; for a customer exit function MODSAP, MODACT and MODATTR, and who calls it from SAP's cross-reference index (CROSS, type F: CALL FUNCTION and CALL CUSTOMER-FUNCTION) with the programs of each calling include (D010INC). helper-class (--allow-workaround, no SQL read): the same tables read by a temporary helper class in the package and under the name the server gives, deleted at the end, also when a step failed. adt alone (neither): what only the tables hold (a customer exit's callers included) is a named gap. Takes the names, or the enhancement_calls table of a code-facts run. Creates nothing but the helper class.",
+ *   "description": "Reads the implementations of enhancements, which ADT lists for none of them: each one by ADT first, then what only SAP's tables hold by the SQL read, else by a temporary helper class; route names the last way taken. adt: a new BAdI's definition found by its exact name, its spot and interface read, the interface's where-used list naming its enhancement implementations, each read for its implementations, classes and active state; a classic BAdI's interface IF_EX_<name> (SAP's convention) and the classes its where-used list names, SAP's proxy left out; a customer exit's function, its group and the code of the includes it names. sql (--enable-data-tools) adds what only the tables hold: for a new BAdI BADI_MAIN (single use, default class), and where ADT could not read it BADI_SPOT and BADI_IMPL (its active implementations); for a classic BAdI SXS_ATTR, SXS_INTER and SXC_EXIT, SXC_ATTR, SXC_CLASS; for a customer exit function MODSAP, MODACT and MODATTR, and who calls it from SAP's cross-reference index (CROSS, type F: CALL FUNCTION and CALL CUSTOMER-FUNCTION) with the programs of each calling include (D010INC). helper-class (--allow-workaround, no SQL read): the same tables read by a temporary helper class in the package and under the name the server gives, deleted at the end, also when a step failed. adt alone (neither): what only the tables hold (a customer exit's callers included) is a named gap. A customer exit's callers come from the index alone, no source is searched: the answer names the script that searches the source, workaround/search-exit-callers-in-source.js, a heavy operation. Takes the names, or the enhancement_calls table of a code-facts run. Creates nothing but the helper class.",
  *   "properties": {
  *     "badis": {"type": "array", "items": {"type": ["string", "object"]}, "description": "With badis: new BAdIs (BAdI definitions of an enhancement spot), each its name, or { name, interface?, spot? } where the interface or the spot is known: a value given is used as it is."},
  *     "classic": {"type": "array", "items": {"type": ["string", "object"]}, "description": "With classic: classic BAdIs (BAdI definitions of SE18 of old), each its name, or { name, interface? } where the interface is known."},
@@ -32861,8 +32795,9 @@ return stored({ documents, route: 'helper-class', ...helper });
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { route, badis: [{ badi, spot?, interface?, single_use?, default_class?, implementations: [{ implementation, enhancement, class?, default?, active? }] }], classic: [{ badi, interface?, interface_by?, multiple_use?, filter_type?, internal?, migrated_to?, implementations?: [{ implementation, class?, active }], classes?: [], example_classes?: [] }], functions: [{ function, enhancement?, projects?: [{ project, status, active }], callers?: [{ include, programs }], function_group?, includes?: [{ include, lines?, created? }] }], absent?, gaps?, incomplete?, class_name?, deleted?, delete_failed? }: route adt, sql or helper-class, the last way taken, as said in the input; each enhancement asked for that SAP knows, with its implementations, none where none is there. A new BAdI's implementations, classes and active state are ADT's; where ADT could not read the BAdI, those BADI_IMPL holds, all active, its inactive ones a gap. On sql and helper-class: a classic one's implementations, each active as SXC_ATTR has it, beside the classes its interface's where-used list names where the tables give the same interface; a project is active where MODATTR has status A; a customer exit's callers are each include whose code calls it (CALL FUNCTION, CALL CUSTOMER-FUNCTION), with the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it, a call by a name held in a variable left out as the index leaves it out, beside its group and includes as ADT reads them; on every route, where the index read gives it no caller, each include of its program whose source calls it by CALL CUSTOMER-FUNCTION is its caller, with that program. On adt alone: a classic one's classes those its interface's where-used list names, SAP's proxy CL_EX_ left out — its implementing classes, SAP's example class CL_EXM_IM_ also named in example_classes, and any class that uses it —, interface_by convention where the interface was taken as IF_EX_<name>; a customer exit's group and the code of each include its function names, created false for one never created; what only the tables hold (single use, default class, a classic implementation, its activity and whether it uses SAP's example class, the SAP enhancement, project and CALL FUNCTION callers of a customer exit) is a gap. absent names each name SAP knows nothing of; gaps names each thing not known, { target, code, message }; incomplete is there only when a read served fewer rows or usages than SAP counts, or a source search was refused or left a source unread, a line for each such read, and the result is then not all there is; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, each enhancement a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+ *   "description": "The result, JSON { callers_from?, route, badis: [{ badi, spot?, interface?, single_use?, default_class?, implementations: [{ implementation, enhancement, class?, default?, active? }] }], classic: [{ badi, interface?, interface_by?, multiple_use?, filter_type?, internal?, migrated_to?, implementations?: [{ implementation, class?, active }], classes?: [], example_classes?: [] }], functions: [{ function, enhancement?, projects?: [{ project, status, active }], callers?: [{ include, programs }], function_group?, includes?: [{ include, lines?, created? }] }], absent?, gaps?, incomplete?, class_name?, deleted?, delete_failed? }: callers_from, first, only where a customer exit SAP knows was asked for: that its callers come from the cross-reference index alone (on route adt: that none was read), no source search ran (the index can miss a call), and the script that searches its program's source, a heavy operation to run only after asking the user; route adt, sql or helper-class, the last way taken, as said in the input; each enhancement asked for that SAP knows, with its implementations, none where none is there. A new BAdI's implementations, classes and active state are ADT's; where ADT could not read the BAdI, those BADI_IMPL holds, all active, its inactive ones a gap. On sql and helper-class: a classic one's implementations, each active as SXC_ATTR has it, beside the classes its interface's where-used list names where the tables give the same interface; a project is active where MODATTR has status A; a customer exit's callers are each include whose code calls it (CALL FUNCTION, CALL CUSTOMER-FUNCTION), with the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it, a call by a name held in a variable left out as the index leaves it out, beside its group and includes as ADT reads them. On adt alone: a classic one's classes those its interface's where-used list names, SAP's proxy CL_EX_ left out — its implementing classes, SAP's example class CL_EXM_IM_ also named in example_classes, and any class that uses it —, interface_by convention where the interface was taken as IF_EX_<name>; a customer exit's group and the code of each include its function names, created false for one never created; what only the tables hold (single use, default class, a classic implementation, its activity and whether it uses SAP's example class, the SAP enhancement, project and callers of a customer exit) is a gap. absent names each name SAP knows nothing of; gaps names each thing not known, { target, code, message }; incomplete is there only when a read served fewer rows or usages than SAP counts, a line for each such read, and the result is then not all there is; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, each enhancement a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
  *   "properties": {
+ *     "callers_from": {"type": "string"},
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
  *     "next": {"type": "array"},
@@ -32892,10 +32827,9 @@ return stored({ documents, route: 'helper-class', ...helper });
  * @calls GetWhereUsed
  * @calls GetFunctionModule
  * @calls GetInclude
- * @calls SearchSource
  * @calls ReadResource
  * @calls WriteResource
- * @route adt: tool GetEnhancementImpl, tool SearchObject, tool GetEnhancementSpot, tool GetWhereUsed, tool GetFunctionModule, tool GetInclude, tool SearchSource
+ * @route adt: tool GetEnhancementImpl, tool SearchObject, tool GetEnhancementSpot, tool GetWhereUsed, tool GetFunctionModule, tool GetInclude
  * @route sql: tool GetSqlQuery
  * @route helper-class: temporary-class
  * @kind onprem
@@ -33225,7 +33159,6 @@ const TOOL = {
   whereUsed: (type, name) => ['GetWhereUsed', { objects: [{ object_type: type, object_name: name }], detail: 'full' }],
   functionModule: (name) => ['GetFunctionModule', { function_module_name: name }],
   include: (name) => ['GetInclude', { include_name: name }],
-  sourceSearch: (query, target) => ['SearchSource', { query, objects: [target], exclude_comments: true, answer: 'snippets', detail: 'medium' }],
 };
 
 /** Runs \`work(item, key)\` over \`items\` on the keys 0..parallel-1; the results in the items' order. */
@@ -33745,7 +33678,7 @@ async function functionByAdt(name, key) {
     gaps.push({ target: name, code: 'function_unread', message: read.failed });
     return undefined;
   }
-  gaps.push({ target: name, code: 'tables_only', message: \`its SAP enhancement and the projects that hold it, with their status, are in MODSAP, MODACT and MODATTR, and who calls it by CALL FUNCTION in the cross-reference index (CROSS, D010INC), which this route does not read (its CALL CUSTOMER-FUNCTION calls are read from its program's source): \${TABLES_WAY}\` });
+  gaps.push({ target: name, code: 'tables_only', message: \`its SAP enhancement and the projects that hold it, with their status, are in MODSAP, MODACT and MODATTR, and who calls it in the cross-reference index (CROSS, D010INC), which this route does not read: \${TABLES_WAY}\` });
   const exit = { function: name };
   if (read.read.function_group_name !== undefined) exit.function_group = String(read.read.function_group_name).toUpperCase();
   exit.includes = [];
@@ -33764,99 +33697,6 @@ async function functionByAdt(name, key) {
     exit.includes.push({ include, lines: String(code.read.source ?? '').split('\\n') });
   }
   return exit;
-}
-
-// ---- the source: CALL CUSTOMER-FUNCTION, which the index may not record -------
-
-/**
- * A customer exit's program and number: EXIT_<program>_<number>, the number
- * three digits, as CALL CUSTOMER-FUNCTION '<number>' in <program> calls it;
- * \`undefined\` for any other name.
- */
-function customerExitOf(name) {
-  const end = name.lastIndexOf('_');
-  const number = name.slice(end + 1);
-  const program = name.slice('EXIT_'.length, end);
-  const digits = number.length === 3 && [...number].every((character) => character >= '0' && character <= '9');
-  if (!name.startsWith('EXIT_') || !digits || program === '') return undefined;
-  return { program, number };
-}
-
-/** What the source search reads for \`program\`: a function group's SAPL program as its group, else the program. */
-function searchTargetOf(program) {
-  const slash = program.startsWith('/') ? program.indexOf('/', 1) + 1 : 0;
-  const prefix = program.slice(0, slash);
-  const own = program.slice(slash);
-  if (own.startsWith('SAPL') && own.length > 4) return { object_type: 'FUGR/F', object_name: \`\${prefix}\${own.slice(4)}\` };
-  return { object_type: 'PROG/P', object_name: program };
-}
-
-const CUSTOMER_FUNCTION = 'CUSTOMER-FUNCTION';
-
-/**
- * The number a CALL CUSTOMER-FUNCTION statement names: the literal after
- * CUSTOMER-FUNCTION, as written; \`undefined\` when the statement shows none
- * (a comment holding the words included, the text before a \`"\` on the line).
- */
-function calledNumberOf(snippet) {
-  const text = String(snippet ?? '');
-  const at = text.toUpperCase().indexOf(CUSTOMER_FUNCTION);
-  if (at < 0 || text.slice(0, at).includes('"')) return undefined;
-  const open = text.indexOf("'", at + CUSTOMER_FUNCTION.length);
-  const close = open < 0 ? -1 : text.indexOf("'", open + 1);
-  if (close < 0 || text.slice(at + CUSTOMER_FUNCTION.length, open).trim() !== '') return undefined;
-  return text.slice(open + 1, close).trim();
-}
-
-/**
- * Each customer exit's calls in its program's source, as read-callers.js
- * reads them, where the index read here holds no call of it (\`known\`: the
- * exits it answered callers for): one search of the program with every
- * include its source names, for CALL CUSTOMER-FUNCTION, per program — on
- * every route. A map exit → the includes that call it; a search refused, or
- * one that left a source unread, is a line of \`incomplete\`.
- */
-async function sourceCallers(names, known) {
-  const exits = new Map();
-  for (const name of names) {
-    const exit = customerExitOf(name);
-    if (exit === undefined || known.has(name)) continue;
-    if (!exits.has(exit.program)) exits.set(exit.program, new Map());
-    exits.get(exit.program).set(exit.number, name);
-  }
-  const callers = new Map();
-  for (const [program, numbers] of exits) {
-    const what = \`the source of \${program} with its includes (SearchSource, \${CUSTOMER_FUNCTION})\`;
-    const found = await settled(() => call(...TOOL.sourceSearch(CUSTOMER_FUNCTION, searchTargetOf(program)), 0));
-    if (found.failed !== undefined) {
-      short.push(\`\${what}: the search was refused: \${found.failed}\`);
-      continue;
-    }
-    const unread = found.read.unread ?? [];
-    if (unread.length > 0 || found.read.truncated?.by_unread === true) {
-      short.push(\`\${what}: \${unread.length} sources could not be read and were not searched\${unread.length === 0 ? '' : \`: \${unread.map((source) => source.object_name).join(', ')}\`}\`);
-    }
-    for (const hit of found.read.results ?? []) {
-      const name = numbers.get(calledNumberOf(hit.snippet));
-      const include = String(hit.include ?? hit.object_name ?? '');
-      if (name === undefined || include === '') continue;
-      if (!callers.has(name)) callers.set(name, { program, includes: new Set() });
-      callers.get(name).includes.add(include);
-    }
-  }
-  return callers;
-}
-
-/** \`exit\`'s callers with those its program's source names, each include once, the program including it. */
-function withSourceCallers(exit, source) {
-  const found = source.get(exit.function);
-  if (found === undefined) return exit;
-  const callers = [...(exit.callers ?? [])];
-  for (const include of found.includes) {
-    if (!callers.some((caller) => caller.include === include)) callers.push({ include, programs: [found.program] });
-  }
-  callers.sort((first, second) => first.include.localeCompare(second.include));
-  return { ...exit, callers };
 }
 
 // ---- the run ----------------------------------------------------------------------
@@ -33893,8 +33733,6 @@ const found =
   tables === undefined
     ? { badis: adtFound('badi', badis.map((each) => each.name)), classic: adtFound('classic', classic.map((each) => each.name)), functions: adtFound('function', functions) }
     : { badis: badisWithTables(tables, byAdt.badi), classic: classicWithTables(tables, byAdt.classic), functions: functionsWithTables(tables, byAdt.function) };
-const fromSource = await sourceCallers(functions, new Set(found.functions.filter((exit) => (exit.callers ?? []).length > 0).map((exit) => exit.function)));
-found.functions = found.functions.map((exit) => withSourceCallers(exit, fromSource));
 // Where a read is short, a name without a row may still have one; route adt
 // tells absence only of a new BAdI its search did not find.
 const known = (list, key) => new Set(list.map((each) => each[key]));
@@ -33911,7 +33749,33 @@ const absent =
 /** What ADT could not give and the tables gave: its gap goes where the tables answered. */
 const TABLES_GAVE = ['tables_only', 'definition_unread', 'interface_unknown', 'implementations_unread', 'classes_unread'];
 const reported = gaps.filter((gap) => !absent.includes(gap.target) && !(tablesAnswered.has(gap.target) && TABLES_GAVE.includes(gap.code)));
+/** The library script that searches a customer exit's program source for its calls: a heavy operation, run only on the user's word. */
+const SOURCE_SEARCH_URI = 'mcp-abap://library/workaround/search-exit-callers-in-source.js';
+
+/** Whether \`name\` is a customer exit's function: EXIT_<program>_<number>, the number three digits. */
+function isCustomerExit(name) {
+  const end = name.lastIndexOf('_');
+  const number = name.slice(end + 1);
+  const digitsOnly = number.length === 3 && [...number].every((character) => character >= '0' && character <= '9');
+  return name.startsWith('EXIT_') && digitsOnly && end > 'EXIT_'.length;
+}
+
+/**
+ * What the answer says first where customer exits SAP knows were asked for:
+ * their callers come from SAP's cross-reference index alone (or, on route
+ * adt, were not read), no source search ran, and the script that searches
+ * the source, a heavy operation.
+ */
+function callersFromWords(exits, indexRead) {
+  const from = indexRead
+    ? \`the callers of \${exits.join(', ')} come from SAP's cross-reference index (CROSS) alone: no source search ran, and the index can miss a CALL CUSTOMER-FUNCTION call.\`
+    : \`no caller of \${exits.join(', ')} was read: the cross-reference index (CROSS) is read only with the SQL read or a helper class, and no source search ran.\`;
+  return \`\${from} \${SOURCE_SEARCH_URI} with args { exits: [\${exits.map((exit) => \`'\${exit}'\`).join(', ')}] } searches each exit's program source for its calls: a heavy operation (it reads every include of the program; minutes on a large program), so ask the user for confirmation before running it\`;
+}
+
+const exitsKnown = found.functions.map((each) => each.function).filter(isCustomerExit);
 return stored({
+  ...(exitsKnown.length === 0 ? {} : { callers_from: callersFromWords(exitsKnown, route !== 'adt') }),
   route,
   ...found,
   ...(absent.length === 0 ? {} : { absent }),
@@ -38985,6 +38849,289 @@ return action === 'read' ? readScreens() : writeScreen();
   },
   {
     group: 'workaround',
+    set: 'core',
+    name: 'search-exit-callers-in-source',
+    code: `/**
+ * @script search-exit-callers-in-source
+ * @description Searches the source of a customer exit's program (EXIT_<program>_<number>), every include of it, for CALL CUSTOMER-FUNCTION '<number>', which SAP's cross-reference index can miss:
+ * a heavy operation, minutes on a large program, run only after the user confirmed it; stores each exit in a session resource, returns the index and counts.
+ * @input {
+ *   "type": "object",
+ *   "description": "A heavy operation: ask the user for confirmation before running it. It reads every include of each program, so a large program takes minutes (about five for SAPMM06E, measured on premise). For each customer exit (EXIT_<program>_<number>) it searches its program's source (SearchSource: the program, or a SAPL program's function group, with every include its source names) for CALL CUSTOMER-FUNCTION '<number>', one search per program, and answers each include whose statement names the exit's number, a comment left out. Use it where read-callers.js or read-enhancements.js, which read SAP's cross-reference index alone, answer no caller of an exit, or to check what the index answered: the index does not always record a CALL CUSTOMER-FUNCTION (measured on premise). Creates nothing.",
+ *   "properties": {
+ *     "exits": {"type": "array", "items": {"type": "string"}, "description": "The customer exits, each by its function's name EXIT_<program>_<number>, the number three digits."}
+ *   },
+ *   "required": ["exits"]
+ * }
+ * @output {
+ *   "type": "object",
+ *   "description": "The result, JSON { exits: [{ exit, program, callers: [{ include, programs }] }], absent?, incomplete? }: each exit asked for, with its program and each include whose source calls it by CALL CUSTOMER-FUNCTION, with the program it was searched in; absent names each exit whose program's source was searched whole and holds no call of it; incomplete is there only when a search was refused or left a source unread, a line for each such search, and the result is then not all there is. It is stored unit by unit, each exit a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+ *   "properties": {
+ *     "stored_in": {"type": "string"},
+ *     "resources": {"type": "array"},
+ *     "next": {"type": "array"},
+ *     "counts": {"type": "object"},
+ *     "stored": {"type": "integer"},
+ *     "refused": {"type": "array"},
+ *     "absent": {"type": "array"},
+ *     "incomplete": {"type": "array"}
+ *   },
+ *   "required": ["stored_in", "resources", "next", "counts", "stored"]
+ * }
+ * @purpose Searches a customer exit's program source, every include, for its CALL CUSTOMER-FUNCTION calls: a heavy operation, run only after asking the user.
+ * @calls SearchSource
+ * @calls WriteResource
+ * @route adt: tool SearchSource
+ * @kind onprem
+ * @set core
+ * @group workaround
+ */
+
+// ---- the answer ------------------------------------------------------------
+
+/** The script, as its resources' descriptions name it. */
+const SCRIPT = 'search-exit-callers-in-source';
+
+/** The units the result is stored in: one customer exit's callers, each. */
+const UNITS = {
+  exits: {
+    list: true,
+    unit: (exit) => \`FUNC \${exit.exit}\`,
+    holds: (exit) => \`the calls of customer exit \${exit.exit} in the source of \${exit.program}: \${exit.callers.length} includes\`,
+  },
+};
+
+/**
+ * The answer (the library README, "What a script answers"): the result
+ * stored unit by unit, each unit of \`UNITS\` (a member of a list field, or a
+ * whole field) a session resource of its own, so a broad read is never
+ * refused whole by the store's bound of one resource; and an index of the
+ * units, each with its resource's URI and a line saying what it holds. The
+ * model is answered the index, the counts and the run's facts (its route,
+ * the helper class). A unit the store refuses alone is named in \`refused\`
+ * with the store's words, and the others are stored; an index the store
+ * refuses whole is stored in halves until each part is taken.
+ */
+async function stored(result) {
+  const facts = {};
+  const counts = {};
+  const units = [];
+  for (const [field, value] of Object.entries(result)) {
+    const kind = UNITS[field];
+    if (kind === undefined) {
+      if (value !== undefined) facts[field] = value;
+    } else if (kind.list) {
+      counts[field] = value.length;
+      for (const member of value) units.push({ of: field, unit: kind.unit(member), holds: kind.holds(member), value: member });
+    } else if (value !== undefined) {
+      units.push({ of: field, unit: kind.unit(value), holds: kind.holds(value), value });
+    }
+  }
+  const entries = new Array(units.length);
+  let next = 0;
+  const lane = async (key) => {
+    while (next < units.length) {
+      const at = next;
+      next += 1;
+      const unit = units[at];
+      const written = await writeResource(JSON.stringify(unit.value), \`\${SCRIPT} / \${unit.holds}\`, key);
+      entries[at] = { of: unit.of, unit: unit.unit, holds: unit.holds, ...written };
+    }
+  };
+  const lanes = [];
+  for (let key = 0; key < Math.min(mcp.parallelCalls, units.length); key += 1) lanes.push(lane(key));
+  await Promise.all(lanes);
+  const refused = entries.filter((entry) => entry.refused !== undefined).map((entry) => ({ of: entry.of, unit: entry.unit, refused: entry.refused }));
+  const parts = await indexParts(entries, { script: SCRIPT, ...facts, counts });
+  return {
+    ...facts,
+    counts,
+    stored: entries.length - refused.length,
+    ...(refused.length > 0 ? { refused } : {}),
+    stored_in: \`Stored in \${entries.length - refused.length + parts.length} resources of this session; read \${parts[0].uri} first.\`,
+    resources: parts,
+    next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: ReadResource the ones you need\` })),
+  };
+}
+
+/**
+ * Writes the index of \`entries\` with \`head\` as one resource, or, when the
+ * store refuses it whole, its two halves the same way: the parts in order,
+ * each \`{ uri, holds }\`. A single entry the store refuses is an error.
+ */
+async function indexParts(entries, head, first = 0) {
+  const last = first + entries.length;
+  const span = entries.length === 0 ? 'no unit' : \`units \${first + 1} to \${last}\`;
+  const holds = \`the index of \${SCRIPT}'s result, \${span}: each unit with what it holds and the URI of its resource, or why the store refused it\`;
+  const written = await writeResource(JSON.stringify({ ...head, first: first + 1, last, units: entries }), \`\${SCRIPT} / \${holds}\`, 0);
+  if (written.uri !== undefined) return [{ uri: written.uri, holds }];
+  if (entries.length < 2) throw new Error(\`WriteResource refused the index of \${SCRIPT}'s result: \${written.refused}\`);
+  const half = Math.ceil(entries.length / 2);
+  return [...(await indexParts(entries.slice(0, half), head, first)), ...(await indexParts(entries.slice(half), head, first + half))];
+}
+
+/**
+ * Writes \`text\` as a session resource: \`{ uri }\`, or \`{ refused }\` with the
+ * store's words when the store refuses it for its bound of one resource
+ * (\`resource_too_large\`, the consumer's to raise). Any other refusal is an
+ * error.
+ */
+async function writeResource(text, description, key) {
+  const answer = await mcp.call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
+  const words = answer.content
+    .filter((entry) => entry.type === 'text')
+    .map((entry) => entry.text)
+    .join('\\n');
+  if (!answer.isError) return { uri: JSON.parse(words).uri };
+  const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
+  if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
+  throw new Error(\`WriteResource: \${words}\`);
+}
+
+/** \`text\` on one line: its line breaks as blanks. */
+function oneLine(text) {
+  return String(text).split('\\r').join(' ').split('\\n').join(' ');
+}
+
+
+/** Whether \`text\` holds only upper-case letters, digits, \`_\`, \`/\` and \`$\`, at most \`most\`, and is not empty. */
+function plainName(text, most) {
+  if (text === '' || text.length > most) return false;
+  for (const character of text) {
+    const letter = character >= 'A' && character <= 'Z';
+    const digit = character >= '0' && character <= '9';
+    if (!letter && !digit && character !== '_' && character !== '/' && character !== '$') return false;
+  }
+  return true;
+}
+
+// ---- the exits ---------------------------------------------------------------
+
+/**
+ * A customer exit's program and number: EXIT_<program>_<number>, the number
+ * three digits, as CALL CUSTOMER-FUNCTION '<number>' in <program> calls it;
+ * \`undefined\` for any other name.
+ */
+function customerExitOf(name) {
+  const end = name.lastIndexOf('_');
+  const number = name.slice(end + 1);
+  const program = name.slice('EXIT_'.length, end);
+  const digits = number.length === 3 && [...number].every((character) => character >= '0' && character <= '9');
+  if (!name.startsWith('EXIT_') || !digits || program === '') return undefined;
+  return { program, number };
+}
+
+const asked = [];
+for (const [at, each] of (args.exits ?? []).entries()) {
+  const name = String(each ?? '').trim().toUpperCase();
+  if (!plainName(name, 30) || customerExitOf(name) === undefined) throw new Error(\`exits[\${at}] must be a customer exit's function: EXIT_<program>_<number>, the number three digits\`);
+  if (!asked.includes(name)) asked.push(name);
+}
+if (asked.length === 0) throw new Error('give exits: a customer exit, at least one');
+
+// ---- calls -----------------------------------------------------------------
+
+function textOf(answer) {
+  return answer.content
+    .filter((entry) => entry.type === 'text')
+    .map((entry) => entry.text)
+    .join('\\n');
+}
+
+/** What a search answered: its data, or, where it answered none, the words of the refusal. */
+function searchOf(answer) {
+  const text = textOf(answer);
+  const refused = (words) => ({ refused: words.split('\\n').join(' ').trim() });
+  if (answer.isError) return refused(text);
+  const structured = answer.structuredContent?.answer;
+  if (structured !== undefined && structured.kind !== 'unstructured') {
+    return structured.kind === 'answer' ? structured.data : refused(JSON.stringify(structured.errors ?? structured));
+  }
+  return text.startsWith('{') ? JSON.parse(text) : refused(text);
+}
+
+// ---- the source: CALL CUSTOMER-FUNCTION ------------------------------------------
+
+/** What the search reads for \`program\`: a function group's SAPL program as its group, else the program. */
+function searchTargetOf(program) {
+  const slash = program.startsWith('/') ? program.indexOf('/', 1) + 1 : 0;
+  const prefix = program.slice(0, slash);
+  const own = program.slice(slash);
+  if (own.startsWith('SAPL') && own.length > 4) return { object_type: 'FUGR/F', object_name: \`\${prefix}\${own.slice(4)}\` };
+  return { object_type: 'PROG/P', object_name: program };
+}
+
+const CUSTOMER_FUNCTION = 'CUSTOMER-FUNCTION';
+
+/**
+ * The number a CALL CUSTOMER-FUNCTION statement names: the literal after
+ * CUSTOMER-FUNCTION, as written; \`undefined\` when the statement shows none
+ * (a comment holding the words included, the text before a \`"\` on the line).
+ */
+function calledNumberOf(snippet) {
+  const text = String(snippet ?? '');
+  const at = text.toUpperCase().indexOf(CUSTOMER_FUNCTION);
+  if (at < 0 || text.slice(0, at).includes('"')) return undefined;
+  const open = text.indexOf("'", at + CUSTOMER_FUNCTION.length);
+  const close = open < 0 ? -1 : text.indexOf("'", open + 1);
+  if (close < 0 || text.slice(at + CUSTOMER_FUNCTION.length, open).trim() !== '') return undefined;
+  return text.slice(open + 1, close).trim();
+}
+
+/** The exits asked for, by program: number → name. */
+const byProgram = new Map();
+for (const name of asked) {
+  const exit = customerExitOf(name);
+  if (!byProgram.has(exit.program)) byProgram.set(exit.program, new Map());
+  byProgram.get(exit.program).set(exit.number, name);
+}
+
+/**
+ * One search of each program with every include its source names, for
+ * CALL CUSTOMER-FUNCTION (each include read once, so a large program takes
+ * minutes). Each hit whose number is an exit asked for is a caller of that
+ * exit; a search refused, or one that left a source unread, is a line of
+ * \`incomplete\`, and its exits are then not absent.
+ */
+const short = [];
+const searched = new Set();
+const callers = new Map(asked.map((name) => [name, new Set()]));
+for (const [program, numbers] of byProgram) {
+  const target = searchTargetOf(program);
+  const what = \`the source of \${program} with its includes (SearchSource, \${CUSTOMER_FUNCTION})\`;
+  const answer = await mcp.call('SearchSource', { query: CUSTOMER_FUNCTION, objects: [target], exclude_comments: true, answer: 'snippets', detail: 'medium' }, { session: 0 });
+  const found = searchOf(answer);
+  if (found.refused !== undefined) {
+    short.push(\`\${what}: the search was refused: \${found.refused}\`);
+    continue;
+  }
+  const unread = found.unread ?? [];
+  if (unread.length > 0 || found.truncated?.by_unread === true) {
+    short.push(\`\${what}: \${unread.length} sources could not be read and were not searched\${unread.length === 0 ? '' : \`: \${unread.map((source) => source.object_name).join(', ')}\`}\`);
+  } else {
+    searched.add(program);
+  }
+  for (const hit of found.results ?? []) {
+    const name = numbers.get(calledNumberOf(hit.snippet));
+    const include = String(hit.include ?? hit.object_name ?? '');
+    if (name !== undefined && include !== '') callers.get(name).add(include);
+  }
+}
+
+const exits = asked.map((name) => {
+  const { program } = customerExitOf(name);
+  return { exit: name, program, callers: [...callers.get(name)].sort().map((include) => ({ include, programs: [program] })) };
+});
+const absent = exits.filter((exit) => exit.callers.length === 0 && searched.has(exit.program)).map((exit) => exit.exit);
+return stored({
+  exits,
+  ...(absent.length === 0 ? {} : { absent }),
+  ...(short.length === 0 ? {} : { incomplete: short }),
+});
+`,
+  },
+  {
+    group: 'workaround',
     set: 'compact',
     name: 'abapgit-branch-info',
     code: `/**
@@ -40966,7 +41113,7 @@ return answered(result.logs, result.refused, helper, 'sql+helper-class', read.in
  * from SAP's cross-reference index, where the where-used list refuses a customer exit, and beside the where-used list of one message (HandlerSearch where_used, MSAG/NN): the callers, each include with its programs; stores each module and message in a session resource, returns the index and counts.
  * @input {
  *   "type": "object",
- *   "description": "Reads who calls function modules and where messages are sent, from SAP's cross-reference index (table CROSS: type F for CALL FUNCTION and CALL CUSTOMER-FUNCTION, type N for a MESSAGE statement), with the SQL read where the server serves it (--enable-data-tools; else it says so): each include that calls a module or sends a message, with the programs that include it (D010INC). Use it for the callers of a customer exit (EXIT_<program>_<number>), whose where-used list SAP refuses, and, beside the where-used list of one message (HandlerSearch where_used, MSAG/NN), for where a message is sent as the index records it. A call by a name held in a variable, and a message whose class or number is held in a variable, are uses the index does not name. A customer exit the index holds no call of is searched in its program's source (HandlerSearch search_source: the program, or a SAPL program's function group, with every include its source names, for CALL CUSTOMER-FUNCTION '<number>', which the index does not always record, measured on premise): one search per program, reading each of its includes, so a large program takes minutes; an exit the index holds a call of is not searched. Creates nothing.",
+ *   "description": "Reads who calls function modules and where messages are sent, from SAP's cross-reference index (table CROSS: type F for CALL FUNCTION and CALL CUSTOMER-FUNCTION, type N for a MESSAGE statement), with the SQL read where the server serves it (--enable-data-tools; else it says so): each include that calls a module or sends a message, with the programs that include it (D010INC). Use it for the callers of a customer exit (EXIT_<program>_<number>), whose where-used list SAP refuses, and, beside the where-used list of one message (HandlerSearch where_used, MSAG/NN), for where a message is sent as the index records it. A call by a name held in a variable, and a message whose class or number is held in a variable, are uses the index does not name. No source is searched: the index can miss a customer exit's CALL CUSTOMER-FUNCTION, and the answer names the script that searches the source, workaround/search-exit-callers-in-source.js, a heavy operation. Creates nothing.",
  *   "properties": {
  *     "modules": {"type": "array", "items": {"type": "string"}, "description": "With modules: the function modules, by name (a group is never needed)."},
  *     "messages": {"type": "array", "items": {"type": "object", "properties": {"class": {"type": "string"}, "number": {"type": ["integer", "string"]}}, "required": ["class", "number"]}, "description": "With messages: the messages, each { class, number }: its message class and its number (up to three digits)."}
@@ -40975,8 +41122,9 @@ return answered(result.logs, result.refused, helper, 'sql+helper-class', read.in
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { modules: [{ module, callers: [{ include, programs }] }], messages: [{ class, number, callers: [{ include, programs }] }], absent?, incomplete? }: each module and each message asked for, with each include whose code calls the module or sends the message, by name, and the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it; a message's number has three digits; absent names each module, and each message as <class> <number>, the index holds no use of, a customer exit only where its program's source was searched whole and holds no call of it either; incomplete is there only when an SQL read served fewer rows than SAP counts, or a source search was refused or left a source unread, a line for each such read, and the result is then not all there is. It is stored unit by unit, each module and each message a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+ *   "description": "The result, JSON { callers_from?, modules: [{ module, callers: [{ include, programs }] }], messages: [{ class, number, callers: [{ include, programs }] }], absent?, incomplete? }: each module and each message asked for, with each include whose code calls the module or sends the message, by name, and the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it; a message's number has three digits; callers_from, first, only where a customer exit was asked for: that its callers come from the index alone, no source search ran (the index can miss a call), and the script that searches its program's source, a heavy operation to run only after asking the user; absent names each module, and each message as <class> <number>, the index holds no use of; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each module and each message a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
  *   "properties": {
+ *     "callers_from": {"type": "string"},
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
  *     "next": {"type": "array"},
@@ -40990,9 +41138,8 @@ return answered(result.logs, result.refused, helper, 'sql+helper-class', read.in
  * }
  * @purpose Reads who calls function modules and customer exits, and where messages are sent, from SAP's cross-reference index: each include and its programs.
  * @calls HandlerGetData
- * @calls HandlerSearch search_source
  * @calls HandlerResource write
- * @route sql: tool HandlerGetData, tool HandlerSearch
+ * @route sql: tool HandlerGetData
  * @kind onprem
  * @needs datapreview/freestyle
  * @tables CROSS, D010INC
@@ -41277,88 +41424,6 @@ for (const read of [calls, sent]) {
   if (read.refused !== undefined) throw lacking(INDEX, [\`the SQL read (HandlerGetData: start the server with --enable-data-tools; \${read.refused})\`]);
 }
 const short = [calls, sent].filter((read) => read.incomplete !== undefined).map((read) => read.incomplete);
-
-// ---- the source: CALL CUSTOMER-FUNCTION, which the index may not record -------
-
-/**
- * A customer exit's program and number: EXIT_<program>_<number>, the number
- * three digits, as CALL CUSTOMER-FUNCTION '<number>' in <program> calls it;
- * \`undefined\` for any other module.
- */
-function customerExitOf(name) {
-  const end = name.lastIndexOf('_');
-  const number = name.slice(end + 1);
-  const program = name.slice('EXIT_'.length, end);
-  if (!name.startsWith('EXIT_') || number.length !== 3 || !digits(number) || program === '') return undefined;
-  return { program, number };
-}
-
-/** What the source search reads for \`program\`: a function group's SAPL program as its group, else the program. */
-function searchTargetOf(program) {
-  const slash = program.startsWith('/') ? program.indexOf('/', 1) + 1 : 0;
-  const prefix = program.slice(0, slash);
-  const own = program.slice(slash);
-  if (own.startsWith('SAPL') && own.length > 4) return { object_type: 'FUGR/F', object_name: \`\${prefix}\${own.slice(4)}\` };
-  return { object_type: 'PROG/P', object_name: program };
-}
-
-const CUSTOMER_FUNCTION = 'CUSTOMER-FUNCTION';
-
-/**
- * The number a CALL CUSTOMER-FUNCTION statement names: the literal after
- * CUSTOMER-FUNCTION, as written; \`undefined\` when the statement shows none
- * (a comment holding the words included, the text before a \`"\` on the line).
- */
-function calledNumberOf(snippet) {
-  const text = String(snippet ?? '');
-  const at = text.toUpperCase().indexOf(CUSTOMER_FUNCTION);
-  if (at < 0 || text.slice(0, at).includes('"')) return undefined;
-  const open = text.indexOf("'", at + CUSTOMER_FUNCTION.length);
-  const close = open < 0 ? -1 : text.indexOf("'", open + 1);
-  if (close < 0 || text.slice(at + CUSTOMER_FUNCTION.length, open).trim() !== '') return undefined;
-  return text.slice(open + 1, close).trim();
-}
-
-/**
- * Where the index holds no call of a customer exit, its calls in its
- * program's source: one search of the program with every include its source
- * names, for CALL CUSTOMER-FUNCTION, per program (each include read once: a
- * large program takes minutes, so an exit the index answers is not searched).
- * Each hit whose number is an exit asked for is a caller row of that exit; a
- * search refused, or one that left a source unread, is a line of
- * \`incomplete\`.
- */
-const exits = new Map();
-for (const name of names) {
-  const exit = customerExitOf(name);
-  if (exit === undefined || calls.rows.some((row) => cell(row, 'NAME') === name)) continue;
-  if (!exits.has(exit.program)) exits.set(exit.program, new Map());
-  exits.get(exit.program).set(exit.number, name);
-}
-const searched = new Set();
-const sourceRows = [];
-for (const [program, numbers] of exits) {
-  const target = searchTargetOf(program);
-  const what = \`the source of \${program} with its includes (HandlerSearch search_source, \${CUSTOMER_FUNCTION})\`;
-  const answer = await mcp.call('HandlerSearch', { action: 'search_source', query: CUSTOMER_FUNCTION, source_objects: [{ object_adt_type: target.object_type, object_name: target.object_name }], exclude_comments: true, answer: 'snippets', detail: 'medium' }, { session: 0 });
-  const found = tableOf(answer);
-  if (found.refused !== undefined) {
-    short.push(\`\${what}: the search was refused: \${found.refused}\`);
-    continue;
-  }
-  const unread = found.unread ?? [];
-  if (unread.length > 0 || found.truncated?.by_unread === true) {
-    short.push(\`\${what}: \${unread.length} sources could not be read and were not searched\${unread.length === 0 ? '' : \`: \${unread.map((source) => source.object_name).join(', ')}\`}\`);
-  } else {
-    searched.add(program);
-  }
-  for (const hit of found.results ?? []) {
-    const module = numbers.get(calledNumberOf(hit.snippet));
-    const include = String(hit.include ?? hit.object_name ?? '');
-    if (module !== undefined && include !== '') sourceRows.push({ NAME: module, INCLUDE: include });
-  }
-}
-calls.rows = [...calls.rows, ...sourceRows];
 // A pattern also matches another class's message: only the asked names stay.
 const sentRows = sent.rows.filter((row) => messages.some((message) => message.name === cell(row, 'NAME')));
 const includes = [...new Set([...calls.rows, ...sentRows].map((row) => cell(row, 'INCLUDE')).filter((include) => include !== ''))].sort();
@@ -41386,20 +41451,36 @@ function callersOf(rows, name) {
     });
 }
 
+/** The library script that searches a customer exit's program source for its calls: a heavy operation, run only on the user's word. */
+const SOURCE_SEARCH_URI = 'mcp-abap://library/workaround/search-exit-callers-in-source.js';
+
+/** Whether \`name\` is a customer exit's function: EXIT_<program>_<number>, the number three digits. */
+function isCustomerExit(name) {
+  const end = name.lastIndexOf('_');
+  const number = name.slice(end + 1);
+  const digitsOnly = number.length === 3 && [...number].every((character) => character >= '0' && character <= '9');
+  return name.startsWith('EXIT_') && digitsOnly && end > 'EXIT_'.length;
+}
+
+/**
+ * What the answer says first where customer exits were asked for: their
+ * callers come from SAP's cross-reference index alone, no source search ran,
+ * and the script that searches the source, a heavy operation.
+ */
+function callersFromWords(exits) {
+  return \`the callers of \${exits.join(', ')} come from SAP's cross-reference index (CROSS) alone: no source search ran, and the index can miss a CALL CUSTOMER-FUNCTION call. \${SOURCE_SEARCH_URI} with args { exits: [\${exits.map((exit) => \`'\${exit}'\`).join(', ')}] } searches each exit's program source for its calls: a heavy operation (it reads every include of the program; minutes on a large program), so ask the user for confirmation before running it\`;
+}
+
 const modules = names.map((module) => ({ module, callers: callersOf(calls.rows, module) }));
 const sending = messages.map((message) => ({ class: message.class, number: message.number, callers: callersOf(sentRows, message.name) }));
 // Where a read is short, a module or a message without a row may still have one.
 const absent = [
-  // A customer exit is absent only where its program's source was searched whole.
-  ...(calls.incomplete === undefined
-    ? modules
-        .filter((module) => module.callers.length === 0)
-        .filter((module) => customerExitOf(module.module) === undefined || searched.has(customerExitOf(module.module).program))
-        .map((module) => module.module)
-    : []),
+  ...(calls.incomplete === undefined ? modules.filter((module) => module.callers.length === 0).map((module) => module.module) : []),
   ...(sent.incomplete === undefined ? sending.filter((message) => message.callers.length === 0).map((message) => \`\${message.class} \${message.number}\`) : []),
 ];
+const exitsAsked = names.filter(isCustomerExit);
 return stored({
+  ...(exitsAsked.length === 0 ? {} : { callers_from: callersFromWords(exitsAsked) }),
   ...(names.length === 0 ? {} : { modules }),
   ...(messages.length === 0 ? {} : { messages: sending }),
   ...(absent.length === 0 ? {} : { absent }),
@@ -42593,7 +42674,7 @@ return stored({ documents, route: 'helper-class', ...helper });
  * for each its spot, interface, implementations with their classes and whether each is active; stores each in a session resource, returns the index and counts.
  * @input {
  *   "type": "object",
- *   "description": "Reads the implementations of enhancements, which ADT lists for none of them: each one by ADT first, then what only SAP's tables hold by the SQL read, else by a temporary helper class; route names the last way taken. adt: a new BAdI's definition found by its exact name, its spot and interface read, the interface's where-used list naming its enhancement implementations, each read for its implementations, classes and active state; a classic BAdI's interface IF_EX_<name> (SAP's convention) and the classes its where-used list names, SAP's proxy left out; a customer exit's function, its group and the code of the includes it names, and on every route, where the index read gives it no caller, its calls in its program's source (HandlerSearch search_source: the program, or a SAPL program's function group, with every include its source names, for CALL CUSTOMER-FUNCTION '<number>', which the cross-reference index does not always record, measured on premise; one search per program, reading each of its includes, so a large program takes minutes). sql (--enable-data-tools) adds what only the tables hold: for a new BAdI BADI_MAIN (single use, default class), and where ADT could not read it BADI_SPOT and BADI_IMPL (its active implementations); for a classic BAdI SXS_ATTR, SXS_INTER and SXC_EXIT, SXC_ATTR, SXC_CLASS; for a customer exit function MODSAP, MODACT and MODATTR, and who calls it from SAP's cross-reference index (CROSS, type F: CALL FUNCTION and CALL CUSTOMER-FUNCTION) with the programs of each calling include (D010INC). helper-class (--allow-workaround, no SQL read): the same tables read by a temporary helper class in the package and under the name the server gives, deleted at the end, also when a step failed. adt alone (neither): what only the tables hold (a customer exit's callers included) is a named gap. Takes the names, or the enhancement_calls table of a code-facts run. Creates nothing but the helper class.",
+ *   "description": "Reads the implementations of enhancements, which ADT lists for none of them: each one by ADT first, then what only SAP's tables hold by the SQL read, else by a temporary helper class; route names the last way taken. adt: a new BAdI's definition found by its exact name, its spot and interface read, the interface's where-used list naming its enhancement implementations, each read for its implementations, classes and active state; a classic BAdI's interface IF_EX_<name> (SAP's convention) and the classes its where-used list names, SAP's proxy left out; a customer exit's function, its group and the code of the includes it names. sql (--enable-data-tools) adds what only the tables hold: for a new BAdI BADI_MAIN (single use, default class), and where ADT could not read it BADI_SPOT and BADI_IMPL (its active implementations); for a classic BAdI SXS_ATTR, SXS_INTER and SXC_EXIT, SXC_ATTR, SXC_CLASS; for a customer exit function MODSAP, MODACT and MODATTR, and who calls it from SAP's cross-reference index (CROSS, type F: CALL FUNCTION and CALL CUSTOMER-FUNCTION) with the programs of each calling include (D010INC). helper-class (--allow-workaround, no SQL read): the same tables read by a temporary helper class in the package and under the name the server gives, deleted at the end, also when a step failed. adt alone (neither): what only the tables hold (a customer exit's callers included) is a named gap. A customer exit's callers come from the index alone, no source is searched: the answer names the script that searches the source, workaround/search-exit-callers-in-source.js, a heavy operation. Takes the names, or the enhancement_calls table of a code-facts run. Creates nothing but the helper class.",
  *   "properties": {
  *     "badis": {"type": "array", "items": {"type": ["string", "object"]}, "description": "With badis: new BAdIs (BAdI definitions of an enhancement spot), each its name, or { name, interface?, spot? } where the interface or the spot is known: a value given is used as it is."},
  *     "classic": {"type": "array", "items": {"type": ["string", "object"]}, "description": "With classic: classic BAdIs (BAdI definitions of SE18 of old), each its name, or { name, interface? } where the interface is known."},
@@ -42604,8 +42685,9 @@ return stored({ documents, route: 'helper-class', ...helper });
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { route, badis: [{ badi, spot?, interface?, single_use?, default_class?, implementations: [{ implementation, enhancement, class?, default?, active? }] }], classic: [{ badi, interface?, interface_by?, multiple_use?, filter_type?, internal?, migrated_to?, implementations?: [{ implementation, class?, active }], classes?: [], example_classes?: [] }], functions: [{ function, enhancement?, projects?: [{ project, status, active }], callers?: [{ include, programs }], function_group?, includes?: [{ include, lines?, created? }] }], absent?, gaps?, incomplete?, class_name?, deleted?, delete_failed? }: route adt, sql or helper-class, the last way taken, as said in the input; each enhancement asked for that SAP knows, with its implementations, none where none is there. A new BAdI's implementations, classes and active state are ADT's; where ADT could not read the BAdI, those BADI_IMPL holds, all active, its inactive ones a gap. On sql and helper-class: a classic one's implementations, each active as SXC_ATTR has it, beside the classes its interface's where-used list names where the tables give the same interface; a project is active where MODATTR has status A; a customer exit's callers are each include whose code calls it (CALL FUNCTION, CALL CUSTOMER-FUNCTION), with the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it, a call by a name held in a variable left out as the index leaves it out, beside its group and includes as ADT reads them; on every route, where the index read gives it no caller, each include of its program whose source calls it by CALL CUSTOMER-FUNCTION is its caller, with that program. On adt alone: a classic one's classes those its interface's where-used list names, SAP's proxy CL_EX_ left out — its implementing classes, SAP's example class CL_EXM_IM_ also named in example_classes, and any class that uses it —, interface_by convention where the interface was taken as IF_EX_<name>; a customer exit's group and the code of each include its function names, created false for one never created; what only the tables hold (single use, default class, a classic implementation, its activity and whether it uses SAP's example class, the SAP enhancement, project and CALL FUNCTION callers of a customer exit) is a gap. absent names each name SAP knows nothing of; gaps names each thing not known, { target, code, message }; incomplete is there only when a read served fewer rows or usages than SAP counts, or a source search was refused or left a source unread, a line for each such read, and the result is then not all there is; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, each enhancement a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+ *   "description": "The result, JSON { callers_from?, route, badis: [{ badi, spot?, interface?, single_use?, default_class?, implementations: [{ implementation, enhancement, class?, default?, active? }] }], classic: [{ badi, interface?, interface_by?, multiple_use?, filter_type?, internal?, migrated_to?, implementations?: [{ implementation, class?, active }], classes?: [], example_classes?: [] }], functions: [{ function, enhancement?, projects?: [{ project, status, active }], callers?: [{ include, programs }], function_group?, includes?: [{ include, lines?, created? }] }], absent?, gaps?, incomplete?, class_name?, deleted?, delete_failed? }: callers_from, first, only where a customer exit SAP knows was asked for: that its callers come from the cross-reference index alone (on route adt: that none was read), no source search ran (the index can miss a call), and the script that searches its program's source, a heavy operation to run only after asking the user; route adt, sql or helper-class, the last way taken, as said in the input; each enhancement asked for that SAP knows, with its implementations, none where none is there. A new BAdI's implementations, classes and active state are ADT's; where ADT could not read the BAdI, those BADI_IMPL holds, all active, its inactive ones a gap. On sql and helper-class: a classic one's implementations, each active as SXC_ATTR has it, beside the classes its interface's where-used list names where the tables give the same interface; a project is active where MODATTR has status A; a customer exit's callers are each include whose code calls it (CALL FUNCTION, CALL CUSTOMER-FUNCTION), with the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it, a call by a name held in a variable left out as the index leaves it out, beside its group and includes as ADT reads them. On adt alone: a classic one's classes those its interface's where-used list names, SAP's proxy CL_EX_ left out — its implementing classes, SAP's example class CL_EXM_IM_ also named in example_classes, and any class that uses it —, interface_by convention where the interface was taken as IF_EX_<name>; a customer exit's group and the code of each include its function names, created false for one never created; what only the tables hold (single use, default class, a classic implementation, its activity and whether it uses SAP's example class, the SAP enhancement, project and callers of a customer exit) is a gap. absent names each name SAP knows nothing of; gaps names each thing not known, { target, code, message }; incomplete is there only when a read served fewer rows or usages than SAP counts, a line for each such read, and the result is then not all there is; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, each enhancement a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
  *   "properties": {
+ *     "callers_from": {"type": "string"},
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
  *     "next": {"type": "array"},
@@ -42630,7 +42712,6 @@ return stored({ documents, route: 'helper-class', ...helper });
  * @calls HandlerSearch search_object
  * @calls HandlerRead ENHANCEMENT_SPOT
  * @calls HandlerSearch where_used
- * @calls HandlerSearch search_source
  * @calls HandlerRead FUNCTION_MODULE
  * @calls HandlerRead INCLUDE
  * @calls HandlerResource read
@@ -42979,7 +43060,6 @@ const TOOL = {
   whereUsed: (type, name) => ['HandlerSearch', { action: 'where_used', objects: [{ object_type: type, object_name: name }], detail: 'full' }],
   functionModule: (name) => ['HandlerRead', { object_type: 'FUNCTION_MODULE', object_name: name }],
   include: (name) => ['HandlerRead', { object_type: 'INCLUDE', object_name: name }],
-  sourceSearch: (query, target) => ['HandlerSearch', { action: 'search_source', query, source_objects: [{ object_adt_type: target.object_type, object_name: target.object_name }], exclude_comments: true, answer: 'snippets', detail: 'medium' }],
 };
 
 /** Runs \`work(item, key)\` over \`items\` on the keys 0..parallel-1; the results in the items' order. */
@@ -43499,7 +43579,7 @@ async function functionByAdt(name, key) {
     gaps.push({ target: name, code: 'function_unread', message: read.failed });
     return undefined;
   }
-  gaps.push({ target: name, code: 'tables_only', message: \`its SAP enhancement and the projects that hold it, with their status, are in MODSAP, MODACT and MODATTR, and who calls it by CALL FUNCTION in the cross-reference index (CROSS, D010INC), which this route does not read (its CALL CUSTOMER-FUNCTION calls are read from its program's source): \${TABLES_WAY}\` });
+  gaps.push({ target: name, code: 'tables_only', message: \`its SAP enhancement and the projects that hold it, with their status, are in MODSAP, MODACT and MODATTR, and who calls it in the cross-reference index (CROSS, D010INC), which this route does not read: \${TABLES_WAY}\` });
   const exit = { function: name };
   if (read.read.function_group_name !== undefined) exit.function_group = String(read.read.function_group_name).toUpperCase();
   exit.includes = [];
@@ -43518,99 +43598,6 @@ async function functionByAdt(name, key) {
     exit.includes.push({ include, lines: String(code.read.source ?? '').split('\\n') });
   }
   return exit;
-}
-
-// ---- the source: CALL CUSTOMER-FUNCTION, which the index may not record -------
-
-/**
- * A customer exit's program and number: EXIT_<program>_<number>, the number
- * three digits, as CALL CUSTOMER-FUNCTION '<number>' in <program> calls it;
- * \`undefined\` for any other name.
- */
-function customerExitOf(name) {
-  const end = name.lastIndexOf('_');
-  const number = name.slice(end + 1);
-  const program = name.slice('EXIT_'.length, end);
-  const digits = number.length === 3 && [...number].every((character) => character >= '0' && character <= '9');
-  if (!name.startsWith('EXIT_') || !digits || program === '') return undefined;
-  return { program, number };
-}
-
-/** What the source search reads for \`program\`: a function group's SAPL program as its group, else the program. */
-function searchTargetOf(program) {
-  const slash = program.startsWith('/') ? program.indexOf('/', 1) + 1 : 0;
-  const prefix = program.slice(0, slash);
-  const own = program.slice(slash);
-  if (own.startsWith('SAPL') && own.length > 4) return { object_type: 'FUGR/F', object_name: \`\${prefix}\${own.slice(4)}\` };
-  return { object_type: 'PROG/P', object_name: program };
-}
-
-const CUSTOMER_FUNCTION = 'CUSTOMER-FUNCTION';
-
-/**
- * The number a CALL CUSTOMER-FUNCTION statement names: the literal after
- * CUSTOMER-FUNCTION, as written; \`undefined\` when the statement shows none
- * (a comment holding the words included, the text before a \`"\` on the line).
- */
-function calledNumberOf(snippet) {
-  const text = String(snippet ?? '');
-  const at = text.toUpperCase().indexOf(CUSTOMER_FUNCTION);
-  if (at < 0 || text.slice(0, at).includes('"')) return undefined;
-  const open = text.indexOf("'", at + CUSTOMER_FUNCTION.length);
-  const close = open < 0 ? -1 : text.indexOf("'", open + 1);
-  if (close < 0 || text.slice(at + CUSTOMER_FUNCTION.length, open).trim() !== '') return undefined;
-  return text.slice(open + 1, close).trim();
-}
-
-/**
- * Each customer exit's calls in its program's source, as read-callers.js
- * reads them, where the index read here holds no call of it (\`known\`: the
- * exits it answered callers for): one search of the program with every
- * include its source names, for CALL CUSTOMER-FUNCTION, per program — on
- * every route. A map exit → the includes that call it; a search refused, or
- * one that left a source unread, is a line of \`incomplete\`.
- */
-async function sourceCallers(names, known) {
-  const exits = new Map();
-  for (const name of names) {
-    const exit = customerExitOf(name);
-    if (exit === undefined || known.has(name)) continue;
-    if (!exits.has(exit.program)) exits.set(exit.program, new Map());
-    exits.get(exit.program).set(exit.number, name);
-  }
-  const callers = new Map();
-  for (const [program, numbers] of exits) {
-    const what = \`the source of \${program} with its includes (HandlerSearch search_source, \${CUSTOMER_FUNCTION})\`;
-    const found = await settled(() => call(...TOOL.sourceSearch(CUSTOMER_FUNCTION, searchTargetOf(program)), 0));
-    if (found.failed !== undefined) {
-      short.push(\`\${what}: the search was refused: \${found.failed}\`);
-      continue;
-    }
-    const unread = found.read.unread ?? [];
-    if (unread.length > 0 || found.read.truncated?.by_unread === true) {
-      short.push(\`\${what}: \${unread.length} sources could not be read and were not searched\${unread.length === 0 ? '' : \`: \${unread.map((source) => source.object_name).join(', ')}\`}\`);
-    }
-    for (const hit of found.read.results ?? []) {
-      const name = numbers.get(calledNumberOf(hit.snippet));
-      const include = String(hit.include ?? hit.object_name ?? '');
-      if (name === undefined || include === '') continue;
-      if (!callers.has(name)) callers.set(name, { program, includes: new Set() });
-      callers.get(name).includes.add(include);
-    }
-  }
-  return callers;
-}
-
-/** \`exit\`'s callers with those its program's source names, each include once, the program including it. */
-function withSourceCallers(exit, source) {
-  const found = source.get(exit.function);
-  if (found === undefined) return exit;
-  const callers = [...(exit.callers ?? [])];
-  for (const include of found.includes) {
-    if (!callers.some((caller) => caller.include === include)) callers.push({ include, programs: [found.program] });
-  }
-  callers.sort((first, second) => first.include.localeCompare(second.include));
-  return { ...exit, callers };
 }
 
 // ---- the run ----------------------------------------------------------------------
@@ -43647,8 +43634,6 @@ const found =
   tables === undefined
     ? { badis: adtFound('badi', badis.map((each) => each.name)), classic: adtFound('classic', classic.map((each) => each.name)), functions: adtFound('function', functions) }
     : { badis: badisWithTables(tables, byAdt.badi), classic: classicWithTables(tables, byAdt.classic), functions: functionsWithTables(tables, byAdt.function) };
-const fromSource = await sourceCallers(functions, new Set(found.functions.filter((exit) => (exit.callers ?? []).length > 0).map((exit) => exit.function)));
-found.functions = found.functions.map((exit) => withSourceCallers(exit, fromSource));
 // Where a read is short, a name without a row may still have one; route adt
 // tells absence only of a new BAdI its search did not find.
 const known = (list, key) => new Set(list.map((each) => each[key]));
@@ -43665,7 +43650,33 @@ const absent =
 /** What ADT could not give and the tables gave: its gap goes where the tables answered. */
 const TABLES_GAVE = ['tables_only', 'definition_unread', 'interface_unknown', 'implementations_unread', 'classes_unread'];
 const reported = gaps.filter((gap) => !absent.includes(gap.target) && !(tablesAnswered.has(gap.target) && TABLES_GAVE.includes(gap.code)));
+/** The library script that searches a customer exit's program source for its calls: a heavy operation, run only on the user's word. */
+const SOURCE_SEARCH_URI = 'mcp-abap://library/workaround/search-exit-callers-in-source.js';
+
+/** Whether \`name\` is a customer exit's function: EXIT_<program>_<number>, the number three digits. */
+function isCustomerExit(name) {
+  const end = name.lastIndexOf('_');
+  const number = name.slice(end + 1);
+  const digitsOnly = number.length === 3 && [...number].every((character) => character >= '0' && character <= '9');
+  return name.startsWith('EXIT_') && digitsOnly && end > 'EXIT_'.length;
+}
+
+/**
+ * What the answer says first where customer exits SAP knows were asked for:
+ * their callers come from SAP's cross-reference index alone (or, on route
+ * adt, were not read), no source search ran, and the script that searches
+ * the source, a heavy operation.
+ */
+function callersFromWords(exits, indexRead) {
+  const from = indexRead
+    ? \`the callers of \${exits.join(', ')} come from SAP's cross-reference index (CROSS) alone: no source search ran, and the index can miss a CALL CUSTOMER-FUNCTION call.\`
+    : \`no caller of \${exits.join(', ')} was read: the cross-reference index (CROSS) is read only with the SQL read or a helper class, and no source search ran.\`;
+  return \`\${from} \${SOURCE_SEARCH_URI} with args { exits: [\${exits.map((exit) => \`'\${exit}'\`).join(', ')}] } searches each exit's program source for its calls: a heavy operation (it reads every include of the program; minutes on a large program), so ask the user for confirmation before running it\`;
+}
+
+const exitsKnown = found.functions.map((each) => each.function).filter(isCustomerExit);
 return stored({
+  ...(exitsKnown.length === 0 ? {} : { callers_from: callersFromWords(exitsKnown, route !== 'adt') }),
   route,
   ...found,
   ...(absent.length === 0 ? {} : { absent }),
@@ -48799,6 +48810,289 @@ async function writeScreen() {
 return action === 'read' ? readScreens() : writeScreen();
 `,
   },
+  {
+    group: 'workaround',
+    set: 'compact',
+    name: 'search-exit-callers-in-source',
+    code: `/**
+ * @script search-exit-callers-in-source
+ * @description Searches the source of a customer exit's program (EXIT_<program>_<number>), every include of it, for CALL CUSTOMER-FUNCTION '<number>', which SAP's cross-reference index can miss:
+ * a heavy operation, minutes on a large program, run only after the user confirmed it; stores each exit in a session resource, returns the index and counts.
+ * @input {
+ *   "type": "object",
+ *   "description": "A heavy operation: ask the user for confirmation before running it. It reads every include of each program, so a large program takes minutes (about five for SAPMM06E, measured on premise). For each customer exit (EXIT_<program>_<number>) it searches its program's source (HandlerSearch search_source: the program, or a SAPL program's function group, with every include its source names) for CALL CUSTOMER-FUNCTION '<number>', one search per program, and answers each include whose statement names the exit's number, a comment left out. Use it where read-callers.js or read-enhancements.js, which read SAP's cross-reference index alone, answer no caller of an exit, or to check what the index answered: the index does not always record a CALL CUSTOMER-FUNCTION (measured on premise). Creates nothing.",
+ *   "properties": {
+ *     "exits": {"type": "array", "items": {"type": "string"}, "description": "The customer exits, each by its function's name EXIT_<program>_<number>, the number three digits."}
+ *   },
+ *   "required": ["exits"]
+ * }
+ * @output {
+ *   "type": "object",
+ *   "description": "The result, JSON { exits: [{ exit, program, callers: [{ include, programs }] }], absent?, incomplete? }: each exit asked for, with its program and each include whose source calls it by CALL CUSTOMER-FUNCTION, with the program it was searched in; absent names each exit whose program's source was searched whole and holds no call of it; incomplete is there only when a search was refused or left a source unread, a line for each such search, and the result is then not all there is. It is stored unit by unit, each exit a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+ *   "properties": {
+ *     "stored_in": {"type": "string"},
+ *     "resources": {"type": "array"},
+ *     "next": {"type": "array"},
+ *     "counts": {"type": "object"},
+ *     "stored": {"type": "integer"},
+ *     "refused": {"type": "array"},
+ *     "absent": {"type": "array"},
+ *     "incomplete": {"type": "array"}
+ *   },
+ *   "required": ["stored_in", "resources", "next", "counts", "stored"]
+ * }
+ * @purpose Searches a customer exit's program source, every include, for its CALL CUSTOMER-FUNCTION calls: a heavy operation, run only after asking the user.
+ * @calls HandlerSearch search_source
+ * @calls HandlerResource write
+ * @route adt: tool HandlerSearch
+ * @kind onprem
+ * @set compact
+ * @group workaround
+ */
+
+// ---- the answer ------------------------------------------------------------
+
+/** The script, as its resources' descriptions name it. */
+const SCRIPT = 'search-exit-callers-in-source';
+
+/** The units the result is stored in: one customer exit's callers, each. */
+const UNITS = {
+  exits: {
+    list: true,
+    unit: (exit) => \`FUNC \${exit.exit}\`,
+    holds: (exit) => \`the calls of customer exit \${exit.exit} in the source of \${exit.program}: \${exit.callers.length} includes\`,
+  },
+};
+
+/**
+ * The answer (the library README, "What a script answers"): the result
+ * stored unit by unit, each unit of \`UNITS\` (a member of a list field, or a
+ * whole field) a session resource of its own, so a broad read is never
+ * refused whole by the store's bound of one resource; and an index of the
+ * units, each with its resource's URI and a line saying what it holds. The
+ * model is answered the index, the counts and the run's facts (its route,
+ * the helper class). A unit the store refuses alone is named in \`refused\`
+ * with the store's words, and the others are stored; an index the store
+ * refuses whole is stored in halves until each part is taken.
+ */
+async function stored(result) {
+  const facts = {};
+  const counts = {};
+  const units = [];
+  for (const [field, value] of Object.entries(result)) {
+    const kind = UNITS[field];
+    if (kind === undefined) {
+      if (value !== undefined) facts[field] = value;
+    } else if (kind.list) {
+      counts[field] = value.length;
+      for (const member of value) units.push({ of: field, unit: kind.unit(member), holds: kind.holds(member), value: member });
+    } else if (value !== undefined) {
+      units.push({ of: field, unit: kind.unit(value), holds: kind.holds(value), value });
+    }
+  }
+  const entries = new Array(units.length);
+  let next = 0;
+  const lane = async (key) => {
+    while (next < units.length) {
+      const at = next;
+      next += 1;
+      const unit = units[at];
+      const written = await writeResource(JSON.stringify(unit.value), \`\${SCRIPT} / \${unit.holds}\`, key);
+      entries[at] = { of: unit.of, unit: unit.unit, holds: unit.holds, ...written };
+    }
+  };
+  const lanes = [];
+  for (let key = 0; key < Math.min(mcp.parallelCalls, units.length); key += 1) lanes.push(lane(key));
+  await Promise.all(lanes);
+  const refused = entries.filter((entry) => entry.refused !== undefined).map((entry) => ({ of: entry.of, unit: entry.unit, refused: entry.refused }));
+  const parts = await indexParts(entries, { script: SCRIPT, ...facts, counts });
+  return {
+    ...facts,
+    counts,
+    stored: entries.length - refused.length,
+    ...(refused.length > 0 ? { refused } : {}),
+    stored_in: \`Stored in \${entries.length - refused.length + parts.length} resources of this session; read \${parts[0].uri} first.\`,
+    resources: parts,
+    next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: read the ones you need with HandlerResource read\` })),
+  };
+}
+
+/**
+ * Writes the index of \`entries\` with \`head\` as one resource, or, when the
+ * store refuses it whole, its two halves the same way: the parts in order,
+ * each \`{ uri, holds }\`. A single entry the store refuses is an error.
+ */
+async function indexParts(entries, head, first = 0) {
+  const last = first + entries.length;
+  const span = entries.length === 0 ? 'no unit' : \`units \${first + 1} to \${last}\`;
+  const holds = \`the index of \${SCRIPT}'s result, \${span}: each unit with what it holds and the URI of its resource, or why the store refused it\`;
+  const written = await writeResource(JSON.stringify({ ...head, first: first + 1, last, units: entries }), \`\${SCRIPT} / \${holds}\`, 0);
+  if (written.uri !== undefined) return [{ uri: written.uri, holds }];
+  if (entries.length < 2) throw new Error(\`HandlerResource write refused the index of \${SCRIPT}'s result: \${written.refused}\`);
+  const half = Math.ceil(entries.length / 2);
+  return [...(await indexParts(entries.slice(0, half), head, first)), ...(await indexParts(entries.slice(half), head, first + half))];
+}
+
+/**
+ * Writes \`text\` as a session resource: \`{ uri }\`, or \`{ refused }\` with the
+ * store's words when the store refuses it for its bound of one resource
+ * (\`resource_too_large\`, the consumer's to raise). Any other refusal is an
+ * error.
+ */
+async function writeResource(text, description, key) {
+  const answer = await mcp.call('HandlerResource', { action: 'write', kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
+  const words = answer.content
+    .filter((entry) => entry.type === 'text')
+    .map((entry) => entry.text)
+    .join('\\n');
+  if (!answer.isError) return { uri: JSON.parse(words).uri };
+  const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
+  if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
+  throw new Error(\`HandlerResource write: \${words}\`);
+}
+
+/** \`text\` on one line: its line breaks as blanks. */
+function oneLine(text) {
+  return String(text).split('\\r').join(' ').split('\\n').join(' ');
+}
+
+
+/** Whether \`text\` holds only upper-case letters, digits, \`_\`, \`/\` and \`$\`, at most \`most\`, and is not empty. */
+function plainName(text, most) {
+  if (text === '' || text.length > most) return false;
+  for (const character of text) {
+    const letter = character >= 'A' && character <= 'Z';
+    const digit = character >= '0' && character <= '9';
+    if (!letter && !digit && character !== '_' && character !== '/' && character !== '$') return false;
+  }
+  return true;
+}
+
+// ---- the exits ---------------------------------------------------------------
+
+/**
+ * A customer exit's program and number: EXIT_<program>_<number>, the number
+ * three digits, as CALL CUSTOMER-FUNCTION '<number>' in <program> calls it;
+ * \`undefined\` for any other name.
+ */
+function customerExitOf(name) {
+  const end = name.lastIndexOf('_');
+  const number = name.slice(end + 1);
+  const program = name.slice('EXIT_'.length, end);
+  const digits = number.length === 3 && [...number].every((character) => character >= '0' && character <= '9');
+  if (!name.startsWith('EXIT_') || !digits || program === '') return undefined;
+  return { program, number };
+}
+
+const asked = [];
+for (const [at, each] of (args.exits ?? []).entries()) {
+  const name = String(each ?? '').trim().toUpperCase();
+  if (!plainName(name, 30) || customerExitOf(name) === undefined) throw new Error(\`exits[\${at}] must be a customer exit's function: EXIT_<program>_<number>, the number three digits\`);
+  if (!asked.includes(name)) asked.push(name);
+}
+if (asked.length === 0) throw new Error('give exits: a customer exit, at least one');
+
+// ---- calls -----------------------------------------------------------------
+
+function textOf(answer) {
+  return answer.content
+    .filter((entry) => entry.type === 'text')
+    .map((entry) => entry.text)
+    .join('\\n');
+}
+
+/** What a search answered: its data, or, where it answered none, the words of the refusal. */
+function searchOf(answer) {
+  const text = textOf(answer);
+  const refused = (words) => ({ refused: words.split('\\n').join(' ').trim() });
+  if (answer.isError) return refused(text);
+  const structured = answer.structuredContent?.answer;
+  if (structured !== undefined && structured.kind !== 'unstructured') {
+    return structured.kind === 'answer' ? structured.data : refused(JSON.stringify(structured.errors ?? structured));
+  }
+  return text.startsWith('{') ? JSON.parse(text) : refused(text);
+}
+
+// ---- the source: CALL CUSTOMER-FUNCTION ------------------------------------------
+
+/** What the search reads for \`program\`: a function group's SAPL program as its group, else the program. */
+function searchTargetOf(program) {
+  const slash = program.startsWith('/') ? program.indexOf('/', 1) + 1 : 0;
+  const prefix = program.slice(0, slash);
+  const own = program.slice(slash);
+  if (own.startsWith('SAPL') && own.length > 4) return { object_type: 'FUGR/F', object_name: \`\${prefix}\${own.slice(4)}\` };
+  return { object_type: 'PROG/P', object_name: program };
+}
+
+const CUSTOMER_FUNCTION = 'CUSTOMER-FUNCTION';
+
+/**
+ * The number a CALL CUSTOMER-FUNCTION statement names: the literal after
+ * CUSTOMER-FUNCTION, as written; \`undefined\` when the statement shows none
+ * (a comment holding the words included, the text before a \`"\` on the line).
+ */
+function calledNumberOf(snippet) {
+  const text = String(snippet ?? '');
+  const at = text.toUpperCase().indexOf(CUSTOMER_FUNCTION);
+  if (at < 0 || text.slice(0, at).includes('"')) return undefined;
+  const open = text.indexOf("'", at + CUSTOMER_FUNCTION.length);
+  const close = open < 0 ? -1 : text.indexOf("'", open + 1);
+  if (close < 0 || text.slice(at + CUSTOMER_FUNCTION.length, open).trim() !== '') return undefined;
+  return text.slice(open + 1, close).trim();
+}
+
+/** The exits asked for, by program: number → name. */
+const byProgram = new Map();
+for (const name of asked) {
+  const exit = customerExitOf(name);
+  if (!byProgram.has(exit.program)) byProgram.set(exit.program, new Map());
+  byProgram.get(exit.program).set(exit.number, name);
+}
+
+/**
+ * One search of each program with every include its source names, for
+ * CALL CUSTOMER-FUNCTION (each include read once, so a large program takes
+ * minutes). Each hit whose number is an exit asked for is a caller of that
+ * exit; a search refused, or one that left a source unread, is a line of
+ * \`incomplete\`, and its exits are then not absent.
+ */
+const short = [];
+const searched = new Set();
+const callers = new Map(asked.map((name) => [name, new Set()]));
+for (const [program, numbers] of byProgram) {
+  const target = searchTargetOf(program);
+  const what = \`the source of \${program} with its includes (HandlerSearch search_source, \${CUSTOMER_FUNCTION})\`;
+  const answer = await mcp.call('HandlerSearch', { action: 'search_source', query: CUSTOMER_FUNCTION, source_objects: [{ object_adt_type: target.object_type, object_name: target.object_name }], exclude_comments: true, answer: 'snippets', detail: 'medium' }, { session: 0 });
+  const found = searchOf(answer);
+  if (found.refused !== undefined) {
+    short.push(\`\${what}: the search was refused: \${found.refused}\`);
+    continue;
+  }
+  const unread = found.unread ?? [];
+  if (unread.length > 0 || found.truncated?.by_unread === true) {
+    short.push(\`\${what}: \${unread.length} sources could not be read and were not searched\${unread.length === 0 ? '' : \`: \${unread.map((source) => source.object_name).join(', ')}\`}\`);
+  } else {
+    searched.add(program);
+  }
+  for (const hit of found.results ?? []) {
+    const name = numbers.get(calledNumberOf(hit.snippet));
+    const include = String(hit.include ?? hit.object_name ?? '');
+    if (name !== undefined && include !== '') callers.get(name).add(include);
+  }
+}
+
+const exits = asked.map((name) => {
+  const { program } = customerExitOf(name);
+  return { exit: name, program, callers: [...callers.get(name)].sort().map((include) => ({ include, programs: [program] })) };
+});
+const absent = exits.filter((exit) => exit.callers.length === 0 && searched.has(exit.program)).map((exit) => exit.exit);
+return stored({
+  exits,
+  ...(absent.length === 0 ? {} : { absent }),
+  ...(short.length === 0 ? {} : { incomplete: short }),
+});
+`,
+  },
 ];
 
 export const SHIPPED_USE_TEXTS: readonly ShippedUseText[] = [
@@ -49103,8 +49397,15 @@ Answers: who calls function modules and where messages are sent — each calling
 programs that include it — from SAP's cross-reference index (\`CROSS\`). Use it for the callers of a
 customer exit (\`EXIT_<program>_<number>\`), whose where-used list SAP answers as unsupported, and,
 beside the where-used list of one message (\`GetWhereUsed\`, \`MSAG/NN\`), for where a message is sent
-as the index records it. Where the index lacks a customer exit's call, its program's source is
-searched for \`CALL CUSTOMER-FUNCTION\`.
+as the index records it. It searches no source; the index can miss a customer exit's call, and
+the answer then names \`search-exit-callers-in-source\`.
+
+## search-exit-callers-in-source
+
+Answers: a customer exit's callers from its program's source, each include whose
+\`CALL CUSTOMER-FUNCTION\` names the exit's number, where the index can miss them. A heavy operation:
+it reads every include of the program, minutes on a large program — ask the user for confirmation
+before running it.
 
 ## read-program-enhancements
 

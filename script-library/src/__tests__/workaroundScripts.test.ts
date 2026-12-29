@@ -1315,6 +1315,18 @@ function count(args: JsonValue, name: string): number | undefined {
  * off) and lists at most the rows asked for with the count it found, and
  * the field-list read by object name (absent: refused).
  */
+/** What read-callers.js and read-enhancements.js say first where customer exits were asked for. */
+function EXIT_CALLERS_FROM(exits: readonly string[]): string {
+  return `the callers of ${exits.join(', ')} come from SAP's cross-reference index (CROSS) alone: no source search ran, and the index can miss a CALL CUSTOMER-FUNCTION call. mcp-abap://library/workaround/search-exit-callers-in-source.js with args { exits: [${exits.map((exit) => `'${exit}'`).join(', ')}] } searches each exit's program source for its calls: a heavy operation (it reads every include of the program; minutes on a large program), so ask the user for confirmation before running it`;
+}
+
+/** What read-enhancements.js says first on route adt, where customer exits SAP knows were asked for. */
+function EXIT_CALLERS_UNREAD(exits: readonly string[]): string {
+  const said = EXIT_CALLERS_FROM(exits);
+  const way = said.indexOf('mcp-abap://');
+  return `no caller of ${exits.join(', ')} was read: the cross-reference index (CROSS) is read only with the SQL read or a helper class, and no source search ran. ${said.slice(way)}`;
+}
+
 /** Whether a call is the source search: core's SearchSource, compact's HandlerSearch search_source. */
 function isSourceSearch(set: SetName, name: string, args: JsonValue): boolean {
   return set === 'core'
@@ -9131,6 +9143,7 @@ for (const set of SETS) {
         ),
       );
       assert.deepEqual(answer, {
+        callers_from: EXIT_CALLERS_FROM(['EXIT_SAPMM06E_012']),
         modules: [
           {
             module: 'EXIT_SAPMM06E_012',
@@ -9146,7 +9159,7 @@ for (const set of SETS) {
         ],
         absent: ['Z_NONE'],
       });
-      // The index holds the exit's calls: its program's source is not searched.
+      // No source is searched: the index alone names the callers.
       assert.deepEqual(server.searches, []);
       assert.deepEqual(server.statements, [
         "SELECT name, include FROM cross WHERE type = 'F' AND name IN ( 'EXIT_SAPMM06E_012', 'Z_NONE' )",
@@ -9190,6 +9203,7 @@ for (const set of SETS) {
         ),
       );
       assert.deepEqual(answer, {
+        callers_from: EXIT_CALLERS_FROM(['EXIT_SAPMM06E_012']),
         modules: [
           {
             module: 'EXIT_SAPMM06E_012',
@@ -9222,12 +9236,8 @@ for (const set of SETS) {
       ]);
     });
 
-    it("a customer exit the index records no call of: its callers from its program's source, CALL CUSTOMER-FUNCTION '<number>' — a comment and another number left out —, each include with its programs; one search per program; not absent", async () => {
-      const server = new WorkaroundServer(set, undefined, '', (statement) =>
-        statement.includes('FROM d010inc')
-          ? [{ MASTER: 'SAPMV45A', INCLUDE: 'MV45AF0A_AG_VORSCHLAGEN' }]
-          : [],
-      );
+    it('a customer exit the index records no call of: no source is searched, the exit is absent from the index, and the answer says first that the callers come from the index alone, naming the heavy script', async () => {
+      const server = new WorkaroundServer(set, undefined, '', () => []);
       server.sourceAnswers['PROG/P SAPMV45A'] = ok({
         results: [
           {
@@ -9235,79 +9245,57 @@ for (const set of SETS) {
             line: 12,
             snippet: "CALL CUSTOMER-FUNCTION '002'",
           },
-          {
-            include: 'MV45AFZB',
-            line: 4,
-            snippet: "call customer-function '003'",
-          },
-          {
-            include: 'MV45AFZC',
-            line: 8,
-            snippet: `WRITE 'x'. " CALL CUSTOMER-FUNCTION '002'`,
-          },
         ],
         truncated: { by_object_cap: false },
       });
+      const first = objectOf(
+        await runScript(
+          code(),
+          { modules: ['EXIT_SAPMV45A_002', 'Z_PLAIN'] },
+          server,
+          undefined,
+          { temporary: NO_TEMPORARY },
+        ),
+      );
+      assert.equal(
+        Object.keys(first)[0],
+        'callers_from',
+        JSON.stringify(first),
+      );
+      assert.equal(
+        first.callers_from,
+        EXIT_CALLERS_FROM(['EXIT_SAPMV45A_002']),
+      );
+      assert.deepEqual(server.searches, []);
+      const again = new WorkaroundServer(set, undefined, '', () => []);
+      again.sourceAnswers['PROG/P SAPMV45A'] =
+        server.sourceAnswers['PROG/P SAPMV45A'];
       const answer = answerObject(
         await runStored(
           code(),
-          { modules: ['EXIT_SAPMV45A_002', 'EXIT_SAPMV45A_005'] },
-          server,
+          { modules: ['EXIT_SAPMV45A_002'] },
+          again,
           undefined,
           { temporary: NO_TEMPORARY },
         ),
       );
       assert.deepEqual(answer, {
-        modules: [
-          {
-            module: 'EXIT_SAPMV45A_002',
-            callers: [
-              { include: 'MV45AF0A_AG_VORSCHLAGEN', programs: ['SAPMV45A'] },
-            ],
-          },
-          { module: 'EXIT_SAPMV45A_005', callers: [] },
-        ],
-        absent: ['EXIT_SAPMV45A_005'],
+        callers_from: EXIT_CALLERS_FROM(['EXIT_SAPMV45A_002']),
+        modules: [{ module: 'EXIT_SAPMV45A_002', callers: [] }],
+        absent: ['EXIT_SAPMV45A_002'],
       });
-      assert.deepEqual(server.searches, [
-        'CUSTOMER-FUNCTION in PROG/P SAPMV45A',
-      ]);
-      assert.ok(
-        server.statements.includes(
-          "SELECT master, include FROM d010inc WHERE include IN ( 'MV45AF0A_AG_VORSCHLAGEN' )",
-        ),
-        server.statements.join('\n'),
-      );
+      assert.deepEqual(again.searches, []);
     });
 
-    it("a SAPL program's exit is searched in its function group; a search refused, or one that left a source unread, says so in incomplete and claims no absence", async () => {
+    it('a module that is no customer exit gets no word of the source search', async () => {
       const server = new WorkaroundServer(set, undefined, '', () => []);
-      server.sourceAnswers['FUGR/F XYZ'] = refused('the search was cancelled');
-      server.sourceAnswers['PROG/P SAPMZZ'] = ok({
-        results: [],
-        truncated: { by_object_cap: false, by_unread: true },
-        unread: [{ object_type: 'PROG', object_name: 'MZZ01', uri: '/x' }],
-      });
-      const answer = answerObject(
-        await runStored(
-          code(),
-          { modules: ['EXIT_SAPLXYZ_001', 'EXIT_SAPMZZ_001'] },
-          server,
-          undefined,
-          { temporary: NO_TEMPORARY },
-        ),
+      const answer = objectOf(
+        await runScript(code(), { modules: ['Z_PLAIN'] }, server, undefined, {
+          temporary: NO_TEMPORARY,
+        }),
       );
-      assert.equal(answer.absent, undefined, JSON.stringify(answer));
-      const incomplete = answer.incomplete;
-      assert.ok(Array.isArray(incomplete), JSON.stringify(answer));
-      assert.equal(incomplete.length, 2, JSON.stringify(incomplete));
-      assert.ok(String(incomplete[0]).includes('SAPLXYZ'));
-      assert.ok(String(incomplete[0]).includes('the search was cancelled'));
-      assert.ok(String(incomplete[1]).includes('MZZ01'));
-      assert.deepEqual(server.searches, [
-        'CUSTOMER-FUNCTION in FUGR/F XYZ',
-        'CUSTOMER-FUNCTION in PROG/P SAPMZZ',
-      ]);
+      assert.equal(answer.callers_from, undefined, JSON.stringify(answer));
+      assert.deepEqual(server.searches, []);
     });
 
     it('messages alone read no module, and a message the index holds no use of is absent', async () => {
@@ -9801,6 +9789,8 @@ const TABLE_ANSWER = {
     },
   ],
   absent: ['ZNOWHERE', 'ZNO_CLASSIC', 'EXIT_SAPMV45A_999'],
+  // The exit SAP knows, its callers from the index alone; the one it does not, absent.
+  callers_from: EXIT_CALLERS_FROM(['EXIT_SAPMV45A_001']),
 };
 
 const ALL_KINDS: JsonObject = {
@@ -9810,20 +9800,111 @@ const ALL_KINDS: JsonObject = {
 };
 
 for (const set of SETS) {
+  describe(`workaround/${set}/search-exit-callers-in-source.js`, () => {
+    const code = () => codeOf(set, 'search-exit-callers-in-source');
+
+    it("each exit's callers from its program's source, CALL CUSTOMER-FUNCTION '<number>' — a comment and another number left out —, one search per program; an exit searched whole with no call is absent; no SQL read, no class", async () => {
+      const server = new WorkaroundServer(set, undefined, '', () => []);
+      server.sourceAnswers['PROG/P SAPMV45A'] = ok({
+        results: [
+          {
+            include: 'MV45AF0A_AG_VORSCHLAGEN',
+            line: 12,
+            snippet: "CALL CUSTOMER-FUNCTION '002'",
+          },
+          {
+            include: 'MV45AFZB',
+            line: 4,
+            snippet: "call customer-function '003'",
+          },
+          {
+            include: 'MV45AFZC',
+            line: 8,
+            snippet: `WRITE 'x'. " CALL CUSTOMER-FUNCTION '002'`,
+          },
+        ],
+        truncated: { by_object_cap: false },
+      });
+      const answer = answerObject(
+        await runStored(
+          code(),
+          { exits: ['exit_sapmv45a_002', 'EXIT_SAPMV45A_005'] },
+          server,
+          undefined,
+          { temporary: NO_TEMPORARY },
+        ),
+      );
+      assert.deepEqual(answer, {
+        exits: [
+          {
+            exit: 'EXIT_SAPMV45A_002',
+            program: 'SAPMV45A',
+            callers: [
+              { include: 'MV45AF0A_AG_VORSCHLAGEN', programs: ['SAPMV45A'] },
+            ],
+          },
+          { exit: 'EXIT_SAPMV45A_005', program: 'SAPMV45A', callers: [] },
+        ],
+        absent: ['EXIT_SAPMV45A_005'],
+      });
+      assert.deepEqual(server.searches, [
+        'CUSTOMER-FUNCTION in PROG/P SAPMV45A',
+      ]);
+      assert.deepEqual(server.statements, []);
+      assert.deepEqual(classSteps(server), []);
+    });
+
+    it("a SAPL program's exit is searched in its function group; a search refused, or one that left a source unread, says so in incomplete and claims no absence", async () => {
+      const server = new WorkaroundServer(set, undefined, '', () => []);
+      server.sourceAnswers['FUGR/F XYZ'] = refused('the search was cancelled');
+      server.sourceAnswers['PROG/P SAPMZZ'] = ok({
+        results: [],
+        truncated: { by_object_cap: false, by_unread: true },
+        unread: [{ object_type: 'PROG', object_name: 'MZZ01', uri: '/x' }],
+      });
+      const answer = answerObject(
+        await runStored(
+          code(),
+          { exits: ['EXIT_SAPLXYZ_001', 'EXIT_SAPMZZ_001'] },
+          server,
+          undefined,
+          { temporary: NO_TEMPORARY },
+        ),
+      );
+      assert.equal(answer.absent, undefined, JSON.stringify(answer));
+      const incomplete = answer.incomplete;
+      assert.ok(Array.isArray(incomplete), JSON.stringify(answer));
+      assert.equal(incomplete.length, 2, JSON.stringify(incomplete));
+      assert.ok(String(incomplete[0]).includes('SAPLXYZ'));
+      assert.ok(String(incomplete[0]).includes('the search was cancelled'));
+      assert.ok(String(incomplete[1]).includes('MZZ01'));
+      assert.deepEqual(server.searches, [
+        'CUSTOMER-FUNCTION in FUGR/F XYZ',
+        'CUSTOMER-FUNCTION in PROG/P SAPMZZ',
+      ]);
+    });
+
+    it('a name that is no customer exit is refused before anything is searched', async () => {
+      const server = new WorkaroundServer(set, undefined, '', () => []);
+      await assert.rejects(
+        runScript(code(), { exits: ['Z_PLAIN'] }, server, undefined, {
+          temporary: NO_TEMPORARY,
+        }),
+        /exits\[0\] must be a customer exit's function/,
+      );
+      assert.deepEqual(server.searches, []);
+    });
+  });
+
   describe(`workaround/${set}/read-enhancements.js`, () => {
     const code = () => codeOf(set, 'read-enhancements');
 
-    it("a customer exit's CALL CUSTOMER-FUNCTION callers from its program's source where the index holds none, on route sql and on route adt; an exit the index answers is not searched", async () => {
+    it("a customer exit's callers from the index alone on route sql, none read on route adt: no source is searched, and the answer says so first, naming the heavy script", async () => {
       const hits = ok({
         results: [
           {
             include: 'MV45AF0A_X',
             line: 3,
-            snippet: "CALL CUSTOMER-FUNCTION '001'",
-          },
-          {
-            include: 'MV45AFZZ',
-            line: 9,
             snippet: "CALL CUSTOMER-FUNCTION '001'",
           },
         ],
@@ -9837,43 +9918,19 @@ for (const set of SETS) {
         ENHANCEMENT_ADT,
       );
       bySql.sourceAnswers['PROG/P SAPMV45A'] = hits;
-      const sql = answerObject(
-        await runStored(
+      const sql = objectOf(
+        await runScript(
           code(),
           { functions: ['EXIT_SAPMV45A_001'] },
           bySql,
           undefined,
-          {
-            temporary: NO_TEMPORARY,
-          },
+          { temporary: NO_TEMPORARY },
         ),
       );
+      assert.equal(Object.keys(sql)[0], 'callers_from', JSON.stringify(sql));
+      assert.equal(sql.callers_from, EXIT_CALLERS_FROM(['EXIT_SAPMV45A_001']));
       assert.equal(sql.route, 'sql');
-      const [exit] = sql.functions as JsonObject[];
-      assert.deepEqual(exit?.callers, [
-        { include: 'MV45AF0A_X', programs: ['SAPMV45A'] },
-        { include: 'MV45AFZZ', programs: ['SAPMV45A'] },
-      ]);
-      assert.deepEqual(bySql.searches, [
-        'CUSTOMER-FUNCTION in PROG/P SAPMV45A',
-      ]);
-      // Where the index answers the exit's callers, the source is not searched.
-      const indexed = new EnhancementServer(
-        set,
-        enhancementRows,
-        ENHANCEMENT_ADT,
-      );
-      indexed.sourceAnswers['PROG/P SAPMV45A'] = hits;
-      await runStored(
-        code(),
-        { functions: ['EXIT_SAPMV45A_001'] },
-        indexed,
-        undefined,
-        {
-          temporary: NO_TEMPORARY,
-        },
-      );
-      assert.deepEqual(indexed.searches, []);
+      assert.deepEqual(bySql.searches, []);
       const byAdt = new EnhancementServer(set, undefined, ENHANCEMENT_ADT);
       byAdt.sourceAnswers['PROG/P SAPMV45A'] = hits;
       const adt = answerObject(
@@ -9882,17 +9939,17 @@ for (const set of SETS) {
           { functions: ['EXIT_SAPMV45A_001'] },
           byAdt,
           undefined,
-          {
-            temporary: NO_TEMPORARY,
-          },
+          { temporary: NO_TEMPORARY },
         ),
       );
       assert.equal(adt.route, 'adt');
+      assert.equal(
+        adt.callers_from,
+        EXIT_CALLERS_UNREAD(['EXIT_SAPMV45A_001']),
+      );
       const [alone] = adt.functions as JsonObject[];
-      assert.deepEqual(alone?.callers, [
-        { include: 'MV45AF0A_X', programs: ['SAPMV45A'] },
-        { include: 'MV45AFZZ', programs: ['SAPMV45A'] },
-      ]);
+      assert.equal(alone?.callers, undefined, JSON.stringify(alone));
+      assert.deepEqual(byAdt.searches, []);
     });
 
     it("route sql: each case by ADT first — a new BAdI, its implementations, inactive ones too, a customer exit's group and includes —, then only what the tables hold: BADI_MAIN for a BAdI ADT read, its spot and BADI_IMPL too for one it could not; classic and customer exits from their tables; no class", async () => {

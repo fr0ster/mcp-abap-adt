@@ -18,10 +18,12 @@
  *   `RFSBWA00` and `/CCEE/RSFI_RFBILA00`;
  * - the customer exit `EXIT_SAPMV45A_002`, which SAP's cross-reference index
  *   does not record under its name (its call is `CALL CUSTOMER-FUNCTION
- *   '002'` in an include of `SAPMV45A`): the includes `SearchSource` finds
- *   with that call in the program's package are callers read-callers.js
- *   and read-enhancements.js answer — the exit is never answered `absent`
- *   while a call of it is in the source.
+ *   '002'` in an include of `SAPMV45A`): read-callers.js and
+ *   read-enhancements.js search no source and say first that the callers
+ *   come from the index alone, naming search-exit-callers-in-source.js; that
+ *   script, a heavy operation (it reads every include of `SAPMV45A`, minutes),
+ *   answers as callers the includes `SearchSource` finds with that call in
+ *   the program's package. Each case runs to its end.
  *
  * Read only: SAP standard objects, nothing is created. On premise only: the
  * workaround scripts are listed on premise, and these are objects of an
@@ -62,6 +64,8 @@ const UNRECORDED_EXIT = {
   includes: 'MV45A*',
 };
 const ENHANCEMENTS_URI = 'mcp-abap://library/workaround/read-enhancements.js';
+const SOURCE_SEARCH_URI =
+  'mcp-abap://library/workaround/search-exit-callers-in-source.js';
 const PROGRAM_ENHANCEMENTS_URI =
   'mcp-abap://library/workaround/read-program-enhancements.js';
 
@@ -289,33 +293,61 @@ liveSuite(
       return includes;
     }
 
-    it("read-callers: the customer exit's callers are the includes whose source calls it", async () => {
+    /** What the light scripts say first for the exit: the index alone, no source search, the heavy script named. */
+    function assertIndexOnly(result: unknown): void {
+      assert.ok(
+        result !== null && typeof result === 'object',
+        JSON.stringify(result),
+      );
+      assert.equal(
+        Object.keys(result)[0],
+        'callers_from',
+        JSON.stringify(result),
+      );
+      const words = String(member(result, 'callers_from'));
+      assert.ok(words.includes('no source search ran'), words);
+      assert.ok(
+        words.includes(
+          `${SOURCE_SEARCH_URI} with args { exits: ['${UNRECORDED_EXIT.module}'] }`,
+        ),
+        words,
+      );
+      assert.ok(words.includes('ask the user for confirmation'), words);
+    }
+
+    it("read-callers: the exit's callers from the index alone, said first, the heavy source search named", async () => {
       const started = child();
       if (started === undefined) return;
-      const includes = await sourceCallers(started);
       const result = await ran(started, CALLERS_URI, {
         modules: [UNRECORDED_EXIT.module],
       });
-      assert.equal(member(result, 'absent'), undefined, JSON.stringify(result));
-      const [module] = (await units(started, result)).modules ?? [];
-      assert.equal(member(module, 'module'), UNRECORDED_EXIT.module);
-      for (const include of includes) {
-        assert.ok(
-          includesOf(module).includes(include),
-          `${include} calls ${UNRECORDED_EXIT.module} (${UNRECORDED_EXIT.call}), the answer: ${JSON.stringify(module)}`,
-        );
-      }
+      assertIndexOnly(result);
     });
 
-    it("read-enhancements: the customer exit's callers are the includes whose source calls it", async () => {
+    it("read-enhancements: the exit's callers from the index alone, said first, the heavy source search named", async () => {
       const started = child();
       if (started === undefined) return;
-      const includes = await sourceCallers(started);
       const result = await ran(started, ENHANCEMENTS_URI, {
         functions: [UNRECORDED_EXIT.module],
       });
-      const [exit] = (await units(started, result)).functions ?? [];
-      assert.equal(member(exit, 'function'), UNRECORDED_EXIT.module);
+      assertIndexOnly(result);
+    });
+
+    it("search-exit-callers-in-source: the exit's callers are the includes whose source calls it, which the index misses", async () => {
+      const started = child();
+      if (started === undefined) return;
+      const includes = await sourceCallers(started);
+      const result = await ran(started, SOURCE_SEARCH_URI, {
+        exits: [UNRECORDED_EXIT.module],
+      });
+      assert.equal(member(result, 'absent'), undefined, JSON.stringify(result));
+      assert.equal(
+        member(result, 'incomplete'),
+        undefined,
+        JSON.stringify(result),
+      );
+      const [exit] = (await units(started, result)).exits ?? [];
+      assert.equal(member(exit, 'exit'), UNRECORDED_EXIT.module);
       for (const include of includes) {
         assert.ok(
           includesOf(exit).includes(include),

@@ -1118,7 +1118,7 @@ serves it); `read-version-history`, the executable form of the version-history w
 `read-application-logs` and `background-jobs` (named by `workaround/logs`), `read-documentation` and
 `read-sapscript-texts` (`workaround/texts`), `read-field-catalog` (`workaround/field-catalog`) and
 `read-transport-keys` (`workaround/transport-keys`), each named by its workaround where the library
-serves it; `screens`, which reads the screens of programs and writes one; `read-modifications`, SAP's log of modifications; `read-enhancements`, the implementations of BAdIs and customer exits; `read-program-enhancements`, every enhancement of a program from SAP's tables; and `read-callers`, who calls function modules and customer exits and where messages are sent, from SAP's cross-reference index. They are listed on premise on either set, `ro` included: the class tools are optional
+serves it; `screens`, which reads the screens of programs and writes one; `read-modifications`, SAP's log of modifications; `read-enhancements`, the implementations of BAdIs and customer exits; `search-exit-callers-in-source`, a customer exit's callers from its program's source (a heavy operation, run on the user's word); `read-program-enhancements`, every enhancement of a program from SAP's tables; and `read-callers`, who calls function modules and customer exits and where messages are sent, from SAP's cross-reference index. They are listed on premise on either set, `ro` included: the class tools are optional
 (`[CreateClass]` …, compact `[HandlerWrite create]` …), a script that reads table rows uses the SQL read
 where it is served (`[GetSqlQuery]`, compact `[HandlerGetData]`), one that needs a function module
 calls it over RFC where the operator allows it (`@rfc [MODULE]`), and a helper class is created only
@@ -1671,12 +1671,10 @@ names this script in its `next` there, where it is listed. For where one message
 script is the second route, from the index.
 
 The index does not always record `CALL CUSTOMER-FUNCTION '<number>'` (measured on premise: no row
-for `EXIT_SAPMV45A_002`, whose call a source search finds). For a customer exit the index holds no
-call of, the script searches its program with every include its source names (`SearchSource`, compact `HandlerSearch`
-`search_source`; a `SAPL` program as its function group) for `CUSTOMER-FUNCTION`, once per
-program, and takes each statement naming the exit's number as a caller. The search reads each
-include of the program, so a large module pool takes minutes; an exit the index answers is not
-searched.
+for `EXIT_SAPMV45A_002`, whose call a source search finds). The script searches no source: where a
+customer exit is asked for, its answer says first (`callers_from`) that the exit's callers come from
+the index alone, that no source search ran, and names `search-exit-callers-in-source`, the script
+that searches the program's source — a heavy operation, run only after asking the user.
 
 It reads with the SQL read where it is served (`--enable-data-tools`); without it, it says so and
 reads nothing. It creates nothing.
@@ -1686,14 +1684,30 @@ reads nothing. It creates nothing.
   filled with blanks to 20 characters, then its three-digit number.
 - Give `modules`, `messages` or both. Example: `{ modules: ['EXIT_SAPMM06E_012'], messages: [{ class: 'FE', number: 752 }] }`.
 
-It returns `{ modules?, messages?, absent?, incomplete? }`: each module `{ module, callers }`, each
+It returns `{ callers_from?, modules?, messages?, absent?, incomplete? }`: `callers_from`, first,
+only where a customer exit is asked for (above); each module `{ module, callers }`, each
 message `{ class, number, callers }` (the number three digits), each caller
 `{ include, programs }` — `programs` the programs that include it (a main program, a function
 group's `SAPL` program, a class pool), the include itself where no program includes it; `absent`
-names each module, and each message as `<class> <number>`, the index holds no use of — a customer
-exit only where its program's source was searched whole and holds no call of it either; `incomplete`
-is there only where an SQL read served fewer rows than SAP counts, or a source search was refused or
-left a source unread.
+names each module, and each message as `<class> <number>`, the index holds no use of; `incomplete`
+is there only where an SQL read served fewer rows than SAP counts.
+
+#### search-exit-callers-in-source
+
+Answers: the callers of customer exits from their program's source, where the index can miss them.
+**A heavy operation: ask the user for confirmation before running it.** For each exit
+(`EXIT_<program>_<number>`) it searches its program with every include its source names
+(`SearchSource`, compact `HandlerSearch` `search_source`; a `SAPL` program as its function group) for
+`CUSTOMER-FUNCTION`, once per program, and takes each statement naming the exit's number as a
+caller, a comment left out. It reads every include of the program, so a large program takes minutes
+(about five for `SAPMM06E`, measured on premise). `read-callers` and `read-enhancements`, which read
+the index alone, name it in their answer. It creates nothing and reads no table.
+
+- **`exits`**: the customer exits, by their function's name. Example: `{ exits: ['EXIT_SAPMV45A_002'] }`.
+
+It returns `{ exits, absent?, incomplete? }`: each exit `{ exit, program, callers }`, each caller
+`{ include, programs }`; `absent` names each exit whose program's source was searched whole and holds
+no call of it; `incomplete` is there only where a search was refused or left a source unread.
 
 #### read-enhancements
 
@@ -1721,15 +1735,15 @@ read, else by a temporary class; `route` names the last way taken:
   exit from `MODSAP`, `MODACT` and `MODATTR` (a project is active where its status is `A`), and who
   calls it from SAP's cross-reference index (`CROSS`, type `F`) with the programs of each calling
   include (`D010INC`), as `read-callers` reads them, beside its group and includes.
-- On every route, `adt` included, a customer exit the index read gives no caller is searched in its
-  program's source as `read-callers` searches it: each include that calls it by
-  `CALL CUSTOMER-FUNCTION` is its caller, with that program.
+- No route searches a customer exit's program source: its callers come from the index alone (on
+  route `adt`, none is read), and the answer says so first (`callers_from`), naming
+  `search-exit-callers-in-source`, a heavy operation, run only after asking the user.
 - **`helper-class`** (no SQL read, `--allow-workaround`): the same tables, read by one
   temporary class, deleted at the end; the same answer.
 
 Where neither is served, what only the tables hold is a gap: single use and default class, a
 classic implementation by name, its activity and whether it uses the example class, the SAP
-enhancement, project and `CALL FUNCTION` callers of a customer exit.
+enhancement, project and callers of a customer exit.
 
 It creates nothing but the helper class, and reads nothing over RFC.
 
@@ -1742,7 +1756,7 @@ It creates nothing but the helper class, and reads nothing over RFC.
   program.
 - Example: `{ badis: ['BADI_SD_SALES'], classic: ['ME_GUI_PO_CUST'], functions: ['EXIT_SAPMM06E_012'] }`.
 
-It returns `{ route, badis, classic, functions, absent?, gaps?, incomplete?, class_name?, deleted?,
+It returns `{ callers_from?, route, badis, classic, functions, absent?, gaps?, incomplete?, class_name?, deleted?,
 delete_failed? }`: each new BAdI `{ badi, spot?, interface?, single_use?, default_class?,
 implementations }`, each implementation `{ implementation, enhancement, class?, default?, active? }`;
 each classic one `{ badi, interface?, interface_by?, multiple_use?, filter_type?, internal?,

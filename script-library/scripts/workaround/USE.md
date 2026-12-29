@@ -89,8 +89,15 @@ Answers: who calls function modules and where messages are sent — each calling
 programs that include it — from SAP's cross-reference index (`CROSS`). Use it for the callers of a
 customer exit (`EXIT_<program>_<number>`), whose where-used list SAP answers as unsupported, and,
 beside the where-used list of one message (`GetWhereUsed`, `MSAG/NN`), for where a message is sent
-as the index records it. Where the index lacks a customer exit's call, its program's source is
-searched for `CALL CUSTOMER-FUNCTION`.
+as the index records it. It searches no source; the index can miss a customer exit's call, and
+the answer then names `search-exit-callers-in-source`.
+
+## search-exit-callers-in-source
+
+Answers: a customer exit's callers from its program's source, each include whose
+`CALL CUSTOMER-FUNCTION` names the exit's number, where the index can miss them. A heavy operation:
+it reads every include of the program, minutes on a large program — ask the user for confirmation
+before running it.
 
 ## read-program-enhancements
 

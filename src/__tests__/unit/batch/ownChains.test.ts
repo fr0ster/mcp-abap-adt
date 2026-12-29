@@ -4,7 +4,10 @@
  * goes on inside adt-clients' `execute()` at `HandlerBatch` `end`, and each
  * follow-up request it records there goes in the batch connection's next
  * envelope. The same call answers the same in and out of batch mode, for
- * the same SAP answers.
+ * the same SAP answers. A core read with its own chain is recorded into a
+ * read envelope the same way (the owner, 2026-12-29): its later steps go in
+ * later envelopes of `ExecuteReadEnvelope`, and it answers there what it
+ * answers called directly.
  *
  * SAP is the captured corpus (`tests/fixtures/adt`): a request is answered
  * by the exchange recorded for its method and path (`CORPUS`), else `200`
@@ -14,7 +17,12 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import { format } from 'node:util';
-import { eligible } from '../../../lib/batch/eligibility';
+import {
+  type BatchSet,
+  batchEntries,
+  eligible,
+} from '../../../lib/batch/eligibility';
+import { InstanceEnvelopes } from '../../../lib/batch/InstanceEnvelopes';
 import * as connectionFactory from '../../../lib/connectionFactory';
 import { corpusBody, corpusSidecar } from '../../helpers/adtCorpus';
 import {
@@ -28,6 +36,7 @@ import {
   beyondLogon,
   LOCK_HANDLE_OF_XML,
   LOCK_SUCCESS_XML,
+  payloadOf,
 } from '../../helpers/batchStand';
 import { holding } from '../../helpers/heldLocks';
 
@@ -113,8 +122,93 @@ async function inBatch(c: ChainCase) {
   };
 }
 
+/** The set whose entries name `tool`: a tool is served by one set alone. */
+const setOf = (tool: string): BatchSet =>
+  batchEntries().find((entry) => entry.tool === tool)?.set ?? 'compact';
+
+/** The case recorded into a read envelope: what recording answered, its number's answer, the envelopes sent. */
+async function inEnvelope(c: ChainCase) {
+  const s = await batchStand({
+    tools: [c.tool],
+    part: sapOf(c),
+    heldLocks: holding(LOCK_HANDLE_OF_XML),
+    freshConnections: true,
+    envelopes: new InstanceEnvelopes({ keepRawParts: false }),
+  });
+  const handle: string = payloadOf(
+    await s.call('CreateReadEnvelope'),
+  ).envelope_handle;
+  const recorded = asAnswer(
+    await s.call(c.tool, { ...c.args, envelope_handle: handle }),
+  );
+  const executed: Array<Answer & { number: number }> = payloadOf(
+    await s.call('ExecuteReadEnvelope', { envelope_handle: handle }),
+  );
+  const envelopes = s.built.flatMap((b) => b.envelopes).length;
+  await s.close();
+  const [entry] = executed;
+  return {
+    handle,
+    recorded,
+    numbers: executed.map((answer) => answer.number),
+    answer: entry === undefined ? undefined : asAnswer(entry),
+    envelopes,
+  };
+}
+
+describe('a core read with its own chain, called directly and in a read envelope', () => {
+  for (const c of BATCH_ENTRY_CASES.filter(
+    (c) => c.chained === true && setOf(c.tool) === 'core',
+  )) {
+    const name = `${c.tool} ${JSON.stringify(c.args)}`;
+    it(format('%s: the table admits it', name), () => {
+      assert.deepStrictEqual(eligible(c.tool, c.args, 'http', 'core'), {
+        ok: true,
+      });
+    });
+    it(
+      format(
+        '%s: recorded, its later steps in later envelopes, the same answer as called directly',
+        name,
+      ),
+      async () => {
+        const alone = await outside(c);
+        const enveloped = await inEnvelope(c);
+        assert.deepStrictEqual(
+          {
+            recorded: enveloped.recorded,
+            numbers: enveloped.numbers,
+            answer: enveloped.answer,
+            // A chain of two requests or more needs as many envelopes:
+            // each later step in a later one.
+            chained: enveloped.envelopes >= Math.min(alone.sent, 2),
+          },
+          {
+            recorded: {
+              content: [
+                {
+                  type: 'text',
+                  text: JSON.stringify({
+                    envelope_handle: enveloped.handle,
+                    number: 1,
+                  }),
+                },
+              ],
+            },
+            numbers: [1],
+            answer: alone.answer,
+            chained: true,
+          },
+        );
+      },
+    );
+  }
+});
+
 describe('a call with its own chain, in and out of batch mode', () => {
-  for (const c of BATCH_ENTRY_CASES.filter((c) => c.chained === true)) {
+  for (const c of BATCH_ENTRY_CASES.filter(
+    (c) => c.chained === true && setOf(c.tool) === 'compact',
+  )) {
     const name = `${c.tool} ${JSON.stringify(c.args)}`;
     it(format('%s: the table admits it', name), () => {
       assert.deepStrictEqual(eligible(c.tool, c.args, 'http', 'compact'), {

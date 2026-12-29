@@ -66,6 +66,11 @@ export interface EnvelopeRecord {
   nodeStructure: boolean;
   /** Checks a request's shape as an ADT batch envelope takes it; made at the first recording. */
   validator: AdtBatchConnection | undefined;
+  /**
+   * The batch connection of the run being sent, while its `execute()` runs:
+   * a call's follow-up request goes into it, in its next envelope.
+   */
+  live: AdtBatchConnection | undefined;
 }
 
 /**
@@ -91,6 +96,7 @@ export class Envelope {
     calls: [],
     nodeStructure: false,
     validator: undefined,
+    live: undefined,
   };
 
   constructor(

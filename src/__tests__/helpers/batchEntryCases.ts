@@ -1335,10 +1335,15 @@ const TOGETHER: BatchEntryCase[] = [
     'PROGRAM',
     'PROG',
     'PROG/P',
-  ].map((object_type) => ({
-    tool: 'GetEnhancements',
-    args: { object_name: 'OBJ_A', object_type },
-  })),
+  ].map(
+    (object_type): BatchEntryCase => ({
+      // Its own chain once SAP names includes or implementations (owner,
+      // 2026-12-29): proven in and out of an envelope.
+      chained: true,
+      tool: 'GetEnhancements',
+      args: { object_name: 'OBJ_A', object_type },
+    }),
+  ),
 ];
 
 /**
@@ -1514,6 +1519,67 @@ export const CHAIN_CASES: readonly BatchEntryCase[] = [
       'POST /sap/bc/adt/atc/worklists':
         'atc-run-package-with-findings--02-atc-worklists',
       'POST /sap/bc/adt/atc/runs': 'atc-run-package-with-findings--03-atc-runs',
+    },
+  },
+  // Core reads with their own chain, recorded into a read envelope (owner,
+  // 2026-12-29): the core twins of the compact chain reads above.
+  {
+    chained: true,
+    tool: 'GetObjectVersions',
+    args: {
+      object_type: 'function_module',
+      object_name: 'Z_MCP_SHR_FM',
+      function_group_name: 'ZMCP_SHR_FGRP',
+    },
+    corpus: CHAIN_FM_CORPUS,
+  },
+  {
+    chained: true,
+    tool: 'GetObjectVersions',
+    args: { object_type: 'enhancement', object_name: 'ZENH_A' },
+  },
+  {
+    chained: true,
+    tool: 'GetObjectOutline',
+    args: {
+      object_type: 'CLAS/OC',
+      object_name: 'ZMCP_D1_9E25_CL',
+      view: 'parts',
+    },
+    corpus: {
+      'GET /sap/bc/adt/oo/classes/zmcp_d1_9e25_cl/objectstructure':
+        'read-outline-class--01-objectstructure',
+    },
+  },
+  {
+    chained: true,
+    tool: 'GetEnhancements',
+    args: { object_type: 'program', object_name: 'ZPROG_A' },
+  },
+  {
+    chained: true,
+    tool: 'SearchSource',
+    args: {
+      query: 'zcl_a',
+      objects: [{ object_type: 'CLAS/OC', object_name: 'ZCL_A' }],
+    },
+  },
+  {
+    chained: true,
+    tool: 'GetWhereUsed',
+    args: {
+      object_type: 'FUGR/FF',
+      object_name: 'ZMCP_SHR_FGRP|Z_MCP_SHR_FM',
+    },
+    corpus: CHAIN_FM_CORPUS,
+  },
+  {
+    chained: true,
+    tool: 'GetWhereUsed',
+    args: {
+      object_type: 'CLAS/OC',
+      object_name: 'ZCL_A',
+      enable_all_types: true,
     },
   },
   // Round 2 (owner, 2026-12-29): the chains the first inventory left out.

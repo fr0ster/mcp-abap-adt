@@ -895,7 +895,7 @@ describe('the core entries', () => {
     assert.ok(draft({ ...module, function_group_name: 'FUGR_A' }));
   });
 
-  it('versions: the list of every kind but a function module and an enhancement, the content of every kind that has one', () => {
+  it('versions: the list of every kind (a function module and an enhancement as their own chain), the content of every kind that has one', () => {
     const admitted = (tool: string, object_type: string): boolean =>
       eligible(
         tool,
@@ -908,12 +908,10 @@ describe('the core entries', () => {
         'http',
         'core',
       ).ok;
+    // A function module's and an enhancement's list chain (owner,
+    // 2026-12-29): recorded, the later steps in later envelopes.
     for (const kind of VERSIONED_KINDS.onprem) {
-      assert.equal(
-        admitted('GetObjectVersions', kind),
-        !['function_module', 'enhancement'].includes(kind),
-        kind,
-      );
+      assert.equal(admitted('GetObjectVersions', kind), true, kind);
     }
     for (const tool of ['GetObjectVersionSource', 'GetObjectVersionDiff']) {
       for (const kind of ['class', 'function_module', 'enhancement']) {

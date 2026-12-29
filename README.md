@@ -427,8 +427,9 @@ debugger batch reads its answers with `DebugBatchAnswers`.
 
 The core binaries batch reads by an explicit handle instead:
 `CreateReadEnvelope` answers an `envelope_handle`; a read called with it is recorded under the
-next number and sends nothing; `ExecuteReadEnvelope` sends every recorded read together and
-answers each by its number; `DiscardReadEnvelope` and `ListReadEnvelopes` end or list the open
+next number and sends nothing; `ExecuteReadEnvelope` sends every recorded read together (a read's
+own later steps, such as a function module's version list after its metadata, in later envelopes)
+and answers each by its number; `DiscardReadEnvelope` and `ListReadEnvelopes` end or list the open
 envelopes. See [Envelopes in the core binaries](docs/user-guide/BATCH_MODE.md#envelopes-in-the-core-binaries).
 
 A call the batch table does not list is refused in batch mode — a high-level create or update,

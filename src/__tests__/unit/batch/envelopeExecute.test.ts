@@ -366,19 +366,41 @@ describe('executing an envelope', () => {
     );
   });
 
-  it('a resumed handler that would send a request built from an answer answers batch_not_recordable', async () => {
+  // A call's own chain (owner, 2026-12-29): a request its handler builds
+  // from an answer goes in a later envelope of the same execution.
+  it('a resumed handler that sends a request built from an answer: that request goes in a later envelope, the call answers from both', async () => {
+    const s = stand(byUrl());
+    record(s.envelope, async (c) => {
+      const first = await get('/a')(c);
+      return `${first} ${await get('/again')(c)}`;
+    });
+    const answers = await s.run();
+    assert.deepStrictEqual(
+      {
+        isError: answers[0]?.isError,
+        text: textOf(answers[0]),
+        envelopes: s.fake.envelopes.map((e) => e.parts.map((p) => p.url)),
+      },
+      {
+        isError: undefined,
+        text: '/a /again',
+        envelopes: [['/a'], ['/again']],
+      },
+    );
+  });
+
+  it('a request built after the last envelope answered is refused batch_not_recordable', async () => {
     const s = stand(byUrl());
     record(s.envelope, async (c) => {
       await get('/a')(c);
-      return get('/again')(c);
+      // Past the turn adt-clients waits for a follow-up: no envelope is left.
+      await new Promise((resolve) => setImmediate(resolve));
+      await new Promise((resolve) => setImmediate(resolve));
+      return get('/late')(c);
     });
     const answers = await s.run();
     assert.equal(answers[0]?.isError, true);
     assert.match(textOf(answers[0]), /"error":"batch_not_recordable"/);
-    assert.match(
-      textOf(answers[0]),
-      /GetClass sends a request built from another's answer, which an envelope cannot record: call it without envelope_handle/,
-    );
     assert.equal(s.fake.envelopes.length, 1);
   });
 

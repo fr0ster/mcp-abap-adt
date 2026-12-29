@@ -213,12 +213,19 @@ export const MORE_ENVELOPES_WORDS =
  * `response` — before anyone reads the body. A second envelope request is
  * not sent: it is refused with `MORE_ENVELOPES_WORDS`, and the phase fails.
  */
-function outerStatusWatch(connection: IAbapConnection): {
+function outerStatusWatch(
+  connection: IAbapConnection,
+  /** Whether a run may send more envelope requests: a call's follow-ups, each in a later envelope. */
+  followUps = false,
+): {
   forwarding: IAbapConnection;
   outer(): number | undefined;
+  /** The first envelope request's outer status: the endpoint's verdict. */
+  first(): number | undefined;
   refused(): Error | undefined;
 } {
   let outer: number | undefined;
+  let first: number | undefined;
   let sent = 0;
   let refused: Error | undefined;
   const forwarding = {
@@ -232,19 +239,22 @@ function outerStatusWatch(connection: IAbapConnection): {
       'stateless',
     makeAdtRequest(request: IAbapRequestOptions): Promise<IAdtWireResponse> {
       sent += 1;
-      if (sent > 1) {
+      if (sent > 1 && !followUps) {
         refused ??= new Error(MORE_ENVELOPES_WORDS);
         return Promise.reject(refused);
       }
+      const at = sent;
       return connection.makeAdtRequest(request).then(
         (response) => {
           outer = Number.isInteger(response.status)
             ? response.status
             : undefined;
+          if (at === 1) first = outer;
           return response;
         },
         (error: unknown) => {
           outer = statusOf(readOwn(error, 'response'));
+          if (at === 1) first = outer;
           throw error;
         },
       );
@@ -253,6 +263,7 @@ function outerStatusWatch(connection: IAbapConnection): {
   return {
     forwarding: withSystemKindOf(forwarding, connection),
     outer: () => outer,
+    first: () => first,
     refused: () => refused,
   };
 }
@@ -760,6 +771,17 @@ export interface PlanRules<R> {
   ) => Promise<readonly PhaseResult<R>[]>;
   /** The caller's end of the sending after a run, beside the sender's own stops: the error the later runs settle with. */
   readonly endsOn: (run: SentRun<R>) => PhaseEnd | Promise<PhaseEnd>;
+  /**
+   * Where a call's own follow-up requests go while a run is sent (a read
+   * envelope's execution, the owner 2026-12-29): told the run's batch
+   * connection before its `execute()` and `undefined` after. With it, each
+   * part is handed its answer as it settles, inside `execute()`, so a
+   * request its handler builds from that answer goes — adt-clients'
+   * mechanism — in that batch connection's next envelope, and a run may
+   * send more than one envelope request. Requires `correction: false`.
+   * Absent: a run is one envelope request, its parts answered after it.
+   */
+  readonly followUps?: (batch: AdtBatchConnection | undefined) => void;
 }
 
 /** What `sendPlanned` came to. */
@@ -825,7 +847,13 @@ export async function sendPlanned<R>(
       runs.push({ run });
       continue;
     }
-    const sent = await sendEnvelope(context, phase, parts, rules.correction);
+    const sent = await sendEnvelope(
+      context,
+      phase,
+      parts,
+      rules.correction,
+      rules.followUps,
+    );
     runs.push({ run, sent });
     if (sent.oversized !== undefined || sent.absent !== undefined) {
       const stop = sent.oversized !== undefined ? sent.oversized : sent.absent;
@@ -914,8 +942,9 @@ async function sendEnvelope(
   phase: object,
   parts: readonly Pending[],
   correction: boolean,
+  followUps?: (batch: AdtBatchConnection | undefined) => void,
 ): Promise<SentEnvelope> {
-  const watch = outerStatusWatch(context.connection);
+  const watch = outerStatusWatch(context.connection, followUps !== undefined);
   const batch = withSystemKindOf(
     new AdtBatchConnection(watch.forwarding, {
       endpoint: 'communication',
@@ -923,17 +952,23 @@ async function sendEnvelope(
     }),
     watch.forwarding,
   );
-  const dispatched = parts.map((part) => ({
-    ...part,
-    first: settledOf(batch.makeAdtRequest(part.request)),
-  }));
+  const dispatched = parts.map((part) => {
+    const first = settledOf(batch.makeAdtRequest(part.request));
+    // With follow-ups, the part's answer reaches its handler inside
+    // `execute()`: what it builds from it goes in the next envelope.
+    if (followUps !== undefined) void first.then(part.answer);
+    return { ...part, first };
+  });
   let failed = false;
   let error: unknown;
+  followUps?.(batch);
   try {
     await batch.execute();
   } catch (thrown) {
     failed = true;
     error = thrown;
+  } finally {
+    followUps?.(undefined);
   }
   // Every part has its first answer once the envelope settled. An envelope
   // that answered: its 406/415 parts are corrected before any answer is
@@ -958,14 +993,16 @@ async function sendEnvelope(
   const refused = watch.refused();
   if (refused !== undefined) return { refused };
   const outer = watch.outer();
+  const verdict = watch.first();
   const port = context.batchAvailability;
-  if (outer !== undefined) port?.noteOuterStatus(outer);
+  if (verdict !== undefined) port?.noteOuterStatus(verdict);
   // An outer 404 is the endpoint's absence only when it is the verdict: the
   // destination's first, or the call's own where it has no record. After a
   // served verdict it is this phase's envelope failure.
   if (
     failed &&
-    outer === NO_BATCH_ENDPOINT_STATUS &&
+    outer === verdict &&
+    verdict === NO_BATCH_ENDPOINT_STATUS &&
     (port === undefined || !port.available())
   ) {
     if (

@@ -11,7 +11,9 @@
  * - **Execute** claims the envelope (synchronously, before anything is
  *   awaited), plans its parts (`packByParts`, `checkedEnvelopes`), sends
  *   the runs one after another through the phases' sender (`sendPlanned`,
- *   no format correction, the first failed run ends the sending), and
+ *   no format correction, the first failed run ends the sending; a call's
+ *   own follow-up request goes in its run's next envelope, adt-clients'
+ *   mechanism — the owner, 2026-12-29), and
  *   answers every number at once: an answered run's calls resume with their
  *   parts first; only then are the calls of a failed or unsent run let go,
  *   each through its own signal, and answered the failure itself.
@@ -115,13 +117,15 @@ export function envelopeTarget(
     endpoint: 'communication',
     keepRawParts,
     signal: () => signal,
-    open: () => envelope.isOpen(),
+    // Open while recording, and while a run is sent: a call's follow-up
+    // goes into the run's batch connection then.
+    open: () => envelope.isOpen() || record.live !== undefined,
     nextNumber: () => {
       number = envelope.nextNumber();
       return number;
     },
-    // A request once the envelope's execution claimed it is one built from
-    // another's answer: the read is no envelope's.
+    // A request once the envelope's sending is over is one built from an
+    // answer after the last run: the read is no envelope's.
     endedRefusal: (tool) =>
       new ServerRefusal('batch_not_recordable', envelopeDependentWords(tool)),
     admit: (request, taken) => {
@@ -133,6 +137,13 @@ export function envelopeTarget(
       );
     },
     record: (request) => {
+      // A follow-up while a run is sent: into that run's batch connection,
+      // its next envelope (adt-clients checks its shape there).
+      const live = record.live;
+      if (live !== undefined) {
+        if (isNodeStructure(request)) record.nodeStructure = true;
+        return live.makeAdtRequest(request);
+      }
       // The request's shape as an envelope takes it, checked now: a shape
       // the envelope refuses throws here and the call takes no number.
       void validatorOf(record)
@@ -345,6 +356,9 @@ export async function executeEnvelope(
     planned,
     {
       correction: false,
+      followUps: (batch) => {
+        record.live = batch;
+      },
       endsOn: ({ sent: run }) => {
         if (run.failed !== undefined) return { error: run.failed.error };
         if (run.end !== undefined) return run.end;

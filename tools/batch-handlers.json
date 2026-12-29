@@ -1478,11 +1478,24 @@
     "tool": "GetObjectVersions",
     "set": "core",
     "handler": "src/handlers/common/readonly/handleGetObjectVersions.ts#handleGetObjectVersions",
-    "sends": "one request: GET the object's version feed; function modules and enhancements can need dependent requests",
+    "sends": "one request: GET the object's version feed",
     "when": [
       {
         "argument": "object_type",
         "notEquals": ["function_module", "enhancement"]
+      }
+    ]
+  },
+  {
+    "tool": "GetObjectVersions",
+    "set": "core",
+    "handler": "src/handlers/common/readonly/handleGetObjectVersions.ts#handleGetObjectVersions",
+    "chain": true,
+    "sends": "versions of a function module: GET of its metadata (naming its group), then GET of the version feed built from it; of an enhancement implementation, GET of its version feed and the reads its answer names; each step in a later envelope",
+    "when": [
+      {
+        "argument": "object_type",
+        "equals": ["function_module", "enhancement"]
       }
     ]
   },
@@ -1528,7 +1541,7 @@
     "tool": "GetObjectOutline",
     "set": "core",
     "handler": "src/handlers/system/readonly/handleGetObjectOutline.ts#handleGetObjectOutline",
-    "sends": "one request: GET the object's outline at the version asked (a view reads through the analyzer, several requests: it runs outside batch mode)",
+    "sends": "one request: GET the object's outline at the version asked (a view is its own chain: the next entry)",
     "when": [
       {
         "argument": "view",
@@ -1545,6 +1558,19 @@
       {
         "argument": "parent",
         "present": false
+      }
+    ]
+  },
+  {
+    "tool": "GetObjectOutline",
+    "set": "core",
+    "handler": "src/handlers/system/readonly/handleGetObjectOutline.ts#handleGetObjectOutline",
+    "chain": true,
+    "sends": "a view (kinds, parts): GET …/objectstructure, then GET of the source (or its ranges) the elements named in it are read from; each step in a later envelope",
+    "when": [
+      {
+        "argument": "view",
+        "present": true
       }
     ]
   },
@@ -1595,6 +1621,47 @@
     "set": "core",
     "handler": "src/handlers/include/readonly/handleGetMainPrograms.ts#handleGetMainPrograms",
     "sends": "one request: GET the include's main programs"
+  },
+  {
+    "tool": "GetEnhancements",
+    "set": "core",
+    "handler": "src/handlers/enhancement/readonly/handleGetEnhancements.ts#handleGetEnhancements",
+    "chain": true,
+    "sends": "GET …/source/main/enhancements/elements of each object, then the reads its answer names (includes, implementations); each step in a later envelope"
+  },
+  {
+    "tool": "SearchSource",
+    "set": "core",
+    "handler": "src/handlers/system/readonly/handleSearchSource.ts#handleSearchSource",
+    "chain": true,
+    "sends": "objects: GET of the objects named (and the includes their structure names), then GET of each source searched; each step in a later envelope",
+    "when": [
+      {
+        "argument": "packages",
+        "present": false
+      }
+    ]
+  },
+  {
+    "tool": "GetWhereUsed",
+    "set": "core",
+    "handler": "src/handlers/system/readonly/handleGetWhereUsed.ts#handleGetWhereUsed",
+    "chain": true,
+    "sends": "one object: of a function module GET of its metadata (naming its group) first, with enable_all_types POST of the scope read first; then POST /sap/bc/adt/repository/informationsystem/usageReferences built from that answer; each step in a later envelope",
+    "when": [
+      {
+        "argument": "objects",
+        "present": false
+      },
+      {
+        "argument": "enable_only_types",
+        "present": false
+      },
+      {
+        "argument": "disable_types",
+        "present": false
+      }
+    ]
   },
   {
     "tool": "SearchObject",

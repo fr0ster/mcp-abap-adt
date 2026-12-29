@@ -31,6 +31,9 @@ process.env.SAP_SYSTEM_TYPE = 'onprem';
 
 afterEach(() => mock.restoreAll());
 
+// SearchSource, GetWhereUsed and GetEnhancements left this list (owner,
+// 2026-12-29): their own chains are recorded, each later step in a later
+// envelope (`ownChains.test.ts`).
 const NEVER_ADMITTED = [
   'GetTransport',
   'ListTransports',
@@ -39,13 +42,10 @@ const NEVER_ADMITTED = [
   'GetObjectsList',
   'GetPackageContents',
   'GetObjectInfo',
-  'SearchSource',
   'GetPackageTree',
   'DescribeByList',
   'GetStructuresList',
-  'GetWhereUsed',
   'RuntimeListFeeds',
-  'GetEnhancements',
   'GetTypeInfo',
   'GetTextElements',
   'ListFunctionModules',

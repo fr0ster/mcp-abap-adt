@@ -129,19 +129,24 @@ Several envelopes may be open at once, each with its own numbering, and an envel
 beside a debugger batch.
 
 **What is recorded.** The reads of `tools/batch-handlers.json` whose set is `core` (the table
-below): every request of such a read is independent of the others' answers. Any other tool given
+below). A read whose own requests follow one another — the version list of a function module or
+an enhancement, an outline view, `GetEnhancements`, `SearchSource` over `objects`, `GetWhereUsed`
+of one object — is recorded as one call, as compact batch mode records its twin: its first step
+goes in the envelope, and each later step in a later envelope of the same `ExecuteReadEnvelope`
+(adt-clients sends a request recorded while its envelope is answered in its next one). Any other tool given
 `envelope_handle` — with any value — is refused `envelope_not_recordable` and sends nothing; an
 admitted read given an empty or non-string handle gets the schema's refusal. `background: true`
 with a handle is refused `batch_no_background`, and a listed long read given a handle runs in no
 background: it is recorded. Access restrictions are checked when a read is recorded, before it
 takes a number. One node-structure read per envelope: a second is refused
-`envelope_node_structure`. Transport reads, and reads that batch their own requests
-(`GetObjectsList`, `GetPackageContents`, `GetObjectInfo`, `SearchSource`), are not recorded.
+`envelope_node_structure`. Transport reads, reads that batch their own requests
+(`GetObjectsList`, `GetPackageContents`, `GetObjectInfo`), and `SearchSource` over `packages`
+are not recorded.
 
 **Answers.** A number's answer is what the read answers outside an envelope for the same SAP
-answer, with no further request: a part's `404` answers that number only. A recorded read that would send a
-request built from another's answer answers `batch_not_recordable` under its number: an envelope
-records only independent reads, and every read goes stateless. No `406`/`415`
+answer: a part's `404` answers that number only. A recorded read that sends a request built from
+an answer after the envelope's last ADT envelope was answered answers `batch_not_recordable` under
+its number, and every read goes stateless. No `406`/`415`
 correction is resent. A failed ADT envelope (SAP's refusal, a transport error, a credential
 refusal, parts that do not match, an answer that cannot be split) answers every number it carried
 with that failure, as it came. Where the ADT envelope was refused, or not sent, as a whole, each of
@@ -716,7 +721,7 @@ from the module's metadata, read first.
 
 <!-- batch-handlers:start -->
 
-119 entries, rendered from `tools/batch-handlers.json`. A tool that is not listed is refused in batch mode. A set serves an entry when it serves the tool.
+124 entries, rendered from `tools/batch-handlers.json`. A tool that is not listed is refused in batch mode. A set serves an entry when it serves the tool.
 
 ### Compact sets (`mcp-abap-adt-compact`, `-compact-http`; with `--set ro` the reads)
 
@@ -805,6 +810,7 @@ from the module's metadata, read first.
 | `GetDdicFields` | every call | one request: GET the object's element info |
 | `GetDdl` | every call | one request: GET the DDL source's source, or with part metadata its metadata document, at the version asked |
 | `GetDomain` | every call | one request: GET the domain's metadata document at the version asked |
+| `GetEnhancements` | every call | GET …/source/main/enhancements/elements of each object, then the reads its answer names (includes, implementations); each step in a later envelope |
 | `GetFunctionGroup` | every call | one request: GET the function group's source (its main program), or with part metadata its metadata document, at the version asked |
 | `GetFunctionInclude` | every call | one request: GET the function group's include's source, or with part metadata its metadata document, at the version asked |
 | `GetFunctionModule` | when part is metadata and function_group_name is given | one request: GET the function module's metadata document at the group given, checked against that group locally |
@@ -820,11 +826,13 @@ from the module's metadata, read first.
 | `GetMessageClassMessage` | every call | one request: GET the message class document, the message read from it locally |
 | `GetMetadataExtension` | every call | one request: GET the metadata extension's source, or with part metadata its metadata document, at the version asked |
 | `GetObjectDraft` | when a FUNCTION_MODULE, if read, is named with function_group_name | for each part of the object, GET its source or metadata ?version=active, ?version=inactive and ?version=workingArea, all sent together under one number |
-| `GetObjectOutline` | when view is absent and element_types is absent and element_name is absent and parent is absent | one request: GET the object's outline at the version asked (a view reads through the analyzer, several requests: it runs outside batch mode) |
+| `GetObjectOutline` | when view is absent and element_types is absent and element_name is absent and parent is absent | one request: GET the object's outline at the version asked (a view is its own chain: the next entry) |
+| `GetObjectOutline` | when view is given | a view (kinds, parts): GET …/objectstructure, then GET of the source (or its ranges) the elements named in it are read from; each step in a later envelope |
 | `GetObjectsByType` | every call | one request: POST /sap/bc/adt/repository/nodestructure for the one node asked; at most one per envelope |
 | `GetObjectStructure` | every call | one request: GET /sap/bc/adt/repository/objectstructure for the object |
 | `GetObjectVersionDiff` | when object_type is any value but domain, data_element | two independent requests under one number: GET each of the two content_uri given, compared locally |
-| `GetObjectVersions` | when object_type is any value but function_module, enhancement | one request: GET the object's version feed; function modules and enhancements can need dependent requests |
+| `GetObjectVersions` | when object_type is any value but function_module, enhancement | one request: GET the object's version feed |
+| `GetObjectVersions` | when object_type is one of function_module, enhancement | versions of a function module: GET of its metadata (naming its group), then GET of the version feed built from it; of an enhancement implementation, GET of its version feed and the reads its answer names; each step in a later envelope |
 | `GetObjectVersionSource` | when object_type is any value but domain, data_element | one request: GET the content_uri given |
 | `GetPackage` | every call | one request: GET the package's metadata document at the version asked |
 | `GetProgram` | every call | one request: GET the program's source, or with part metadata its metadata document, at the version asked |
@@ -837,6 +845,7 @@ from the module's metadata, read first.
 | `GetTableSettings` | every call | one request: GET the table's technical settings document |
 | `GetTableType` | every call | one request: GET the table type's metadata document at the version asked |
 | `GetTransaction` | every call | one request: GET the transaction's object properties |
+| `GetWhereUsed` | when objects is absent and enable_only_types is absent and disable_types is absent | one object: of a function module GET of its metadata (naming its group) first, with enable_all_types POST of the scope read first; then POST /sap/bc/adt/repository/informationsystem/usageReferences built from that answer; each step in a later envelope |
 | `ListATCResults` | every call | one request: GET /sap/bc/adt/atc/results?createdBy=… with the filters given |
 | `ListServiceBindingTypes` | every call | one request: GET /sap/bc/adt/businessservices/bindings/bindingtypes |
 | `RuntimeAnalyzeProfilerTrace` | every call | one request: GET the trace's view asked, summarised locally |
@@ -846,5 +855,6 @@ from the module's metadata, read first.
 | `RuntimeListProfilerTraceFiles` | every call | one request: GET /sap/bc/adt/runtime/traces/abaptraces |
 | `RuntimeListSystemMessages` | every call | one request: GET /sap/bc/adt/runtime/systemmessages |
 | `SearchObject` | every call | one request: GET /sap/bc/adt/repository/informationsystem/search?operation=quickSearch with the query |
+| `SearchSource` | when packages is absent | objects: GET of the objects named (and the includes their structure names), then GET of each source searched; each step in a later envelope |
 
 <!-- batch-handlers:end -->

@@ -121,6 +121,20 @@ export function wireConnectionId(connection: IAbapConnection): string {
   return name;
 }
 
+/**
+ * The name on its wire lines of something that is no connection but carries
+ * requests of its own (a script run's RFC conversation): `w<k>`, unique in
+ * the process, the same for its whole life.
+ */
+export function wireOwnerName(owner: object): string {
+  const known = names.get(owner);
+  if (known !== undefined) return known;
+  wrapperCount += 1;
+  const name = `w${wrapperCount}`;
+  names.set(owner, name);
+  return name;
+}
+
 /** A value of the prefix: a string as JSON, a number bare, `-` when absent. */
 function token(value: string | number | undefined): string {
   if (value === undefined) return '-';

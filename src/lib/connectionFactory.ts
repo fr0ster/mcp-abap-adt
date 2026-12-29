@@ -143,7 +143,7 @@ function connectorLogger(
 }
 
 /** Whether `DEBUG_CONNECTORS` asks for the connection's own lines. */
-function connectorsAsked(): boolean {
+export function connectorsAsked(): boolean {
   return process.env.DEBUG_CONNECTORS === 'true';
 }
 
@@ -187,7 +187,10 @@ function prefixedLogger(
   };
 }
 
-function rfcWireOptions(): { logWire: boolean; maxLoggedBodyChars?: number } {
+export function rfcWireOptions(): {
+  logWire: boolean;
+  maxLoggedBodyChars?: number;
+} {
   const asked =
     process.env.DEBUG_RFC_WIRE === 'true' || process.env.DEBUG_RFC_WIRE === '1';
   const ceiling = process.env.DEBUG_RFC_BODY_CHARS;

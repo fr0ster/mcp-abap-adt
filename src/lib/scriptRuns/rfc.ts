@@ -38,6 +38,7 @@ import { type ConnectionRecord, siblingRecordOf } from '../connectionFactory';
 import type { JsonObject, JsonValue } from '../json';
 import { parseScriptHeader } from '../scriptHeader/header';
 import { isRfcModuleName } from './rfcModuleName';
+import { rfcCallLines } from './rfcWireLines';
 
 export { isRfcModuleName };
 
@@ -462,7 +463,9 @@ export class RunRfc {
       return Promise.resolve(rfcRefusal('rfc_parameters_invalid'));
     }
     const opener = this.opener;
-    const turn = this.tail.then(() => this.send(opener, module, input, signal));
+    const turn = this.tail.then(() =>
+      this.send(opener, module, input, parameters, signal),
+    );
     this.tail = turn.then(
       () => undefined,
       () => undefined,
@@ -475,6 +478,8 @@ export class RunRfc {
     opener: RfcOpener,
     module: string,
     input: { [key: string]: RfcInput },
+    /** As the script gave them: what the wire log shows (`rfcWireLines.ts`). */
+    parameters: JsonObject,
     signal: AbortSignal,
   ): Promise<RfcAnswer> {
     if (signal.aborted) return rfcRefusal('rfc_cancelled');
@@ -487,6 +492,21 @@ export class RunRfc {
       return { error: rfcFailureOf(thrown, 'rfc_logon_failed', false) };
     }
     if (signal.aborted) return rfcRefusal('rfc_cancelled');
+    // The call is an exchange of its own on the wire log: its request and
+    // its answer, one prefix.
+    const lines = rfcCallLines(this, module);
+    lines.sent(parameters);
+    const answer = await this.called(conversation, module, input);
+    lines.answered(answer);
+    return answer;
+  }
+
+  /** The conversation's answer to `module`, as the script gets it. */
+  private async called(
+    conversation: IRfcConversation,
+    module: string,
+    input: { [key: string]: RfcInput },
+  ): Promise<RfcAnswer> {
     let outputs: unknown;
     try {
       outputs = await conversation.call(module, input);

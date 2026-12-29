@@ -544,6 +544,42 @@ describe('GetATCResult: findings are matched on SAP’s location as sent, before
   });
 });
 
+describe('GetATCResult: a finding is matched within its object', () => {
+  it('without a location, a finding of another object with the same check, message and priority is a difference', async () => {
+    const source = '/sap/bc/adt/oo/classes/zlt_cl_cfgenop_2215424/source/main';
+    const unplaced = (document: string) =>
+      swapped(
+        swapped(document, ` atcfinding:location="${source}#start=14,0"`, ''),
+        ` atcfinding:location="${source}#start=22,0"`,
+        '',
+      );
+    const result = unplaced(EQUAL.result);
+    // The worklist's findings the same, but of another class.
+    const elsewhere = swapped(
+      unplaced(EQUAL.loaded),
+      'adtcore:name="ZLT_CL_CFGENOP_2215424"',
+      'adtcore:name="ZLT_CL_OTHER"',
+    );
+    const sap = sapOf(EQUAL_STEPS, {
+      ...equalAnswers(elsewhere),
+      result: { body: result },
+      all: { body: elsewhere },
+    });
+    const answer = await full(sap, { display_id: EQUAL.id });
+    assert.equal(sap.sent.at(-1), EQUAL_STEPS.all);
+    assert.ok(answer.note?.includes('neither'), JSON.stringify(answer));
+    assert.deepStrictEqual(
+      answer.findings.map((f: { object: string }) => f.object),
+      [
+        'ZLT_CL_CFGENOP_2215424',
+        'ZLT_CL_CFGENOP_2215424',
+        'ZLT_CL_CFGENPAR_2215424',
+        'ZLT_CL_CFGENPAR_2215424',
+      ],
+    );
+  });
+});
+
 /** `document` with the finding at `location` given twice. */
 function duplicateFinding(document: string, location: string): string {
   const marker = `atcfinding:location="${location}"`;

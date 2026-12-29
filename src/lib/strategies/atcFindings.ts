@@ -472,8 +472,9 @@ export function readAtcObjects(objectsElement: XmlRead): AtcWorklistReading {
 
 /**
  * A finding with what it is matched by between a stored result and the
- * worklist it is loaded into (fr0ster/mcp-abap-adt#497): SAP's
- * `location` as sent — its fragment included (`#start=…`, or
+ * worklist it is loaded into (fr0ster/mcp-abap-adt#497): its object's
+ * type and name — always, so a finding without a location never matches
+ * one of another object —, SAP's `location` as sent — its fragment included (`#start=…`, or
  * `#type=CLAS%2FOM;name=…;start=…` for a class method), never a computed
  * line —, `checkId`, `messageId` and `priority`, each as the document gives
  * it. Two methods whose findings start on the same line within them are two
@@ -530,6 +531,8 @@ export function readKeyedAtcObjects(objectsElement: XmlRead): {
           keyed.push({
             finding: read,
             identity: [
+              type,
+              name,
               attribute(finding, 'location') ?? '',
               attribute(finding, 'checkId') ?? '',
               attribute(finding, 'messageId') ?? '',

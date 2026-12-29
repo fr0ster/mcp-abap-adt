@@ -72,6 +72,33 @@
     "whose": "server"
   },
   {
+    "file": "src/lib/batch/packedBatch.ts",
+    "function": "PackedCall.setSessionType",
+    "site": "setSessionType(type: Session)",
+    "count": 1,
+    "window": "none of its own: the declaration of a packed call's member, which the recording target reaches to mark the call's next recorded request's mode",
+    "stateless": "the call's mode falls back to stateless once that one request is recorded",
+    "whose": "server"
+  },
+  {
+    "file": "src/lib/batch/packedBatch.ts",
+    "function": "PackedBatch.call",
+    "site": "setSessionType(recordedUnder)",
+    "count": 1,
+    "window": "none on the wire: a request recorded while the batch end executes (a call's own chain) goes into the batch connection executing now, under the mode its call set for it (LOCK/UNLOCK stateful), as adt-clients records it; no connection is touched",
+    "stateless": "the batch connection's recorded mode falls back to its default after that one request is recorded",
+    "whose": "server"
+  },
+  {
+    "file": "src/lib/batch/packedBatch.ts",
+    "function": "PackedBatch.execute",
+    "site": "setSessionType(kept.session)",
+    "count": 1,
+    "window": "none on the wire: at the batch end each kept request is recorded into its run's batch connection under the mode it was kept with (LOCK/UNLOCK stateful), which adt-clients' execute() sends as that envelope's session type",
+    "stateless": "the batch connection's recorded mode falls back to its default after that one request is recorded; execute()'s finally restores the connection's own",
+    "whose": "server"
+  },
+  {
     "file": "src/lib/batch/phases.ts",
     "function": "outerStatusWatch",
     "site": "setSessionType(type)",
@@ -102,8 +129,8 @@
     "file": "src/lib/batch/recorder.ts",
     "function": "batchTarget",
     "site": "setSessionType(type)",
-    "count": 1,
-    "window": "none on the wire: forwards the recorder's mode to the batch connection, which marks the next recorded request (LOCK/UNLOCK) stateful in the batch; no connection is touched",
+    "count": 2,
+    "window": "none on the wire: forwards the recorder's mode to the packed batch (the compact batch: kept with the call's next request) or to the batch connection, which marks the next recorded request (LOCK/UNLOCK) stateful in the batch; no connection is touched",
     "stateless": "the batch connection's recorded mode falls back to its default after that one request is recorded",
     "whose": "server"
   },

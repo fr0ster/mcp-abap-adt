@@ -332,6 +332,49 @@ describe('DEBUG_CONNECTORS: the connection’s own lines on stderr, with the pre
     }
   });
 
+  it('alone, without the wire log: the request’s line still carries its exchange’s x', async () => {
+    process.env.DEBUG_CONNECTORS = 'true';
+    delete process.env.DEBUG_HTTP_WIRE;
+    const icf = await fakeIcf();
+    try {
+      const connection = createAbapConnection(
+        { url: icf.url, client: '100', authType: 'basic', username: 'U' },
+        credentialFromDestination(new BasicAuthProvider('U', 'password')),
+        undefined,
+        undefined,
+        undefined,
+        'onprem',
+      );
+      try {
+        await connection.connect();
+        await inToolCall(6, () =>
+          connection.makeAdtRequest({
+            method: 'GET',
+            url: '/sap/bc/adt/y',
+            timeout: 0,
+          }),
+        );
+      } finally {
+        await connection.disconnect?.();
+        await connection.flushGoodbye?.().catch(() => undefined);
+      }
+      const request = written
+        .join('')
+        .split('\n')
+        .filter(
+          (line) => line.startsWith('[CONN ') && line.includes('/sap/bc/adt/y'),
+        );
+      assert.ok(request.length > 0, written.join(''));
+      for (const line of request) {
+        const fields = fieldsOf(prefixOf(`[WIRE ${line.slice(6)}`) ?? '');
+        assert.match(fields.x ?? '', /^[1-9][0-9]*$/, line);
+        assert.equal(fields.call, '6', line);
+      }
+    } finally {
+      await icf.close();
+    }
+  });
+
   it('off: no connection line', async () => {
     const icf = await fakeIcf();
     try {

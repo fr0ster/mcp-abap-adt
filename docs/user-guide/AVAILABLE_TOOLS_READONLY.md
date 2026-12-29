@@ -446,15 +446,17 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="getatcresult-read-only-atc"></a>
 #### GetATCResult (Read-Only / Atc)
-**Description:** [read-only] Reads a stored ATC result by its display ID: its findings and the counts per priority. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
+**Description:** [read-only] Reads a stored ATC result by its display ID: its findings with SAP's full texts, and the counts per priority. Read a result only after its run has finished. The findings carry SAP's full texts where the worklist the result is loaded into holds them (SAP keeps that worklist seven days); otherwise the answer says first that the texts are short, and why. A finding can already be fixed. Place a finding by its message and statement: its line can be that of a later run (seen on another release). Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
 
 **Source:** `src/handlers/atc/high/handleGetATCResult.ts`
 
 **Parameters:**
 - `background` (boolean, optional) - Default false: the call answers the result itself, however long the read takes. true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; GetBackgroundRun answers its result once, and DiscardBackgroundRun cancels it while it runs. Over Streamable HTTP without the state_handle of a long session, true is refused.
+- `count` (integer, optional) - How many findings to answer from from. Without it, to the last.
 - `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
 - `display_id` (string, required) - Display ID of a stored ATC result.
 - `envelope_handle` (string, optional) - Open read envelope handle.
+- `from` (integer, optional) - First finding to answer, from 1. With from or count, only that range, the total first. Without both, every finding.
 
 ---
 

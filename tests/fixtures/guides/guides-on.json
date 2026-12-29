@@ -45,8 +45,8 @@
       },
       {
         "name": "GetEnhancements",
-        "description": "[read-only] Reads the enhancement implementations (ENHO) of ABAP programs (PROG), includes (PROG), function groups (FUGR) or classes (CLAS) at their active version, and of their includes when asked. A source code plug-in comes with its enhancement option, its mode and its position. A program or function group lists those of its main source; an include and a function module have their own. The include of a module is named L, the name of the group, U and the number of the module.",
-        "schema": "33ade8c5bf132aae12b29ce87cbd5b84b3f64e6c0249d473a8b36b1be17e3eb7"
+        "description": "[read-only] Reads the enhancement implementations (ENHO) of ABAP programs (PROG), includes (PROG), function groups (FUGR) or classes (CLAS) at their active version, and of their includes when asked. A source code plug-in comes with its enhancement option, its mode and its position. A program or function group lists those of its main source; an include and a function module have their own. The include of a module is named L, the name of the group, U and the number of the module. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "schema": "27cf706195924b5435e684048498e3ee52a784dfa6f0e03b13c93b76eb39b851"
       },
       {
         "name": "GetEnhancementSpot",
@@ -85,7 +85,7 @@
       },
       {
         "name": "GetObjectVersions",
-        "description": "[read-only] Reads the version history of an ABAP class (CLAS), program (PROG), function module (FUGR), table (TABL), CDS view (DDLS), enhancement or other versioned object. When object_type is any value but function_module, enhancement, with envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "description": "[read-only] Reads the version history of an ABAP class (CLAS), program (PROG), function module (FUGR), table (TABL), CDS view (DDLS), enhancement or other versioned object. When object_type is any value but function_module, enhancement; or object_type is one of function_module, enhancement, with envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
         "schema": "3882e21c68bed98f603bbb6398c753cf40e59f9275de2a64dc01423324b4c719"
       },
       {
@@ -185,8 +185,8 @@
       },
       {
         "name": "GetATCResult",
-        "description": "[read-only] Reads a stored ATC result by its display ID: its findings and the counts per priority. Runs on an ABAP session of its own and answers its result in the call. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
-        "schema": "beaaaf32f72bf2d2f1915bdb4495626d09f4522d723a75e7536ac276c8500ce4"
+        "description": "[read-only] Reads a stored ATC result by its display ID: its findings with SAP's full texts, and the counts per priority. Read a result only after its run has finished. The findings carry SAP's full texts where the worklist the result is loaded into holds them (SAP keeps that worklist seven days); otherwise the answer says first that the texts are short, and why. A finding can already be fixed. Place a finding by its message and statement: its line can be that of a later run (seen on another release). Runs on an ABAP session of its own and answers its result in the call. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "schema": "7656457889e3e99e96245c83f6930e7d7f3eb7a23b0115deab12afe993f8151c"
       },
       {
         "name": "RuntimeAnalyzeProfilerTrace",
@@ -215,8 +215,8 @@
       },
       {
         "name": "GetWhereUsed",
-        "description": "[read-only] Reads where an ABAP class (CLAS), function module (FUGR), table (TABL) or other repository object is used: every object that uses, calls or references it. Runs on an ABAP session of its own and answers its result in the call.",
-        "schema": "4bd243f95db6bd69c63aaa7278606f545672d96134d0729bcc4e3c6d0405f174"
+        "description": "[read-only] Reads where an ABAP class (CLAS), function module (FUGR), table (TABL) or other repository object is used: every object that uses, calls or references it. Runs on an ABAP session of its own and answers its result in the call. When objects is absent and enable_only_types is absent and disable_types is absent, with envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "schema": "dfbdd3daa673bd93db6990269f0f64067ea9bc1600a6cebd0e14cf910c67d3e3"
       },
       {
         "name": "GetObjectInfo",
@@ -240,7 +240,7 @@
       },
       {
         "name": "GetObjectOutline",
-        "description": "[read-only] Reads ABAP object components and their source locations. View \"kinds\" counts the elements by type and include, the smallest view; view \"parts\" gives the elements of the types chosen with their interfaces and addresses, narrowed by element_types, element_name and parent. Detail shapes the default outline alone. When view is absent and element_types is absent and element_name is absent and parent is absent, with envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "description": "[read-only] Reads ABAP object components and their source locations. View \"kinds\" counts the elements by type and include, the smallest view; view \"parts\" gives the elements of the types chosen with their interfaces and addresses, narrowed by element_types, element_name and parent. Detail shapes the default outline alone. When view is absent and element_types is absent and element_name is absent and parent is absent; or view is given, with envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
         "schema": "f7401bf755bbebfd7e7db18cd5eeae9d56ba45ab3762762ad0989168149de124"
       },
       {
@@ -1470,8 +1470,8 @@
       },
       {
         "name": "SearchSource",
-        "description": "[read-only] Searches ABAP source for a text: in the objects you name (a program (PROG) with its includes (PROG), a function group (FUGR), a class (CLAS)), or in packages (DEVC) when the object is unknown. Runs on an ABAP session of its own and answers its result in the call. The source search reads every source of the packages it is given, seconds per package and longer for a wide mask such as /FTI/*; where-used, an object's outline or a read of a known object come first.",
-        "schema": "a92bd896166c41699dd2170ceda0c5073e2955a1894bfc16cdc53da3d8d1cab3"
+        "description": "[read-only] Searches ABAP source for a text: in the objects you name (a program (PROG) with its includes (PROG), a function group (FUGR), a class (CLAS)), or in packages (DEVC) when the object is unknown. Runs on an ABAP session of its own and answers its result in the call. The source search reads every source of the packages it is given, seconds per package and longer for a wide mask such as /FTI/*; where-used, an object's outline or a read of a known object come first. When packages is absent, with envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "schema": "f831e4e63dff4be3e3c3306b45c5f451c46bf02eee74557003168375b51932c4"
       },
       {
         "name": "GetObjectsList",
@@ -1934,8 +1934,8 @@
       },
       {
         "name": "HandlerTest",
-        "description": "[read-only] Checks the syntax of a repository object, reads the status of an ABAP Unit test run by its id, reads the result of an ABAP Unit test run by its id, reads the status of a CDS unit test run by its id, reads the result of a CDS unit test run by its id, reads the status of an ATC run, reads an ATC run's findings, reads the stored ATC results, reads one stored ATC result with its findings. Runs on an ABAP session of its own and answers its result in the call. An ATC run's status is read in the call, on the instance's connection.",
-        "schema": "e0eda5c80ee16f41fbd1b3d41d382b4110ecba17ce6ceac96f3fa87d8fb1bf9f"
+        "description": "[read-only] Checks the syntax of a repository object, reads the status of an ABAP Unit test run by its id, reads the result of an ABAP Unit test run by its id, reads the status of a CDS unit test run by its id, reads the result of a CDS unit test run by its id, reads the status of an ATC run, reads an ATC run's findings, reads the stored ATC results, reads one stored ATC result with its findings. Read a result only after its run has finished. The findings carry SAP's full texts where the worklist the result is loaded into holds them (SAP keeps that worklist seven days); otherwise the answer says first that the texts are short, and why. A finding can already be fixed. Place a finding by its message and statement: its line can be that of a later run (seen on another release). Runs on an ABAP session of its own and answers its result in the call. An ATC run's status is read in the call, on the instance's connection.",
+        "schema": "e0dc6e2e70601aa14368e2f9ecc64e22a35c117d6c1bb108331a9d2931af27ba"
       },
       {
         "name": "HandlerFeed",

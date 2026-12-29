@@ -602,11 +602,15 @@ with SAP's full texts, when they are the result's (#497); the requests it sends 
   comes from the worklist's set of kind `ALL`), `worklist_id` the worklist read;
 - the findings come in the stored result's order, whichever document answered; each keeps the
   result's exemption, and an exempted finding the worklist lacks is taken from the result with
-  `short_text: true`, the note saying first how many carry SAP's short text and why (exemptions
-  were not measured on a live system);
-- a finding whose message is SAP's short text carries `short_text: true` (terse: a last column,
-  `short_text`, `yes`): an exempted finding taken from the result, or every finding when the
-  answer is the result's own;
+  `short_text: true`, the note saying first how many carry SAP's short text and why: the stored
+  result marks them exempted, and the worklist, read without exempted findings, answered no
+  finding for them (exemptions were not measured on a live system);
+- a finding whose message is SAP's short text carries `short_text: true`: an exempted finding
+  taken from the result, or every finding when the answer is the result's own;
+- the terse rows (TSV) of `GetATCResult` and compact `HandlerTest` `atc_result` gain a 12th
+  column, `short_text`: `yes` on such a finding, else empty. The eleven columns before it keep
+  their positions; a reader that splits rows by position reads them as before. `GetATCFindings`
+  and `HandlerTest` `atc_findings` are unchanged;
 - `raw` is the array of every response, not the one document;
 - each call leaves one worklist in SAP, a session entity of the user that SAP removes after seven
   days; the tool stays a read.

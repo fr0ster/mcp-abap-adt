@@ -261,7 +261,7 @@ const shortTexts = (why: string) =>
  * partial and why, then which.
  */
 const exemptedShort = (count: number) =>
-  `${count} finding(s) carry SAP's short text: the stored result marks them exempted, and the worklist leaves exempted findings out. They are taken from the result, each marked short_text; the other findings carry the worklist's texts.`;
+  `${count} finding(s) carry SAP's short text: the stored result marks them exempted, and the worklist, read without exempted findings, answered no finding for them. They are taken from the result, each marked short_text; the other findings carry the worklist's texts.`;
 
 /** A status SAP answered that is a step's own refusal: not `2xx`, not `401`. */
 function ownRefusal(status: number | undefined): status is number {

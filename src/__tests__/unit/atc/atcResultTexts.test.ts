@@ -681,7 +681,7 @@ describe('GetATCResult: an exempted finding the worklist lacks', () => {
     assert.equal(short[0].message, 'CALL FUNCTION Generic Operand');
     assert.equal(
       answer.note,
-      "1 finding(s) carry SAP's short text: the stored result marks them exempted, and the worklist leaves exempted findings out. They are taken from the result, each marked short_text; the other findings carry the worklist's texts.",
+      "1 finding(s) carry SAP's short text: the stored result marks them exempted, and the worklist, read without exempted findings, answered no finding for them. They are taken from the result, each marked short_text; the other findings carry the worklist's texts.",
     );
 
     // Terse: the note first, and the short row marked in its own column.

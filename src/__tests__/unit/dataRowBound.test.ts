@@ -26,6 +26,8 @@ let preview = {
   columns: [{ name: 'C1', type: 'C' }],
   rows: [{ C1: 'a' }, { C1: 'b' }],
   total_rows: 2 as number | undefined,
+  // SAP's messages beside the rows (the data preview's own): none here.
+  messages: [] as { severity: string; text: string }[],
 };
 
 mock.method(clients, 'createAdtClient', () =>
@@ -48,6 +50,7 @@ beforeEach(() => {
     columns: [{ name: 'C1', type: 'C' }],
     rows: [{ C1: 'a' }, { C1: 'b' }],
     total_rows: 2,
+    messages: [],
   };
 });
 

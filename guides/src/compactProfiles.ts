@@ -74,6 +74,7 @@ export const COMPACT_PROFILES: Readonly<
     'HandlerRead.INTERFACE.versions',
     'HandlerRead.LONG_TEXT',
     'HandlerRead.MESSAGE_CLASS',
+    'HandlerRead.MESSAGE_CLASS_MESSAGE',
     'HandlerRead.METADATA_EXTENSION',
     'HandlerRead.PACKAGE',
     'HandlerRead.PROGRAM',

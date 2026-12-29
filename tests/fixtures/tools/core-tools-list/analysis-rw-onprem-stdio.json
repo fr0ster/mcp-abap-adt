@@ -40,6 +40,7 @@
   "GetDomain",
   "GetTableType",
   "GetMessageClass",
+  "GetMessageClassMessage",
   "GetDataElement",
   "GetTable",
   "GetStructure",
@@ -285,6 +286,11 @@
   "GetMessageClass": {
    "description": "e92402a2205327f22b31a504c7da385d56db936b4c041eb376de5148b36a21d0",
    "inputSchema": "5744fd64d6475d21e2f69b4966ef079762f1658646ad19df71bdc29e22c49bd2",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "GetMessageClassMessage": {
+   "description": "8c3fbcdcabc6384eeeb9c0d624c1bf1b1252d80eca4593b5acb1f31b060c0f5a",
+   "inputSchema": "6ed77a6304c128d404e37720c522890a57aa2ec0893bb19df960e8f72c58a9dd",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "GetDataElement": {

@@ -1663,6 +1663,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         ],
         calls: [
           { tool: 'GetSqlQuery' },
+          { tool: 'GetMessageClassMessage' },
           { tool: 'GetMessageClass' },
           { tool: 'SearchSource' },
           { tool: 'GetDataElement' },
@@ -9314,6 +9315,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         ],
         calls: [
           { tool: 'HandlerGetData' },
+          { tool: 'HandlerRead', value: 'MESSAGE_CLASS_MESSAGE' },
           { tool: 'HandlerRead', value: 'MESSAGE_CLASS' },
           { tool: 'HandlerSearch', value: 'search_source' },
           { tool: 'HandlerRead', value: 'DATA_ELEMENT' },

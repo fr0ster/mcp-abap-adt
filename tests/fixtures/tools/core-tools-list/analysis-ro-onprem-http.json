@@ -36,6 +36,7 @@
   "GetFunctionModule",
   "GetInterface",
   "GetMessageClass",
+  "GetMessageClassMessage",
   "GetMetadataExtension",
   "GetPackage",
   "GetProgram",
@@ -267,6 +268,11 @@
   "GetMessageClass": {
    "description": "e92402a2205327f22b31a504c7da385d56db936b4c041eb376de5148b36a21d0",
    "inputSchema": "5f3327a097454a3d744b82a93618b6cdffa43639dd542a67d40eeb993d5e4e62",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "GetMessageClassMessage": {
+   "description": "8c3fbcdcabc6384eeeb9c0d624c1bf1b1252d80eca4593b5acb1f31b060c0f5a",
+   "inputSchema": "535e1a5726025278e0891afb87aa0c39eea7e4c3ee6d333c51d052d15064d255",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "GetMetadataExtension": {

@@ -17,7 +17,9 @@
  * profiler trace's parameters; compact opens what the owner listed
  * (2026-12-26): BEHAVIOR_IMPLEMENTATION draft, INCLUDE and INTERFACE
  * outline and elements, TYPE_GROUP activation, step_jump_to_line, the CDS
- * test reads.
+ * test reads. Analysis gains the single-message read of a message class in
+ * both families (2026-12-29): GetMessageClassMessage and HandlerRead
+ * MESSAGE_CLASS_MESSAGE.
  */
 export interface RecordedProfile {
   readonly allow: readonly string[];
@@ -79,6 +81,7 @@ export const SHIPPED_PROFILES: Readonly<
         'GetLongText',
         'GetMainPrograms',
         'GetMessageClass',
+        'GetMessageClassMessage',
         'GetMetadataExtension',
         'GetObjectDraft',
         'GetObjectOutline',
@@ -457,6 +460,7 @@ export const SHIPPED_PROFILES: Readonly<
         'HandlerRead.INTERFACE.versions',
         'HandlerRead.LONG_TEXT',
         'HandlerRead.MESSAGE_CLASS',
+        'HandlerRead.MESSAGE_CLASS_MESSAGE',
         'HandlerRead.METADATA_EXTENSION',
         'HandlerRead.PACKAGE',
         'HandlerRead.PROGRAM',

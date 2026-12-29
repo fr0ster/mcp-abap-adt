@@ -1586,6 +1586,14 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         system: 'onprem',
       },
       {
+        tool: 'GetMessageClassMessage',
+        args: {
+          message_class_name: 'ZDEMO',
+          msgno: '001',
+        },
+        when: 'a message by its class and number',
+      },
+      {
         tool: 'GetMessageClass',
         args: {
           message_class_name: 'ZDEMO',
@@ -1669,6 +1677,15 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         },
         when: 'the text of a message alone',
         system: 'onprem',
+      },
+      {
+        tool: 'HandlerRead',
+        args: {
+          object_type: 'MESSAGE_CLASS_MESSAGE',
+          parent_name: 'ZDEMO',
+          object_name: '001',
+        },
+        when: 'a message by its class and number',
       },
       {
         tool: 'HandlerRead',

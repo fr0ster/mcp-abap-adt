@@ -38,6 +38,7 @@
   "GetLongText",
   "GetMainPrograms",
   "GetMessageClass",
+  "GetMessageClassMessage",
   "GetMetadataExtension",
   "GetObjectDraft",
   "GetObjectOutline",

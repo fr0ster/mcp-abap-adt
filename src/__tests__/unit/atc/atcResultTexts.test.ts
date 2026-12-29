@@ -666,7 +666,11 @@ function exemptedAt(document: string, location: string, kind: string): string {
 describe('GetATCResult: exemptions are matched per stored finding', () => {
   const source = '/sap/bc/adt/oo/classes/zlt_cl_cfgenop_2215424/source/main';
   const kindsAt14 = (answer: {
-    findings: Array<{ line: number; exemption_kind?: string; short_text?: true }>;
+    findings: Array<{
+      line: number;
+      exemption_kind?: string;
+      short_text?: true;
+    }>;
   }) =>
     answer.findings
       .filter((f) => f.line === 14)
@@ -725,8 +729,7 @@ describe('GetATCResult: exemptions are matched per stored finding', () => {
     assert.equal(sap.sent.at(-1), LEFT_OUT_STEPS.all);
     assert.equal('note' in answer, false, answer.note);
     assert.equal(
-      answer.findings.filter((f: { short_text?: true }) => f.short_text)
-        .length,
+      answer.findings.filter((f: { short_text?: true }) => f.short_text).length,
       0,
     );
     assert.equal(answer.no_longer_reported.length, 2);

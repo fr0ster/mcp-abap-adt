@@ -259,8 +259,11 @@ describe('structured answer frame', () => {
           const listed = (await client.listTools()).tools;
           const tool = listed.find((item) => item.name === definition.name);
           assert.ok(tool);
-          assert.equal('outputSchema' in tool, enabled);
-          if (enabled)
+          // Core's server lists no output schema (owner, 2026-12-29); an
+          // embedder's own registration on its server still does.
+          const lists = enabled && path !== 'server';
+          assert.equal('outputSchema' in tool, lists);
+          if (lists)
             assert.deepEqual(tool.outputSchema, outputJsonSchema(schema));
           const result = await client.callTool({
             name: definition.name,
@@ -456,15 +459,14 @@ describe('deferred results over MCP', () => {
           structuredContent: enabled,
         });
         try {
+          // A core server lists no output schema (owner, 2026-12-29); the
+          // acknowledgments and results below carry their structured
+          // content all the same.
           const listed = (await s.list()).tools;
-          for (const name of ['GetClass', 'HandlerRead', 'SearchObject']) {
-            assert.equal(
-              listed.find((tool) => tool.name === name)?.outputSchema !==
-                undefined,
-              enabled,
-            );
-          }
           for (const name of [
+            'GetClass',
+            'HandlerRead',
+            'SearchObject',
             'ExecuteReadEnvelope',
             'HandlerBatch',
             'GetBackgroundRun',
@@ -571,4 +573,59 @@ describe('deferred results over MCP', () => {
       },
     );
   }
+});
+
+describe('a compact server lists the schemas core no longer lists', () => {
+  afterEach(() => {
+    mock.restoreAll();
+    resetProcessLatchForTests();
+  });
+  it('the reads are listed with their schema and its acknowledgment arms', async () => {
+    const inputSchema = z.object({
+      value: z.string(),
+      object_type: z.string().optional(),
+      part: z.string().optional(),
+      background: z.boolean().optional(),
+    });
+    class DeferredGroup extends BaseHandlerGroup {
+      protected groupName = 'Deferred';
+      getHandlers() {
+        return ['GetClass', 'HandlerRead', 'SearchObject'].map((name) =>
+          defineTool({ ...definition, name, inputSchema }, entry.call),
+        );
+      }
+    }
+    const s = await batchStand({
+      tools: [],
+      groups: [new DeferredGroup(noConnectionContext())],
+      part: () => ({ status: 200, body: value }),
+      envelopes: new InstanceEnvelopes({ keepRawParts: false }),
+      backgroundRuns: new InMemoryBackgroundRuns(),
+      freshConnections: true,
+      structuredContent: true,
+      toolSetKind: 'compact',
+    });
+    try {
+      const listed = (await s.list()).tools;
+      const kindsOf = (name: string) =>
+        JSON.stringify(listed.find((tool) => tool.name === name)?.outputSchema);
+      // Each read lists its schema with the arms of what it may answer
+      // instead: a read envelope records GetClass and SearchObject;
+      // HandlerRead runs in the background and is recorded by the batch.
+      for (const [name, arms] of [
+        ['GetClass', ['answer', 'envelope_recorded']],
+        ['SearchObject', ['answer', 'envelope_recorded']],
+        ['HandlerRead', ['answer', 'background_started', 'batch_recorded']],
+      ] as const) {
+        const kinds = kindsOf(name);
+        for (const arm of arms)
+          assert.ok(
+            kinds.includes(`"const":"${arm}"`),
+            `${name} ${arm}: ${kinds}`,
+          );
+      }
+    } finally {
+      await s.close();
+    }
+  });
 });

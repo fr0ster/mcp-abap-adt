@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { type Tool, ToolSchema } from '@modelcontextprotocol/sdk/types.js';
+import { ToolSchema } from '@modelcontextprotocol/sdk/types.js';
 import type * as z from 'zod';
 import type { McpResult } from '../../../lib/answer';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
@@ -67,19 +67,6 @@ export async function checkedAnswer<S extends z.ZodObject>(
   const json = validate(result.structuredContent);
   assert.ok(json.valid, json.errorMessage);
   return checked.data;
-}
-
-/** Validate a result against the schema that tools/list actually published. */
-export async function checkedPublishedAnswer(
-  tool: Tool,
-  result: Pick<McpResult, 'structuredContent'>,
-): Promise<void> {
-  assert.ok(tool.outputSchema);
-  const validate = (await provider).getValidator<object>(
-    tool.outputSchema as JsonSchemaType,
-  );
-  const checked = validate(result.structuredContent);
-  assert.ok(checked.valid, checked.errorMessage);
 }
 
 export function checkedHandler<A>(

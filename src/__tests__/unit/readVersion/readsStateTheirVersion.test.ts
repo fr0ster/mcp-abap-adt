@@ -105,7 +105,9 @@ const NOT_A_READ = [
  * The served tools that read no object's document or source, each with why:
  * the guard requires every other tool to send at least one object read in
  * its samples, so a tool that stops reading, or a sample that stops reaching
- * its read, turns this red.
+ * its read, turns this red. GetObjectVersions, GetWhereUsed, HandlerTest
+ * and SearchSource left it (2026-12-29): their own-chain samples
+ * (`batchEntryCases.ts`) read the object first, and state its version.
  */
 const NO_OBJECT_READ: Readonly<Record<string, string>> = {
   ActivateAdobeForm: 'activates',
@@ -243,8 +245,6 @@ const NO_OBJECT_READ: Readonly<Record<string, string>> = {
   GetObjectStructure: 'reads the object structure',
   GetObjectVersionDiff:
     'reads the version list, or a listed version by its own address',
-  GetObjectVersions:
-    'reads the version list, or a listed version by its own address',
   GetObjectVersionSource:
     'reads the version list, or a listed version by its own address',
   GetPackageContents: 'reads node structures',
@@ -282,12 +282,9 @@ const NO_OBJECT_READ: Readonly<Record<string, string>> = {
   GetTypeGroupVersionSource:
     'reads the version list, or a listed version by its own address',
   GetUnitTestResult: 'runs ABAP Unit or reads a run',
-  GetWhereUsed: 'reads the where-used list',
   HandlerFeed: 'reads or runs runtime dumps, traces, feeds or messages',
   HandlerGetData: 'reads data through the data preview',
   HandlerRun: 'runs code, a profiler trace, ABAP Unit or ATC',
-  HandlerTest:
-    'runs a syntax check, ATC or ABAP Unit, or reads a run or its results',
   HandlerTransport: 'works on transport requests',
   ListServiceBindingTypes: 'lists the binding types',
   ListTransports: 'works on transport requests',
@@ -321,8 +318,6 @@ const NO_OBJECT_READ: Readonly<Record<string, string>> = {
   RuntimeRunProgram: 'runs a program',
   RunUnitTest: 'runs ABAP Unit or reads a run',
   SearchObject: 'searches the repository',
-  SearchSource:
-    'its source reads follow a package walk the fake does not answer (searchSourceVersions.test.ts asserts them)',
   SortAndCompressTransportTask: 'works on transport requests',
   UpdateBehaviorImplementation: 'writes the source it is given under a lock',
   UpdateCdsUnitTest: 'writes the source it is given under a lock',

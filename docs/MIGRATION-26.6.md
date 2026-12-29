@@ -407,6 +407,13 @@ Only with structured delivery on (`--structured-content`), and for direct calls 
   now answer their text alone (no `kind: "unstructured"` stub), and MCP requires structured content on every
   success of a tool that declares a schema. Their structured routes still send the direct read's structured
   content with `operation`; their background and batch acknowledgments are text. `HandlerGetPartial` keeps its schema.
+- **Core's `tools/list` carries no `outputSchema`** (2026-12-29): every core start — every profile and set, stdio
+  and Streamable HTTP — lists its tools without one, `--structured-content` on or off; the structured answers are
+  sent exactly as before. A client or script that read a tool's answer shape from core's listing reads it from the
+  definition instead (`entry.toolDefinition.outputSchema` through `outputJsonSchema`, from `@mcp-abap-adt/lib`) or
+  from [the structured answers](user-guide/AVAILABLE_TOOLS.md#structured-answers). A client no longer validates
+  core's structured answers against a listed schema. Compact's listing, and an embedder's own registration
+  (`HandlerExporter.registerOnServer`, a group or registry on its own `McpServer`), are unchanged.
 - `SearchObject`'s typed answer no longer repeats the document (`data.document`; the text and `raw` carry it), the
   standard outline's full answer no longer repeats the tree (`data.outline`), an item error's `details` no longer
   repeat its `code` and `message`; the outline `index` view's structured answer is its text's window (`includes`,

@@ -4724,7 +4724,12 @@ export abstract class BaseMcpServer extends McpServer {
         // Register wrapped handler via SDK registerTool, with the
         // description the declared variant serves beside its schema.
         // Note: connection is NOT part of MCP tool signature
-        let outputSchema = listed.outputSchema;
+        // Core's tools/list carries no output schema (owner, 2026-12-29:
+        // about 40 % of the analysis listing's bytes): its structured
+        // answers are sent as before, unlisted, and the site tool keeps
+        // its schema (`siteTools`), which decides what is structured.
+        let outputSchema =
+          this.setKind === 'compact' ? listed.outputSchema : undefined;
         if (this.structuredContent && outputSchema !== undefined) {
           const arms = [];
           const dispatches = compactDispatches(name, outputSchema);

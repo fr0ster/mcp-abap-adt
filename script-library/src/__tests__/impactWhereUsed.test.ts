@@ -975,11 +975,13 @@ for (const set of SETS) {
       assert.equal(server.sourcesRead.length, 2);
     });
 
+    // Each lane is one call; a call's reads go in envelopes of at most 100
+    // parts (the default bound): one lane's 283 reads are three envelopes.
     for (const [lanes, calls] of [
       [16, 16],
-      [1, 1],
+      [1, 3],
     ] as const) {
-      it(`283 users over ${lanes} lane(s): one list, ${calls} request(s) of even size for the sources, no line request`, async () => {
+      it(`283 users over ${lanes} lane(s): one list, ${calls} envelope(s) of even size for the sources, no line request`, async () => {
         const address = (at: number) =>
           `${ADT}/programs/programs/zu${at}/source/main`;
         const every = Array.from({ length: 283 }, (_, at) => at);
@@ -1001,7 +1003,11 @@ for (const set of SETS) {
         const { envelopes: sizes, alone } = await server.sent();
         assert.equal(sizes.length, calls);
         assert.equal(alone, 0);
-        assert.ok(Math.max(...sizes) - Math.min(...sizes) <= 1);
+        // Even: no envelope holds more than its share, rounded up.
+        assert.ok(
+          Math.max(...sizes) <= Math.ceil(283 / calls),
+          JSON.stringify(sizes),
+        );
         assert.equal(new Set(server.sourcesRead).size, 283);
         assert.equal(server.sourcesRead.length, 283);
       });

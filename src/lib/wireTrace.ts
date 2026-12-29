@@ -4,28 +4,36 @@
  * SAP request with its answer, and both with the call, exactly, never by
  * time or by order.
  *
- * - **the call scope**: the MCP `tools/call` a request serves (its
- *   JSON-RPC id, entered at the MCP boundary, `inToolCall`), and inside a
- *   script run the run's handle and the script's call number
- *   (`inScriptRun`), with the call that started the run. Work outside any
- *   call (the keep-alive's tick) runs `outsideCalls`, so a timer armed
- *   inside a call is not named by it.
+ * - **the call scope**: the MCP `tools/call` a request serves, entered at
+ *   the MCP boundary (`inToolCall`): its number in the process (`call`,
+ *   unique across every client) and its JSON-RPC id (`rpc`, unique only
+ *   within one client's session); inside a script run the run's handle and
+ *   the script's call number (`inScriptRun`), with the call that started
+ *   the run; a run's startup and cleanup as its phase (`inRunPhase`). Work
+ *   outside any call (the keep-alive's tick) runs `outsideCalls`, so a
+ *   timer armed inside a call is not named by it.
  * - **the exchange scope**: the one exchange the wire log is writing
  *   (`inExchange`), read by the connection's own debug lines
- *   (`connectorLogger`) so they name the exchange they belong to.
+ *   (`connectorLogger`) so they name the exchange they belong to, and the
+ *   requests sent for it so far (`countSends`).
  * - **the prefix** every line of an exchange carries, `wirePrefix`:
  *
- *   `conn=<id> x=<n> rid=<id>|- call=<id>|- run=<handle>|- run_call=<n>|-`
+ *   `conn=<id> x=<n> try=<k>|- rid=<id>|- call=<n>|- rpc=<id>|- run=<handle>|- run_call=<n>|- run_phase="start"|"cleanup"|-`
  *
  *   `conn` the connection's `sap-adt-connection-id` (read once, when the
  *   connection is first named), else a process-unique `w<k>`; `x` the
- *   exchange's number, one counter for the process; `rid` the
+ *   exchange's number, one counter for the process; `try` the exchange's
+ *   wire request under way (its k-th sent: the first attempt, a CSRF token
+ *   fetch, a resend), `-` before the first; `rid` the
  *   `sap-adt-request-id` the caller's headers state, `-` when the
  *   connection mints it itself (it does so after the log's wrapper, and
- *   puts it on nothing it answers); `call` the `tools/call` JSON-RPC id
- *   (a number bare, a string as a JSON string), `-` outside a call;
- *   `run` the script run's handle and `run_call` the script's call
- *   number, `-` outside a run. Every string is a JSON string.
+ *   puts it on nothing it answers); `call` the `tools/call`'s number in the
+ *   process and `rpc` its JSON-RPC id (a number bare, a string as a JSON
+ *   string), `-` outside a call; `run` the script run's handle,
+ *   `run_call` the script's call number and `run_phase` the run's own
+ *   startup or cleanup, `-` outside a run. Every string is a JSON string.
+ * - **one record, one line**: every line is written through `writeWireLine`,
+ *   its line breaks and control characters escaped (`oneLine`).
  *
  * Read only by the debug lines: nothing here reaches SAP.
  */
@@ -33,31 +41,83 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 
+/** The call a run began in, or was stopped in: its number in the process and its JSON-RPC id. */
+export interface WireCallOrigin {
+  /** The `tools/call`'s number in the process, from 1: unique across every client. */
+  readonly call: number | undefined;
+  /** The `tools/call`'s JSON-RPC id, as its client sent it: unique only within that client's session. */
+  readonly rpc: string | number | undefined;
+}
+
 /** The call a wire line was made in: a `tools/call`, a script run, both or neither. */
-export interface WireCall {
-  /** The `tools/call` JSON-RPC id — the run's starting call's inside a run. */
-  readonly call: string | number | undefined;
+export interface WireCall extends WireCallOrigin {
   /** The script run's handle. */
   readonly run: string | undefined;
   /** The script's call number in its run (`mcp.call`'s id, from 1). */
   readonly runCall: number | undefined;
+  /** A run's own work outside its script's calls: its startup or its cleanup. */
+  readonly runPhase: 'start' | 'cleanup' | undefined;
 }
 
 const calls = new AsyncLocalStorage<WireCall>();
 
-/** Run `fn` as the `tools/call` of JSON-RPC id `call`. */
-export function inToolCall<T>(call: string | number, fn: () => T): T {
-  return calls.run({ call, run: undefined, runCall: undefined }, fn);
+let callCount = 0;
+
+/** Run `fn` as a `tools/call` of JSON-RPC id `rpc`, numbered anew in the process. */
+export function inToolCall<T>(rpc: string | number, fn: () => T): T {
+  callCount += 1;
+  return calls.run(
+    {
+      call: callCount,
+      rpc,
+      run: undefined,
+      runCall: undefined,
+      runPhase: undefined,
+    },
+    fn,
+  );
 }
 
-/** Run `fn` as call `runCall` of script run `run`, started by `call`. */
+/** Run `fn` as call `runCall` of script run `run`, started by `origin`. */
 export function inScriptRun<T>(
-  started: string | number | undefined,
+  origin: WireCallOrigin | undefined,
   run: string,
   runCall: number | undefined,
   fn: () => T,
 ): T {
-  return calls.run({ call: started, run, runCall }, fn);
+  return calls.run(
+    {
+      call: origin?.call,
+      rpc: origin?.rpc,
+      run,
+      runCall,
+      runPhase: undefined,
+    },
+    fn,
+  );
+}
+
+/**
+ * Run `fn` as script run `run`'s own `phase` — its startup, in the call that
+ * started it, or its cleanup, in the call that stopped it (`origin`) or,
+ * ended by itself, the one that started it.
+ */
+export function inRunPhase<T>(
+  origin: WireCallOrigin | undefined,
+  run: string,
+  phase: 'start' | 'cleanup',
+  fn: () => T,
+): T {
+  return calls.run(
+    {
+      call: origin?.call,
+      rpc: origin?.rpc,
+      run,
+      runCall: undefined,
+      runPhase: phase,
+    },
+    fn,
+  );
 }
 
 /** Run `fn` outside any call: what it sends is no call's. */
@@ -70,11 +130,30 @@ export function currentWireCall(): WireCall | undefined {
   return calls.getStore();
 }
 
+/** The `tools/call` the current code runs in, as a run records it; `undefined` outside any. */
+export function currentCallOrigin(): WireCallOrigin | undefined {
+  const current = calls.getStore();
+  return current === undefined
+    ? undefined
+    : { call: current.call, rpc: current.rpc };
+}
+
 /** One exchange as its lines name it. */
-export interface WireExchange {
+export interface WireExchange extends WireExchangeFields {
   readonly connection: object;
+}
+
+/** What a line names of its exchange. */
+export interface WireExchangeFields {
   readonly x: number;
   readonly rid: string | undefined;
+  /**
+   * The requests the connection has sent on the wire for the exchange so
+   * far — its first attempt, each resend, a CSRF token fetch for it —;
+   * counted by `countSends`, so a line of the exchange's k-th request
+   * carries `try=k`. `0` before the first.
+   */
+  tries: number;
 }
 
 const exchanges = new AsyncLocalStorage<WireExchange>();
@@ -142,22 +221,77 @@ function token(value: string | number | undefined): string {
 }
 
 /**
- * The prefix of every line of one exchange (or, `x` absent, of a
+ * The prefix of every line of one exchange (or, `exchange` absent, of a
  * connection's line outside one; `connection` absent, of a line the
  * connection wrote while it was being built).
  */
 export function wirePrefix(
   connection: string | undefined,
-  x: number | undefined,
-  rid: string | undefined,
+  exchange: WireExchangeFields | undefined,
   call: WireCall | undefined = currentWireCall(),
 ): string {
+  const tries = exchange?.tries;
   return [
     `conn=${token(connection)}`,
-    `x=${token(x)}`,
-    `rid=${token(rid)}`,
+    `x=${token(exchange?.x)}`,
+    `try=${token(tries === 0 ? undefined : tries)}`,
+    `rid=${token(exchange?.rid)}`,
     `call=${token(call?.call)}`,
+    `rpc=${token(call?.rpc)}`,
     `run=${token(call?.run)}`,
     `run_call=${token(call?.runCall)}`,
+    `run_phase=${token(call?.runPhase)}`,
   ].join(' ');
+}
+
+/**
+ * Each request `transport` sends counted on the exchange of `owner` it is
+ * sent in (`tries`): the connection's every attempt passes its transport's
+ * `send` — the first, a CSRF token fetch, each resend after a CSRF refusal
+ * or a renewed credential —, so a line written while the k-th is under way
+ * names it `try=k`. Exact, because one exchange is sequential: its requests
+ * are sent one after the other, in its own async context. Nothing of the
+ * request is read or changed.
+ */
+export function countSends<R, A>(
+  owner: object,
+  transport: { send(request: R): Promise<A> },
+): void {
+  const send = transport.send.bind(transport);
+  transport.send = (request: R): Promise<A> => {
+    const exchange = currentExchange(owner);
+    if (exchange !== undefined) exchange.tries += 1;
+    return send(request);
+  };
+}
+
+/**
+ * One record, one line: a line's text with every line break and other
+ * control character written as an escape — `\n`, `\r`, `\t`, else
+ * `\uXXXX` (C0, DEL, C1, U+2028, U+2029) —, so a payload holding a newline
+ * never starts a line without the prefix. A JSON part stays JSON: inside a
+ * string, the escape is JSON's own.
+ */
+export function oneLine(text: string): string {
+  let out = '';
+  for (const character of text) {
+    const code = character.codePointAt(0) ?? 0;
+    if (code === 0x0a) out += '\\n';
+    else if (code === 0x0d) out += '\\r';
+    else if (code === 0x09) out += '\\t';
+    else if (
+      code < 0x20 ||
+      (code >= 0x7f && code <= 0x9f) ||
+      code === 0x2028 ||
+      code === 0x2029
+    ) {
+      out += `\\u${code.toString(16).padStart(4, '0')}`;
+    } else out += character;
+  }
+  return out;
+}
+
+/** A wire line on stderr: its text on one line (`oneLine`), then the line's end. */
+export function writeWireLine(text: string): void {
+  process.stderr.write(`${oneLine(text)}\n`);
 }

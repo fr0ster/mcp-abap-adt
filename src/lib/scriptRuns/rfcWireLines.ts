@@ -4,7 +4,7 @@
  * neither the HTTP wire log nor the RFC transport sees it. Each call is an
  * exchange of its own (`wireTrace.ts`): one `x`, and its two lines carry one
  * prefix — the conversation as `conn` (`w<k>`), the call or run that made
- * it.
+ * it; `try=1`, the call is sent once.
  *
  * - `DEBUG_RFC_WIRE`: `[WIRE <prefix>] RFC CALL <module> (<n> chars)
  *   <parameters>` before the call, `[WIRE <prefix>] RFC ANSWER <module> ok
@@ -17,9 +17,19 @@
  * Off, nothing is computed. Nothing here reaches SAP.
  */
 
-import { connectorsAsked, rfcWireOptions } from '../connectionFactory';
+import {
+  connectorsAsked,
+  rfcBodyChars,
+  rfcWireOptions,
+} from '../connectionFactory';
 import type { JsonObject } from '../json';
-import { nextExchange, wireOwnerName, wirePrefix } from '../wireTrace';
+import {
+  nextExchange,
+  type WireExchangeFields,
+  wireOwnerName,
+  wirePrefix,
+  writeWireLine,
+} from '../wireTrace';
 import type { RfcAnswer } from './rfc';
 
 /** The two lines of one RFC call. */
@@ -30,32 +40,29 @@ export interface RfcCallLines {
 
 const QUIET: RfcCallLines = { sent: () => {}, answered: () => {} };
 
-/** The default ceiling of a logged body, as the HTTP wire's. */
-const DEFAULT_BODY_CHARS = 2000;
-
 /** The lines of one call of `module` on `owner`'s conversation: a new exchange. */
 export function rfcCallLines(owner: object, module: string): RfcCallLines {
-  const options = rfcWireOptions();
-  const wire = options.logWire;
+  const wire = rfcWireOptions().logWire;
   const connectors = connectorsAsked();
   if (!wire && !connectors) return QUIET;
-  const ceiling = options.maxLoggedBodyChars;
-  const chars =
-    ceiling === undefined || Number.isNaN(ceiling)
-      ? DEFAULT_BODY_CHARS
-      : ceiling;
-  const x = nextExchange();
+  const chars = rfcBodyChars();
+  // One request, sent once: both lines are its first attempt's (`try=1`).
+  const exchange: WireExchangeFields = {
+    x: nextExchange(),
+    rid: undefined,
+    tries: 1,
+  };
   const conn = wireOwnerName(owner);
   const write = (head: string, body: string | undefined) => {
-    const prefix = wirePrefix(conn, x, undefined);
+    const prefix = wirePrefix(conn, exchange);
     if (wire) {
       const shown =
         body === undefined || chars <= 0
           ? ''
           : ` ${body.length > chars ? `${body.slice(0, chars)}…` : body}`;
-      process.stderr.write(`[WIRE ${prefix}] ${head}${shown}\n`);
+      writeWireLine(`[WIRE ${prefix}] ${head}${shown}`);
     }
-    if (connectors) process.stderr.write(`[CONN ${prefix}] ${head}\n`);
+    if (connectors) writeWireLine(`[CONN ${prefix}] ${head}`);
   };
   return {
     sent(parameters) {

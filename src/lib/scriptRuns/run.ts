@@ -83,7 +83,12 @@ import {
 import type { ResourceTools } from '../resources/port';
 import { parseScriptHeader } from '../scriptHeader';
 import type { HeldLockEntry } from '../state/heldLocks';
-import { currentWireCall, inScriptRun } from '../wireTrace';
+import {
+  currentCallOrigin,
+  inRunPhase,
+  inScriptRun,
+  type WireCallOrigin,
+} from '../wireTrace';
 import { answerWriteOn, placeAnswer } from './answerPlacement';
 import type { ScriptRunAnswer, ScriptRunListing } from './contract';
 import {
@@ -521,7 +526,11 @@ export class ScriptRun {
    * The `tools/call` that started the run, as its wire lines name it
    * (`wireTrace.ts`): read where the run is made, inside that call.
    */
-  private readonly startedBy = currentWireCall()?.call;
+  /**
+   * The `tools/call` the run was started in, as its wire lines name it
+   * (`wireTrace.ts`): its script's calls and its startup carry it.
+   */
+  readonly startedBy: WireCallOrigin | undefined = currentCallOrigin();
 
   constructor(
     readonly handle: string,
@@ -807,7 +816,14 @@ export class ScriptRun {
     this.killChild();
     for (const controller of this.inFlight.values()) controller.abort();
     this.onReady?.('gone');
-    void this.cleanup();
+    // Its cleanup's wire lines name the call that stopped it, else (the
+    // host's shutdown, a close) the one that started it.
+    void inRunPhase(
+      currentCallOrigin() ?? this.startedBy,
+      this.handle,
+      'cleanup',
+      () => this.cleanup(),
+    );
     return this.ended;
   }
 
@@ -1089,7 +1105,10 @@ export class ScriptRun {
     // (`childEnded`). A finished run's process exits by itself.
     if (decided.state === 'failed') this.killChild();
     this.onReady?.('gone');
-    void this.cleanup();
+    // Ended by itself: its cleanup's wire lines name the call that started it.
+    void inRunPhase(this.startedBy, this.handle, 'cleanup', () =>
+      this.cleanup(),
+    );
   }
 
   private killChild(): boolean {

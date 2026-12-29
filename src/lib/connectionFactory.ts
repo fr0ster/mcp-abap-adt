@@ -13,6 +13,7 @@
 import {
   type CreatedConnection,
   createConnection,
+  type IAdtTransport,
   type ILogger,
   type SapConfig,
 } from '@mcp-abap-adt/connection';
@@ -35,11 +36,15 @@ import {
 import { child, childAt, entries } from './thrownValue';
 import { decodeResponseBytes } from './wireResponse';
 import {
+  countSends,
   currentExchange,
+  currentWireCall,
   inExchange,
   nextExchange,
+  type WireExchange,
   wireConnectionId,
   wirePrefix,
+  writeWireLine,
 } from './wireTrace';
 import { wireValueOf } from './wireValue';
 
@@ -116,7 +121,7 @@ function wireLogger(
   connectionLogger: ILogger | null | undefined,
 ): ILogger | null | undefined {
   if (!rfcWireOptions().logWire) return connectionLogger;
-  return prefixedLogger('WIRE', logger, named);
+  return prefixedLogger('WIRE', logger, named, rfcBodyChars());
 }
 
 /**
@@ -137,9 +142,50 @@ function wireLogger(
 function connectorLogger(
   logger: ILogger | null | undefined,
   named: { connection?: IAbapConnection },
+  bodyChars: number,
 ): ILogger | null | undefined {
   if (!connectorsAsked()) return logger;
-  return prefixedLogger('CONN', logger, named);
+  return prefixedLogger('CONN', logger, named, bodyChars);
+}
+
+/**
+ * How much of a body the connection's own lines may show on stderr: the
+ * wire's ceiling (`DEBUG_HTTP_BODY_CHARS`, `DEBUG_RFC_BODY_CHARS`) when its
+ * wire log is on, else none — as connection 25.2.4 bounds its refusal
+ * preview (`http` / `rfc` options: none without `logWire`).
+ */
+function connectionBodyChars(wire: 'http' | 'rfc'): number {
+  if (wire === 'rfc') return rfcWireOptions().logWire ? rfcBodyChars() : 0;
+  const options = httpWireOptions();
+  return options.logWire ? options.bodyChars : 0;
+}
+
+/** The RFC wire's ceiling on a logged body: `DEBUG_RFC_BODY_CHARS`, else 2000. */
+export function rfcBodyChars(): number {
+  const ceiling = rfcWireOptions().maxLoggedBodyChars;
+  return ceiling === undefined || Number.isNaN(ceiling) ? 2000 : ceiling;
+}
+
+/**
+ * The connection's meta as a line shows it: a body field (`data`, `body`
+ * — the connection's refusal preview) clipped at `bodyChars`, as
+ * connection 25.2.4 clips it itself, so the line holds that bound with
+ * 25.2.3 installed too; every other field as it came.
+ */
+function shownMeta(meta: unknown, bodyChars: number): unknown {
+  if (typeof meta !== 'object' || meta === null || Array.isArray(meta))
+    return meta;
+  const shown: Record<string, unknown> = {};
+  for (const [name, value] of entries(meta)) {
+    shown[name] =
+      (name === 'data' || name === 'body') && value !== undefined
+        ? clipText(
+            typeof value === 'string' ? value : JSON.stringify(value),
+            bodyChars,
+          )
+        : value;
+  }
+  return shown;
 }
 
 /** Whether `DEBUG_CONNECTORS` asks for the connection's own lines. */
@@ -157,6 +203,7 @@ function prefixedLogger(
   tag: 'CONN' | 'WIRE',
   logger: ILogger | null | undefined,
   named: { connection?: IAbapConnection },
+  bodyChars: number,
 ): ILogger {
   const write =
     (level: string, method: keyof ILogger): ILogger['debug'] =>
@@ -169,13 +216,13 @@ function prefixedLogger(
       let facts = '';
       if (meta !== undefined) {
         try {
-          facts = ` ${JSON.stringify(meta)}`;
+          facts = ` ${JSON.stringify(shownMeta(meta, bodyChars))}`;
         } catch {
           facts = '';
         }
       }
-      process.stderr.write(
-        `[${tag} ${wirePrefix(conn, exchange?.x, exchange?.rid)}] ${level} ${message}${facts}\n`,
+      writeWireLine(
+        `[${tag} ${wirePrefix(conn, exchange)}] ${level} ${message}${facts}`,
       );
       logger?.[method](message, meta);
     };
@@ -184,6 +231,22 @@ function prefixedLogger(
     info: write('INFO', 'info'),
     warn: write('WARN', 'warn'),
     error: write('ERROR', 'error'),
+  };
+}
+
+/**
+ * The HTTP wire's log options as connection 25.2.4 takes them (`http`:
+ * `logWire`, `maxLoggedBodyChars`), bounding the refusal preview of its
+ * `Request failed` line: none without `DEBUG_HTTP_WIRE`, else
+ * `DEBUG_HTTP_BODY_CHARS`. Connection 25.2.3 has no such option and reads
+ * nothing of it — there `shownMeta` holds the bound on the `[CONN]` line.
+ */
+function httpLogOptions(): {
+  http: { logWire: boolean; maxLoggedBodyChars: number };
+} {
+  const { logWire, bodyChars } = httpWireOptions();
+  return {
+    http: { logWire, maxLoggedBodyChars: logWire ? bodyChars : 0 },
   };
 }
 
@@ -287,7 +350,13 @@ function clip(
   const value = wireValueOf(body.data);
   const text = value.kind === 'text' ? value.text : JSON.stringify(body.data);
   if (text === undefined || text === null) return '';
-  if (ceiling === 0) return `(${text.length} chars, not logged)`;
+  return clipText(text, ceiling);
+}
+
+/** A text as a log line shows it: clipped at `ceiling`, its size alone at `0`. */
+function clipText(text: string | undefined, ceiling: number): string {
+  if (text === undefined) return '';
+  if (ceiling <= 0) return `(${text.length} chars, not logged)`;
   return text.length > ceiling
     ? `${text.slice(0, ceiling)}… (${text.length} chars)`
     : text;
@@ -354,46 +423,51 @@ export function withHttpWireLog<T extends IAbapConnection>(connection: T): T {
     // One prefix for every line of the exchange (`wireTrace.ts`): the
     // connection, the exchange's number in the process, the request id the
     // caller states, the call or run it serves.
-    const x = nextExchange();
-    const rid = statedRequestId(options.headers);
-    const tag = `[WIRE ${wirePrefix(conn, x, rid)}]`;
+    // `try` read per line: the request's lines are written before its first
+    // attempt (`-`), the answer's after the attempt that answered.
+    const exchange: WireExchange = {
+      connection,
+      x: nextExchange(),
+      rid: statedRequestId(options.headers),
+      tries: 0,
+    };
+    const call = currentWireCall();
+    const tag = () => `[WIRE ${wirePrefix(conn, exchange, call)}]`;
     const send = (sent: IAbapRequestOptions) =>
-      inExchange({ connection, x, rid }, () => original(sent));
+      inExchange(exchange, () => original(sent));
     // `noLog` (spec §3.4): the method, the path without its query, the
     // integer status and the byte count — nothing of the request or the
     // answer beside, on either branch.
     if (options.noLog === true) return quietExchange(tag, options, send);
-    process.stderr.write(
-      `${tag} ${String(options.method ?? '?')} ${String(options.url ?? '?')}\n`,
+    writeWireLine(
+      `${tag()} ${String(options.method ?? '?')} ${String(options.url ?? '?')}`,
     );
     if (wireValueOf(options.params).kind !== 'undefined') {
-      process.stderr.write(`${tag} params ${JSON.stringify(options.params)}\n`);
+      writeWireLine(`${tag()} params ${JSON.stringify(options.params)}`);
     }
     if (options.headers !== undefined) {
-      process.stderr.write(`${tag} headers ${safeHeaders(options.headers)}\n`);
+      writeWireLine(`${tag()} headers ${safeHeaders(options.headers)}`);
     }
     if (wireValueOf(options.data).kind !== 'undefined') {
-      process.stderr.write(`${tag} body ${clip(options, bodyChars)}\n`);
+      writeWireLine(`${tag()} body ${clip(options, bodyChars)}`);
     }
     try {
       const answer = await send(options);
-      process.stderr.write(
-        `${tag} → ${String(answer.status ?? '?')} ${String(answer.statusText ?? '')}\n`,
+      writeWireLine(
+        `${tag()} → ${String(answer.status ?? '?')} ${String(answer.statusText ?? '')}`,
       );
       if (wireValueOf(answer.data).kind !== 'undefined') {
-        process.stderr.write(`${tag} → body ${clip(answer, bodyChars)}\n`);
+        writeWireLine(`${tag()} → body ${clip(answer, bodyChars)}`);
       }
       return answer;
     } catch (error: unknown) {
       const status = childAt(error, 'response', 'status');
       const body = childAt(error, 'response', 'data');
-      process.stderr.write(
-        `${tag} → threw ${String(status ?? '')} ${String(child(error, 'message') ?? error)}\n`,
+      writeWireLine(
+        `${tag()} → threw ${String(status ?? '')} ${String(child(error, 'message') ?? error)}`,
       );
       if (body !== undefined) {
-        process.stderr.write(
-          `${tag} → body ${clip({ data: body }, bodyChars)}\n`,
-        );
+        writeWireLine(`${tag()} → body ${clip({ data: body }, bodyChars)}`);
       }
       throw error;
     }
@@ -417,6 +491,7 @@ function withExchangeScope<T extends IAbapConnection>(connection: T): T {
         connection,
         x: nextExchange(),
         rid: statedRequestId(options.headers),
+        tries: 0,
       },
       () => original(options),
     );
@@ -439,22 +514,22 @@ function statedRequestId(
 
 /** A `noLog` exchange's wire lines: method and path, then the integer status and the bytes. */
 async function quietExchange(
-  tag: string,
+  tag: () => string,
   options: IAbapRequestOptions,
   send: (options: IAbapRequestOptions) => Promise<IAdtWireResponse>,
 ): Promise<IAdtWireResponse> {
-  process.stderr.write(
-    `${tag} ${String(options.method ?? '?')} ${pathnameOf(String(options.url ?? ''))}\n`,
+  writeWireLine(
+    `${tag()} ${String(options.method ?? '?')} ${pathnameOf(String(options.url ?? ''))}`,
   );
   try {
     const answer = await send(options);
     const count = byteCountOf(answer.data);
     const bytes = count === undefined ? '' : ` ${count} bytes`;
-    process.stderr.write(`${tag} → ${integerOr(answer.status)}${bytes}\n`);
+    writeWireLine(`${tag()} → ${integerOr(answer.status)}${bytes}`);
     return answer;
   } catch (error: unknown) {
-    process.stderr.write(
-      `${tag} → threw ${integerOr(childAt(error, 'response', 'status'))}\n`,
+    writeWireLine(
+      `${tag()} → threw ${integerOr(childAt(error, 'response', 'status'))}`,
     );
     throw error;
   }
@@ -644,7 +719,11 @@ export function createAbapConnection(
   const credential = sourcedCredential.provider;
   // The connection's own lines (`DEBUG_CONNECTORS`) name it once it exists.
   const named: { connection?: IAbapConnection } = {};
-  const connectionLogger = connectorLogger(logger, named);
+  const connectionLogger = connectorLogger(
+    logger,
+    named,
+    connectionBodyChars(settings.connectionType === 'rfc' ? 'rfc' : 'http'),
+  );
   const sessionPart = sessionId !== undefined ? { sessionId } : {};
   const resumed = session !== undefined ? { session } : {};
   const built = ((): CreatedConnection => {
@@ -687,6 +766,7 @@ export function createAbapConnection(
           system: 'cloud',
           transport: 'http',
           wireLogger: connectionLogger,
+          ...httpLogOptions(),
         }),
       );
     }
@@ -703,11 +783,22 @@ export function createAbapConnection(
         system: 'onprem',
         transport: 'http',
         wireLogger: connectionLogger,
+        ...httpLogOptions(),
       }),
     );
   })();
 
   named.connection = built;
+  // Each request its transport sends numbered on its exchange (`try`), when
+  // a log names exchanges at all.
+  if (
+    connectorsAsked() ||
+    httpWireOptions().logWire ||
+    rfcWireOptions().logWire
+  ) {
+    const transport: IAdtTransport = built.transport;
+    countSends(built, transport);
+  }
   withDecodedBodies(built);
   records.set(built, {
     settings,

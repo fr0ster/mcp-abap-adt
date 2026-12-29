@@ -22,7 +22,11 @@ import type { IAbapRequestOptions } from '@mcp-abap-adt/interfaces-adt-connectio
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import { createAbapConnection } from '../../lib/connectionFactory';
 import { credentialFromSapConfig } from '../../lib/credentialSources';
-import { inScriptRun, inToolCall } from '../../lib/wireTrace';
+import {
+  currentCallOrigin,
+  inScriptRun,
+  inToolCall,
+} from '../../lib/wireTrace';
 import { connectionCreate as createConnectionModule } from '../helpers/packageFiles';
 import { stateSystemKind } from '../helpers/systemKind';
 
@@ -50,10 +54,20 @@ mock.method(
     );
     const opened = transport.open();
     return {
+      transport,
       getSessionId: () => 'rfc-conn-1',
       makeAdtRequest: async (options: IAbapRequestOptions) => {
         await opened;
         spec.logger?.debug(`Executing ${options.method} request`);
+        // A refusal's line as the connection writes it: its body previewed
+        // in the meta's `data` (connection 25.2.3: 200 characters).
+        if (options.url.endsWith('/refused')) {
+          spec.logger?.error('Request failed: 500', {
+            status: 500,
+            data: REFUSAL_BODY.slice(0, 200),
+          });
+          throw new Error('refused');
+        }
         return transport.send({
           url: options.url,
           method: options.method,
@@ -76,6 +90,9 @@ const rfcConfig = {
   sysnr: '00',
 };
 const credential = credentialFromSapConfig(rfcConfig as never);
+
+/** A refusal's body: two lines, 300 characters. */
+const REFUSAL_BODY = `<exc>\n${'x'.repeat(294)}`;
 
 const REQUEST: IAbapRequestOptions = {
   method: 'POST',
@@ -102,6 +119,7 @@ const SWITCHES = [
   'DEBUG_RFC_WIRE',
   'DEBUG_CONNECTORS',
   'DEBUG_HTTP_WIRE',
+  'DEBUG_RFC_BODY_CHARS',
 ] as const;
 const saved: Record<string, string | undefined> = {};
 let stderr: ReturnType<typeof mock.method> | undefined;
@@ -173,12 +191,16 @@ describe('DEBUG_RFC_WIRE: the transport’s lines name the exchange and the call
     const [first, second] = headers.map(fieldsOf);
     assert.ok(first !== undefined && second !== undefined);
     assert.equal(first.conn, '"rfc-conn-1"');
-    assert.equal(first.call, '7');
-    assert.equal(second.call, '8');
+    assert.equal(first.rpc, '7');
+    assert.equal(second.rpc, '8');
+    assert.match(first.call ?? '', /^[1-9][0-9]*$/);
+    assert.notEqual(first.call, second.call);
+    // Inside the transport's send: the exchange's first request.
+    assert.equal(first.try, '1');
     assert.match(first.x ?? '', /^[1-9][0-9]*$/);
     assert.notEqual(first.x, second.x);
     // Every line of one exchange carries its one prefix.
-    for (const line of lines.filter((l) => fieldsOf(l).call === '7')) {
+    for (const line of lines.filter((l) => fieldsOf(l).rpc === '7')) {
       assert.equal(fieldsOf(line).x, first.x, line);
     }
     assert.ok(
@@ -197,14 +219,19 @@ describe('DEBUG_RFC_WIRE: the transport’s lines name the exchange and the call
       undefined,
       'onprem',
     );
-    await inScriptRun(3, 'run-h', 2, () => connection.makeAdtRequest(REQUEST));
+    await inToolCall(3, () =>
+      inScriptRun(currentCallOrigin(), 'run-h', 2, () =>
+        connection.makeAdtRequest(REQUEST),
+      ),
+    );
     // The exchange's lines: the conversation opened at the build is no
     // exchange's and no call's (`x=- … call=-`).
     const lines = tagged('WIRE').filter((line) => fieldsOf(line).x !== '-');
     assert.ok(lines.length > 0, written.join(''));
     for (const line of lines) {
       const fields = fieldsOf(line);
-      assert.equal(fields.call, '3', line);
+      assert.equal(fields.rpc, '3', line);
+      assert.match(fields.call ?? '', /^[1-9][0-9]*$/, line);
       assert.equal(fields.run, '"run-h"', line);
       assert.equal(fields.run_call, '2', line);
     }
@@ -244,6 +271,66 @@ describe('DEBUG_CONNECTORS alone: the connection’s lines carry the exchange’
     assert.equal(executing.length, 1, written.join(''));
     const fields = fieldsOf(executing[0] ?? '');
     assert.match(fields.x ?? '', /^[1-9][0-9]*$/);
-    assert.equal(fields.call, '4');
+    assert.equal(fields.rpc, '4');
+    // Written before the transport sent anything: no try yet.
+    assert.equal(fields.try, '-');
   });
+});
+
+describe('a refusal’s body on the connection’s line: never beyond the configured limit', () => {
+  for (const [label, env, shown] of [
+    [
+      'DEBUG_CONNECTORS alone (no wire log): its size alone',
+      { DEBUG_CONNECTORS: 'true' },
+      '(200 chars, not logged)',
+    ],
+    [
+      'DEBUG_RFC_BODY_CHARS=0: its size alone',
+      {
+        DEBUG_CONNECTORS: 'true',
+        DEBUG_RFC_WIRE: 'true',
+        DEBUG_RFC_BODY_CHARS: '0',
+      },
+      '(200 chars, not logged)',
+    ],
+    [
+      'DEBUG_RFC_BODY_CHARS=5: five characters, then its size',
+      {
+        DEBUG_CONNECTORS: 'true',
+        DEBUG_RFC_WIRE: 'true',
+        DEBUG_RFC_BODY_CHARS: '5',
+      },
+      '<exc>… (200 chars)',
+    ],
+  ] as const) {
+    it(label, async () => {
+      for (const [name, value] of Object.entries(env))
+        process.env[name] = value;
+      const connection = createAbapConnection(
+        rfcConfig as never,
+        credential,
+        undefined,
+        undefined,
+        undefined,
+        'onprem',
+      );
+      await assert.rejects(
+        inToolCall(41, () =>
+          connection.makeAdtRequest({ ...REQUEST, url: '/sap/bc/adt/refused' }),
+        ),
+      );
+      const all = written.join('');
+      const failed = all
+        .split('\n')
+        .filter((line) => line.includes('Request failed: 500'));
+      assert.ok(failed.length > 0, all);
+      for (const line of failed) {
+        assert.ok(
+          line.endsWith(` {"status":500,"data":${JSON.stringify(shown)}}`),
+          line,
+        );
+      }
+      assert.equal(all.includes('x'.repeat(6)), false, all);
+    });
+  }
 });

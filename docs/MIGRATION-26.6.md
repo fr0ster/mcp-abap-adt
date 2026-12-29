@@ -581,6 +581,26 @@ argument (a `repository_key` beside `link`) is refused now.
 An access entry naming `HandlerAbapGitGet` (`--deny-actions`, `--allow-actions`, `--script-only-actions`, a profile of
 the YAML file) stops the start: it names nothing among the core or the compact tools; write `HandlerAbapGit.<read>`.
 
+## A stored ATC result with SAP's full texts
+
+`GetATCResult` (compact `HandlerTest` `atc_result`) answered a stored result's findings with the short
+texts the result carries. It now loads the result into a worklist and answers the worklist's findings,
+with SAP's full texts, when they are the result's (#497); the requests it sends are listed in
+[BATCH_MODE.md](user-guide/BATCH_MODE.md). What a consumer on the old contract sees differs:
+
+- a finding's `message` may be the full text rather than the short one;
+- the answer may begin with `note` (terse: the first line, `# note …`): the texts are the short ones,
+  and why — the worklist was refused, or its findings are not the result's;
+- `no_longer_reported` lists the objects whose findings the loaded set left out (the answer then
+  comes from the worklist's set of kind `ALL`), `worklist_id` the worklist read;
+- an exempted finding the worklist lacks is taken from the result with `short_text: true`
+  (exemptions were not measured on a live system);
+- `raw` is the array of every response, not the one document;
+- each call leaves one worklist in SAP, a session entity of the user that SAP removes after seven
+  days; the tool stays a read.
+
+`from` / `count` are new: a range of the findings, the total first.
+
 ## Compact checks, ATC and unit tests under one name
 
 `HandlerCheckRun`, the five unit-test tools and the ATC actions of `HandlerSystem` are one tool, `HandlerTest`, by

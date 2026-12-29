@@ -99,7 +99,7 @@
     "tool": "GetATCResult",
     "set": "full",
     "handler": "src/handlers/atc/high/handleGetATCResult.ts#handleGetATCResult",
-    "sends": "GET /sap/bc/adt/atc/results/{displayId}"
+    "sends": "GET /sap/bc/adt/atc/results/{displayId}; with findings, POST /sap/bc/adt/atc/worklists, PUT /sap/bc/adt/atc/result/worklist/{worklistId}/{displayId}, GET /sap/bc/adt/atc/worklists/{worklistId}, and when its findings are not the result's GET /sap/bc/adt/atc/worklists/{worklistId}/{objectSetName} (the set of kind ALL) (#497); then GET /sap/bc/adt/oo/classes/{name}/objectstructure once per class with a finding in a method (#496); a range (from/count) with the result kept in the read buffer sends nothing"
   },
   {
     "tool": "RuntimeGetProfilerTraceData",

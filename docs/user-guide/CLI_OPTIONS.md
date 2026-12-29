@@ -651,6 +651,12 @@ without SAP's `304` on that read: nothing by age, nothing on trust. Every other 
 program's, an include's, a function group's, an interface's) and every whole read (`HandlerRead`'s other parts,
 the `Get<Type>` tools) read whole, as before; no answer changes.
 
+A stored ATC result read whole (`GetATCResult`, compact `HandlerTest` `atc_result`, without `from` /
+`count`) is kept too, by its display ID, as answered — its findings with SAP's full texts from the
+worklist it was loaded into (#497). A call with `from` / `count` answers its range from the kept
+result and sends nothing; without a kept one it reads the result from SAP and keeps it. A whole read
+always goes to SAP and replaces what is kept; without the buffer every call reads from SAP.
+
 - **Whose:** in the server binaries an instance's buffer is its own, never shared, and every call
   of the instance reads the same kept texts: a kept Streamable HTTP instance (a long session), the stdio process. Within a long session a renewed password or token changes
   nothing. (An embedder holds its buffer per long session instead; these options do not apply to

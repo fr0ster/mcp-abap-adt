@@ -107,10 +107,15 @@ liveSuite(['onprem', 'cloud'], 'GetATCResult with SAP full texts', () => {
     throughServer();
 
     it('answers the same inside an envelope as called directly', async () => {
-      const args = { display_id: await storedResult(), detail: 'full' };
+      const displayId = await storedResult();
+      // GetATCResult has no ledger row (coverage debt): the direct read is
+      // the reference, the envelope's execution the call under test.
       const outside = succeeded(
         'GetATCResult',
-        await liveCall('GetATCResult', args),
+        await livePrepare('GetATCResult', {
+          display_id: displayId,
+          detail: 'full',
+        }),
       );
       report('core direct', outside.text);
       const outsideAnswer = payloadOf(outside.text) as Record<string, unknown>;
@@ -124,11 +129,15 @@ liveSuite(['onprem', 'cloud'], 'GetATCResult with SAP full texts', () => {
       );
       const handle = member(payloadOf(created.text), 'envelope_handle');
       assert.equal(typeof handle, 'string');
-      await livePrepare('GetATCResult', { ...args, envelope_handle: handle });
-      const executed = succeeded(
-        'ExecuteReadEnvelope',
-        await liveCall('ExecuteReadEnvelope', { envelope_handle: handle }),
-      );
+      await livePrepare('GetATCResult', {
+        display_id: displayId,
+        detail: 'full',
+        envelope_handle: handle,
+      });
+      const execution = await liveCall('ExecuteReadEnvelope', {
+        envelope_handle: handle,
+      });
+      const executed = succeeded('ExecuteReadEnvelope', execution);
       const answers = payloadOf(executed.text);
       assert.ok(Array.isArray(answers), executed.text);
       assert.equal(member(answers[0], 'isError'), undefined, executed.text);
@@ -144,27 +153,30 @@ liveSuite(['onprem', 'cloud'], 'GetATCResult with SAP full texts', () => {
     throughServer({ toolSets: [compactToolSet], toolSetKind: 'compact' });
 
     it('answers the same at the batch end as called directly', async () => {
-      const args = {
+      const displayId = await storedResult();
+      const direct = await liveCall('HandlerTest', {
         action: 'atc_result',
-        display_id: await storedResult(),
+        display_id: displayId,
         detail: 'full',
-      };
-      const outside = succeeded(
-        'HandlerTest atc_result',
-        await liveCall('HandlerTest', args),
-      );
+      });
+      const outside = succeeded('HandlerTest atc_result', direct);
       report('compact direct', outside.text);
       succeeded(
         'HandlerBatch begin',
         await livePrepare('HandlerBatch', { action: 'begin' }),
       );
-      const recorded = await livePrepare('HandlerTest', args);
-      const ended = await liveCall('HandlerBatch', { action: 'end' });
+      // HandlerBatch has no ledger row (coverage debt): its steps prepare.
+      const recorded = await livePrepare('HandlerTest', {
+        action: 'atc_result',
+        display_id: displayId,
+        detail: 'full',
+      });
+      const ended = await livePrepare('HandlerBatch', { action: 'end' });
       assert.notEqual(recorded.isError, true, recorded.text);
       succeeded('HandlerBatch end', ended);
       const answered = succeeded(
         'HandlerBatch answers',
-        await liveCall('HandlerBatch', { action: 'answers', numbers: [1] }),
+        await livePrepare('HandlerBatch', { action: 'answers', numbers: [1] }),
       );
       const entries = payloadOf(answered.text);
       assert.ok(Array.isArray(entries), answered.text);

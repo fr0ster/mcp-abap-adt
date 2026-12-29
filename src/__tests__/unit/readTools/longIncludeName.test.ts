@@ -597,10 +597,11 @@ for (const { family, tool, args } of FAMILIES) {
       assert.equal(sent.length, 1);
     });
 
-    it('a short include SAP answers 404 and whose version list says absent: not on this system, and how to find one', async () => {
+    it('a short include SAP answers 404 ExceptionResourceNotFound: none at that version, how to find one, in that one request', async () => {
+      // A version list that would answer, were it asked: it is not.
       const { connection, sent } = answering(NOT_FOUND, {
-        status: 404,
-        data: absentDocument(ABSENT_SHORT),
+        status: 200,
+        data: feed('99999'),
       });
       const result = await call(tool, { connection }, args(ABSENT_SHORT));
       assert.equal(result.isError, true);
@@ -608,7 +609,7 @@ for (const { family, tool, args } of FAMILIES) {
       assert.equal(payload.code, 'ADT_INCLUDE_NOT_FOUND');
       assert.ok(
         payload.message.startsWith(
-          `Include ${ABSENT_SHORT} does not exist on this system: its active source answers HTTP 404 and its version list WB_VERSIONING 001.`,
+          `Include ${ABSENT_SHORT} has no active source on this system: SAP answers HTTP 404 ExceptionResourceNotFound.`,
         ),
         payload.message,
       );
@@ -617,20 +618,24 @@ for (const { family, tool, args } of FAMILIES) {
         payload.message,
       );
       assert.equal(payload.status, 404);
-      assert.equal(sent.length, 2);
-      assert.ok(sent[1]?.endsWith('/source/main/versions'), sent[1]);
+      assert.equal(payload.adt_type, 'ExceptionResourceNotFound');
+      assert.equal(sent.length, 1);
     });
 
-    it("a short include SAP answers 404 whose version list answers: SAP's 404 as it came", async () => {
-      const { connection } = answering(NOT_FOUND, {
-        status: 200,
-        data: feed('99999'),
-      });
+    it("a short include answered 404 without ADT's exception (the ICF's own page): SAP's 404 as it came, in that one request", async () => {
+      const { connection, sent } = answering(
+        {
+          status: 404,
+          data: '<html><body>Not Found</body></html>',
+        },
+        { status: 404, data: absentDocument(ABSENT_SHORT) },
+      );
       const result = await call(tool, { connection }, args(ABSENT_SHORT));
       assert.equal(result.isError, true);
       const payload = payloadOf(result);
       assert.notEqual(payload.code, 'ADT_INCLUDE_NOT_FOUND');
       assert.equal(payload.status, 404);
+      assert.equal(sent.length, 1);
     });
   });
 }

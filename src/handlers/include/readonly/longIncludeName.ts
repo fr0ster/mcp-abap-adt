@@ -135,15 +135,15 @@ export function classMethodIncludeWords(
   );
 }
 
-/** The words for an include absent from the system, by its version list. */
+/** The words for an include SAP answers `404` `ExceptionResourceNotFound`: none at that version, and how to find one. */
 export function includeAbsentWords(
   includeName: string,
   version: ReadVersion | undefined,
   tools: VersionTools,
 ): string {
   return (
-    `Include ${includeName} does not exist on this system: its ${version === undefined ? 'metadata' : `${version} source`} answers HTTP 404 and its version list WB_VERSIONING 001. ` +
-    `A source may name an include that was never created. Includes that exist are found by name with ${tools.search}.`
+    `Include ${includeName} has no ${version === undefined ? 'metadata' : `${version} source`} on this system: SAP answers HTTP 404 ${RESOURCE_NOT_FOUND}. ` +
+    `A source may name an include that was never created (a customer exit's include before its code is written), or one with no ${version ?? 'active'} version. Includes that exist are found by name with ${tools.search}.`
   );
 }
 
@@ -163,6 +163,19 @@ export function refusedForItsLength(
     refusal?.messages.some((message) =>
       hasT100Key(message, READ_FAILURE_KEY),
     ) ?? false
+  );
+}
+
+/** ADT's exception class for a resource it does not hold. */
+const RESOURCE_NOT_FOUND = 'ExceptionResourceNotFound';
+
+/** Whether `error` is ADT's `404` `ExceptionResourceNotFound`: the read's resource is not there. */
+function notFound(error: IAdtError): boolean {
+  if (error.response?.status !== 404) return false;
+  const refusal = readExceptionRefusal(error.response.data);
+  return (
+    refusal?.messages.some((message) => message.code === RESOURCE_NOT_FOUND) ??
+    false
   );
 }
 
@@ -313,19 +326,15 @@ export async function includeReadOrRefusal<T>(
     const refused: IAdtError = { ...error, code, message };
     return { ok: false, getError: () => refused };
   };
-  if (
-    includeName.length <= ADT_INCLUDE_NAME_LIMIT &&
-    error.response?.status === 404
-  ) {
-    // SAP's 404 to the source: the version list says whether the include
-    // is absent; anything else it says leaves SAP's answer as it came.
-    const listed = await fallback.listVersions();
-    return presenceOf(listed) === 'absent'
-      ? refusal(
-          INCLUDE_NOT_FOUND,
-          includeAbsentWords(includeName, fallback.version, tools),
-        )
-      : answered;
+  if (includeName.length <= ADT_INCLUDE_NAME_LIMIT && notFound(error)) {
+    // SAP's 404 ExceptionResourceNotFound to the read: no such include at
+    // that version, said with the way to one that exists — no further
+    // request (compact: one request per call; a batch entry waits for no
+    // other answer). Any other failure is SAP's answer as it came.
+    return refusal(
+      INCLUDE_NOT_FOUND,
+      includeAbsentWords(includeName, fallback.version, tools),
+    );
   }
   if (!refusedForItsLength(error, includeName)) return answered;
   const className = classOfMethodInclude(includeName);

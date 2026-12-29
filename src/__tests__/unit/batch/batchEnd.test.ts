@@ -427,14 +427,8 @@ describe('BatchEnd', () => {
   it('the served HandlerBatch begin opens the batch; its end and answers execute and read it', async () => {
     const s = await batchStand({ tools: TOOLS, part: sap });
     const begun = await s.call('HandlerBatch', { action: 'begin' });
-    {
-      const begunPayload = payloadOf(begun);
-      assert.equal(typeof begunPayload.state_handle, 'string');
-      assert.deepStrictEqual(begunPayload, {
-        batch: 'on',
-        state_handle: begunPayload.state_handle,
-      });
-    }
+    // As over stdio: no tool declares state_handle, so none is answered.
+    assert.deepStrictEqual(payloadOf(begun), { batch: 'on' });
     assert.equal(s.owner.mode(), 'communication');
     assert.deepStrictEqual(
       await s.call('HandlerRead', {

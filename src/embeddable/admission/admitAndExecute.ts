@@ -178,6 +178,8 @@ export interface CallSite {
   refusalAnswer(error: unknown): FailureAnswer;
   readonly logger: Logger;
   readonly state: InstanceState;
+  /** The host declares `state_handle` on its tools (`stateHandleArgument`). */
+  readonly stateHandleDeclared: boolean;
   readonly heldLocks: HeldLocks;
   readonly systemType: SapEnvironment | undefined;
   readonly accessChecks: IAccessChecks | undefined;
@@ -773,6 +775,7 @@ async function runCall(
       adtHeaders: site.connections.adtHeadersOf(connection),
       capabilities,
       state: site.state,
+      stateHandleDeclared: site.stateHandleDeclared,
       debugger: () => parts.debugger(),
       onMainConnection: (send) =>
         site.connections.onMainConnection(signal, send),

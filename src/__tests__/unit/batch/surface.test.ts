@@ -24,9 +24,11 @@ import type { ConnectionSource } from '../../../embeddable/ConnectionContext';
 import { isBatchTool } from '../../../lib/batch/batchTools';
 import { InstanceBatch } from '../../../lib/batch/InstanceBatch';
 import { batchSentence } from '../../../lib/batch/sentence';
+import { beginBatch } from '../../../lib/batch/tools';
 import type { ToolSetKind } from '../../../lib/config/binaries';
 import * as connectionFactory from '../../../lib/connectionFactory';
 import type { IHandlersRegistry } from '../../../lib/handlers/interfaces';
+import { InstanceState } from '../../../lib/state/InstanceState';
 import {
   compactReadOnlyToolSetOf,
   compactToolSetOf,
@@ -112,10 +114,6 @@ class SurfaceServer extends BaseMcpServer {
       });
     }
   }
-
-  get handle(): string {
-    return this.state.handle;
-  }
 }
 
 async function served(
@@ -137,6 +135,24 @@ const textOf = (answer: unknown) =>
   (answer as { content?: Array<{ text?: string }> }).content?.[0]?.text ?? '';
 
 describe('the batch tools on the surface', () => {
+  it('the batch begin answers state_handle only where the host declares it: stdio declares none, and a call can send back only what its schema declares', async () => {
+    const state = new InstanceState();
+    for (const declared of [false, true]) {
+      const begun = await beginBatch({
+        connection: undefined as never,
+        state,
+        stateHandleDeclared: declared,
+        batch: new InstanceBatch({ keepRawParts: false }),
+      });
+      assert.deepStrictEqual(
+        JSON.parse(textOf(begun)),
+        declared
+          ? { batch: 'on', state_handle: state.handle }
+          : { batch: 'on' },
+      );
+    }
+  });
+
   it('the compact sets serve HandlerBatch; the full sets no batch tool', () => {
     for (const [kind, set] of SETS) {
       for (const transport of TRANSPORTS) {
@@ -350,7 +366,7 @@ describe('the batch tools at work', () => {
   it('HandlerBatch begin/answers build no connection; number with another action refused', async () => {
     const owner = new InstanceBatch({ keepRawParts: false });
     const { source, resolve } = countingSource();
-    const { server, client } = await served(
+    const { client } = await served(
       registryOf(compact, 'http', { dataTools: false }),
       {
         batch: owner,
@@ -361,10 +377,8 @@ describe('the batch tools at work', () => {
       name: 'HandlerBatch',
       arguments: { action: 'begin' },
     });
-    assert.deepStrictEqual(JSON.parse(textOf(begun)), {
-      batch: 'on',
-      state_handle: server.handle,
-    });
+    // This host declares no state_handle (as stdio): none is answered.
+    assert.deepStrictEqual(JSON.parse(textOf(begun)), { batch: 'on' });
     assert.equal(owner.mode(), 'communication');
     const answers = await client.callTool({
       name: 'HandlerBatch',
@@ -399,10 +413,10 @@ describe('the batch tools at work', () => {
     assert.equal(connectionBuilt.mock.callCount(), 0);
   });
 
-  it('HandlerBatch begin answers the instance handle; a second is refused batch_mode_on; nothing logs on', async () => {
+  it('HandlerBatch begin answers the batch on, no handle where none is declared; a second is refused batch_mode_on; nothing logs on', async () => {
     const owner = new InstanceBatch({ keepRawParts: false });
     const { source, resolve } = countingSource();
-    const { server, client } = await served(
+    const { client } = await served(
       registryOf(compact, 'http', { dataTools: false }),
       {
         batch: owner,
@@ -411,10 +425,7 @@ describe('the batch tools at work', () => {
     );
     const begin = { name: 'HandlerBatch', arguments: { action: 'begin' } };
     const begun = await client.callTool(begin);
-    assert.deepStrictEqual(JSON.parse(textOf(begun)), {
-      batch: 'on',
-      state_handle: server.handle,
-    });
+    assert.deepStrictEqual(JSON.parse(textOf(begun)), { batch: 'on' });
     assert.notEqual(owner.opened()?.connection, undefined);
     const again = await client.callTool(begin);
     assert.equal(again.isError, true);

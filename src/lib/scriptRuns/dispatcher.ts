@@ -933,6 +933,8 @@ export function detachedContext(
       refusalAnswer,
       logger: snapshot.logger,
       state,
+      // A run's calls declare no state_handle: the run's state is its own.
+      stateHandleDeclared: false,
       heldLocks: session.heldLocks,
       systemType: snapshot.systemType,
       accessChecks: snapshot.accessChecks,

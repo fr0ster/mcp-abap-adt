@@ -39,6 +39,12 @@ export interface HandlerContext {
   logger?: ILogger | undefined;
   /** What the server instance holds between tool calls, and its handle; absent where no instance state is served. */
   state?: InstanceState;
+  /**
+   * The host declares `state_handle` on its tools (Streamable HTTP): only
+   * there does a call that opens state answer the handle of `state`, since a
+   * call can send back only what its schema declares; stdio declares none.
+   */
+  stateHandleDeclared?: boolean;
   /** The instance's debugger, created on first use and attached to `state`. */
   debugger?: () => DebuggerInstance;
   /**

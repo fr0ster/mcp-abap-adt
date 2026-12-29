@@ -61,12 +61,18 @@ export function communicationBatch(logger?: ILogger): OpenBatch {
 /** What the batch's start answers: it is on, and the handle its calls carry. */
 export type BatchBegun = { batch: 'on'; state_handle?: string };
 
-/** The batch begin: a communication batch opened; answers `{ batch: 'on', state_handle }`. */
+/**
+ * The batch begin: a communication batch opened; answers `{ batch: 'on' }`,
+ * with `state_handle` where the host declares it (Streamable HTTP): over
+ * stdio no tool takes one, so none is answered.
+ */
 export async function beginBatch(context: HandlerContext): Promise<McpResult> {
   const owner = ownerOf(context);
   owner.begin('communication', communicationBatch(context.logger));
   const answer: BatchBegun = { batch: 'on' };
-  if (context.state !== undefined) answer.state_handle = context.state.handle;
+  if (context.state !== undefined && context.stateHandleDeclared === true) {
+    answer.state_handle = context.state.handle;
+  }
   return {
     isError: false,
     content: [{ type: 'text', text: JSON.stringify(answer) }],

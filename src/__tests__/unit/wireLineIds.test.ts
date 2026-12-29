@@ -924,6 +924,37 @@ describe('one record, one line', () => {
       bodies.join(' | '),
     );
   });
+
+  it('a backslash is escaped too: a literal backslash-n never reads as a line break', async () => {
+    const connection: IAbapConnection = {
+      ...answering('cid-N'),
+      async makeAdtRequest<T = unknown, D = unknown>(): Promise<
+        IAdtWireResponse<T, D>
+      > {
+        // The two characters `\` `n`, then a real line break.
+        return {
+          data: 'lit\\n|real\n|end' as T,
+          status: 200,
+          statusText: 'OK',
+          headers: {},
+        };
+      },
+    };
+    await inToolCall(32, () =>
+      withHttpWireLog(connection).makeAdtRequest({
+        method: 'GET',
+        url: '/x',
+        timeout: 0,
+      }),
+    );
+    const bodies = written
+      .join('')
+      .split('\n')
+      .filter((line) => line.includes('] → body '))
+      .map((line) => line.slice(line.indexOf('] → body ') + 9));
+    // The literal reads `\\n`, the line break `\n`: never the same.
+    assert.deepEqual(bodies, ['lit\\\\n|real\\n|end']);
+  });
 });
 
 describe('a tool a registry registers itself', () => {

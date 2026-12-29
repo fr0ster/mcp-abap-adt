@@ -33,7 +33,7 @@
  *   `run_call` the script's call number and `run_phase` the run's own
  *   startup or cleanup, `-` outside a run. Every string is a JSON string.
  * - **one record, one line**: every line is written through `writeWireLine`,
- *   its line breaks and control characters escaped (`oneLine`).
+ *   its line breaks, control characters and backslashes escaped (`oneLine`).
  *
  * Read only by the debug lines: nothing here reaches SAP.
  */
@@ -268,15 +268,17 @@ export function countSends<R, A>(
 /**
  * One record, one line: a line's text with every line break and other
  * control character written as an escape — `\n`, `\r`, `\t`, else
- * `\uXXXX` (C0, DEL, C1, U+2028, U+2029) —, so a payload holding a newline
- * never starts a line without the prefix. A JSON part stays JSON: inside a
- * string, the escape is JSON's own.
+ * `\uXXXX` (C0, DEL, C1, U+2028, U+2029) —, and every backslash as `\\`,
+ * so a payload holding a newline never starts a line without the prefix,
+ * and a literal backslash-n never reads as one. Reversible: undo the escapes
+ * once and the text is as it was — a JSON part then parses as written.
  */
 export function oneLine(text: string): string {
   let out = '';
   for (const character of text) {
     const code = character.codePointAt(0) ?? 0;
-    if (code === 0x0a) out += '\\n';
+    if (code === 0x5c) out += '\\\\';
+    else if (code === 0x0a) out += '\\n';
     else if (code === 0x0d) out += '\\r';
     else if (code === 0x09) out += '\\t';
     else if (

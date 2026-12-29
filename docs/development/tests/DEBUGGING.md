@@ -280,8 +280,10 @@ Every string value is a JSON string (`conn="8d07…"`, `rpc="abc"`), a number
 is bare (`x=12`, `call=3`), and `-` means absent. **One record is one line:**
 every line break and control character in what a line shows — a body, a
 connection's message, a failure's words — is written as an escape (`\n`,
-`\r`, `\t`, else `\uXXXX`), so no line of a payload ever starts without the
-prefix. One exchange, the server's 4th `tools/call`, of JSON-RPC id 7:
+`\r`, `\t`, else `\uXXXX`), and every backslash as `\\`, so no line of a
+payload ever starts without the prefix and a literal backslash-n never reads
+as a line break. To read a line's text back, undo those escapes once (a JSON
+part — a meta object, a header list — then parses as written). One exchange, the server's 4th `tools/call`, of JSON-RPC id 7:
 
 ```
 [WIRE conn="8d0792db-3cbd-471d-b085-1ab392c41768" x=12 try=- rid=- call=4 rpc=7 run=- run_call=- run_phase=-] GET /sap/bc/adt/oo/classes/zcl_a/source/main

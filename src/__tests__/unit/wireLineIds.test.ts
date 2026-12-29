@@ -10,12 +10,17 @@
  * one included); two connections never share a prefix, not even with the
  * same `sap-adt-connection-id`; a request in a `tools/call` carries the
  * call's JSON-RPC id, one in a script run the run's handle and the
- * script's call number. Runs in the unit suite; nothing leaves the
+ * script's call number; `DEBUG_CONNECTORS` puts the connection's own lines
+ * on stderr with the same prefix. Runs in the unit suite; a fake ICF on
+ * 127.0.0.1 where a real connection is built, nothing else leaves the
  * process.
  */
 
 import assert from 'node:assert/strict';
+import * as http from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
+import { BasicAuthProvider } from '@mcp-abap-adt/auth-providers';
 import type {
   IAbapConnection,
   IAbapRequestOptions,
@@ -25,7 +30,11 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { JSONRPCMessage } from '@modelcontextprotocol/sdk/types.js';
 import { resetProcessLatchForTests } from '../../lib/activeTools';
-import { withHttpWireLog } from '../../lib/connectionFactory';
+import {
+  createAbapConnection,
+  withHttpWireLog,
+} from '../../lib/connectionFactory';
+import { credentialFromDestination } from '../../lib/credentialSources';
 import { noopLogger } from '../../lib/handlerLogger';
 import { inScriptRun, inToolCall } from '../../lib/wireTrace';
 import { TestMcpServer } from '../helpers/TestMcpServer';
@@ -231,6 +240,123 @@ describe('a wire line names its connection, exchange and call', () => {
       }
     });
   }
+});
+
+/** A fake ICF on 127.0.0.1: every request a session and a `200`. */
+async function fakeIcf() {
+  const server = http.createServer((req, res) => {
+    req.resume();
+    req.on('end', () => {
+      res.writeHead(200, {
+        'content-type': 'text/plain',
+        'x-csrf-token': 'csrf-placeholder',
+        'set-cookie': 'SAP_SESSIONID_X01_100=s1; path=/',
+      });
+      res.end('ok');
+    });
+  });
+  await new Promise<void>((resolve) =>
+    server.listen(0, '127.0.0.1', () => resolve()),
+  );
+  const { port } = server.address() as AddressInfo;
+  return {
+    url: `http://127.0.0.1:${port}`,
+    close: () => new Promise<void>((resolve) => server.close(() => resolve())),
+  };
+}
+
+describe('DEBUG_CONNECTORS: the connection’s own lines on stderr, with the prefix', () => {
+  it('a connection built with a silent logger writes its lines, its exchange named as the wire names it', async () => {
+    process.env.DEBUG_CONNECTORS = 'true';
+    const icf = await fakeIcf();
+    const silent = {
+      debug: () => {},
+      info: () => {},
+      warn: () => {},
+      error: () => {},
+    };
+    try {
+      const connection = createAbapConnection(
+        { url: icf.url, client: '100', authType: 'basic', username: 'U' },
+        credentialFromDestination(new BasicAuthProvider('U', 'password')),
+        silent,
+        undefined,
+        undefined,
+        'onprem',
+      );
+      try {
+        await connection.connect();
+        await inToolCall(5, () =>
+          connection.makeAdtRequest({
+            method: 'GET',
+            url: '/sap/bc/adt/x',
+            timeout: 0,
+          }),
+        );
+      } finally {
+        await connection.disconnect?.();
+        await connection.flushGoodbye?.().catch(() => undefined);
+      }
+      const lines = written.join('').split('\n');
+      const conn = `"${connection.getSessionId()}"`;
+      const wire = lines.filter((line) => line.startsWith('[WIRE '));
+      assert.ok(wire.length > 0, lines.join('\n'));
+      const prefix = prefixOf(wire[0] ?? '');
+      assert.ok(prefix !== undefined);
+      assert.equal(fieldsOf(prefix).conn, conn);
+      const connector = lines.filter((line) => line.startsWith('[CONN '));
+      assert.ok(connector.length > 0, lines.join('\n'));
+      // The request's own line: inside the exchange, with its prefix.
+      assert.ok(
+        connector.some(
+          (line) =>
+            line.startsWith(`[CONN ${prefix}] DEBUG `) &&
+            line.includes('/sap/bc/adt/x'),
+        ),
+        connector.join('\n'),
+      );
+      // Every line names the connection — but those it wrote while it was
+      // being built, before it existed to be named: `conn=-`.
+      for (const line of connector) {
+        assert.ok(
+          line.startsWith(`[CONN conn=${conn} `) ||
+            line.startsWith('[CONN conn=- x=- '),
+          line,
+        );
+      }
+      assert.ok(
+        connector.some((line) => line.startsWith(`[CONN conn=${conn} `)),
+      );
+    } finally {
+      await icf.close();
+    }
+  });
+
+  it('off: no connection line', async () => {
+    const icf = await fakeIcf();
+    try {
+      const connection = createAbapConnection(
+        { url: icf.url, client: '100', authType: 'basic', username: 'U' },
+        credentialFromDestination(new BasicAuthProvider('U', 'password')),
+        undefined,
+        undefined,
+        undefined,
+        'onprem',
+      );
+      await connection.connect();
+      await connection.disconnect?.();
+      await connection.flushGoodbye?.().catch(() => undefined);
+      // A line of this connection's own: the earlier case's logoff may
+      // still be writing.
+      assert.equal(
+        written.join('').includes(`[CONN conn="${connection.getSessionId()}"`),
+        false,
+        written.join(''),
+      );
+    } finally {
+      await icf.close();
+    }
+  });
 });
 
 describe('through a server: the tools/call id and the script run handle', () => {

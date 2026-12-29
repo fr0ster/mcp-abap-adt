@@ -35,6 +35,7 @@ import {
 import { child, childAt, entries } from './thrownValue';
 import { decodeResponseBytes } from './wireResponse';
 import {
+  currentExchange,
   inExchange,
   nextExchange,
   wireConnectionId,
@@ -128,6 +129,55 @@ function wireLogger(logger: ILogger | null | undefined): ILogger | undefined {
     info: write('INFO'),
     warn: write('WARN'),
     error: write('ERROR'),
+  };
+}
+
+/**
+ * The connection's own lines, on stderr, when `DEBUG_CONNECTORS=true` asks
+ * for them — the session, the CSRF token, each request it executes —, each
+ * with the prefix its wire lines carry (`wireTrace.ts`): `[CONN <prefix>]
+ * <LEVEL> <message> [<meta as JSON>]`, so a line inside an exchange names
+ * the exchange (its `x` when `DEBUG_HTTP_WIRE` is on too).
+ *
+ * **Why the switch brings its own channel.** The server builds its
+ * connections with its own logger, and that logger is silent unless
+ * `DEBUG_AUTH_LOG` is set (stdio) or a no-op (Streamable HTTP): the
+ * documented switch printed nothing on the server's path. The caller's
+ * logger still gets every line as before — nothing is taken from it or
+ * redirected —; stderr gets them beside, for the reason `wireLogger` gives.
+ * Off, the caller's logger is handed on untouched.
+ */
+function connectorLogger(
+  logger: ILogger | null | undefined,
+  named: { connection?: IAbapConnection },
+): ILogger | null | undefined {
+  if (process.env.DEBUG_CONNECTORS !== 'true') return logger;
+  const write =
+    (level: string, method: keyof ILogger): ILogger['debug'] =>
+    (message, meta) => {
+      const { connection } = named;
+      const exchange =
+        connection === undefined ? undefined : currentExchange(connection);
+      const conn =
+        connection === undefined ? undefined : wireConnectionId(connection);
+      let facts = '';
+      if (meta !== undefined) {
+        try {
+          facts = ` ${JSON.stringify(meta)}`;
+        } catch {
+          facts = '';
+        }
+      }
+      process.stderr.write(
+        `[CONN ${wirePrefix(conn, exchange?.x, exchange?.rid)}] ${level} ${message}${facts}\n`,
+      );
+      logger?.[method](message, meta);
+    };
+  return {
+    debug: write('DEBUG', 'debug'),
+    info: write('INFO', 'info'),
+    warn: write('WARN', 'warn'),
+    error: write('ERROR', 'error'),
   };
 }
 
@@ -557,6 +607,9 @@ export function createAbapConnection(
   // and its transport are connection's (connection 16). Each spec's `config`
   // is built inside the branch that narrowed the settings' wire.
   const credential = sourcedCredential.provider;
+  // The connection's own lines (`DEBUG_CONNECTORS`) name it once it exists.
+  const named: { connection?: IAbapConnection } = {};
+  const connectionLogger = connectorLogger(logger, named);
   const sessionPart = sessionId !== undefined ? { sessionId } : {};
   const resumed = session !== undefined ? { session } : {};
   const built = ((): CreatedConnection => {
@@ -575,7 +628,7 @@ export function createAbapConnection(
       return createConnection({
         config: settings,
         credential,
-        logger,
+        logger: connectionLogger,
         ...sessionPart,
         system: 'onprem',
         transport: 'rfc',
@@ -589,12 +642,12 @@ export function createAbapConnection(
         createConnection({
           config: settings,
           credential,
-          logger,
+          logger: connectionLogger,
           ...sessionPart,
           ...resumed,
           system: 'cloud',
           transport: 'http',
-          wireLogger: logger,
+          wireLogger: connectionLogger,
         }),
       );
     }
@@ -605,16 +658,17 @@ export function createAbapConnection(
       createConnection({
         config: settings,
         credential,
-        logger,
+        logger: connectionLogger,
         ...sessionPart,
         ...resumed,
         system: 'onprem',
         transport: 'http',
-        wireLogger: logger,
+        wireLogger: connectionLogger,
       }),
     );
   })();
 
+  named.connection = built;
   withDecodedBodies(built);
   records.set(built, {
     settings,

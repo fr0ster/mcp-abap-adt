@@ -15,6 +15,7 @@ import {
   createConnection,
   type IAdtTransport,
   type ILogger,
+  type IWireBodyLogOptions,
   type SapConfig,
 } from '@mcp-abap-adt/connection';
 import type {
@@ -151,7 +152,7 @@ function connectorLogger(
 /**
  * How much of a body the connection's own lines may show on stderr: the
  * wire's ceiling (`DEBUG_HTTP_BODY_CHARS`, `DEBUG_RFC_BODY_CHARS`) when its
- * wire log is on, else none — as connection 25.2.4 bounds its refusal
+ * wire log is on, else none — as the connection bounds its refusal
  * preview (`http` / `rfc` options: none without `logWire`).
  */
 function connectionBodyChars(wire: 'http' | 'rfc'): number {
@@ -169,8 +170,9 @@ export function rfcBodyChars(): number {
 /**
  * The connection's meta as a line shows it: a body field (`data`, `body`
  * — the connection's refusal preview) clipped at `bodyChars`, as
- * connection 25.2.4 clips it itself, so the line holds that bound with
- * 25.2.3 installed too; every other field as it came.
+ * the connection clips it itself (`http`, `rfc`), so the line holds that
+ * bound whatever the connection hands its logger; every other field as it
+ * came.
  */
 function shownMeta(meta: unknown, bodyChars: number): unknown {
   if (typeof meta !== 'object' || meta === null || Array.isArray(meta))
@@ -235,19 +237,13 @@ function prefixedLogger(
 }
 
 /**
- * The HTTP wire's log options as connection 25.2.4 takes them (`http`:
- * `logWire`, `maxLoggedBodyChars`), bounding the refusal preview of its
- * `Request failed` line: none without `DEBUG_HTTP_WIRE`, else
- * `DEBUG_HTTP_BODY_CHARS`. Connection 25.2.3 has no such option and reads
- * nothing of it — there `shownMeta` holds the bound on the `[CONN]` line.
+ * The HTTP wire's log options (`http`: `logWire`, `maxLoggedBodyChars`),
+ * bounding the refusal preview of the connection's `Request failed` line:
+ * none without `DEBUG_HTTP_WIRE`, else `DEBUG_HTTP_BODY_CHARS`.
  */
-function httpLogOptions(): {
-  http: { logWire: boolean; maxLoggedBodyChars: number };
-} {
+function httpLogOptions(): IWireBodyLogOptions {
   const { logWire, bodyChars } = httpWireOptions();
-  return {
-    http: { logWire, maxLoggedBodyChars: logWire ? bodyChars : 0 },
-  };
+  return { logWire, maxLoggedBodyChars: logWire ? bodyChars : 0 };
 }
 
 export function rfcWireOptions(): {
@@ -766,7 +762,7 @@ export function createAbapConnection(
           system: 'cloud',
           transport: 'http',
           wireLogger: connectionLogger,
-          ...httpLogOptions(),
+          http: httpLogOptions(),
         }),
       );
     }
@@ -783,7 +779,7 @@ export function createAbapConnection(
         system: 'onprem',
         transport: 'http',
         wireLogger: connectionLogger,
-        ...httpLogOptions(),
+        http: httpLogOptions(),
       }),
     );
   })();

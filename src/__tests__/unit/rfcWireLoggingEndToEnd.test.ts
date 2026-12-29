@@ -60,8 +60,17 @@ const send = async (options: { logWire: boolean }) => {
       Authorization: 'Basic c2VjcmV0',
     },
   } as never);
-  return lines;
+  // From connection 25.3.0 every line of an exchange carries its ids,
+  // `RFC[<connection>/<request>] …`: read here without them.
+  return lines.map(withoutIds);
 };
+
+/** A transport line as `RFC <rest>`, its `RFC[…]` ids left out. */
+function withoutIds(line: string): string {
+  if (!line.startsWith('RFC[')) return line;
+  const end = line.indexOf('] ');
+  return end < 0 ? line : `RFC ${line.slice(end + 2)}`;
+}
 
 describe('the wire log a caller asked for', () => {
   it('writes the headers and both bodies when logWire is on', async () => {

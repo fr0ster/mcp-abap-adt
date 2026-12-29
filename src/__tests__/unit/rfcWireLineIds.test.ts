@@ -60,7 +60,7 @@ mock.method(
         await opened;
         spec.logger?.debug(`Executing ${options.method} request`);
         // A refusal's line as the connection writes it: its body previewed
-        // in the meta's `data` (connection 25.2.3: 200 characters).
+        // in the meta's `data`, as a connection that bounds none would.
         if (options.url.endsWith('/refused')) {
           spec.logger?.error('Request failed: 500', {
             status: 500,
@@ -184,8 +184,8 @@ describe('DEBUG_RFC_WIRE: the transport’s lines name the exchange and the call
     await inToolCall(7, () => connection.makeAdtRequest(REQUEST));
     await inToolCall(8, () => connection.makeAdtRequest(REQUEST));
     const lines = tagged('WIRE');
-    const headers = lines.filter((line) => line.includes('RFC HEADERS:'));
-    const bodies = lines.filter((line) => line.includes('RFC RESPONSE BODY:'));
+    const headers = lines.filter((line) => line.includes('] HEADERS:'));
+    const bodies = lines.filter((line) => line.includes('] RESPONSE BODY:'));
     assert.equal(headers.length, 2, lines.join('\n'));
     assert.equal(bodies.length, 2, lines.join('\n'));
     const [first, second] = headers.map(fieldsOf);
@@ -204,7 +204,7 @@ describe('DEBUG_RFC_WIRE: the transport’s lines name the exchange and the call
       assert.equal(fieldsOf(line).x, first.x, line);
     }
     assert.ok(
-      mine.lines.some((line) => line.startsWith('RFC HEADERS:')),
+      mine.lines.some((line) => line.includes('] HEADERS:')),
       mine.lines.join('\n'),
     );
   });
@@ -248,7 +248,7 @@ describe('DEBUG_RFC_WIRE: the transport’s lines name the exchange and the call
       'onprem',
     );
     await connection.makeAdtRequest(REQUEST);
-    assert.equal(written.join('').includes('RFC HEADERS'), false);
+    assert.equal(written.join('').includes('HEADERS:'), false);
     assert.equal(tagged('WIRE').length, 0);
   });
 });

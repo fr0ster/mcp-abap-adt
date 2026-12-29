@@ -547,7 +547,7 @@ describe('a refusal’s body on the connection’s line: never beyond the config
     [
       'DEBUG_CONNECTORS alone (no wire log): its size alone',
       { DEBUG_CONNECTORS: 'true' },
-      '(200 chars, not logged)',
+      undefined,
       undefined,
     ],
     [
@@ -557,7 +557,7 @@ describe('a refusal’s body on the connection’s line: never beyond the config
         DEBUG_HTTP_WIRE: 'true',
         DEBUG_HTTP_BODY_CHARS: '0',
       },
-      '(200 chars, not logged)',
+      undefined,
       '(300 chars, not logged)',
     ],
     [
@@ -567,7 +567,7 @@ describe('a refusal’s body on the connection’s line: never beyond the config
         DEBUG_HTTP_WIRE: 'true',
         DEBUG_HTTP_BODY_CHARS: '5',
       },
-      '<exc>… (200 chars)',
+      '<exc>',
       '<exc>… (300 chars)',
     ],
   ] as const) {
@@ -597,12 +597,17 @@ describe('a refusal’s body on the connection’s line: never beyond the config
           (line) =>
             fieldsOf(prefixOf(`[WIRE ${line.slice(6)}`) ?? '').rpc === '61',
         );
+      // The connection's refusal line: its preview bounded by the
+      // connection itself (`http`), none without the wire log.
       const failed = mine.filter(
-        (line) => line.startsWith('[CONN ') && line.includes('"data":'),
+        (line) =>
+          line.startsWith('[CONN ') && line.includes('"type":"REQUEST_ERROR"'),
       );
       assert.ok(failed.length > 0, mine.join('\n'));
       for (const line of failed) {
-        assert.ok(line.includes(`"data":${JSON.stringify(conn)}`), line);
+        if (conn === undefined)
+          assert.equal(line.includes('"data":'), false, line);
+        else assert.ok(line.includes(`"data":${JSON.stringify(conn)}`), line);
       }
       const bodies = mine.filter((line) => line.includes('] → body '));
       if (wire === undefined) assert.deepEqual(bodies, []);

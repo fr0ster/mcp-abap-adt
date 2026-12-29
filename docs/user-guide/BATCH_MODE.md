@@ -763,7 +763,7 @@ from the module's metadata, read first.
 | `HandlerTest` | when action is atc_status | atc_status: GET /sap/bc/adt/atc/runs/{id} |
 | `HandlerTest` | when action is atc_findings | atc_findings: GET /sap/bc/adt/atc/worklists/{id}?includeExemptedFindings=false, then for a finding SAP placed in a class method GET /sap/bc/adt/oo/classes/{name}/objectstructure once per class (#496); each step in a later envelope |
 | `HandlerTest` | when action is atc_results | atc_results: GET /sap/bc/adt/atc/results?createdBy={user}[&centralResult=true][&ageMin=N][&ageMax=N] |
-| `HandlerTest` | when action is atc_result | atc_result: GET /sap/bc/adt/atc/results/{displayId}, then for a finding SAP placed in a class method GET /sap/bc/adt/oo/classes/{name}/objectstructure once per class (#496); each step in a later envelope |
+| `HandlerTest` | when action is atc_result | atc_result: GET /sap/bc/adt/atc/results/{displayId}; with findings, POST /sap/bc/adt/atc/worklists, PUT /sap/bc/adt/atc/result/worklist/{worklistId}/{displayId}, GET /sap/bc/adt/atc/worklists/{worklistId}, and when its findings are not the result's GET /sap/bc/adt/atc/worklists/{worklistId}/{objectSetName} (the set of kind ALL) (#497); then for a finding SAP placed in a class method GET /sap/bc/adt/oo/classes/{name}/objectstructure once per class (#496); each step in a later envelope |
 | `HandlerTransport` | when action is create_request | create_request: POST /sap/bc/adt/cts/transportrequests, then GET of the request by the number its answer names (its first task), then, for a task type other than the default, PUT /sap/bc/adt/cts/transportrequests/{task} with that type; each step in a later envelope |
 | `HandlerTransport` | when action is create_task | create_task: POST /sap/bc/adt/cts/transportrequests/{number}/tasks, then, for a task type other than the default, PUT /sap/bc/adt/cts/transportrequests/{task} of the task its answer names, with that type; each step in a later envelope |
 | `HandlerTransport` | when action is one of add_object, remove_object | PUT /sap/bc/adt/cts/transportrequests/{number} with the one object added or removed |
@@ -802,7 +802,7 @@ from the module's metadata, read first.
 |---|---|---|
 | `GetAdtTypes` | every call | one request: GET the object type list |
 | `GetATCFindings` | every call | one request: GET /sap/bc/adt/atc/worklists/{id} |
-| `GetATCResult` | every call | one request: GET /sap/bc/adt/atc/results/{displayId} |
+| `GetATCResult` | every call | GET /sap/bc/adt/atc/results/{displayId}; with findings, POST /sap/bc/adt/atc/worklists, PUT /sap/bc/adt/atc/result/worklist/{worklistId}/{displayId}, GET /sap/bc/adt/atc/worklists/{worklistId}, and when its findings are not the result's GET /sap/bc/adt/atc/worklists/{worklistId}/{objectSetName} (the set of kind ALL) (#497); then for a finding SAP placed in a class method GET /sap/bc/adt/oo/classes/{name}/objectstructure once per class (#496); each step in a later envelope |
 | `GetBehaviorDefinition` | every call | one request: GET the behavior definition's source, or with part metadata its metadata document, at the version asked |
 | `GetBehaviorImplementation` | every call | one request: GET the behavior pool's source, or with part metadata its metadata document, at the version asked |
 | `GetClass` | every call | one request: GET the class source, or with part metadata its metadata document, at the version asked |

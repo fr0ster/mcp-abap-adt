@@ -38,6 +38,26 @@ export interface BatchEntryCase {
 const LOCK_HANDLE = 'LOCK_HANDLE_PLACEHOLDER';
 
 /**
+ * A stored ATC result whose worklist left objects out (#497, the corpus's
+ * `atc-result-texts-left-out`): its five steps — the result, the worklist
+ * created and loaded, the worklist, its set of kind ALL.
+ */
+const ATC_RESULT_ID = '0CC47A1E68C11FE1BDF34303C57655CB';
+const ATC_RESULT_WORKLIST = '0cc47a1e68c11fe280e75eab7a1635ce';
+const ATC_RESULT_CORPUS = {
+  [`GET /sap/bc/adt/atc/results/${ATC_RESULT_ID.toLowerCase()}`]:
+    'atc-result-texts-left-out--01-results-0cc47a1e68c11fe1bdf34303c57655cb',
+  'POST /sap/bc/adt/atc/worklists':
+    'atc-result-texts-left-out--02-atc-worklists',
+  [`PUT /sap/bc/adt/atc/result/worklist/${ATC_RESULT_WORKLIST}/${ATC_RESULT_ID.toLowerCase()}`]:
+    'atc-result-texts-left-out--03-result-worklist-0cc47a1e68c11fe280e75eab7a1635ce',
+  [`GET /sap/bc/adt/atc/worklists/${ATC_RESULT_WORKLIST}`]:
+    'atc-result-texts-left-out--04-worklists-0cc47a1e68c11fe280e75eab7a1635ce',
+  [`GET /sap/bc/adt/atc/worklists/${ATC_RESULT_WORKLIST}/00000000000000000000000000000000`]:
+    'atc-result-texts-left-out--05-worklists-0cc47a1e68c11fe280e75eab7a1635ce-all',
+};
+
+/**
  * The function module of the corpus metadata document the harness answers
  * (`read-metadata-function-module--01`), at the group it states.
  */
@@ -268,7 +288,12 @@ const FULL: BatchEntryCase[] = [
   { tool: 'GetATCRunStatus', args: { run_id: 'RUN_A' } },
   { tool: 'GetATCFindings', args: { worklist_id: 'WORKLIST_A' } },
   { tool: 'ListATCResults', args: { created_by: '*' } },
-  { tool: 'GetATCResult', args: { display_id: 'RESULT_A' } },
+  {
+    chained: true,
+    tool: 'GetATCResult',
+    args: { display_id: ATC_RESULT_ID },
+    corpus: ATC_RESULT_CORPUS,
+  },
   { tool: 'RuntimeListProfilerTraceFiles', args: {} },
   ...['hitlist', 'statements', 'db_accesses'].map((view) => ({
     tool: 'RuntimeGetProfilerTraceData',
@@ -582,7 +607,8 @@ const COMPACT: BatchEntryCase[] = [
   {
     chained: true,
     tool: 'HandlerTest',
-    args: { action: 'atc_result', display_id: 'RESULT_A' },
+    args: { action: 'atc_result', display_id: ATC_RESULT_ID },
+    corpus: ATC_RESULT_CORPUS,
   },
   {
     tool: 'HandlerGetData',

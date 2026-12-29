@@ -1123,7 +1123,7 @@
     "set": "compact",
     "handler": "compact-readonly-entries/src/handlers/handleHandlerTest.ts#handleHandlerTest",
     "chain": true,
-    "sends": "atc_result: GET /sap/bc/adt/atc/results/{displayId}, then for a finding SAP placed in a class method GET /sap/bc/adt/oo/classes/{name}/objectstructure once per class (#496); each step in a later envelope",
+    "sends": "atc_result: GET /sap/bc/adt/atc/results/{displayId}; with findings, POST /sap/bc/adt/atc/worklists, PUT /sap/bc/adt/atc/result/worklist/{worklistId}/{displayId}, GET /sap/bc/adt/atc/worklists/{worklistId}, and when its findings are not the result's GET /sap/bc/adt/atc/worklists/{worklistId}/{objectSetName} (the set of kind ALL) (#497); then for a finding SAP placed in a class method GET /sap/bc/adt/oo/classes/{name}/objectstructure once per class (#496); each step in a later envelope",
     "when": [
       {
         "argument": "action",
@@ -1685,7 +1685,8 @@
     "tool": "GetATCResult",
     "set": "core",
     "handler": "src/handlers/atc/high/handleGetATCResult.ts#handleGetATCResult",
-    "sends": "one request: GET /sap/bc/adt/atc/results/{displayId}"
+    "chain": true,
+    "sends": "GET /sap/bc/adt/atc/results/{displayId}; with findings, POST /sap/bc/adt/atc/worklists, PUT /sap/bc/adt/atc/result/worklist/{worklistId}/{displayId}, GET /sap/bc/adt/atc/worklists/{worklistId}, and when its findings are not the result's GET /sap/bc/adt/atc/worklists/{worklistId}/{objectSetName} (the set of kind ALL) (#497); then for a finding SAP placed in a class method GET /sap/bc/adt/oo/classes/{name}/objectstructure once per class (#496); each step in a later envelope"
   },
   {
     "tool": "ListATCResults",

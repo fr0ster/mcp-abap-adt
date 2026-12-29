@@ -2,7 +2,7 @@
  * `tools/batch-handlers.json` is the one place batch eligibility comes from
  * (spec §4.2): every entry names a tool its set serves, a handler that exists,
  * and the requests it sends — none of which needs another's answer (the
- * owner, 2026-10-16); no entry lists a long read whose requests chain; and
+ * owner, 2026-10-16); no entry lists a long read whose requests chain but with its own chain; and
  * every entry is proven by sample calls in `batchEntryCases.ts`, which
  * `oneRequestPerEntry.test.ts` runs held open and answered.
  */
@@ -103,7 +103,8 @@ const LONG_BY_REQUESTS: Readonly<
   GetTableContents: 'independent',
   GetATCFindings: 'independent',
   ListATCResults: 'independent',
-  GetATCResult: 'independent',
+  // The result, then the worklist created, loaded and read (#497).
+  GetATCResult: 'chained',
   RuntimeGetProfilerTraceData: 'independent',
   RuntimeAnalyzeProfilerTrace: 'independent',
   HandlerGetData: 'independent',
@@ -334,9 +335,11 @@ describe('tools/batch-handlers.json', () => {
     );
   });
 
-  it("no entry's tool is a long read whose requests chain", () => {
+  // A long read whose requests chain is an entry only with its own chain
+  // (`chain: true`): its later steps go in later envelopes (fca76ebd7).
+  it("no entry's tool is a long read whose requests chain, but with its own chain", () => {
     const offending = entries
-      .filter((e) => LONG_BY_REQUESTS[e.tool] === 'chained')
+      .filter((e) => LONG_BY_REQUESTS[e.tool] === 'chained' && e.chain !== true)
       .map((e) => e.tool);
     assert.deepStrictEqual(offending, []);
     // A long read that is chained in some modes is listed only under the others.

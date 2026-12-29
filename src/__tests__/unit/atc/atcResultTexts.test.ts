@@ -665,7 +665,32 @@ describe('GetATCResult: an exempted finding the worklist lacks', () => {
     assert.equal(short[0].message, 'CALL FUNCTION Generic Operand');
     assert.equal(
       answer.note,
-      "1 exempted finding(s) of the stored result are not in the worklist: they are taken from the result, their texts SAP's short ones (short_text).",
+      "1 finding(s) carry SAP's short text: the stored result marks them exempted, and the worklist leaves exempted findings out. They are taken from the result, each marked short_text; the other findings carry the worklist's texts.",
+    );
+
+    // Terse: the note first, and the short row marked in its own column.
+    const { text } = await call(
+      sapOf(EQUAL_STEPS, {
+        ...equalAnswers(onlyLacking),
+        result: { body: exempted },
+      }),
+      { display_id: EQUAL.id, detail: 'terse' },
+    );
+    const lines = text.split('\n');
+    assert.ok(
+      lines[0]?.startsWith("# note 1 finding(s) carry SAP's short text: "),
+      text,
+    );
+    const header = lines.find((line) => line.startsWith('object\t')) ?? '';
+    const column = header.split('\t').indexOf('short_text');
+    assert.ok(column >= 0, header);
+    const rows = lines.filter(
+      (line) => line.startsWith('ZLT_CL_') && line.includes('\t'),
+    );
+    assert.deepStrictEqual(
+      rows.map((row) => row.split('\t')[column]),
+      ['', 'yes', '', ''],
+      text,
     );
   });
 

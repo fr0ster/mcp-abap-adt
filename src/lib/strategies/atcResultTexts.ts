@@ -246,9 +246,12 @@ export function leftOutObjects(
 const shortTexts = (why: string) =>
   `The findings carry SAP's short texts from the stored result: ${why}`;
 
-/** The note of exempted findings taken from the result. */
+/**
+ * The note of exempted findings taken from the result: first what is
+ * partial and why, then which.
+ */
 const exemptedShort = (count: number) =>
-  `${count} exempted finding(s) of the stored result are not in the worklist: they are taken from the result, their texts SAP's short ones (short_text).`;
+  `${count} finding(s) carry SAP's short text: the stored result marks them exempted, and the worklist leaves exempted findings out. They are taken from the result, each marked short_text; the other findings carry the worklist's texts.`;
 
 /** A status SAP answered that is a step's own refusal: not `2xx`, not `401`. */
 function ownRefusal(status: number | undefined): status is number {

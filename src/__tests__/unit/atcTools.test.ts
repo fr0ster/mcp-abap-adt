@@ -1196,7 +1196,7 @@ describe('the two readers', () => {
     assert.equal(terse.isError, false, terse.content[0].text);
     const lines: string[] = terse.content[0].text.split('\n');
     const header = lines.indexOf(
-      'object\tobject_type\tlocation\tline\tcolumn\tpriority\tcheck\tmessage\tmethod\tmethod_line\tline_note',
+      'object\tobject_type\tlocation\tline\tcolumn\tpriority\tcheck\tmessage\tmethod\tmethod_line\tline_note\tshort_text',
     );
     const count = lines.find((l) => l.startsWith('# finding_count '));
     assert.ok(header >= 0 && count !== undefined, terse.content[0].text);

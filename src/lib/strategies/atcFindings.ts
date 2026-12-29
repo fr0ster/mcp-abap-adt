@@ -202,6 +202,37 @@ export const FINDINGS_LISTS: RowSchemas<{
   ),
 };
 
+/**
+ * A stored result's findings (`GetATCResult`, #497): {@link FINDINGS_LISTS}'
+ * columns and `short_text`, `yes` on a row whose text is SAP's short one,
+ * so a terse answer says which rows are partial, not only how many.
+ */
+export const RESULT_FINDINGS_LISTS: RowSchemas<{
+  findings: readonly AtcFindingFull[];
+}> = {
+  findings: about(
+    'for each finding',
+    rows('findings', {
+      columns: [
+        ...FINDING_COLUMNS.map(
+          (name, index): Column<AtcFindingFull> => ({
+            name,
+            means: FINDING_MEANS[name],
+            cell: (finding) => findingCells(finding)[index] ?? '',
+          }),
+        ),
+        {
+          name: 'short_text',
+          means:
+            "yes when its message is SAP's short text while other findings carry the worklist's",
+          cell: (finding) => (finding.short_text === true ? 'yes' : ''),
+        },
+      ],
+      header: 'always',
+    }),
+  ),
+};
+
 /** The head of the counts per priority every findings listing writes. */
 export const PRIORITY_HEAD = headShape(
   'priority',

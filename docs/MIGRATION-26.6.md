@@ -602,7 +602,10 @@ with SAP's full texts, when they are the result's (#497); the requests it sends 
   comes from the worklist's set of kind `ALL`), `worklist_id` the worklist read;
 - the findings come in the stored result's order, whichever document answered; each keeps the
   result's exemption, and an exempted finding the worklist lacks is taken from the result with
-  `short_text: true` (exemptions were not measured on a live system);
+  `short_text: true`, the note saying first how many carry SAP's short text and why (exemptions
+  were not measured on a live system);
+- a terse row has a last column, `short_text`: `yes` on a finding taken short beside the
+  worklist's;
 - `raw` is the array of every response, not the one document;
 - each call leaves one worklist in SAP, a session entity of the user that SAP removes after seven
   days; the tool stays a read.

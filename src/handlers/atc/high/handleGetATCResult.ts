@@ -26,10 +26,10 @@ import {
 } from '../../../lib/sourceParts/readBuffer';
 import {
   type AtcFindingFull,
-  FINDINGS_LISTS,
   findingsText,
   type Parsed,
   PRIORITY_HEAD,
+  RESULT_FINDINGS_LISTS,
 } from '../../../lib/strategies/atcFindings';
 import {
   classStructureRead,
@@ -83,7 +83,7 @@ export const ATC_RESULT_HEADS = [
 /** The findings listing: its heads and a row per finding. */
 const ATC_RESULT_DECLARATION = {
   heads: ATC_RESULT_HEADS,
-  lists: FINDINGS_LISTS,
+  lists: RESULT_FINDINGS_LISTS,
 };
 
 export const TOOL_DEFINITION = {

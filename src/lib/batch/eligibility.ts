@@ -320,6 +320,54 @@ export function whenHolds(
 }
 
 /**
+ * The calls of `tool` that `set`'s entries record, in words grouped by the
+ * argument that chooses the work: `part source, metadata; object_type
+ * RUNTIME_PROFILE`, a value an entry records only with an argument given
+ * named `<value> with <argument>`. Empty for a tool no entry names. Said by
+ * a refusal of a call no entry admits, so the caller knows which it may
+ * record instead.
+ */
+export function recordedForms(tool: string, set: BatchSet): string {
+  const byArgument = new Map<string, string[]>();
+  for (const entry of entriesOf(tool, set)) {
+    const rules = entry.when ?? [];
+    const chooser =
+      rules.find(
+        (rule) =>
+          (rule.argument === 'action' || rule.argument === 'part') &&
+          rule.field === undefined &&
+          rule.equals !== undefined,
+      ) ??
+      rules.find(
+        (rule) =>
+          rule.argument === 'object_type' &&
+          rule.field === undefined &&
+          rule.equals !== undefined &&
+          rule.equals.length > 0,
+      );
+    if (chooser?.equals === undefined) continue;
+    const given = rules
+      .filter(
+        (rule) =>
+          rule.present === true &&
+          rule.field === undefined &&
+          rule.forTypes === undefined,
+      )
+      .map((rule) => rule.argument);
+    const forms = byArgument.get(chooser.argument) ?? [];
+    for (const value of chooser.equals) {
+      const form =
+        given.length === 0 ? value : `${value} with ${given.join(', ')}`;
+      if (!forms.includes(form)) forms.push(form);
+    }
+    byArgument.set(chooser.argument, forms);
+  }
+  return [...byArgument]
+    .map(([argument, forms]) => `${argument} ${forms.join(', ')}`)
+    .join('; ');
+}
+
+/**
  * Whether a call of `tool` of `set` with `args` over `connection` may be
  * recorded: some entry of that set naming the tool admits the arguments
  * and the connection. An entry of the other set admits nothing here.

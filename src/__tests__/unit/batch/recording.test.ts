@@ -413,12 +413,37 @@ describe('recording in batch mode', () => {
     const refused = refusalOf(await s.call('UpdateDomain', { name: 'Z' }));
     assert.deepStrictEqual(refused, {
       error: 'batch_not_recordable',
-      message: batchNotRecordableWords('UpdateDomain'),
+      message: batchNotRecordableWords('UpdateDomain', ''),
     });
     assert.equal(update.mock.callCount(), 0);
     assert.deepStrictEqual(s.recorded, []);
     await s.call('HandlerWrite', { action: 'binding_types', name: 'Z' });
     assert.deepStrictEqual(recordedCalls(s), [1]);
+    await s.close();
+  });
+
+  it('a read refused batch_not_recordable names the reads its tool records, and no write steps', async () => {
+    const read = mock.fn(oneGet('/class'));
+    const s = await stand([
+      groupOf([
+        tool(
+          'HandlerRead',
+          read as Handler,
+          z.object({ object_type: z.string(), part: z.string() }),
+        ),
+      ]),
+    ]);
+    // An element by name reads the outline first: no entry records it.
+    const refused = refusalOf(
+      await s.call('HandlerRead', { object_type: 'CLASS', part: 'elements' }),
+    );
+    assert.deepStrictEqual(refused, {
+      error: 'batch_not_recordable',
+      message:
+        "HandlerRead with these arguments builds a request from another's answer and cannot be recorded in batch mode: end the batch, then call it. Recorded in batch mode, each for some object types: HandlerRead with part source, metadata, action_log, object_structure, draft, fields, versions, version_source, version_diff; object_type RUNTIME_PROFILE",
+    });
+    assert.equal(read.mock.callCount(), 0);
+    assert.deepStrictEqual(s.recorded, []);
     await s.close();
   });
 

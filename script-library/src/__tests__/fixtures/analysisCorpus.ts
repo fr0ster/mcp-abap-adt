@@ -37,7 +37,11 @@ import {
   batchNotRecordableWords,
   envelopeNotRecordableWords,
 } from '../../../../src/lib/auth/serverRefusal';
-import { type BatchSet, eligible } from '../../../../src/lib/batch/eligibility';
+import {
+  type BatchSet,
+  eligible,
+  recordedForms,
+} from '../../../../src/lib/batch/eligibility';
 import { legacyRead } from './legacyRead';
 import { bareText } from './storedCode';
 
@@ -992,7 +996,7 @@ export class FixtureServer {
     if (batch !== undefined) {
       if (!recordable('compact', name, args)) {
         return refused(
-          `batch_not_recordable: ${batchNotRecordableWords(name)}`,
+          `batch_not_recordable: ${batchNotRecordableWords(name, recordedForms(name, 'compact'))}`,
         );
       }
       batch.push({ name, args });

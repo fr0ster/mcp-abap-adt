@@ -778,6 +778,55 @@ describe('GetATCResult: exemptions are matched per stored finding', () => {
     assert.deepStrictEqual(kindsAt14(answer), [['A', false]]);
   });
 
+  it('with no exact exemption, a finding not exempted takes the candidate not exempted, an exempted one the exempted', async () => {
+    // Two equal findings: the first not exempted, the second exempted A.
+    const twice = swapped(
+      EQUAL.result,
+      `${source}#start=22,0`,
+      `${source}#start=14,0`,
+    );
+    const at = twice.indexOf(`atcfinding:location="${source}#start=14,0"`);
+    const second = twice.indexOf(
+      `atcfinding:location="${source}#start=14,0"`,
+      at + 1,
+    );
+    const result = `${twice.slice(0, second)}${exemptedAt(twice.slice(second), `${source}#start=14,0`, 'A')}`;
+    // The worklist: the first marked A, the second not exempted and without
+    // an exemptionApproval, so no exact match for the stored one's '-'.
+    const both = swapped(
+      EQUAL.loaded,
+      `${source}#start=22,0`,
+      `${source}#start=14,0`,
+    );
+    const marked = exemptedAt(both, `${source}#start=14,0`, 'A');
+    const first = marked.indexOf(`atcfinding:location="${source}#start=14,0"`);
+    const later = marked.indexOf(
+      `atcfinding:location="${source}#start=14,0"`,
+      first + 1,
+    );
+    const approval = 'atcfinding:exemptionApproval="-" ';
+    const cut = marked.indexOf(approval, later);
+    const loaded = `${marked.slice(0, cut)}${marked.slice(cut + approval.length)}`;
+    const answer = await full(
+      sapOf(EQUAL_STEPS, { ...equalAnswers(loaded), result: { body: result } }),
+      { display_id: EQUAL.id },
+    );
+    assert.equal('note' in answer, false, answer.note);
+    // The worklist's documentation link tells which candidate each took:
+    // the A-marked one is item ...E035CE, the one not exempted ...E055CE.
+    const at14 = answer.findings.filter((f: { line: number }) => f.line === 14);
+    assert.deepStrictEqual(
+      at14.map((f: { documentation_uri: string }) =>
+        f.documentation_uri.includes('0CC47A1E68C11FE280D8824121E055CE'),
+      ),
+      [true, false],
+    );
+    assert.deepStrictEqual(
+      at14.map((f: { exemption_kind?: string }) => f.exemption_kind),
+      [undefined, 'A'],
+    );
+  });
+
   it('a finding not exempted in the result is served before an exempted one, whatever the exemption the worklist shows', async () => {
     // Two equal findings: the first not exempted, the second exempted A.
     const equal = withLocations(EQUAL.result, '#start=14,0', '#start=22,0');

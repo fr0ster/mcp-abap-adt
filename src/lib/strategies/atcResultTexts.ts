@@ -139,7 +139,8 @@ const exemptionOf = (finding: AtcFindingFull) =>
  * order: it is the truth for the set and the total, so a page of it is the
  * same whichever path answers. Each result finding is matched on its own:
  * a worklist finding of its identity — the result's findings not exempted
- * served first, each class preferring one of its own exemption; the match
+ * served first, each class preferring one of its own exemption, then one
+ * exempted as it is (or not); the match
  * carries the result's exemption. A result finding the worklist
  * lacks is no difference only when the result marks it exempted: it is
  * taken from the result, `short_text` set.
@@ -179,6 +180,15 @@ export function sameFindings(
         supplied.get(identity) ?? [],
         (candidate) => exemptionOf(candidate) === exemptionOf(finding),
       );
+    }
+    // Then one exempted as this one is (or not), then any left.
+    for (const { finding, identity } of own) {
+      if (!matched.has(finding))
+        pair(
+          finding,
+          supplied.get(identity) ?? [],
+          (candidate) => isExempted(candidate) === exempted,
+        );
     }
     for (const { finding, identity } of own) {
       if (!matched.has(finding))

@@ -297,6 +297,32 @@ lines: `conn`, the request's `x`, `call`, `run` and `run_call`. A caller's own
 logger still gets every line. A line written outside a request (the
 conversation opened at the logon) carries `x=-`.
 
+### A script's RFC call (`mcp.rfcCall`)
+
+A script run calls a function module on its own RFC conversation, not
+through a connection's request, so neither the HTTP wire log nor the RFC
+transport sees it. Each call is an exchange of its own: one `x`, and its two
+lines carry one prefix — the conversation as `conn` (`w<k>`, the same for the
+run's whole conversation), the run's `run` and the script's `run_call`, and as
+`call` the tool call that started the run.
+
+With `DEBUG_RFC_WIRE=true`:
+
+```
+[WIRE conn="w3" x=41 rid=- call=2 run="…" run_call=5] RFC CALL STFC_CONNECTION (17 chars) {"REQUTEXT":"hi"}
+[WIRE conn="w3" x=41 rid=- call=2 run="…" run_call=5] RFC ANSWER STFC_CONNECTION ok (13 chars) {"ECHO":"ok"}
+```
+
+The parameters and outputs are the call's JSON as the script sees it, clipped
+at `DEBUG_RFC_BODY_CHARS` (default 2000, `0` for the size alone, `Infinity` for
+all of it). A failed call is `RFC ANSWER <module> failed <reason>` (the
+script's error reason, e.g. `rfc_call_failed`), never its text. With
+`DEBUG_CONNECTORS=true` the same two lines come as `[CONN <prefix>]`, without
+the JSON. A call refused before it is sent (not on the allow list, cancelled,
+the logon failed) writes no line. This is the only direct conversation call in
+the server; every other RFC request goes through a connection and is logged by
+its transport (above).
+
 ### The request id SAP got
 
 The wire wrapper sees a request before the connection adds its

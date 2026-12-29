@@ -44,6 +44,7 @@ import type { AnswerObject } from '../../../lib/json';
 import { hasT100Key, type T100Key } from '../../../lib/messageKeys';
 import type { IObjectVersion } from '../../../lib/readings';
 import { readExceptionRefusal } from '../../../lib/readings';
+import { ELEMENT_TYPES } from '../../../lib/sourceParts/elementTypes';
 import type { VersionFeed } from '../../../lib/strategies/resultSets';
 
 /** The longest include name ADT reads (`check_resource_id_length`). */
@@ -81,7 +82,7 @@ export const CORE_VERSION_TOOLS: VersionTools = {
     `GetObjectVersions (object_type include, object_name ${includeName})`,
   source: 'GetObjectVersionSource (object_type include, content_uri)',
   classMethod: (className) =>
-    `GetSourcePart (object_type CLAS/OC, object_name ${className}, targets [{ address: { type: CLAS/OM, name: <the method>, side: implementation } }])`,
+    `GetSourcePart (object_type CLAS/OC, object_name ${className}, targets [{ address: { type: ${ELEMENT_TYPES.classMethod}, name: <the method>, side: implementation } }])`,
   search: 'SearchObject (object_name <pattern>, object_type PROG/I)',
 };
 
@@ -91,7 +92,7 @@ export const COMPACT_VERSION_TOOLS: VersionTools = {
     `HandlerRead (object_type INCLUDE, object_name ${includeName}, part versions)`,
   source: 'HandlerRead (object_type INCLUDE, part version_source, content_uri)',
   classMethod: (className) =>
-    `HandlerRead (object_type CLASS, object_name ${className}, part elements, targets [{ address: { type: CLAS/OM, name: <the method>, side: implementation } }])`,
+    `HandlerRead (object_type CLASS, object_name ${className}, part elements, targets [{ address: { type: ${ELEMENT_TYPES.classMethod}, name: <the method>, side: implementation } }])`,
   search:
     'HandlerSearch (action search_object, query <pattern>, object_type PROG/I)',
 };

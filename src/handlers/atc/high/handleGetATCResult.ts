@@ -244,14 +244,17 @@ interface ResultCut {
   readonly range: { readonly from: number; readonly count: number } | undefined;
 }
 
-/** The findings `range` names, or the refusal when it starts past the last. */
+/**
+ * The findings `range` names, or the refusal when it starts past the last;
+ * from 1 of a result with no finding is an empty page.
+ */
 function cutOf(
   texts: AtcResultTexts,
   range: FindingRange | undefined,
 ): ResultCut | Error {
   const all = texts.reading.findings;
   if (range === undefined) return { texts, findings: all, range: undefined };
-  if (range.from > all.length) {
+  if (range.from > Math.max(all.length, 1)) {
     return new Error(
       `from ${range.from} lies past the findings: the result has ${all.length} finding(s).`,
     );

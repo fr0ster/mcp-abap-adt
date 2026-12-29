@@ -232,12 +232,38 @@ describe('GetATCResult: the worklist holds the result', () => {
 });
 
 describe('GetATCResult: the result has no finding', () => {
+  const open = EQUAL.result.indexOf('<atcresult:objects>');
+  const close =
+    EQUAL.result.indexOf('</atcresult:objects>') +
+    '</atcresult:objects>'.length;
+  const none = `${EQUAL.result.slice(0, open)}<atcresult:objects/>${EQUAL.result.slice(close)}`;
+
+  it('count alone: an empty page, the total 0', async () => {
+    const answer = await full(sapOf(EQUAL_STEPS, { result: { body: none } }), {
+      display_id: EQUAL.id,
+      count: 5,
+    });
+    assert.deepStrictEqual(
+      [answer.finding_count, answer.from, answer.count, answer.findings],
+      [0, 1, 0, []],
+    );
+  });
+
+  it('from 2 lies past the findings', async () => {
+    const { result, text } = await call(
+      sapOf(EQUAL_STEPS, { result: { body: none } }),
+      { display_id: EQUAL.id, from: 2 },
+    );
+    assert.equal(result.isError, true);
+    assert.ok(
+      text.includes(
+        'from 2 lies past the findings: the result has 0 finding(s).',
+      ),
+      text,
+    );
+  });
+
   it('answers the result and sends nothing else', async () => {
-    const open = EQUAL.result.indexOf('<atcresult:objects>');
-    const close =
-      EQUAL.result.indexOf('</atcresult:objects>') +
-      '</atcresult:objects>'.length;
-    const none = `${EQUAL.result.slice(0, open)}<atcresult:objects/>${EQUAL.result.slice(close)}`;
     const sap = sapOf(EQUAL_STEPS, { result: { body: none } });
     const answer = await full(sap, { display_id: EQUAL.id });
     assert.deepStrictEqual(sap.sent, [EQUAL_STEPS.result]);

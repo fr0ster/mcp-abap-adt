@@ -8,15 +8,13 @@
  * `DEMO_DYNPRO_INPUT_OUTPUT` 0100 (the typical one):
  *
  * - routes sql+temporary-class (`--enable-data-tools
- *   --allow-workaround`), sql (`--enable-data-tools` alone) and
- *   temporary-class (`--allow-workaround` alone): each screen's type
+ *   --allow-workaround`) and temporary-class (`--allow-workaround` alone):
+ *   each screen's type
  *   is D020S's (a blank there is N, a normal screen), its size D020S's
  *   (defined NOLI / NOCO, used BZMX / BZBR), its titles D020T's,
  *   language for language, and its field texts D021T's (`GetSqlQuery`);
  *   where the class ran, the header, fields and flow logic are there
  *   (4001: 33 fields; a flow logic opening with PROCESS BEFORE OUTPUT);
- *   on route sql, unread names first the header, fields and flow logic and
- *   how to get them;
  * - compact answers the same screens as core on each route, and the
  *   temporary class is deleted by its run.
  *
@@ -26,6 +24,12 @@
  * written —, its flow logic changed and written again (the screen replaced,
  * `created` false) and read back, then the program is deleted
  * (`DeleteProgram`) and TADIR and D020S hold nothing of it.
+ *
+ * There is no route sql alone on premise: the script is served only with
+ * `--allow-workaround`, which also allows the temporary class (the owner's
+ * gate, 2026-12-28), so the class reads on every start that serves the
+ * script. What the script answers without the class (`unread` first) is
+ * the library's unit test (`workaroundScripts.test.ts`).
  *
  * The RFC route is not built: RPY_DYNPRO_READ and RPY_DYNPRO_INSERT are not
  * RFC-enabled (TFDIR-FMODE empty, 2026-12-23).
@@ -82,10 +86,9 @@ const PROGRAMS: Readonly<Record<Binary, string>> = {
 };
 
 /** The routes of the read, by the flags that serve them. */
-type ReadRoute = 'sql+temporary-class' | 'sql' | 'temporary-class';
+type ReadRoute = 'sql+temporary-class' | 'temporary-class';
 const READ_FLAGS: Readonly<Record<ReadRoute, readonly string[]>> = {
   'sql+temporary-class': ROUTE_FLAGS['sql+helper-class'],
-  sql: ROUTE_FLAGS.sql,
   'temporary-class': ROUTE_FLAGS['helper-class'],
 };
 
@@ -321,78 +324,57 @@ function readCases(
     }
   });
 
-  if (route === 'sql') {
-    it(`${binary}, route sql: unread names first the header, fields and flow logic and how to get them; no class`, async () => {
-      const done = await run();
-      if (done === undefined) return;
-      for (const answer of [done.order, done.demo]) {
-        const unread = member(answer.summary, 'unread');
-        assert.ok(Array.isArray(unread), JSON.stringify(answer.summary));
-        assert.deepEqual(unread[0], {
-          what: 'the header, containers, fields and flow logic of every screen',
-          why: 'a temporary class is the one way to RPY_DYNPRO_READ and RPY_DYNPRO_INSERT, which are not RFC-enabled, and the server allows no temporary objects',
-          how: 'start the server with --allow-workaround',
-        });
-        assert.equal(member(answer.summary, 'class_name'), undefined);
-      }
-    });
-  } else {
-    it(`${binary}, route ${route}: the class read the header, fields and flow logic, and was deleted`, async () => {
-      const done = await run();
-      if (done === undefined) return;
-      for (const answer of [done.order, done.demo]) {
-        assert.equal(
-          member(answer.summary, 'unread'),
-          undefined,
-          JSON.stringify(answer.summary),
-        );
-        assert.ok(
-          String(member(answer.summary, 'class_name')).startsWith(
-            'ZCL_TMP_RSC_',
-          ),
-        );
-        assert.equal(member(answer.summary, 'deleted'), true);
-      }
-      const large = screenOf(done.data, ORDER, '4001');
-      const fields = member(large, 'fields');
-      assert.ok(Array.isArray(fields), JSON.stringify(large).slice(0, 500));
-      assert.equal(fields.length, 33);
-      const demo = screenOf(done.data, DEMO, DEMO_SCREEN);
-      assert.deepEqual(member(demo, 'header'), {
-        language: 'E',
-        descript: 'Demo of Input and Output Fields on Dynpros',
-        type: 'N',
-        nextscreen: '0100',
-        lines: '021',
-        columns: '083',
-      });
-      assert.deepEqual(member(demo, 'flow_logic'), [
-        'PROCESS BEFORE OUTPUT.',
-        '  MODULE INIT_SCREEN_100.',
-        '',
-        'PROCESS AFTER INPUT.',
-        ' MODULE USER_COMMAND_0100.',
-      ]);
-      const demoFields = member(demo, 'fields');
-      assert.ok(Array.isArray(demoFields));
-      assert.deepEqual(
-        demoFields.map(
-          (field) => member(field, 'name') ?? member(field, 'type'),
-        ),
-        [
-          'INPUT',
-          'OUTPUT',
-          'BOX1',
-          'BOX2',
-          'BOX3',
-          'OKCODE',
-          'RADIO1',
-          'RADIO2',
-          'RADIO3',
-        ],
+  it(`${binary}, route ${route}: the class read the header, fields and flow logic, and was deleted`, async () => {
+    const done = await run();
+    if (done === undefined) return;
+    for (const answer of [done.order, done.demo]) {
+      assert.equal(
+        member(answer.summary, 'unread'),
+        undefined,
+        JSON.stringify(answer.summary),
       );
+      assert.ok(
+        String(member(answer.summary, 'class_name')).startsWith('ZCL_TMP_RSC_'),
+      );
+      assert.equal(member(answer.summary, 'deleted'), true);
+    }
+    const large = screenOf(done.data, ORDER, '4001');
+    const fields = member(large, 'fields');
+    assert.ok(Array.isArray(fields), JSON.stringify(large).slice(0, 500));
+    assert.equal(fields.length, 33);
+    const demo = screenOf(done.data, DEMO, DEMO_SCREEN);
+    assert.deepEqual(member(demo, 'header'), {
+      language: 'E',
+      descript: 'Demo of Input and Output Fields on Dynpros',
+      type: 'N',
+      nextscreen: '0100',
+      lines: '021',
+      columns: '083',
     });
-  }
+    assert.deepEqual(member(demo, 'flow_logic'), [
+      'PROCESS BEFORE OUTPUT.',
+      '  MODULE INIT_SCREEN_100.',
+      '',
+      'PROCESS AFTER INPUT.',
+      ' MODULE USER_COMMAND_0100.',
+    ]);
+    const demoFields = member(demo, 'fields');
+    assert.ok(Array.isArray(demoFields));
+    assert.deepEqual(
+      demoFields.map((field) => member(field, 'name') ?? member(field, 'type')),
+      [
+        'INPUT',
+        'OUTPUT',
+        'BOX1',
+        'BOX2',
+        'BOX3',
+        'OKCODE',
+        'RADIO1',
+        'RADIO2',
+        'RADIO3',
+      ],
+    );
+  });
 
   if (binary === 'compact') {
     it(`compact, route ${route}: the same screens as core`, async () => {
@@ -637,10 +619,6 @@ liveSuite(
       readCases('core', 'sql+temporary-class', expectedOn));
     describe('compact, read, route sql+temporary-class', () =>
       readCases('compact', 'sql+temporary-class', readFacts));
-    describe('core, read, route sql', () =>
-      readCases('core', 'sql', readFacts));
-    describe('compact, read, route sql', () =>
-      readCases('compact', 'sql', readFacts));
     describe('core, read, route temporary-class', () =>
       readCases('core', 'temporary-class', readFacts));
     describe('compact, read, route temporary-class', () =>

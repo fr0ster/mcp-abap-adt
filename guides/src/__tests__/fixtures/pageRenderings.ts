@@ -228,7 +228,11 @@
  * version-history workarounds beside it re-recorded when the workaround
  * scripts became served only under --allow-workaround (owner, 2026-12-28;
  * recorded 2026-12-29): these views state no flag, so the index lists no
- * workaround catalog and those pages name no library script.
+ * workaround catalog and those pages name no library script. The tool
+ * pages of GetEnhancements, GetWhereUsed and SearchSource on every tiny
+ * set re-recorded when those reads took envelope_handle, their own chains
+ * recorded into read envelopes (owner, 2026-12-29): each page lists the
+ * tool's input and its envelope sentence.
  */
 export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'core library mcp-abap://guide/index':
@@ -706,7 +710,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny library mcp-abap://guide/tool/GetProgramVariant':
     'd3b5816f669d9f1c65ef27b2f751d3679c07b0e57db2b6edf782297da9b90186',
   'tiny library mcp-abap://guide/tool/GetEnhancements':
-    'c5184ebb7429e627c75a35069af7fccbacf9fb5623428a5e9907598c3c2421ef',
+    'f0db100b794422c5aecf13aeb80c43fae3f9d009cdc382c050217c6583db8f3c',
   'tiny library mcp-abap://guide/tool/GetEnhancementSpot':
     '19d67b6693cf33c27fa5dc859827a597563cddf572bd65d8c5f36883e6ad67a1',
   'tiny library mcp-abap://guide/tool/GetEnhancementImpl':
@@ -774,7 +778,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny library mcp-abap://guide/tool/RuntimeGetGatewayErrorLog':
     '564f3996171435bfc6abaca7a58639d18266bdef8f8330bcf979582bf078f255',
   'tiny library mcp-abap://guide/tool/GetWhereUsed':
-    '6158207e06f9aceb42df63a41562550891fd58afa504af70ab8d7d58dddcdc5b',
+    'ab39b98dd81651e493cb950135b261a5f7f3eb5e93da765d16c8624150b98483',
   'tiny library mcp-abap://guide/tool/GetObjectInfo':
     'b80841ab3176a376fbf1438a8ca93894e171302dbfb765226f6d360ac7ceeb72',
   'tiny library mcp-abap://guide/tool/GetInactiveObjects':
@@ -1274,7 +1278,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny library mcp-abap://guide/tool/SearchObject':
     'c4ef9f9f55d10c247aee349c8e8e7b2c67fe4b75ec4d2e7468196e44130a564c',
   'tiny library mcp-abap://guide/tool/SearchSource':
-    'b2591f419a646f9bda8b7b2d7beb1745358c4811aecf52c786de44be3eee8f65',
+    '289d61a4566f1a1bae44405547cc8f017aa04a011d23046f82256a3399a15255',
   'tiny library mcp-abap://guide/tool/GetObjectsList':
     'de7806c6d1eb311861685205cad4893a67603478c99672accbd552de92477514',
   'tiny library mcp-abap://guide/tool/GetObjectsByType':
@@ -1382,7 +1386,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny alone mcp-abap://guide/tool/GetProgramVariant':
     'd3b5816f669d9f1c65ef27b2f751d3679c07b0e57db2b6edf782297da9b90186',
   'tiny alone mcp-abap://guide/tool/GetEnhancements':
-    'c5184ebb7429e627c75a35069af7fccbacf9fb5623428a5e9907598c3c2421ef',
+    'f0db100b794422c5aecf13aeb80c43fae3f9d009cdc382c050217c6583db8f3c',
   'tiny alone mcp-abap://guide/tool/GetEnhancementSpot':
     '19d67b6693cf33c27fa5dc859827a597563cddf572bd65d8c5f36883e6ad67a1',
   'tiny alone mcp-abap://guide/tool/GetEnhancementImpl':
@@ -1450,7 +1454,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny alone mcp-abap://guide/tool/RuntimeGetGatewayErrorLog':
     '564f3996171435bfc6abaca7a58639d18266bdef8f8330bcf979582bf078f255',
   'tiny alone mcp-abap://guide/tool/GetWhereUsed':
-    '6158207e06f9aceb42df63a41562550891fd58afa504af70ab8d7d58dddcdc5b',
+    'ab39b98dd81651e493cb950135b261a5f7f3eb5e93da765d16c8624150b98483',
   'tiny alone mcp-abap://guide/tool/GetObjectInfo':
     'b80841ab3176a376fbf1438a8ca93894e171302dbfb765226f6d360ac7ceeb72',
   'tiny alone mcp-abap://guide/tool/GetInactiveObjects':
@@ -1950,7 +1954,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny alone mcp-abap://guide/tool/SearchObject':
     'c4ef9f9f55d10c247aee349c8e8e7b2c67fe4b75ec4d2e7468196e44130a564c',
   'tiny alone mcp-abap://guide/tool/SearchSource':
-    'b2591f419a646f9bda8b7b2d7beb1745358c4811aecf52c786de44be3eee8f65',
+    '289d61a4566f1a1bae44405547cc8f017aa04a011d23046f82256a3399a15255',
   'tiny alone mcp-abap://guide/tool/GetObjectsList':
     'de7806c6d1eb311861685205cad4893a67603478c99672accbd552de92477514',
   'tiny alone mcp-abap://guide/tool/GetObjectsByType':
@@ -2042,7 +2046,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-ro library mcp-abap://guide/tool/GetProgramVariant':
     'd3b5816f669d9f1c65ef27b2f751d3679c07b0e57db2b6edf782297da9b90186',
   'tiny-ro library mcp-abap://guide/tool/GetEnhancements':
-    'c5184ebb7429e627c75a35069af7fccbacf9fb5623428a5e9907598c3c2421ef',
+    'f0db100b794422c5aecf13aeb80c43fae3f9d009cdc382c050217c6583db8f3c',
   'tiny-ro library mcp-abap://guide/tool/GetEnhancementSpot':
     '19d67b6693cf33c27fa5dc859827a597563cddf572bd65d8c5f36883e6ad67a1',
   'tiny-ro library mcp-abap://guide/tool/GetEnhancementImpl':
@@ -2252,7 +2256,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-ro library mcp-abap://guide/tool/RuntimeGetGatewayErrorLog':
     '564f3996171435bfc6abaca7a58639d18266bdef8f8330bcf979582bf078f255',
   'tiny-ro library mcp-abap://guide/tool/GetWhereUsed':
-    '6158207e06f9aceb42df63a41562550891fd58afa504af70ab8d7d58dddcdc5b',
+    'ab39b98dd81651e493cb950135b261a5f7f3eb5e93da765d16c8624150b98483',
   'tiny-ro library mcp-abap://guide/tool/GetObjectInfo':
     'b80841ab3176a376fbf1438a8ca93894e171302dbfb765226f6d360ac7ceeb72',
   'tiny-ro library mcp-abap://guide/tool/GetInactiveObjects':
@@ -2300,7 +2304,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-ro library mcp-abap://guide/tool/SearchObject':
     'c4ef9f9f55d10c247aee349c8e8e7b2c67fe4b75ec4d2e7468196e44130a564c',
   'tiny-ro library mcp-abap://guide/tool/SearchSource':
-    'b2591f419a646f9bda8b7b2d7beb1745358c4811aecf52c786de44be3eee8f65',
+    '289d61a4566f1a1bae44405547cc8f017aa04a011d23046f82256a3399a15255',
   'tiny-ro library mcp-abap://guide/tool/GetObjectsList':
     'de7806c6d1eb311861685205cad4893a67603478c99672accbd552de92477514',
   'tiny-ro library mcp-abap://guide/tool/GetObjectsByType':
@@ -2460,7 +2464,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-ro alone mcp-abap://guide/tool/GetProgramVariant':
     'd3b5816f669d9f1c65ef27b2f751d3679c07b0e57db2b6edf782297da9b90186',
   'tiny-ro alone mcp-abap://guide/tool/GetEnhancements':
-    'c5184ebb7429e627c75a35069af7fccbacf9fb5623428a5e9907598c3c2421ef',
+    'f0db100b794422c5aecf13aeb80c43fae3f9d009cdc382c050217c6583db8f3c',
   'tiny-ro alone mcp-abap://guide/tool/GetEnhancementSpot':
     '19d67b6693cf33c27fa5dc859827a597563cddf572bd65d8c5f36883e6ad67a1',
   'tiny-ro alone mcp-abap://guide/tool/GetEnhancementImpl':
@@ -2670,7 +2674,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-ro alone mcp-abap://guide/tool/RuntimeGetGatewayErrorLog':
     '564f3996171435bfc6abaca7a58639d18266bdef8f8330bcf979582bf078f255',
   'tiny-ro alone mcp-abap://guide/tool/GetWhereUsed':
-    '6158207e06f9aceb42df63a41562550891fd58afa504af70ab8d7d58dddcdc5b',
+    'ab39b98dd81651e493cb950135b261a5f7f3eb5e93da765d16c8624150b98483',
   'tiny-ro alone mcp-abap://guide/tool/GetObjectInfo':
     'b80841ab3176a376fbf1438a8ca93894e171302dbfb765226f6d360ac7ceeb72',
   'tiny-ro alone mcp-abap://guide/tool/GetInactiveObjects':
@@ -2718,7 +2722,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-ro alone mcp-abap://guide/tool/SearchObject':
     'c4ef9f9f55d10c247aee349c8e8e7b2c67fe4b75ec4d2e7468196e44130a564c',
   'tiny-ro alone mcp-abap://guide/tool/SearchSource':
-    'b2591f419a646f9bda8b7b2d7beb1745358c4811aecf52c786de44be3eee8f65',
+    '289d61a4566f1a1bae44405547cc8f017aa04a011d23046f82256a3399a15255',
   'tiny-ro alone mcp-abap://guide/tool/GetObjectsList':
     'de7806c6d1eb311861685205cad4893a67603478c99672accbd552de92477514',
   'tiny-ro alone mcp-abap://guide/tool/GetObjectsByType':
@@ -2894,7 +2898,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http library mcp-abap://guide/tool/GetProgramVariant':
     'd3b5816f669d9f1c65ef27b2f751d3679c07b0e57db2b6edf782297da9b90186',
   'tiny-http library mcp-abap://guide/tool/GetEnhancements':
-    'c5184ebb7429e627c75a35069af7fccbacf9fb5623428a5e9907598c3c2421ef',
+    'f0db100b794422c5aecf13aeb80c43fae3f9d009cdc382c050217c6583db8f3c',
   'tiny-http library mcp-abap://guide/tool/GetEnhancementSpot':
     '19d67b6693cf33c27fa5dc859827a597563cddf572bd65d8c5f36883e6ad67a1',
   'tiny-http library mcp-abap://guide/tool/GetEnhancementImpl':
@@ -2962,7 +2966,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http library mcp-abap://guide/tool/RuntimeGetGatewayErrorLog':
     '564f3996171435bfc6abaca7a58639d18266bdef8f8330bcf979582bf078f255',
   'tiny-http library mcp-abap://guide/tool/GetWhereUsed':
-    '6158207e06f9aceb42df63a41562550891fd58afa504af70ab8d7d58dddcdc5b',
+    'ab39b98dd81651e493cb950135b261a5f7f3eb5e93da765d16c8624150b98483',
   'tiny-http library mcp-abap://guide/tool/GetObjectInfo':
     'b80841ab3176a376fbf1438a8ca93894e171302dbfb765226f6d360ac7ceeb72',
   'tiny-http library mcp-abap://guide/tool/GetInactiveObjects':
@@ -3462,7 +3466,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http library mcp-abap://guide/tool/SearchObject':
     'c4ef9f9f55d10c247aee349c8e8e7b2c67fe4b75ec4d2e7468196e44130a564c',
   'tiny-http library mcp-abap://guide/tool/SearchSource':
-    'b2591f419a646f9bda8b7b2d7beb1745358c4811aecf52c786de44be3eee8f65',
+    '289d61a4566f1a1bae44405547cc8f017aa04a011d23046f82256a3399a15255',
   'tiny-http library mcp-abap://guide/tool/GetObjectsList':
     'de7806c6d1eb311861685205cad4893a67603478c99672accbd552de92477514',
   'tiny-http library mcp-abap://guide/tool/GetObjectsByType':
@@ -3570,7 +3574,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http alone mcp-abap://guide/tool/GetProgramVariant':
     'd3b5816f669d9f1c65ef27b2f751d3679c07b0e57db2b6edf782297da9b90186',
   'tiny-http alone mcp-abap://guide/tool/GetEnhancements':
-    'c5184ebb7429e627c75a35069af7fccbacf9fb5623428a5e9907598c3c2421ef',
+    'f0db100b794422c5aecf13aeb80c43fae3f9d009cdc382c050217c6583db8f3c',
   'tiny-http alone mcp-abap://guide/tool/GetEnhancementSpot':
     '19d67b6693cf33c27fa5dc859827a597563cddf572bd65d8c5f36883e6ad67a1',
   'tiny-http alone mcp-abap://guide/tool/GetEnhancementImpl':
@@ -3638,7 +3642,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http alone mcp-abap://guide/tool/RuntimeGetGatewayErrorLog':
     '564f3996171435bfc6abaca7a58639d18266bdef8f8330bcf979582bf078f255',
   'tiny-http alone mcp-abap://guide/tool/GetWhereUsed':
-    '6158207e06f9aceb42df63a41562550891fd58afa504af70ab8d7d58dddcdc5b',
+    'ab39b98dd81651e493cb950135b261a5f7f3eb5e93da765d16c8624150b98483',
   'tiny-http alone mcp-abap://guide/tool/GetObjectInfo':
     'b80841ab3176a376fbf1438a8ca93894e171302dbfb765226f6d360ac7ceeb72',
   'tiny-http alone mcp-abap://guide/tool/GetInactiveObjects':
@@ -4138,7 +4142,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http alone mcp-abap://guide/tool/SearchObject':
     'c4ef9f9f55d10c247aee349c8e8e7b2c67fe4b75ec4d2e7468196e44130a564c',
   'tiny-http alone mcp-abap://guide/tool/SearchSource':
-    'b2591f419a646f9bda8b7b2d7beb1745358c4811aecf52c786de44be3eee8f65',
+    '289d61a4566f1a1bae44405547cc8f017aa04a011d23046f82256a3399a15255',
   'tiny-http alone mcp-abap://guide/tool/GetObjectsList':
     'de7806c6d1eb311861685205cad4893a67603478c99672accbd552de92477514',
   'tiny-http alone mcp-abap://guide/tool/GetObjectsByType':
@@ -4230,7 +4234,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http-ro library mcp-abap://guide/tool/GetProgramVariant':
     'd3b5816f669d9f1c65ef27b2f751d3679c07b0e57db2b6edf782297da9b90186',
   'tiny-http-ro library mcp-abap://guide/tool/GetEnhancements':
-    'c5184ebb7429e627c75a35069af7fccbacf9fb5623428a5e9907598c3c2421ef',
+    'f0db100b794422c5aecf13aeb80c43fae3f9d009cdc382c050217c6583db8f3c',
   'tiny-http-ro library mcp-abap://guide/tool/GetEnhancementSpot':
     '19d67b6693cf33c27fa5dc859827a597563cddf572bd65d8c5f36883e6ad67a1',
   'tiny-http-ro library mcp-abap://guide/tool/GetEnhancementImpl':
@@ -4440,7 +4444,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http-ro library mcp-abap://guide/tool/RuntimeGetGatewayErrorLog':
     '564f3996171435bfc6abaca7a58639d18266bdef8f8330bcf979582bf078f255',
   'tiny-http-ro library mcp-abap://guide/tool/GetWhereUsed':
-    '6158207e06f9aceb42df63a41562550891fd58afa504af70ab8d7d58dddcdc5b',
+    'ab39b98dd81651e493cb950135b261a5f7f3eb5e93da765d16c8624150b98483',
   'tiny-http-ro library mcp-abap://guide/tool/GetObjectInfo':
     'b80841ab3176a376fbf1438a8ca93894e171302dbfb765226f6d360ac7ceeb72',
   'tiny-http-ro library mcp-abap://guide/tool/GetInactiveObjects':
@@ -4488,7 +4492,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http-ro library mcp-abap://guide/tool/SearchObject':
     'c4ef9f9f55d10c247aee349c8e8e7b2c67fe4b75ec4d2e7468196e44130a564c',
   'tiny-http-ro library mcp-abap://guide/tool/SearchSource':
-    'b2591f419a646f9bda8b7b2d7beb1745358c4811aecf52c786de44be3eee8f65',
+    '289d61a4566f1a1bae44405547cc8f017aa04a011d23046f82256a3399a15255',
   'tiny-http-ro library mcp-abap://guide/tool/GetObjectsList':
     'de7806c6d1eb311861685205cad4893a67603478c99672accbd552de92477514',
   'tiny-http-ro library mcp-abap://guide/tool/GetObjectsByType':
@@ -4648,7 +4652,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http-ro alone mcp-abap://guide/tool/GetProgramVariant':
     'd3b5816f669d9f1c65ef27b2f751d3679c07b0e57db2b6edf782297da9b90186',
   'tiny-http-ro alone mcp-abap://guide/tool/GetEnhancements':
-    'c5184ebb7429e627c75a35069af7fccbacf9fb5623428a5e9907598c3c2421ef',
+    'f0db100b794422c5aecf13aeb80c43fae3f9d009cdc382c050217c6583db8f3c',
   'tiny-http-ro alone mcp-abap://guide/tool/GetEnhancementSpot':
     '19d67b6693cf33c27fa5dc859827a597563cddf572bd65d8c5f36883e6ad67a1',
   'tiny-http-ro alone mcp-abap://guide/tool/GetEnhancementImpl':
@@ -4858,7 +4862,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http-ro alone mcp-abap://guide/tool/RuntimeGetGatewayErrorLog':
     '564f3996171435bfc6abaca7a58639d18266bdef8f8330bcf979582bf078f255',
   'tiny-http-ro alone mcp-abap://guide/tool/GetWhereUsed':
-    '6158207e06f9aceb42df63a41562550891fd58afa504af70ab8d7d58dddcdc5b',
+    'ab39b98dd81651e493cb950135b261a5f7f3eb5e93da765d16c8624150b98483',
   'tiny-http-ro alone mcp-abap://guide/tool/GetObjectInfo':
     'b80841ab3176a376fbf1438a8ca93894e171302dbfb765226f6d360ac7ceeb72',
   'tiny-http-ro alone mcp-abap://guide/tool/GetInactiveObjects':
@@ -4906,7 +4910,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http-ro alone mcp-abap://guide/tool/SearchObject':
     'c4ef9f9f55d10c247aee349c8e8e7b2c67fe4b75ec4d2e7468196e44130a564c',
   'tiny-http-ro alone mcp-abap://guide/tool/SearchSource':
-    'b2591f419a646f9bda8b7b2d7beb1745358c4811aecf52c786de44be3eee8f65',
+    '289d61a4566f1a1bae44405547cc8f017aa04a011d23046f82256a3399a15255',
   'tiny-http-ro alone mcp-abap://guide/tool/GetObjectsList':
     'de7806c6d1eb311861685205cad4893a67603478c99672accbd552de92477514',
   'tiny-http-ro alone mcp-abap://guide/tool/GetObjectsByType':

@@ -409,9 +409,9 @@
       "descriptions": {
         "ActivateObjects": "Activates several ABAP repository objects of any type together in one activation, such as domains (DOMA), data elements (DTEL) and tables (TABL) at once.",
         "GetObjectVersionDiff": "[read-only] Reads two versions of a class (CLAS), program (PROG), CDS view (DDLS) or other source object from its version history and compares them. When object_type is any value but domain, data_element, with envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
-        "GetObjectVersions": "[read-only] Reads the version history of an ABAP class (CLAS), program (PROG), function module (FUGR), table (TABL), CDS view (DDLS), enhancement or other versioned object. When object_type is any value but function_module, enhancement, with envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "GetObjectVersions": "[read-only] Reads the version history of an ABAP class (CLAS), program (PROG), function module (FUGR), table (TABL), CDS view (DDLS), enhancement or other versioned object. When object_type is any value but function_module, enhancement; or object_type is one of function_module, enhancement, with envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
         "GetObjectVersionSource": "[read-only] Reads an older version of the source code of an ABAP class (CLAS), program (PROG), function module (FUGR), CDS view (DDLS), enhancement or other versioned object from its version history. When object_type is any value but domain, data_element, with envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
-        "GetWhereUsed": "[read-only] Reads where an ABAP class (CLAS), function module (FUGR), table (TABL) or other repository object is used: every object that uses, calls or references it. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives."
+        "GetWhereUsed": "[read-only] Reads where an ABAP class (CLAS), function module (FUGR), table (TABL) or other repository object is used: every object that uses, calls or references it. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives. When objects is absent and enable_only_types is absent and disable_types is absent, with envelope_handle, records the call under the next number for later execution; its result comes back with the others."
       },
       "properties": {
         "ActivateObjects": [
@@ -448,7 +448,8 @@
           "disable_types",
           "in_object",
           "object_identifiers",
-          "detail"
+          "detail",
+          "envelope_handle"
         ]
       }
     },
@@ -737,9 +738,9 @@
       },
       "descriptions": {
         "GetObjectVersionDiff": "[read-only] Reads two versions of a class (CLAS), program (PROG), CDS view (DDLS) or other source object from its version history and compares them. When object_type is any value but domain, data_element, with envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
-        "GetObjectVersions": "[read-only] Reads the version history of an ABAP class (CLAS), program (PROG), function module (FUGR), table (TABL), CDS view (DDLS), enhancement or other versioned object. When object_type is any value but function_module, enhancement, with envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "GetObjectVersions": "[read-only] Reads the version history of an ABAP class (CLAS), program (PROG), function module (FUGR), table (TABL), CDS view (DDLS), enhancement or other versioned object. When object_type is any value but function_module, enhancement; or object_type is one of function_module, enhancement, with envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
         "GetObjectVersionSource": "[read-only] Reads an older version of the source code of an ABAP class (CLAS), program (PROG), function module (FUGR), CDS view (DDLS), enhancement or other versioned object from its version history. When object_type is any value but domain, data_element, with envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
-        "GetWhereUsed": "[read-only] Reads where an ABAP class (CLAS), function module (FUGR), table (TABL) or other repository object is used: every object that uses, calls or references it. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives."
+        "GetWhereUsed": "[read-only] Reads where an ABAP class (CLAS), function module (FUGR), table (TABL) or other repository object is used: every object that uses, calls or references it. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives. When objects is absent and enable_only_types is absent and disable_types is absent, with envelope_handle, records the call under the next number for later execution; its result comes back with the others."
       },
       "properties": {
         "GetObjectVersionDiff": [
@@ -771,7 +772,8 @@
           "disable_types",
           "in_object",
           "object_identifiers",
-          "detail"
+          "detail",
+          "envelope_handle"
         ]
       }
     },
@@ -1558,9 +1560,9 @@
       "descriptions": {
         "ActivateObjects": "Activates several ABAP repository objects of any type together in one activation, such as domains (DOMA), data elements (DTEL) and tables (TABL) at once.",
         "GetObjectVersionDiff": "[read-only] Reads two versions of a class (CLAS), program (PROG), CDS view (DDLS) or other source object from its version history and compares them. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
-        "GetObjectVersions": "[read-only] Reads the version history of an ABAP class (CLAS), program (PROG), function module (FUGR), table (TABL), CDS view (DDLS), enhancement or other versioned object. When object_type is any value but function_module, enhancement, with envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "GetObjectVersions": "[read-only] Reads the version history of an ABAP class (CLAS), program (PROG), function module (FUGR), table (TABL), CDS view (DDLS), enhancement or other versioned object. When object_type is any value but function_module, enhancement; or object_type is one of function_module, enhancement, with envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
         "GetObjectVersionSource": "[read-only] Reads an older version of the source code of an ABAP class (CLAS), program (PROG), function module (FUGR), CDS view (DDLS), enhancement or other versioned object from its version history. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
-        "GetWhereUsed": "[read-only] Reads where an ABAP class (CLAS), function module (FUGR), table (TABL) or other repository object is used: every object that uses, calls or references it. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives."
+        "GetWhereUsed": "[read-only] Reads where an ABAP class (CLAS), function module (FUGR), table (TABL) or other repository object is used: every object that uses, calls or references it. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives. When objects is absent and enable_only_types is absent and disable_types is absent, with envelope_handle, records the call under the next number for later execution; its result comes back with the others."
       },
       "properties": {
         "ActivateObjects": [
@@ -1597,7 +1599,8 @@
           "disable_types",
           "in_object",
           "object_identifiers",
-          "detail"
+          "detail",
+          "envelope_handle"
         ]
       }
     },
@@ -1871,9 +1874,9 @@
       },
       "descriptions": {
         "GetObjectVersionDiff": "[read-only] Reads two versions of a class (CLAS), program (PROG), CDS view (DDLS) or other source object from its version history and compares them. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
-        "GetObjectVersions": "[read-only] Reads the version history of an ABAP class (CLAS), program (PROG), function module (FUGR), table (TABL), CDS view (DDLS), enhancement or other versioned object. When object_type is any value but function_module, enhancement, with envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "GetObjectVersions": "[read-only] Reads the version history of an ABAP class (CLAS), program (PROG), function module (FUGR), table (TABL), CDS view (DDLS), enhancement or other versioned object. When object_type is any value but function_module, enhancement; or object_type is one of function_module, enhancement, with envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
         "GetObjectVersionSource": "[read-only] Reads an older version of the source code of an ABAP class (CLAS), program (PROG), function module (FUGR), CDS view (DDLS), enhancement or other versioned object from its version history. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
-        "GetWhereUsed": "[read-only] Reads where an ABAP class (CLAS), function module (FUGR), table (TABL) or other repository object is used: every object that uses, calls or references it. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives."
+        "GetWhereUsed": "[read-only] Reads where an ABAP class (CLAS), function module (FUGR), table (TABL) or other repository object is used: every object that uses, calls or references it. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives. When objects is absent and enable_only_types is absent and disable_types is absent, with envelope_handle, records the call under the next number for later execution; its result comes back with the others."
       },
       "properties": {
         "GetObjectVersionDiff": [
@@ -1905,7 +1908,8 @@
           "disable_types",
           "in_object",
           "object_identifiers",
-          "detail"
+          "detail",
+          "envelope_handle"
         ]
       }
     },

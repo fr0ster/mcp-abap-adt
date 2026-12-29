@@ -108,11 +108,26 @@ describe('the wire reads the temporary objects of a start', () => {
     assert.deepEqual(readParentMessage(start(status)), start(status));
   });
 
+  it('none allowed is read with why: ABAP Cloud, or no permission', () => {
+    for (const refused of ['abap-cloud', 'no-permission']) {
+      const status = { allowed: false, package: '', prefix: '', refused };
+      assert.deepEqual(readParentMessage(start(status)), start(status));
+    }
+  });
+
   it('a missing field, a mistyped one or one more is malformed', () => {
     for (const status of [
       { allowed: true, package: '$TMP' },
       { allowed: 'yes', package: '$TMP', prefix: 'ZCL_TMP_' },
       { allowed: true, package: '$TMP', prefix: 'ZCL_TMP_', more: 1 },
+      // A reason only where none is allowed, and only one of the two.
+      {
+        allowed: true,
+        package: '$TMP',
+        prefix: 'ZCL_TMP_',
+        refused: 'abap-cloud',
+      },
+      { allowed: false, package: '', prefix: '', refused: 'later' },
       true,
     ]) {
       assert.equal(readParentMessage(start(status)), undefined);

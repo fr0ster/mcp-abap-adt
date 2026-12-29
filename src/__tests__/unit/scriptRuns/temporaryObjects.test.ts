@@ -159,6 +159,7 @@ describe('the temporary objects of a script run', () => {
       allowed: false,
       package: '',
       prefix: '',
+      refused: 'no-permission',
     });
     child.call(1, 'UpdateClass', { class_name: 'ZCL_OTHER' });
     assert.equal((await answerOf(child, 1)).isError, undefined);

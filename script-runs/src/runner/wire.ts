@@ -35,12 +35,15 @@ export type RfcStatus = {
 /**
  * What `mcp.temporaryObjects` tells a script: whether the server lets its
  * runs create temporary objects (`--allow-workaround`), the package
- * they go to and the prefix their names start with.
+ * they go to and the prefix their names start with; where it allows none,
+ * `refused` says why — `abap-cloud` (no local package, whatever the
+ * permission) or `no-permission` (no `--allow-workaround`).
  */
 export type TemporaryObjectsStatus = {
   readonly allowed: boolean;
   readonly package: string;
   readonly prefix: string;
+  readonly refused?: 'abap-cloud' | 'no-permission';
 };
 
 /** `mcp.temporaryObjects` where the start states none: no temporary object is allowed. */
@@ -304,20 +307,31 @@ function isRfcStatus(value: unknown): value is RfcStatus {
   );
 }
 
-/** What `mcp.temporaryObjects` tells: `allowed` a boolean, `package` and `prefix` strings, no other key. */
+/**
+ * What `mcp.temporaryObjects` tells: `allowed` a boolean, `package` and
+ * `prefix` strings, and, where none is allowed, `refused` one of its two
+ * reasons; no other key.
+ */
 function isTemporaryObjectsStatus(
   value: unknown,
 ): value is TemporaryObjectsStatus {
-  if (
-    !isRecord(value) ||
-    !hasExactKeys(value, ['allowed', 'package', 'prefix'])
-  ) {
+  if (!isRecord(value)) return false;
+  const withReason = hasExactKeys(value, [
+    'allowed',
+    'package',
+    'prefix',
+    'refused',
+  ]);
+  if (!withReason && !hasExactKeys(value, ['allowed', 'package', 'prefix'])) {
     return false;
   }
   return (
     typeof value.allowed === 'boolean' &&
     typeof value.package === 'string' &&
-    typeof value.prefix === 'string'
+    typeof value.prefix === 'string' &&
+    (!withReason ||
+      (value.allowed === false &&
+        (value.refused === 'abap-cloud' || value.refused === 'no-permission')))
   );
 }
 

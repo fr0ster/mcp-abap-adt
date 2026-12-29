@@ -8236,7 +8236,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/workaround/screens.js',
       signature:
         'screens(action: "read"|"write", programs?: string[], screens?: string[], screen?: {…}, transport?) → { summary, data } — Reads and writes the screens (dynpros) of programs, which ADT does not serve; returns { summary, data }, what was not read said first in the summary.',
-      bytes: 41617,
+      bytes: 42002,
       block:
         '## screens\n\nReads the screens of programs — titles, element texts, header, elements, flow logic — and writes one screen, generated.\n\nAnswers: the screens (dynpros) of programs, which only this script serves — `read`: their list,\ntitles and element texts, their header, containers, elements and flow logic; `write`: one screen\nwritten in the shape `read` answers it (a new number creates it), generated, and read back. What\nstayed unread comes first in the answer, with how to get it. A write changes the program: give the\ntransport request where its package needs one.\n\n- Args: action: "read"|"write", programs?: string[], screens?: string[], screen?: { program: string, screen: string, header: object, containers: object[], fields: object[], flow_logic: string[], params?: object[] }, transport?: string',
       run: {
@@ -11301,7 +11301,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/workaround/screens.js',
       signature:
         'screens(action: "read"|"write", programs?: string[], screens?: string[], screen?: {…}, transport?) → { summary, data } — Reads and writes the screens (dynpros) of programs, which ADT does not serve; returns { summary, data }, what was not read said first in the summary.',
-      bytes: 42411,
+      bytes: 42796,
       block:
         '## screens\n\nReads the screens of programs — titles, element texts, header, elements, flow logic — and writes one screen, generated.\n\nAnswers: the screens (dynpros) of programs, which only this script serves — `read`: their list,\ntitles and element texts, their header, containers, elements and flow logic; `write`: one screen\nwritten in the shape `read` answers it (a new number creates it), generated, and read back. What\nstayed unread comes first in the answer, with how to get it. A write changes the program: give the\ntransport request where its package needs one.\n\n- Args: action: "read"|"write", programs?: string[], screens?: string[], screen?: { program: string, screen: string, header: object, containers: object[], fields: object[], flow_logic: string[], params?: object[] }, transport?: string',
       run: {

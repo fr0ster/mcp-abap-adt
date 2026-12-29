@@ -32,6 +32,8 @@ export type TemporaryStatus = {
   readonly allowed: boolean;
   readonly package: string;
   readonly prefix: string;
+  /** Why none is allowed: ABAP Cloud, or no `--allow-workaround`. */
+  readonly refused?: 'abap-cloud' | 'no-permission';
 };
 
 /** The permission as a server started with `--allow-workaround` on premise tells it. */
@@ -41,11 +43,20 @@ export const TEMPORARY_ALLOWED: TemporaryStatus = {
   prefix: 'ZCL_TMP_',
 };
 
-/** No permission: no temporary object may be created. */
+/** No permission: no temporary object may be created (no `--allow-workaround`). */
 export const NO_TEMPORARY: TemporaryStatus = {
   allowed: false,
   package: '',
   prefix: '',
+  refused: 'no-permission',
+};
+
+/** ABAP Cloud: no temporary class, whatever the permission (it has no local package). */
+export const NO_TEMPORARY_CLOUD: TemporaryStatus = {
+  allowed: false,
+  package: '',
+  prefix: '',
+  refused: 'abap-cloud',
 };
 
 /**

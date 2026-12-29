@@ -1156,6 +1156,7 @@ export function detachedContext(
     dispose: () => locks.dispose(),
     logger: snapshot.logger,
     writes: snapshot.writes === true,
+    systemType: snapshot.systemType,
     capabilities: snapshot.capabilities ?? UNKNOWN_CAPABILITIES,
     // The run's answer is placed in the store its resource tools reach,
     // under the key of the session that started it.

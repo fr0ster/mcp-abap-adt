@@ -53,20 +53,43 @@ export const TEMPORARY_PREFIX = 'ZCL_TMP_';
 /** The longest class name SAP takes. */
 const CLASS_NAME_MOST = 30;
 
-/** What `mcp.temporaryObjects` tells a script. */
-export interface TemporaryObjectsStatus {
-  readonly allowed: boolean;
-  readonly package: string;
-  readonly prefix: string;
-}
+/**
+ * Why `mcp.temporaryObjects` allows none: `abap-cloud` — the system is ABAP
+ * Cloud, which has no local package, whatever the permission;
+ * `no-permission` — the server was started without `--allow-workaround`.
+ */
+export type TemporaryObjectsRefusal = 'abap-cloud' | 'no-permission';
 
-/** The status of a run with the permission `allowed`, or without it. */
+/** What `mcp.temporaryObjects` tells a script. */
+export type TemporaryObjectsStatus =
+  | {
+      readonly allowed: true;
+      readonly package: string;
+      readonly prefix: string;
+    }
+  | {
+      readonly allowed: false;
+      readonly package: '';
+      readonly prefix: '';
+      readonly refused: TemporaryObjectsRefusal;
+    };
+
+/**
+ * The status of a run with the permission `allowed`, or without it, on a
+ * system of `systemType` (which says why none is allowed).
+ */
 export function temporaryObjectsStatus(
   allowed: boolean,
+  systemType: string | undefined,
 ): TemporaryObjectsStatus {
   return allowed
     ? { allowed: true, package: TEMPORARY_PACKAGE, prefix: TEMPORARY_PREFIX }
-    : { allowed: false, package: '', prefix: '' };
+    : {
+        allowed: false,
+        package: '',
+        prefix: '',
+        refused: systemType === 'cloud' ? 'abap-cloud' : 'no-permission',
+      };
 }
 
 /**

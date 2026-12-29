@@ -301,7 +301,12 @@ describe('getHandlerEntries with a resource store', () => {
       script: 'return 42',
       parallelCalls: 16,
       rfc: { connected: false, modules: [] },
-      temporaryObjects: { allowed: false, package: '', prefix: '' },
+      temporaryObjects: {
+        allowed: false,
+        package: '',
+        prefix: '',
+        refused: 'no-permission',
+      },
       writes: false,
       capabilities: NO_CAPABILITIES,
     });
@@ -331,7 +336,12 @@ describe('getHandlerEntries with a resource store', () => {
       args: { n: 21 },
       parallelCalls: 16,
       rfc: { connected: false, modules: [] },
-      temporaryObjects: { allowed: false, package: '', prefix: '' },
+      temporaryObjects: {
+        allowed: false,
+        package: '',
+        prefix: '',
+        refused: 'no-permission',
+      },
       writes: false,
       capabilities: NO_CAPABILITIES,
     });
@@ -497,7 +507,12 @@ describe('registerOnServer with a resource store', () => {
         script: 'return 7',
         parallelCalls: 16,
         rfc: { connected: false, modules: [] },
-        temporaryObjects: { allowed: false, package: '', prefix: '' },
+        temporaryObjects: {
+          allowed: false,
+          package: '',
+          prefix: '',
+          refused: 'no-permission',
+        },
         writes: false,
         capabilities: NO_CAPABILITIES,
       });
@@ -896,7 +911,12 @@ describe('createRegistry with a resource store: served by the hosting server', (
         script: 'return 5',
         parallelCalls: 16,
         rfc: { connected: false, modules: [] },
-        temporaryObjects: { allowed: false, package: '', prefix: '' },
+        temporaryObjects: {
+          allowed: false,
+          package: '',
+          prefix: '',
+          refused: 'no-permission',
+        },
         writes: false,
         capabilities: NO_CAPABILITIES,
       });

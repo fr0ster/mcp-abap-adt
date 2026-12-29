@@ -168,7 +168,12 @@ describe('args on the exporter path', () => {
       args: ARGS,
       parallelCalls: 16,
       rfc: { connected: false, modules: [] },
-      temporaryObjects: { allowed: false, package: '', prefix: '' },
+      temporaryObjects: {
+        allowed: false,
+        package: '',
+        prefix: '',
+        refused: 'no-permission',
+      },
       writes: false,
       capabilities: NO_CAPABILITIES,
     });
@@ -194,7 +199,12 @@ describe('args on the exporter path', () => {
       script: 'return args',
       parallelCalls: 16,
       rfc: { connected: false, modules: [] },
-      temporaryObjects: { allowed: false, package: '', prefix: '' },
+      temporaryObjects: {
+        allowed: false,
+        package: '',
+        prefix: '',
+        refused: 'no-permission',
+      },
       writes: false,
       capabilities: NO_CAPABILITIES,
     });
@@ -221,7 +231,12 @@ describe('args on the exporter path', () => {
       args: { a: 1 },
       parallelCalls: 16,
       rfc: { connected: false, modules: [] },
-      temporaryObjects: { allowed: false, package: '', prefix: '' },
+      temporaryObjects: {
+        allowed: false,
+        package: '',
+        prefix: '',
+        refused: 'no-permission',
+      },
       writes: false,
       capabilities: NO_CAPABILITIES,
     });
@@ -291,7 +306,12 @@ describe('args on the server path', () => {
           args: ARGS,
           parallelCalls: 16,
           rfc: { connected: false, modules: [] },
-          temporaryObjects: { allowed: false, package: '', prefix: '' },
+          temporaryObjects: {
+            allowed: false,
+            package: '',
+            prefix: '',
+            refused: 'no-permission',
+          },
           writes: false,
           capabilities: NO_CAPABILITIES,
         });
@@ -307,7 +327,12 @@ describe('args on the server path', () => {
           script: 'return args',
           parallelCalls: 16,
           rfc: { connected: false, modules: [] },
-          temporaryObjects: { allowed: false, package: '', prefix: '' },
+          temporaryObjects: {
+            allowed: false,
+            package: '',
+            prefix: '',
+            refused: 'no-permission',
+          },
           writes: false,
           capabilities: NO_CAPABILITIES,
         });

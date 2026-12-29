@@ -147,11 +147,17 @@ const parallel = mcp.parallelCalls;
 /** How each route is opened, as an unread fact says it. */
 const HOW = {
   sql: 'start the server with --enable-data-tools (and, where restrictions.allowed-tables is set, allow D020S, D020T and D021T)',
-  temporary: 'start the server with --allow-workaround',
+  // The server says why it allows none (`mcp.temporaryObjects.refused`): on ABAP Cloud no start option opens a class.
+  temporary:
+    temporary.refused === 'abap-cloud'
+      ? 'none on ABAP Cloud: --allow-workaround does not open a temporary class there'
+      : 'start the server with --allow-workaround',
 };
 
-/** Why the class route is not there, in words. */
-const NO_CLASS = 'a temporary class is the one way to RPY_DYNPRO_READ and RPY_DYNPRO_INSERT, which are not RFC-enabled, and the server allows no temporary objects';
+/** Why the class route is not there, in words: ABAP Cloud's, or the server's permission. */
+const NO_CLASS = `a temporary class is the one way to RPY_DYNPRO_READ and RPY_DYNPRO_INSERT, which are not RFC-enabled, and ${
+  temporary.refused === 'abap-cloud' ? 'ABAP Cloud has no local package for one' : 'the server allows no temporary objects'
+}`;
 
 // ---- the SQL read ----------------------------------------------------------------
 

@@ -987,11 +987,15 @@ instead, under a rule of the same kind:
 The library's `abapgit-branch-info` works this way.
 
 `mcp.temporaryObjects` tells a script beforehand: `{ allowed, package, prefix }`, frozen —
-`{ allowed: false, package: '', prefix: '' }` without the permission.
+`{ allowed: false, package: '', prefix: '', refused }` where none is allowed, `refused` saying why:
+`abap-cloud` on ABAP Cloud, which has no local package whatever the permission, and
+`no-permission` elsewhere, where the server was started without `--allow-workaround`.
 
 ```js
 if (!mcp.temporaryObjects.allowed) {
-  throw new Error('this read needs a temporary class: start the server with --allow-workaround');
+  throw new Error(mcp.temporaryObjects.refused === 'abap-cloud'
+    ? 'this read needs a temporary class, which ABAP Cloud has no local package for'
+    : 'this read needs a temporary class: start the server with --allow-workaround');
 }
 const name = `${mcp.temporaryObjects.prefix}MY_${suffix}`;
 await mcp.call('CreateClass', { class_name: name, package_name: mcp.temporaryObjects.package, description: 'Temporary' });

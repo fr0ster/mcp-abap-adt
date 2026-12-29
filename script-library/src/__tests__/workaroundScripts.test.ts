@@ -20,6 +20,7 @@ import { FixtureServer } from './fixtures/analysisCorpus';
 import {
   type FakeRfc,
   NO_TEMPORARY,
+  NO_TEMPORARY_CLOUD,
   overlapOnDistinctKeys,
   type RunEnvironment,
   runScript,
@@ -7859,6 +7860,43 @@ for (const set of SETS) {
         step.run,
         step.delete,
       ]);
+    });
+
+    it('read on ABAP Cloud: the class is refused by the system kind, so how names no start option', async () => {
+      const server = new WorkaroundServer(set, undefined, '', screenRows);
+      const answer = objectOf(
+        await runScript(
+          code(),
+          { action: 'read', programs: ['ZPROG'] },
+          server,
+          undefined,
+          { temporary: NO_TEMPORARY_CLOUD },
+        ),
+      );
+      assert.deepEqual(objectOf(answer.summary).unread, [
+        {
+          what: 'the header, containers, fields and flow logic of every screen',
+          why: 'a temporary class is the one way to RPY_DYNPRO_READ and RPY_DYNPRO_INSERT, which are not RFC-enabled, and ABAP Cloud has no local package for one',
+          how: 'none on ABAP Cloud: --allow-workaround does not open a temporary class there',
+        },
+      ]);
+    });
+
+    it('write on ABAP Cloud is refused before any call, naming the system kind, not --allow-workaround as the way', async () => {
+      const server = new WorkaroundServer(set, undefined, '', screenRows);
+      await assert.rejects(
+        runScript(
+          code(),
+          { action: 'write', screen: WRITTEN },
+          server,
+          undefined,
+          { temporary: NO_TEMPORARY_CLOUD },
+        ),
+        (error: Error) =>
+          error.message.includes('ABAP Cloud has no local package') &&
+          error.message.includes('nothing was written (none on ABAP Cloud'),
+      );
+      assert.deepEqual(server.statements, []);
     });
 
     it('read without temporary objects: the SQL facts, and unread names first what only the class reads and how to open it; no class', async () => {

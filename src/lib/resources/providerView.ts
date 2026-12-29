@@ -290,7 +290,10 @@ export function providerViewOf(input: ProviderViewInput): ProviderView {
     codeRuns: input.codeRuns,
     rfc: input.rfc,
     workaround: input.workaround === true,
-    temporaryObjects: temporaryObjectsStatus(input.temporaryObjects === true),
+    temporaryObjects: temporaryObjectsStatus(
+      input.temporaryObjects === true,
+      input.systemKind,
+    ),
   });
 }
 

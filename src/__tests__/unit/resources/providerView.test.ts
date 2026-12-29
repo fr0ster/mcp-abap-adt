@@ -398,13 +398,25 @@ describe('the provider view', () => {
     }
   });
 
-  it('states what a script run may create: a class in $TMP under ZCL_TMP_ where temporary objects are allowed, never on ABAP Cloud', async () => {
-    const none = { allowed: false, package: '', prefix: '' };
+  it('states what a script run may create: a class in $TMP under ZCL_TMP_ where temporary objects are allowed, never on ABAP Cloud, and why none', async () => {
+    // Why none is allowed: no --allow-workaround, or ABAP Cloud whatever the permission.
+    const none = {
+      allowed: false,
+      package: '',
+      prefix: '',
+      refused: 'no-permission',
+    };
+    const cloud = {
+      allowed: false,
+      package: '',
+      prefix: '',
+      refused: 'abap-cloud',
+    };
     const allowed = { allowed: true, package: '$TMP', prefix: 'ZCL_TMP_' };
     assert.deepEqual((await viewOf(fullToolSet, {})).temporaryObjects, none);
     for (const [systemType, status] of [
       ['onprem', allowed],
-      ['cloud', none],
+      ['cloud', cloud],
     ] as const) {
       assert.deepEqual(
         (
@@ -440,7 +452,7 @@ describe('the provider view', () => {
     // A launcher's view of a set, before any server is built.
     for (const [systemType, status] of [
       ['onprem', allowed],
-      ['cloud', none],
+      ['cloud', cloud],
     ] as const) {
       const host = {
         resourceTools: true,

@@ -287,6 +287,12 @@ export interface RunContext {
    * and `mcp.temporaryObjects` tells none allowed.
    */
   readonly temporaryObjects?: RunTemporaryObjects | undefined;
+  /**
+   * The system type the server states: where the run may create no
+   * temporary class, `mcp.temporaryObjects.refused` says why from it (ABAP
+   * Cloud, or no permission). Absent: none stated.
+   */
+  readonly systemType?: string | undefined;
   /** What `mcp.writes` tells the script: whether the served set writes. Absent: `false`. */
   readonly writes?: boolean | undefined;
   /**
@@ -715,6 +721,7 @@ export class ScriptRun {
         },
         temporaryObjects: temporaryObjectsStatus(
           this.context?.temporaryObjects?.served.classes === true,
+          this.context?.systemType,
         ),
         writes: this.context?.writes === true,
         capabilities: capabilitiesJson(

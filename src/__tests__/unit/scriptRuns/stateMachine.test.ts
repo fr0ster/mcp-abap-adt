@@ -408,7 +408,12 @@ describe('a script run ends', () => {
       script: 'return 1',
       parallelCalls: 16,
       rfc: { connected: false, modules: [] },
-      temporaryObjects: { allowed: false, package: '', prefix: '' },
+      temporaryObjects: {
+        allowed: false,
+        package: '',
+        prefix: '',
+        refused: 'no-permission',
+      },
       writes: false,
       capabilities: NO_CAPABILITIES,
     });
@@ -419,10 +424,54 @@ describe('a script run ends', () => {
       script: 'return 1',
       parallelCalls: 3,
       rfc: { connected: false, modules: [] },
-      temporaryObjects: { allowed: false, package: '', prefix: '' },
+      temporaryObjects: {
+        allowed: false,
+        package: '',
+        prefix: '',
+        refused: 'no-permission',
+      },
       writes: false,
       capabilities: NO_CAPABILITIES,
     });
+  });
+
+  it('the start says why no temporary class is allowed: ABAP Cloud where the context states it, else no permission', async () => {
+    for (const [systemType, refused] of [
+      ['cloud', 'abap-cloud'],
+      ['onprem', 'no-permission'],
+      [undefined, 'no-permission'],
+    ] as const) {
+      const s = stand();
+      const before = s.runner.children.length;
+      const answer = s.owner.start({
+        instance: s.instance,
+        runs: s.runs,
+        script: 'return 1',
+        context: () => ({
+          connect: async () => fakeConnection('main', s.events),
+          sameUser: async () => true,
+          dispatch: async () => {
+            throw new Error('no call is made');
+          },
+          endSessions: async () => true,
+          heldLocks: () => ({ held: [], inFlight: 0 }),
+          dispose: async () => undefined,
+          systemType,
+        }),
+      });
+      await until(() => s.runner.children.length > before);
+      const child = s.runner.children[before];
+      assert.ok(child !== undefined);
+      child.ready();
+      await answer;
+      const sent = child.sent[0];
+      assert.ok(sent !== undefined && sent.type === 'start');
+      assert.deepEqual(
+        sent.temporaryObjects,
+        { allowed: false, package: '', prefix: '', refused },
+        String(systemType),
+      );
+    }
   });
 
   it("a call's answer goes back to the child, its log lines with it", async () => {

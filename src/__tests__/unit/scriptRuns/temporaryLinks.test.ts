@@ -132,6 +132,7 @@ describe('the temporary links of a script run', () => {
       allowed: false,
       package: '',
       prefix: '',
+      refused: 'no-permission',
     });
     child.done(0);
   });

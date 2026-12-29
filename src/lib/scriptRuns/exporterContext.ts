@@ -452,6 +452,7 @@ export function exporterRunContext(input: ExporterRunInput): RunContextBuilder {
       },
       logger: exporter.logger,
       writes: input.writes === true,
+      systemType: exporter.systemType,
       ...(input.capabilities !== undefined
         ? { capabilities: input.capabilities }
         : {}),

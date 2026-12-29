@@ -419,7 +419,12 @@ describe('RunScript (spec §2.1)', () => {
           script: 'return 1',
           parallelCalls: 16,
           rfc: { connected: false, modules: [] },
-          temporaryObjects: { allowed: false, package: '', prefix: '' },
+          temporaryObjects: {
+            allowed: false,
+            package: '',
+            prefix: '',
+            refused: 'no-permission',
+          },
           writes: false,
           capabilities: NO_CAPABILITIES,
         },

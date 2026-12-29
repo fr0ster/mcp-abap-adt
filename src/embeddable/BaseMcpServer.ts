@@ -430,7 +430,7 @@ import {
 import { plainToolAnswer, type ToolResultLike } from '../lib/toolResult.js';
 import { defaultProfileRules, readOnlyToolNames } from '../lib/toolSet.js';
 import { return_error } from '../lib/utils.js';
-import { outsideCalls } from '../lib/wireTrace.js';
+import { inToolCall, outsideCalls } from '../lib/wireTrace.js';
 import {
   type CallAnswer,
   type CallSite,
@@ -3785,14 +3785,19 @@ export abstract class BaseMcpServer extends McpServer {
                     .describe(this.stateHandleWords),
                 },
               },
-              (args, { signal }) =>
-                this.useProfileCall(args.name, args.state_handle, signal),
+              // The call's JSON-RPC id names its wire lines (`wireTrace.ts`).
+              (args, { signal, requestId }) =>
+                inToolCall(requestId, () =>
+                  this.useProfileCall(args.name, args.state_handle, signal),
+                ),
             )
           : this.registerTool(
               USE_PROFILE,
               { description, inputSchema: { name } },
-              (args, { signal }) =>
-                this.useProfileCall(args.name, undefined, signal),
+              (args, { signal, requestId }) =>
+                inToolCall(requestId, () =>
+                  this.useProfileCall(args.name, undefined, signal),
+                ),
             );
     // The prompt paired with it: listed only where UseProfile is.
     const prompt = this.promptsServed

@@ -83,6 +83,7 @@ import {
 import type { ResourceTools } from '../resources/port';
 import { parseScriptHeader } from '../scriptHeader';
 import type { HeldLockEntry } from '../state/heldLocks';
+import { currentWireCall, inScriptRun } from '../wireTrace';
 import { answerWriteOn, placeAnswer } from './answerPlacement';
 import type { ScriptRunAnswer, ScriptRunListing } from './contract';
 import {
@@ -516,6 +517,11 @@ export class ScriptRun {
   private resolveEnded: () => void = () => {};
   /** Settles once cleanup completed and `finish` was asked. */
   readonly ended: Promise<void>;
+  /**
+   * The `tools/call` that started the run, as its wire lines name it
+   * (`wireTrace.ts`): read where the run is made, inside that call.
+   */
+  private readonly startedBy = currentWireCall()?.call;
 
   constructor(
     readonly handle: string,
@@ -928,11 +934,14 @@ export class ScriptRun {
             isError: true,
           };
         } else {
-          answer = await context.dispatch(
-            message.name,
-            message.args,
-            controller.signal,
-            message.session,
+          // Its wire lines name the run and the script's call (`wireTrace.ts`).
+          answer = await inScriptRun(this.startedBy, this.handle, id, () =>
+            context.dispatch(
+              message.name,
+              message.args,
+              controller.signal,
+              message.session,
+            ),
           );
           temporary?.answered(message.name, message.args, answer);
         }
@@ -971,10 +980,8 @@ export class ScriptRun {
         answer =
           rfc === undefined
             ? rfcRefusal('rfc_not_connected')
-            : await rfc.call(
-                message.module,
-                message.parameters,
-                controller.signal,
+            : await inScriptRun(this.startedBy, this.handle, id, () =>
+                rfc.call(message.module, message.parameters, controller.signal),
               );
       } catch {
         answer = {

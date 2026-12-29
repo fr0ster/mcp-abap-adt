@@ -430,6 +430,7 @@ import {
 import { plainToolAnswer, type ToolResultLike } from '../lib/toolResult.js';
 import { defaultProfileRules, readOnlyToolNames } from '../lib/toolSet.js';
 import { return_error } from '../lib/utils.js';
+import { outsideCalls } from '../lib/wireTrace.js';
 import {
   type CallAnswer,
   type CallSite,
@@ -1937,7 +1938,8 @@ export abstract class BaseMcpServer extends McpServer {
     if (this.keepAliveTimer !== undefined || this.keepAliveTicking) return;
     this.keepAliveTimer = setTimeout(() => {
       this.keepAliveTimer = undefined;
-      void this.keepAliveTick();
+      // A tick is no call's, though a call's logon armed it (`wireTrace.ts`).
+      void outsideCalls(() => this.keepAliveTick());
     }, this.keepAliveMs);
     this.keepAliveTimer.unref(); // never keeps the process alive
   }

@@ -34,6 +34,12 @@ import {
 } from './systemKind';
 import { child, childAt, entries } from './thrownValue';
 import { decodeResponseBytes } from './wireResponse';
+import {
+  inExchange,
+  nextExchange,
+  wireConnectionId,
+  wirePrefix,
+} from './wireTrace';
 import { wireValueOf } from './wireValue';
 
 export type { AbapSystemKind } from './systemKind';
@@ -278,52 +284,52 @@ export function withHttpWireLog<T extends IAbapConnection>(connection: T): T {
   const { logWire, bodyChars } = httpWireOptions();
   if (!logWire) return connection;
   const original = connection.makeAdtRequest.bind(connection);
-  let n = 0;
+  const conn = wireConnectionId(connection);
   connection.makeAdtRequest = async (
     options: IAbapRequestOptions,
   ): Promise<IAdtWireResponse> => {
-    n += 1;
-    const id = n;
+    // One prefix for every line of the exchange (`wireTrace.ts`): the
+    // connection, the exchange's number in the process, the request id the
+    // caller states, the call or run it serves.
+    const x = nextExchange();
+    const rid = statedRequestId(options.headers);
+    const tag = `[WIRE ${wirePrefix(conn, x, rid)}]`;
+    const send = (sent: IAbapRequestOptions) =>
+      inExchange({ connection, x, rid }, () => original(sent));
     // `noLog` (spec §3.4): the method, the path without its query, the
     // integer status and the byte count — nothing of the request or the
     // answer beside, on either branch.
-    if (options.noLog === true) return quietExchange(id, options, original);
+    if (options.noLog === true) return quietExchange(tag, options, send);
     process.stderr.write(
-      `[WIRE ${id}] ${String(options.method ?? '?')} ${String(options.url ?? '?')}\n`,
+      `${tag} ${String(options.method ?? '?')} ${String(options.url ?? '?')}\n`,
     );
     if (wireValueOf(options.params).kind !== 'undefined') {
-      process.stderr.write(
-        `[WIRE ${id}] params ${JSON.stringify(options.params)}\n`,
-      );
+      process.stderr.write(`${tag} params ${JSON.stringify(options.params)}\n`);
     }
     if (options.headers !== undefined) {
-      process.stderr.write(
-        `[WIRE ${id}] headers ${safeHeaders(options.headers)}\n`,
-      );
+      process.stderr.write(`${tag} headers ${safeHeaders(options.headers)}\n`);
     }
     if (wireValueOf(options.data).kind !== 'undefined') {
-      process.stderr.write(`[WIRE ${id}] body ${clip(options, bodyChars)}\n`);
+      process.stderr.write(`${tag} body ${clip(options, bodyChars)}\n`);
     }
     try {
-      const answer = await original(options);
+      const answer = await send(options);
       process.stderr.write(
-        `[WIRE ${id}] → ${String(answer.status ?? '?')} ${String(answer.statusText ?? '')}\n`,
+        `${tag} → ${String(answer.status ?? '?')} ${String(answer.statusText ?? '')}\n`,
       );
       if (wireValueOf(answer.data).kind !== 'undefined') {
-        process.stderr.write(
-          `[WIRE ${id}] → body ${clip(answer, bodyChars)}\n`,
-        );
+        process.stderr.write(`${tag} → body ${clip(answer, bodyChars)}\n`);
       }
       return answer;
     } catch (error: unknown) {
       const status = childAt(error, 'response', 'status');
       const body = childAt(error, 'response', 'data');
       process.stderr.write(
-        `[WIRE ${id}] → threw ${String(status ?? '')} ${String(child(error, 'message') ?? error)}\n`,
+        `${tag} → threw ${String(status ?? '')} ${String(child(error, 'message') ?? error)}\n`,
       );
       if (body !== undefined) {
         process.stderr.write(
-          `[WIRE ${id}] → body ${clip({ data: body }, bodyChars)}\n`,
+          `${tag} → body ${clip({ data: body }, bodyChars)}\n`,
         );
       }
       throw error;
@@ -332,26 +338,38 @@ export function withHttpWireLog<T extends IAbapConnection>(connection: T): T {
   return connection;
 }
 
+/**
+ * The `sap-adt-request-id` the caller's headers state, its name in any case;
+ * `undefined` when they state none — the connection then mints one after
+ * this log's wrapper, and puts it on nothing it answers.
+ */
+function statedRequestId(
+  headers: Readonly<Record<string, string>> | undefined,
+): string | undefined {
+  for (const [name, value] of Object.entries(headers ?? {})) {
+    if (asciiLower(name) === 'sap-adt-request-id') return value;
+  }
+  return undefined;
+}
+
 /** A `noLog` exchange's wire lines: method and path, then the integer status and the bytes. */
 async function quietExchange(
-  id: number,
+  tag: string,
   options: IAbapRequestOptions,
   send: (options: IAbapRequestOptions) => Promise<IAdtWireResponse>,
 ): Promise<IAdtWireResponse> {
   process.stderr.write(
-    `[WIRE ${id}] ${String(options.method ?? '?')} ${pathnameOf(String(options.url ?? ''))}\n`,
+    `${tag} ${String(options.method ?? '?')} ${pathnameOf(String(options.url ?? ''))}\n`,
   );
   try {
     const answer = await send(options);
     const count = byteCountOf(answer.data);
     const bytes = count === undefined ? '' : ` ${count} bytes`;
-    process.stderr.write(
-      `[WIRE ${id}] → ${integerOr(answer.status)}${bytes}\n`,
-    );
+    process.stderr.write(`${tag} → ${integerOr(answer.status)}${bytes}\n`);
     return answer;
   } catch (error: unknown) {
     process.stderr.write(
-      `[WIRE ${id}] → threw ${integerOr(childAt(error, 'response', 'status'))}\n`,
+      `${tag} → threw ${integerOr(childAt(error, 'response', 'status'))}\n`,
     );
     throw error;
   }

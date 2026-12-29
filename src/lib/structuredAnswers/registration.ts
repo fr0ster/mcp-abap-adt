@@ -7,6 +7,7 @@ import type { CallAnswer } from '../../embeddable/admission/admitAndExecute';
 import type { ToolPattern } from '../config/readOnlyHint';
 import type { SearchMeta } from '../listedTool';
 import { mcpToolAnswer } from '../toolResult';
+import { inToolCall } from '../wireTrace';
 
 export interface StructuredContentOptions {
   structuredContent?: boolean | undefined;
@@ -43,6 +44,10 @@ export function registerStructuredTool(
       ...(annotations === undefined ? {} : { annotations }),
       ...(enabled && outputSchema !== undefined ? { outputSchema } : {}),
     },
-    async (args, extra) => mcpToolAnswer(await callback(args, extra), enabled),
+    // The call's JSON-RPC id names every wire line it makes (`wireTrace.ts`).
+    async (args, extra) =>
+      inToolCall(extra.requestId, async () =>
+        mcpToolAnswer(await callback(args, extra), enabled),
+      ),
   );
 }

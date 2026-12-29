@@ -541,6 +541,73 @@ describe('the connection’s own resend: every request it sends for an exchange 
   });
 });
 
+describe('a thrown exchange names the attempt that produced what it threw', () => {
+  it('403, the CSRF token fetched, the resend refused 500, the 403 rethrown: the record says try=1 and 403', async () => {
+    process.env.DEBUG_CONNECTORS = 'true';
+    let posts = 0;
+    const icf = await scriptedIcf((method) => {
+      if (method !== 'POST') return { status: 200, body: 'ok' };
+      posts += 1;
+      return posts === 1
+        ? { status: 403, body: 'CSRF token validation failed' }
+        : { status: 500, body: 'dump' };
+    });
+    try {
+      await oneRequest(icf.url, 71, {
+        method: 'POST',
+        url: '/sap/bc/adt/z',
+        timeout: 0,
+        data: '<z/>',
+      });
+    } finally {
+      await icf.close();
+    }
+    assert.equal(posts, 2);
+    const threw = written
+      .join('')
+      .split('\n')
+      .filter(
+        (line) =>
+          line.startsWith('[WIRE ') &&
+          fieldsOf(prefixOf(line) ?? '').rpc === '71' &&
+          line.includes('] → threw '),
+      );
+    assert.equal(threw.length, 1, written.join(''));
+    const line = threw[0] ?? '';
+    assert.equal(fieldsOf(prefixOf(line) ?? '').try, '1', line);
+    assert.ok(line.includes('] → threw 403 '), line);
+  });
+});
+
+describe('countSends', () => {
+  it('installed twice on one transport, one send counts once', async () => {
+    const transport = {
+      async send(_request: string): Promise<void> {},
+    };
+    const connection: IAbapConnection = {
+      ...answering('cid-T'),
+      async makeAdtRequest<T = unknown, D = unknown>(): Promise<
+        IAdtWireResponse<T, D>
+      > {
+        await transport.send('x');
+        return { data: '' as T, status: 200, statusText: 'OK', headers: {} };
+      },
+    };
+    countSends(connection, transport);
+    countSends(connection, transport);
+    await inToolCall(72, () =>
+      withHttpWireLog(connection).makeAdtRequest({
+        method: 'GET',
+        url: '/t',
+        timeout: 0,
+      }),
+    );
+    const answer = wireLines().filter((l) => l.includes('] → 200'));
+    assert.equal(answer.length, 1);
+    assert.equal(fieldsOf(prefixOf(answer[0] ?? '') ?? '').try, '1');
+  });
+});
+
 describe('a refusal’s body on the connection’s line: never beyond the configured limit', () => {
   const BODY = `<exc>\n${'y'.repeat(294)}`;
   for (const [label, env, conn, wire] of [
@@ -959,6 +1026,31 @@ describe('one record, one line', () => {
       .map((line) => line.slice(line.indexOf('] → body ') + 9));
     // The literal reads `\\n`, the line break `\n`: never the same.
     assert.deepEqual(bodies, ['lit\\\\n|real\\n|end']);
+  });
+
+  it('a surrogate pair cut by the limit: the lone half escaped, so the record reads back', async () => {
+    process.env.DEBUG_HTTP_BODY_CHARS = '1';
+    const connection: IAbapConnection = {
+      ...answering('cid-S'),
+      async makeAdtRequest<T = unknown, D = unknown>(): Promise<
+        IAdtWireResponse<T, D>
+      > {
+        return { data: '😀' as T, status: 200, statusText: 'OK', headers: {} };
+      },
+    };
+    await inToolCall(33, () =>
+      withHttpWireLog(connection).makeAdtRequest({
+        method: 'GET',
+        url: '/s',
+        timeout: 0,
+      }),
+    );
+    const bodies = written
+      .join('')
+      .split('\n')
+      .filter((line) => line.includes('] → body '))
+      .map((line) => line.slice(line.indexOf('] → body ') + 9));
+    assert.deepEqual(bodies, ['\\ud83d… (2 chars)']);
   });
 });
 

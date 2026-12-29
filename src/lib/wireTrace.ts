@@ -40,6 +40,7 @@
 
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
+import { child } from './thrownValue';
 
 /** The call a run began in, or was stopped in: its number in the process and its JSON-RPC id. */
 export interface WireCallOrigin {
@@ -154,6 +155,15 @@ export interface WireExchangeFields {
    * carries `try=k`. `0` before the first.
    */
   tries: number;
+  /**
+   * What each request sent for the exchange came back with — its answer, or
+   * what it threw —, by its number (`countSends`): a value the exchange ends
+   * with is named by the attempt that produced it (`attemptOf`).
+   */
+  readonly outcomes?: Array<{
+    readonly attempt: number;
+    readonly value: unknown;
+  }>;
 }
 
 const exchanges = new AsyncLocalStorage<WireExchange>();
@@ -244,31 +254,75 @@ export function wirePrefix(
   ].join(' ');
 }
 
+/** The transports whose sends are counted already: each is wrapped once. */
+const counted = new WeakSet<object>();
+
 /**
  * Each request `transport` sends counted on the exchange of `owner` it is
  * sent in (`tries`): the connection's every attempt passes its transport's
  * `send` — the first, a CSRF token fetch, each resend after a CSRF refusal
  * or a renewed credential —, so a line written while the k-th is under way
  * names it `try=k`. Exact, because one exchange is sequential: its requests
- * are sent one after the other, in its own async context. Nothing of the
- * request is read or changed.
+ * are sent one after the other, in its own async context. What a send
+ * resolves or rejects with is kept with its number (`outcomes`). A redirect
+ * hop or a socket-level resend happens inside one send: one `try`. Nothing
+ * of the request is read or changed. Installed once per transport.
  */
 export function countSends<R, A>(
   owner: object,
   transport: { send(request: R): Promise<A> },
 ): void {
+  if (counted.has(transport)) return;
+  counted.add(transport);
   const send = transport.send.bind(transport);
-  transport.send = (request: R): Promise<A> => {
+  transport.send = async (request: R): Promise<A> => {
     const exchange = currentExchange(owner);
-    if (exchange !== undefined) exchange.tries += 1;
-    return send(request);
+    if (exchange === undefined) return send(request);
+    exchange.tries += 1;
+    const attempt = exchange.tries;
+    try {
+      const answer = await send(request);
+      exchange.outcomes?.push({ attempt, value: answer });
+      return answer;
+    } catch (thrown) {
+      exchange.outcomes?.push({ attempt, value: thrown });
+      throw thrown;
+    }
   };
+}
+
+/**
+ * The attempt of `exchange` that produced `value` — the very object one of
+ * its sends answered or threw, or one carrying that send's very `response`
+ * —; `undefined` when none did (the connection refused before sending, or
+ * made a value of its own).
+ */
+export function attemptOf(
+  exchange: WireExchangeFields,
+  value: unknown,
+): number | undefined {
+  const response = responseOf(value);
+  for (const outcome of exchange.outcomes ?? []) {
+    if (outcome.value === value) return outcome.attempt;
+    if (response !== undefined && responseOf(outcome.value) === response)
+      return outcome.attempt;
+  }
+  return undefined;
+}
+
+/** A thrown value's `response` object, by identity; `undefined` for anything else. */
+function responseOf(value: unknown): object | undefined {
+  const response = child(value, 'response');
+  return typeof response === 'object' && response !== null
+    ? response
+    : undefined;
 }
 
 /**
  * One record, one line: a line's text with every line break and other
  * control character written as an escape — `\n`, `\r`, `\t`, else
- * `\uXXXX` (C0, DEL, C1, U+2028, U+2029) —, and every backslash as `\\`,
+ * `\uXXXX` (C0, DEL, C1, U+2028, U+2029, and a lone UTF-16 surrogate — a
+ * pair a limit cut in two, which stderr would turn into U+FFFD) —, and every backslash as `\\`,
  * so a payload holding a newline never starts a line without the prefix,
  * and a literal backslash-n never reads as one. Reversible: undo the escapes
  * once and the text is as it was — a JSON part then parses as written.
@@ -278,6 +332,9 @@ export function oneLine(text: string): string {
   for (const character of text) {
     const code = character.codePointAt(0) ?? 0;
     if (code === 0x5c) out += '\\\\';
+    else if (code >= 0xd800 && code <= 0xdfff)
+      // A lone surrogate (a pair cut by a limit): written would be U+FFFD.
+      out += `\\u${code.toString(16)}`;
     else if (code === 0x0a) out += '\\n';
     else if (code === 0x0d) out += '\\r';
     else if (code === 0x09) out += '\\t';

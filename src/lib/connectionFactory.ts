@@ -37,6 +37,7 @@ import {
 import { child, childAt, entries } from './thrownValue';
 import { decodeResponseBytes } from './wireResponse';
 import {
+  attemptOf,
   countSends,
   currentExchange,
   currentWireCall,
@@ -426,15 +427,21 @@ export function withHttpWireLog<T extends IAbapConnection>(connection: T): T {
       x: nextExchange(),
       rid: statedRequestId(options.headers),
       tries: 0,
+      outcomes: [],
     };
     const call = currentWireCall();
     const tag = () => `[WIRE ${wirePrefix(conn, exchange, call)}]`;
+    // A thrown exchange's lines: the attempt whose send produced what the
+    // connection threw, by identity (`attemptOf`) — `-` when none did.
+    const thrownTag = (thrown: unknown) =>
+      `[WIRE ${wirePrefix(conn, { ...exchange, tries: attemptOf(exchange, thrown) ?? 0 }, call)}]`;
     const send = (sent: IAbapRequestOptions) =>
       inExchange(exchange, () => original(sent));
     // `noLog` (spec §3.4): the method, the path without its query, the
     // integer status and the byte count — nothing of the request or the
     // answer beside, on either branch.
-    if (options.noLog === true) return quietExchange(tag, options, send);
+    if (options.noLog === true)
+      return quietExchange(tag, thrownTag, options, send);
     writeWireLine(
       `${tag()} ${String(options.method ?? '?')} ${String(options.url ?? '?')}`,
     );
@@ -460,10 +467,12 @@ export function withHttpWireLog<T extends IAbapConnection>(connection: T): T {
       const status = childAt(error, 'response', 'status');
       const body = childAt(error, 'response', 'data');
       writeWireLine(
-        `${tag()} → threw ${String(status ?? '')} ${String(child(error, 'message') ?? error)}`,
+        `${thrownTag(error)} → threw ${String(status ?? '')} ${String(child(error, 'message') ?? error)}`,
       );
       if (body !== undefined) {
-        writeWireLine(`${tag()} → body ${clip({ data: body }, bodyChars)}`);
+        writeWireLine(
+          `${thrownTag(error)} → body ${clip({ data: body }, bodyChars)}`,
+        );
       }
       throw error;
     }
@@ -511,6 +520,7 @@ function statedRequestId(
 /** A `noLog` exchange's wire lines: method and path, then the integer status and the bytes. */
 async function quietExchange(
   tag: () => string,
+  thrownTag: (thrown: unknown) => string,
   options: IAbapRequestOptions,
   send: (options: IAbapRequestOptions) => Promise<IAdtWireResponse>,
 ): Promise<IAdtWireResponse> {
@@ -525,7 +535,7 @@ async function quietExchange(
     return answer;
   } catch (error: unknown) {
     writeWireLine(
-      `${tag()} → threw ${integerOr(childAt(error, 'response', 'status'))}`,
+      `${thrownTag(error)} → threw ${integerOr(childAt(error, 'response', 'status'))}`,
     );
     throw error;
   }

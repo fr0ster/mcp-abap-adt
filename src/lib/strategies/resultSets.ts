@@ -523,6 +523,10 @@ export const ourAtc = {
   // our `rawOf`), never its numbers (Codex round 7).
   findings: verbatimText,
   result: verbatimText,
+  // adt-clients 50: a stored result loaded into a worklist (an empty body),
+  // and one object set of the worklist, as GetATCResult reads them (#497).
+  loadedResult: verbatimText,
+  objectSet: verbatimText,
   checkVariant: atcSystemCheckVariant,
   worklist: atcWorklistId,
   startedRun: atcStartedRun,

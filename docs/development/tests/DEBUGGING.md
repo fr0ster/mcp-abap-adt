@@ -248,7 +248,64 @@ DEBUG_HTTP_REQUESTS=true mcp-abap-adt --mcp=TRIAL --system-type=cloud
 }
 ```
 
+### DEBUG_HTTP_WIRE=true
+
+Prints every HTTP exchange a connection sends to SAP on stderr — method, URL,
+params, headers with their values redacted by name, bodies clipped at
+`DEBUG_HTTP_BODY_CHARS` (default 2000, `0` for the size alone, `Infinity` for
+all of it), and the answer or the failure. A `noLog` request prints its method,
+its path without the query, the integer status and the byte count only.
+
+Every line of one exchange carries the same prefix, so a reader pairs each
+request with its answer, and both with the tool call or script run that made
+them, exactly — never by time or by order:
+
+```
+[WIRE conn=<id> x=<n> rid=<id>|- call=<id>|- run=<handle>|- run_call=<n>|-] <what the line says>
+```
+
+| Field | What it names |
+|---|---|
+| `conn` | The connection: its `sap-adt-connection-id` (the header it sends on every request), read when the connection is first named and the same for its whole life; `w<k>`, unique in the process, for a connection that states none. |
+| `x` | The exchange: its number in the process, one counter for every connection, so no two exchanges share it. |
+| `rid` | The `sap-adt-request-id` the caller's headers state. `-` when the caller states none: the connection then mints one after this log's wrapper and puts it on nothing it answers, so it cannot be shown. |
+| `call` | The `tools/call` the request serves: its JSON-RPC id. Inside a script run, the call that started the run. `-` outside any call (a keep-alive ping, a logon outside a call). |
+| `run` | The script run's handle; `-` outside a run. |
+| `run_call` | The script's call number in its run (its `mcp.call` / `mcp.rfcCall`, from 1, in the order the script made them); `-` outside a run. |
+
+Every string value is a JSON string (`conn="8d07…"`, `call="abc"`), a number
+is bare (`x=12`, `call=3`), and `-` means absent. One exchange, inside the
+`tools/call` of id 4:
+
+```
+[WIRE conn="8d0792db-3cbd-471d-b085-1ab392c41768" x=12 rid=- call=4 run=- run_call=-] GET /sap/bc/adt/oo/classes/zcl_a/source/main
+[WIRE conn="8d0792db-3cbd-471d-b085-1ab392c41768" x=12 rid=- call=4 run=- run_call=-] headers {"Accept":"text/plain"}
+[WIRE conn="8d0792db-3cbd-471d-b085-1ab392c41768" x=12 rid=- call=4 run=- run_call=-] → 200 OK
+[WIRE conn="8d0792db-3cbd-471d-b085-1ab392c41768" x=12 rid=- call=4 run=- run_call=-] → body CLASS zcl_a DEFINITION …
+```
+
+Only HTTP connections built by the server's factory are logged; `DEBUG_RFC_WIRE`
+is the RFC twin, in its own form.
+
+**Usage:**
+```bash
+DEBUG_HTTP_WIRE=true mcp-abap-adt --mcp=TRIAL --system-type=cloud
+```
+
 ### DEBUG_CONNECTORS=true
+
+The connection's own lines (`@mcp-abap-adt/connection`: the session, the CSRF
+token, each request it executes) on stderr, whatever logger the server built
+the connection with, each with the prefix of the wire lines:
+
+```
+[CONN <prefix>] <LEVEL> <message> [<meta as JSON>]
+```
+
+A line written inside an exchange names it (`x`, `rid`) when
+`DEBUG_HTTP_WIRE=true` is on too, else `x=-`; a line the connection writes
+while it is being built, before it can be named, carries `conn=-`. The
+connection's logger, when the caller gave one, still gets every line as before.
 
 Enables all connection-level debugging, including:
 - HTTP requests (same as `DEBUG_HTTP_REQUESTS=true`)

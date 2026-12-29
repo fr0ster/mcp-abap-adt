@@ -741,7 +741,14 @@ is stated.
 
 ### Debug
 
-- `DEBUG_CONNECTORS` - Enable connector debug logging (true|false)
+- `DEBUG_CONNECTORS` - Enable connector debug logging (true|false): the
+  connection's own lines on stderr, `[CONN <prefix>] …`, with the prefix of the
+  wire lines below
+- `DEBUG_HTTP_WIRE` - Every HTTP exchange on stderr (true|1), each line
+  prefixed `[WIRE conn=<id> x=<n> rid=<id>|- call=<id>|- run=<handle>|- run_call=<n>|-]`
+  naming its connection, its exchange and the tool call or script run that
+  made it; bodies clipped at `DEBUG_HTTP_BODY_CHARS` (default 2000). The form:
+  [Debugging](../development/tests/DEBUGGING.md#debug_http_wiretrue)
 - `DEBUG_CONNECTION_MANAGER` - Enable connection manager debug logging (true|false)
 - `HANDLER_LOG_SILENT` - Disable all handler logs (true|false)
 - `DEBUG_RFC_WIRE` - Put the RFC request headers and both bodies on the debug

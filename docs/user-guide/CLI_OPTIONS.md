@@ -743,11 +743,16 @@ is stated.
 
 - `DEBUG_CONNECTORS` - Enable connector debug logging (true|false): the
   connection's own lines on stderr, `[CONN <prefix>] …`, with the prefix of the
-  wire lines below
+  wire lines below; a body in a line's meta no longer than the wire's limit
+  (its size alone without the wire log). It turns on no other switch. A
+  script's `mcp.rfcCall` writes its call and its answer as `[CONN <prefix>]`,
+  without the JSON
 - `DEBUG_HTTP_WIRE` - Every HTTP exchange on stderr (true|1), each line
-  prefixed `[WIRE conn=<id> x=<n> rid=<id>|- call=<id>|- run=<handle>|- run_call=<n>|-]`
-  naming its connection, its exchange and the tool call or script run that
-  made it; bodies clipped at `DEBUG_HTTP_BODY_CHARS` (default 2000). The form:
+  prefixed `[WIRE conn=<id> x=<n> try=<k>|- rid=<id>|- call=<n>|- rpc=<id>|- run=<handle>|- run_call=<n>|- run_phase=…|-]`
+  naming its connection, its exchange and the wire request under way in it,
+  and the tool call (its number in the process and its JSON-RPC id) or script
+  run that made it; bodies clipped at `DEBUG_HTTP_BODY_CHARS` (default 2000);
+  one record per line, line breaks escaped. The form:
   [Debugging](../development/tests/DEBUGGING.md#debug_http_wiretrue)
 - `DEBUG_CONNECTION_MANAGER` - Enable connection manager debug logging (true|false)
 - `HANDLER_LOG_SILENT` - Disable all handler logs (true|false)
@@ -757,6 +762,10 @@ is stated.
   Setting it is enough: every line goes to **stderr** — stdout carries JSON-RPC
   in stdio transport and must stay clean — as `[WIRE <prefix>] …`, with the
   prefix `DEBUG_HTTP_WIRE` uses (connection, exchange, tool call, script run).
+  A script's `mcp.rfcCall` is logged too, as an exchange of its own:
+  `RFC CALL <module> (<n> chars) <parameters>` and `RFC ANSWER <module> ok
+  (<n> chars) <outputs>` (or `failed <reason>`), the JSON clipped at
+  `DEBUG_RFC_BODY_CHARS`.
   A logger the caller supplied still gets every line as well, so a caller who
   supplies one that writes to stdout is responsible for that choice.
   Credential header values are replaced with `[redacted]` by

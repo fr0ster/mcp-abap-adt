@@ -16,8 +16,9 @@
  * 1. the stored result; without a finding it is the answer, nothing else sent;
  * 2. a worklist without a check variant, and the result loaded into it;
  * 3. the worklist: its findings equal to the result's, as a multiset of
- *    their identities (`KeyedFinding`: SAP's raw location, fragment
- *    included, check id, message id, priority; equal findings counted), are
+ *    their identities (`KeyedFinding`: the object's type and name, SAP's raw
+ *    location, fragment included, check id, message id, priority; equal
+ *    findings counted), with a finding of every object of the result, are
  *    the answer;
  * 4. else its object set of kind `ALL` (by kind, never by name): equal, its
  *    findings, and the objects step 3 left out with their counts;
@@ -26,9 +27,11 @@
  *    why. A `401`, a credential failure or a request that got no answer
  *    ends the call with that failure.
  *
- * A result finding marked exempted that the worklist lacks is no difference:
- * it is taken from the result, `short_text` set, and the note says so. Not
- * measured: the system it was built on held no exemption.
+ * Every answer holds the findings in the result's order. Each result
+ * finding is matched on its own and keeps its exemption; one marked
+ * exempted that the worklist lacks is no difference (unless its object is
+ * lacking whole): it is taken from the result, `short_text` set, and the
+ * note says so. Not measured: the system it was built on held no exemption.
  *
  * Matching happens here, before any line is placed (`placeMethodLines` runs on
  * what this answers). No text of SAP's is matched: the texts are what differ.
@@ -197,13 +200,28 @@ export function sameFindings(
   return { findings, short };
 }
 
+/** A finding's object: its type and name. */
+const objectKey = (finding: AtcFindingFull) =>
+  `${finding.object_type}\u0000${finding.object}`;
+
+/**
+ * Whether the worklist holds a finding of every object of the result,
+ * exempted findings counted: an object it lacks whole is not loaded, and
+ * is the set of kind `ALL`'s to answer, not the result's exemptions.
+ */
+function holdsEveryObject(
+  result: readonly KeyedFinding[],
+  worklist: readonly KeyedFinding[],
+): boolean {
+  const held = new Set(worklist.map(({ finding }) => objectKey(finding)));
+  return result.every(({ finding }) => held.has(objectKey(finding)));
+}
+
 /** The objects of the `ALL` set the loaded set holds no finding of, with their counts. */
 export function leftOutObjects(
   loaded: readonly KeyedFinding[],
   all: readonly KeyedFinding[],
 ): NoLongerReported[] {
-  const objectKey = (finding: AtcFindingFull) =>
-    `${finding.object_type}\u0000${finding.object}`;
   const held = new Set(loaded.map(({ finding }) => objectKey(finding)));
   const counts = new Map<string, NoLongerReported>();
   for (const { finding } of all) {
@@ -366,7 +384,9 @@ export async function readResultTexts(
     );
   }
   const loadedSet = inWorklist.reading;
-  const fromWorklist = sameFindings(expected, loadedSet.keyed);
+  const fromWorklist = holdsEveryObject(expected, loadedSet.keyed)
+    ? sameFindings(expected, loadedSet.keyed)
+    : undefined;
   if (fromWorklist !== undefined) return chosen(fromWorklist, worklistId, []);
 
   const all = allSetOf(loadedSet.objectSets);

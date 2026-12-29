@@ -706,6 +706,31 @@ describe('GetATCResult: exemptions are matched per stored finding', () => {
     assert.equal('note' in answer, false, answer.note);
     assert.deepStrictEqual(kindsAt14(answer), [['A', false]]);
   });
+
+  it('an object the loaded set lacks whole goes to the ALL set, though all its findings are exempted', async () => {
+    const classes = '/sap/bc/adt/oo/classes';
+    const result = [
+      `${classes}/zlc_s4_remediation_2_8/source/main#start=60,0`,
+      `${classes}/zlc_s4_remediation_2_8/source/main#start=220,0`,
+      '/sap/bc/adt/enhancements/enhoxhh/zqm_s4_remediation_test_8/source/main#start=13,0',
+    ].reduce(
+      (document, location) => exemptedAt(document, location, 'A'),
+      LEFT_OUT.result,
+    );
+    const sap = sapOf(LEFT_OUT_STEPS, {
+      ...leftOutAnswers(),
+      result: { body: result },
+    });
+    const answer = await full(sap, { display_id: LEFT_OUT.id });
+    assert.equal(sap.sent.at(-1), LEFT_OUT_STEPS.all);
+    assert.equal('note' in answer, false, answer.note);
+    assert.equal(
+      answer.findings.filter((f: { short_text?: true }) => f.short_text)
+        .length,
+      0,
+    );
+    assert.equal(answer.no_longer_reported.length, 2);
+  });
 });
 
 /** `document` without the finding at `location`. */

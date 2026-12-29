@@ -16,7 +16,7 @@ import {
   ServerRefusal,
 } from '../../lib/auth/serverRefusal.js';
 import { runsBesideBatch } from '../../lib/batch/batchTools.js';
-import { eligible, recordedForms } from '../../lib/batch/eligibility.js';
+import { eligible } from '../../lib/batch/eligibility.js';
 import {
   type EnvelopeCall,
   envelopeTarget,
@@ -199,10 +199,7 @@ export class RecordedCalls {
         'batch_not_recordable',
         typeof objectType === 'string' && isMessageClassType(objectType)
           ? batchWholeChainWords(call.tool, objectType)
-          : batchNotRecordableWords(
-              call.tool,
-              recordedForms(call.tool, 'compact'),
-            ),
+          : batchNotRecordableWords(call.tool),
       );
     }
     throwIfRequestAborted(call.signal);

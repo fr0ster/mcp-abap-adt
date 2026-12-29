@@ -14,7 +14,6 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import { format } from 'node:util';
 import { batchNotRecordableWords } from '../../../lib/auth/serverRefusal';
-import { recordedForms } from '../../../lib/batch/eligibility';
 import * as connectionFactory from '../../../lib/connectionFactory';
 import { batchStand, beyondLogon, payloadOf } from '../../helpers/batchStand';
 
@@ -61,10 +60,7 @@ describe('the transport creates in a batch', () => {
         assert.equal(answer.isError, true);
         assert.deepStrictEqual(payloadOf(answer), {
           error: 'batch_not_recordable',
-          message: batchNotRecordableWords(
-            tool,
-            recordedForms(tool, 'compact'),
-          ),
+          message: batchNotRecordableWords(tool),
         });
         assert.deepStrictEqual(s.owner.opened()?.recorded ?? [], []);
         assert.deepStrictEqual(

@@ -491,17 +491,9 @@ export function batchMorePartsWords(sent: number): string {
 /**
  * A call no entry of `tools/batch-handlers.json` admits, in a communication
  * batch: a request of it depends on another's answer (or it sends none).
- * `recorded`: the calls of the tool the table records (`recordedForms`),
- * named so the caller knows which it may record instead.
  */
-export function batchNotRecordableWords(
-  tool: string,
-  recorded: string,
-): string {
-  const words = `${tool} with these arguments builds a request from another's answer and cannot be recorded in batch mode: end the batch, then call it`;
-  return recorded === ''
-    ? words
-    : `${words}. Recorded in batch mode, each for some object types: ${tool} with ${recorded}`;
+export function batchNotRecordableWords(tool: string): string {
+  return `${tool} builds a request from another's answer and cannot be recorded in batch mode; record its steps with the low-level tools — compact: HandlerWrite with action create, lock, update with lock_handle, unlock, and HandlerRead — each phase its own batch`;
 }
 
 /**

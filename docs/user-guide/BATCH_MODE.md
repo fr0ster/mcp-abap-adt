@@ -1,10 +1,28 @@
 # Batch Mode
 
-Batch mode records tool calls instead of sending them, then sends all of them at once, in one
-ADT batch envelope (`multipart/mixed`), and answers each call by its number. It is for work whose
-requests do not depend on each other: reading twenty objects, locking ten, writing ten sources
-under the locks already held, unlocking them — each of these a batch of its own. One envelope
-round trip replaces many.
+Batch mode records tool calls instead of sending them, then sends them together, in ADT batch
+envelopes (`multipart/mixed`), and answers each call by its number. A few envelope round trips
+replace many requests.
+
+What the server does and what it leaves to the caller:
+
+- **Each call's own requests are the server's.** A call whose own requests follow one another (a
+  read of an object's structure built from its metadata, an ATC run's worklist and run) is
+  recorded as one call: its first step goes in the batch, and each later step in a later envelope
+  of the same `HandlerBatch` `end`.
+- **Envelopes per session type are adt-clients' doing.** The server hands the recorded calls, in
+  the order made, to adt-clients, which sends consecutive requests of one session type (a lock
+  and an unlock stateful, the rest stateless) in one envelope and the next run in the next. A lock
+  of one object and an update of another may be one batch.
+- **The server checks nothing between calls.** It does not look at what the calls of a batch do
+  to each other. Calls that need each other's answers — a lock and the update that takes its
+  handle, a create and the lock of what it created — are the caller's to order: one batch per
+  step, reading the earlier batch's answers before recording the next.
+- **SAP's answer comes back as SAP sent it.** A request SAP refused is that call's answer, in SAP's
+  words, under its number.
+- **At most 100 parts in an envelope by default** (`--batch-parts-per-envelope` sets another
+  bound): the server packs the recorded calls into consecutive envelopes of at most that many
+  parts, each call's parts together; large envelopes load the system.
 
 Two forms serve it, on stdio and Streamable HTTP:
 
@@ -28,8 +46,8 @@ kind is open at a time. See
    `{ "batch": "on", "state_handle": "…" }`. The batch is state of the long session: over
    Streamable HTTP `begin` runs inside one (`SessionOpen` first, see
    [Over Streamable HTTP](#over-streamable-http)).
-2. **Recording.** From now on, a call of a tool none of whose requests depends on another's
-   answer is recorded and answers nothing (an empty content). Every recorded call is numbered,
+2. **Recording.** From now on, a call the table below admits is recorded and answers nothing (an
+   empty content). Every recorded call is numbered,
    in the order made, from 1 — one number per call, covering every request it put into the
    batch (`HandlerRead` `part: 'draft'` sends each part's three version reads together, under its
    one number).
@@ -38,11 +56,17 @@ kind is open at a time. See
    long read given `background: true` `batch_no_background` ("in batch mode a read takes no
    background: it is recorded, and the batch is sent at its end"). A long read without
    `background` is recorded. Calls are recorded in the order made, whatever their session kind:
-   the server checks nothing between them (see Phases).
-3. **`HandlerBatch` `end`** sends every recorded call, in the envelopes adt-clients makes of them (one per run of a session type), with the credentials in force now, and
-   leaves batch mode whatever happens. Nothing is sent twice and nothing is retried. It splits
-   SAP's answer by number into **the map** — each number, the parts of its call's requests, in
-   the order sent — and builds no call's answer. It answers
+   the server checks nothing between them (see Phases). A refused call's words say that its own
+   requests depend on each other in a way batch mode does not record, and what to do: call it
+   outside the batch, or record its steps as separate batches.
+3. **`HandlerBatch` `end`** sends every recorded call with the credentials in force now, and
+   leaves batch mode whatever happens: the calls packed into runs of at most the parts per
+   envelope (100 by default), in recorded order, each call's parts together; each run handed to
+   adt-clients, which sends one envelope per run of a session type. As its parts come, each
+   call's handler goes on, inside `end`: a request it builds from an answer (its own chain) goes
+   in the next envelope, until the call has nothing more to send. Nothing is sent twice and
+   nothing is retried. The parts are kept by number in **the map** — each number, the parts of
+   its call's requests, in the order sent. It answers
    `{ "recorded": <calls>, "sent": <requests>, "received": <parts> }`, summed over every envelope
    sent, `sent` equal to `received`. Or it answers its own error, and then there is no map:
    - the envelope failed — what came, as it came: SAP's answer to the envelope (its status and
@@ -56,13 +80,12 @@ kind is open at a time. See
    Which part belongs to which call is known only when `HandlerBatch` `end` worked without error; after
    its error, every number of that batch answers that same error.
 4. **`HandlerBatch` `answers`** reads the map by number: `number` (one) or `numbers` (a list, answered
-   in the order given). A number's answer is built when it is first read: the call's handler,
-   waiting since its request was recorded, is given its parts and builds the answer the tool
-   gives for that call outside batch mode for the same SAP answer — its projection of a
-   success, or the failure as the tool answers it. The numbers asked in one call are built in
-   parallel; an answer, once built, is kept, and a number read again answers the same. A
-   handler that would send another request after its parts is refused `batch_ended` ("the batch
-   has ended; this call can send nothing more"), and that is its answer. A number of a batch
+   in the order given). A number answers what its call's handler came to inside `end` — the
+   answer the tool gives for that call outside batch mode for the same SAP answers: its
+   projection of a success, or the failure as the tool answers it. An answer, once read, is kept,
+   and a number read again answers the same. A request a handler would record after `end` has
+   finished is refused `batch_ended` ("the batch has ended; this call can send nothing more"),
+   and that is its answer. A number of a batch
    whose `HandlerBatch` `end` failed answers that error. A number the last batch does not have answers
    `{ "number": n, "error": "no_answer", "message": "no answer with that number" }`.
 
@@ -159,10 +182,12 @@ connection in force then.
 
 ## Phases
 
-A tool that builds a request from an earlier answer cannot be recorded — a high-level create
-(validate, create, lock, write, unlock, check, activate), an update that reads the metadata and
-writes it back patched, a `404` fallback, a poll. Run such work as phases, each its own batch,
-with the single-step tools:
+A call the table does not list is refused in batch mode — a high-level create (validate, create,
+lock, write, unlock, check, activate), an update under the caller's lock that reads the metadata
+and writes it back patched, a `404` fallback, a poll. The table lists the calls whose own chain
+batch mode records (marked "each step in a later envelope"). Calls that need each other's answers
+are the caller's to order. Run such work as phases, each its own batch, with the single-step
+tools:
 
 1. create — `HandlerWrite` `create` (compact);
 2. lock — `HandlerWrite` `lock`; read the lock handles with `HandlerBatch` `answers` (over Streamable HTTP the
@@ -382,8 +407,8 @@ Time of each batch end, in milliseconds (the last run on each; recording a call 
 
 Two rules decide what goes in an envelope:
 
-1. **Independence.** One envelope holds only calls that do not depend on each other; a call
-   that needs another's answer goes in a later envelope.
+1. **Independence.** One envelope of a phase holds only reads that do not depend on each other; a
+   read that needs another's answer goes in a later phase.
 2. **The node structure workaround.** Several node structure parts in one envelope cross-talk
    their metadata (a part carries another part's `DESCRIPTION`, measured 2026-10-18), so the
    metadata of the objects read is read separately, in a second phase of requests that do not
@@ -396,7 +421,8 @@ choice, not a rule: an envelope of one part would be as correct.
 - **Function module group checks.** A group activation (`ActivateObjects`, `HandlerWrite` `activate` with
   `objects`) and `GetWhereUsed` with several `GROUP|FM` targets check, before anything else, that
   each function module is in the group its reference names, from the module's metadata. Two or
-  more modules have their metadata reads in one envelope; the answer is the one read one after
+  more modules have their metadata reads in one envelope (in envelopes of at most the parts per
+  envelope); the answer is the one read one after
   another: the first failure in the references' order. A module that does not exist is its own
   `404` part beside the other modules' `200`s, answered as SAP's `404` with its key, as before.
   Every module of an envelope is read, also after a failure in it; no later envelope is sent after
@@ -404,7 +430,8 @@ choice, not a rule: an envelope of one part would be as correct.
   request.
 - **`GetEnhancements`.** An object of no known `object_type` is probed as a class, a program and an
   include, by their metadata. With `objects` naming two or more objects (two spellings of one name
-  and type are one), every probe of every such object goes in one envelope, and each object's kind
+  and type are one), every probe of every such object goes in one envelope (in envelopes of at most the parts per
+  envelope), and each object's kind
   is decided over those answers as the sequential version decides it: a `404` part means not that
   kind; a probe the decision does not reach (the program probe of a class) decides nothing, a
   `401` there included; a `401` on a probe the decision reaches ends the list there, as the
@@ -682,9 +709,8 @@ The data tool (compact `HandlerGetData`) is recorded as listed below where it is
 a binary started with `--enable-data-tools`.
 
 The transport creates are not recorded: `HandlerTransport` `create_request`
-and `create_task` type the task from the create's answer, and
-one envelope cannot hold a request built from another's answer. Each is refused
-`batch_not_recordable`, takes no number and sends nothing.
+and `create_task` type the task from the create's answer, and the table does not list them. Each
+is refused `batch_not_recordable`, takes no number and sends nothing.
 
 <!-- batch-handlers:start -->
 

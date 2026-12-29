@@ -37,15 +37,17 @@ deletion check first. See
 
 **Batch mode: `HandlerBatch`.** Every compact binary, on every transport,
 serves batch mode as one tool: `action: 'begin'` switches the server into batch mode, every call
-none of whose requests depends on another's answer is then recorded (it answers nothing and takes
-the next number, from 1), `action: 'end'` sends them all in one ADT batch envelope and leaves batch
-mode whatever happens, and `action: 'answers'` with `number` or `numbers` reads each call's answer
-by its number. A tool that builds a request from an earlier answer is refused; run such work as
+the batch table lists is then recorded (it answers nothing and takes the next number, from 1),
+`action: 'end'` sends them all in ADT batch envelopes (at most 100 parts each by default) and
+leaves batch mode whatever happens, and `action: 'answers'` with `number` or `numbers` reads each
+call's answer by its number. A call's own chain (a later request built from an earlier answer)
+is the server's: each later step goes in a later envelope of `end`. Calls that need each other's
+answers are the caller's to order; a call the table does not list is refused; run such work as
 phases, each its own batch — create (`HandlerWrite` `create`), lock (`HandlerWrite` `lock`),
 write (`HandlerWrite` `update` with `lock_handle`), unlock (`HandlerWrite` `action: unlock`). Calls are recorded in the
 order made, whatever their kind: the server checks nothing between them, and adt-clients sends
-consecutive requests of one session type in one envelope, the next run in the next. Every tool's description ends with one sentence saying how it behaves
-in batch mode: recordable, recordable for the arguments it names, or run outside batch mode. Over Streamable HTTP `action: 'begin'`
+consecutive requests of one session type in one envelope, the next run in the next. SAP's answer
+to each request comes back under its call's number as SAP sent it. Over Streamable HTTP `action: 'begin'`
 runs inside a long session (`HandlerSession` `open` first); send its `state_handle` as the `state_handle` argument (or in the
 `x-mcp-state-handle` header) on every call of the batch. See
 [Batch Mode](https://github.com/fr0ster/mcp-abap-adt/blob/main/docs/user-guide/BATCH_MODE.md).

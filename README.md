@@ -414,8 +414,10 @@ is `detail: 'medium'`).
 
 ### Batch mode
 
-Calls none of whose requests depends on another's answer can be recorded and sent together, in
-one ADT batch envelope, instead of one request each. Batch mode is the compact binaries',
+Calls can be recorded and sent together, in ADT batch envelopes, instead of one request each.
+A call's own requests are the server's: a call whose later request is built from an earlier answer
+is recorded too, each later step in a later envelope. The server checks nothing between calls:
+calls that need each other's answers are the caller's to order, one batch per step. Batch mode is the compact binaries',
 on every transport, one tool, `HandlerBatch`: `action: 'begin'` switches
 the server into batch mode, every such call is then recorded, answers nothing and takes the next
 number (from 1, in the order made), `action: 'end'` sends them all and leaves batch mode whatever
@@ -429,28 +431,27 @@ next number and sends nothing; `ExecuteReadEnvelope` sends every recorded read t
 answers each by its number; `DiscardReadEnvelope` and `ListReadEnvelopes` end or list the open
 envelopes. See [Envelopes in the core binaries](docs/user-guide/BATCH_MODE.md#envelopes-in-the-core-binaries).
 
-A tool that builds a request from an earlier answer is refused in batch mode — a high-level
-create or update, a fallback after a `404`, a poll. Run such work as phases, each its own batch,
+A call the batch table does not list is refused in batch mode — a high-level create or update,
+a fallback after a `404`, a poll; its words say what to do. Run such work as phases, each its own batch,
 with the single-step tools: create (compact `HandlerWrite` `create`, one request), lock (`HandlerWrite` `lock`;
 the handles read with `HandlerBatch` `action: 'answers'`), write (`HandlerWrite` `update` with `lock_handle`, one request;
 the whole metadata document in `source_code` for PACKAGE, DOMAIN, DATA_ELEMENT, FUNCTION_GROUP and TABLE_TYPE, and for INCLUDE with `part: 'metadata'`), unlock
 (`HandlerWrite` `action: unlock`), read back (`HandlerRead`, one request per part: `source` or `metadata`), activate (`HandlerWrite` `activate`, one request; a list, an `object_adt_type` and the types the per-object activation leaves to a run answer `{ run_id }`), and the run's state (`HandlerWrite` `activation_status`, then `activation_results`, by `run_id`; with `with_long_polling: true` the status read is one request SAP holds until the run ends, without it a read answered at once, as often as you choose); a unit-test run is one request with the synchronous runner (`HandlerRun` `unit_run` with `runner: 'sync'`, answering the finished result) or, with the asynchronous runner (`runner: 'async'`, the default), its start (`HandlerRun` `unit_run`, answering `run_id`; by `tests`, or by a run `target` — an object of any run type or a package — which takes this runner), its status (`HandlerTest` `unit_status`, as often as you choose, until `FINISHED`) and its result (`HandlerTest` `unit_result`, one request); a profiled run is its schedule (`HandlerRun` `schedule`, answering `profiler_id`), the run under it (`HandlerRun` `run` with that `profiler_id`) and its trace (`HandlerRead` of a `RUNTIME_PROFILE`: part `traces`, as often as you choose, then a view); a deletion is a deletion check (`HandlerWrite` `delete_check`, one request) and then
-the delete (`HandlerWrite` `delete`, the deletion request alone). A message class's update and delete and a message's create, update and delete are chains and run outside batch mode. Calls are recorded in the order made, whatever their kind: the server checks
+the delete (`HandlerWrite` `delete`, the deletion request alone). A message class's or a message's update and delete are recorded with their own chain (lock, write, unlock, each step in a later envelope); a message's create runs outside batch mode. Calls are recorded in the order made, whatever their kind: the server checks
 nothing between them, and adt-clients sends consecutive requests of one session type (LOCK and
 UNLOCK stateful, the rest stateless) in one envelope and the next run in the next. A transport create (`HandlerTransport`
 `create_request`, `create_task`) types the task from the create's answer
-and is not recorded. Every tool's description in a compact binary ends with one sentence saying
-how it behaves in batch mode: recordable, recordable for the arguments it names, or run outside
-batch mode. Over Streamable HTTP, send the `state_handle` `HandlerBatch` `action: 'begin'` answers as the
+and is not recorded. SAP's answer to each request comes back under its call's number as SAP sent
+it. Over Streamable HTTP, send the `state_handle` `HandlerBatch` `action: 'begin'` answers as the
 `state_handle` argument (or in the `x-mcp-state-handle` request header) on every call of the batch. See
 [Batch Mode](docs/user-guide/BATCH_MODE.md), with the list of every recordable call.
 
 Tools that read several objects at once (`GetEnhancements`, `SearchSource`, the package listings
-and walks, …) also send their independent reads in ADT batch envelopes. The server sets no bound
-of its own on an envelope: by default a step's reads go in one envelope, and SAP's answer to it
-is the answer. To bound it, start with `--batch-parts-per-envelope=<parts>`
-(`MCP_BATCH_PARTS_PER_ENVELOPE`, YAML `batch.partsPerEnvelope`): the most parts (requests) in one
-envelope, each read's requests kept together. 24.2.1 and earlier split at 300 reads in some of
+and walks, …) also send their independent reads in ADT batch envelopes. Every envelope — a
+step's reads, a batch end, `ExecuteReadEnvelope` — holds at most 100 parts by default, because
+large envelopes load the system; `--batch-parts-per-envelope=<parts>`
+(`MCP_BATCH_PARTS_PER_ENVELOPE`, YAML `batch.partsPerEnvelope`) sets another bound: the most parts
+(requests) in one envelope, each read's (each call's) requests kept together. 24.2.1 and earlier split at 300 reads in some of
 those tools; `--batch-parts-per-envelope=300` gives about that size.
 
 Where such a tool reads one request at a time instead (`SearchSource` on a destination without an

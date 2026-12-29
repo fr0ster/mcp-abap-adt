@@ -216,6 +216,10 @@ async function serve(kind: Kind): Promise<Served> {
     // file need not name one, and the server refuses to start without it.
     `--system-type=${kind === 'cloud' ? 'cloud' : 'onprem'}`,
     `--connection-type=${kind === 'onprem-rfc' ? 'rfc' : 'http'}`,
+    // Every compact tool: the batch, the writes and the cleanup's deletes
+    // (a start without them is `--set ro --profile tiny`, since 26.6.0).
+    '--set=rw',
+    '--profile=full',
   );
 
   const env: Record<string, string> = getDefaultEnvironment();
@@ -284,10 +288,13 @@ async function phase(
   label: string,
   calls: Call[],
 ): Promise<Phase> {
-  const begun = payloadOf(
-    await served.call('HandlerBatch', { action: 'begin' }),
+  const beginAnswer = await served.call('HandlerBatch', { action: 'begin' });
+  const begun = payloadOf(beginAnswer);
+  assert.equal(
+    begun?.batch,
+    'on',
+    `${label}: begin answered ${JSON.stringify(beginAnswer).slice(0, 600)}`,
   );
-  assert.equal(begun?.batch, 'on');
   const started = process.hrtime.bigint();
   for (const { tool, args } of calls) {
     const recorded = await served.call(tool, args);
@@ -353,7 +360,8 @@ type TestObject = {
   field: 'class_name' | 'interface_name' | 'domain_name';
 };
 
-const nameArg = (object: TestObject) => ({ [object.field]: object.name });
+/** The object's name as HandlerRead takes it. */
+const nameArg = (object: TestObject) => ({ object_name: object.name });
 
 const metadataRead = (object: TestObject): Call => ({
   tool: 'HandlerRead',
@@ -472,32 +480,38 @@ async function runOn(kind: Kind, testCase: any): Promise<void> {
     }
     const domainDocument = patchedDomain.document;
 
-    // 4. Lock.
-    const lockCalls = objects.map((object) => ({
+    // 4. Lock the class alone: its handle is the next batch's.
+    const [classObject, ...others] = objects as [TestObject, ...TestObject[]];
+    const lockCallOf = (object: TestObject): Call => ({
       tool: 'HandlerWrite',
       args: {
         action: 'lock',
         object_type: object.type,
         object_name: object.name,
       },
-    }));
-    const lock = await phase(served, kind, 'lock', lockCalls);
-    for (const entry of lock.entries) {
-      const handle = payloadOf(entry)?.lock_handle;
-      if (
-        entry.isError !== true &&
-        typeof handle === 'string' &&
-        handle !== ''
-      ) {
-        held.set((objects[entry.number - 1] as TestObject).name, handle);
-      }
-    }
-    expectAllAnswered('lock', lockCalls, lock);
-    assert.equal(held.size, objects.length);
+    });
+    /** The handles the first `locked.length` numbers of `result` answered. */
+    const keepHandles = (result: Phase, locked: readonly TestObject[]) => {
+      locked.forEach((object, index) => {
+        const entry = result.entries[index];
+        const handle = payloadOf(entry)?.lock_handle;
+        if (
+          entry !== undefined &&
+          entry.isError !== true &&
+          typeof handle === 'string' &&
+          handle !== ''
+        ) {
+          held.set(object.name, handle);
+        }
+      });
+    };
+    const lockClassCalls = [lockCallOf(classObject)];
+    const lockClass = await phase(served, kind, 'lock (class)', lockClassCalls);
+    keepHandles(lockClass, [classObject]);
+    expectAllAnswered('lock (class)', lockClassCalls, lockClass);
+    assert.ok(held.has(classObject.name));
     const handleOf = (object: TestObject) => held.get(object.name) as string;
-
-    // 5. Write under the locks.
-    const writeCalls = objects.map((object) => ({
+    const writeCallOf = (object: TestObject): Call => ({
       tool: 'HandlerWrite',
       args: {
         action: 'update',
@@ -508,11 +522,29 @@ async function runOn(kind: Kind, testCase: any): Promise<void> {
           object.type === 'DOMAIN' ? domainDocument : sourceOf(object),
         ...withTransport,
       },
-    }));
+    });
+
+    // 5. One batch: the locks of the interface and the domain, and the
+    // class's write under its handle — a lock of one object and an update of
+    // another. The server checks nothing between the calls; adt-clients
+    // sends the LOCKs stateful and the write in the next envelope, in order.
+    const mixedCalls = [...others.map(lockCallOf), writeCallOf(classObject)];
+    const mixed = await phase(
+      served,
+      kind,
+      'lock and write (different objects)',
+      mixedCalls,
+    );
+    keepHandles(mixed, others);
+    expectAllAnswered('lock and write (different objects)', mixedCalls, mixed);
+    assert.equal(held.size, objects.length);
+
+    // 6. Write the others under their locks.
+    const writeCalls = others.map(writeCallOf);
     const write = await phase(served, kind, 'write', writeCalls);
     expectAllAnswered('write', writeCalls, write);
 
-    // 6. Unlock.
+    // 7. Unlock.
     const unlockCalls = objects.map((object) => ({
       tool: 'HandlerWrite',
       args: {
@@ -530,7 +562,7 @@ async function runOn(kind: Kind, testCase: any): Promise<void> {
     }
     expectAllAnswered('unlock', unlockCalls, unlock);
 
-    // 7. Activate, one object each.
+    // 8. Activate, one object each.
     const activateCalls = objects.map((object) => ({
       tool: 'HandlerWrite',
       args: {
@@ -550,7 +582,7 @@ async function runOn(kind: Kind, testCase: any): Promise<void> {
       }
     }
 
-    // 8. Reads: what was written.
+    // 9. Reads: what was written.
     const readCalls = objects.map((object) =>
       object.type === 'DOMAIN'
         ? metadataRead(object)
@@ -578,6 +610,52 @@ async function runOn(kind: Kind, testCase: any): Promise<void> {
       } else {
         assert.ok(String(body?.source).includes(MARKER));
       }
+    }
+
+    // 10. Reads with their own chain, recorded in one batch: where-used of
+    // the class with every type reads its scope first and builds the usage
+    // read from that answer, the later step in a later envelope of the same
+    // end; the class's outline beside it. Each answers what its direct call
+    // answers.
+    const ownChains: Call[] = [
+      {
+        tool: 'HandlerSearch',
+        args: {
+          action: 'where_used',
+          object_type: 'CLAS/OC',
+          object_name: classObject.name,
+          enable_all_types: true,
+        },
+      },
+      {
+        tool: 'HandlerRead',
+        args: {
+          object_type: 'CLASS',
+          ...nameArg(classObject),
+          part: 'outline',
+        },
+      },
+    ];
+    const chained = await phase(
+      served,
+      kind,
+      'own chains (where-used, outline)',
+      ownChains,
+    );
+    expectAllAnswered('own chains (where-used, outline)', ownChains, chained);
+    // The scope read, the usage read and the outline: three requests at least.
+    assert.ok(
+      (chained.summary.sent ?? 0) >= 3,
+      JSON.stringify(chained.summary),
+    );
+    for (const [index, call] of ownChains.entries()) {
+      const direct = await served.call(call.tool, call.args);
+      assert.notEqual(direct.isError, true, textOf(direct as Entry));
+      assert.deepEqual(
+        chained.entries[index]?.content,
+        direct.content,
+        call.tool,
+      );
     }
   } catch (error) {
     failure = error;

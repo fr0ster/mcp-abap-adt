@@ -1093,7 +1093,7 @@
     "set": "compact",
     "handler": "compact-readonly-entries/src/handlers/handleHandlerRead.ts#handleHandlerRead",
     "chain": true,
-    "sends": "outline: the object's metadata read, then its object structure (GET …/objectstructure) built from it; each step in a later envelope",
+    "sends": "outline: GET …/objectstructure, after the metadata read its URL is built from where the object needs one (a class needs none: one request, measured 2026-12-29); each step in a later envelope",
     "when": [
       {
         "argument": "part",

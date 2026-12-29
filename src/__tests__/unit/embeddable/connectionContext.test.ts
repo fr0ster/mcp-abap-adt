@@ -39,6 +39,7 @@ import {
   assertRejects,
   rejectionOf,
 } from '../../helpers/assertions';
+import { CALL_EXTRA, type CallExtra } from '../../helpers/callExtra';
 import { presented } from '../../helpers/presented';
 import { setSystemContext } from '../../helpers/processSystemContext';
 
@@ -132,11 +133,16 @@ class TestServer extends BaseMcpServer {
       this as unknown as {
         _registeredTools: Record<
           string,
-          { handler: (a: unknown) => Promise<{ content: { text: string }[] }> }
+          {
+            handler: (
+              a: unknown,
+              extra: CallExtra,
+            ) => Promise<{ content: { text: string }[] }>;
+          }
         >;
       }
     )._registeredTools;
-    const result = await tools.Report.handler({});
+    const result = await tools.Report.handler({}, CALL_EXTRA);
     return JSON.parse(result.content[0].text);
   }
   context(): ConnectionContext | null {

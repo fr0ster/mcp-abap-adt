@@ -22,6 +22,10 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import { format } from 'node:util';
 import { assertMatchObject } from '../../../src/__tests__/helpers/assertions';
+import {
+  CALL_EXTRA,
+  type CallExtra,
+} from '../../../src/__tests__/helpers/callExtra';
 import { setSystemContext } from '../../../src/__tests__/helpers/processSystemContext';
 import { recordingConnection } from '../../../src/__tests__/helpers/recordingConnection';
 import { handleCreateBehaviorImplementation as handleCreateBehaviorImplementationHigh } from '../../../src/handlers/behavior_implementation/high/handleCreateBehaviorImplementation';
@@ -141,7 +145,7 @@ describe('cloud', () => {
       server as unknown as {
         _registeredTools: Record<
           string,
-          { handler: (a: unknown) => Promise<unknown> }
+          { handler: (a: unknown, extra: CallExtra) => Promise<unknown> }
         >;
       }
     )._registeredTools;
@@ -157,7 +161,10 @@ describe('cloud', () => {
       handlersRegistry: registry,
       systemType: 'cloud',
     });
-    const result = await toolsOf(server).CreateMessageClass.handler(MSAG_ARGS);
+    const result = await toolsOf(server).CreateMessageClass.handler(
+      MSAG_ARGS,
+      CALL_EXTRA,
+    );
     assert.equal(lookup.mock.callCount(), 1);
     assert.ok(!textOf(result).includes(MISSING_RESPONSIBLE));
     assert.ok(createBody(connection).includes('adtcore:masterSystem="CLD"'));
@@ -177,7 +184,7 @@ describe('cloud', () => {
       handlersRegistry: registry,
       systemType: 'cloud',
     });
-    await toolsOf(server).CreateMessageClass.handler(MSAG_ARGS);
+    await toolsOf(server).CreateMessageClass.handler(MSAG_ARGS, CALL_EXTRA);
     assert.equal(lookup.mock.callCount(), 1);
     assert.ok(createBody(connection).includes('adtcore:responsible="CB_USER"'));
   });
@@ -194,7 +201,7 @@ describe('cloud', () => {
       systemType: 'cloud',
     });
     await runWithRequestContext({ login: 'SCOPE_LOGIN' }, () =>
-      toolsOf(server).CreateMessageClass.handler(MSAG_ARGS),
+      toolsOf(server).CreateMessageClass.handler(MSAG_ARGS, CALL_EXTRA),
     );
     assert.ok(createBody(connection).includes('adtcore:responsible="CB_USER"'));
 
@@ -206,7 +213,10 @@ describe('cloud', () => {
       handlersRegistry: registry,
       systemType: 'cloud',
     });
-    await toolsOf(statedServer).CreateMessageClass.handler(MSAG_ARGS);
+    await toolsOf(statedServer).CreateMessageClass.handler(
+      MSAG_ARGS,
+      CALL_EXTRA,
+    );
     assert.ok(createBody(stated).includes('adtcore:responsible="CB_USER"'));
   });
 
@@ -223,7 +233,10 @@ describe('cloud', () => {
       handlersRegistry: registry,
       systemType: 'cloud',
     });
-    const result = await toolsOf(server).CreateMessageClass.handler(MSAG_ARGS);
+    const result = await toolsOf(server).CreateMessageClass.handler(
+      MSAG_ARGS,
+      CALL_EXTRA,
+    );
     assertMatchObject(JSON.parse(textOf(result)), {
       error: 'system_lookup_failed',
     });
@@ -264,7 +277,8 @@ describe('cloud', () => {
         });
         const result = await runWithRequestContext(
           { responsible: undefined, masterSystem: undefined },
-          () => toolsOf(server).CreateMessageClass.handler(MSAG_ARGS),
+          () =>
+            toolsOf(server).CreateMessageClass.handler(MSAG_ARGS, CALL_EXTRA),
         );
         if (filled) {
           assert.equal(lookup.mock.callCount(), 1);
@@ -299,7 +313,10 @@ describe('cloud', () => {
       handlersRegistry: registry,
       systemType: 'cloud',
     });
-    const result = await toolsOf(server).CreateMessageClass.handler(MSAG_ARGS);
+    const result = await toolsOf(server).CreateMessageClass.handler(
+      MSAG_ARGS,
+      CALL_EXTRA,
+    );
     assert.deepStrictEqual(JSON.parse(textOf(result)), {
       error: 'system_lookup_failed',
       message: SYSTEM_LOOKUP_FAILED_WORDS,
@@ -319,7 +336,10 @@ describe('cloud', () => {
       handlersRegistry: registry,
       systemType: 'cloud',
     });
-    const result = await toolsOf(server).CreateMessageClass.handler(MSAG_ARGS);
+    const result = await toolsOf(server).CreateMessageClass.handler(
+      MSAG_ARGS,
+      CALL_EXTRA,
+    );
     // The lookup is part of the connect: its failure fails the
     // call before any tool proceeds, in fixed words.
     assert.ok(textOf(result).includes(SYSTEM_LOOKUP_FAILED_WORDS));
@@ -347,7 +367,10 @@ describe('cloud', () => {
       handlersRegistry: registry,
       systemType: 'cloud',
     });
-    const result = await toolsOf(server).CreateMessageClass.handler(MSAG_ARGS);
+    const result = await toolsOf(server).CreateMessageClass.handler(
+      MSAG_ARGS,
+      CALL_EXTRA,
+    );
     assert.deepStrictEqual(JSON.parse(textOf(result)), {
       error: 'cloud_without_systeminformation',
       message:
@@ -386,12 +409,12 @@ describe('on-premise, through the server', () => {
       server as unknown as {
         _registeredTools: Record<
           string,
-          { handler: (a: unknown) => Promise<unknown> }
+          { handler: (a: unknown, extra: CallExtra) => Promise<unknown> }
         >;
       }
     )._registeredTools;
     const result = await runWithRequestContext(scope, () =>
-      tools.CreateMessageClass.handler(MSAG_ARGS),
+      tools.CreateMessageClass.handler(MSAG_ARGS, CALL_EXTRA),
     );
     return { connection, result };
   };

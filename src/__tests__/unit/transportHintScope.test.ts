@@ -34,6 +34,7 @@ import type { HandlerEntry } from '../../lib/handlers/interfaces';
 import { CompositeHandlersRegistry } from '../../lib/handlers/registry/CompositeHandlersRegistry';
 import { noConnectionContext } from '../../lib/handlers/registry/expositionRegistry';
 import { project, terseWrite } from '../../lib/strategies/projections';
+import { CALL_EXTRA, type CallExtra } from '../helpers/callExtra';
 import { refusedResponse } from '../helpers/fakeClient';
 import { withSystemInformation } from '../helpers/systemInformationStandIn';
 import { stateSystemKind } from '../helpers/systemKind';
@@ -212,17 +213,25 @@ class OwnGroup extends BaseHandlerGroup {
 describe('the other ways a handler is invoked enter the same scope', () => {
   it('a group registered on its own: the call’s transport_request decides', async () => {
     const group = new OwnGroup({ connection: {} } as never);
-    let callback: ((args: unknown) => Promise<any>) | undefined;
+    let callback:
+      | ((args: unknown, extra: CallExtra) => Promise<any>)
+      | undefined;
     group.registerHandlers({
       registerTool: (_n: string, _c: unknown, cb: typeof callback) => {
         callback = cb;
       },
     } as unknown as McpServer);
-    const sent = await callback?.({ transport_request: 'SIDK900001' });
+    const sent = await callback?.(
+      { transport_request: 'SIDK900001' },
+      CALL_EXTRA,
+    );
     assert.deepStrictEqual(JSON.parse(sent.content[0].text).hint, {
       text: TRANSPORT_ENTRY_HELD_WORDS,
     });
-    const other = await callback?.({ transport_request: 'SIDK900009' });
+    const other = await callback?.(
+      { transport_request: 'SIDK900009' },
+      CALL_EXTRA,
+    );
     assertMatchObject(JSON.parse(other.content[0].text).hint, {
       transport_request: 'SIDK900001',
     });

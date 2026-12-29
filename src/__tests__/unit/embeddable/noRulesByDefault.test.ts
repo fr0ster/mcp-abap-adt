@@ -35,6 +35,7 @@ import {
   resetSystemContextCache,
   systemContextFromConfiguration,
 } from '../../../lib/systemContext';
+import { CALL_EXTRA, type CallExtra } from '../../helpers/callExtra';
 import { TestMcpServer } from '../../helpers/TestMcpServer';
 import { shippedGroups } from '../backgroundRuns/harness';
 
@@ -109,7 +110,12 @@ class ReportingGroup extends BaseHandlerGroup {
 
 type Registered = Record<
   string,
-  { handler: (args: unknown) => Promise<{ content: { text: string }[] }> }
+  {
+    handler: (
+      args: unknown,
+      extra: CallExtra,
+    ) => Promise<{ content: { text: string }[] }>;
+  }
 >;
 
 async function callTool(
@@ -119,7 +125,7 @@ async function callTool(
 ) {
   const tools = (server as unknown as { _registeredTools: Registered })
     ._registeredTools;
-  return tools[name].handler(args);
+  return tools[name].handler(args, CALL_EXTRA);
 }
 
 describe('no kind is required at construction', () => {
@@ -190,13 +196,15 @@ describe('nothing is looked up without a resolver', () => {
         connection: connection as never,
         ...context,
       } as HandlerContext);
-      let callback: ((args: unknown) => Promise<unknown>) | undefined;
+      let callback:
+        | ((args: unknown, extra: CallExtra) => Promise<unknown>)
+        | undefined;
       group.registerHandlers({
         registerTool: (_n: string, _c: unknown, cb: typeof callback) => {
           callback = cb;
         },
       } as unknown as McpServer);
-      await callback?.({});
+      await callback?.({}, CALL_EXTRA);
       assert.equal(lookups(), expected);
     }
   });

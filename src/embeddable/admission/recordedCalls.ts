@@ -5,7 +5,7 @@
  * instance's are its host's, a run's its own. Nothing here keeps state.
  */
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
-import { asRecordedCall } from '../../lib/adtHeaders/scope.js';
+import { asEnvelopeCall, asRecordedCall } from '../../lib/adtHeaders/scope.js';
 import type { FailureAnswer } from '../../lib/auth/answerFailure.js';
 import type { DestinationSystemContext } from '../../lib/auth/destinationSystemContext.js';
 import {
@@ -404,7 +404,7 @@ export class RecordedCalls {
               this.ports.statedContextOf(connection),
               () =>
                 withKnownSystemContext(call.system, () =>
-                  asRecordedCall(() =>
+                  asEnvelopeCall(() =>
                     callHandler(call.call, recordedContext, call.args),
                   ),
                 ),

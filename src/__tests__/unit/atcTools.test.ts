@@ -40,7 +40,7 @@ import {
   handleRunATC,
   TOOL_DEFINITION,
 } from '../../handlers/atc/high/handleRunATC';
-import { asRecordedCall } from '../../lib/adtHeaders/scope';
+import { asEnvelopeCall, asRecordedCall } from '../../lib/adtHeaders/scope';
 import { ATC_OBJECT_TYPES } from '../../lib/adtProjections';
 import { defineTool } from '../../lib/handlers/interfaces';
 import {
@@ -504,10 +504,11 @@ describe("a class method finding's line, placed in the class source (#496)", () 
     ]);
   });
 
-  // Kept in batch mode and in envelopes (owner, 2026-12-28): a recorded
-  // call's requests are answered at the batch end, so no structure read can
-  // follow the findings. The recorded call runs as the dispatch runs it.
-  describe('recorded in a batch or an envelope', () => {
+  // In a read envelope no request built from an answer is sent, so no
+  // structure read can follow the findings; in batch mode it follows in a
+  // later envelope (batch/atcMethodLinesBatch.test.ts). The recorded call
+  // runs as the dispatch runs it.
+  describe('recorded in a read envelope', () => {
     async function recorded(
       worklist: string,
       detail: 'terse' | 'full' | 'raw' = 'full',
@@ -515,7 +516,7 @@ describe("a class method finding's line, placed in the class source (#496)", () 
       const connection = recordingConnection([]);
       declareSystemKind(connection, 'onprem');
       atc = { getFindings: async () => okResponse(worklist) };
-      const result: any = await asRecordedCall(() =>
+      const result: any = await asEnvelopeCall(() =>
         handleGetATCFindings({ connection, logger: undefined } as any, {
           worklist_id: 'WL1',
           detail,
@@ -533,7 +534,7 @@ describe("a class method finding's line, placed in the class source (#496)", () 
       assert.deepStrictEqual(urls, []);
     });
 
-    it('a class method finding: method and method_line, no line, line_note says a direct call reads it; nothing more is read', async () => {
+    it('a class method finding: method and method_line, no line, line_note says the envelope does not read it; nothing more is read', async () => {
       const { result, urls } = await recorded(
         exampleWorklist(methodAt('EXAMPLE_METHOD', 5)),
       );
@@ -544,7 +545,7 @@ describe("a class method finding's line, placed in the class source (#496)", () 
         method: 'EXAMPLE_METHOD',
         method_line: 5,
         line_note:
-          'Line 5 of method EXAMPLE_METHOD: the class source line is read only by a direct call, not in a batch or an envelope.',
+          'Line 5 of method EXAMPLE_METHOD: the class source line is not read in a read envelope (it sends no request built from an earlier answer); read the findings outside the envelope, directly or in batch mode.',
       });
       assert.deepStrictEqual(urls, []);
     });
@@ -562,7 +563,7 @@ describe("a class method finding's line, placed in the class source (#496)", () 
       atc = { getResult: async () => okResponse(RESULT_DOCUMENT) };
       const connection = recordingConnection([]);
       declareSystemKind(connection, 'onprem');
-      const raw: any = await asRecordedCall(() =>
+      const raw: any = await asEnvelopeCall(() =>
         handleGetATCResult({ connection, logger: undefined } as any, {
           display_id: 'D1',
           detail: 'raw',
@@ -570,6 +571,28 @@ describe("a class method finding's line, placed in the class source (#496)", () 
       );
       assert.equal(raw.content[0].text, RESULT_DOCUMENT);
     });
+  });
+
+  it('recorded in batch mode, the class structure is read as in a direct call: the line placed', async () => {
+    const connection = recordingConnection([{ data: EXAMPLE_STRUCTURE }]);
+    declareSystemKind(connection, 'onprem');
+    atc = {
+      getFindings: async () =>
+        okResponse(exampleWorklist(methodAt('EXAMPLE_METHOD', 5))),
+    };
+    const result: any = await asRecordedCall(() =>
+      handleGetATCFindings({ connection, logger: undefined } as any, {
+        worklist_id: 'WL1',
+        detail: 'full',
+      }),
+    );
+    assert.equal(result.isError, false, result.content[0].text);
+    assertMatchObject(payload(result).findings[0], {
+      line: 176,
+      method: 'EXAMPLE_METHOD',
+      method_line: 5,
+    });
+    assert.equal('line_note' in payload(result).findings[0], false);
   });
 
   it('GetATCResult places the line the same way', async () => {

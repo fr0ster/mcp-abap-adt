@@ -574,11 +574,13 @@ const COMPACT: BatchEntryCase[] = [
   },
   { tool: 'HandlerTest', args: { action: 'atc_status', run_id: 'RUN_A' } },
   {
+    chained: true,
     tool: 'HandlerTest',
     args: { action: 'atc_findings', worklist_id: 'WORKLIST_A' },
   },
   { tool: 'HandlerTest', args: { action: 'atc_results', created_by: '*' } },
   {
+    chained: true,
     tool: 'HandlerTest',
     args: { action: 'atc_result', display_id: 'RESULT_A' },
   },

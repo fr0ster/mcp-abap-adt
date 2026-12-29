@@ -185,10 +185,11 @@ function placed(
  * `findings` with each class method finding's `line` placed in the class
  * source; every other finding as it is. Each class's object structure is
  * read once (`read`); a read that ends the call is answered as it came.
- * Without `read` — a call recorded in a batch or an envelope, where no
- * request can follow an answer (owner, 2026-12-28) — a class method finding
- * keeps `method` and `method_line`, and `line_note` says where its line
- * comes from.
+ * In batch mode the reads go in a later envelope of the batch end, so a
+ * finding gets its `line` as in a direct call. Without `read` — a call
+ * recorded in a read envelope, where no request built from an answer is
+ * sent — a class method finding keeps `method` and `method_line`, and
+ * `line_note` says where its line comes from.
  */
 export async function placeMethodLines(
   findings: readonly AtcFindingFull[],
@@ -210,7 +211,7 @@ export async function placeMethodLines(
     if (read === undefined) {
       out.push({
         ...finding,
-        line_note: `Line ${method_line} of method ${method}: the class source line is read only by a direct call, not in a batch or an envelope.`,
+        line_note: `Line ${method_line} of method ${method}: the class source line is not read in a read envelope (it sends no request built from an earlier answer); read the findings outside the envelope, directly or in batch mode.`,
       });
       continue;
     }

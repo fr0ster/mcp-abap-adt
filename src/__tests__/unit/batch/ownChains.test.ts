@@ -18,8 +18,8 @@ import { eligible } from '../../../lib/batch/eligibility';
 import * as connectionFactory from '../../../lib/connectionFactory';
 import { corpusBody, corpusSidecar } from '../../helpers/adtCorpus';
 import {
+  BATCH_ENTRY_CASES,
   type BatchEntryCase,
-  CHAIN_CASES,
 } from '../../helpers/batchEntryCases';
 import type { InnerRequest, PartAnswer } from '../../helpers/batchEnvelope';
 import {
@@ -114,7 +114,7 @@ async function inBatch(c: ChainCase) {
 }
 
 describe('a call with its own chain, in and out of batch mode', () => {
-  for (const c of CHAIN_CASES) {
+  for (const c of BATCH_ENTRY_CASES.filter((c) => c.chained === true)) {
     const name = `${c.tool} ${JSON.stringify(c.args)}`;
     it(format('%s: the table admits it', name), () => {
       assert.deepStrictEqual(eligible(c.tool, c.args, 'http', 'compact'), {

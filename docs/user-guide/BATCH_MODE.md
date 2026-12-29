@@ -727,9 +727,9 @@ one envelope cannot hold a request built from another's answer. Each is refused
 | `HandlerTest` | when action is cds_result and run_id is given | cds_result: GET /sap/bc/adt/abapunit/results/{run_id}[?withNavigationUris=false] |
 | `HandlerTest` | when action is syntax and object_type is any value but FUNCTION_MODULE | syntax: POST /sap/bc/adt/checkruns?reporters=abapCheckRun for the one object (/checkruns for a package) |
 | `HandlerTest` | when action is atc_status | atc_status: GET /sap/bc/adt/atc/runs/{id} |
-| `HandlerTest` | when action is atc_findings | atc_findings: GET /sap/bc/adt/atc/worklists/{id}?includeExemptedFindings=false |
+| `HandlerTest` | when action is atc_findings | atc_findings: GET /sap/bc/adt/atc/worklists/{id}?includeExemptedFindings=false, then for a finding SAP placed in a class method GET /sap/bc/adt/oo/classes/{name}/objectstructure once per class (#496); each step in a later envelope |
 | `HandlerTest` | when action is atc_results | atc_results: GET /sap/bc/adt/atc/results?createdBy={user}[&centralResult=true][&ageMin=N][&ageMax=N] |
-| `HandlerTest` | when action is atc_result | atc_result: GET /sap/bc/adt/atc/results/{displayId} |
+| `HandlerTest` | when action is atc_result | atc_result: GET /sap/bc/adt/atc/results/{displayId}, then for a finding SAP placed in a class method GET /sap/bc/adt/oo/classes/{name}/objectstructure once per class (#496); each step in a later envelope |
 | `HandlerTransport` | when action is one of add_object, remove_object | PUT /sap/bc/adt/cts/transportrequests/{number} with the one object added or removed |
 | `HandlerTransport` | when action is move_objects | POST /sap/bc/adt/cts/transportrequests/{number}/moveobjects with all the objects given |
 | `HandlerTransport` | when action is sort_and_compress | POST /sap/bc/adt/cts/transportrequests/{number}/sortandcompress |

@@ -36,6 +36,12 @@ export interface HeaderInvocation {
 export interface AdtCallScope {
   /** Inside a call recorded in batch mode: the call is made once. */
   readonly recorded?: true;
+  /**
+   * Recorded into a read envelope: a request built from an earlier answer
+   * is refused there (`envelopeDependentWords`), where batch mode sends it
+   * in a later envelope.
+   */
+  readonly envelope?: true;
   /** Inside a read of an internal batch phase: the phase's identity. */
   readonly phase?: object;
   /** The `withAdtHeaders` call the read is making. */
@@ -54,11 +60,25 @@ export function asRecordedCall<T>(fn: () => T): T {
   return adtCallScope.run({ recorded: true }, fn);
 }
 
+/** Runs `fn` as a call recorded into a read envelope (`asRecordedCall`, and no follow-up). */
+export function asEnvelopeCall<T>(fn: () => T): T {
+  return adtCallScope.run({ recorded: true, envelope: true }, fn);
+}
+
 /**
  * Whether the running call is recorded in batch mode or in a read envelope
- * (`asRecordedCall`): its requests are answered only at the batch end, so a
- * request built from an earlier answer cannot be made.
+ * (`asRecordedCall`, `asEnvelopeCall`): its requests are answered only at
+ * the batch end or the envelope's execution.
  */
 export function inRecordedCall(): boolean {
   return adtCallScope.getStore()?.recorded === true;
+}
+
+/**
+ * Whether the running call is recorded into a read envelope
+ * (`asEnvelopeCall`): there no request built from an earlier answer can be
+ * sent. In batch mode one can: it goes in a later envelope of the batch end.
+ */
+export function inEnvelopeCall(): boolean {
+  return adtCallScope.getStore()?.envelope === true;
 }

@@ -49,7 +49,7 @@ export const atcRunInCall: Note = new Note(
  */
 export const atcStoredResult: Note = new Note(
   minted,
-  "Read a result only after its run has finished. The findings carry SAP's full texts where the worklist the result is loaded into holds them (SAP keeps that worklist seven days); otherwise the answer says first that the texts are short, and why. A finding can already be fixed. Place a finding by its message and statement: its line can be that of a later run (seen on another release).",
+  "Read a result only after its run has finished. The findings carry SAP's long texts where the worklist the result is loaded into holds them (SAP keeps that worklist seven days); otherwise the answer says first that the texts are short, and why. A finding can already be fixed. Place a finding by its message and statement: its position can be that of a later run (seen on another release).",
 );
 
 /** A tool that works under a lock a server instance holds: its state handle goes with every call. */

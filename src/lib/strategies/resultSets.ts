@@ -242,6 +242,10 @@ export const READING_BY_SLOT = {
   waitingRun: structured,
   runStatus: structured,
   findings: structured,
+  // #497: the load into a worklist answers an empty body; an object set is
+  // a worklist document.
+  loadedResult: statusOnly,
+  objectSet: structured,
   resultList: structured,
   checkFailures: structured,
   executionLog: structured,

@@ -93,7 +93,7 @@ export const TOOL_DEFINITION = {
   description: toolDescription({
     tag: 'read-only',
     purpose: purpose(
-      "Reads a stored ATC result by its display ID: its findings with SAP's full texts, and the counts per priority.",
+      "Reads a stored ATC result by its display ID: its findings with SAP's long texts, and the counts per priority.",
     ),
     notes: [atcStoredResult, longRunning],
   }),

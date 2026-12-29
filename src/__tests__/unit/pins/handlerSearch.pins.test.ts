@@ -72,6 +72,26 @@ const RESULTS = document('atc-results-list-central--01-results');
 const RESULT = document(
   'atc-result-by-display-id--01-results-e6ac99b2161f1fe1b5a1e9b68e5cd628',
 );
+/**
+ * #497: the result, then a worklist created, the result loaded into it, the
+ * worklist read (empty: SAP holds no findings of this id there) and its set
+ * of kind ALL — the five requests of a read that falls back to the result.
+ */
+const RESULT_WITH_WORKLIST = [
+  RESULT,
+  {
+    status: 200,
+    headers: { 'Content-Type': 'text/plain' },
+    data: corpusBody('atc-result-texts-equal--02-atc-worklists'),
+  },
+  { status: 200, headers: {}, data: '' },
+  document(
+    'atc-result-texts-unknown--04-worklists-0cc47a1e68c11fe280e75c734fddb5ce',
+  ),
+  document(
+    'atc-result-texts-unknown--05-worklists-0cc47a1e68c11fe280e75c734fddb5ce-all',
+  ),
+];
 const USAGES = document(
   'read-where-used-list-structure--01-informationsystem-usagereferences',
 );
@@ -243,12 +263,42 @@ describe('onprem', () => {
         action: 'atc_result',
         display_id: 'E6AC99B2161F1FE1B5A1E9B68E5CD628',
       },
-      answers: [RESULT],
+      answers: RESULT_WITH_WORKLIST,
       expected: [
         {
           method: 'GET',
           url: '/sap/bc/adt/atc/results/E6AC99B2161F1FE1B5A1E9B68E5CD628',
           headers: { Accept: 'application/xml' },
+          body: undefined,
+        },
+        {
+          method: 'POST',
+          url: '/sap/bc/adt/atc/worklists',
+          headers: { 'Content-Type': 'text/plain', Accept: 'text/plain' },
+          body: '',
+        },
+        {
+          method: 'PUT',
+          url: '/sap/bc/adt/atc/result/worklist/0CC47A1E68C11FE280E75C734FDDB5CE/E6AC99B2161F1FE1B5A1E9B68E5CD628',
+          headers: { Accept: '*/*' },
+          body: undefined,
+        },
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/atc/worklists/0CC47A1E68C11FE280E75C734FDDB5CE?includeExemptedFindings=false',
+          headers: {
+            Accept:
+              'application/atc.worklist.v1+xml, application/vnd.sap.atc.worklist.v1+xml',
+          },
+          body: undefined,
+        },
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/atc/worklists/0CC47A1E68C11FE280E75C734FDDB5CE/00000000000000000000000000000000',
+          headers: {
+            Accept:
+              'application/atc.worklist.v1+xml, application/vnd.sap.atc.worklist.v1+xml',
+          },
           body: undefined,
         },
       ],
@@ -421,12 +471,42 @@ describe('cloud', () => {
         action: 'atc_result',
         display_id: 'E6AC99B2161F1FE1B5A1E9B68E5CD628',
       },
-      answers: [RESULT],
+      answers: RESULT_WITH_WORKLIST,
       expected: [
         {
           method: 'GET',
           url: '/sap/bc/adt/atc/results/E6AC99B2161F1FE1B5A1E9B68E5CD628',
           headers: { Accept: 'application/xml' },
+          body: undefined,
+        },
+        {
+          method: 'POST',
+          url: '/sap/bc/adt/atc/worklists',
+          headers: { 'Content-Type': 'text/plain', Accept: 'text/plain' },
+          body: '',
+        },
+        {
+          method: 'PUT',
+          url: '/sap/bc/adt/atc/result/worklist/0CC47A1E68C11FE280E75C734FDDB5CE/E6AC99B2161F1FE1B5A1E9B68E5CD628',
+          headers: { Accept: '*/*' },
+          body: undefined,
+        },
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/atc/worklists/0CC47A1E68C11FE280E75C734FDDB5CE?includeExemptedFindings=false',
+          headers: {
+            Accept:
+              'application/atc.worklist.v1+xml, application/vnd.sap.atc.worklist.v1+xml',
+          },
+          body: undefined,
+        },
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/atc/worklists/0CC47A1E68C11FE280E75C734FDDB5CE/00000000000000000000000000000000',
+          headers: {
+            Accept:
+              'application/atc.worklist.v1+xml, application/vnd.sap.atc.worklist.v1+xml',
+          },
           body: undefined,
         },
       ],

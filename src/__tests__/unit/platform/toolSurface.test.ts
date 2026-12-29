@@ -357,6 +357,10 @@ describe('the MCP tool surface', () => {
           'offset',
         ],
         'system/RuntimeGetProfilerTraceData': ['name', 'limit', 'offset'],
+        // 26.6.0 (#497, the owner 2026-12-29): a range of a stored ATC
+        // result's findings, `from` and `count`, both optional — without
+        // them every finding, as before.
+        'system/GetATCResult': ['count', 'from'],
         // 26.6.0 (the owner, the bench's round 1): several types in one
         // call, `object_types`, optional, beside `object_type`.
         'search/SearchObject': ['object_types'],

@@ -392,13 +392,13 @@ describe('eligible', () => {
     }
   });
 
-  it('HandlerTransport is eligible by its action: the one-request writes, never a create', () => {
+  it('HandlerTransport is eligible by its action: the one-request writes, and the creates as their own chain', () => {
     const of = (action: string) =>
       eligible('HandlerTransport', { action }, 'http', 'compact');
-    for (const action of ['create_request', 'create_task']) {
-      assert.deepStrictEqual(of(action), { ok: false, reason: 'arguments' });
-    }
     for (const action of [
+      // Their own chain (owner, 2026-12-29): the task typed in a later envelope.
+      'create_request',
+      'create_task',
       'add_object',
       'remove_object',
       'move_objects',
@@ -618,7 +618,9 @@ describe('eligible', () => {
         'objects without a module': { ok: true },
         'object_adt_type FUGR/FF': no,
         'HandlerSearch where_used functionmodule': { ok: true },
-        'HandlerTest syntax FUNCTION_MODULE': no,
+        // Recorded with its own chain (owner, 2026-12-29): the check is
+        // built from the module's metadata, a later envelope.
+        'HandlerTest syntax FUNCTION_MODULE': { ok: true },
         'HandlerDeletionCheck FUNCTION_MODULE': { ok: true },
       },
     );

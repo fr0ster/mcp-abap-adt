@@ -1516,6 +1516,42 @@ export const CHAIN_CASES: readonly BatchEntryCase[] = [
       'POST /sap/bc/adt/atc/runs': 'atc-run-package-with-findings--03-atc-runs',
     },
   },
+  // Round 2 (owner, 2026-12-29): the chains the first inventory left out.
+  {
+    chained: true,
+    tool: 'HandlerTransport',
+    args: {
+      action: 'create_request',
+      description: 'Batch chain',
+      owner: 'DEVELOPER',
+    },
+  },
+  {
+    chained: true,
+    tool: 'HandlerTransport',
+    args: {
+      action: 'create_task',
+      transport_number: TRANSPORT,
+      target_user: 'DEVELOPER',
+    },
+  },
+  {
+    chained: true,
+    tool: 'HandlerTest',
+    args: { action: 'syntax', ...CHAIN_FM },
+    corpus: CHAIN_FM_CORPUS,
+  },
+  {
+    chained: true,
+    tool: 'HandlerWrite',
+    args: {
+      action: 'create',
+      object_type: 'MESSAGE_CLASS_MESSAGE',
+      parent_name: 'ZMSG_A',
+      object_name: '002',
+      msgtext: 'A new message',
+    },
+  },
 ];
 
 export const SAMPLE_CALLS: readonly BatchEntryCase[] = [

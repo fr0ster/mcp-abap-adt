@@ -1,13 +1,12 @@
 /**
- * The transport creates in a communication batch: `CreateTransport`,
- * `HandlerTransport` `create_request` / `create_task` and
- * `CreateTransportTask` type the created task
- * from the create's answer, and `HandlerCreate` with `object_type`
- * `TRANSPORT` is the same create. One envelope cannot hold a request built
- * from another's answer (`src/lib/batch/eligibility.ts`), so none of them is
- * an entry of `tools/batch-handlers.json`: each call is refused
- * `batch_not_recordable`, takes no number, and sends nothing — no connection
- * receives a request, no envelope is executed.
+ * The core transport creates in a communication batch: `CreateTransport`
+ * and `CreateTransportTask` type the created task from the create's answer.
+ * The core set has no batch mode and its read envelopes take reads only, so
+ * neither is an entry of `tools/batch-handlers.json`: each call is refused
+ * `batch_not_recordable`, takes no number, and sends nothing — no
+ * connection receives a request, no envelope is executed. Compact's
+ * `HandlerTransport` `create_request` / `create_task` are recorded with
+ * their own chain (owner, 2026-12-29): `ownChains.test.ts`.
  */
 
 import assert from 'node:assert/strict';
@@ -29,15 +28,6 @@ process.env.SAP_SYSTEM_TYPE = 'onprem';
 
 const CALLS: ReadonlyArray<readonly [string, Record<string, unknown>]> = [
   ['CreateTransport', { description: 'text' }],
-  ['HandlerTransport', { action: 'create_request', description: 'text' }],
-  [
-    'HandlerTransport',
-    {
-      action: 'create_task',
-      transport_number: 'XXXK900001',
-      target_user: 'USER_A',
-    },
-  ],
   [
     'CreateTransportTask',
     { transport_number: 'XXXK900001', target_user: 'USER_A' },

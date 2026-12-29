@@ -64,7 +64,7 @@ describe('the sentence names only what the served schema offers', () => {
           'HandlerWrite',
           fields({
             action: z.enum(['create']),
-            object_type: z.enum(['CLASS', 'MESSAGE_CLASS_MESSAGE']),
+            object_type: z.enum(['CLASS', 'LOCAL_TEST_CLASS']),
           }),
         ),
       ),
@@ -75,7 +75,7 @@ describe('the sentence names only what the served schema offers', () => {
         'HandlerWrite',
         fields({
           action: z.enum(['create']),
-          object_type: z.enum(['MESSAGE_CLASS_MESSAGE']),
+          object_type: z.enum(['LOCAL_TEST_CLASS']),
         }),
       ),
       OUTSIDE_BATCH_SENTENCE,
@@ -86,25 +86,25 @@ describe('the sentence names only what the served schema offers', () => {
     assert.equal(
       tail(
         batchSentence(
-          'HandlerTest',
+          'HandlerRead',
           fields({
-            action: z.enum(['syntax']),
-            object_type: z.enum(['CLASS', 'FUNCTION_MODULE']),
+            part: z.enum(['version_source']),
+            object_type: z.enum(['CLASS', 'DOMAIN']),
           }),
         ),
       ),
-      'When action is syntax and object_type is any value but FUNCTION_MODULE',
+      'When part is version_source and object_type is any value but DOMAIN',
     );
     assert.equal(
       batchSentence(
-        'HandlerTest',
+        'HandlerRead',
         fields({
-          action: z.enum(['syntax']),
+          part: z.enum(['version_source']),
           object_type: z.enum(['CLASS']),
         }),
       ),
-      // Every syntax call is recorded; HandlerTest's other actions have rows of their own.
-      'When action is syntax, recordable: in batch mode a call is recorded under the next number, and its answer comes back under that number after the batch ends.',
+      // Every version_source call is recorded.
+      'When part is version_source, recordable: in batch mode a call is recorded under the next number, and its answer comes back under that number after the batch ends.',
     );
   });
 
@@ -199,10 +199,10 @@ describe('the sentence names only what the served schema offers', () => {
   it('a form that excludes every value offered goes', () => {
     assert.equal(
       batchSentence(
-        'HandlerTest',
+        'HandlerRead',
         fields({
-          action: z.enum(['syntax']),
-          object_type: z.enum(['FUNCTION_MODULE']),
+          part: z.enum(['version_source']),
+          object_type: z.enum(['DOMAIN']),
         }),
       ),
       OUTSIDE_BATCH_SENTENCE,

@@ -256,8 +256,9 @@ activate — each phase its own batch, as a write.
 
 A message class and one message of it are exceptions to what follows: in compact, as in the full
 set, the class's update and delete and the message's create, update and delete are chains of
-requests, each built from the answer before it, so they are refused in batch mode. Both reads and
-the create of a message class are one request each and are recorded.
+requests, each built from the answer before it; batch mode records each as one call, each later
+step in a later envelope of the same `HandlerBatch` `end` (the table below). Both reads and the
+create of a message class are one request each.
 
 Compact `HandlerWrite` `create` is one request for every other type, in batch mode and outside it alike: the
 create request of the type's create alone — no validation, lock, write, check or activation, no
@@ -708,13 +709,14 @@ and a `$batch` part keeps its `ETag` (measured).
 The data tool (compact `HandlerGetData`) is recorded as listed below where it is served: only by
 a binary started with `--enable-data-tools`.
 
-The transport creates are not recorded: `HandlerTransport` `create_request`
-and `create_task` type the task from the create's answer, and the table does not list them. Each
-is refused `batch_not_recordable`, takes no number and sends nothing.
+The transport creates are recorded with their own chain: `HandlerTransport` `create_request`
+and `create_task` type the task from the create's answer, that step in a later envelope of the
+same `HandlerBatch` `end`. So is `HandlerTest` `syntax` of a function module: the check is built
+from the module's metadata, read first.
 
 <!-- batch-handlers:start -->
 
-115 entries, rendered from `tools/batch-handlers.json`. A tool that is not listed is refused in batch mode. A set serves an entry when it serves the tool.
+119 entries, rendered from `tools/batch-handlers.json`. A tool that is not listed is refused in batch mode. A set serves an entry when it serves the tool.
 
 ### Compact sets (`mcp-abap-adt-compact`, `-compact-http`; with `--set ro` the reads)
 
@@ -752,10 +754,13 @@ is refused `batch_not_recordable`, takes no number and sends nothing.
 | `HandlerTest` | when action is unit_result and run_id is given | unit_result: GET /sap/bc/adt/abapunit/results/{run_id}[?withNavigationUris=false] |
 | `HandlerTest` | when action is cds_result and run_id is given | cds_result: GET /sap/bc/adt/abapunit/results/{run_id}[?withNavigationUris=false] |
 | `HandlerTest` | when action is syntax and object_type is any value but FUNCTION_MODULE | syntax: POST /sap/bc/adt/checkruns?reporters=abapCheckRun for the one object (/checkruns for a package) |
+| `HandlerTest` | when action is syntax and object_type is FUNCTION_MODULE | syntax of a function module: GET of its metadata (naming its group), then POST /sap/bc/adt/checkruns?reporters=abapCheckRun built from it; each step in a later envelope |
 | `HandlerTest` | when action is atc_status | atc_status: GET /sap/bc/adt/atc/runs/{id} |
 | `HandlerTest` | when action is atc_findings | atc_findings: GET /sap/bc/adt/atc/worklists/{id}?includeExemptedFindings=false, then for a finding SAP placed in a class method GET /sap/bc/adt/oo/classes/{name}/objectstructure once per class (#496); each step in a later envelope |
 | `HandlerTest` | when action is atc_results | atc_results: GET /sap/bc/adt/atc/results?createdBy={user}[&centralResult=true][&ageMin=N][&ageMax=N] |
 | `HandlerTest` | when action is atc_result | atc_result: GET /sap/bc/adt/atc/results/{displayId}, then for a finding SAP placed in a class method GET /sap/bc/adt/oo/classes/{name}/objectstructure once per class (#496); each step in a later envelope |
+| `HandlerTransport` | when action is create_request | create_request: POST /sap/bc/adt/cts/transportrequests, then GET of the request by the number its answer names (its first task), then, for a task type other than the default, PUT /sap/bc/adt/cts/transportrequests/{task} with that type; each step in a later envelope |
+| `HandlerTransport` | when action is create_task | create_task: POST /sap/bc/adt/cts/transportrequests/{number}/tasks, then, for a task type other than the default, PUT /sap/bc/adt/cts/transportrequests/{task} of the task its answer names, with that type; each step in a later envelope |
 | `HandlerTransport` | when action is one of add_object, remove_object | PUT /sap/bc/adt/cts/transportrequests/{number} with the one object added or removed |
 | `HandlerTransport` | when action is move_objects | POST /sap/bc/adt/cts/transportrequests/{number}/moveobjects with all the objects given |
 | `HandlerTransport` | when action is sort_and_compress | POST /sap/bc/adt/cts/transportrequests/{number}/sortandcompress |
@@ -781,6 +786,7 @@ is refused `batch_not_recordable`, takes no number and sends nothing.
 | `HandlerWrite` | when action is validate | POST the type's validation endpoint (…/validation?objname=…, /cts/transportchecks for a service binding) |
 | `HandlerWrite` | when action is activation_status and run_id is given | GET /sap/bc/adt/activation/runs/{run_id}; with with_long_polling true, GET /sap/bc/adt/activation/runs/{run_id}?withLongPolling=true, which SAP holds until the run ends |
 | `HandlerWrite` | when action is activation_results and run_id is given | GET /sap/bc/adt/activation/results/{run_id} |
+| `HandlerWrite` | when action is create and object_type is MESSAGE_CLASS_MESSAGE | create of a message: GET of its class's document, POST ?_action=LOCK, PUT of the document with the message added under that lock, POST ?_action=UNLOCK; each step in a later envelope |
 | `HandlerWrite` | when action is update and lock_handle is absent and object_type is one of MESSAGE_CLASS, MESSAGE_CLASS_MESSAGE | update of a message class or a message: GET of the document, POST ?_action=LOCK, PUT of the patched document under that lock, POST ?_action=UNLOCK; each step in a later envelope |
 | `HandlerWrite` | when action is one of activate, delete_check, delete and objects is absent and object_adt_type is absent and object_type is FUNCTION_MODULE | activate, delete_check or delete of a function module: GET of its metadata (naming its group), then POST of the activation run, the deletion check or the deletion; each step in a later envelope |
 | `HandlerWrite` | when action is delete and object_type is one of MESSAGE_CLASS, MESSAGE_CLASS_MESSAGE | delete of a message class or a message: POST /sap/bc/adt/deletion/check, then POST /sap/bc/adt/deletion/delete (a message: its class's lock, PUT, unlock); each step in a later envelope |

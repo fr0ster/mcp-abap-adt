@@ -785,6 +785,23 @@
     ]
   },
   {
+    "tool": "HandlerTest",
+    "set": "compact",
+    "handler": "compact-readonly-entries/src/handlers/handleHandlerTest.ts#handleHandlerTest",
+    "chain": true,
+    "sends": "syntax of a function module: GET of its metadata (naming its group), then POST /sap/bc/adt/checkruns?reporters=abapCheckRun built from it; each step in a later envelope",
+    "when": [
+      {
+        "argument": "action",
+        "equals": ["syntax"]
+      },
+      {
+        "argument": "object_type",
+        "equals": ["FUNCTION_MODULE"]
+      }
+    ]
+  },
+  {
     "tool": "HandlerWrite",
     "set": "compact",
     "handler": "compact-readonly-entries/src/handlers/handleHandlerWriteReads.ts#handleHandlerWriteReads",
@@ -841,6 +858,32 @@
       {
         "argument": "run_id",
         "present": true
+      }
+    ]
+  },
+  {
+    "tool": "HandlerTransport",
+    "set": "compact",
+    "handler": "compact-modify/src/handlers/handleHandlerTransport.ts#handleHandlerTransport",
+    "chain": true,
+    "sends": "create_request: POST /sap/bc/adt/cts/transportrequests, then GET of the request by the number its answer names (its first task), then, for a task type other than the default, PUT /sap/bc/adt/cts/transportrequests/{task} with that type; each step in a later envelope",
+    "when": [
+      {
+        "argument": "action",
+        "equals": ["create_request"]
+      }
+    ]
+  },
+  {
+    "tool": "HandlerTransport",
+    "set": "compact",
+    "handler": "compact-modify/src/handlers/handleHandlerTransport.ts#handleHandlerTransport",
+    "chain": true,
+    "sends": "create_task: POST /sap/bc/adt/cts/transportrequests/{number}/tasks, then, for a task type other than the default, PUT /sap/bc/adt/cts/transportrequests/{task} of the task its answer names, with that type; each step in a later envelope",
+    "when": [
+      {
+        "argument": "action",
+        "equals": ["create_task"]
       }
     ]
   },
@@ -1141,6 +1184,23 @@
       {
         "argument": "object_type",
         "equals": ["FUNCTION_MODULE", "ENHANCEMENT_IMPLEMENTATION"]
+      }
+    ]
+  },
+  {
+    "tool": "HandlerWrite",
+    "set": "compact",
+    "handler": "compact-modify/src/handlers/handleHandlerWrite.ts#handleHandlerWrite",
+    "chain": true,
+    "sends": "create of a message: GET of its class's document, POST ?_action=LOCK, PUT of the document with the message added under that lock, POST ?_action=UNLOCK; each step in a later envelope",
+    "when": [
+      {
+        "argument": "action",
+        "equals": ["create"]
+      },
+      {
+        "argument": "object_type",
+        "equals": ["MESSAGE_CLASS_MESSAGE"]
       }
     ]
   },

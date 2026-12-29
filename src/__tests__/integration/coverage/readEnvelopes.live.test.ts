@@ -4,7 +4,8 @@
  * owner): an envelope created, listed and discarded; another created, a read
  * of the first shared class the configuration names recorded into it, and
  * executed — the read answered under its number as it answers outside the
- * envelope.
+ * envelope; and a read with its own chain (where-used over every type)
+ * answered the same way.
  *
  * Nothing is created, changed or deleted in the system.
  */
@@ -95,6 +96,38 @@ liveSuite(['onprem', 'cloud'], 'read envelopes', () => {
       const answers = payloadOf(executed.text);
       assert.ok(Array.isArray(answers), executed.text);
       assert.equal(member(answers[0], 'number'), 1);
+      const content = member(answers[0], 'content');
+      const text = Array.isArray(content) ? member(content[0], 'text') : '';
+      assert.equal(text, outside.text);
+    });
+
+    // A read with its own chain (owner, 2026-12-29): where-used with
+    // enable_all_types reads its scope first and builds the usage request
+    // from it, a later envelope of the same execution.
+    it('ExecuteReadEnvelope answers a read with its own chain under its number, as outside the envelope', async () => {
+      const read = {
+        object_type: 'class',
+        object_name: sharedClass(),
+        enable_all_types: true,
+      };
+      const outside = await livePrepare('GetWhereUsed', read);
+      const handle = await created();
+      const recorded = await livePrepare('GetWhereUsed', {
+        ...read,
+        envelope_handle: handle,
+      });
+      assert.deepStrictEqual(payloadOf(recorded.text), {
+        envelope_handle: handle,
+        number: 1,
+      });
+      const executed = await liveCall('ExecuteReadEnvelope', {
+        envelope_handle: handle,
+      });
+      succeeded('ExecuteReadEnvelope', executed);
+      const answers = payloadOf(executed.text);
+      assert.ok(Array.isArray(answers), executed.text);
+      assert.equal(member(answers[0], 'number'), 1);
+      assert.equal(member(answers[0], 'isError'), undefined, executed.text);
       const content = member(answers[0], 'content');
       const text = Array.isArray(content) ? member(content[0], 'text') : '';
       assert.equal(text, outside.text);

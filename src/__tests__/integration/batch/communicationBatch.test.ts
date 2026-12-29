@@ -62,6 +62,7 @@ import { getDefaultEnvironment } from '@modelcontextprotocol/sdk/client/stdio.js
 import { repositoryRoot } from '../../helpers/repoRoot';
 import {
   assertNotSharedDependency,
+  getSharedDependenciesConfig,
   getTestCase,
   loadTestConfig,
   resolvePackageName,
@@ -78,6 +79,16 @@ import {
 } from '../helpers/testers/hardMode';
 
 const testLogger = createTestLogger('communication-batch');
+
+/** The first shared function module the configuration names, with its group: read only. */
+function sharedFunctionModule(): { name: string; group: string } {
+  const first = getSharedDependenciesConfig()?.function_modules?.[0];
+  const group = first?.group;
+  if (first === undefined || group === undefined || group === '') {
+    throw new Error('the test config names no shared function module');
+  }
+  return { name: first.name.toUpperCase(), group: group.toUpperCase() };
+}
 
 const REPO = repositoryRoot(__dirname);
 const MARKER = 'batch-communication-live';
@@ -616,7 +627,9 @@ async function runOn(kind: Kind, testCase: any): Promise<void> {
     // the class with every type reads its scope first and builds the usage
     // read from that answer, the later step in a later envelope of the same
     // end; the class's outline beside it. Each answers what its direct call
-    // answers.
+    // answers. A shared function module's syntax check (read only) builds
+    // the check from the module's metadata, read first.
+    const module = sharedFunctionModule();
     const ownChains: Call[] = [
       {
         tool: 'HandlerSearch',
@@ -635,17 +648,31 @@ async function runOn(kind: Kind, testCase: any): Promise<void> {
           part: 'outline',
         },
       },
+      {
+        tool: 'HandlerTest',
+        args: {
+          action: 'syntax',
+          object_type: 'FUNCTION_MODULE',
+          object_name: module.name,
+          parent_name: module.group,
+        },
+      },
     ];
     const chained = await phase(
       served,
       kind,
-      'own chains (where-used, outline)',
+      'own chains (where-used, outline, syntax of a function module)',
       ownChains,
     );
-    expectAllAnswered('own chains (where-used, outline)', ownChains, chained);
-    // The scope read, the usage read and the outline: three requests at least.
+    expectAllAnswered(
+      'own chains (where-used, outline, syntax of a function module)',
+      ownChains,
+      chained,
+    );
+    // The scope read, the usage read, the outline, the module's metadata and
+    // its check: five requests at least.
     assert.ok(
-      (chained.summary.sent ?? 0) >= 3,
+      (chained.summary.sent ?? 0) >= 5,
       JSON.stringify(chained.summary),
     );
     for (const [index, call] of ownChains.entries()) {

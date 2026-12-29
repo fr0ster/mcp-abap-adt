@@ -59,9 +59,24 @@ mock.method(
       makeAdtRequest: async (options: IAbapRequestOptions) => {
         await opened;
         spec.logger?.debug(`Executing ${options.method} request`);
-        // A refusal's line as the connection writes it: its body previewed
-        // in the meta's `data`, as a connection that bounds none would.
+        // A refusal's line as connection 25.3.0 writes it: its body
+        // previewed in the meta's `data` only with the wire log on, at most
+        // min(200, the limit) characters; none at all otherwise.
         if (options.url.endsWith('/refused')) {
+          const rfc = spec.transport === 'rfc' ? spec.rfc : undefined;
+          const limit =
+            rfc?.logWire === true
+              ? Math.min(200, rfc.maxLoggedBodyChars ?? 2000)
+              : 0;
+          spec.logger?.error('Request failed: 500', {
+            status: 500,
+            ...(limit > 0 ? { data: REFUSAL_BODY.slice(0, limit) } : {}),
+          });
+          throw new Error('refused');
+        }
+        // A connection that previews past the limit: the server's own clip
+        // on the `[CONN]` line is what bounds it.
+        if (options.url.endsWith('/overshown')) {
           spec.logger?.error('Request failed: 500', {
             status: 500,
             data: REFUSAL_BODY.slice(0, 200),
@@ -280,27 +295,27 @@ describe('DEBUG_CONNECTORS alone: the connection’s lines carry the exchange’
 describe('a refusal’s body on the connection’s line: never beyond the configured limit', () => {
   for (const [label, env, shown] of [
     [
-      'DEBUG_CONNECTORS alone (no wire log): its size alone',
+      'DEBUG_CONNECTORS alone (no wire log): no body, no size',
       { DEBUG_CONNECTORS: 'true' },
-      '(200 chars, not logged)',
+      undefined,
     ],
     [
-      'DEBUG_RFC_BODY_CHARS=0: its size alone',
+      'DEBUG_RFC_BODY_CHARS=0: no body, no size',
       {
         DEBUG_CONNECTORS: 'true',
         DEBUG_RFC_WIRE: 'true',
         DEBUG_RFC_BODY_CHARS: '0',
       },
-      '(200 chars, not logged)',
+      undefined,
     ],
     [
-      'DEBUG_RFC_BODY_CHARS=5: five characters, then its size',
+      'DEBUG_RFC_BODY_CHARS=5: five characters',
       {
         DEBUG_CONNECTORS: 'true',
         DEBUG_RFC_WIRE: 'true',
         DEBUG_RFC_BODY_CHARS: '5',
       },
-      '<exc>… (200 chars)',
+      '<exc>',
     ],
   ] as const) {
     it(label, async () => {
@@ -324,13 +339,43 @@ describe('a refusal’s body on the connection’s line: never beyond the config
         .split('\n')
         .filter((line) => line.includes('Request failed: 500'));
       assert.ok(failed.length > 0, all);
-      for (const line of failed) {
-        assert.ok(
-          line.endsWith(` {"status":500,"data":${JSON.stringify(shown)}}`),
-          line,
-        );
-      }
+      const meta =
+        shown === undefined
+          ? ' {"status":500}'
+          : ` {"status":500,"data":${JSON.stringify(shown)}}`;
+      for (const line of failed) assert.ok(line.endsWith(meta), line);
       assert.equal(all.includes('x'.repeat(6)), false, all);
     });
   }
+
+  it('a connection previewing past the limit: the [CONN] line clips it (DEBUG_RFC_BODY_CHARS=0: its size alone)', async () => {
+    process.env.DEBUG_CONNECTORS = 'true';
+    process.env.DEBUG_RFC_WIRE = 'true';
+    process.env.DEBUG_RFC_BODY_CHARS = '0';
+    const connection = createAbapConnection(
+      rfcConfig as never,
+      credential,
+      undefined,
+      undefined,
+      undefined,
+      'onprem',
+    );
+    await assert.rejects(
+      inToolCall(42, () =>
+        connection.makeAdtRequest({ ...REQUEST, url: '/sap/bc/adt/overshown' }),
+      ),
+    );
+    const all = written.join('');
+    const failed = all
+      .split('\n')
+      .filter((line) => line.includes('Request failed: 500'));
+    assert.ok(failed.length > 0, all);
+    for (const line of failed) {
+      assert.ok(
+        line.endsWith(' {"status":500,"data":"(200 chars, not logged)"}'),
+        line,
+      );
+    }
+    assert.equal(all.includes('x'.repeat(6)), false, all);
+  });
 });

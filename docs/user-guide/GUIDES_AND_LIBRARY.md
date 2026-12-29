@@ -169,8 +169,8 @@ action and one object. A query no tool's own words answer, such as `business rul
 tasks that speak of it.
 Repository and version history actions appear in the tool hints for search, package, program and DDIC reads. See [Compact repository reads](COMPACT_REPOSITORY_READS.md).
 
-The output schemas are listed where the server sends structured content (`--structured-content`),
-as for every tool. The guidance (the instructions, the index, the scripts guide) points to the
+Their output schemas are not listed: core's `tools/list` carries none (26.6.0); with
+`--structured-content` they send structured content all the same, as every core tool does. The guidance (the instructions, the index, the scripts guide) points to the
 guide tools where they are served. The four tools keep the
 rules every tool's description keeps (one sentence of the function, at most 160 characters, opening
 with the verb of its action) and carry search texts in `tools/tool-search.json`, as every tool does.

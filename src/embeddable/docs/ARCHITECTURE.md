@@ -1397,9 +1397,14 @@ export async function handleCreatePackage(context: HandlerContext, args: CreateP
 
 `BaseMcpServer` accepts `structuredContent?: boolean`
 (default false). The switch is applied at the SDK registration boundary: off
-omits both the listed `outputSchema` and returned `structuredContent` over MCP.
-On pairs the variant/access-narrowed schema with its structured result, including
-explicit background, envelope and batch acknowledgment arms where served. Admission,
+omits returned `structuredContent` over MCP. On, every answer carries it; an
+instance of the compact family (`toolSetKind`) also lists the variant/access-narrowed
+schema beside it, including explicit background, envelope and batch acknowledgment
+arms where served. An instance of the core family lists no `outputSchema` for
+the tools it registers (owner, 2026-12-29: it was 96 KB of the analysis profile's
+237 KB `tools/list`); their structured answers are sent unlisted, unchanged. A
+registry that registers its own tools (`registerAllTools`) lists them as it
+registers them. Admission,
 direct handler calls, recording, background storage and script dispatch keep both
 channels internally, preserving the legacy content and error flag. A registry
 exported by `HandlerExporter.createRegistry()` follows the receiving server's

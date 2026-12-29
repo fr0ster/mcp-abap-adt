@@ -327,8 +327,11 @@ failure semantics, and per-item failures keep their association with the result.
 Deferred and recorded acknowledgments have explicit arms; retrieval keeps the
 completed result's associated data.
 
-The final MCP registration switch controls both schema listing and structured
-delivery (default false: neither `outputSchema` nor `structuredContent` over MCP).
+The final MCP registration switch controls structured delivery (default false:
+no `structuredContent` over MCP) and, on compact, the schema listing beside it.
+Core's `tools/list` carries no `outputSchema` (owner, 2026-12-29): its structured
+answers are sent unlisted, and the definition's schema still decides which answers
+are structured.
 Direct handlers and scripts always retain the structured value where a tool produces
 it. See [record fields, totals and covered compact routes](../user-guide/AVAILABLE_TOOLS.md#structured-answers)
 and [handler API](../../src/lib/handlers/README.md#structured-answers).

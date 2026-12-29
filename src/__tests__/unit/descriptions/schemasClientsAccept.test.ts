@@ -13,11 +13,18 @@
  * Walked as a client receives them: `tools/list` of every set — core,
  * core-ro, compact, compact-ro, tiny and their -ro and Streamable HTTP
  * twins — over stdio and Streamable HTTP, on each system type, with
- * structured content on (the output schemas are listed only then), every
- * tool's `inputSchema` and `outputSchema`, every nested schema.
+ * structured content on (the output schemas are listed only then, and
+ * only by compact: core lists none, owner 2026-12-29), every tool's
+ * `inputSchema` and `outputSchema`, every nested schema. Since core lists
+ * none, every set's definitions are walked as well: their output schemas
+ * as `outputJsonSchema` publishes them, what an embedder's own
+ * registration (`HandlerExporter.registerOnServer`) lists.
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { outputJsonSchema } from '../../../lib/structuredAnswers';
+import { registryOf } from '../../../lib/toolSet';
+import { servedDefinition } from '../../../lib/variantToolSet';
 import {
   tinyHttpReadOnlyToolSet,
   tinyHttpToolSet,
@@ -88,6 +95,35 @@ describe('every published schema is one the clients accept', () => {
                   `${transport} ${systemType} ${tool.name} ${which}${place}`,
                 );
           }
+      assert.deepEqual([...new Set(found)], []);
+    });
+    // Compact's definitions carry no output schema of their own: what it
+    // lists is walked above.
+    if (kind.startsWith('compact')) continue;
+    it(`${kind}: no array-valued items and no additionalItems in a definition's output schema`, () => {
+      const found: string[] = [];
+      let walked = 0;
+      for (const transport of TRANSPORTS)
+        for (const group of registryOf(set, transport, {
+          dataTools: true,
+        }).getHandlerGroups())
+          for (const { toolDefinition } of group.getHandlers())
+            for (const variant of ['onprem', 'cloud'] as const) {
+              const schema = servedDefinition(
+                toolDefinition,
+                variant,
+              )?.outputSchema;
+              if (schema === undefined) continue;
+              walked += 1;
+              for (const place of refusedConstructs(
+                outputJsonSchema(schema),
+                '',
+              ))
+                found.push(
+                  `${transport} ${variant} ${toolDefinition.name} outputSchema${place}`,
+                );
+            }
+      assert.ok(walked > 0, `${kind}: no definition has an output schema`);
       assert.deepEqual([...new Set(found)], []);
     });
   }

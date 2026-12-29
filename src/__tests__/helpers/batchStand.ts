@@ -192,6 +192,7 @@ class StandServer extends BaseMcpServer {
       accessChecks?: IAccessChecks;
       structuredContent?: boolean;
       partsPerEnvelope?: number;
+      toolSetKind?: 'core' | 'compact';
     } = {},
   ) {
     super({
@@ -201,6 +202,9 @@ class StandServer extends BaseMcpServer {
       systemType: 'onprem',
       batch: owner,
       structuredContent: extra.structuredContent === true,
+      ...(extra.toolSetKind !== undefined
+        ? { toolSetKind: extra.toolSetKind }
+        : {}),
       ...(heldLocks !== undefined ? { heldLocks } : {}),
       ...(envelopes !== undefined ? { envelopes } : {}),
       ...(stateHandleArgument === true ? { stateHandleArgument: true } : {}),
@@ -283,6 +287,8 @@ export interface StandOptions {
   accessChecks?: IAccessChecks;
   /** The consumer's parts per envelope (`partsPerEnvelope`); absent, the default. */
   partsPerEnvelope?: number;
+  /** The instance's family (`toolSetKind`); absent, the server's own default. */
+  toolSetKind?: 'core' | 'compact';
 }
 
 /**
@@ -365,6 +371,9 @@ export async function batchStand(options: StandOptions): Promise<Stand> {
         : {}),
       ...(options.partsPerEnvelope !== undefined
         ? { partsPerEnvelope: options.partsPerEnvelope }
+        : {}),
+      ...(options.toolSetKind !== undefined
+        ? { toolSetKind: options.toolSetKind }
         : {}),
     },
   );

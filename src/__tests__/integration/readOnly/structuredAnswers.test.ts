@@ -29,7 +29,6 @@ import {
   assertMediumText,
   assertTerseText,
   checkedAnswer,
-  checkedPublishedAnswer,
   typedArm,
 } from '../../unit/structuredAnswers/checkAnswer';
 import {
@@ -540,7 +539,7 @@ liveSuite(
       assert.equal(located.source_hash, whole.source_hash);
     });
 
-    it('stdio publishes structured answers only with --structured-content', async () => {
+    it('stdio sends structured answers only with --structured-content, and lists no output schema', async () => {
       const cfg = loadTestConfig();
       const args = { class_name: configured('class_name'), part: 'source' };
       const content = await handlerContent(GetClass.name, args);
@@ -556,17 +555,14 @@ liveSuite(
             (item) => item.name === GetClass.name,
           );
           assert.ok(tool);
-          assert.equal(tool.outputSchema !== undefined, enabled);
+          // Core's tools/list carries no output schema (owner, 2026-12-29).
+          assert.equal(tool.outputSchema, undefined);
           const result = await server.call(GetClass.name, args);
           assert.equal(result.isError, false);
           assert.deepEqual(result.content, content);
           assert.equal(result.structuredContent !== undefined, enabled);
-          if (enabled) {
-            // The actual listing may additionally include deferred-answer arms.
-            assert.ok(tool.outputSchema);
-            await checkedAnswer(GetClass.outputSchema, result);
-            await checkedPublishedAnswer(tool, result);
-          }
+          // The definition's schema is still the structured answer's contract.
+          if (enabled) await checkedAnswer(GetClass.outputSchema, result);
         } finally {
           await server.close();
         }

@@ -39,7 +39,10 @@ const create = mock.method(
   createConnectionModule,
   'createConnection',
   // A connection's request member: the factory decodes its bodies.
+  // Its transport too: the factory numbers each request it sends (`try`)
+  // when a wire log is on.
   (_spec: createConnectionModule.ConnectionSpec) => ({
+    transport: { send: async () => ({ status: 200, data: '', headers: {} }) },
     getSessionId: () => null,
     makeAdtRequest: async () => ({ status: 200, data: '', headers: {} }),
   }),

@@ -744,7 +744,7 @@ is stated.
 - `DEBUG_CONNECTORS` - Enable connector debug logging (true|false): the
   connection's own lines on stderr, `[CONN <prefix>] …`, with the prefix of the
   wire lines below; a body in a line's meta no longer than the wire's limit
-  (its size alone without the wire log). It turns on no other switch. A
+  (no body and no size without the wire log, or at a limit of `0`). It turns on no other switch. A
   script's `mcp.rfcCall` writes its call and its answer as `[CONN <prefix>]`,
   without the JSON
 - `DEBUG_HTTP_WIRE` - Every HTTP exchange on stderr (true|1), each line

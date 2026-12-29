@@ -268,7 +268,7 @@ answer, and both with the call, exactly — never by time or by order:
 |---|---|
 | `conn` | The connection: its `sap-adt-connection-id` (the header it sends on every request), read when the connection is first named and the same for its whole life; `w<k>`, unique in the process, for a connection that states none. |
 | `x` | The exchange: one call of the connection's `makeAdtRequest`, numbered in the process, one counter for every connection, so no two exchanges share it. |
-| `try` | The exchange's wire request under way: the k-th request the connection's transport sent for it — the first attempt, a CSRF token fetch, each resend after a CSRF refusal or a renewed credential. A line written while the k-th is under way, or after it answered, carries `try=k`; the request's own lines, written before anything is sent, carry `try=-`; the answer's line carries the attempt that answered. Exact, because one exchange sends its requests one after the other. |
+| `try` | The exchange's wire request under way: the k-th request the connection's transport sent for it — the first attempt, a CSRF token fetch, each resend after a CSRF refusal or a renewed credential. A line written while the k-th is under way, or after it answered, carries `try=k`; the request's own lines, written before anything is sent, carry `try=-`; the answer's line carries the attempt that answered, a thrown one's line the attempt whose request produced what the connection threw (by identity; `-` when no request did). `try` counts the transport's sends: a redirect hop or a socket-level resend happens inside one send, so inside one `try`. Exact, because one exchange sends its requests one after the other. |
 | `rid` | The `sap-adt-request-id` the caller's headers state. `-` when the caller states none: the connection then mints one after this log's wrapper and puts it on nothing it answers, so the wrapper cannot show it. |
 | `call` | The `tools/call` the request serves: its number in the server's process, from 1 — unique across every client and session. Inside a script run, the call that started the run (its startup), the stopping call (its cleanup after a stop). `-` outside any call (a keep-alive ping, a logon outside a call). |
 | `rpc` | The same call's JSON-RPC id as its client sent it — unique only within that client's session; `-` where `call` is. |
@@ -295,6 +295,17 @@ part — a meta object, a header list — then parses as written). One exchange,
 The request's lines are the request as the caller handed it, once per
 exchange; a resend is not printed again — its number is on the lines the
 connection writes about it (`DEBUG_CONNECTORS`) and on the answer's.
+
+**A syntax check replayed on a fresh session is not told apart.** When SAP
+refuses a stateless `POST /sap/bc/adt/checkruns` with a CSRF 403 that proves
+the session gone, the connection (`withCheckRelogon`, connection 25.3.0)
+logs on with a new connection and sends the check again on it. That new
+connection is built inside the connection's `createConnection`, from the
+same spec — the same logger and wire logger —, and is handed to nothing the
+server can see: its lines arrive with the original connection's `conn`, the
+exchange's `x`, and the `try` of the original connection's last request
+(its transport's sends are not counted). Pairing those lines with the
+replacement connection needs a hook in the connection; the server has none.
 
 Only HTTP connections built by the server's factory are logged here.
 
@@ -377,10 +388,12 @@ line as before.
 A body in a line's meta (the connection's refusal preview, `data`) is shown
 no further than the wire's own limit: with the wire log on
 (`DEBUG_HTTP_WIRE`, `DEBUG_RFC_WIRE`) clipped at `DEBUG_HTTP_BODY_CHARS` /
-`DEBUG_RFC_BODY_CHARS`, without it none. The limits are handed to the
-connection (`http`, `rfc`: `logWire`, `maxLoggedBodyChars`), which bounds its
-preview itself; the server clips a meta body field to the same limit on the
-`[CONN]` line besides — its size alone, `(<n> chars, not logged)`, at `0`.
+`DEBUG_RFC_BODY_CHARS` (at most 200 characters); without the wire log, or at
+`0`, the line carries no body and no size — the connection previews none.
+The limits are handed to the connection (`http`, `rfc`: `logWire`,
+`maxLoggedBodyChars`), which bounds its preview itself; the server clips a
+meta body field to the same limit on the `[CONN]` line besides, should a
+connection hand it more (`(<n> chars, not logged)` at `0`).
 
 Shows the connection layer's own lines: the session, CSRF token management,
 cookie handling, each request it executes and each refusal. It turns on no

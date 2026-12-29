@@ -358,14 +358,30 @@ describe('GetATCResult: neither the worklist nor its ALL set is the result', () 
       `The findings carry SAP's short texts from the stored result: neither the worklist ${LEFT_OUT.worklist} (2 finding(s)) nor its object set of kind ALL (4) holds the result's 5 findings.`,
     );
     assert.deepStrictEqual(messagesOf(answer), titlesOf(LEFT_OUT.result));
+    assert.ok(
+      answer.findings.every(
+        (f: { short_text?: true }) => f.short_text === true,
+      ),
+      JSON.stringify(answer.findings),
+    );
     assert.equal(answer.worklist_id, LEFT_OUT.worklist);
     assert.equal('no_longer_reported' in answer, false);
   });
 
-  it('terse: the note is the first line', async () => {
+  it('terse: the note is the first line, every row marked short', async () => {
     const { text } = await call(
       sapOf(LEFT_OUT_STEPS, leftOutAnswers(DIFFERS_ALL)),
       { display_id: LEFT_OUT.id, detail: 'terse' },
+    );
+    const lines = text.split('\n');
+    const header = lines.findIndex((line) => line.startsWith('object\t'));
+    const column = (lines[header] ?? '').split('\t').indexOf('short_text');
+    const rows = lines.slice(header + 1).filter((line) => line !== '');
+    assert.equal(rows.length, 5, text);
+    assert.deepStrictEqual(
+      rows.map((row) => row.split('\t')[column]),
+      ['yes', 'yes', 'yes', 'yes', 'yes'],
+      text,
     );
     assert.ok(
       text

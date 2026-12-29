@@ -337,12 +337,17 @@ export async function readResultTexts(
         ...rest,
       },
     });
+  // Every finding carries the short text, so every one says so: a row read
+  // without the note is not taken for the worklist's.
   const fallBack = (why: string, worklistId: string | undefined) =>
-    answered(result.findings, {
-      worklist_id: worklistId,
-      no_longer_reported: [],
-      note: shortTexts(why),
-    });
+    answered(
+      result.findings.map((finding) => ({ ...finding, short_text: true })),
+      {
+        worklist_id: worklistId,
+        no_longer_reported: [],
+        note: shortTexts(why),
+      },
+    );
   const chosen = (
     same: { readonly findings: AtcFindingFull[]; readonly short: number },
     worklistId: string,

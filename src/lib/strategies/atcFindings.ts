@@ -126,9 +126,10 @@ export interface AtcFindingFull extends AtcFinding {
   /** Which kinds of quick fix the finding offers. */
   quickfixes?: AtcQuickfixFlags | undefined;
   /**
-   * `true` on a finding `GetATCResult` took from the stored result beside
-   * the worklist's (#497): an exempted finding the worklist lacks, its
-   * `message` SAP's short text. Absent on every other finding.
+   * `true` on a finding `GetATCResult` took from the stored result (#497),
+   * its `message` SAP's short text: an exempted finding the worklist lacks,
+   * or every finding when the answer is the result's own. Absent on every
+   * other finding.
    */
   short_text?: true | undefined;
 }
@@ -224,7 +225,7 @@ export const RESULT_FINDINGS_LISTS: RowSchemas<{
         {
           name: 'short_text',
           means:
-            "yes when its message is SAP's short text while other findings carry the worklist's",
+            "yes when its message is SAP's short text from the stored result",
           cell: (finding) => (finding.short_text === true ? 'yes' : ''),
         },
       ],

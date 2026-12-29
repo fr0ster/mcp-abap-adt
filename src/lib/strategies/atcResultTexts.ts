@@ -128,10 +128,11 @@ function isExempted(finding: AtcFindingFull): boolean {
 
 /**
  * The worklist's findings when they are the result's — equal as a multiset
- * of identities, equal findings counted — else `undefined`. A result finding
- * marked exempted that the worklist lacks is no difference: as many of the
- * equal ones as are missing must be exempted, and those are taken from the
- * result, `short_text` set.
+ * of identities, equal findings counted — else `undefined`, in the result's
+ * order: it is the truth for the set and the total, so a page of it is the
+ * same whichever path answers. A result finding marked exempted that the
+ * worklist lacks is no difference: as many of the equal ones as are missing
+ * must be exempted, and those are taken from the result, `short_text` set.
  */
 export function sameFindings(
   result: readonly KeyedFinding[],
@@ -143,25 +144,29 @@ export function sameFindings(
     if (same === undefined) expected.set(identity, [finding]);
     else same.push(finding);
   }
-  const seen = new Map<string, number>();
-  for (const { identity } of worklist) {
-    const count = (seen.get(identity) ?? 0) + 1;
-    if (count > (expected.get(identity)?.length ?? 0)) return undefined;
-    seen.set(identity, count);
+  const supplied = new Map<string, AtcFindingFull[]>();
+  for (const { finding, identity } of worklist) {
+    const same = supplied.get(identity) ?? [];
+    if (same.length === (expected.get(identity)?.length ?? 0)) return undefined;
+    same.push(finding);
+    supplied.set(identity, same);
   }
-  const findings = worklist.map(({ finding }) => finding);
-  let short = 0;
+  const taken = new Set<AtcFindingFull>();
   for (const [identity, equal] of expected) {
-    const missing = equal.length - (seen.get(identity) ?? 0);
+    const missing = equal.length - (supplied.get(identity)?.length ?? 0);
     if (missing === 0) continue;
     const exempted = equal.filter(isExempted);
     if (exempted.length < missing) return undefined;
-    for (const finding of exempted.slice(0, missing)) {
-      findings.push({ ...finding, short_text: true });
-      short += 1;
-    }
+    for (const finding of exempted.slice(0, missing)) taken.add(finding);
   }
-  return { findings, short };
+  const findings: AtcFindingFull[] = [];
+  for (const { finding, identity } of result) {
+    const next = taken.has(finding)
+      ? undefined
+      : supplied.get(identity)?.shift();
+    findings.push(next ?? { ...finding, short_text: true });
+  }
+  return { findings, short: taken.size };
 }
 
 /** The objects of the `ALL` set the loaded set holds no finding of, with their counts. */

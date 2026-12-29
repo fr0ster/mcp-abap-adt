@@ -258,7 +258,12 @@ describe('GetATCResult: the loaded set is short of objects', () => {
       LEFT_OUT_STEPS.worklist,
       LEFT_OUT_STEPS.all,
     ]);
-    assert.deepStrictEqual(messagesOf(answer), titlesOf(LEFT_OUT.all));
+    // The ALL set's texts, in the result's order.
+    assert.deepStrictEqual(
+      [...messagesOf(answer)].sort(),
+      [...titlesOf(LEFT_OUT.all)].sort(),
+    );
+    assert.deepStrictEqual(linesAnswered(answer), linesOf(LEFT_OUT.result));
     assert.deepStrictEqual(answer.no_longer_reported, [
       {
         object: 'ZLC_S4_REMEDIATION_2_8',
@@ -687,10 +692,8 @@ describe('GetATCResult: a part of the findings', () => {
       [5, 3, 3],
     );
     assert.deepStrictEqual(
-      [...answered.findings, ...second.findings].map(
-        (f: { message: string }) => f.message,
-      ),
-      titlesOf(LEFT_OUT.all),
+      linesAnswered({ findings: [...answered.findings, ...second.findings] }),
+      linesOf(LEFT_OUT.result),
     );
     assert.deepStrictEqual(
       second.no_longer_reported,
@@ -742,6 +745,51 @@ describe('GetATCResult: a part of the findings', () => {
         'from 5 lies past the findings: the result has 4 finding(s).',
       ),
       text,
+    );
+  });
+});
+
+/** The line of every finding of a document (`#start=LINE,`), in order. */
+function linesOf(document: string): number[] {
+  const lines: number[] = [];
+  const marker = '#start=';
+  let at = document.indexOf(marker);
+  while (at >= 0) {
+    const start = at + marker.length;
+    const end = document.indexOf(',', start);
+    lines.push(Number(document.slice(start, end)));
+    at = document.indexOf(marker, end);
+  }
+  return lines;
+}
+
+const linesAnswered = (answer: { findings: Array<{ line: number }> }) =>
+  answer.findings.map((finding) => finding.line);
+
+describe('GetATCResult: the findings in the stored result’s order, whichever path answers', () => {
+  it('the ALL set answers in the result’s order, not its own', async () => {
+    assert.notDeepStrictEqual(linesOf(LEFT_OUT.all), linesOf(LEFT_OUT.result));
+    const answer = await full(sapOf(LEFT_OUT_STEPS, leftOutAnswers()), {
+      display_id: LEFT_OUT.id,
+    });
+    assert.equal('note' in answer, false, answer.note);
+    assert.deepStrictEqual(linesAnswered(answer), linesOf(LEFT_OUT.result));
+  });
+
+  it('a page from the result itself and the next from the ALL set neither overlap nor skip', async () => {
+    const first = await full(
+      sapOf(LEFT_OUT_STEPS, leftOutAnswers(DIFFERS_ALL)),
+      { display_id: LEFT_OUT.id, from: 1, count: 3 },
+    );
+    assert.ok(first.note.includes('neither'), first.note);
+    const second = await full(sapOf(LEFT_OUT_STEPS, leftOutAnswers()), {
+      display_id: LEFT_OUT.id,
+      from: 4,
+    });
+    assert.equal('note' in second, false, second.note);
+    assert.deepStrictEqual(
+      [...linesAnswered(first), ...linesAnswered(second)],
+      linesOf(LEFT_OUT.result),
     );
   });
 });

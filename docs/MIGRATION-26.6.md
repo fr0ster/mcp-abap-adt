@@ -600,8 +600,9 @@ with SAP's full texts, when they are the result's (#497); the requests it sends 
   and why — the worklist was refused, or its findings are not the result's;
 - `no_longer_reported` lists the objects whose findings the loaded set left out (the answer then
   comes from the worklist's set of kind `ALL`), `worklist_id` the worklist read;
-- an exempted finding the worklist lacks is taken from the result with `short_text: true`
-  (exemptions were not measured on a live system);
+- the findings come in the stored result's order, whichever document answered; each keeps the
+  result's exemption, and an exempted finding the worklist lacks is taken from the result with
+  `short_text: true` (exemptions were not measured on a live system);
 - `raw` is the array of every response, not the one document;
 - each call leaves one worklist in SAP, a session entity of the user that SAP removes after seven
   days; the tool stays a read.

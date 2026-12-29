@@ -301,8 +301,10 @@ Only HTTP connections built by the server's factory are logged here.
 ### DEBUG_RFC_WIRE=true
 
 The RFC twin: the request headers and both bodies the connection's RFC
-transport carries (`RFC HEADERS: …`, `RFC BODY …`, `RFC RESPONSE BODY: …`,
-`RFC → <method> <uri>`, `RFC ← <status>`), clipped at `DEBUG_RFC_BODY_CHARS`.
+transport carries (`RFC[<c>/<r>] → <method> <uri>`, `RFC[<c>/<r>] HEADERS: …`,
+`RFC[<c>/<r>] BODY (<n> chars): …`, `RFC[<c>/<r>] ← <status> (<n> bytes)`,
+`RFC[<c>/<r>] RESPONSE BODY: …`; `<c>/<r>` the connection and request ids it
+sent, see below), clipped at `DEBUG_RFC_BODY_CHARS`.
 Each reaches stderr — whatever logger the server built the connection with —
 as `[WIRE <prefix>] <LEVEL> <message>`, the same prefix as an HTTP exchange's
 lines: `conn`, the request's `x` and `try` (the transport writes its lines
@@ -342,9 +344,10 @@ its transport (above).
 
 The wire wrapper sees a request before the connection adds its
 `sap-adt-request-id`, so `rid` is `-` unless the caller stated one. The
-connection installed today, `@mcp-abap-adt/connection` 25.2.3, puts that id on
-no line and no answer. **From connection 25.2.4** its own lines name the ids
-it sent (`ADT[<connection>/<request>]`, `RFC[<connection>/<request>]`); with
+connection (`@mcp-abap-adt/connection` 25.3.0) names the ids it sent on its
+own lines: `ADT[<connection>/<request>]` on each HTTP request's lines,
+`RFC[<connection>/<request>]` on each RFC transport line (`-` for an id it
+did not send); with
 `DEBUG_CONNECTORS=true` those lines arrive as `[CONN <prefix>] …`, the prefix
 carrying the same `x` and `try` as the exchange's `[WIRE …]` lines — so one
 line holds both the server's exchange and SAP's request id.
@@ -374,10 +377,10 @@ line as before.
 A body in a line's meta (the connection's refusal preview, `data`) is shown
 no further than the wire's own limit: with the wire log on
 (`DEBUG_HTTP_WIRE`, `DEBUG_RFC_WIRE`) clipped at `DEBUG_HTTP_BODY_CHARS` /
-`DEBUG_RFC_BODY_CHARS`, without it its size alone — `(<n> chars, not
-logged)`. The same limits are handed to the connection as it takes them from
-25.2.4 (`http`, `rfc`: `logWire`, `maxLoggedBodyChars`); with 25.2.3 the
-server clips the line itself.
+`DEBUG_RFC_BODY_CHARS`, without it none. The limits are handed to the
+connection (`http`, `rfc`: `logWire`, `maxLoggedBodyChars`), which bounds its
+preview itself; the server clips a meta body field to the same limit on the
+`[CONN]` line besides — its size alone, `(<n> chars, not logged)`, at `0`.
 
 Shows the connection layer's own lines: the session, CSRF token management,
 cookie handling, each request it executes and each refusal. It turns on no

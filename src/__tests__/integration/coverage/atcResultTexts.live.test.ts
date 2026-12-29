@@ -2,7 +2,8 @@
  * `GetATCResult` and compact `HandlerTest` `atc_result` with SAP's full
  * texts (#497), live: the newest stored result of the configured user that
  * holds findings, read whole outside and inside a read envelope (core) and
- * outside and inside batch mode (compact), the same answer each time.
+ * outside and inside batch mode (compact), the same answer each time, and
+ * each from the worklist: no note, nothing taken short.
  *
  * Read-only: nothing of the repository is created or changed. Each read of a
  * result with findings creates one ATC worklist, a session entity of the
@@ -102,6 +103,24 @@ function report(label: string, text: string): void {
   );
 }
 
+/**
+ * Fails unless the answer came from the worklist: a worklist id, no note,
+ * no finding taken short. Two fallbacks to the result's short texts are
+ * equal too, so parity alone proves nothing; a worklist SAP refused fails
+ * here, it is not skipped.
+ */
+function assertFromWorklist(label: string, text: string): void {
+  const answer = payloadOf(text) as Record<string, unknown>;
+  assert.equal(typeof answer.worklist_id, 'string', `${label}: ${text}`);
+  assert.equal(answer.note, undefined, `${label}: ${String(answer.note)}`);
+  const findings = answer.findings as Array<Record<string, unknown>>;
+  assert.equal(
+    findings.filter((f) => f.short_text === true).length,
+    0,
+    `${label}: findings taken short`,
+  );
+}
+
 liveSuite(['onprem', 'cloud'], 'GetATCResult with SAP full texts', () => {
   describe('core: in and out of a read envelope', () => {
     throughServer();
@@ -118,6 +137,7 @@ liveSuite(['onprem', 'cloud'], 'GetATCResult with SAP full texts', () => {
         }),
       );
       report('core direct', outside.text);
+      assertFromWorklist('core direct', outside.text);
       const outsideAnswer = payloadOf(outside.text) as Record<string, unknown>;
       assert.equal(
         outsideAnswer.finding_count,
@@ -145,6 +165,7 @@ liveSuite(['onprem', 'cloud'], 'GetATCResult with SAP full texts', () => {
       const text = Array.isArray(content) ? member(content[0], 'text') : '';
       assert.equal(typeof text, 'string');
       report('core envelope', text as string);
+      assertFromWorklist('core envelope', text as string);
       assert.deepStrictEqual(reading(text as string), reading(outside.text));
     });
   });
@@ -161,6 +182,7 @@ liveSuite(['onprem', 'cloud'], 'GetATCResult with SAP full texts', () => {
       });
       const outside = succeeded('HandlerTest atc_result', direct);
       report('compact direct', outside.text);
+      assertFromWorklist('compact direct', outside.text);
       succeeded(
         'HandlerBatch begin',
         await livePrepare('HandlerBatch', { action: 'begin' }),
@@ -185,6 +207,7 @@ liveSuite(['onprem', 'cloud'], 'GetATCResult with SAP full texts', () => {
       const text = Array.isArray(content) ? member(content[0], 'text') : '';
       assert.equal(typeof text, 'string');
       report('compact batch', text as string);
+      assertFromWorklist('compact batch', text as string);
       assert.deepStrictEqual(reading(text as string), reading(outside.text));
     });
   });

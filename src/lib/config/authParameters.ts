@@ -1073,6 +1073,19 @@ export const BATCH_PARTS_PER_ENVELOPE_YAML = 'batch.partsPerEnvelope';
 /** The fewest reads a consumer's bound on an envelope may set. */
 export const MIN_PARTS_PER_ENVELOPE = 1;
 
+/**
+ * The parts one ADT batch envelope carries when the consumer sets no bound
+ * (the owner, 2026-12-29): large envelopes load the system.
+ */
+export const DEFAULT_PARTS_PER_ENVELOPE = 100;
+
+/** The start log's line of the bound in force: the consumer's, or the default and why. */
+export function partsPerEnvelopeStartLine(bound: number | undefined): string {
+  return bound === undefined
+    ? `[MCP] ADT batch envelopes: at most ${DEFAULT_PARTS_PER_ENVELOPE} parts each (the default: large envelopes load the system; --batch-parts-per-envelope sets another)`
+    : `[MCP] ADT batch envelopes: at most ${bound} parts each (--batch-parts-per-envelope)`;
+}
+
 /** The refusal of a parts-per-envelope bound, in fixed words: the value is never echoed. */
 export function partsPerEnvelopeRefusal(name: string): string {
   return `Invalid ${name}: must be a positive whole number of parts`;
@@ -1100,9 +1113,9 @@ export function parsePartsPerEnvelope(raw: JsonValue, name: string): number {
 /**
  * `--batch-parts-per-envelope` / `MCP_BATCH_PARTS_PER_ENVELOPE` / YAML
  * `batch.partsPerEnvelope`: the consumer's bound on the parts (requests) one ADT batch
- * envelope of a call carries (`runPhaseOutcome`). No default: not given (or
- * blank), the server sets no bound — a phase's independent reads go in one
- * envelope, and what SAP answers to it is SAP's. In every binary's table.
+ * envelope carries (`runPhaseOutcome`, the batch end, `ExecuteReadEnvelope`).
+ * Not given (or blank): `DEFAULT_PARTS_PER_ENVELOPE` (100), because large
+ * envelopes load the system. In every binary's table.
  */
 export const BATCH_PARTS_PER_ENVELOPE_ROW: Parameter = {
   key: 'batchPartsPerEnvelope',
@@ -1113,7 +1126,7 @@ export const BATCH_PARTS_PER_ENVELOPE_ROW: Parameter = {
   parse: parsePartsPerEnvelope,
   valueHint: '=<parts>',
   section: 'BATCH MODE',
-  help: `The most parts (requests) one ADT batch envelope carries when a single tool call reads several objects at once (GetEnhancements, SearchSource, package listings and walks, function module group checks, …): the reads go in consecutive envelopes of balanced size, a read's requests always together in one envelope; a read that needs more parts than this is answered an error naming both numbers, and nothing is sent. A positive whole number. Default (not given or blank): no bound — all independent reads of a step go in one envelope, and an envelope SAP refuses or fails is answered as SAP answered it.`,
+  help: `The most parts (requests) one ADT batch envelope carries — when a single tool call reads several objects at once (GetEnhancements, SearchSource, package listings and walks, function module group checks, …), at a batch end and at ExecuteReadEnvelope: the parts go in consecutive envelopes of balanced size, a read's (a call's) requests always together in one envelope; one that needs more parts than this is answered an error naming both numbers, and nothing of it is sent. A positive whole number. Default (not given or blank): ${DEFAULT_PARTS_PER_ENVELOPE}, because large envelopes load the system.`,
 };
 
 export const REQUESTS_IN_FLIGHT_CLI = '--requests-in-flight';

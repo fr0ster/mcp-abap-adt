@@ -303,7 +303,7 @@ describe('function module group checks of several references (checkModuleReferen
     assert.equal(fake.envelopes.length, 1);
   });
 
-  it('no bound given: 302 modules in one envelope', async () => {
+  it('no bound given: 302 modules in balanced envelopes of at most the default 100', async () => {
     const many = Array.from({ length: BOUND + 2 }, (_, i) =>
       moduleRef(`ZFM_${i}`),
     );
@@ -315,7 +315,7 @@ describe('function module group checks of several references (checkModuleReferen
     assert.equal(checked, undefined);
     assert.deepStrictEqual(
       fake.envelopes.map((e) => e.parts.length),
-      [302],
+      [76, 76, 76, 74],
     );
   });
 

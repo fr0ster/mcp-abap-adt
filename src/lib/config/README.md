@@ -30,8 +30,8 @@ names, CLI prefixes, top-level YAML keys, and the env names of a parameter that 
 
 In every binary's table: `CONF_ROW` (`--conf` / `--config`), `BATCH_KEEP_RAW_PARTS_ROW` (`--batch-keep-raw-parts` / `MCP_BATCH_KEEP_RAW_PARTS` /
 `batch.keepRawParts`, a flag, default `false`, read alone by `readBatchKeepRawParts`), `BATCH_PARTS_PER_ENVELOPE_ROW`
-(`--batch-parts-per-envelope` / `MCP_BATCH_PARTS_PER_ENVELOPE` / `batch.partsPerEnvelope`, a positive whole number, no
-default: the consumer's bound on an envelope's parts (requests), handed to the servers as `partsPerEnvelope`; absent, no bound), `REQUESTS_IN_FLIGHT_ROW` (`--requests-in-flight` / `MCP_REQUESTS_IN_FLIGHT` / `requests.inFlight`, a positive whole number, no
+(`--batch-parts-per-envelope` / `MCP_BATCH_PARTS_PER_ENVELOPE` / `batch.partsPerEnvelope`, a positive whole number,
+default 100: the bound on an envelope's parts (requests), handed to the servers as `partsPerEnvelope`; absent, the servers keep the default `DEFAULT_PARTS_PER_ENVELOPE`, because large envelopes load the system), `REQUESTS_IN_FLIGHT_ROW` (`--requests-in-flight` / `MCP_REQUESTS_IN_FLIGHT` / `requests.inFlight`, a positive whole number, no
 default: the consumer's bound on the requests a call keeps in flight, handed to the servers as `requestsInFlight`; absent, one at a time), `READ_BUFFER_ROW`
 (`--read-buffer` / `MCP_READ_BUFFER` / `read-buffer.enabled`, a flag, default `true`: whether an instance keeps the sources its partial reads fetched; `false` reads every partial read whole), `READ_BUFFER_MB_ROW` (`--read-buffer-mb` /
 `MCP_READ_BUFFER_MB` / `read-buffer.mb`, a whole number from 1, no default: the megabytes one instance's buffer holds, with eviction; not given, the buffer is unbounded; refused beside `--read-buffer=false`, naming both forms; both rows are read together by `readBufferSettings` into `{ maxMegabytes }`, `{}` or `false`, handed to the servers as `readBuffer`), `ENABLE_DATA_TOOLS_ROW`

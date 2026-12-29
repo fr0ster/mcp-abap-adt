@@ -340,6 +340,9 @@ function lineKinds(lines: readonly string[]): readonly string[] {
     ) {
       return 'workaround';
     }
+    if (line.startsWith('[MCP] ADT batch envelopes: at most ')) {
+      return 'envelope bound';
+    }
     if (
       line.startsWith('[MCP] Destination ') &&
       line.endsWith(
@@ -358,11 +361,12 @@ const STDIO_LINES = [
   'restrictions',
   'tool set',
   'workaround',
+  'envelope bound',
   'deferred logon',
 ];
 
 /** A clean HTTP start's lines, in order. */
-const HTTP_LINES = ['restrictions', 'tool set', 'workaround'];
+const HTTP_LINES = ['restrictions', 'tool set', 'workaround', 'envelope bound'];
 
 /** A write tool and a read tool of the family, not the profile's: the deny and script-only examples. */
 function listExamples(

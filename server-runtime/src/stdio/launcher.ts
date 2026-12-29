@@ -21,6 +21,7 @@ import {
   generateHelp,
   type LauncherEdges,
   libInstances,
+  partsPerEnvelopeStartLine,
   processEdges,
   readApprovedEndpointsFile,
   readStartupConfig,
@@ -1159,6 +1160,8 @@ async function launchStdio(
     config.systemType,
   );
   if (temporaryLine !== undefined) deps.stderr(temporaryLine);
+  // The parts per envelope in force: the consumer's, or the default and why.
+  deps.stderr(partsPerEnvelopeStartLine(config.batchPartsPerEnvelope));
   const server = new StdioServer(
     handlersRegistry,
     destination ? factory : undefined,

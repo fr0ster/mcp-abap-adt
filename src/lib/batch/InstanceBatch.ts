@@ -28,6 +28,7 @@ import { ServerRefusal } from '../auth/serverRefusal';
 import type { StatePart } from '../state/InstanceState';
 import type { EnvelopeWatch } from './envelopeWatch';
 import type { LateBoundConnection } from './lateBound';
+import type { PackedBatch } from './packedBatch';
 
 /** Which batch is open: none, the communication batch, or the debugger batch. */
 export type BatchMode = 'off' | 'communication' | 'debugger';
@@ -100,6 +101,12 @@ export interface OpenBatch {
    */
   envelopes?: EnvelopeWatch;
   recorded: RecordedCall[];
+  /**
+   * A communication batch: what its calls record, kept until the batch end
+   * and packed then into envelopes of at most its bound (`PackedBatch`).
+   * Absent (a debugger batch), the calls record into `connection` itself.
+   */
+  packing?: PackedBatch;
   /**
    * The instance's SAP session the batch end sent the envelope on
    * (`HeldLocks.session()`), set by the batch end: a lock read by number is

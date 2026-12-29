@@ -68,6 +68,7 @@ import {
 import { headerCorrection, thrownMethod } from '../adtHeaders/withAdtHeaders';
 import { failureOf, readOwn } from '../auth/failures';
 import {
+  DEFAULT_PARTS_PER_ENVELOPE,
   MIN_PARTS_PER_ENVELOPE,
   partsPerEnvelopeRefusal,
 } from '../config/authParameters';
@@ -85,6 +86,17 @@ export function partsPerEnvelopeOf(value: number, name: string): number {
     throw new Error(partsPerEnvelopeRefusal(name));
   }
   return value;
+}
+
+/**
+ * The most parts one ADT batch envelope of `context` carries: the
+ * consumer's bound (`context.partsPerEnvelope`), else
+ * `DEFAULT_PARTS_PER_ENVELOPE` (100: large envelopes load the system).
+ */
+export function envelopeBound(
+  context: Pick<HandlerContext, 'partsPerEnvelope'>,
+): number {
+  return context.partsPerEnvelope ?? DEFAULT_PARTS_PER_ENVELOPE;
 }
 
 /**
@@ -379,8 +391,8 @@ async function correctPhaseParts(
   await new Promise((resolve) => setImmediate(resolve));
   // The correction envelope keeps the consumer's bound as every envelope
   // does: over it, nothing is sent and the calls answer the refusal.
-  const bound = context.partsPerEnvelope;
-  if (bound !== undefined && recordedAgain.length > bound) {
+  const bound = envelopeBound(context);
+  if (recordedAgain.length > bound) {
     const oversized = new Error(
       oversizedReadWords(recordedAgain.length, bound),
     );
@@ -540,9 +552,8 @@ export interface Pending extends RecordedPart {
 function checkedEnvelopes(
   planned: readonly (readonly number[])[],
   partsOf: readonly number[],
-  bound: number | undefined,
+  bound: number,
 ): { envelopes: readonly (readonly number[])[] } | { refused: Error } {
-  if (bound === undefined) return { envelopes: planned };
   for (const envelope of planned) {
     let parts = 0;
     for (const item of envelope) parts += partsOf[item] ?? 0;
@@ -557,7 +568,7 @@ function checkedEnvelopes(
  * `runPhase`, its envelope's failure reported beside the settlements
  * (`PhaseOutcome`). Every read records its requests once, on a connection
  * that sends nothing; the recorded parts are then planned by the
- * consumer's bound (`context.partsPerEnvelope`): absent, one envelope; given,
+ * bound (`envelopeBound`: the consumer's, else 100), in
  * balanced envelopes of at most that many parts, each read's parts together
  * (`packByParts`), checked before the first is sent (`checkedEnvelopes`).
  * The envelopes go one after another, each read handed its answers. An
@@ -651,13 +662,9 @@ export async function runPhaseOutcome<I, R>(
   for (const part of pending)
     partsOf[part.item] = (partsOf[part.item] ?? 0) + 1;
   const indexes = items.map((_, at) => at);
-  const bound = context.partsPerEnvelope;
+  const bound = envelopeBound(context);
   const planned =
-    items.length === 0
-      ? []
-      : bound === undefined
-        ? [indexes]
-        : packByParts(indexes, partsOf, bound);
+    items.length === 0 ? [] : packByParts(indexes, partsOf, bound);
   const checked = checkedEnvelopes(planned, partsOf, bound);
   const settleUnsent = (parts: readonly Pending[], error: unknown): void => {
     for (const part of parts) part.answer({ ok: false, error });

@@ -46,6 +46,7 @@ import type {
   InstanceEnvelopes,
 } from './InstanceEnvelopes';
 import {
+  envelopeBound,
   oversizedReadWords,
   type PartAnswer,
   type Pending,
@@ -312,25 +313,22 @@ export async function executeEnvelope(
   for (const part of record.parts) {
     partsOf[part.item] = (partsOf[part.item] ?? 0) + 1;
   }
-  const bound = context.partsPerEnvelope;
-  const planned =
-    bound === undefined ? [indexes] : packByParts(indexes, partsOf, bound);
-  if (bound !== undefined) {
-    for (const run of planned) {
-      let parts = 0;
-      for (const item of run) parts += partsOf[item] ?? 0;
-      if (parts > bound) {
-        // Nothing is sent: every number answers the oversized words.
-        const oversized = return_error(
-          new Error(oversizedReadWords(parts, bound)),
-        );
-        for (const call of calls) call.letGo();
-        return calls.map((call) =>
-          call.refusal() !== undefined
-            ? failureUnder(call.number, return_error(call.refusal()))
-            : failureUnder(call.number, oversized, true),
-        );
-      }
+  const bound = envelopeBound(context);
+  const planned = packByParts(indexes, partsOf, bound);
+  for (const run of planned) {
+    let parts = 0;
+    for (const item of run) parts += partsOf[item] ?? 0;
+    if (parts > bound) {
+      // Nothing is sent: every number answers the oversized words.
+      const oversized = return_error(
+        new Error(oversizedReadWords(parts, bound)),
+      );
+      for (const call of calls) call.letGo();
+      return calls.map((call) =>
+        call.refusal() !== undefined
+          ? failureUnder(call.number, return_error(call.refusal()))
+          : failureUnder(call.number, oversized, true),
+      );
     }
   }
   const firsts = new Map<Pending, PartAnswer>();

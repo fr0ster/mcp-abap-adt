@@ -498,7 +498,7 @@ describe('the metadata phase is bounded (GetObjectInfo include_descriptions)', (
     return `<?xml version="1.0" encoding="utf-8"?><adtcore:mainObject xmlns:adtcore="http://www.sap.com/adt/core" adtcore:name="${name}" adtcore:description="Own ${name}"/>`;
   };
 
-  it('no bound given: 302 objects in one envelope', async () => {
+  it('no bound given: 302 objects in balanced envelopes of at most the default 100', async () => {
     const fake = envelopeConnection((parts) =>
       envelopeResponse(
         parts.map((p) => ({
@@ -515,7 +515,7 @@ describe('the metadata phase is bounded (GetObjectInfo include_descriptions)', (
     );
     assert.deepStrictEqual(
       fake.envelopes.map((e) => e.parts.length),
-      [302],
+      [76, 76, 76, 74],
     );
   });
 

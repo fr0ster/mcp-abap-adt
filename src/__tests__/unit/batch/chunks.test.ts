@@ -203,13 +203,13 @@ describe('batchReader', () => {
     return { fake, read };
   };
 
-  it('no bound given: a level of 302 reads in one envelope', async () => {
+  it('no bound given: a level of 302 reads in balanced envelopes of at most the default 100', async () => {
     const { fake, read } = readerOn();
     const items = numbers(302);
     const results = await withinTurns(read(items), 2000);
     assert.deepStrictEqual(
       fake.envelopes.map((e) => e.parts.length),
-      [302],
+      [76, 76, 76, 74],
     );
     assert.equal(results.length, 302);
   });

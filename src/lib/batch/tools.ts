@@ -36,6 +36,8 @@ import { EnvelopeWatch } from './envelopeWatch';
 import { executeBatch, openBatchOf } from './execute';
 import type { InstanceBatch, OpenBatch } from './InstanceBatch';
 import { LateBoundConnection } from './lateBound';
+import { packedBatch } from './packedBatch';
+import { envelopeBound } from './phases';
 
 /** The instance's owner; refused `batch_mode_unavailable` where the host gave none. */
 function ownerOf(context: ContextWithoutConnection): InstanceBatch {
@@ -46,16 +48,23 @@ function ownerOf(context: ContextWithoutConnection): InstanceBatch {
 
 /**
  * A communication batch to open: its batch connection over a late-bound
- * target, seen by the envelope watch (nothing is sent, no connection taken).
+ * target, seen by the envelope watch (nothing is sent, no connection taken),
+ * its calls packed at the batch end into envelopes of at most `bound`
+ * parts (`PackedBatch`; the default 100).
  */
-export function communicationBatch(logger?: ILogger): OpenBatch {
+export function communicationBatch(
+  logger?: ILogger,
+  bound: number = envelopeBound({}),
+): OpenBatch {
   const target = new LateBoundConnection(logger);
   const envelopes = new EnvelopeWatch();
-  const connection = new AdtBatchConnection(envelopes.over(target), {
+  const through = envelopes.over(target);
+  const connection = new AdtBatchConnection(through, {
     endpoint: 'communication',
     ...(logger !== undefined ? { logger } : {}),
   });
-  return { connection, target, envelopes, recorded: [] };
+  const packing = packedBatch(connection, through, bound, logger);
+  return { connection, target, envelopes, recorded: [], packing };
 }
 
 /** What the batch's start answers: it is on, and the handle its calls carry. */
@@ -68,7 +77,10 @@ export type BatchBegun = { batch: 'on'; state_handle?: string };
  */
 export async function beginBatch(context: HandlerContext): Promise<McpResult> {
   const owner = ownerOf(context);
-  owner.begin('communication', communicationBatch(context.logger));
+  owner.begin(
+    'communication',
+    communicationBatch(context.logger, envelopeBound(context)),
+  );
   const answer: BatchBegun = { batch: 'on' };
   if (context.state !== undefined && context.stateHandleDeclared === true) {
     answer.state_handle = context.state.handle;

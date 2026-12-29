@@ -239,7 +239,7 @@ export class RecordedCalls {
       },
     );
     const recorder = createRecorder(
-      batchTarget(open.connection, owner),
+      batchTarget(open.connection, owner, open.packing),
       (number) => {
         open.recorded.push({
           number,

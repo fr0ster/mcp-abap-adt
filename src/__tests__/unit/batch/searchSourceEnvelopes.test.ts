@@ -185,17 +185,17 @@ const answeredNames = (result: unknown) => [
 ];
 
 describe('SearchSource: source reads in envelopes', () => {
-  it('no bound given: 302 one-read targets go in one envelope', async () => {
+  it('no bound given: 302 one-read targets go in balanced envelopes of at most the default 100', async () => {
     const fake = on(programs(302));
     const result = await unbounded(fake, ['ZBIG']);
-    assert.deepStrictEqual(sourceSizes(fake, 0), [302]);
+    assert.deepStrictEqual(sourceSizes(fake, 0), [76, 76, 76, 74]);
     assert.equal(payloadOf(result).results.length, 302);
   });
 
-  it('no bound given: 650 one-read targets go in one envelope', async () => {
+  it('no bound given: 650 one-read targets go in balanced envelopes of at most the default 100', async () => {
     const fake = on(programs(650));
     await unbounded(fake, ['ZBIG']);
-    assert.deepStrictEqual(sourceSizes(fake, 0), [650]);
+    assert.deepStrictEqual(sourceSizes(fake, 0), [93, 93, 93, 93, 93, 93, 92]);
   });
 
   it('650 one-read targets at 300 go as balanced envelopes of 217 + 217 + 216 reads, in target order', async () => {

@@ -126,9 +126,9 @@ export interface HandlerContext {
   /**
    * @internal Set by the server from its options; not part of the context a
    * consumer builds. The consumer's bound on the parts (requests) one ADT batch
-   * envelope of the call carries (`envelopesOf`, `src/lib/batch/phases.ts`):
-   * a positive whole number. Absent: no bound — a phase's independent reads
-   * go in one envelope. Kept in every context derived from this one.
+   * envelope of the call carries (`envelopeBound`, `src/lib/batch/phases.ts`):
+   * a positive whole number. Absent: the default, 100 parts. Kept in every
+   * context derived from this one.
    */
   partsPerEnvelope?: number;
   /**

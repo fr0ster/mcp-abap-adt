@@ -1160,8 +1160,9 @@ export abstract class BaseMcpServer extends McpServer {
     /**
      * The consumer's bound on the parts (requests) one ADT batch envelope of a call
      * carries (`--batch-parts-per-envelope`): a positive whole number, else
-     * the constructor throws. Absent: no bound — a phase's independent
-     * reads go in one envelope, and what SAP answers to it is SAP's.
+     * the constructor throws. Absent: the default, 100 parts
+     * (`DEFAULT_PARTS_PER_ENVELOPE`: large envelopes load the system) — at
+     * a phase, a batch end and `ExecuteReadEnvelope` alike.
      */
     partsPerEnvelope?: number | undefined;
     /**

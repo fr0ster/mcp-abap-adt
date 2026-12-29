@@ -1565,14 +1565,14 @@ describe('GetEnhancements', () => {
     object_type: 'unknown',
   }));
 
-  it('no bound given: a phase of 303 reads goes in one envelope', async () => {
+  it('no bound given: a phase of 303 reads goes in balanced envelopes of at most the default 100', async () => {
     const { a, b, batched } = await bothWays(handleGetEnhancements, {
       objects: probedObjects,
     });
     assert.equal(textOf(a), textOf(b));
     assert.deepStrictEqual(
       batched.envelopes.map((e) => e.parts.length),
-      [303],
+      [76, 76, 76, 75],
     );
   });
 

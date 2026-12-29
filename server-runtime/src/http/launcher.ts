@@ -10,6 +10,7 @@ import {
   generateHelp,
   type LauncherEdges,
   libInstances,
+  partsPerEnvelopeStartLine,
   processEdges,
   readStartupConfig,
 } from '@mcp-abap-adt/lib/config';
@@ -313,6 +314,8 @@ export async function launch(
     config.systemType,
   );
   if (temporaryLine !== undefined) deps.stderr(temporaryLine);
+  // The parts per envelope in force: the consumer's, or the default and why.
+  deps.stderr(partsPerEnvelopeStartLine(config.batchPartsPerEnvelope));
   const server = new StreamableHttpServer(restricted.registry, {
     // The kind resolved here, passed explicitly: nothing is written into
     // the process environment.

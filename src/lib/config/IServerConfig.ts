@@ -88,7 +88,7 @@ export interface IServerConfig {
   /**
    * The consumer's bound on the parts (requests) one ADT batch envelope of a call
    * carries (`--batch-parts-per-envelope`, `MCP_BATCH_PARTS_PER_ENVELOPE`,
-   * `batch.partsPerEnvelope`): a positive whole number. Absent: no bound.
+   * `batch.partsPerEnvelope`): a positive whole number. Absent: the default, 100 (`DEFAULT_PARTS_PER_ENVELOPE`).
    */
   batchPartsPerEnvelope?: number | undefined;
 

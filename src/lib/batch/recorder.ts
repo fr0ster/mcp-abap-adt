@@ -50,6 +50,7 @@ import { raceRequestSignal } from '../requestSignal';
 import { child, entries, isList } from '../thrownValue';
 import { wireValueOf } from '../wireValue';
 import type { InstanceBatch, PartSettlement, RawPart } from './InstanceBatch';
+import type { PackedBatch } from './packedBatch';
 
 type Session = 'stateful' | 'stateless';
 
@@ -163,23 +164,36 @@ export interface RecordingTarget {
   getSessionType(): Session;
 }
 
-/** The target of a call of `owner`'s open batch, recorded into `batch`. */
+/**
+ * The target of a call of `owner`'s open batch, recorded into `batch` — or,
+ * a communication batch packed by parts (`packing`), kept by call until the
+ * batch end packs it.
+ */
 export function batchTarget(
   batch: AdtBatchConnection,
   owner: InstanceBatch,
+  packing?: PackedBatch,
 ): RecordingTarget {
+  const packed = packing?.call();
   return {
     endpoint: owner.mode() === 'debugger' ? 'debugger' : 'communication',
     keepRawParts: owner.keepRawParts,
     signal: () => owner.signal(),
     open: () => owner.opened()?.connection === batch,
     nextNumber: () => owner.nextNumber(),
-    record: (request) => batch.makeAdtRequest(request),
+    record: (request) =>
+      packed !== undefined
+        ? packed.record(request)
+        : batch.makeAdtRequest(request),
     connect: () => batch.connect(),
     getBaseUrl: () => batch.getBaseUrl(),
     getSessionId: () => batch.getSessionId(),
-    setSessionType: (type) => batch.setSessionType(type),
-    getSessionType: () => batch.getSessionType(),
+    setSessionType: (type) =>
+      packed !== undefined
+        ? packed.setSessionType(type)
+        : batch.setSessionType(type),
+    getSessionType: () =>
+      packed !== undefined ? packed.getSessionType() : batch.getSessionType(),
   };
 }
 

@@ -126,10 +126,11 @@ those answers carries `envelope_refused: true`: the failure says nothing of that
 answered when it is sent by itself. A credential refusal, and a call that was stopped, carry no such
 mark: every read would meet them.
 
-**The bound.** No bound of the server's own: by default all recorded reads go in one ADT
-envelope. With `--batch-parts-per-envelope=<parts>` they go in consecutive ADT envelopes of at
-most that many parts, in recording order, each call's parts together; a call that needs more
-parts than the bound is answered an error naming both numbers, and nothing is sent. The first
+**The bound.** The recorded reads go in consecutive ADT envelopes of at most 100 parts — the
+default, because large envelopes load the system — or of at most what
+`--batch-parts-per-envelope=<parts>` sets, in recording order, balanced (101 one-part reads at 100
+are 51 and 50), each call's parts together; a call that needs more parts than the bound is
+answered an error naming both numbers, and nothing is sent. The first
 failed ADT envelope (or a part answered `401`) ends the sending: the earlier envelopes' answers are
 kept, and the reads not sent answer that failure. `--batch-open-envelopes=<n>`
 (`MCP_BATCH_OPEN_ENVELOPES`, YAML `batch.openEnvelopes`, an embedder's `openEnvelopes`) bounds how
@@ -435,12 +436,14 @@ choice, not a rule: an envelope of one part would be as correct.
   and any phase of one read (one mask's quickSearch, a walk level of one node structure, a round of
   one source read), goes as single requests (an implementation choice). With `max_hits` a round
   holds one or several targets, and two or more reads of it go in envelopes (below).
-- **No bound of the server's own on an envelope.** By default all independent reads of
-  a phase go in one envelope. The consumer may set a bound: `--batch-parts-per-envelope=<parts>`
-  (`MCP_BATCH_PARTS_PER_ENVELOPE`, YAML `batch.partsPerEnvelope`; a positive whole number; an
-  embedder's `partsPerEnvelope` option). It applies to every phase, in one place
-  (`runPhaseOutcome` / `runPhase`, `src/lib/batch/phases.ts`), and it counts **parts** — the
-  requests in the envelope. Every read of the phase runs once and records its requests, nothing
+- **At most 100 parts in an envelope, by default.** Large envelopes load the system, so the
+  server keeps every envelope at most 100 parts (since 2026-12-29; before, a phase's
+  independent reads went in one envelope of any size). The consumer may set another bound:
+  `--batch-parts-per-envelope=<parts>` (`MCP_BATCH_PARTS_PER_ENVELOPE`, YAML
+  `batch.partsPerEnvelope`; a positive whole number; an embedder's `partsPerEnvelope` option).
+  This packs; it refuses nothing. It applies to every phase, in one place (`runPhaseOutcome` /
+  `runPhase`, `src/lib/batch/phases.ts`), to a batch end and to `ExecuteReadEnvelope`, and it
+  counts **parts** — the requests in the envelope. Every read of the phase runs once and records its requests, nothing
   sent; the recorded parts are planned in consecutive envelopes of at most that many parts,
   balanced (`packByParts`: 302 one-request reads at 300 are 151 and 151, never 300 and 2), each
   read's parts together — one that does not fit starts the next envelope — and the plan's part
@@ -459,9 +462,10 @@ choice, not a rule: an envelope of one part would be as correct.
   SAP refused, or a whole envelope that failed — gives those leaves no description and the call
   still answers, the next envelope sent; only a credential refusal ends it.
 - **`SearchSource` and `max_hits`.** Without `max_hits` every target is read and every hit
-  answered: every target's round goes in one phase (one envelope, or the bound's). With
-  `max_hits` the targets are read in rounds. With a bound on an envelope
-  (`--batch-parts-per-envelope`) every round is that many targets. Without one the rounds grow:
+  answered: every target's round goes in one phase (in envelopes of at most the bound). With
+  `max_hits` the targets are read in rounds. With the consumer's bound
+  (`--batch-parts-per-envelope`) every round is that many targets. Without one the rounds grow
+  (each still sent in envelopes of at most the default 100 parts):
   the first reads as many targets as `--requests-in-flight` says (one when it is not given, and
   over RFC), and each round that does not reach `max_hits` is followed by one twice as large. The
   hits are counted after each envelope,

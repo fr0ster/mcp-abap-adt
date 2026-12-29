@@ -191,6 +191,7 @@ class StandServer extends BaseMcpServer {
       backgroundRuns?: IBackgroundRuns;
       accessChecks?: IAccessChecks;
       structuredContent?: boolean;
+      partsPerEnvelope?: number;
     } = {},
   ) {
     super({
@@ -208,6 +209,9 @@ class StandServer extends BaseMcpServer {
         : {}),
       ...(extra.accessChecks !== undefined
         ? { accessChecks: extra.accessChecks }
+        : {}),
+      ...(extra.partsPerEnvelope !== undefined
+        ? { partsPerEnvelope: extra.partsPerEnvelope }
         : {}),
     });
     this.registerHandlers(new CompositeHandlersRegistry(groups));
@@ -277,6 +281,8 @@ export interface StandOptions {
   backgroundRuns?: IBackgroundRuns;
   /** The host's access checks. */
   accessChecks?: IAccessChecks;
+  /** The consumer's parts per envelope (`partsPerEnvelope`); absent, the default. */
+  partsPerEnvelope?: number;
 }
 
 /**
@@ -356,6 +362,9 @@ export async function batchStand(options: StandOptions): Promise<Stand> {
         : {}),
       ...(options.accessChecks !== undefined
         ? { accessChecks: options.accessChecks }
+        : {}),
+      ...(options.partsPerEnvelope !== undefined
+        ? { partsPerEnvelope: options.partsPerEnvelope }
         : {}),
     },
   );

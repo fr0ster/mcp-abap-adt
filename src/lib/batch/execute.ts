@@ -4,9 +4,11 @@
  *
  * The late-bound target is pointed at the connection the batch end took in its
  * turn — the instance's connection now, with the credential in force now —
- * and the batch connection's `execute()` (adt-clients) sends every recorded
- * request — consecutive requests of one session type in one envelope, the
- * next run in the next — awaited to its end with no timeout. Then the settled parts
+ * and the recorded calls, packed into runs of at most the parts per
+ * envelope (`PackedBatch`: each call's parts together, in recorded order),
+ * are handed run by run to adt-clients' `execute()`, which sends
+ * consecutive requests of one session type in one envelope and the next
+ * session run, and a call's follow-ups, in the next — awaited to its end with no timeout. Then the settled parts
  * are split by number into the map; no handler is resumed: a number's
  * handler builds its answer when the number is read (the answers read, §6).
  * the batch end knows the count recorded, the count of requests sent and the
@@ -45,6 +47,7 @@ import type {
   OpenBatch,
   PartSettlement,
 } from './InstanceBatch';
+import { isUnsent } from './packedBatch';
 
 /**
  * What the batch end answers when it worked: how many calls were recorded, how
@@ -146,7 +149,11 @@ function split(
   open: OpenBatch,
   rejected: Rejection | undefined,
 ): { summary: BatchSummary } | Rejection {
-  const parts = open.recorded.flatMap((call) => call.parts());
+  // A part never sent (its call alone over the parts per envelope) is
+  // neither sent nor received: its call answers the words naming both.
+  const parts = open.recorded
+    .flatMap((call) => call.parts())
+    .filter((part) => part.state !== 'rejected' || !isUnsent(part.error));
   const sent = parts.length;
   const received = parts.filter((part) =>
     cameBack(part, rejected?.error),
@@ -226,7 +233,7 @@ export async function executeBatch(
   let rejected: Rejection | undefined;
   open.target?.point(connection);
   try {
-    await open.connection.execute();
+    await (open.packing ?? open.connection).execute();
   } catch (error) {
     rejected = { error };
   } finally {

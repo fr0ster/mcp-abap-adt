@@ -216,36 +216,33 @@ describe('pinCases', () => {
   });
 
   it('the fakes are installed before the server is built', async () => {
-    const begin: PinCase = {
-      tool: 'HandlerBatch',
-      variant: 'onprem',
-      stand: 'server',
-      args: { action: 'begin' },
-      expected: 'none',
-      ran: () => {},
-    };
-    const first = await recordCase(begin);
-    const second = await recordCase(begin);
-    assert.ok(first.answer?.content[0]?.text.includes('state_handle'));
-    assert.deepStrictEqual(second.answer, first.answer);
-
-    // Built before the fakes, a server keeps the real random source: the
-    // same seed gives two different handles.
-    const handles: string[] = [];
-    for (const _ of [1, 2]) {
-      const stand: AdtStandIn = await adtStandIn();
-      const server = await pinServer('onprem', stand);
-      const restore = installPinFakes('HandlerBatch#begin onprem');
-      try {
-        const answer = await server.call('HandlerBatch', { action: 'begin' });
-        handles.push(answer.content[0]?.text ?? '');
-      } finally {
-        restore();
-        await server.close();
-        await stand.close();
+    // A server's state handle is drawn when it is built. Built after the
+    // fakes, as a pin case builds it, the same seed gives the same handle;
+    // built before them, it keeps the real random source and gives two
+    // different handles.
+    const handles = async (fakesFirst: boolean): Promise<string[]> => {
+      const drawn: string[] = [];
+      for (const _ of [1, 2]) {
+        const stand: AdtStandIn = await adtStandIn();
+        let restore = fakesFirst
+          ? installPinFakes('HandlerBatch#begin onprem')
+          : undefined;
+        const server = await pinServer('onprem', stand);
+        restore ??= installPinFakes('HandlerBatch#begin onprem');
+        try {
+          drawn.push(server.stateHandle());
+        } finally {
+          restore();
+          await server.close();
+          await stand.close();
+        }
       }
-    }
-    assert.notDeepStrictEqual(handles[0], handles[1]);
+      return drawn;
+    };
+    const after = await handles(true);
+    assert.equal(after[0], after[1]);
+    const before = await handles(false);
+    assert.notEqual(before[0], before[1]);
   });
 
   it('a stand case runs while a port of the old fixed pin range is taken', async () => {

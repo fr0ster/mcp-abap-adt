@@ -148,6 +148,8 @@ export interface ServerRestriction {
 
 export interface PinServer {
   call(tool: string, args: ToolArgs): Promise<McpResult>;
+  /** The instance's state handle: drawn from the random source when the server was built. */
+  stateHandle(): string;
   /** The tool names the server lists (`tools/list`), in its order. */
   listed(): Promise<string[]>;
   /**
@@ -517,6 +519,7 @@ export async function inProcessServer(
   await client.initialize();
   return {
     call: (tool, args) => client.callTool(tool, args),
+    stateHandle: () => server.state.handle,
     listed: async () => (await client.listTools()).map((tool) => tool.name),
     runsEnded: () => runs.ended(),
     scriptRunsEnded: () => scriptRuns.ended(),

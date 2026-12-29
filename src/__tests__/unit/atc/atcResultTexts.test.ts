@@ -737,6 +737,37 @@ describe('GetATCResult: exemptions are matched per stored finding', () => {
     assert.deepStrictEqual(kindsAt14(answer), [['A', false]]);
   });
 
+  it('a finding not exempted in the result is served before an exempted one, whatever the exemption the worklist shows', async () => {
+    // Two equal findings: the first not exempted, the second exempted A.
+    const equal = withLocations(EQUAL.result, '#start=14,0', '#start=22,0');
+    const twice = swapped(
+      equal,
+      `${source}#start=22,0`,
+      `${source}#start=14,0`,
+    );
+    const at = twice.indexOf(`atcfinding:location="${source}#start=14,0"`);
+    const second = twice.indexOf(
+      `atcfinding:location="${source}#start=14,0"`,
+      at + 1,
+    );
+    const result = `${twice.slice(0, second)}${exemptedAt(twice.slice(second), `${source}#start=14,0`, 'A')}`;
+    // The worklist holds one of them, marked A.
+    const one = exemptedAt(
+      removeFinding(EQUAL.loaded, `${source}#start=22,0`),
+      `${source}#start=14,0`,
+      'A',
+    );
+    const answer = await full(
+      sapOf(EQUAL_STEPS, { ...equalAnswers(one), result: { body: result } }),
+      { display_id: EQUAL.id },
+    );
+    assert.ok(!answer.note?.includes('neither'), answer.note);
+    assert.deepStrictEqual(kindsAt14(answer), [
+      [undefined, false],
+      ['A', true],
+    ]);
+  });
+
   it('an object the loaded set lacks whole goes to the ALL set, though all its findings are exempted', async () => {
     const classes = '/sap/bc/adt/oo/classes';
     const result = [

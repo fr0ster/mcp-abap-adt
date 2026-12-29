@@ -138,8 +138,9 @@ const exemptionOf = (finding: AtcFindingFull) =>
  * of identities, equal findings counted — else `undefined`, in the result's
  * order: it is the truth for the set and the total, so a page of it is the
  * same whichever path answers. Each result finding is matched on its own:
- * a worklist finding of its identity, one of its exemption first; the
- * match carries the result's exemption. A result finding the worklist
+ * a worklist finding of its identity — the result's findings not exempted
+ * served first, each class preferring one of its own exemption; the match
+ * carries the result's exemption. A result finding the worklist
  * lacks is no difference only when the result marks it exempted: it is
  * taken from the result, `short_text` set.
  */
@@ -164,19 +165,24 @@ export function sameFindings(
     const [match] = candidates.splice(at, 1);
     if (match !== undefined) matched.set(stored, match);
   };
-  // Same exemption first, then any worklist finding left: one not exempted
-  // in the result first, since only an exempted one may go unmatched.
-  for (const { finding, identity } of result) {
-    pair(
-      finding,
-      supplied.get(identity) ?? [],
-      (candidate) => exemptionOf(candidate) === exemptionOf(finding),
-    );
-  }
+  // The findings not exempted in the result first, since only an exempted
+  // one may go unmatched: every one of them is served before an exempted
+  // one takes a candidate. Within each, one of the same exemption first,
+  // then any left.
   for (const exempted of [false, true]) {
-    for (const { finding, identity } of result) {
-      if (matched.has(finding) || isExempted(finding) !== exempted) continue;
-      pair(finding, supplied.get(identity) ?? [], () => true);
+    const own = result.filter(
+      ({ finding }) => isExempted(finding) === exempted,
+    );
+    for (const { finding, identity } of own) {
+      pair(
+        finding,
+        supplied.get(identity) ?? [],
+        (candidate) => exemptionOf(candidate) === exemptionOf(finding),
+      );
+    }
+    for (const { finding, identity } of own) {
+      if (!matched.has(finding))
+        pair(finding, supplied.get(identity) ?? [], () => true);
     }
   }
   for (const left of supplied.values()) if (left.length > 0) return undefined;

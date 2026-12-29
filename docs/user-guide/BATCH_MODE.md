@@ -684,7 +684,7 @@ one envelope cannot hold a request built from another's answer. Each is refused
 
 <!-- batch-handlers:start -->
 
-105 entries, rendered from `tools/batch-handlers.json`. A tool that is not listed is refused in batch mode. A set serves an entry when it serves the tool.
+115 entries, rendered from `tools/batch-handlers.json`. A tool that is not listed is refused in batch mode. A set serves an entry when it serves the tool.
 
 ### Compact sets (`mcp-abap-adt-compact`, `-compact-http`; with `--set ro` the reads)
 
@@ -703,13 +703,20 @@ one envelope cannot hold a request built from another's answer. Each is refused
 | `HandlerRead` | when object_type is RUNTIME_PROFILE | traces: GET /sap/bc/adt/runtime/traces/abaptraces; hitlist, statements, db_accesses: GET …/runtime/traces/abaptraces/{id}/hitlist, /statements or /dbAccesses (mode analyze: summarised locally) |
 | `HandlerRead` | when part is versions and object_type is any value but FUNCTION_MODULE, ENHANCEMENT_IMPLEMENTATION | one request: GET the object's version feed; function modules and enhancements can need dependent requests |
 | `HandlerRead` | when part is one of version_source, version_diff and object_type is any value but DOMAIN, DATA_ELEMENT, TABLE_TYPE | one request for source or two independent requests for diff: GET each content URI given |
+| `HandlerRead` | when part is outline | outline: the object's metadata read, then its object structure (GET …/objectstructure) built from it; each step in a later envelope |
+| `HandlerRead` | when part is elements | elements: GET …/objectstructure, then GET of the source (or its ranges) the elements named in it are read from; each step in a later envelope |
+| `HandlerRead` | when part is enhancements | enhancements: GET …/source/main/enhancements/elements, then the reads its answer names (includes, implementations); each step in a later envelope |
+| `HandlerRead` | when part is versions and object_type is one of FUNCTION_MODULE, ENHANCEMENT_IMPLEMENTATION | versions of a function module: GET of its metadata (naming its group), then GET of the version feed built from it; of an enhancement implementation, GET of its version feed and the reads its answer names; each step in a later envelope |
 | `HandlerRun` | when action is one of run, schedule | schedule: POST /sap/bc/adt/runtime/traces/abaptraces/parameters: schedules a trace and answers its profiler_id; run: POST /sap/bc/adt/oo/classrun/{name} or /sap/bc/adt/programs/programrun/{name}; with profiler_id, ?profilerId={profiler_id} |
 | `HandlerRun` | when action is unit_run and runner is sync | unit_run: POST /sap/bc/adt/abapunit/testruns: runs every test class of each container named and answers the finished result |
 | `HandlerRun` | when action is unit_run and runner is async (absent reads as async) | unit_run: POST /sap/bc/adt/abapunit/runs: starts the run and answers its id; the result is read with unit_status / unit_result |
+| `HandlerRun` | when action is atc_run | atc_run: GET /sap/bc/adt/atc/customizing (the check variant), POST /sap/bc/adt/atc/worklists, then POST /sap/bc/adt/atc/runs of that worklist; each step in a later envelope |
 | `HandlerSearch` | when action is one of inactive_objects, adt_types | one request: GET inactive objects or the repository type list, as selected |
 | `HandlerSearch` | when action is browse | browse: POST /sap/bc/adt/repository/informationsystem/virtualfolders/contents |
 | `HandlerSearch` | when action is search_object | search_object: GET /sap/bc/adt/repository/informationsystem/search?operation=quickSearch&query=…&maxResults=…[&objectType=…] |
 | `HandlerSearch` | when action is where_used and objects is absent and enable_all_types is any value but true and enable_only_types is absent and disable_types is absent and in_object is absent and object_identifiers is absent and object_type is any value but FUGR/FF, function, functionmodule, function_module, func | where_used of one object without a type filter and without in_object: POST /sap/bc/adt/repository/informationsystem/usageReferences?uri=… with the default scope; with in_object its code lines are read with the identifiers that answer returns, and with object_identifiers a usage that came without a line is asked again alone, so neither is an entry |
+| `HandlerSearch` | when action is search_source | search_source: GET of the objects named (and the includes their structure names), then GET of each source searched; each step in a later envelope |
+| `HandlerSearch` | when action is where_used and objects is absent and enable_only_types is absent and disable_types is absent and in_object is absent and object_identifiers is absent | where_used of one object: of a function module GET of its metadata (naming its group) first, with enable_all_types POST of the scope read first; then POST /sap/bc/adt/repository/informationsystem/usageReferences built from that answer; each step in a later envelope |
 | `HandlerTest` | when action is unit_status | unit_status: GET /sap/bc/adt/abapunit/runs/{id}?withLongPolling=true |
 | `HandlerTest` | when action is cds_status | cds_status: GET /sap/bc/adt/abapunit/runs/{id}?withLongPolling=true |
 | `HandlerTest` | when action is unit_result and run_id is given | unit_result: GET /sap/bc/adt/abapunit/results/{run_id}[?withNavigationUris=false] |
@@ -744,6 +751,9 @@ one envelope cannot hold a request built from another's answer. Each is refused
 | `HandlerWrite` | when action is validate | POST the type's validation endpoint (…/validation?objname=…, /cts/transportchecks for a service binding) |
 | `HandlerWrite` | when action is activation_status and run_id is given | GET /sap/bc/adt/activation/runs/{run_id}; with with_long_polling true, GET /sap/bc/adt/activation/runs/{run_id}?withLongPolling=true, which SAP holds until the run ends |
 | `HandlerWrite` | when action is activation_results and run_id is given | GET /sap/bc/adt/activation/results/{run_id} |
+| `HandlerWrite` | when action is update and lock_handle is absent and object_type is one of MESSAGE_CLASS, MESSAGE_CLASS_MESSAGE | update of a message class or a message: GET of the document, POST ?_action=LOCK, PUT of the patched document under that lock, POST ?_action=UNLOCK; each step in a later envelope |
+| `HandlerWrite` | when action is one of activate, delete_check, delete and objects is absent and object_adt_type is absent and object_type is FUNCTION_MODULE | activate, delete_check or delete of a function module: GET of its metadata (naming its group), then POST of the activation run, the deletion check or the deletion; each step in a later envelope |
+| `HandlerWrite` | when action is delete and object_type is one of MESSAGE_CLASS, MESSAGE_CLASS_MESSAGE | delete of a message class or a message: POST /sap/bc/adt/deletion/check, then POST /sap/bc/adt/deletion/delete (a message: its class's lock, PUT, unlock); each step in a later envelope |
 
 ### Core sets (`mcp-abap-adt`, `-http`): envelopes
 

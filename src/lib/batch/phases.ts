@@ -60,7 +60,11 @@ import type {
   IAdtWireResponse,
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { HandlerContext } from '../../handlers/interfaces';
-import { adtCallScope, type HeaderInvocation } from '../adtHeaders/scope';
+import {
+  adtCallScope,
+  type HeaderInvocation,
+  inRecordedCall,
+} from '../adtHeaders/scope';
 import { headerCorrection, thrownMethod } from '../adtHeaders/withAdtHeaders';
 import { failureOf, readOwn } from '../auth/failures';
 import {
@@ -570,6 +574,21 @@ export async function runPhaseOutcome<I, R>(
   read: (item: I, batch: IAbapConnection) => Promise<R>,
   rules?: PhaseRules<I, R>,
 ): Promise<PhaseOutcome<R>> {
+  // A call recorded in batch mode or in an envelope: its connection is the
+  // recorder, already batched. Every read of the phase records there at
+  // once, so the phase's requests go in the one envelope of the outer
+  // batch they are recorded into — never a batch envelope inside another.
+  if (inRecordedCall()) {
+    const results = await Promise.all(
+      items.map((item) =>
+        read(item, context.connection).then(
+          (value): PhaseResult<R> => ({ ok: true, value }),
+          (error: unknown): PhaseResult<R> => ({ ok: false, error }),
+        ),
+      ),
+    );
+    return { results, envelope: { failed: false } };
+  }
   const failuresEnd = rules?.failuresEnd !== false;
   // The connection the reads record on: nothing is sent through it.
   const planning = withSystemKindOf(

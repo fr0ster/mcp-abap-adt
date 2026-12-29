@@ -83,18 +83,16 @@ describe('the recorder over a RecordingTarget', () => {
     const { target } = pendingTarget(controller.signal);
     const recorder = createRecorder(target, () => undefined, 'GetClass');
     const answered = recorder.makeAdtRequest(get('/a'));
-    recorder.release();
     controller.abort();
     const error = await rejectionOf(answered);
     assert.ok(error instanceof Error);
   });
 
-  it('released, a part reaches the handler as the target answered it', async () => {
+  it('a part reaches the handler as the target answered it', async () => {
     const { target, answers } = pendingTarget(new AbortController().signal);
     const recorder = createRecorder(target, () => undefined, 'GetClass');
     const answered = recorder.makeAdtRequest(get('/a'));
     answers[0]?.({ status: 200, statusText: 'OK', headers: {}, data: 'x' });
-    recorder.release();
     assert.equal((await answered).data, 'x');
   });
 

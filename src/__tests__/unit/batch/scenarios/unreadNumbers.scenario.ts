@@ -7,8 +7,8 @@
  * - `close`: the instance close (`closeInstance`).
  *
  * The handler of number 2 does not guard its parts: it records two and
- * awaits them one after the other, so when the first wait ends with the
- * batch's abort it never reads the second. Reports whether every recorded
+ * awaits them one after the other; both came inside the batch end, so it
+ * finished there, before its map is let go. Reports whether every recorded
  * handler settled, the answers read, and every unhandled rejection the
  * process saw.
  */
@@ -151,7 +151,7 @@ const ledger = new HandlerLedger();
     await call('HandlerBatch', { action: 'answers', number: 1 }),
   );
 
-  // Number 2 is never read: its handler waits at its first request.
+  // Number 2 is never read: its handler went on inside the batch end.
   await turns();
   const settledBefore = ledger.endedOf('HandlerWrite');
 

@@ -74,7 +74,9 @@ describe('no request of a batch entry waits for another answer', () => {
     });
   }
 
-  for (const [_name, c] of cases) {
+  // A chained call (a `chain` entry) is proven in and out of batch mode
+  // instead (`ownChains.test.ts`).
+  for (const [_name, c] of cases.filter(([, c]) => c.chained !== true)) {
     it(
       format(
         '%s: every request goes out before any answer, the same answered with a document or 404',

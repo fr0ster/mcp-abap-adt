@@ -2,14 +2,16 @@
  * Which calls may be recorded into a communication batch: the table
  * `tools/batch-handlers.json`, read once, and nothing else.
  *
- * The one criterion (the owner, 2026-10-16): none of a recorded call's
- * requests needs another's answer — answers arrive only at the batch end, so a
- * handler that reads a first answer to build or decide a second request (a
- * create then its activation, a fallback after a `404`, a poll) cannot be
- * recorded; several requests sent together can. Long reads are judged the
- * same way. Every entry is proven by running its handler held open and
- * answered (`oneRequestPerEntry.test.ts`); a tool not listed, or a call whose
- * arguments no entry admits, is refused.
+ * What an entry admits (the owners, 2026-10-16 and 2026-12-29): a call whose
+ * requests, recorded together, need none of each other's answers — several
+ * requests sent together in one envelope — or a call whose own chain builds
+ * a later request from an earlier answer (`chain`): its handler goes on
+ * inside adt-clients' `execute()` at the batch end, and each later step
+ * goes in a later envelope. Every entry without `chain` is proven by running
+ * its handler held open and answered (`oneRequestPerEntry.test.ts`); every
+ * `chain` entry by the same call answering the same in and out of batch mode
+ * (`ownChains.test.ts`). A tool not listed, or a call whose arguments no
+ * entry admits, is refused.
  *
  * An entry may narrow its tool with `when` — every rule must hold — and with
  * `connection: 'http'` when its one request holds only over HTTP (a package
@@ -57,6 +59,11 @@ export interface BatchEntry {
   handler: string;
   /** The requests the call sends, in words. */
   sends: string;
+  /**
+   * The call's own requests chain: a later one is built from an earlier
+   * answer, so each step goes in a later envelope of the batch end.
+   */
+  chain?: true;
   when?: WhenRule;
   connection?: 'http';
   /**
@@ -161,6 +168,11 @@ export function batchEntryOf(value: JsonValue, at: number): BatchEntry {
   if (connection !== undefined) {
     if (connection !== 'http') throw malformed();
     entry.connection = connection;
+  }
+  const chain = jsonAt(value, 'chain');
+  if (chain !== undefined) {
+    if (chain !== true) throw malformed();
+    entry.chain = chain;
   }
   const words = jsonAt(value, 'words');
   if (words !== undefined) {

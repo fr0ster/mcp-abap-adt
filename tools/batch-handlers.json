@@ -1087,6 +1087,184 @@
     ]
   },
   {
+    "tool": "HandlerRead",
+    "set": "compact",
+    "handler": "compact-readonly-entries/src/handlers/handleHandlerRead.ts#handleHandlerRead",
+    "chain": true,
+    "sends": "outline: the object's metadata read, then its object structure (GET …/objectstructure) built from it; each step in a later envelope",
+    "when": [
+      {
+        "argument": "part",
+        "equals": ["outline"]
+      }
+    ]
+  },
+  {
+    "tool": "HandlerRead",
+    "set": "compact",
+    "handler": "compact-readonly-entries/src/handlers/handleHandlerRead.ts#handleHandlerRead",
+    "chain": true,
+    "sends": "elements: GET …/objectstructure, then GET of the source (or its ranges) the elements named in it are read from; each step in a later envelope",
+    "when": [
+      {
+        "argument": "part",
+        "equals": ["elements"]
+      }
+    ]
+  },
+  {
+    "tool": "HandlerRead",
+    "set": "compact",
+    "handler": "compact-readonly-entries/src/handlers/handleHandlerRead.ts#handleHandlerRead",
+    "chain": true,
+    "sends": "enhancements: GET …/source/main/enhancements/elements, then the reads its answer names (includes, implementations); each step in a later envelope",
+    "when": [
+      {
+        "argument": "part",
+        "equals": ["enhancements"]
+      }
+    ]
+  },
+  {
+    "tool": "HandlerRead",
+    "set": "compact",
+    "handler": "compact-readonly-entries/src/handlers/handleHandlerRead.ts#handleHandlerRead",
+    "chain": true,
+    "sends": "versions of a function module: GET of its metadata (naming its group), then GET of the version feed built from it; of an enhancement implementation, GET of its version feed and the reads its answer names; each step in a later envelope",
+    "when": [
+      {
+        "argument": "part",
+        "equals": ["versions"]
+      },
+      {
+        "argument": "object_type",
+        "equals": ["FUNCTION_MODULE", "ENHANCEMENT_IMPLEMENTATION"]
+      }
+    ]
+  },
+  {
+    "tool": "HandlerWrite",
+    "set": "compact",
+    "handler": "compact-modify/src/handlers/handleHandlerWrite.ts#handleHandlerWrite",
+    "chain": true,
+    "sends": "update of a message class or a message: GET of the document, POST ?_action=LOCK, PUT of the patched document under that lock, POST ?_action=UNLOCK; each step in a later envelope",
+    "when": [
+      {
+        "argument": "action",
+        "equals": ["update"]
+      },
+      {
+        "argument": "lock_handle",
+        "present": false
+      },
+      {
+        "argument": "object_type",
+        "equals": ["MESSAGE_CLASS", "MESSAGE_CLASS_MESSAGE"]
+      }
+    ]
+  },
+  {
+    "tool": "HandlerWrite",
+    "set": "compact",
+    "handler": "compact-modify/src/handlers/handleHandlerWrite.ts#handleHandlerWrite",
+    "chain": true,
+    "sends": "activate, delete_check or delete of a function module: GET of its metadata (naming its group), then POST of the activation run, the deletion check or the deletion; each step in a later envelope",
+    "when": [
+      {
+        "argument": "action",
+        "equals": ["activate", "delete_check", "delete"]
+      },
+      {
+        "argument": "objects",
+        "present": false
+      },
+      {
+        "argument": "object_adt_type",
+        "present": false
+      },
+      {
+        "argument": "object_type",
+        "equals": ["FUNCTION_MODULE"]
+      }
+    ]
+  },
+  {
+    "tool": "HandlerWrite",
+    "set": "compact",
+    "handler": "compact-modify/src/handlers/handleHandlerWrite.ts#handleHandlerWrite",
+    "chain": true,
+    "sends": "delete of a message class or a message: POST /sap/bc/adt/deletion/check, then POST /sap/bc/adt/deletion/delete (a message: its class's lock, PUT, unlock); each step in a later envelope",
+    "when": [
+      {
+        "argument": "action",
+        "equals": ["delete"]
+      },
+      {
+        "argument": "object_type",
+        "equals": ["MESSAGE_CLASS", "MESSAGE_CLASS_MESSAGE"]
+      }
+    ]
+  },
+  {
+    "tool": "HandlerSearch",
+    "set": "compact",
+    "handler": "compact-readonly-entries/src/handlers/handleHandlerSearch.ts#handleHandlerSearch",
+    "chain": true,
+    "sends": "search_source: GET of the objects named (and the includes their structure names), then GET of each source searched; each step in a later envelope",
+    "when": [
+      {
+        "argument": "action",
+        "equals": ["search_source"]
+      }
+    ]
+  },
+  {
+    "tool": "HandlerSearch",
+    "set": "compact",
+    "handler": "compact-readonly-entries/src/handlers/handleHandlerSearch.ts#handleHandlerSearch",
+    "chain": true,
+    "sends": "where_used of one object: of a function module GET of its metadata (naming its group) first, with enable_all_types POST of the scope read first; then POST /sap/bc/adt/repository/informationsystem/usageReferences built from that answer; each step in a later envelope",
+    "when": [
+      {
+        "argument": "action",
+        "equals": ["where_used"]
+      },
+      {
+        "argument": "objects",
+        "present": false
+      },
+      {
+        "argument": "enable_only_types",
+        "present": false
+      },
+      {
+        "argument": "disable_types",
+        "present": false
+      },
+      {
+        "argument": "in_object",
+        "present": false
+      },
+      {
+        "argument": "object_identifiers",
+        "present": false
+      }
+    ]
+  },
+  {
+    "tool": "HandlerRun",
+    "set": "compact",
+    "handler": "compact-modify/src/handlers/handleHandlerRun.ts#handleHandlerRun",
+    "chain": true,
+    "sends": "atc_run: GET /sap/bc/adt/atc/customizing (the check variant), POST /sap/bc/adt/atc/worklists, then POST /sap/bc/adt/atc/runs of that worklist; each step in a later envelope",
+    "when": [
+      {
+        "argument": "action",
+        "equals": ["atc_run"]
+      }
+    ]
+  },
+  {
     "tool": "GetClass",
     "set": "core",
     "handler": "src/handlers/class/high/handleGetClass.ts#handleGetClass",

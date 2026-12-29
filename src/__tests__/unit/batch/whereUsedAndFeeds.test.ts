@@ -1288,7 +1288,7 @@ describe("the consumer's parts bound", () => {
   });
 });
 
-describe('batch mode records the one-request calls only', () => {
+describe('batch mode records the one-request calls, and the chains a chain entry lists', () => {
   for (const [tool, args, recorded] of [
     [
       'HandlerSearch',
@@ -1302,7 +1302,8 @@ describe('batch mode records the one-request calls only', () => {
         object_type: 'functionmodule',
         object_name: 'G|M',
       },
-      false,
+      // Its own chain (its group read first): a chain entry.
+      true,
     ],
     ['HandlerFeed', { action: 'list' }, true],
     ['HandlerFeed', { action: 'list', feed_type: 'system_messages' }, true],

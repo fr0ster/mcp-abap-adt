@@ -3,12 +3,16 @@
  * in batch mode, over the open batch's `AdtBatchConnection`.
  *
  * Every member forwards to the batch connection, so a request is recorded,
- * never sent: its part settles when the batch end executes the batch, and the
- * promise the handler awaits settles with that part only once the call's
- * number is read (`release()`, spec §6) — the batch end resumes no handler.
- * Once the batch has ended (or was dropped), a request is not recorded: it
- * is refused `batch_ended`, and that refusal is what the resumed handler
- * meets.
+ * never sent by the call: its part settles when the batch end executes the
+ * batch, and the promise the handler awaits settles with it then — inside
+ * adt-clients' `execute()`, so the handler goes on there: a follow-up
+ * request it records while `execute()` lets member continuations record
+ * ("Let member continuations record their follow-up calls") is queued by
+ * the batch connection and sent as its next envelope. A call's own chain
+ * is thus sent step by step, each step in a later envelope, by adt-clients'
+ * mechanism; the server builds none of its own. Once the batch has ended
+ * (or was dropped), a request is not recorded: it is refused `batch_ended`,
+ * and that refusal is what the handler meets.
  * At the call's first `makeAdtRequest` the recorder takes the batch's next
  * number for the call and keeps it for every further request of the call —
  * a call may put several independent parts into the envelope (a source and
@@ -32,7 +36,7 @@
  * ends with `RequestAbortedError` — adt-clients has no discard, its part
  * promise stays pending and is let go with the batch connection. Nothing is
  * sent by the drop. An end that keeps the map never aborts the signal, so
- * an executed part reaches the handler, when read, as it came.
+ * an executed part reaches the handler as it came.
  */
 
 import type { AdtBatchConnection } from '@mcp-abap-adt/adt-clients';
@@ -72,8 +76,6 @@ export interface Recorder extends IAbapConnection {
   refusal(): ServerRefusal | undefined;
   /** How each request's part settled, in the order recorded. */
   parts(): PartSettlement[];
-  /** The call's number was read: every request the handler awaits settles with its part. */
-  release(): void;
 }
 
 /** A part's body as text: a string as it is, anything else as JSON; none is empty. */
@@ -203,13 +205,8 @@ export function createRecorder(
   const listeners: Array<() => void> = [];
   const raw: Array<RawPart | undefined> = [];
   const settled: PartSettlement[] = [];
-  let release: () => void = () => {};
-  const released = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  // Once the batch has ended (or was dropped), the handler — resumed when
-  // its number is read — reaches no connection: what it would reach is
-  // refused `batch_ended`, as a further request is.
+  // Once the batch has ended (or was dropped), the handler reaches no
+  // connection: what it would reach is refused `batch_ended`.
   const ended = () => !target.open();
   const endedError = (): ServerRefusal =>
     target.endedRefusal?.(tool) ?? new ServerRefusal('batch_ended');
@@ -280,11 +277,10 @@ export function createRecorder(
         );
       }
       for (const listener of [...listeners]) listener();
-      // The handler meets its part only when its number is read.
-      const answered = raceRequestSignal(
-        released.then(() => recorded),
-        dropped,
-      );
+      // The handler meets its part as soon as it settles: inside the batch
+      // connection's `execute()`, where a follow-up it records goes into
+      // the next envelope.
+      const answered = raceRequestSignal(recorded, dropped);
       // A handler that left (it threw on an earlier part) never reads this
       // one: its rejection — the drop's above all — is never unhandled.
       answered.catch(() => undefined);
@@ -298,7 +294,6 @@ export function createRecorder(
     rawParts: () => raw.filter((part): part is RawPart => part !== undefined),
     refusal: () => refused,
     parts: () => [...settled],
-    release: () => release(),
   };
   return recorder;
 }

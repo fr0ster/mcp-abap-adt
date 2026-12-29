@@ -289,8 +289,6 @@ const NO_OBJECT_READ: Readonly<Record<string, string>> = {
   HandlerTest:
     'runs a syntax check, ATC or ABAP Unit, or reads a run or its results',
   HandlerTransport: 'works on transport requests',
-  HandlerWrite:
-    "creates, locks, writes under the caller's lock (which this context holds none of; its part edits base reads are UpdateSourcePart's, its sample), deletes, activates, validates and lists binding types",
   ListServiceBindingTypes: 'lists the binding types',
   ListTransports: 'works on transport requests',
   MemorySnapshotDelta: 'reads the memory snapshots the system holds',

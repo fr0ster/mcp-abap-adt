@@ -145,8 +145,9 @@ export class RecordedCalls {
    * the call's scopes but under the batch's signal, and the call waits until
    * it has recorded everything it sends before an answer, or settled. It
    * answers nothing (`{ content: [] }`) once it recorded; the handler goes on
-   * and builds its answer when the batch end settles its parts — the answer of
-   * its number. A handler that settled without recording answers its own
+   * inside the batch end's `execute()` as its parts settle — a follow-up
+   * request of its own chain is sent in a later envelope — and what it
+   * builds is the answer of its number. A handler that settled without recording answers its own
    * answer, with no number. Calls are recorded in the order they come,
    * whatever their session kind: the batch connection's `execute()` sends
    * the envelopes. The late-bound target points at the call's connection
@@ -243,11 +244,10 @@ export class RecordedCalls {
         open.recorded.push({
           number,
           parts: () => recorder.parts(),
-          // Read by its number: the handler, waiting at its first request,
-          // meets its parts now and builds the number's answer.
+          // Read by its number: the handler went on inside the batch end's
+          // `execute()` as its parts came; its outcome is the number's answer.
           resume: () =>
             handlerStarted.then(({ handler }) => {
-              recorder.release();
               return this.recordedAnswer(
                 number,
                 handler,
@@ -374,7 +374,6 @@ export class RecordedCalls {
           number,
           resume: () =>
             handlerStarted.then(({ handler }) => {
-              recorder.release();
               return this.recordedAnswer(
                 number,
                 handler,
@@ -449,9 +448,9 @@ export class RecordedCalls {
   }
 
   /**
-   * A recorded call's answer under its number, built when the number is
-   * first read: the tool's answer its handler, resumed then, built from all
-   * its parts, as this wrapper answers a tool — its
+   * A recorded call's answer under its number, read when the number is
+   * first read: the tool's answer its handler built from all its parts, as
+   * this wrapper answers a tool — its
    * content, `isError` when it failed; a throw read by the failure reader,
    * else `return_error`. A call a part of which its target refused
    * (`refusal`) answers that refusal, whatever its handler built.

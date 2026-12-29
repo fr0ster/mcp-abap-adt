@@ -70,7 +70,7 @@ describe('numbers never read (spec §6)', () => {
   for (const how of ['replace', 'close']) {
     it(
       format(
-        'plain node, the map %s: a handler never read was waiting, awaited by nothing, and is let go with no unhandled rejection',
+        'plain node, the map %s: a handler never read finished inside the batch end, its answer is let go with no unhandled rejection',
         how,
       ),
       async () => {
@@ -81,7 +81,7 @@ describe('numbers never read (spec §6)', () => {
           read: [[1, [{ type: 'text', text: 'a' }]]],
           // The batch's one envelope; the replacing batch was empty.
           envelopes: [3],
-          settledBefore: false,
+          settledBefore: true,
           settled: true,
           holdsState: false,
           unhandled: [],

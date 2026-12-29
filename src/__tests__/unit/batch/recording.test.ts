@@ -825,8 +825,6 @@ describe('the recorder, and untilSent: everything sent before an answer, by even
       timeout: 0,
       headers: { Accept: 'application/xml' },
     });
-    // The handler meets its part when its number is read.
-    recorder.release();
     assertMatchObject(await rejectionOf(answered), {
       response: { status: 406 },
     });

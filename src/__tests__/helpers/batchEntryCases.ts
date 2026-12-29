@@ -29,6 +29,10 @@ export interface BatchEntryCase {
   body?: string;
   /** The answer's headers, when the handler reads one (a run's `location`). */
   headers?: Record<string, string>;
+  /** The call's own requests chain (a `chain` entry): proven in and out of batch mode instead. */
+  chained?: true;
+  /** For a chained call: `METHOD path` (lower case, no query) → the corpus exchange SAP answers it with. */
+  corpus?: Readonly<Record<string, string>>;
 }
 
 const LOCK_HANDLE = 'LOCK_HANDLE_PLACEHOLDER';
@@ -1339,6 +1343,179 @@ const TOGETHER: BatchEntryCase[] = [
  * Every sample call: the full set's tools beside the compact ones. The
  * version and access suites run each through its served handler.
  */
+const CHAIN_FM = {
+  object_type: 'FUNCTION_MODULE',
+  object_name: 'Z_MCP_SHR_FM',
+  parent_name: 'ZMCP_SHR_FGRP',
+};
+const CHAIN_FM_CORPUS = {
+  'GET /sap/bc/adt/functions/groups/zmcp_shr_fgrp/fmodules/z_mcp_shr_fm':
+    'read-metadata-function-module--01-fmodules-zmcpshrfm',
+};
+
+/**
+ * The calls whose own requests chain (the entries with `chain`): each run in
+ * and out of batch mode by `ownChains.test.ts`, SAP answering from the
+ * corpus exchanges named (`corpus`: `METHOD path` → exchange), else `200`
+ * empty.
+ */
+export const CHAIN_CASES: readonly BatchEntryCase[] = [
+  {
+    chained: true,
+    tool: 'HandlerRead',
+    args: {
+      object_type: 'CLASS',
+      object_name: 'ZMCP_D1_9E25_CL',
+      part: 'outline',
+    },
+    corpus: {
+      'GET /sap/bc/adt/oo/classes/zmcp_d1_9e25_cl/objectstructure':
+        'read-outline-class--01-objectstructure',
+    },
+  },
+  {
+    chained: true,
+    tool: 'HandlerRead',
+    args: {
+      object_type: 'CLASS',
+      object_name: 'ZMCP_D1_9E25_CL',
+      part: 'elements',
+      list: 'METHODS',
+    },
+    corpus: {
+      'GET /sap/bc/adt/oo/classes/zmcp_d1_9e25_cl/objectstructure':
+        'read-outline-class--01-objectstructure',
+    },
+  },
+  {
+    chained: true,
+    tool: 'HandlerRead',
+    args: {
+      object_type: 'PROGRAM',
+      object_name: 'ZPROG_A',
+      part: 'enhancements',
+    },
+  },
+  {
+    chained: true,
+    tool: 'HandlerRead',
+    args: { ...CHAIN_FM, part: 'versions' },
+    corpus: CHAIN_FM_CORPUS,
+  },
+  {
+    chained: true,
+    tool: 'HandlerRead',
+    args: {
+      object_type: 'ENHANCEMENT_IMPLEMENTATION',
+      object_name: 'ZENH_A',
+      part: 'versions',
+    },
+  },
+  {
+    chained: true,
+    tool: 'HandlerWrite',
+    args: {
+      action: 'update',
+      object_type: 'MESSAGE_CLASS',
+      object_name: 'ZMSG_A',
+      description: 'Messages',
+    },
+  },
+  {
+    chained: true,
+    tool: 'HandlerWrite',
+    args: { action: 'activate', ...CHAIN_FM },
+    corpus: CHAIN_FM_CORPUS,
+  },
+  {
+    chained: true,
+    tool: 'HandlerWrite',
+    args: { action: 'delete_check', ...CHAIN_FM },
+    corpus: CHAIN_FM_CORPUS,
+  },
+  {
+    chained: true,
+    tool: 'HandlerWrite',
+    args: { action: 'delete', ...CHAIN_FM },
+    corpus: CHAIN_FM_CORPUS,
+  },
+  {
+    chained: true,
+    tool: 'HandlerWrite',
+    args: {
+      action: 'delete',
+      object_type: 'MESSAGE_CLASS',
+      object_name: 'ZMSG_A',
+    },
+  },
+  {
+    chained: true,
+    tool: 'HandlerWrite',
+    args: {
+      action: 'update',
+      object_type: 'MESSAGE_CLASS_MESSAGE',
+      parent_name: 'ZMSG_A',
+      object_name: '001',
+      msgtext: 'A message',
+    },
+  },
+  {
+    chained: true,
+    tool: 'HandlerWrite',
+    args: {
+      action: 'delete',
+      object_type: 'MESSAGE_CLASS_MESSAGE',
+      parent_name: 'ZMSG_A',
+      object_name: '001',
+    },
+  },
+  {
+    chained: true,
+    tool: 'HandlerSearch',
+    args: {
+      action: 'search_source',
+      query: 'zcl_a',
+      source_objects: [{ object_adt_type: 'CLAS/OC', object_name: 'ZCL_A' }],
+    },
+  },
+  {
+    chained: true,
+    tool: 'HandlerSearch',
+    args: {
+      action: 'where_used',
+      object_type: 'FUGR/FF',
+      object_name: 'Z_MCP_SHR_FM',
+      parent_name: 'ZMCP_SHR_FGRP',
+    },
+    corpus: CHAIN_FM_CORPUS,
+  },
+  {
+    chained: true,
+    tool: 'HandlerSearch',
+    args: {
+      action: 'where_used',
+      object_type: 'CLAS/OC',
+      object_name: 'ZCL_A',
+      enable_all_types: true,
+    },
+  },
+  {
+    chained: true,
+    tool: 'HandlerRun',
+    args: {
+      action: 'atc_run',
+      atc_objects: [{ object_type: 'CLASS', object_name: 'ZCL_A' }],
+    },
+    corpus: {
+      'GET /sap/bc/adt/atc/customizing':
+        'atc-run-package-with-findings--01-atc-customizing',
+      'POST /sap/bc/adt/atc/worklists':
+        'atc-run-package-with-findings--02-atc-worklists',
+      'POST /sap/bc/adt/atc/runs': 'atc-run-package-with-findings--03-atc-runs',
+    },
+  },
+];
+
 export const SAMPLE_CALLS: readonly BatchEntryCase[] = [
   ...FULL,
   ...COMPACT,
@@ -1346,6 +1523,7 @@ export const SAMPLE_CALLS: readonly BatchEntryCase[] = [
   ...DELETE_CASES,
   ...WRITES,
   ...TOGETHER,
+  ...CHAIN_CASES,
 ];
 
 /** The tools the table lists: batch mode is the compact sets'. */

@@ -91,7 +91,6 @@ function record(
       recordOf(envelope).calls.push({
         number: n,
         resume: async (): Promise<BatchAnswer> => {
-          recorder.release();
           const raw: RawPart[] | undefined =
             options.keepRawParts === true ? recorder.rawParts() : undefined;
           try {

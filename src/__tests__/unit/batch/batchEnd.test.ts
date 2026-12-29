@@ -833,7 +833,7 @@ describe('BatchEnd', () => {
 });
 
 describe('BatchEnd splits, the read answers', () => {
-  it("BatchEnd resumes no handler: a handler's code after its request runs only when its number is read", async () => {
+  it("BatchEnd resumes every handler: a handler's code after its request runs inside BatchEnd, as its part came", async () => {
     let after = false;
     const s = await batchStand({
       tools: [],
@@ -842,7 +842,7 @@ describe('BatchEnd splits, the read answers', () => {
         own('HandlerRun', async (context) => {
           await context.connection.makeAdtRequest(READ);
           after = true;
-          return built('built when read');
+          return built('built at the end');
         }),
       ],
     });
@@ -856,11 +856,10 @@ describe('BatchEnd splits, the read answers', () => {
     const { answer, summary } = await s.end();
     assert.ok(!answer.isError);
     assert.deepStrictEqual(summary, { recorded: 1, sent: 1, received: 1 });
-    assert.equal(after, false);
-    const [entry] = await s.answers([1]);
     assert.equal(after, true);
+    const [entry] = await s.answers([1]);
     assert.deepStrictEqual(asAnswer(entry), {
-      content: [{ type: 'text', text: 'built when read' }],
+      content: [{ type: 'text', text: 'built at the end' }],
     });
     await s.close();
   });
@@ -930,13 +929,59 @@ describe('BatchEnd splits, the read answers', () => {
     await s.close();
   });
 
-  it("a resumed handler's further request is refused batch_ended, and that is its answer; nothing is sent", async () => {
+  it("a handler's own chain: its second request, built from the first's answer, goes in BatchEnd's next envelope; its number answers what the handler built", async () => {
+    const s = await batchStand({
+      tools: [],
+      part: sap,
+      groups: [
+        own('HandlerRun', async (context) => {
+          const first = await context.connection.makeAdtRequest(READ);
+          const second = await context.connection.makeAdtRequest({
+            ...READ,
+            url: `/sap/bc/adt/programs/programs/prog_a?after=${String(first.status)}`,
+          });
+          return built(String(second.data));
+        }),
+      ],
+    });
+    s.begin();
+    await s.call('HandlerRun', { action: 'run', program_name: 'PROG_A' });
+    assert.deepStrictEqual((await s.end()).summary, {
+      recorded: 1,
+      sent: 2,
+      received: 2,
+    });
+    const [entry] = await s.answers([1]);
+    assert.deepStrictEqual(asAnswer(entry), {
+      content: [
+        {
+          type: 'text',
+          text: 'source of /sap/bc/adt/programs/programs/prog_a?after=200',
+        },
+      ],
+    });
+    assert.deepStrictEqual(
+      s.built.flatMap((b) => b.envelopes).map((e) => e.parts.length),
+      [1, 1],
+    );
+    assert.deepStrictEqual(
+      s.built.flatMap((b) => beyondLogon(b.directs)),
+      [],
+    );
+    await s.close();
+  });
+
+  it("a request recorded only once BatchEnd's execute has ended is refused batch_ended, and that is its answer; nothing is sent", async () => {
     const s = await batchStand({
       tools: [],
       part: sap,
       groups: [
         own('HandlerRun', async (context) => {
           await context.connection.makeAdtRequest(READ);
+          // Past the turn adt-clients lets continuations record in.
+          for (let turn = 0; turn < 5; turn += 1) {
+            await new Promise((r) => setImmediate(r));
+          }
           await context.connection.makeAdtRequest({
             ...READ,
             url: '/sap/bc/adt/programs/programs/prog_a',
@@ -970,7 +1015,7 @@ describe('BatchEnd splits, the read answers', () => {
     await s.close();
   });
 
-  it('a number never read is awaited by nothing: replacing the map lets its handler finish', async () => {
+  it('a number never read: its handler finished inside BatchEnd; replacing the map lets its answer go', async () => {
     let finished = false;
     const s = await batchStand({
       tools: [],
@@ -989,17 +1034,10 @@ describe('BatchEnd splits, the read answers', () => {
     s.begin();
     await s.call('HandlerRun', { action: 'run', program_name: 'PROG_A' });
     await s.end();
-    for (let turn = 0; turn < 20; turn += 1) {
-      await new Promise((r) => setImmediate(r));
-    }
-    assert.equal(finished, false);
+    assert.equal(finished, true);
     // The next batch's end replaces the map: number 1 is never read.
     s.begin();
     await s.end();
-    for (let turn = 0; turn < 20 && !finished; turn += 1) {
-      await new Promise((r) => setImmediate(r));
-    }
-    assert.equal(finished, true);
     assert.deepStrictEqual(await s.answers([1]), [
       { number: 1, error: 'no_answer', message: 'no answer with that number' },
     ]);
@@ -1036,7 +1074,7 @@ describe("BatchEnd's error, no map", () => {
     return { s, ran };
   }
 
-  it('fewer parts than requests: batch_parts_mismatch, every number answers it, no handler resumed', async () => {
+  it('fewer parts than requests: batch_parts_mismatch, every number answers it, whatever its handler made of its part', async () => {
     const { s, ran } = await twoCalls(async (parts) =>
       envelopeResponse(parts.slice(0, 1).map(sap)),
     );
@@ -1053,12 +1091,14 @@ describe("BatchEnd's error, no map", () => {
     for (const entry of await s.answers([1, 2])) {
       assert.deepStrictEqual(asAnswer(entry), answer);
     }
-    assert.deepStrictEqual(ran, []);
+    // The part that came reached its handler inside BatchEnd; the missing
+    // one failed the other.
+    assert.deepStrictEqual(ran, ['a']);
     assert.equal(s.owner.mode(), 'off');
     await s.close();
   });
 
-  it('an answer that cannot be split: batch_unsplit, every number answers it, no handler resumed', async () => {
+  it('an answer that cannot be split: batch_unsplit, every number answers it; no handler got a part', async () => {
     const { s, ran } = await twoCalls(async () => ({
       status: 200,
       statusText: 'OK',
@@ -1129,7 +1169,7 @@ describe("BatchEnd's error, no map", () => {
 describe('a lock read by number', () => {
   const LOCK = { action: 'lock', object_type: 'CLASS', object_name: 'CLAS_A' };
 
-  it("is held by the instance once its number is read, in the session BatchEnd sent it on — also when that session replaced the recording call's", async () => {
+  it("is held by the instance once BatchEnd answered it, in the session BatchEnd sent it on — also when that session replaced the recording call's", async () => {
     const heldLocks = new HeldLocks();
     const s = await batchStand({ tools: TOOLS, part: sap, heldLocks });
     s.begin();
@@ -1138,7 +1178,8 @@ describe('a lock read by number', () => {
     s.loseSession();
     await s.end();
     assert.equal(s.built.length, 2);
-    assert.equal(heldLocks.holds(LOCK_HANDLE_OF_XML), false); // not read yet
+    // The handler went on inside BatchEnd: held before its number is read.
+    assert.equal(heldLocks.holds(LOCK_HANDLE_OF_XML), true);
     const [entry] = await s.answers([1]);
     assert.equal(payloadOf(entry as Answer).lock_handle, LOCK_HANDLE_OF_XML);
     assert.equal(heldLocks.holds(LOCK_HANDLE_OF_XML), true);
@@ -1199,10 +1240,13 @@ describe('BatchEnd: more parts than requests', () => {
   });
 });
 
-describe('a resumed handler reaching the connection after its part', () => {
+describe('a handler reaching the connection after its part', () => {
   for (const member of ['getBaseUrl', 'connect'] as const) {
     it(
-      format('%s is refused batch_ended, and that is its answer', member),
+      format(
+        '%s inside BatchEnd reaches the connection BatchEnd took, as outside batch mode',
+        member,
+      ),
       async () => {
         const s = await batchStand({
           tools: [],
@@ -1210,6 +1254,39 @@ describe('a resumed handler reaching the connection after its part', () => {
           groups: [
             own('HandlerRun', async (context) => {
               await context.connection.makeAdtRequest(READ);
+              await context.connection[member]();
+              return built('reached');
+            }),
+          ],
+        });
+        s.begin();
+        await s.call('HandlerRun', {
+          action: 'run',
+          program_name: 'PROG_A',
+        });
+        await s.end();
+        const [entry] = await s.answers([1]);
+        assert.deepStrictEqual(asAnswer(entry), {
+          content: [{ type: 'text', text: 'reached' }],
+        });
+        await s.close();
+      },
+    );
+    it(
+      format(
+        '%s once BatchEnd has ended is refused batch_ended, and that is its answer',
+        member,
+      ),
+      async () => {
+        const s = await batchStand({
+          tools: [],
+          part: sap,
+          groups: [
+            own('HandlerRun', async (context) => {
+              await context.connection.makeAdtRequest(READ);
+              for (let turn = 0; turn < 5; turn += 1) {
+                await new Promise((r) => setImmediate(r));
+              }
               await context.connection[member]();
               return built('never');
             }),

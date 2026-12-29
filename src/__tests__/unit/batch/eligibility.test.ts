@@ -423,16 +423,13 @@ describe('eligible', () => {
    * run — a function module's under its group, named GROUP|MODULE. Each is
    * listed, so a member the activate routes gain cannot be left out.
    */
-  it('every member HandlerActivate activates is eligible but a function module, on each variant', () => {
+  it('every member HandlerActivate activates is eligible on each variant — a function module as its own chain (its group read first)', () => {
     for (const variant of PROJECTION_VARIANTS) {
       for (const member of COMPACT_ACTIVATE[variant]) {
         const object_name = member === 'FUNCTION_MODULE' ? 'G|M' : 'O';
         // A function module's group is checked before the run (#2): its
-        // metadata read is answered before the activation is sent.
-        const recorded =
-          member === 'FUNCTION_MODULE'
-            ? { ok: false, reason: 'arguments' }
-            : { ok: true };
+        // own chain, the activation in a later envelope (a `chain` entry).
+        const recorded = { ok: true };
         assert.deepStrictEqual(
           {
             variant,
@@ -545,7 +542,7 @@ describe('eligible', () => {
     );
   });
 
-  it('a function module addressed through its group is not recorded: its metadata is read first (#2)', () => {
+  it('a function module addressed through its group: its own chain is recorded where a chain entry lists it; a list or an ADT code naming one is not (#2)', () => {
     const no = { ok: false, reason: 'arguments' };
     const listed = (type: string) =>
       eligible(
@@ -620,14 +617,14 @@ describe('eligible', () => {
         'objects function_module': no,
         'objects without a module': { ok: true },
         'object_adt_type FUGR/FF': no,
-        'HandlerSearch where_used functionmodule': no,
+        'HandlerSearch where_used functionmodule': { ok: true },
         'HandlerTest syntax FUNCTION_MODULE': no,
-        'HandlerDeletionCheck FUNCTION_MODULE': no,
+        'HandlerDeletionCheck FUNCTION_MODULE': { ok: true },
       },
     );
   });
 
-  it('HandlerSearch is eligible by its action: the reads whose requests do not chain', () => {
+  it('HandlerSearch is eligible by its action: the reads whose requests do not chain, and the chains a chain entry lists', () => {
     const no = { ok: false, reason: 'arguments' };
     const system = (args: Record<string, unknown>) =>
       eligible('HandlerSearch', args, 'http', 'compact');
@@ -690,12 +687,12 @@ describe('eligible', () => {
         search_object: { ok: true },
         where_used: { ok: true },
         'where_used enable_all_types false': { ok: true },
-        search_source: no,
+        search_source: { ok: true },
         package_tree: no,
         transports: no,
         'no action': no,
         'where_used objects': no,
-        'where_used enable_all_types': no,
+        'where_used enable_all_types': { ok: true },
         'where_used enable_only_types': no,
         'where_used disable_types': no,
         // Its code lines are read with the identifiers of its first answer.
@@ -717,7 +714,7 @@ describe('eligible', () => {
   ]) {
     it(
       format(
-        'HandlerSearch where_used of a function module (%s) is not recorded: its group is read first (#2)',
+        'HandlerSearch where_used of a function module (%s) is recorded as its own chain: its group is read first (#2)',
         object_type,
       ),
       () => {
@@ -733,13 +730,13 @@ describe('eligible', () => {
             'http',
             'compact',
           ),
-          { ok: false, reason: 'arguments' },
+          { ok: true },
         );
       },
     );
   }
 
-  it('an empty objects list is the single form, as HandlerActivate dispatches it: a function module there is not recorded (#2)', () => {
+  it('an empty objects list is the single form, as HandlerActivate dispatches it: a function module there is recorded as its own chain (#2)', () => {
     const no = { ok: false, reason: 'arguments' };
     assert.deepStrictEqual(
       {
@@ -778,7 +775,8 @@ describe('eligible', () => {
           'compact',
         ),
       },
-      { single: no, code: no, class: { ok: true } },
+      // The single form of a function module is its own chain; its ADT code is not listed.
+      { single: { ok: true }, code: no, class: { ok: true } },
     );
   });
 });

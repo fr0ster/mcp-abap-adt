@@ -489,18 +489,19 @@ export function batchMorePartsWords(sent: number): string {
 
 /**
  * A call no entry of `tools/batch-handlers.json` admits, in a communication
- * batch: a request of it depends on another's answer (or it sends none).
+ * batch: its own requests depend on each other in a way batch mode does not
+ * record (or it sends none).
  */
 export function batchNotRecordableWords(tool: string): string {
-  return `${tool} builds a request from another's answer and cannot be recorded in batch mode; record its steps with the low-level tools — compact: HandlerWrite with action create, lock, update with lock_handle, unlock, and HandlerRead — each phase its own batch`;
+  return `${tool} with these arguments is not recorded in batch mode: its own requests depend on each other; call it outside the batch, or record its steps as separate batches — compact: HandlerWrite with action create, lock, update with lock_handle, unlock, and HandlerRead — one batch per step`;
 }
 
 /**
- * The same for a call whose steps no low-level tool offers: a message class's
- * update and delete and a message's writes lock, check and write in one call.
+ * The same for a message class or a message call no entry admits (a
+ * message's create): no low-level tool offers its steps.
  */
 export function batchWholeChainWords(tool: string, objectType: string): string {
-  return `${tool} of ${objectType} builds a request from another's answer and cannot be recorded in batch mode; it runs its whole chain in one call: end the batch, then call it`;
+  return `${tool} of ${objectType} with these arguments is not recorded in batch mode: its own requests depend on each other and no low-level tool offers its steps; end the batch, then call it`;
 }
 
 /**

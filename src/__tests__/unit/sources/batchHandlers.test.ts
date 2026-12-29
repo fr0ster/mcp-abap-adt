@@ -238,7 +238,7 @@ describe('tools/batch-handlers.json', () => {
     );
   });
 
-  it('every entry has the shape: tool, set, handler, sends, and a well-formed when / connection / words', () => {
+  it('every entry has the shape: tool, set, handler, sends, and a well-formed when / connection / words / chain', () => {
     for (const entry of entries) {
       const keys = Object.keys(entry).filter(
         (k) =>
@@ -250,6 +250,7 @@ describe('tools/batch-handlers.json', () => {
             'when',
             'connection',
             'words',
+            'chain',
           ].includes(k),
       );
       assert.deepStrictEqual(
@@ -262,6 +263,7 @@ describe('tools/batch-handlers.json', () => {
       assert.ok(entry.set === 'compact' || entry.set === 'core', entry.tool);
       if (entry.connection !== undefined)
         assert.equal(entry.connection, 'http');
+      if (entry.chain !== undefined) assert.equal(entry.chain, true);
       // Its own words stand for rules that would name a word of form.
       if (entry.words !== undefined) {
         assert.equal(typeof entry.words, 'string');

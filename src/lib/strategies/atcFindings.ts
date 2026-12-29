@@ -125,6 +125,12 @@ export interface AtcFindingFull extends AtcFinding {
   exemption_kind?: string | undefined;
   /** Which kinds of quick fix the finding offers. */
   quickfixes?: AtcQuickfixFlags | undefined;
+  /**
+   * `true` on a finding `GetATCResult` took from the stored result beside
+   * the worklist's (#497): an exempted finding the worklist lacks, its
+   * `message` SAP's short text. Absent on every other finding.
+   */
+  short_text?: true | undefined;
 }
 
 /** The terse fields of a finding, in the order they were always answered. */
@@ -395,6 +401,39 @@ export function parseAtcWorklist(document: string): AtcWorklistReading {
   return readAtcObjects(childAt(parsed, 'worklist', 'objects'));
 }
 
+/** One object set a worklist lists: its name and its kind, as SAP gives them. */
+export interface AtcObjectSet {
+  readonly name: string;
+  readonly kind: string;
+}
+
+/**
+ * A worklist read for a stored result's full texts (#497): its findings,
+ * each beside its identity, and the object sets it lists (`objectSets`, a
+ * `name` and a `kind` each; measured on SAP_BASIS 816: `ALL` and, once a
+ * result is loaded, `IMPORTED_RESULT`).
+ */
+export function parseKeyedAtcWorklist(document: string): {
+  readonly reading: AtcWorklistReading;
+  readonly keyed: readonly KeyedFinding[];
+  readonly objectSets: readonly AtcObjectSet[];
+} {
+  const parsed: XmlRead = parseXml(parser, document);
+  const objectSets: AtcObjectSet[] = [];
+  for (const sets of asList(childAt(parsed, 'worklist', 'objectSets'))) {
+    for (const set of asList(sets.objectSet)) {
+      objectSets.push({
+        name: attribute(set, 'name') ?? '',
+        kind: attribute(set, 'kind') ?? '',
+      });
+    }
+  }
+  return {
+    ...readKeyedAtcObjects(childAt(parsed, 'worklist', 'objects')),
+    objectSets,
+  };
+}
+
 /**
  * What reading a document of SAP's gave: the reading, or the throw that
  * stopped it. A handler reads inside `answer()`'s `call` (the next step needs
@@ -428,6 +467,32 @@ export const atcElements = asList;
  * `atcfinding:finding`.
  */
 export function readAtcObjects(objectsElement: XmlRead): AtcWorklistReading {
+  return readKeyedAtcObjects(objectsElement).reading;
+}
+
+/**
+ * A finding with what it is matched by between a stored result and the
+ * worklist it is loaded into (fr0ster/mcp-abap-adt#497): SAP's
+ * `location` as sent — its fragment included (`#start=…`, or
+ * `#type=CLAS%2FOM;name=…;start=…` for a class method), never a computed
+ * line —, `checkId`, `messageId` and `priority`, each as the document gives
+ * it. Two methods whose findings start on the same line within them are two
+ * identities.
+ */
+export interface KeyedFinding {
+  readonly finding: AtcFindingFull;
+  readonly identity: string;
+}
+
+/** The fields of an identity joined with a character no attribute holds. */
+const IDENTITY_SEPARATOR = '\u0000';
+
+/** {@link readAtcObjects}, each finding beside its identity, in document order. */
+export function readKeyedAtcObjects(objectsElement: XmlRead): {
+  readonly reading: AtcWorklistReading;
+  readonly keyed: readonly KeyedFinding[];
+} {
+  const keyed: KeyedFinding[] = [];
   const findings: AtcFindingFull[] = [];
   const by_priority: Record<string, number> = {};
   let objects_checked = 0;
@@ -446,7 +511,7 @@ export function readAtcObjects(objectsElement: XmlRead): AtcWorklistReading {
           const priority = attribute(finding, 'priority');
           if (priority)
             by_priority[priority] = (by_priority[priority] ?? 0) + 1;
-          findings.push({
+          const read: AtcFindingFull = {
             object: name,
             object_type: type,
             ...position(attribute(finding, 'location')),
@@ -460,11 +525,21 @@ export function readAtcObjects(objectsElement: XmlRead): AtcWorklistReading {
             exemption_approval: attribute(finding, 'exemptionApproval'),
             exemption_kind: attribute(finding, 'exemptionKind'),
             quickfixes: quickfixes(finding),
+          };
+          findings.push(read);
+          keyed.push({
+            finding: read,
+            identity: [
+              attribute(finding, 'location') ?? '',
+              attribute(finding, 'checkId') ?? '',
+              attribute(finding, 'messageId') ?? '',
+              priority ?? '',
+            ].join(IDENTITY_SEPARATOR),
           });
         }
       }
     }
   }
 
-  return { findings, objects_checked, by_priority };
+  return { reading: { findings, objects_checked, by_priority }, keyed };
 }

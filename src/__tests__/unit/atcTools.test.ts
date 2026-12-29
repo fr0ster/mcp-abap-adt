@@ -558,18 +558,34 @@ describe("a class method finding's line, placed in the class source (#496)", () 
       assert.deepStrictEqual(urls, []);
     });
 
-    it('GetATCResult raw: the one document as it came', async () => {
+    // #497: GetATCResult's later steps go in later envelopes, so in an
+    // envelope it answers as called directly — raw the array of the
+    // responses, here the result's alone (it holds no finding).
+    it('GetATCResult raw: the array of the responses, as called directly', async () => {
       const RESULT_DOCUMENT = '<?xml version="1.0"?><atcresult:result/>';
-      atc = { getResult: async () => okResponse(RESULT_DOCUMENT) };
-      const connection = recordingConnection([]);
+      const connection = recordingConnection([{ data: RESULT_DOCUMENT }]);
       declareSystemKind(connection, 'onprem');
+      atc = {
+        getResult: async () =>
+          okResponse(
+            (
+              await connection.makeAdtRequest({
+                url: '/sap/bc/adt/atc/results/D1',
+                method: 'GET',
+                timeout: 0,
+              })
+            ).data,
+          ),
+      };
       const raw: any = await asEnvelopeCall(() =>
         handleGetATCResult({ connection, logger: undefined } as any, {
           display_id: 'D1',
           detail: 'raw',
         }),
       );
-      assert.equal(raw.content[0].text, RESULT_DOCUMENT);
+      assert.deepStrictEqual(JSON.parse(raw.content[0].text), [
+        { status: 200, body: RESULT_DOCUMENT },
+      ]);
     });
   });
 
@@ -596,10 +612,17 @@ describe("a class method finding's line, placed in the class source (#496)", () 
   });
 
   it('GetATCResult places the line the same way', async () => {
-    const result_document = `<atcresult:resultList xmlns:atcresult="r"><atcresult:result><atcresult:displayId>D1</atcresult:displayId>${exampleWorklist(methodAt('EXAMPLE_METHOD', 5)).slice('<atcworklist:worklist>'.length, -'</atcworklist:worklist>'.length)}</atcresult:result></atcresult:resultList>`;
+    const worklist = exampleWorklist(methodAt('EXAMPLE_METHOD', 5));
+    const result_document = `<atcresult:resultList xmlns:atcresult="r"><atcresult:result><atcresult:displayId>D1</atcresult:displayId>${worklist.slice('<atcworklist:worklist>'.length, -'</atcworklist:worklist>'.length)}</atcresult:result></atcresult:resultList>`;
     const connection = recordingConnection([{ data: EXAMPLE_STRUCTURE }]);
     declareSystemKind(connection, 'onprem');
-    atc = { getResult: async () => okResponse(result_document) };
+    // #497: the result loaded into a worklist that holds its finding.
+    atc = {
+      getResult: async () => okResponse(result_document),
+      createWorklist: async () => okResponse('WL1'),
+      loadResult: async () => okResponse(''),
+      getFindings: async () => okResponse(worklist),
+    };
     const result: any = await handleGetATCResult(
       { connection, logger: undefined } as any,
       { display_id: 'D1', detail: 'full' },
@@ -1159,7 +1182,14 @@ describe('the two readers', () => {
     const DOCUMENT = corpusBody(
       'atc-result-by-display-id-objects--01-results-e6ac99b2161f1fe1b5a26b71db975628',
     );
-    atc = { getResult: async () => okResponse(DOCUMENT) };
+    // #497: a worklist refused, so the result's own findings are answered.
+    atc = {
+      getResult: async () => okResponse(DOCUMENT),
+      createWorklist: async () =>
+        refusedResponse('No access', {
+          response: { status: 403, statusText: '', headers: {}, data: '' },
+        }),
+    };
     const terse: any = await handleGetATCResult(context as any, {
       display_id: 'D1',
     });

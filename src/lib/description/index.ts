@@ -28,6 +28,7 @@ export {
 } from './librarySection';
 export {
   atcRunInCall,
+  atcStoredResult,
   classLocalIncludes,
   enhancementAnchors,
   enhancementHosts,

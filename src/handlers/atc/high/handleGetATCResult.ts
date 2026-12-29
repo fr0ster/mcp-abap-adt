@@ -1,9 +1,8 @@
-import { AdtRuntimeClient } from '@mcp-abap-adt/adt-clients';
 import type { IAdtError, IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
 import * as z from 'zod';
-import { inEnvelopeCall } from '../../../lib/adtHeaders/scope';
 import { answer } from '../../../lib/answer';
 import {
+  atcStoredResult,
   longRunning,
   purpose,
   toolDescription,
@@ -20,46 +19,64 @@ import {
 import { requiredText } from '../../../lib/handlers/argumentRules';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { LONG_BACKGROUND_FIELD } from '../../../lib/longTools';
-import { analyseException } from '../../../lib/readings';
 import {
+  atcResultEntry,
+  keyOf,
+  type ReadBufferScope,
+} from '../../../lib/sourceParts/readBuffer';
+import {
+  type AtcFindingFull,
   FINDINGS_LISTS,
   findingsText,
   type Parsed,
   PRIORITY_HEAD,
-  parsedOrCarried,
 } from '../../../lib/strategies/atcFindings';
 import {
   classStructureRead,
   placeMethodLines,
 } from '../../../lib/strategies/atcMethodLines';
 import {
-  type AtcResultReading,
-  parseAtcResult,
-} from '../../../lib/strategies/atcResults';
+  type AtcResultTexts,
+  ourAtcOf,
+  readResultTexts,
+} from '../../../lib/strategies/atcResultTexts';
 import {
   ASSEMBLED_DETAIL_SHAPE,
   detailOf,
   levelOf,
 } from '../../../lib/strategies/detail';
-import { ourAtc } from '../../../lib/strategies/resultSets';
 import { succeeded } from '../../../lib/strategies/stepResponse';
+import { return_error } from '../../../lib/utils';
 
 /**
- * One ATC result by its Display ID, its findings as `GetATCFindings` reads a
- * worklist's: below `objects` the result has the worklist's shape (measured),
- * and both readings share `readAtcObjects`. The result's own `aggregates`
- * read zero while it holds findings (measured), so the counts are the
- * findings'. A class method finding's line is placed as `GetATCFindings`
- * places it (`atcMethodLines.ts`), so raw is the array of the responses.
+ * One ATC result by its Display ID, with SAP's full message texts where the
+ * worklist it is loaded into holds its findings (fr0ster/mcp-abap-adt#497,
+ * `atcResultTexts.ts`): the result, a worklist without a check variant, the
+ * result loaded into it, the worklist, and its object set of kind `ALL` when
+ * the worklist's findings are not the result's. Below `objects` the result
+ * has the worklist's shape (measured), and both readings share
+ * `readAtcObjects`. The result's own `aggregates` read zero while it holds
+ * findings (measured), so the counts are the findings'. A class method
+ * finding's line is placed as `GetATCFindings` places it
+ * (`atcMethodLines.ts`), after the matching, so raw is the array of the
+ * responses.
  */
 /** The heads the findings listing opens with. */
 export const ATC_RESULT_HEADS = [
+  headShape('note', 'why the texts, or some of them, are the short ones'),
   headShape('result', 'the result ID'),
   headShape('title', 'its title'),
   headShape('check_variant', 'its check variant'),
   headShape('created_at', 'when it was created'),
   headShape('objects_checked', 'how many objects it covered'),
   headShape('finding_count', 'how many findings there are'),
+  headShape('from', 'the first finding answered, from 1'),
+  headShape('count', 'how many findings are answered'),
+  headShape('worklist', 'the worklist the result was loaded into'),
+  headShape(
+    'no_longer_reported',
+    'an object the worklist left out: its type, name and finding count',
+  ),
   PRIORITY_HEAD,
 ] as const;
 
@@ -76,100 +93,186 @@ export const TOOL_DEFINITION = {
   description: toolDescription({
     tag: 'read-only',
     purpose: purpose(
-      'Reads a stored ATC result by its display ID: its findings and the counts per priority.',
+      "Reads a stored ATC result by its display ID: its findings with SAP's full texts, and the counts per priority.",
     ),
-    notes: [longRunning],
+    notes: [atcStoredResult, longRunning],
   }),
   inputSchema: z.object({
     background: LONG_BACKGROUND_FIELD,
     display_id: requiredText(
       'display_id is required. ListATCResults answers one per result.',
     ).describe('Display ID of a stored ATC result.'),
+    from: z
+      .number()
+      .int()
+      .min(1)
+      .optional()
+      .describe(
+        'First finding to answer, from 1. With from or count, only that range, the total first. Without both, every finding.',
+      ),
+    count: z
+      .number()
+      .int()
+      .min(1)
+      .optional()
+      .describe(
+        'How many findings to answer from from. Without it, to the last.',
+      ),
     ...ASSEMBLED_DETAIL_SHAPE,
   }),
 } as const;
 
 type GetATCResultArgs = z.output<typeof TOOL_DEFINITION.inputSchema>;
 
+/** The findings a call asks for: from 1, and how many (all when absent). */
+interface FindingRange {
+  readonly from: number;
+  readonly count: number | undefined;
+}
+
 /**
  * The tool's answer; at `raw` what ADT sent — the documents the call's
- * reads answered, read with the tool at full (`wireAnswer`). A call recorded
- * in a read envelope reads the one document and nothing after it (no request
- * built from an answer is sent there): its raw is that document, as it came.
- * In batch mode the class reads follow in later envelopes, as in a direct
- * call.
+ * reads answered, read with the tool at full (`wireAnswer`). In batch mode
+ * and in a read envelope each later step goes in a later envelope, so the
+ * call answers as it does directly.
  */
 export async function handleGetATCResult(
   context: HandlerContext,
   args: GetATCResultArgs,
 ) {
-  if (levelOf(args) === 'raw' && inEnvelopeCall()) {
-    const { connection, logger } = context;
-    const atc = new AdtRuntimeClient(connection, logger).getAtc(ourAtc);
-    return answer(
-      { tool: 'GetATCResult', detail: detailOf(args) },
-      () =>
-        atc.getResult(args.display_id.trim(), { analyse: analyseException }),
-      (document) => String(document ?? ''),
-    );
-  }
+  const range: FindingRange | undefined =
+    args.from === undefined && args.count === undefined
+      ? undefined
+      : { from: args.from ?? 1, count: args.count };
   if (levelOf(args) === 'raw') {
+    if (range !== undefined) {
+      return return_error(
+        new Error(
+          'from and count cut the findings: give them with detail terse, medium or full; raw answers every response whole.',
+        ),
+      );
+    }
     return wireAnswer(
       {
         connection: context.connection,
         tool: 'GetATCResult',
         shape: 'assembled',
       },
-      () => answeredGetATCResult(context, { ...args, detail: 'full' }),
+      () =>
+        answeredGetATCResult(context, { ...args, detail: 'full' }, undefined),
     );
   }
-  return answeredGetATCResult(context, args);
+  return answeredGetATCResult(context, args, range);
 }
 
+/**
+ * The result read: from the read buffer when a range is asked and the
+ * call's scope keeps it (nothing sent), else from SAP — matched against its
+ * worklist, its lines placed — and kept in the scope, when there is one.
+ */
 async function answeredGetATCResult(
   context: HandlerContext,
   args: GetATCResultArgs,
+  range: FindingRange | undefined,
 ) {
-  const { connection, logger } = context;
   const displayId = args.display_id.trim();
-
-  const atc = new AdtRuntimeClient(connection, logger).getAtc(ourAtc);
   const detail = detailOf(args);
+  const buffer = context.readBuffer;
+  const key = keyOf('atcResult', [displayId], undefined);
+  const kept = range === undefined ? undefined : buffer?.atcResult(key);
 
-  return answer(
+  let outside: Error | undefined;
+  const answered = await answer(
     { tool: 'GetATCResult', detail },
-    async (): Promise<IAdtResponse<Parsed<AtcResultReading>, IAdtError>> => {
-      const response = await atc.getResult(displayId, {
-        analyse: analyseException,
-      });
-      if (!response.ok) return response;
-      const parsed = parsedOrCarried(() =>
-        parseAtcResult(String(response.getResult().value ?? '')),
-      );
-      if (!('reading' in parsed)) return succeeded(parsed);
-      const { reading } = parsed;
-      const placed = await placeMethodLines(
-        reading.findings,
-        // Recorded in a read envelope, no request follows an answer; in
-        // batch mode the class reads go in a later envelope.
-        inEnvelopeCall() ? undefined : classStructureRead(context),
-      );
-      if (!placed.ok) return placed;
-      return succeeded({
-        reading: { ...reading, findings: placed.getResult().value },
-      });
-    },
+    async (): Promise<IAdtResponse<Parsed<AtcResultTexts>, IAdtError>> =>
+      kept === undefined
+        ? readFromSap(context, displayId, buffer, key)
+        : succeeded({ reading: kept.texts }),
     (parsed) => {
       if ('unreadable' in parsed) throw parsed.unreadable.thrown;
-      return listAnswerAt(RESULT_ANSWERS, levelOf(args))(parsed.reading);
+      const cut = cutOf(parsed.reading, range);
+      if (cut instanceof Error) {
+        outside = cut;
+        return cut.message;
+      }
+      return listAnswerAt(RESULT_ANSWERS, levelOf(args))(cut);
     },
   );
+  return outside === undefined ? answered : return_error(outside);
 }
 
-/** The result's header: what it is and what it counted. */
-function resultHead(reading: AtcResultReading) {
+/** The result from SAP, its lines placed; kept under `key` in `buffer`, else its key emptied. */
+async function readFromSap(
+  context: HandlerContext,
+  displayId: string,
+  buffer: ReadBufferScope | undefined,
+  key: string,
+): Promise<IAdtResponse<Parsed<AtcResultTexts>, IAdtError>> {
+  const read = await readResultTexts(ourAtcOf(context), displayId);
+  if (!read.ok) {
+    buffer?.drop(key);
+    return read;
+  }
+  const parsed = read.getResult().value;
+  if (!('reading' in parsed)) {
+    buffer?.drop(key);
+    return read;
+  }
+  const texts = parsed.reading;
+  // Matched first, then placed (#496): the method and its line within it
+  // were what the matching compared.
+  const placed = await placeMethodLines(
+    texts.reading.findings,
+    classStructureRead(context),
+  );
+  if (!placed.ok) {
+    buffer?.drop(key);
+    return placed;
+  }
+  const whole: AtcResultTexts = {
+    ...texts,
+    reading: { ...texts.reading, findings: placed.getResult().value },
+  };
+  buffer?.keep(key, atcResultEntry(whole));
+  return succeeded({ reading: whole });
+}
+
+/** What one answer holds: the read, and the range of its findings answered. */
+interface ResultCut {
+  readonly texts: AtcResultTexts;
+  readonly findings: readonly AtcFindingFull[];
+  readonly range: { readonly from: number; readonly count: number } | undefined;
+}
+
+/** The findings `range` names, or the refusal when it starts past the last. */
+function cutOf(
+  texts: AtcResultTexts,
+  range: FindingRange | undefined,
+): ResultCut | Error {
+  const all = texts.reading.findings;
+  if (range === undefined) return { texts, findings: all, range: undefined };
+  if (range.from > all.length) {
+    return new Error(
+      `from ${range.from} lies past the findings: the result has ${all.length} finding(s).`,
+    );
+  }
+  const findings = all.slice(
+    range.from - 1,
+    range.count === undefined ? undefined : range.from - 1 + range.count,
+  );
+  return {
+    texts,
+    findings,
+    range: { from: range.from, count: findings.length },
+  };
+}
+
+/** The result's header: why its texts are short, what it is and what it counted. */
+function resultHead({ texts, range }: ResultCut) {
+  const { reading } = texts;
   return {
     success: true,
+    ...(texts.note === undefined ? {} : { note: texts.note }),
     display_id: reading.display_id,
     title: reading.title,
     check_variant: reading.check_variant,
@@ -177,6 +280,13 @@ function resultHead(reading: AtcResultReading) {
     objects_checked: reading.objects_checked,
     finding_count: reading.findings.length,
     by_priority: reading.by_priority,
+    ...(range === undefined ? {} : range),
+    ...(texts.worklist_id === undefined
+      ? {}
+      : { worklist_id: texts.worklist_id }),
+    ...(texts.no_longer_reported.length === 0
+      ? {}
+      : { no_longer_reported: texts.no_longer_reported }),
   };
 }
 
@@ -186,50 +296,67 @@ function resultHead(reading: AtcResultReading) {
  * a row per finding, written by the listing writer), medium and full the whole parse. Raw is the
  * responses (`wireAnswer`).
  */
-const RESULT_ANSWERS: ListAnswerTable<AtcResultReading, string | object> =
-  (() => {
-    const whole = (reading: AtcResultReading) => ({
-      ...resultHead(reading),
-      findings: reading.findings,
-    });
-    return {
-      // A row per finding (TSV), every one, written by the listing writer.
-      terse: (reading: AtcResultReading) => {
-        return findingsText(
-          TOOL_DEFINITION.listing[declared],
-          [
-            { head: 'result' as const, value: reading.display_id },
-            ...(reading.title
-              ? [{ head: 'title' as const, value: reading.title }]
-              : []),
-            ...(reading.check_variant
-              ? [
-                  {
-                    head: 'check_variant' as const,
-                    value: reading.check_variant,
-                  },
-                ]
-              : []),
-            ...(reading.created_at
-              ? [{ head: 'created_at' as const, value: reading.created_at }]
-              : []),
-            {
-              head: 'objects_checked' as const,
-              value: String(reading.objects_checked),
-            },
-            {
-              head: 'finding_count' as const,
-              value: String(reading.findings.length),
-            },
-          ],
-          reading.by_priority,
-          reading.findings,
-        );
-      },
-      // The reading whole, as full gives it: complete by construction.
-      medium: (reading: AtcResultReading) => writeWhole(whole(reading)),
-      full: whole,
-      // Never reached: the handler answers raw as the responses (`wireAnswer`).
-      raw: whole,
-    };
-  })();
+const RESULT_ANSWERS: ListAnswerTable<ResultCut, string | object> = (() => {
+  const whole = (cut: ResultCut) => ({
+    ...resultHead(cut),
+    findings: cut.findings,
+  });
+  return {
+    // A row per finding (TSV), every one answered, written by the listing writer.
+    terse: (cut: ResultCut) => {
+      const { texts, range } = cut;
+      const { reading } = texts;
+      return findingsText(
+        TOOL_DEFINITION.listing[declared],
+        [
+          ...(texts.note === undefined
+            ? []
+            : [{ head: 'note' as const, value: texts.note }]),
+          { head: 'result' as const, value: reading.display_id },
+          ...(reading.title
+            ? [{ head: 'title' as const, value: reading.title }]
+            : []),
+          ...(reading.check_variant
+            ? [
+                {
+                  head: 'check_variant' as const,
+                  value: reading.check_variant,
+                },
+              ]
+            : []),
+          ...(reading.created_at
+            ? [{ head: 'created_at' as const, value: reading.created_at }]
+            : []),
+          {
+            head: 'objects_checked' as const,
+            value: String(reading.objects_checked),
+          },
+          {
+            head: 'finding_count' as const,
+            value: String(reading.findings.length),
+          },
+          ...(range === undefined
+            ? []
+            : [
+                { head: 'from' as const, value: String(range.from) },
+                { head: 'count' as const, value: String(range.count) },
+              ]),
+          ...(texts.worklist_id === undefined
+            ? []
+            : [{ head: 'worklist' as const, value: texts.worklist_id }]),
+          ...texts.no_longer_reported.map((object) => ({
+            head: 'no_longer_reported' as const,
+            value: `${object.object_type} ${object.object} ${object.finding_count}`,
+          })),
+        ],
+        reading.by_priority,
+        cut.findings,
+      );
+    },
+    // The reading whole, as full gives it: complete by construction.
+    medium: (cut: ResultCut) => writeWhole(whole(cut)),
+    full: whole,
+    // Never reached: the handler answers raw as the responses (`wireAnswer`).
+    raw: whole,
+  };
+})();

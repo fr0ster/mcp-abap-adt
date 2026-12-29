@@ -1014,6 +1014,8 @@ export const FIELD_TEXTS = {
     age_min: 'Youngest age to list, in days.',
     age_max: 'Oldest age to list, in days.',
     display_id: 'The display ID of a stored ATC result.',
+    from: 'The first finding of the stored ATC result to answer, from 1. With from or count, only that range, the total first; without both, every finding.',
+    count: 'How many findings to answer from from; without it, to the last.',
   },
 };
 

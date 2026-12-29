@@ -787,6 +787,8 @@ CASES['GetATCFindings a recorded worklist'] = async (detail) =>
       { worklist_id: '2AAA2806861E1FD1AD9BD28DCA5C37ED', detail } as never,
     ),
   );
+// #497: the worklist refused (403), so the result's own short texts, the
+// note first.
 CASES['GetATCResult a recorded result'] = async (detail) =>
   answeredOf(
     await handleGetATCResult(
@@ -796,8 +798,30 @@ CASES['GetATCResult a recorded result'] = async (detail) =>
             'atc-result-by-display-id--01-results-e6ac99b2161f1fe1b5a1e9b68e5cd628',
           ),
         },
+        { data: '', status: 403 },
       ]) as never,
       { display_id: 'E6AC99B2161F1FE1B5A1E9B68E5CD628', detail } as never,
+    ),
+  );
+// #497: the result loaded into a worklist that holds its findings: SAP's full texts.
+CASES['GetATCResult a result its worklist holds'] = async (detail) =>
+  answeredOf(
+    await handleGetATCResult(
+      ctx([
+        {
+          data: corpusBody(
+            'atc-result-texts-equal--01-results-0cc47a1e68c11fe280db638bec21d5ce',
+          ),
+        },
+        { data: corpusBody('atc-result-texts-equal--02-atc-worklists') },
+        { data: '' },
+        {
+          data: corpusBody(
+            'atc-result-texts-equal--04-worklists-0cc47a1e68c11fe280e75c734fddb5ce',
+          ),
+        },
+      ]) as never,
+      { display_id: '0CC47A1E68C11FE280DB638BEC21D5CE', detail } as never,
     ),
   );
 

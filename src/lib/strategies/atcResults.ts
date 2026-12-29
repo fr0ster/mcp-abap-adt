@@ -16,8 +16,9 @@ import {
   type AtcFindingFull,
   atcElements,
   type Element,
+  type KeyedFinding,
   parseAtcDocument,
-  readAtcObjects,
+  readKeyedAtcObjects,
 } from './atcFindings';
 
 /** One entry of the result list. */
@@ -108,25 +109,41 @@ export function parseAtcResultList(document: string): AtcResultListReading {
 }
 
 export function parseAtcResult(document: string): AtcResultReading {
+  return parseKeyedAtcResult(document).reading;
+}
+
+/**
+ * {@link parseAtcResult}, each finding beside its identity (`KeyedFinding`):
+ * what the result is compared to its worklist by (#497).
+ */
+export function parseKeyedAtcResult(document: string): {
+  readonly reading: AtcResultReading;
+  readonly keyed: readonly KeyedFinding[];
+} {
   const [result] = resultElements(document);
   if (result === undefined) {
     return {
-      display_id: '',
-      objects_checked: 0,
-      by_priority: {},
-      findings: [],
+      reading: {
+        display_id: '',
+        objects_checked: 0,
+        by_priority: {},
+        findings: [],
+      },
+      keyed: [],
     };
   }
-  const { findings, objects_checked, by_priority } = readAtcObjects(
-    result.objects,
-  );
+  const { reading, keyed } = readKeyedAtcObjects(result.objects);
+  const { findings, objects_checked, by_priority } = reading;
   return {
-    display_id: childText(result, 'displayId') ?? '',
-    title: childText(result, 'title'),
-    check_variant: childText(result, 'checkVariant'),
-    created_at: childText(result, 'createdAt'),
-    objects_checked,
-    by_priority,
-    findings,
+    reading: {
+      display_id: childText(result, 'displayId') ?? '',
+      title: childText(result, 'title'),
+      check_variant: childText(result, 'checkVariant'),
+      created_at: childText(result, 'createdAt'),
+      objects_checked,
+      by_priority,
+      findings,
+    },
+    keyed,
   };
 }

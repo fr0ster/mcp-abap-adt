@@ -186,7 +186,9 @@ export interface HandlerContext {
    * long session's scope it holds (`buffer.scope(<session key>)`), the same
    * for every call of the session whatever its connection. The
    * source-parts reads (`codeAnalyzerOf`) read
-   * through it over the call's own HTTP connection; an envelope's or a
+   * through it over the call's own HTTP connection, and GetATCResult keeps
+   * a stored result it read whole there, by display id, to answer a range
+   * of its findings (#497); an envelope's or a
    * batch's connection, and an RFC connection, read whole. Absent: every
    * read is whole — no buffer, a one-request Streamable HTTP call, or a
    * recorded call's context (batch mode, an envelope).

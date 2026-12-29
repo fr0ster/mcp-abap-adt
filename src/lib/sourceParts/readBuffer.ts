@@ -9,7 +9,11 @@
  * stands for it: an include's, a program's, an interface's or a function
  * group's or module's source on its own `ETag`; a class's own source and its
  * outline on the class metadata's `ETag`. A read that fails returns the
- * failure as it is and drops what it stood on. No timer, no expiry: a bound
+ * failure as it is and drops what it stood on. The third kind is a stored
+ * ATC result as `GetATCResult` read it (#497: matched against its worklist,
+ * its lines placed), kept by its display id and served without a request
+ * when a part of it is asked: a stored result does not change. No timer, no
+ * expiry: a bound
  * drops the entries used longest ago first, and the buffer ends with the
  * instance or the embedder's session that holds it.
  */
@@ -33,6 +37,7 @@ import type {
   IClassConfig,
 } from '@mcp-abap-adt/interfaces-adt';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
+import type { AtcResultTexts } from '../strategies/atcResultTexts';
 
 /** The class metadata reader a class's source and outline stand on. */
 export type ClassMetadataReader = IAdtMetadataReadable<
@@ -49,9 +54,17 @@ export interface Kept<V> {
   readonly textBytes: number;
 }
 
+/** A stored ATC result as read (#497), its text's size: no `ETag`, it does not change. */
+export interface KeptAtcResult {
+  readonly texts: AtcResultTexts;
+  /** Its JSON text's length × 2. */
+  readonly textBytes: number;
+}
+
 export type Entry =
   | { readonly kind: 'source'; readonly kept: Kept<IAdtWireResponse> }
-  | { readonly kind: 'outline'; readonly kept: Kept<string> };
+  | { readonly kind: 'outline'; readonly kept: Kept<string> }
+  | { readonly kind: 'atcResult'; readonly kept: KeptAtcResult };
 
 const BYTES_PER_MEGABYTE = 1024 * 1024;
 
@@ -63,7 +76,7 @@ export const ENTRY_OVERHEAD_BYTES = 256;
 
 /**
  * An entry and its weight: text, key (the scope's prefix included) and
- * `ETag` × 2, plus the overhead.
+ * `ETag` (none for an ATC result) × 2, plus the overhead.
  */
 interface Weighed {
   readonly entry: Entry;
@@ -120,6 +133,8 @@ export interface ReadBufferScope {
   source(key: string): Kept<IAdtWireResponse> | undefined;
   /** The outline kept under `key`. */
   outline(key: string): Kept<string> | undefined;
+  /** The stored ATC result kept under `key`. */
+  atcResult(key: string): KeptAtcResult | undefined;
   /**
    * Keep `entry` under `key` as the one used last, replacing what the key
    * held; an entry larger than the bound is not kept (the key is emptied).
@@ -174,6 +189,10 @@ export class InstanceReadBuffer {
         const entry = this.entries.get(prefix + key)?.entry;
         return entry?.kind === 'outline' ? entry.kept : undefined;
       },
+      atcResult: (key) => {
+        const entry = this.entries.get(prefix + key)?.entry;
+        return entry?.kind === 'atcResult' ? entry.kept : undefined;
+      },
       keep: (key, entry) => this.keep(prefix + key, entry),
       drop: (key) => this.drop(prefix + key),
     };
@@ -190,9 +209,10 @@ export class InstanceReadBuffer {
 
   private keep(scoped: string, entry: Entry): void {
     this.drop(scoped);
+    const etag = entry.kind === 'atcResult' ? '' : entry.kept.etag;
     const weight =
       entry.kept.textBytes +
-      (scoped.length + entry.kept.etag.length) * 2 +
+      (scoped.length + etag.length) * 2 +
       ENTRY_OVERHEAD_BYTES;
     if (weight > this.bound) return;
     this.entries.set(scoped, { entry, weight });
@@ -247,6 +267,14 @@ function sourceEntry(
   const { data } = response.getResult().value;
   if (typeof data !== 'string') return undefined;
   return { kind: 'source', kept: { response, etag, textBytes: bytesOf(data) } };
+}
+
+/** A stored ATC result to keep (#497): it weighs its JSON text. */
+export function atcResultEntry(texts: AtcResultTexts): Entry {
+  return {
+    kind: 'atcResult',
+    kept: { texts, textBytes: bytesOf(JSON.stringify(texts)) },
+  };
 }
 
 function outlineEntry(response: IAdtSuccess<string>, etag: string): Entry {

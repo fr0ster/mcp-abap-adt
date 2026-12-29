@@ -20,6 +20,7 @@ import {
 } from '../../adtProjections';
 import {
   atcRunInCall,
+  atcStoredResult,
   codedPairsPurpose,
   longRunning,
   toolDescription,
@@ -214,7 +215,7 @@ const FIELDS_IN_CALL = {
     needs: ['created_by'],
   },
   atc_result: {
-    takes: ['display_id', 'detail'],
+    takes: ['display_id', 'from', 'count', 'detail'],
     needs: ['display_id'],
   },
 } as const;
@@ -248,6 +249,8 @@ export function testContract(_kind: TestKind) {
       age_min: { schema: z.number().int().min(0), text: TEXTS.age_min },
       age_max: { schema: z.number().int().min(0), text: TEXTS.age_max },
       display_id: { schema: z.string(), text: TEXTS.display_id },
+      from: { schema: z.number().int().min(1), text: TEXTS.from },
+      count: { schema: z.number().int().min(1), text: TEXTS.count },
     },
     shared: {
       object_type: sharedEnum('object_type', syntaxTypesOn('onprem')),
@@ -348,6 +351,7 @@ export function handlerTestDefinitionFor(
       ...(reads ? { tag: 'read-only' as const } : {}),
       purpose: codedPairsPurpose(open.map((action) => TEXTS.pairs[action])),
       notes: [
+        ...(open.includes('atc_result') ? [atcStoredResult] : []),
         ...(long ? [longRunning] : []),
         ...(long && runsInCall ? [atcRunInCall] : []),
       ],
@@ -395,6 +399,8 @@ export interface HandlerTestArgs {
   readonly age_min?: number | undefined;
   readonly age_max?: number | undefined;
   readonly display_id?: string | undefined;
+  readonly from?: number | undefined;
+  readonly count?: number | undefined;
 }
 
 /**

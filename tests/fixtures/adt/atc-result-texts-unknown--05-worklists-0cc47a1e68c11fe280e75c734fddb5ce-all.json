@@ -1,0 +1,25 @@
+{
+  "case": "atc-result-texts-unknown",
+  "step": 5,
+  "stepTag": "worklists-0cc47a1e68c11fe280e75c734fddb5ce-all",
+  "request": {
+    "method": "GET",
+    "url": "/sap/bc/adt/atc/worklists/0CC47A1E68C11FE280E75C734FDDB5CE/00000000000000000000000000000000",
+    "params": null,
+    "effectiveUrl": "/sap/bc/adt/atc/worklists/0CC47A1E68C11FE280E75C734FDDB5CE/00000000000000000000000000000000",
+    "headers": {
+      "Accept": "*/*"
+    },
+    "body": null,
+    "headersNote": "The same empty worklist, as its ALL set answers it."
+  },
+  "response": {
+    "status": 200,
+    "statusText": "OK",
+    "headersNote": "The response headers were not recorded but for the content-type (and the Location of a created worklist).",
+    "headers": {
+      "content-type": "application/xml; charset=utf-8"
+    },
+    "bodyFile": "atc-result-texts-unknown--05-worklists-0cc47a1e68c11fe280e75c734fddb5ce-all.body.xml"
+  }
+}

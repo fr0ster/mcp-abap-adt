@@ -1,0 +1,26 @@
+{
+  "case": "atc-result-texts-left-out",
+  "step": 2,
+  "stepTag": "atc-worklists",
+  "request": {
+    "method": "POST",
+    "url": "/sap/bc/adt/atc/worklists",
+    "params": null,
+    "effectiveUrl": "/sap/bc/adt/atc/worklists",
+    "headers": {
+      "Accept": "*/*"
+    },
+    "body": null,
+    "headersNote": "Recorded on premise (SAP_BASIS 816), 2026-12-29, by a direct request of the issue #497 probe; trimmed to the objects and findings named in the case, every SAP user id set to SAPUSER01/SAPUSER02, the package renamed."
+  },
+  "response": {
+    "status": 200,
+    "statusText": "OK",
+    "headersNote": "The response headers were not recorded but for the content-type (and the Location of a created worklist).",
+    "headers": {
+      "content-type": "text/plain; charset=utf-8",
+      "location": "/atc/worklists/worklistId/0CC47A1E68C11FE280E75EAB7A1635CE"
+    },
+    "bodyFile": "atc-result-texts-left-out--02-atc-worklists.body.txt"
+  }
+}

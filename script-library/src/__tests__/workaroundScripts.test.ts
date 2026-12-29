@@ -1315,8 +1315,30 @@ function count(args: JsonValue, name: string): number | undefined {
  * off) and lists at most the rows asked for with the count it found, and
  * the field-list read by object name (absent: refused).
  */
+/** Whether a call is the source search: core's SearchSource, compact's HandlerSearch search_source. */
+function isSourceSearch(set: SetName, name: string, args: JsonValue): boolean {
+  return set === 'core'
+    ? name === 'SearchSource'
+    : name === 'HandlerSearch' && field(args, 'action') === 'search_source';
+}
+
+/** The object a source search names, as `<type> <name>`, either set. */
+function searchedObject(args: JsonValue): string {
+  if (args === null || typeof args !== 'object' || Array.isArray(args))
+    return '';
+  const listed = args.objects ?? args.source_objects;
+  const [first] = Array.isArray(listed) ? listed : [];
+  if (first === null || typeof first !== 'object' || Array.isArray(first))
+    return '';
+  return `${String(first.object_type ?? first.object_adt_type ?? '')} ${String(first.object_name ?? '')}`;
+}
+
 class WorkaroundServer extends ClassRunServer {
   readonly statements: string[] = [];
+  /** Each source search, as `<query> in <type> <name>`. */
+  readonly searches: string[] = [];
+  /** The source search's answer by the object it names (`<type> <name>`); absent, no hit. */
+  sourceAnswers: Record<string, McpResult> = {};
   constructor(
     set: SetName,
     failAt: 'activate' | 'delete' | undefined,
@@ -1346,6 +1368,11 @@ class WorkaroundServer extends ClassRunServer {
         rows: rows.slice(0, Math.min(asked, this.most)),
         total_rows: rows.length,
       });
+    }
+    if (isSourceSearch(this.set, name, args)) {
+      const object = searchedObject(args);
+      this.searches.push(`${field(args, 'query') ?? ''} in ${object}`);
+      return this.sourceAnswers[object] ?? ok({ results: [] });
     }
     if (name === FIELDS_TOOL[this.set]) {
       const object = field(args, 'object_name') ?? '';
@@ -8879,6 +8906,195 @@ for (const set of SETS) {
 }
 
 // ---------------------------------------------------------------------------
+// read-program-enhancements: every enhancement of a program from SAP's tables by SQL
+
+/** The tables' rows of one program's enhancements, by the table a statement reads. */
+function programEnhancementRows(statement: string): JsonObject[] {
+  // A read's subqueries name other tables: the outer table decides, checked first.
+  if (statement.includes('FROM tadir')) {
+    return [
+      { OBJ_NAME: 'ZENH_SAVE_ORDER', DEVCLASS: 'ZPKG_ENH' },
+      { OBJ_NAME: 'ZENH_POINT', DEVCLASS: '$TMP' },
+    ];
+  }
+  if (statement.includes('FROM enhheader')) {
+    return [
+      { ENHNAME: 'ZENH_SAVE_ORDER', VERSION: 'I', ENHTOOLTYPE: 'X' },
+      {
+        ENHNAME: 'ZENH_SAVE_ORDER',
+        VERSION: 'A',
+        ENHTOOLTYPE: 'HOOK_IMPL',
+      },
+      {
+        ENHNAME: 'ZENH_POINT',
+        VERSION: 'A',
+        ENHTOOLTYPE: 'HOOK_IMPL',
+      },
+    ];
+  }
+  if (statement.includes('FROM modattr')) {
+    return [
+      { NAME: 'ZPROJ', STATUS: 'A' },
+      { NAME: 'ZOLD', STATUS: '' },
+    ];
+  }
+  if (statement.includes('FROM modact')) {
+    return [
+      { NAME: 'ZPROJ', MEMBER: 'V45A0002' },
+      { NAME: 'ZOLD', MEMBER: 'V45A0002' },
+    ];
+  }
+  if (statement.includes('FROM modsap')) {
+    return [
+      { NAME: 'V45A0002', MEMBER: 'EXIT_SAPMV45A_002' },
+      // LIKE's `_` matches any one character: another program's exit.
+      { NAME: 'OTHER', MEMBER: 'EXIT_SAPMV45AX001' },
+    ];
+  }
+  if (statement.includes('FROM enhincinx WHERE programname')) {
+    return [
+      {
+        PROGRAMNAME: 'SAPMV45A',
+        ENHNAME: 'ZENH_SAVE_ORDER',
+        VERSION: 'A',
+        FULL_NAME: '\\PR:SAPMV45A\\FO:USEREXIT_SAVE_DOCUMENT\\SE:BEGIN\\EI',
+        ENHMODE: 'D',
+        ENHINCLUDE: 'ZENH_SAVE_ORDER===============E',
+      },
+      // Its inactive version: the same implementation and place.
+      {
+        PROGRAMNAME: 'SAPMV45A',
+        ENHNAME: 'ZENH_SAVE_ORDER',
+        VERSION: 'I',
+        FULL_NAME: '\\PR:SAPMV45A\\FO:USEREXIT_SAVE_DOCUMENT\\SE:BEGIN\\EI',
+        ENHMODE: 'D',
+        ENHINCLUDE: 'ZENH_SAVE_ORDER===============E',
+      },
+      {
+        PROGRAMNAME: 'SAPMV45A',
+        ENHNAME: 'ZENH_POINT',
+        VERSION: 'A',
+        FULL_NAME: '\\PR:SAPMV45A\\EX:SAPMV45A_01\\EI',
+        ENHMODE: 'S',
+        ENHINCLUDE: 'ZENH_POINT====================E',
+      },
+    ];
+  }
+  return [];
+}
+
+for (const set of SETS) {
+  describe(`workaround/${set}/read-program-enhancements.js`, () => {
+    const code = () => codeOf(set, 'read-program-enhancements');
+
+    it('every enhancement of a program in six SQL reads: its implementations (each version once, the active kind), packages and points, and its customer exits with their projects; a program with none is absent; no class, no ADT read', async () => {
+      const server = new WorkaroundServer(
+        set,
+        undefined,
+        '',
+        programEnhancementRows,
+      );
+      const answer = answerObject(
+        await runStored(
+          code(),
+          { programs: ['sapmv45a', 'ZNONE'] },
+          server,
+          undefined,
+          { temporary: NO_TEMPORARY },
+        ),
+      );
+      assert.deepEqual(answer, {
+        programs: [
+          {
+            program: 'SAPMV45A',
+            implementations: [
+              {
+                enhancement: 'ZENH_POINT',
+                package: '$TMP',
+                kind: 'HOOK_IMPL',
+                point: '\\PR:SAPMV45A\\EX:SAPMV45A_01\\EI',
+                mode: 'S',
+                include: 'ZENH_POINT====================E',
+              },
+              {
+                enhancement: 'ZENH_SAVE_ORDER',
+                package: 'ZPKG_ENH',
+                kind: 'HOOK_IMPL',
+                point: '\\PR:SAPMV45A\\FO:USEREXIT_SAVE_DOCUMENT\\SE:BEGIN\\EI',
+                mode: 'D',
+                include: 'ZENH_SAVE_ORDER===============E',
+              },
+            ],
+            exits: [
+              {
+                function: 'EXIT_SAPMV45A_002',
+                enhancement: 'V45A0002',
+                projects: [
+                  { project: 'ZOLD', status: '', active: false },
+                  { project: 'ZPROJ', status: 'A', active: true },
+                ],
+              },
+            ],
+          },
+          { program: 'ZNONE', implementations: [], exits: [] },
+        ],
+        absent: ['ZNONE'],
+      });
+      assert.equal(server.statements.length, 6, server.statements.join('\n'));
+      assert.equal(
+        server.statements[0],
+        "SELECT programname, enhname, version, full_name, enhmode, enhinclude FROM enhincinx WHERE programname IN ( 'SAPMV45A', 'ZNONE' )",
+      );
+      assert.ok(
+        server.statements[3]?.includes(
+          "member LIKE 'EXIT_SAPMV45A_%' OR member LIKE 'EXIT_ZNONE_%'",
+        ),
+        server.statements[3],
+      );
+      assert.deepEqual(classSteps(server), []);
+    });
+
+    it('without the SQL read it says what it needs, the ADT read include by include named, and reads nothing', async () => {
+      const server = new WorkaroundServer(set, undefined, '', undefined);
+      await assert.rejects(
+        runStored(code(), { programs: ['SAPMV45A'] }, server, undefined, {
+          temporary: NO_TEMPORARY,
+        }),
+        (error: Error) =>
+          error.message.includes('--enable-data-tools') &&
+          error.message.includes('include_nested') &&
+          error.message.includes('nothing was read'),
+      );
+      assert.deepEqual(classSteps(server), []);
+    });
+
+    it('a short read claims no absence and says so in incomplete', async () => {
+      const server = new WorkaroundServer(
+        set,
+        undefined,
+        '',
+        (statement) =>
+          statement.includes('FROM modsap')
+            ? [
+                { NAME: 'A', MEMBER: 'EXIT_ZP_001' },
+                { NAME: 'B', MEMBER: 'EXIT_ZP_002' },
+              ]
+            : [],
+        {},
+        1,
+      );
+      const answer = answerObject(
+        await runStored(code(), { programs: ['ZP', 'ZQ'] }, server, undefined, {
+          temporary: NO_TEMPORARY,
+        }),
+      );
+      assert.equal(answer.absent, undefined, JSON.stringify(answer));
+      assert.ok(Array.isArray(answer.incomplete), JSON.stringify(answer));
+    });
+  });
+}
+
+// ---------------------------------------------------------------------------
 // read-callers: who calls function modules, from the cross-reference index (CROSS) by SQL
 
 /** The index's rows of a customer exit, as CROSS holds them. */
@@ -8930,6 +9146,8 @@ for (const set of SETS) {
         ],
         absent: ['Z_NONE'],
       });
+      // The index holds the exit's calls: its program's source is not searched.
+      assert.deepEqual(server.searches, []);
       assert.deepEqual(server.statements, [
         "SELECT name, include FROM cross WHERE type = 'F' AND name IN ( 'EXIT_SAPMM06E_012', 'Z_NONE' )",
         "SELECT master, include FROM d010inc WHERE include IN ( 'LMEOUTD32', 'MM06EF0C_CUSTOMER_DATA_CHECK' )",
@@ -9001,6 +9219,94 @@ for (const set of SETS) {
         "SELECT master, include FROM d010inc WHERE include IN ( 'LMEOUTD32', 'MM06EF0C_CUSTOMER_DATA_CHECK', 'RFBILA00_F01', 'RFSBWA00' )",
         "SELECT name, include FROM cross WHERE type = 'F' AND name IN ( 'EXIT_SAPMM06E_012' )",
         "SELECT name, include FROM cross WHERE type = 'N' AND ( name LIKE 'FE%752' OR name LIKE 'ZNONE%001' )",
+      ]);
+    });
+
+    it("a customer exit the index records no call of: its callers from its program's source, CALL CUSTOMER-FUNCTION '<number>' — a comment and another number left out —, each include with its programs; one search per program; not absent", async () => {
+      const server = new WorkaroundServer(set, undefined, '', (statement) =>
+        statement.includes('FROM d010inc')
+          ? [{ MASTER: 'SAPMV45A', INCLUDE: 'MV45AF0A_AG_VORSCHLAGEN' }]
+          : [],
+      );
+      server.sourceAnswers['PROG/P SAPMV45A'] = ok({
+        results: [
+          {
+            include: 'MV45AF0A_AG_VORSCHLAGEN',
+            line: 12,
+            snippet: "CALL CUSTOMER-FUNCTION '002'",
+          },
+          {
+            include: 'MV45AFZB',
+            line: 4,
+            snippet: "call customer-function '003'",
+          },
+          {
+            include: 'MV45AFZC',
+            line: 8,
+            snippet: `WRITE 'x'. " CALL CUSTOMER-FUNCTION '002'`,
+          },
+        ],
+        truncated: { by_object_cap: false },
+      });
+      const answer = answerObject(
+        await runStored(
+          code(),
+          { modules: ['EXIT_SAPMV45A_002', 'EXIT_SAPMV45A_005'] },
+          server,
+          undefined,
+          { temporary: NO_TEMPORARY },
+        ),
+      );
+      assert.deepEqual(answer, {
+        modules: [
+          {
+            module: 'EXIT_SAPMV45A_002',
+            callers: [
+              { include: 'MV45AF0A_AG_VORSCHLAGEN', programs: ['SAPMV45A'] },
+            ],
+          },
+          { module: 'EXIT_SAPMV45A_005', callers: [] },
+        ],
+        absent: ['EXIT_SAPMV45A_005'],
+      });
+      assert.deepEqual(server.searches, [
+        'CUSTOMER-FUNCTION in PROG/P SAPMV45A',
+      ]);
+      assert.ok(
+        server.statements.includes(
+          "SELECT master, include FROM d010inc WHERE include IN ( 'MV45AF0A_AG_VORSCHLAGEN' )",
+        ),
+        server.statements.join('\n'),
+      );
+    });
+
+    it("a SAPL program's exit is searched in its function group; a search refused, or one that left a source unread, says so in incomplete and claims no absence", async () => {
+      const server = new WorkaroundServer(set, undefined, '', () => []);
+      server.sourceAnswers['FUGR/F XYZ'] = refused('the search was cancelled');
+      server.sourceAnswers['PROG/P SAPMZZ'] = ok({
+        results: [],
+        truncated: { by_object_cap: false, by_unread: true },
+        unread: [{ object_type: 'PROG', object_name: 'MZZ01', uri: '/x' }],
+      });
+      const answer = answerObject(
+        await runStored(
+          code(),
+          { modules: ['EXIT_SAPLXYZ_001', 'EXIT_SAPMZZ_001'] },
+          server,
+          undefined,
+          { temporary: NO_TEMPORARY },
+        ),
+      );
+      assert.equal(answer.absent, undefined, JSON.stringify(answer));
+      const incomplete = answer.incomplete;
+      assert.ok(Array.isArray(incomplete), JSON.stringify(answer));
+      assert.equal(incomplete.length, 2, JSON.stringify(incomplete));
+      assert.ok(String(incomplete[0]).includes('SAPLXYZ'));
+      assert.ok(String(incomplete[0]).includes('the search was cancelled'));
+      assert.ok(String(incomplete[1]).includes('MZZ01'));
+      assert.deepEqual(server.searches, [
+        'CUSTOMER-FUNCTION in FUGR/F XYZ',
+        'CUSTOMER-FUNCTION in PROG/P SAPMZZ',
       ]);
     });
 
@@ -9506,6 +9812,88 @@ const ALL_KINDS: JsonObject = {
 for (const set of SETS) {
   describe(`workaround/${set}/read-enhancements.js`, () => {
     const code = () => codeOf(set, 'read-enhancements');
+
+    it("a customer exit's CALL CUSTOMER-FUNCTION callers from its program's source where the index holds none, on route sql and on route adt; an exit the index answers is not searched", async () => {
+      const hits = ok({
+        results: [
+          {
+            include: 'MV45AF0A_X',
+            line: 3,
+            snippet: "CALL CUSTOMER-FUNCTION '001'",
+          },
+          {
+            include: 'MV45AFZZ',
+            line: 9,
+            snippet: "CALL CUSTOMER-FUNCTION '001'",
+          },
+        ],
+        truncated: { by_object_cap: false },
+      });
+      // The index holds no call of the exit here.
+      const bySql = new EnhancementServer(
+        set,
+        (statement) =>
+          statement.includes('FROM cross') ? [] : enhancementRows(statement),
+        ENHANCEMENT_ADT,
+      );
+      bySql.sourceAnswers['PROG/P SAPMV45A'] = hits;
+      const sql = answerObject(
+        await runStored(
+          code(),
+          { functions: ['EXIT_SAPMV45A_001'] },
+          bySql,
+          undefined,
+          {
+            temporary: NO_TEMPORARY,
+          },
+        ),
+      );
+      assert.equal(sql.route, 'sql');
+      const [exit] = sql.functions as JsonObject[];
+      assert.deepEqual(exit?.callers, [
+        { include: 'MV45AF0A_X', programs: ['SAPMV45A'] },
+        { include: 'MV45AFZZ', programs: ['SAPMV45A'] },
+      ]);
+      assert.deepEqual(bySql.searches, [
+        'CUSTOMER-FUNCTION in PROG/P SAPMV45A',
+      ]);
+      // Where the index answers the exit's callers, the source is not searched.
+      const indexed = new EnhancementServer(
+        set,
+        enhancementRows,
+        ENHANCEMENT_ADT,
+      );
+      indexed.sourceAnswers['PROG/P SAPMV45A'] = hits;
+      await runStored(
+        code(),
+        { functions: ['EXIT_SAPMV45A_001'] },
+        indexed,
+        undefined,
+        {
+          temporary: NO_TEMPORARY,
+        },
+      );
+      assert.deepEqual(indexed.searches, []);
+      const byAdt = new EnhancementServer(set, undefined, ENHANCEMENT_ADT);
+      byAdt.sourceAnswers['PROG/P SAPMV45A'] = hits;
+      const adt = answerObject(
+        await runStored(
+          code(),
+          { functions: ['EXIT_SAPMV45A_001'] },
+          byAdt,
+          undefined,
+          {
+            temporary: NO_TEMPORARY,
+          },
+        ),
+      );
+      assert.equal(adt.route, 'adt');
+      const [alone] = adt.functions as JsonObject[];
+      assert.deepEqual(alone?.callers, [
+        { include: 'MV45AF0A_X', programs: ['SAPMV45A'] },
+        { include: 'MV45AFZZ', programs: ['SAPMV45A'] },
+      ]);
+    });
 
     it("route sql: each case by ADT first — a new BAdI, its implementations, inactive ones too, a customer exit's group and includes —, then only what the tables hold: BADI_MAIN for a BAdI ADT read, its spot and BADI_IMPL too for one it could not; classic and customer exits from their tables; no class", async () => {
       const server = new EnhancementServer(

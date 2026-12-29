@@ -90,6 +90,7 @@ describe('the shipped scripts’ headers', () => {
     const dataReads = new Set([
       'workaround/read-modifications',
       'workaround/read-callers',
+      'workaround/read-program-enhancements',
     ]);
     for (const script of SHIPPED_SCRIPTS) {
       const header = parseHeader(script.code);

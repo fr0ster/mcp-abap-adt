@@ -62,6 +62,8 @@ const UNRECORDED_EXIT = {
   includes: 'MV45A*',
 };
 const ENHANCEMENTS_URI = 'mcp-abap://library/workaround/read-enhancements.js';
+const PROGRAM_ENHANCEMENTS_URI =
+  'mcp-abap://library/workaround/read-program-enhancements.js';
 
 /** What the child answered `tool` with `args`, as a live answer. */
 async function call(
@@ -320,6 +322,87 @@ liveSuite(
           `${include} calls ${UNRECORDED_EXIT.module} (${UNRECORDED_EXIT.call}), the answer: ${JSON.stringify(exit)}`,
         );
       }
+    });
+
+    /** The rows of a direct SQL read, each field as text. */
+    async function sqlRowsOf(
+      started: HardModeClient,
+      sql: string,
+    ): Promise<Record<string, string>[]> {
+      const read = answered(
+        `GetSqlQuery ${sql}`,
+        await call(started, 'GetSqlQuery', {
+          sql_query: sql,
+          row_number: 100000,
+          detail: 'medium',
+        }),
+      );
+      const rows = member(read, 'rows');
+      assert.ok(Array.isArray(rows), JSON.stringify(read));
+      return rows.map((row) =>
+        Object.fromEntries(
+          Object.entries(row as Record<string, unknown>).map(([key, value]) => [
+            key.toUpperCase(),
+            String(value ?? '').trimEnd(),
+          ]),
+        ),
+      );
+    }
+
+    it("read-program-enhancements: every enhancement implementation hooked into the program and its customer exits, as a direct read of SAP's tables holds them", async () => {
+      const started = child();
+      if (started === undefined) return;
+      const program = 'SAPMV45A';
+      const result = await ran(started, PROGRAM_ENHANCEMENTS_URI, {
+        programs: [program],
+      });
+      assert.equal(
+        member(result, 'incomplete'),
+        undefined,
+        JSON.stringify(result),
+      );
+      const [read] = (await units(started, result)).programs ?? [];
+      assert.equal(member(read, 'program'), program);
+      const implementations = member(read, 'implementations');
+      const exits = member(read, 'exits');
+      assert.ok(Array.isArray(implementations), JSON.stringify(read));
+      assert.ok(Array.isArray(exits), JSON.stringify(read));
+      const hooked = await sqlRowsOf(
+        started,
+        `SELECT enhname, full_name FROM enhincinx WHERE programname = '${program}'`,
+      );
+      const expected = [
+        ...new Set(hooked.map((row) => `${row.ENHNAME} ${row.FULL_NAME}`)),
+      ].sort();
+      assert.ok(
+        expected.length > 0,
+        'the program has enhancement implementations',
+      );
+      assert.deepEqual(
+        implementations
+          .map(
+            (each) =>
+              `${String(member(each, 'enhancement'))} ${String(member(each, 'point'))}`,
+          )
+          .sort(),
+        expected,
+      );
+      const members = await sqlRowsOf(
+        started,
+        `SELECT member FROM modsap WHERE typ = 'E' AND member LIKE 'EXIT_${program}_%'`,
+      );
+      const functions = members
+        .map((row) => row.MEMBER ?? '')
+        .filter((name) => name.startsWith(`EXIT_${program}_`))
+        .sort();
+      assert.ok(
+        functions.includes(UNRECORDED_EXIT.module),
+        JSON.stringify(functions),
+      );
+      assert.deepEqual(
+        exits.map((each) => String(member(each, 'function'))).sort(),
+        functions,
+      );
     });
   },
 );

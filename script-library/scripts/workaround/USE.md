@@ -89,7 +89,16 @@ Answers: who calls function modules and where messages are sent — each calling
 programs that include it — from SAP's cross-reference index (`CROSS`). Use it for the callers of a
 customer exit (`EXIT_<program>_<number>`), whose where-used list SAP answers as unsupported, and,
 beside the where-used list of one message (`GetWhereUsed`, `MSAG/NN`), for where a message is sent
-as the index records it.
+as the index records it. Where the index lacks a customer exit's call, its program's source is
+searched for `CALL CUSTOMER-FUNCTION`.
+
+## read-program-enhancements
+
+Answers: every enhancement of a program — the enhancement implementations hooked into it, explicit
+and implicit, with their packages, and its customer exits with their projects — from SAP's tables
+(`ENHINCINX`, `MODSAP`) in a few SQL reads, where ADT reads a program's enhancements only include by
+include (minutes for a large module pool). BAdI calls are in the source: search the includes for
+them.
 
 ## abapgit-branch-info
 

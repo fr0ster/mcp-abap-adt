@@ -1118,7 +1118,7 @@ serves it); `read-version-history`, the executable form of the version-history w
 `read-application-logs` and `background-jobs` (named by `workaround/logs`), `read-documentation` and
 `read-sapscript-texts` (`workaround/texts`), `read-field-catalog` (`workaround/field-catalog`) and
 `read-transport-keys` (`workaround/transport-keys`), each named by its workaround where the library
-serves it; `screens`, which reads the screens of programs and writes one; `read-modifications`, SAP's log of modifications; `read-enhancements`, the implementations of BAdIs and customer exits; and `read-callers`, who calls function modules and customer exits and where messages are sent, from SAP's cross-reference index. They are listed on premise on either set, `ro` included: the class tools are optional
+serves it; `screens`, which reads the screens of programs and writes one; `read-modifications`, SAP's log of modifications; `read-enhancements`, the implementations of BAdIs and customer exits; `read-program-enhancements`, every enhancement of a program from SAP's tables; and `read-callers`, who calls function modules and customer exits and where messages are sent, from SAP's cross-reference index. They are listed on premise on either set, `ro` included: the class tools are optional
 (`[CreateClass]` …, compact `[HandlerWrite create]` …), a script that reads table rows uses the SQL read
 where it is served (`[GetSqlQuery]`, compact `[HandlerGetData]`), one that needs a function module
 calls it over RFC where the operator allows it (`@rfc [MODULE]`), and a helper class is created only
@@ -1670,6 +1670,14 @@ names this script in its `next` there, where it is listed. For where one message
 `GetWhereUsed` reads SAP's where-used list of that message (`MSAG/NN`, `<class>|<number>`); this
 script is the second route, from the index.
 
+The index does not always record `CALL CUSTOMER-FUNCTION '<number>'` (measured on premise: no row
+for `EXIT_SAPMV45A_002`, whose call a source search finds). For a customer exit the index holds no
+call of, the script searches its program with every include its source names (`SearchSource`, compact `HandlerSearch`
+`search_source`; a `SAPL` program as its function group) for `CUSTOMER-FUNCTION`, once per
+program, and takes each statement naming the exit's number as a caller. The search reads each
+include of the program, so a large module pool takes minutes; an exit the index answers is not
+searched.
+
 It reads with the SQL read where it is served (`--enable-data-tools`); without it, it says so and
 reads nothing. It creates nothing.
 
@@ -1682,8 +1690,10 @@ It returns `{ modules?, messages?, absent?, incomplete? }`: each module `{ modul
 message `{ class, number, callers }` (the number three digits), each caller
 `{ include, programs }` — `programs` the programs that include it (a main program, a function
 group's `SAPL` program, a class pool), the include itself where no program includes it; `absent`
-names each module, and each message as `<class> <number>`, the index holds no use of; `incomplete` is there only where an SQL read served
-fewer rows than SAP counts.
+names each module, and each message as `<class> <number>`, the index holds no use of — a customer
+exit only where its program's source was searched whole and holds no call of it either; `incomplete`
+is there only where an SQL read served fewer rows than SAP counts, or a source search was refused or
+left a source unread.
 
 #### read-enhancements
 
@@ -1711,12 +1721,15 @@ read, else by a temporary class; `route` names the last way taken:
   exit from `MODSAP`, `MODACT` and `MODATTR` (a project is active where its status is `A`), and who
   calls it from SAP's cross-reference index (`CROSS`, type `F`) with the programs of each calling
   include (`D010INC`), as `read-callers` reads them, beside its group and includes.
+- On every route, `adt` included, a customer exit the index read gives no caller is searched in its
+  program's source as `read-callers` searches it: each include that calls it by
+  `CALL CUSTOMER-FUNCTION` is its caller, with that program.
 - **`helper-class`** (no SQL read, `--allow-workaround`): the same tables, read by one
   temporary class, deleted at the end; the same answer.
 
 Where neither is served, what only the tables hold is a gap: single use and default class, a
 classic implementation by name, its activity and whether it uses the example class, the SAP
-enhancement, project and callers of a customer exit.
+enhancement, project and `CALL FUNCTION` callers of a customer exit.
 
 It creates nothing but the helper class, and reads nothing over RFC.
 
@@ -1739,6 +1752,34 @@ programs that include it, the include itself where none does), each include `{ i
 created? }`. `gaps` names each thing not known, `{ target, code,
 message }`. `absent` names each name SAP knows nothing of — on route `adt` alone only a new BAdI whose
 definition is not found.
+
+#### read-program-enhancements
+
+Answers: every enhancement of a program — each enhancement implementation hooked into it, explicit
+or implicit, and its customer exits with the projects that hold them — in a few SQL reads, whatever
+the program's size. ADT reads a program's enhancements only include by include (`GetEnhancements`
+with `include_nested`, compact `HandlerRead` `PROGRAM` `part: enhancements`): one request for each
+include, minutes for a large module pool. BAdI calls (`GET BADI`, `CL_EXITHANDLER`) are in the
+source, not in these tables: search the includes for them.
+
+It reads with the SQL read where it is served (`--enable-data-tools`); without it, it says so,
+naming the include-by-include ADT read, and reads nothing. It creates nothing. Six reads, one after
+another: `ENHINCINX` by main program, the packages (`TADIR`) and kinds (`ENHHEADER`) of what it
+names, `MODSAP` (type `E`, `EXIT_<program>_<number>`), `MODACT` and `MODATTR`.
+
+- **`programs`**: the main programs, by name — a module pool, a report, a function group's `SAPL`
+  program. Example: `{ programs: ['SAPMV45A'] }`.
+
+It returns `{ programs, absent?, incomplete? }`: each program `{ program, implementations, exits }`,
+each implementation `{ enhancement, package?, kind?, point, mode, include }` — `kind` as `ENHHEADER`
+keeps it (`HOOK_IMPL` a source code plug-in, `BADI_IMPL` a BAdI implementation …), `point` the place
+it is hooked into as SAP names it (`\PR:<program>\EX:<point>` an explicit point or section,
+`\PR:<program>\FO:<form>\SE:BEGIN` an implicit one at a form's start …), `mode` as SAP keeps it
+(`S` static, `D` dynamic) —, each customer exit `{ function, enhancement, projects }`, each project
+`{ project, status, active }` (active where `MODATTR` has status `A`). An implementation's code is
+read with `GetEnhancementImpl` (compact `HandlerRead` `ENHANCEMENT_IMPLEMENTATION`), a customer
+exit's code and callers with `read-enhancements`. `absent` names each program the tables hold no
+enhancement of; `incomplete` is there only where an SQL read served fewer rows than SAP counts.
 
 ## On our binaries
 

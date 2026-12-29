@@ -126,47 +126,75 @@ function isExempted(finding: AtcFindingFull): boolean {
   );
 }
 
+/** A finding's exemption as the document gives it: approval and kind. */
+const exemptionOf = (finding: AtcFindingFull) =>
+  `${finding.exemption_approval ?? ''}\u0000${finding.exemption_kind ?? ''}`;
+
 /**
  * The worklist's findings when they are the result's — equal as a multiset
  * of identities, equal findings counted — else `undefined`, in the result's
  * order: it is the truth for the set and the total, so a page of it is the
- * same whichever path answers. A result finding marked exempted that the
- * worklist lacks is no difference: as many of the equal ones as are missing
- * must be exempted, and those are taken from the result, `short_text` set.
+ * same whichever path answers. Each result finding is matched on its own:
+ * a worklist finding of its identity, one of its exemption first; the
+ * match carries the result's exemption. A result finding the worklist
+ * lacks is no difference only when the result marks it exempted: it is
+ * taken from the result, `short_text` set.
  */
 export function sameFindings(
   result: readonly KeyedFinding[],
   worklist: readonly KeyedFinding[],
 ): { readonly findings: AtcFindingFull[]; readonly short: number } | undefined {
-  const expected = new Map<string, AtcFindingFull[]>();
-  for (const { finding, identity } of result) {
-    const same = expected.get(identity);
-    if (same === undefined) expected.set(identity, [finding]);
-    else same.push(finding);
-  }
   const supplied = new Map<string, AtcFindingFull[]>();
   for (const { finding, identity } of worklist) {
-    const same = supplied.get(identity) ?? [];
-    if (same.length === (expected.get(identity)?.length ?? 0)) return undefined;
-    same.push(finding);
-    supplied.set(identity, same);
+    const same = supplied.get(identity);
+    if (same === undefined) supplied.set(identity, [finding]);
+    else same.push(finding);
   }
-  const taken = new Set<AtcFindingFull>();
-  for (const [identity, equal] of expected) {
-    const missing = equal.length - (supplied.get(identity)?.length ?? 0);
-    if (missing === 0) continue;
-    const exempted = equal.filter(isExempted);
-    if (exempted.length < missing) return undefined;
-    for (const finding of exempted.slice(0, missing)) taken.add(finding);
-  }
-  const findings: AtcFindingFull[] = [];
+  const matched = new Map<AtcFindingFull, AtcFindingFull>();
+  const pair = (
+    stored: AtcFindingFull,
+    candidates: AtcFindingFull[],
+    fits: (candidate: AtcFindingFull) => boolean,
+  ) => {
+    const at = candidates.findIndex(fits);
+    if (at < 0) return;
+    const [match] = candidates.splice(at, 1);
+    if (match !== undefined) matched.set(stored, match);
+  };
+  // Same exemption first, then any worklist finding left: one not exempted
+  // in the result first, since only an exempted one may go unmatched.
   for (const { finding, identity } of result) {
-    const next = taken.has(finding)
-      ? undefined
-      : supplied.get(identity)?.shift();
-    findings.push(next ?? { ...finding, short_text: true });
+    pair(
+      finding,
+      supplied.get(identity) ?? [],
+      (candidate) => exemptionOf(candidate) === exemptionOf(finding),
+    );
   }
-  return { findings, short: taken.size };
+  for (const exempted of [false, true]) {
+    for (const { finding, identity } of result) {
+      if (matched.has(finding) || isExempted(finding) !== exempted) continue;
+      pair(finding, supplied.get(identity) ?? [], () => true);
+    }
+  }
+  for (const left of supplied.values()) if (left.length > 0) return undefined;
+
+  const findings: AtcFindingFull[] = [];
+  let short = 0;
+  for (const { finding } of result) {
+    const match = matched.get(finding);
+    if (match !== undefined) {
+      findings.push({
+        ...match,
+        exemption_approval: finding.exemption_approval,
+        exemption_kind: finding.exemption_kind,
+      });
+      continue;
+    }
+    if (!isExempted(finding)) return undefined;
+    findings.push({ ...finding, short_text: true });
+    short += 1;
+  }
+  return { findings, short };
 }
 
 /** The objects of the `ALL` set the loaded set holds no finding of, with their counts. */

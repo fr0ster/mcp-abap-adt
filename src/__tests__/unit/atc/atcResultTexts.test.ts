@@ -655,6 +655,59 @@ describe('GetATCResult: an exempted finding the worklist lacks', () => {
   });
 });
 
+/** `document` with the `exemptionKind` of the finding at `location` set to `kind`. */
+function exemptedAt(document: string, location: string, kind: string): string {
+  const at = document.indexOf(`atcfinding:location="${location}"`);
+  const empty = 'atcfinding:exemptionKind=""';
+  const field = document.indexOf(empty, at);
+  return `${document.slice(0, field)}atcfinding:exemptionKind="${kind}"${document.slice(field + empty.length)}`;
+}
+
+describe('GetATCResult: exemptions are matched per stored finding', () => {
+  const source = '/sap/bc/adt/oo/classes/zlt_cl_cfgenop_2215424/source/main';
+  const kindsAt14 = (answer: {
+    findings: Array<{ line: number; exemption_kind?: string; short_text?: true }>;
+  }) =>
+    answer.findings
+      .filter((f) => f.line === 14)
+      .map((f) => [f.exemption_kind, f.short_text === true]);
+
+  it('the worklist’s exempted finding pairs with the stored one of its exemption; the other is taken from the result', async () => {
+    // Two equal findings, exempted A and B in the result.
+    const equal = withLocations(EQUAL.result, '#start=14,0', '#start=14,0');
+    const result = exemptedAt(
+      exemptedAt(equal, `${source}#start=14,0`, 'A'),
+      `${source}#start=14,0`,
+      'B',
+    );
+    // The worklist holds one of them: the first, exempted A.
+    const one = exemptedAt(
+      removeFinding(EQUAL.loaded, `${source}#start=22,0`),
+      `${source}#start=14,0`,
+      'A',
+    );
+    const answer = await full(
+      sapOf(EQUAL_STEPS, { ...equalAnswers(one), result: { body: result } }),
+      { display_id: EQUAL.id },
+    );
+    assert.equal(answer.finding_count, 4);
+    assert.deepStrictEqual(kindsAt14(answer), [
+      ['A', false],
+      ['B', true],
+    ]);
+  });
+
+  it('a stored exemption is carried onto the worklist finding it matches', async () => {
+    const result = exemptedAt(EQUAL.result, `${source}#start=14,0`, 'A');
+    const answer = await full(
+      sapOf(EQUAL_STEPS, { ...equalAnswers(), result: { body: result } }),
+      { display_id: EQUAL.id },
+    );
+    assert.equal('note' in answer, false, answer.note);
+    assert.deepStrictEqual(kindsAt14(answer), [['A', false]]);
+  });
+});
+
 /** `document` without the finding at `location`. */
 function removeFinding(document: string, location: string): string {
   const marker = `atcfinding:location="${location}"`;

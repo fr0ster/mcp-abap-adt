@@ -268,7 +268,7 @@ them, exactly — never by time or by order:
 |---|---|
 | `conn` | The connection: its `sap-adt-connection-id` (the header it sends on every request), read when the connection is first named and the same for its whole life; `w<k>`, unique in the process, for a connection that states none. |
 | `x` | The exchange: its number in the process, one counter for every connection, so no two exchanges share it. |
-| `rid` | The `sap-adt-request-id` the caller's headers state. `-` when the caller states none: the connection then mints one after this log's wrapper and puts it on nothing it answers, so it cannot be shown. |
+| `rid` | The `sap-adt-request-id` the caller's headers state. `-` when the caller states none: the connection then mints one after this log's wrapper and puts it on nothing it answers, so the wrapper cannot show it. The id SAP got is on the connection's own lines instead (see below). |
 | `call` | The `tools/call` the request serves: its JSON-RPC id. Inside a script run, the call that started the run. `-` outside any call (a keep-alive ping, a logon outside a call). |
 | `run` | The script run's handle; `-` outside a run. |
 | `run_call` | The script's call number in its run (its `mcp.call` / `mcp.rfcCall`, from 1, in the order the script made them); `-` outside a run. |
@@ -284,8 +284,29 @@ is bare (`x=12`, `call=3`), and `-` means absent. One exchange, inside the
 [WIRE conn="8d0792db-3cbd-471d-b085-1ab392c41768" x=12 rid=- call=4 run=- run_call=-] → body CLASS zcl_a DEFINITION …
 ```
 
-Only HTTP connections built by the server's factory are logged; `DEBUG_RFC_WIRE`
-is the RFC twin, in its own form.
+Only HTTP connections built by the server's factory are logged here.
+
+### DEBUG_RFC_WIRE=true
+
+The RFC twin: the request headers and both bodies the connection's RFC
+transport carries (`RFC HEADERS: …`, `RFC BODY …`, `RFC RESPONSE BODY: …`,
+`RFC → <method> <uri>`, `RFC ← <status>`), clipped at `DEBUG_RFC_BODY_CHARS`.
+Each reaches stderr — whatever logger the server built the connection with —
+as `[WIRE <prefix>] <LEVEL> <message>`, the same prefix as an HTTP exchange's
+lines: `conn`, the request's `x`, `call`, `run` and `run_call`. A caller's own
+logger still gets every line. A line written outside a request (the
+conversation opened at the logon) carries `x=-`.
+
+### The request id SAP got
+
+The wire wrapper sees a request before the connection adds its
+`sap-adt-request-id`, so `rid` is `-` unless the caller stated one. The
+connection names the ids it sent on its own lines (from
+`@mcp-abap-adt/connection` 25.2.4: `ADT[<connection>/<request>]`,
+`RFC[<connection>/<request>]`). With `DEBUG_CONNECTORS=true` those lines
+arrive as `[CONN <prefix>] …`, the prefix carrying the same `x` as the
+exchange's `[WIRE …]` lines — so one line holds both the server's exchange
+and SAP's request id, and the request pairs with both.
 
 **Usage:**
 ```bash
@@ -302,9 +323,11 @@ the connection with, each with the prefix of the wire lines:
 [CONN <prefix>] <LEVEL> <message> [<meta as JSON>]
 ```
 
-A line written inside an exchange names it (`x`, `rid`) when
-`DEBUG_HTTP_WIRE=true` is on too, else `x=-`; a line the connection writes
-while it is being built, before it can be named, carries `conn=-`. The
+A line written inside a request names its exchange (`x`, `rid`) — the same
+`x` as the exchange's `[WIRE …]` lines when `DEBUG_HTTP_WIRE=true` or
+`DEBUG_RFC_WIRE=true` is on too; a line outside a request carries `x=-`, and
+one the connection writes while it is being built, before it can be named,
+`conn=-`. The
 connection's logger, when the caller gave one, still gets every line as before.
 
 Enables all connection-level debugging, including:

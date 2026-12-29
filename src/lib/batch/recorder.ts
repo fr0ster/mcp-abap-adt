@@ -19,15 +19,11 @@
  * recorded call (`asRecordedCall`, the dispatch's), so a `406`/`415` part is
  * that call's answer.
  *
- * A batch is homogeneous by session kind (`sessionKind.ts`): its first
- * recorded request decides LOCK, UNLOCK or stateless, and a request of
- * another kind is refused `batch_other_kind` before it is recorded — no
- * number taken by it, the batch connection's session switch undone — so
- * every batch end sends one envelope. A call whose every part is of the
- * batch's kind is recorded whole. Once a part is refused, every later part
- * of the call is refused too; the refusal is kept (`otherKind()`) and is
- * the call's answer — also when an earlier part was recorded (its words
- * then say that part is sent at the batch end, under the call's number).
+ * Calls are recorded in the order they come, whatever their session kind:
+ * the batch connection's `execute()` (adt-clients) sends consecutive
+ * requests of one session type in one envelope and starts the next where
+ * it changes. The server checks nothing between calls; what SAP answers a
+ * request is that request's part.
  *
  * Every request the recorder hands back is raced against the batch's signal
  * (taken when the recorder is created): a drop (`drop()`, `dispose()`, the
@@ -45,12 +41,11 @@ import type {
   IAbapRequestOptions,
   IAdtWireResponse,
 } from '@mcp-abap-adt/interfaces-adt-connection';
-import { batchOtherKindWords, ServerRefusal } from '../auth/serverRefusal';
+import { ServerRefusal } from '../auth/serverRefusal';
 import { raceRequestSignal } from '../requestSignal';
 import { child, entries, isList } from '../thrownValue';
 import { wireValueOf } from '../wireValue';
 import type { InstanceBatch, PartSettlement, RawPart } from './InstanceBatch';
-import { requestKind, type SessionKind, sessionKindLabel } from './sessionKind';
 
 type Session = 'stateful' | 'stateless';
 
@@ -69,14 +64,12 @@ export interface Recorder extends IAbapConnection {
    */
   rawParts(): RawPart[];
   /**
-   * The refusal of the call's first request of another session kind than
-   * the batch holds (`batch_other_kind`), or `undefined`: nothing of that
-   * request, nor of any later one of the call, was recorded. When an
-   * earlier part was recorded, its words say so, with the call's number:
-   * that part is sent at the batch end, and the call's answer is this
-   * refusal.
+   * The target's refusal of one of the call's requests before it was
+   * recorded (`admit`: an envelope's second node structure), or
+   * `undefined`: nothing of that request, nor of any later one of the
+   * call, was recorded, and the call's answer is this refusal.
    */
-  otherKind(): ServerRefusal | undefined;
+  refusal(): ServerRefusal | undefined;
   /** How each request's part settled, in the order recorded. */
   parts(): PartSettlement[];
   /** The call's number was read: every request the handler awaits settles with its part. */
@@ -133,8 +126,7 @@ function thrownRawPart(response: unknown): RawPart | undefined {
 
 /**
  * What a recorder records into, and the batch it records for: the owner's
- * numbering, the session kind the batch holds, the signal the call's waits
- * race, and the request's recording itself — into an `AdtBatchConnection`
+ * numbering, the signal the call's waits race, and the request's recording itself — into an `AdtBatchConnection`
  * (`batchTarget`, compact batch mode and the debugger batch) or kept as a
  * pending part (an envelope).
  */
@@ -147,15 +139,11 @@ export interface RecordingTarget {
   signal(): AbortSignal;
   /** Whether the batch is still open: once it is not, a request is refused `batch_ended`. */
   open(): boolean;
-  /** The session kind the batch holds: its first recorded request's. */
-  kind(): SessionKind | undefined;
-  /** A request of `kind` was recorded. */
-  recorded(kind: SessionKind): void;
   /** The batch's next number. */
   nextNumber(): number;
   /**
    * The refusal of `request` before it is recorded, when the batch refuses
-   * it beside the session kind (an envelope's second node structure);
+   * it (an envelope's second node structure);
    * `number` is the call's, when a part of it was recorded. Absent: none.
    */
   admit?(
@@ -183,8 +171,6 @@ export function batchTarget(
     keepRawParts: owner.keepRawParts,
     signal: () => owner.signal(),
     open: () => owner.opened()?.connection === batch,
-    kind: () => owner.kind(),
-    recorded: (kind) => owner.recorded(kind),
     nextNumber: () => owner.nextNumber(),
     record: (request) => batch.makeAdtRequest(request),
     connect: () => batch.connect(),
@@ -198,7 +184,7 @@ export function batchTarget(
 /**
  * A recorder over `target` for one call. `onRecorded` is called once, with
  * the call's number, at its first request. `tool` names the call in a
- * `batch_other_kind` refusal.
+ * `batch_ended` refusal the target words.
  */
 export function createRecorder(
   target: RecordingTarget,
@@ -236,40 +222,26 @@ export function createRecorder(
     setSessionType: (type) => target.setSessionType(type),
     getSessionType: () => target.getSessionType(),
     makeAdtRequest(request: IAbapRequestOptions): Promise<IAdtWireResponse> {
-      // Of the batch's kind, or refused before anything is recorded: the
-      // batch connection's session switch, scoped to this request, is
-      // undone as its own recording would undo it. Once a part of the call
-      // was refused, every later part is refused with it: the call records
-      // nothing more and takes no number.
-      // The batch ended (or was dropped): nothing more is recorded or sent.
+      // The batch ended (or was dropped): nothing more is recorded or sent;
+      // the batch connection's session switch, scoped to this request, is
+      // undone as its own recording would undo it.
       if (ended()) {
         target.setSessionType(unswitched);
         const ended = Promise.reject<IAdtWireResponse>(endedError());
         ended.catch(() => undefined);
         return ended;
       }
-      const kind = requestKind(request, target.getSessionType(), endpoint);
-      const holds = target.kind();
-      if (refused !== undefined || (holds !== undefined && holds !== kind)) {
+      // Once a part of the call was refused, every later part is refused
+      // with it: the call records nothing more.
+      if (refused !== undefined) {
         target.setSessionType(unswitched);
-        refused ??= new ServerRefusal(
-          'batch_other_kind',
-          batchOtherKindWords(
-            tool,
-            sessionKindLabel(kind),
-            sessionKindLabel(holds ?? kind),
-            taken,
-          ),
-        );
         const rejected = Promise.reject<IAdtWireResponse>(refused);
-        // A handler that never reads it leaves no unhandled rejection: the
-        // dispatch answers the refusal (`otherKind()`).
         rejected.catch(() => undefined);
         return rejected;
       }
       // The batch's own refusal of the request (an envelope's second node
-      // structure): as a refusal of its kind, nothing recorded, every later
-      // part of the call refused with it.
+      // structure): nothing recorded, every later part of the call refused
+      // with it.
       const admitted = target.admit?.(request, taken);
       if (admitted !== undefined) {
         refused ??= admitted;
@@ -280,7 +252,6 @@ export function createRecorder(
       // Recorded first: a call takes its number only once a request of it
       // is in the envelope — a batch connection that throws takes none.
       const recorded = target.record(request);
-      target.recorded(kind);
       if (taken === undefined) {
         taken = target.nextNumber();
         onRecorded(taken);
@@ -325,7 +296,7 @@ export function createRecorder(
       listeners.push(listener);
     },
     rawParts: () => raw.filter((part): part is RawPart => part !== undefined),
-    otherKind: () => refused,
+    refusal: () => refused,
     parts: () => [...settled],
     release: () => release(),
   };

@@ -73,7 +73,6 @@ export type FailureCode =
   | 'batch_mode_other'
   | 'batch_mode_off'
   | 'batch_not_recordable'
-  | 'batch_other_kind'
   | 'batch_no_background'
   | 'batch_ended'
   | 'batch_parts_mismatch'

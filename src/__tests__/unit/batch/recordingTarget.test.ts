@@ -3,8 +3,8 @@
  * target's, not an `AdtBatchConnection` it must hold. A target that keeps
  * each request as a pending part (as an envelope does) gets one number per
  * call, however many requests the call records; the call's waits race the
- * target's own signal; a request of another session kind than the target
- * holds is refused `batch_other_kind`, nothing recorded.
+ * target's own signal; requests of several session kinds are recorded in
+ * the order they come — the server checks no kind.
  */
 
 import assert from 'node:assert/strict';
@@ -13,14 +13,12 @@ import type {
   IAbapRequestOptions,
   IAdtWireResponse,
 } from '@mcp-abap-adt/interfaces-adt-connection';
-import { ServerRefusal } from '../../../lib/auth/serverRefusal';
 import { envelopeTarget, recordOf } from '../../../lib/batch/envelopeTools';
 import { InstanceEnvelopes } from '../../../lib/batch/InstanceEnvelopes';
 import {
   createRecorder,
   type RecordingTarget,
 } from '../../../lib/batch/recorder';
-import type { SessionKind } from '../../../lib/batch/sessionKind';
 import { LiveSessionKeys } from '../../../lib/state/sessionKeys';
 import { rejectionOf } from '../../helpers/assertions';
 
@@ -28,17 +26,12 @@ import { rejectionOf } from '../../helpers/assertions';
 function pendingTarget(signal: AbortSignal) {
   const recorded: IAbapRequestOptions[] = [];
   const answers: Array<(response: IAdtWireResponse) => void> = [];
-  let holds: SessionKind | undefined;
   let counter = 0;
   const target: RecordingTarget = {
     endpoint: 'communication',
     keepRawParts: false,
     signal: () => signal,
     open: () => true,
-    kind: () => holds,
-    recorded: (kind) => {
-      holds ??= kind;
-    },
     nextNumber: () => {
       counter += 1;
       return counter;
@@ -105,25 +98,26 @@ describe('the recorder over a RecordingTarget', () => {
     assert.equal((await answered).data, 'x');
   });
 
-  it('a request of another session kind than the target holds is refused batch_other_kind, nothing recorded', async () => {
+  it('requests of several session kinds are recorded in the order they come, under one number', () => {
     const { target, recorded } = pendingTarget(new AbortController().signal);
     const numbers: number[] = [];
     const recorder = createRecorder(target, (n) => numbers.push(n), 'GetClass');
     void recorder.makeAdtRequest(get('/a')).catch(() => undefined);
-    const lock = recorder.makeAdtRequest({
-      url: '/a?_action=LOCK&accessMode=MODIFY',
-      method: 'POST',
-      timeout: 0,
-      headers: { 'X-sap-adt-sessiontype': 'stateful' },
-    });
-    const refusal = await rejectionOf(lock);
-    assert.ok(refusal instanceof ServerRefusal);
-    assert.equal(refusal.serverRefusal, 'batch_other_kind');
+    void recorder
+      .makeAdtRequest({
+        url: '/a?_action=LOCK&accessMode=MODIFY',
+        method: 'POST',
+        timeout: 0,
+        headers: { 'X-sap-adt-sessiontype': 'stateful' },
+      })
+      .catch(() => undefined);
+    void recorder.makeAdtRequest(get('/b')).catch(() => undefined);
     assert.deepStrictEqual(
       recorded.map((r) => r.url),
-      ['/a'],
+      ['/a', '/a?_action=LOCK&accessMode=MODIFY', '/b'],
     );
     assert.deepStrictEqual(numbers, [1]);
+    assert.equal(recorder.refusal(), undefined);
   });
 
   it("an envelope's record lives on the envelope itself, not beside it", () => {

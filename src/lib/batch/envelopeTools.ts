@@ -6,8 +6,7 @@
  *   `envelopeTarget`: every request is kept as a pending part of the
  *   envelope, under the call's number, nothing sent — so execution can plan
  *   the parts into one ADT envelope, or several under the consumer's bound.
- *   The envelope holds stateless requests only, and at most one node
- *   structure (§5.4).
+ *   The envelope holds at most one node structure (§5.4).
  * - **Create, discard, list** send nothing and take no connection.
  * - **Execute** claims the envelope (synchronously, before anything is
  *   awaited), plans its parts (`packByParts`, `checkedEnvelopes`), sends
@@ -55,7 +54,6 @@ import {
   sendPlanned,
 } from './phases';
 import type { RecordingTarget } from './recorder';
-import type { SessionKind } from './sessionKind';
 
 /** The request a node structure is read with (§5.4). */
 const NODE_STRUCTURE_PATH = '/sap/bc/adt/repository/nodestructure';
@@ -95,9 +93,7 @@ function validatorOf(record: EnvelopeRecord): AdtBatchConnection {
 
 /**
  * The recording target of one call into `envelope`, its waits racing
- * `signal` (the call's own). Stateless requests only: the target holds the
- * stateless kind from the start, so a LOCK or UNLOCK is refused
- * `batch_other_kind`. A second node structure is refused
+ * `signal` (the call's own). A second node structure is refused
  * `envelope_node_structure` before it is recorded (`admit`).
  */
 export function envelopeTarget(
@@ -114,14 +110,11 @@ export function envelopeTarget(
 } {
   const record = recordOf(envelope);
   let number: number | undefined;
-  const holds: SessionKind = 'stateless';
   return {
     endpoint: 'communication',
     keepRawParts,
     signal: () => signal,
     open: () => envelope.isOpen(),
-    kind: () => holds,
-    recorded: () => undefined,
     nextNumber: () => {
       number = envelope.nextNumber();
       return number;

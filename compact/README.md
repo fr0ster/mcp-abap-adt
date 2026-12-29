@@ -42,9 +42,9 @@ the next number, from 1), `action: 'end'` sends them all in one ADT batch envelo
 mode whatever happens, and `action: 'answers'` with `number` or `numbers` reads each call's answer
 by its number. A tool that builds a request from an earlier answer is refused; run such work as
 phases, each its own batch — create (`HandlerWrite` `create`), lock (`HandlerWrite` `lock`),
-write (`HandlerWrite` `update` with `lock_handle`), unlock (`HandlerWrite` `action: unlock`). A batch holds one kind of
-request — LOCK, UNLOCK or stateless, as its first recorded call decides; a call of another kind is
-refused `batch_other_kind`: record it in the next batch. Every tool's description ends with one sentence saying how it behaves
+write (`HandlerWrite` `update` with `lock_handle`), unlock (`HandlerWrite` `action: unlock`). Calls are recorded in the
+order made, whatever their kind: the server checks nothing between them, and adt-clients sends
+consecutive requests of one session type in one envelope, the next run in the next. Every tool's description ends with one sentence saying how it behaves
 in batch mode: recordable, recordable for the arguments it names, or run outside batch mode. Over Streamable HTTP `action: 'begin'`
 runs inside a long session (`HandlerSession` `open` first); send its `state_handle` as the `state_handle` argument (or in the
 `x-mcp-state-handle` header) on every call of the batch. See

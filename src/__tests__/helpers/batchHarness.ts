@@ -17,7 +17,6 @@ import {
   compactDataEntries,
   compactReadOnlyEntries,
 } from '../../../compact-readonly-entries/src/group';
-import { requestKind, type SessionKind } from '../../lib/batch/sessionKind';
 import { CompactHandlersGroup } from '../../lib/compact/group';
 import {
   DataHandlersGroup,
@@ -117,8 +116,6 @@ export interface Counting {
   sent: string[];
   /** Each sent request, with its parameters. */
   requests: CountedRequest[];
-  /** Each sent request's session kind, as a batch reads it (`requestKind`). */
-  kinds: SessionKind[];
 }
 
 /**
@@ -133,7 +130,6 @@ export function countingConnection(
 ): Counting {
   const sent: string[] = [];
   const requests: CountedRequest[] = [];
-  const kinds: SessionKind[] = [];
   let session: 'stateful' | 'stateless' = 'stateless';
   const documentFor = (method: string, url: string): string => {
     if (url.includes('_action=LOCK')) return LOCK_SUCCESS_XML;
@@ -174,7 +170,6 @@ export function countingConnection(
         params: options.params,
         data: options.data,
       });
-      kinds.push(requestKind(options, session, 'communication'));
       if (mode === 'pending') return new Promise<never>(() => {});
       if (mode === 'not-found') {
         const error = new Error(
@@ -205,7 +200,6 @@ export function countingConnection(
     connection: connection as unknown as IAbapConnection,
     sent,
     requests,
-    kinds,
   };
 }
 
@@ -235,7 +229,6 @@ export type Answer = { isError?: boolean; content?: Array<{ text?: string }> };
 
 export interface Ran {
   sent: string[];
-  kinds: SessionKind[];
   answer?: Answer;
   threw?: unknown;
 }
@@ -271,11 +264,11 @@ export async function runCase(
   if (mode === 'pending') {
     call.catch(() => undefined);
     await settle();
-    return { sent: [...counting.sent], kinds: [...counting.kinds] };
+    return { sent: [...counting.sent] };
   }
   try {
-    return { sent: counting.sent, kinds: counting.kinds, answer: await call };
+    return { sent: counting.sent, answer: await call };
   } catch (threw) {
-    return { sent: counting.sent, kinds: counting.kinds, threw };
+    return { sent: counting.sent, threw };
   }
 }

@@ -4,15 +4,13 @@
  *
  * The late-bound target is pointed at the connection the batch end took in its
  * turn — the instance's connection now, with the credential in force now —
- * and the batch connection's `execute()` sends every recorded request in
- * one envelope — the batch holds one session kind (LOCK, UNLOCK or
- * stateless, its first recorded request's; the recorder refuses any other,
- * `batch_other_kind`), and adt-clients starts a new envelope only where the
- * kind changes — awaited to its end with no timeout. Then the settled parts
+ * and the batch connection's `execute()` (adt-clients) sends every recorded
+ * request — consecutive requests of one session type in one envelope, the
+ * next run in the next — awaited to its end with no timeout. Then the settled parts
  * are split by number into the map; no handler is resumed: a number's
  * handler builds its answer when the number is read (the answers read, §6).
  * the batch end knows the count recorded, the count of requests sent and the
- * count of parts that came, and checks them: it answers `{ recorded, sent,
+ * count of parts that came, over every envelope sent, and checks them: it answers `{ recorded, sent,
  * received }`, or its own error — `execute()`'s as it came, the parts not as
  * many as the requests (`batch_parts_mismatch`), an answer that cannot be
  * split (`batch_unsplit`) — and then there is no map: every number of the

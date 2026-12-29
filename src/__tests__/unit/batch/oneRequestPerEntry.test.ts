@@ -16,10 +16,9 @@
  *   only here;
  * - answered `404`: n requests too — a fallback after a refusal shows here.
  *
- * Eligible: the same requests in all three runs, at least one — and all of
- * one session kind (`requestKind`, as a batch reads it: LOCK, UNLOCK or
- * stateless), so a recorded call never needs two kinds of batch: a batch
- * holds one kind, and every batch end sends one envelope.
+ * Eligible: the same requests in all three runs, at least one. Their session
+ * kinds are adt-clients' to send (an envelope per run of one kind); the
+ * server checks none.
  */
 
 import assert from 'node:assert/strict';
@@ -78,7 +77,7 @@ describe('no request of a batch entry waits for another answer', () => {
   for (const [_name, c] of cases) {
     it(
       format(
-        '%s: every request goes out before any answer, all of one session kind, the same answered with a document or 404',
+        '%s: every request goes out before any answer, the same answered with a document or 404',
         _name,
       ),
       async () => {
@@ -87,7 +86,6 @@ describe('no request of a batch entry waits for another answer', () => {
         const refused = await runCase(tools, context, c, 'not-found');
         assert.deepStrictEqual(
           {
-            oneKind: new Set(held.kinds).size,
             held: held.sent.length >= 1,
             document: documented.sent,
             notFound: refused.sent,
@@ -101,7 +99,6 @@ describe('no request of a batch entry waits for another answer', () => {
                 : false,
           },
           {
-            oneKind: 1,
             held: true,
             document: held.sent,
             notFound: held.sent,

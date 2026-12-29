@@ -147,10 +147,10 @@ export class RecordedCalls {
    * answers nothing (`{ content: [] }`) once it recorded; the handler goes on
    * and builds its answer when the batch end settles its parts — the answer of
    * its number. A handler that settled without recording answers its own
-   * answer, with no number — or, when its request was of another session
-   * kind than the batch holds, the refusal `batch_other_kind` (every batch
-   * end sends one envelope). The late-bound target points at the call's
-   * connection for its turn.
+   * answer, with no number. Calls are recorded in the order they come,
+   * whatever their session kind: the batch connection's `execute()` sends
+   * the envelopes. The late-bound target points at the call's connection
+   * for its turn.
    */
   async recordCall(call: {
     tool: string;
@@ -253,7 +253,7 @@ export class RecordedCalls {
                 handler,
                 owner,
                 () => recorder.rawParts(),
-                () => recorder.otherKind(),
+                () => recorder.refusal(),
               );
             }),
         });
@@ -302,12 +302,6 @@ export class RecordedCalls {
       handler.catch(() => undefined);
       started({ handler });
       await untilSent(handler, recorder);
-      // A request of another session kind than the batch holds: refused
-      // before it was recorded, whatever the handler made of it. With no
-      // part recorded the call has no number; with an earlier part recorded
-      // the words name its number, and that number answers the refusal too.
-      const otherKind = recorder.otherKind();
-      if (otherKind !== undefined) throw otherKind;
       if (recorder.number() !== undefined)
         return {
           content: [],
@@ -335,8 +329,7 @@ export class RecordedCalls {
    * handler runs on a recorder over the envelope, its waits racing the
    * call's own signal; the call answers `{ envelope_handle, number }` once
    * it recorded, its own answer when it settled without recording, the
-   * refusal when the envelope refused a part (another session kind, a
-   * second node structure).
+   * refusal when the envelope refused a part (a second node structure).
    */
   async recordIntoEnvelope(call: {
     tool: string;
@@ -387,11 +380,11 @@ export class RecordedCalls {
                 handler,
                 owner,
                 () => recorder.rawParts(),
-                () => recorder.otherKind(),
+                () => recorder.refusal(),
               );
             }),
           letGo: () => controller.abort(),
-          refusal: () => recorder.otherKind(),
+          refusal: () => recorder.refusal(),
         };
         recordOf(envelope).calls.push(recorded);
       },
@@ -426,7 +419,7 @@ export class RecordedCalls {
     handler.catch(() => undefined);
     started({ handler });
     await untilSent(handler, recorder);
-    const refused = recorder.otherKind();
+    const refused = recorder.refusal();
     if (refused !== undefined) throw refused;
     const number = recorder.number();
     if (number !== undefined) {
@@ -460,8 +453,8 @@ export class RecordedCalls {
    * first read: the tool's answer its handler, resumed then, built from all
    * its parts, as this wrapper answers a tool — its
    * content, `isError` when it failed; a throw read by the failure reader,
-   * else `return_error`. A call a part of which was refused for its session
-   * kind (`otherKind`) answers that refusal, whatever its handler built.
+   * else `return_error`. A call a part of which its target refused
+   * (`refusal`) answers that refusal, whatever its handler built.
    * Never rejects.
    */
   private async recordedAnswer(
@@ -469,16 +462,16 @@ export class RecordedCalls {
     handler: Promise<ToolResultLike>,
     owner: { readonly keepRawParts: boolean },
     rawParts: () => BatchAnswer['raw'],
-    otherKind: () => ServerRefusal | undefined,
+    refusal: () => ServerRefusal | undefined,
   ): Promise<BatchAnswer> {
     let answer: Pick<BatchAnswer, 'content' | 'isError' | 'structuredContent'>;
     try {
       const result = await handler;
-      const refused = otherKind();
+      const refused = refusal();
       if (refused !== undefined) throw refused;
       answer = plainToolAnswer({ result });
     } catch (error) {
-      answer = this.ports.refusalAnswer(otherKind() ?? error);
+      answer = this.ports.refusalAnswer(refusal() ?? error);
     }
     return {
       number,

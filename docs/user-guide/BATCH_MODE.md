@@ -37,14 +37,14 @@ kind is open at a time. See
    number: a call no entry of the table below admits is refused `batch_not_recordable`, and a
    long read given `background: true` `batch_no_background` ("in batch mode a read takes no
    background: it is recorded, and the batch is sent at its end"). A long read without
-   `background` is recorded. A batch holds one kind of request — LOCK, UNLOCK or stateless — and its first recorded
-   call decides which; a call of another kind is refused `batch_other_kind` (see Phases).
-3. **`HandlerBatch` `end`** sends every recorded call, in one envelope, with the credentials in force now, and
+   `background` is recorded. Calls are recorded in the order made, whatever their session kind:
+   the server checks nothing between them (see Phases).
+3. **`HandlerBatch` `end`** sends every recorded call, in the envelopes adt-clients makes of them (one per run of a session type), with the credentials in force now, and
    leaves batch mode whatever happens. Nothing is sent twice and nothing is retried. It splits
    SAP's answer by number into **the map** — each number, the parts of its call's requests, in
    the order sent — and builds no call's answer. It answers
-   `{ "recorded": <calls>, "sent": <requests>, "received": <parts> }`, `sent` equal to
-   `received`. Or it answers its own error, and then there is no map:
+   `{ "recorded": <calls>, "sent": <requests>, "received": <parts> }`, summed over every envelope
+   sent, `sent` equal to `received`. Or it answers its own error, and then there is no map:
    - the envelope failed — what came, as it came: SAP's answer to the envelope (its status and
      body, with `step: "execute"`), the transport's error, or a credential refusal;
    - fewer parts came than requests were sent — `batch_parts_mismatch` ("1 of 2 parts came; the
@@ -319,17 +319,13 @@ the result document SAP answered, parsed. The run's status is its own call
 read before the status says `FINISHED` is whatever SAP answers for it; a finished run's result
 carries `executionTime` on each test method.
 
-**Every batch end sends one envelope.** Only LOCK and UNLOCK go stateful, as adt-clients sends
-them, and adt-clients puts each kind — LOCK, UNLOCK, stateless — into an envelope of its own. So a
-batch holds one kind: its first recorded call decides it, and a call of another kind is refused
-`batch_other_kind` before it records anything (no number): "<tool> is a <kind> request; this
-batch holds <kind> requests — record it in the next batch". The phases above are exactly these
-kinds: create, write, read back and check are stateless batches, lock a LOCK batch, unlock an
-UNLOCK batch — each phase its own batch, one envelope each. Every recordable call's requests are
-of one kind (the eligibility proof checks each listed call). Should a part of a call be refused
-anyway, the call answers `batch_other_kind` and records nothing more; if an earlier part of it was
-already recorded, the words say so with its number — that part is sent at `HandlerBatch` `end`, and its
-number answers the same refusal.
+**Envelopes per session type are adt-clients' doing.** Only LOCK and UNLOCK go stateful, as
+adt-clients sends them. The server records every call in the order made, whatever its kind, and
+checks nothing between calls; at `HandlerBatch` `end` adt-clients' `execute()` sends consecutive
+requests of one session type — LOCK, UNLOCK, stateless — in one envelope and the next run in the
+next. `end` answers `recorded`, `sent` and `received` summed over those envelopes. A lock of one
+object and an update of another may be one batch: they go in two envelopes, in the order recorded.
+What SAP answers a request comes back under its call's number as SAP sent it.
 
 ### The phases, measured
 

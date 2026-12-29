@@ -111,7 +111,7 @@ function record(
           }
         },
         letGo: () => controller.abort(),
-        refusal: () => recorder.otherKind(),
+        refusal: () => recorder.refusal(),
       });
     },
     'GetClass',

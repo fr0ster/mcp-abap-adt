@@ -55,7 +55,6 @@ export type ServerRefusalCode =
   | 'batch_mode_other'
   | 'batch_mode_off'
   | 'batch_not_recordable'
-  | 'batch_other_kind'
   | 'batch_no_background'
   | 'batch_ended'
   | 'batch_parts_mismatch'
@@ -513,26 +512,6 @@ export function batchNotServedWords(tool: string): string {
   return `${tool} is not served while a batch is open`;
 }
 
-/**
- * A call whose request is of another session kind than the open batch
- * holds: a batch is homogeneous — LOCK, UNLOCK or stateless, as the first
- * recorded call decided — so every batch end sends one envelope. `kind` and
- * `holds` are the labels of `sessionKindLabel`. `recorded`: the call's
- * number, when an earlier part of it was recorded before this one was
- * refused.
- */
-export function batchOtherKindWords(
-  tool: string,
-  kind: string,
-  holds: string,
-  recorded?: number,
-): string {
-  const words = `${tool} is a ${kind} request; this batch holds ${holds} requests — record it in the next batch`;
-  return recorded === undefined
-    ? words
-    : `${words}. An earlier part of this call was recorded, under number ${recorded}, and will be sent at the batch end; its answer under that number is this refusal`;
-}
-
 /** An envelope tool, or a read with `envelope_handle`, on an instance whose host gave no envelope owner. */
 export const ENVELOPES_UNAVAILABLE_WORDS =
   'this server instance keeps no envelopes';
@@ -639,7 +618,6 @@ type WordedCode =
   | 'resource_content_invalid'
   | 'resource_in_use'
   | 'batch_not_recordable'
-  | 'batch_other_kind'
   | 'batch_parts_mismatch'
   | 'envelope_limit'
   | 'envelope_not_recordable'
@@ -793,7 +771,7 @@ export class ServerRefusal extends Error {
    * `resource_content_invalid` in `resourceContentRefusalWords`;
    * `resource_in_use` in `resourceInUseWords`;
    * `batch_not_recordable` in `batchNotRecordableWords` or
-   * `batchNotServedWords`; `batch_other_kind` in `batchOtherKindWords`;
+   * `batchNotServedWords`;
    * `batch_parts_mismatch` in `batchPartsMismatchWords` or
    * `batchMorePartsWords`; `envelope_limit` in `envelopeLimitWords`,
    * `envelope_not_recordable` in `envelopeNotRecordableWords`,
@@ -847,7 +825,6 @@ export class ServerRefusal extends Error {
               code === 'resource_content_invalid' ||
               code === 'resource_in_use' ||
               code === 'batch_not_recordable' ||
-              code === 'batch_other_kind' ||
               code === 'batch_parts_mismatch' ||
               code === 'envelope_limit' ||
               code === 'envelope_not_recordable' ||

@@ -133,7 +133,7 @@ export interface ReadBufferScope {
   source(key: string): Kept<IAdtWireResponse> | undefined;
   /** The outline kept under `key`. */
   outline(key: string): Kept<string> | undefined;
-  /** The stored ATC result kept under `key`. */
+  /** The stored ATC result kept under `key`, now the entry used last. */
   atcResult(key: string): KeptAtcResult | undefined;
   /**
    * Keep `entry` under `key` as the one used last, replacing what the key
@@ -189,9 +189,14 @@ export class InstanceReadBuffer {
         const entry = this.entries.get(prefix + key)?.entry;
         return entry?.kind === 'outline' ? entry.kept : undefined;
       },
+      // Served with nothing sent, so the read is its use: the entry
+      // becomes the one used last, as a source's 304 re-keeps it.
       atcResult: (key) => {
-        const entry = this.entries.get(prefix + key)?.entry;
-        return entry?.kind === 'atcResult' ? entry.kept : undefined;
+        const held = this.entries.get(prefix + key);
+        if (held?.entry.kind !== 'atcResult') return undefined;
+        this.entries.delete(prefix + key);
+        this.entries.set(prefix + key, held);
+        return held.entry.kept;
       },
       keep: (key, entry) => this.keep(prefix + key, entry),
       drop: (key) => this.drop(prefix + key),

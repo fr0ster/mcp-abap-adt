@@ -29,6 +29,7 @@ import {
   shippedCodeAnalyzer,
 } from '../../../lib/sourceParts/codeAnalyzer';
 import {
+  atcResultEntry,
   bufferedMembers,
   ENTRY_OVERHEAD_BYTES,
   InstanceReadBuffer,
@@ -888,6 +889,29 @@ describe('the instance read buffer', () => {
       fake.calls.include?.map((call) => call.ifNoneMatch),
       [undefined, undefined, 'a1', undefined, 'a1', undefined],
     );
+  });
+
+  it('a stored ATC result read from the buffer is the one used last', () => {
+    // 1 MB holds two results with a note of 200 000 characters, not three.
+    const kept = buffer(1);
+    const result = (display_id: string) =>
+      atcResultEntry({
+        reading: {
+          display_id,
+          objects_checked: 0,
+          by_priority: {},
+          findings: [],
+        },
+        worklist_id: undefined,
+        no_longer_reported: [],
+        note: 'x'.repeat(200_000),
+      });
+    kept.keep('A', result('A'));
+    kept.keep('B', result('B'));
+    assert.notEqual(kept.atcResult('A'), undefined); // A used last
+    kept.keep('C', result('C')); // drops B
+    assert.notEqual(kept.atcResult('A'), undefined);
+    assert.equal(kept.atcResult('B'), undefined);
   });
 
   it('an entry over the bound is not kept', async () => {

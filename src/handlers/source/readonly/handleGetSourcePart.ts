@@ -45,6 +45,7 @@ import {
   codeAnalyzerOf,
   type HeldText,
 } from '../../../lib/sourceParts/codeAnalyzer';
+import type { ElementType } from '../../../lib/sourceParts/elementTypes';
 import { legacyRefusal } from '../../../lib/sourceParts/legacy';
 import {
   PART_DETAIL_SHAPE,
@@ -124,6 +125,19 @@ function targetOf(target: GetSourcePartArgs['targets'][number]): Target {
       ...(side === undefined ? {} : { side }),
       ...(occurrence === undefined ? {} : { occurrence }),
     },
+  };
+}
+
+/** The call with each address of `type`. */
+function typedTargets(
+  args: GetSourcePartArgs,
+  type: ElementType,
+): GetSourcePartArgs {
+  return {
+    ...args,
+    targets: args.targets.map((target) =>
+      'ref' in target ? target : { address: { ...target.address, type } },
+    ),
   };
 }
 
@@ -376,6 +390,12 @@ export interface PartsReadOptions {
    * (`not_found` above all) is the call's error answer, not an entry.
    */
   readonly single?: boolean | undefined;
+  /**
+   * The targets' element type, told by the object's outline (a form of a
+   * program or of a function group): the outline is read first, and the
+   * parts are located in it, so it is read once.
+   */
+  readonly typedBy?: ((outline: SourceOutline) => ElementType) | undefined;
 }
 
 /**
@@ -780,9 +800,10 @@ function includeTexts(
 
 async function readSourcePart(
   context: HandlerContext,
-  args: GetSourcePartArgs,
+  given: GetSourcePartArgs,
   options: PartsReadOptions,
 ) {
+  let args = given;
   const ctx = { tool: options.tool, detail: 'terse' } as const;
   const legacy = legacyRefusal(context);
   if (legacy !== undefined) return legacy;
@@ -817,20 +838,28 @@ async function readSourcePart(
   try {
     const analyzer = codeAnalyzerOf(context);
     const version = args.version ?? 'active';
+    const asked = {
+      object_type: object.type,
+      object_name: object.name,
+      ...(object.type === 'FUGR/FF'
+        ? { parent: sourceObjectRecord(object).parent ?? undefined }
+        : {}),
+    };
+    let outline: SourceOutline | undefined;
+    if (options.typedBy !== undefined) {
+      const read = await analyzer.outline(object, { version });
+      if (read.kind !== 'ok') return structuredLocatedFailure(read, asked);
+      outline = read.value;
+      args = typedTargets(args, options.typedBy(outline));
+    }
     const located = await locatedParts(
       analyzer,
       object,
       args.targets.map(targetOf),
       version,
+      outline,
     );
-    if (located.kind !== 'ok')
-      return structuredLocatedFailure(located, {
-        object_type: object.type,
-        object_name: object.name,
-        ...(object.type === 'FUGR/FF'
-          ? { parent: sourceObjectRecord(object).parent ?? undefined }
-          : {}),
-      });
+    if (located.kind !== 'ok') return structuredLocatedFailure(located, asked);
     return partsAnswer(
       args,
       object,

@@ -12,7 +12,7 @@
  "digests": {
   "HandlerRead": {
    "description": "7f7f2724a70f9cfc1eb711f9a3795dea05e8721e1dce79c2f1488e95b329b738",
-   "inputSchema": "4e15ae5724955d56192fadb11daeb338fac74195f4a3c75f71382de502f63c0d",
+   "inputSchema": "d74255c47fec7e455a91d3f4797773b3c0c8611b8e738459ad543a2d60dac145",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "HandlerSearch": {

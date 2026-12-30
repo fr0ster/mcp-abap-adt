@@ -48,7 +48,7 @@ export const PARTIAL_READS = {
   METHOD_BODY: { types: ['CLASS'], name: 'required' },
   MAIN_PROGRAM: { types: ['PROGRAM'], name: 'none' },
   EVENT_BODY: { types: ['PROGRAM'], name: 'required' },
-  FORM_BODY: { types: ['PROGRAM'], name: 'required' },
+  FORM_BODY: { types: ['PROGRAM', 'INCLUDE'], name: 'required' },
   FUNCTION_MODULE_SIGNATURE: {
     types: ['FUNCTION_MODULE', 'FUNCTION_GROUP'],
     name: 'group',
@@ -81,12 +81,15 @@ export const UNIT_OF = {
   keyof typeof FIELD_TEXTS.HandlerGetPartial.name_units
 >;
 
-/** The units `HandlerRead` `elements` lists (`list`): names with their include and lines. */
+/** The units `HandlerRead` `elements` lists (`list`), with the types each is of: names with their include and lines. */
 export const PARTIAL_LISTS = {
-  METHODS: 'CLASS',
-  EVENTS: 'PROGRAM',
-  FORMS: 'PROGRAM',
-} as const satisfies Record<string, (typeof COMPACT_PARTIAL_TYPES)[number]>;
+  METHODS: ['CLASS'],
+  EVENTS: ['PROGRAM', 'INCLUDE'],
+  FORMS: ['PROGRAM', 'INCLUDE'],
+} as const satisfies Record<
+  string,
+  readonly (typeof COMPACT_PARTIAL_TYPES)[number][]
+>;
 export type PartialList = keyof typeof PARTIAL_LISTS;
 
 /** The reads that take no range: a declaration is read whole. */
@@ -127,19 +130,31 @@ export function partialOutlineViewOf(
   );
 }
 
-/** What a read is of, in words: its types, a function group's module named. */
-export function readOf(read: PartialRead, kept: readonly string[]): string {
-  const types = PARTIAL_READS[read].types.filter((type) => kept.includes(type));
+/** `types` in words: an include and a module's group beside what holds them, else each by its type. */
+function typeWords(types: readonly string[]): string {
   const T = FIELD_TEXTS.HandlerGetPartial;
   return types
-    .map((type) =>
-      type !== 'FUNCTION_GROUP'
-        ? type
-        : types.some((other) => other === 'FUNCTION_MODULE')
-          ? T.read_of_group
-          : `${type} ${T.read_group}`,
-    )
+    .map((type) => {
+      if (type === 'INCLUDE' && types.includes('PROGRAM'))
+        return T.read_of_include;
+      if (type !== 'FUNCTION_GROUP') return type;
+      return types.includes('FUNCTION_MODULE')
+        ? T.read_of_group
+        : `${type} ${T.read_group}`;
+    })
     .join(' or ');
+}
+
+/** What a list is of, in words: those of its types `kept` names. */
+export function listOf(list: PartialList, kept: readonly string[]): string {
+  return typeWords(PARTIAL_LISTS[list].filter((type) => kept.includes(type)));
+}
+
+/** What a read is of, in words: its types, a function group's module named. */
+export function readOf(read: PartialRead, kept: readonly string[]): string {
+  return typeWords(
+    PARTIAL_READS[read].types.filter((type) => kept.includes(type)),
+  );
 }
 
 type PartialType = (typeof COMPACT_PARTIAL_TYPES)[number];

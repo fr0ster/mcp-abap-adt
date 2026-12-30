@@ -49,6 +49,7 @@ import {
   PARTS,
   partsOf,
 } from '../textElementsShared';
+import { programTextsFailure } from './programTextsNotFound';
 
 /**
  * The objects whose texts it reads, by variant: on ABAP Cloud every program
@@ -196,7 +197,8 @@ export async function handleGetTextElements(
     let read: TextElementsAnswer = {};
     for (const part of parts) {
       const one = await readPart(part);
-      if (!one.ok) return one;
+      if (!one.ok)
+        return kind === 'program' ? programTextsFailure(one, objectName) : one;
       read = { ...read, ...partAnswer(one.getResult().value) };
     }
     return succeeded(read, 'GetTextElements');

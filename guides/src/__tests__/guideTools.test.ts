@@ -684,7 +684,11 @@ describe('FindGuide, ReadGuide and FindTool', () => {
 
   it('FindTool excludes compact modes denied by the active view', async () => {
     const served = await connect(compactSet, {
-      denied: ['HandlerSearch.where_used', 'HandlerRead.PROGRAM.elements'],
+      denied: [
+        'HandlerSearch.where_used',
+        'HandlerRead.PROGRAM.elements',
+        'HandlerRead.INCLUDE.elements',
+      ],
     });
     try {
       for (const query of ['enable_only_types', 'FORM_BODY']) {

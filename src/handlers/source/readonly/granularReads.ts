@@ -28,6 +28,7 @@ import {
   withLfLineEnds,
 } from '../../../lib/handlers/sourceRange';
 import type { AnswerObject } from '../../../lib/json';
+import { refusalAnswer } from '../../../lib/sourceParts/answers';
 import {
   callMembersOf,
   codeAnalyzerOf,
@@ -54,7 +55,11 @@ import {
   withStructuredFailure,
 } from '../../../lib/structuredAnswers';
 import { return_error } from '../../../lib/utils';
-import { type PartRange, readSourceParts } from './handleGetSourcePart';
+import {
+  type PartRange,
+  type PartsReadOptions,
+  readSourceParts,
+} from './handleGetSourcePart';
 
 /** What a program is read as. */
 const PROGRAM_TYPE = 'PROG/P' satisfies AdtTypeCode;
@@ -105,6 +110,8 @@ export interface UnitRead {
     readonly occurrence?: number | undefined;
     readonly include?: string | undefined;
   };
+  /** The unit's type where the outline tells it (`PartsReadOptions`). */
+  readonly typedBy?: PartsReadOptions['typedBy'];
   readonly range: PartRange | undefined;
   /** `detail`: terse (default) the source under its head line (`PartsReadOptions`). */
   readonly detail?: AnswerDetail | undefined;
@@ -143,6 +150,7 @@ export function readUnit(context: HandlerContext, read: UnitRead) {
       single: true,
       detail: read.detail ?? 'terse',
       nameObject: read.nameObject,
+      typedBy: read.typedBy,
     },
   );
 }
@@ -304,6 +312,7 @@ async function programUnitsOf(
   version: AdtReadVersion,
 ): Promise<Listed[] | McpResult> {
   const elements = unitsOf(object.name, outline, kind);
+  if ('code' in elements) return refusalAnswer(elements);
   if (elements.length === 0) return [];
   const targets: Target[] = elements.map((element) => ({
     address: element.address,

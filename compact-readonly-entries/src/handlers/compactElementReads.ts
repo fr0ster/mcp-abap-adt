@@ -138,6 +138,13 @@ const LIST_FREE = [
   'end_line',
 ] as const;
 
+/** The types a read or a list is of, in words. */
+function oneOf(types: readonly ElementType[]): string {
+  return types
+    .map((type) => (type.startsWith('I') ? `an ${type}` : `a ${type}`))
+    .join(' or ');
+}
+
 /** Whether the call filters the outline's elements. */
 function filters(given: ReadGiven): boolean {
   return (
@@ -187,25 +194,18 @@ export function elementIssues(
   const notTaken = (field: string, subject: string) =>
     keep(field, notArgumentOf(field, subject).message, true);
   if (list !== undefined) {
-    if (type !== PARTIAL_LISTS[list])
-      refuse(
-        'object_type',
-        `list ${list} is of a ${PARTIAL_LISTS[list]}`,
-        false,
-      );
+    const types: readonly ElementType[] = PARTIAL_LISTS[list];
+    if (!types.includes(type))
+      refuse('object_type', `list ${list} is of ${oneOf(types)}`, false);
     for (const field of LIST_FREE) {
       if (given[field] !== undefined) notTaken(field, `list ${list}`);
     }
   }
   if (read !== undefined) {
     const row = PARTIAL_READS[read];
-    const types: readonly string[] = row.types;
+    const types: readonly ElementType[] = row.types;
     if (!types.includes(type))
-      refuse(
-        'object_type',
-        `read ${read} is of a ${types.join(' or a ')}`,
-        false,
-      );
+      refuse('object_type', `read ${read} is of ${oneOf(types)}`, false);
     const named = readNamesUnit(read, type);
     // A function module read by itself is named by object_name; the same
     // name given again as unit_name is the natural call (measured: models

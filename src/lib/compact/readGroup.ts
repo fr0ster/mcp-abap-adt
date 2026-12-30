@@ -62,6 +62,7 @@ import { defaultReadPart, isSourceless } from './sourceless';
 import {
   COMPACT_PARTIAL_TYPES,
   COMPACT_SOURCE_PART_ADT_TYPES,
+  listOf,
   PARTIAL_LISTS,
   PARTIAL_READS,
   readOf,
@@ -545,8 +546,8 @@ function elementValues(types: readonly string[]) {
   const reads = keysOf(PARTIAL_READS).filter(
     (read) => readOf(read, kept) !== '',
   );
-  const lists = keysOf(PARTIAL_LISTS).filter((list) =>
-    kept.some((type) => type === PARTIAL_LISTS[list]),
+  const lists = keysOf(PARTIAL_LISTS).filter(
+    (list) => listOf(list, kept) !== '',
   );
   return { kept, reads, lists };
 }
@@ -779,7 +780,7 @@ export function readFieldsFor(left: ReadLeft) {
       .enum(elements.lists)
       .optional()
       .describe(
-        `${prefix('list')}${elements.lists.length === 0 ? P.list_none : `${P.list_lead} ${elements.lists.map((list) => `${list} of a ${PARTIAL_LISTS[list]}`).join('; ')}.`}`,
+        `${prefix('list')}${elements.lists.length === 0 ? P.list_none : `${P.list_lead} ${elements.lists.map((list) => `${list} of a ${listOf(list, elements.kept)}`).join('; ')}.`}`,
       ),
     content_uri: z
       .string()

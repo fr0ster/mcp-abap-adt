@@ -56,8 +56,8 @@ includes are the elements of type `PROG/I` in its `HandlerRead` outline
 | `version_diff` | `GetObjectVersionDiff` | `object_type`, `object_name`, `content_uri_from` for the base, and `content_uri_to` for the comparison. |
 
 For source and diff, use content addresses from the named kind’s version
-history on the connected system. The single-level reads accept explicit
-`detail: "terse"`.
+history on the connected system. The single-level reads answer the same at every
+`detail` but `raw`, which they refuse.
 
 For example, list the historical versions of an enhancement with
 `{"action":"list","object_type":"enhancement","object_name":"ZDEMO"}`.

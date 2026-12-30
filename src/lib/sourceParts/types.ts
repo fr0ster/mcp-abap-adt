@@ -115,6 +115,16 @@ export type LibRefusal =
   | { code: 'filter_without_parts'; message: string; filters: string[] }
   | { code: 'targets_empty'; message: string }
   /**
+   * A list of an include's events or forms: SAP's outline is `outline_of`'s
+   * and holds no such include (`unitsOf`).
+   */
+  | {
+      code: 'include_not_listed';
+      message: string;
+      include: string;
+      outline_of: string;
+    }
+  /**
    * A source-parts read on a stated legacy system (SAP_BASIS 7.40, not
    * measured): refused before anything is sent (design §11).
    */

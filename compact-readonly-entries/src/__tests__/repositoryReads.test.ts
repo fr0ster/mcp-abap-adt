@@ -191,7 +191,7 @@ beforeEach(() => {
 afterEach(() => resetSystemContextCache());
 
 describe('Compact version reads, and HandlerSearch beside them', () => {
-  it('takes explicit terse for reads with a single output level', async () => {
+  it('takes every detail but raw for reads with a single output level', async () => {
     const context = contextOf('onprem');
     const cases = [
       [
@@ -214,16 +214,19 @@ describe('Compact version reads, and HandlerSearch beside them', () => {
     ] as const;
     for (const [tool, args] of cases) {
       const entry = toolOf(context, tool);
-      assert.ok(
-        entry.toolDefinition.inputSchema.safeParse(
-          tool === 'HandlerVersionHistory'
-            ? asRead({ ...args, detail: 'terse' })
-            : { ...args, detail: 'terse' },
-        ).success,
-      );
+      for (const detail of ['terse', 'medium', 'full']) {
+        assert.ok(
+          entry.toolDefinition.inputSchema.safeParse(
+            tool === 'HandlerVersionHistory'
+              ? asRead({ ...args, detail })
+              : { ...args, detail },
+          ).success,
+          detail,
+        );
+      }
       await assert.rejects(
-        entry.call(context, { ...args, detail: 'medium' }),
-        /detail.*terse/,
+        entry.call(context, { ...args, detail: 'raw' }),
+        /no raw answer/,
       );
     }
   });

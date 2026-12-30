@@ -259,21 +259,14 @@ const PARENT_WORDS =
 
 /**
  * The refusal of a holder given where `type` takes none, led by
- * parent_name: a message class and an include name the read that takes
- * their holder (§12.7: a refusal names what it takes); every other type the
- * types that take one.
+ * parent_name: a message class names the read that takes its holder (§12.7: a
+ * refusal names what it takes); every other type the types that take one.
  */
-function parentRefused(type: string | undefined, part: ReadPart): Refusal {
+function parentRefused(type: string | undefined): Refusal {
   if (type === 'MESSAGE_CLASS') {
     return notArgumentOf(
       'parent_name',
       'object_type MESSAGE_CLASS, which reads the whole class named by object_name: one message is object_type MESSAGE_CLASS_MESSAGE, object_name its number, parent_name its message class',
-    );
-  }
-  if (type === 'INCLUDE') {
-    return notArgumentOf(
-      'parent_name',
-      `part ${part} of an INCLUDE, which is read by object_name alone: leave parent_name out; its main program is parent_name with part enhancements only`,
     );
   }
   return fieldLed(PARENT_WORDS);
@@ -360,11 +353,9 @@ function getArgs(given: ReadGiven, type: string, read: ReadPart): Plan {
         ...(parent === undefined ? {} : { function_group_name: parent }),
       });
     case 'INCLUDE': {
-      if (parent !== undefined && read !== 'enhancements') {
-        return refused(parentRefused(type, read));
-      }
-      // The main program of an include's enhancements, trimmed.
-      const program = parent?.trim();
+      // The main program of an include's enhancements, trimmed. Every other
+      // part reads the include by its name alone, whoever holds it.
+      const program = read === 'enhancements' ? parent?.trim() : undefined;
       return get(
         {
           object_name: name,
@@ -455,15 +446,16 @@ function partialArgs(given: ReadGiven, type: string, part: ElementPart): Plan {
 /**
  * The version read of a call's history part: the arguments its core read
  * takes. A version list names a holder only for a function module (its
- * group); an include's main program is no holder of its versions.
+ * group); an include's holder changes nothing of its versions.
  */
 function versionArgs(given: ReadGiven, type: string, part: HistoryPart): Plan {
   if (
     part === 'versions' &&
     type !== 'FUNCTION_MODULE' &&
+    type !== 'INCLUDE' &&
     given.parent_name !== undefined
   ) {
-    return refused(parentRefused(type, part));
+    return refused(parentRefused(type));
   }
   return {
     kind: 'versions',
@@ -473,7 +465,7 @@ function versionArgs(given: ReadGiven, type: string, part: HistoryPart): Plan {
       ...(part === 'versions'
         ? {
             object_name: given.object_name,
-            ...(given.parent_name === undefined
+            ...(given.parent_name === undefined || type === 'INCLUDE'
               ? {}
               : { function_group_name: given.parent_name }),
           }
@@ -485,7 +477,9 @@ function versionArgs(given: ReadGiven, type: string, part: HistoryPart): Plan {
             content_uri_to: given.content_uri_to,
           }
         : {}),
-      ...(given.detail === undefined ? {} : { detail: given.detail }),
+      ...(given.detail === undefined || part !== 'versions'
+        ? {}
+        : { detail: given.detail }),
     },
   };
 }
@@ -538,7 +532,7 @@ function planOf(variant: Variant, given: ReadGiven): Plan {
     if (!scoped(field)) {
       return refused(
         field === 'parent_name'
-          ? parentRefused(type, part)
+          ? parentRefused(type)
           : notArgumentOf(
               field,
               `part ${part}${type === undefined ? '' : ` of a ${type}`}`,
@@ -813,20 +807,17 @@ function elementsRead(
 }
 
 /**
- * What a history part refuses before its read: a detail it does not take
- * (the content and the diff answer at terse alone), and each link or name it
+ * What a history part refuses before its read: raw where it has no answer of
+ * it (the content and the diff are one answer at every other level, which
+ * names none), and each link or name it
  * needs (`READ_PART_NEEDS`), absent or blank.
  */
 function versionIssues(part: HistoryPart, given: ReadGiven): Issue[] {
   const issues: Issue[] = [];
-  if (
-    part !== 'versions' &&
-    given.detail !== undefined &&
-    given.detail !== 'terse'
-  ) {
+  if (part !== 'versions' && given.detail === 'raw') {
     issues.push({
       path: ['detail'],
-      message: `part ${part} takes detail terse`,
+      message: `part ${part} has no raw answer; it is the same at every other detail`,
       led: false,
     });
   }

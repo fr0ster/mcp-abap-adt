@@ -633,12 +633,13 @@ type Route = NonNullable<ToolCard['routes']>[number];
 const partialReads = new Map<string, { readonly types: readonly string[] }>(
   Object.entries(PARTIAL_READS),
 );
-const partialLists = new Map<string, string>(Object.entries(PARTIAL_LISTS));
+const partialLists = new Map<string, readonly string[]>(
+  Object.entries(PARTIAL_LISTS),
+);
 
 function partialTypes(field: string, value: string): readonly string[] {
   if (field === 'read') return partialReads.get(value)?.types ?? [];
-  const type = field === 'list' ? partialLists.get(value) : undefined;
-  return type === undefined ? [] : [type];
+  return field === 'list' ? (partialLists.get(value) ?? []) : [];
 }
 
 /** Use each caller's final schema so a route always advertises a callable mode. */

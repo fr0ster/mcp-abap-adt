@@ -127,6 +127,7 @@ export const FIELD_TEXTS = {
     read_lines:
       'With it start_line and end_line are include lines, as list gives them.',
     read_of_group: 'its group with name the module',
+    read_of_include: 'its include',
     read_group: 'with name the module',
     name_units: {
       method: 'a method',

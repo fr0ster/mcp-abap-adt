@@ -340,11 +340,44 @@ export function sharedMainType(
     : `${argument} "${text}" is the main type of ${shared.join(', ')}: name one of these codes; nothing was sent`;
 }
 
+/** Each code with the kinds the tables' entries give it (`kind`), a word at a time. */
+const KIND_WORDS: readonly (readonly [string, string, readonly string[]])[] = [
+  ...new Map(
+    API_TABLES.flatMap((table) =>
+      Object.values(table).flatMap((entry) =>
+        entry === undefined
+          ? []
+          : Object.keys(entry.codes).map(
+              (code) =>
+                [`${code} (${entry.kind})`, [code, entry.kind]] as const,
+            ),
+      ),
+    ),
+  ),
+].map(([shown, [code, kind]]) => [code, shown, kind.split('_')]);
+
+/**
+ * The codes of `codes` whose kind in the tables has `text` for a word
+ * (`MESSAGE`: a message class, a message of one), each with its kind; empty
+ * where none has.
+ */
+function codesOfKindWord(
+  text: string,
+  codes: readonly AdtUtilityCode[],
+): string[] {
+  const word = text.toLowerCase();
+  const taken: ReadonlySet<string> = new Set(codes);
+  return KIND_WORDS.filter(
+    ([code, , words]) => taken.has(code) && words.includes(word),
+  ).map(([, shown]) => shown);
+}
+
 /**
  * The fixed words a type argument outside its projection is refused in:
  * the codes of `codes` a shared main type stands for
  * ({@link sharedMainType}), else what the argument takes on the declared
- * variant.
+ * variant, led by the codes whose kind the text is a word of
+ * ({@link codesOfKindWord}).
  */
 export function notAccepted(
   argument: string,
@@ -352,10 +385,14 @@ export function notAccepted(
   accepted: readonly string[],
   codes: readonly AdtUtilityCode[],
 ): string {
-  return (
-    sharedMainType(argument, text, codes) ??
-    `${argument} "${text}" is not one of: ${accepted.join(', ')}; nothing was sent`
-  );
+  const shared = sharedMainType(argument, text, codes);
+  if (shared !== undefined) return shared;
+  const near = codesOfKindWord(text, codes);
+  const lead =
+    near.length === 0
+      ? ''
+      : `${argument} "${text}" is no type code; the codes of a kind it names: ${near.join(', ')}. `;
+  return `${lead}${argument} "${text}" is not one of: ${accepted.join(', ')}; nothing was sent`;
 }
 
 /**

@@ -279,7 +279,7 @@ describe('compact HandlerRead read and list: refused by the schema, nothing sent
     [
       'a list of another type',
       { ...CLASS, list: 'FORMS' },
-      'list FORMS is of a PROGRAM at object_type',
+      'list FORMS is of a PROGRAM or an INCLUDE at object_type',
     ],
     [
       'a method read without its name',
@@ -546,44 +546,25 @@ describe('compact HandlerRead history parts: refused by the schema, nothing sent
       'content_uri_to is required for version_diff',
     ],
     [
-      'a version source at detail full',
+      'a version source at detail raw',
       {
         object_type: 'CLASS',
         part: 'version_source',
         content_uri: LINK,
-        detail: 'full',
+        detail: 'raw',
       },
-      'part version_source takes detail terse at detail',
+      'part version_source has no raw answer; it is the same at every other detail at detail',
     ],
     [
-      'a version diff at detail medium',
+      'a version diff at detail raw',
       {
         object_type: 'CLASS',
         part: 'version_diff',
         content_uri_from: LINK,
         content_uri_to: LINK,
-        detail: 'medium',
+        detail: 'raw',
       },
-      'part version_diff takes detail terse at detail',
-    ],
-    [
-      "an include's version list naming a holder",
-      {
-        object_type: 'INCLUDE',
-        object_name: 'ZINC',
-        part: 'versions',
-        parent_name: 'ZPROG',
-      },
-      'parent_name is not an argument of part versions of an INCLUDE, which is read by object_name alone: leave parent_name out; its main program is parent_name with part enhancements only',
-    ],
-    [
-      "an include's source naming its main program",
-      {
-        object_type: 'INCLUDE',
-        object_name: 'ZINC',
-        parent_name: 'ZPROG',
-      },
-      'parent_name is not an argument of part source of an INCLUDE, which is read by object_name alone: leave parent_name out; its main program is parent_name with part enhancements only',
+      'part version_diff has no raw answer; it is the same at every other detail at detail',
     ],
     [
       'a message class naming a message by its class',

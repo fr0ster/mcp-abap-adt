@@ -16,7 +16,7 @@
  "digests": {
   "HandlerRead": {
    "description": "7f7f2724a70f9cfc1eb711f9a3795dea05e8721e1dce79c2f1488e95b329b738",
-   "inputSchema": "05ebf1e06861dd839e326425b110fb3e3ad4c718cce14831b99df5eaf22e433f",
+   "inputSchema": "e8e009bd856ff5c0bdc1ec87dd5f9e5b3ae75c66c057967802d75983ed810fc0",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "HandlerSearch": {

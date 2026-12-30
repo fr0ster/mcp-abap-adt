@@ -422,10 +422,12 @@ function enhancementArgumentRefusal(
       led: false,
     };
   }
-  if (args.detail !== undefined && args.detail !== 'terse') {
+  // One answer at every level, which names none; raw is no level of it.
+  if (args.detail === 'raw') {
     return {
       path: 'detail',
-      message: 'Named enhancement reads accept only terse detail',
+      message:
+        'Named enhancement reads have no raw answer; they answer the same at every other detail',
       led: false,
     };
   }

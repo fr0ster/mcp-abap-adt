@@ -1212,8 +1212,6 @@ describe('Enhancement read arguments', () => {
         : ([{ enhancement_name: 'ZB' }, 'enhancement_name'] as const),
       [{ version: 'inactive' }, 'version'],
       [{ detail: 'raw' }, 'detail'],
-      [{ detail: 'full' }, 'detail'],
-      [{ detail: 'medium' }, 'detail'],
       [{ include_nested: true }, 'include_nested'],
     ] as const) {
       it(`refuses ${JSON.stringify(extra)} for ${args.object_type} ${args.part}`, () => {

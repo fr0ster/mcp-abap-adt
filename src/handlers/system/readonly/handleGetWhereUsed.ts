@@ -109,7 +109,6 @@ import {
   checkModuleReferences,
   groupedModuleName,
 } from '../../../lib/strategies/functionModuleGroup';
-import { whereUsedScopeTypesOf } from '../../../lib/strategies/metadataFields';
 import type { AdtReading } from '../../../lib/strategies/reading';
 import { withStep } from '../../../lib/strategies/step';
 import { usageSnippetsOn } from '../../../lib/strategies/usageSnippets';
@@ -151,6 +150,7 @@ import {
 import { return_error } from '../../../lib/utils';
 import { byVariant } from '../../../lib/variantDefinition';
 import type { XmlRead } from '../../../lib/xml/tree';
+import { unsearchableTypes } from './whereUsedScopeRefusal';
 
 /** Whose text elements `PROG/PX` names, as the tool takes it. */
 export type TextElementsContainer = 'program' | 'function_group';
@@ -1507,16 +1507,8 @@ async function whereUsedOf(
       );
     }
     const scopeXml = scopeResponse.getResult().value?.raw ?? '';
-    const available = new Set<string>(whereUsedScopeTypesOf(scopeXml));
-    const unknown = typedArgs.enable_only_types.filter(
-      (t) => !available.has(t),
-    );
-    if (unknown.length > 0) {
-      return return_error(
-        `enable_only_types contains object type(s) not searchable in the where-used scope of ${typedArgs.object_type}/${typedArgs.object_name}: ${unknown.join(', ')}. ` +
-          `Supported types for this object: ${[...available].sort().join(', ')}.`,
-      );
-    }
+    const refusal = unsearchableTypes(typedArgs, scopeXml);
+    if (refusal !== undefined) return return_error(refusal);
   }
 
   const shown = listAnswerAt(WHERE_USED_ANSWERS, levelOf(args));
@@ -1717,15 +1709,9 @@ function unsearchable(
   typedArgs: WhereUsedArgs,
   scopeResponse: IAdtResponse<AdtReading<XmlRead>, IAdtError> & { ok: true },
 ): string | undefined {
-  const scopeXml = scopeResponse.getResult().value?.raw ?? '';
-  const available = new Set<string>(whereUsedScopeTypesOf(scopeXml));
-  const unknown = (typedArgs.enable_only_types ?? []).filter(
-    (t) => !available.has(t),
-  );
-  if (unknown.length === 0) return undefined;
-  return (
-    `enable_only_types contains object type(s) not searchable in the where-used scope of ${typedArgs.object_type}/${typedArgs.object_name}: ${unknown.join(', ')}. ` +
-    `Supported types for this object: ${[...available].sort().join(', ')}.`
+  return unsearchableTypes(
+    typedArgs,
+    scopeResponse.getResult().value?.raw ?? '',
   );
 }
 

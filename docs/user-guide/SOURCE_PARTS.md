@@ -67,13 +67,20 @@ few hundred bytes for a large report:
 - `ListProgramEvents` — each event block, a repeated name with its
   `occurrence`, an abbreviated name with the `header` it stands for; `ListProgramForms` — each form.
 
+Asked for an include, the two lists of a program answer that include's own units: SAP
+answers the include's outline with the outline of its main program or function group, and
+the units placed in other includes are left out. Where that outline does not hold the
+include (a function module's own include), the answer is `include_not_listed`, naming the
+object the outline is of; the include's source can still be read.
+
 Each unit read answers as `GetSourcePart` answers one part, and an unknown
 name answers `not_found`: `GetClassDefinition`, `GetMethodSignature`,
 `GetMethodBody` (a local or test class's method with `local_class`; an
 interface method's `GetMethodSignature`, `IF~M`, reads its declaration from
 the interface); `GetProgramMain` (the main source as
 SAP holds it, its `INCLUDE` statements unexpanded); `GetEventBody` (with
-`occurrence`, and `include` for a name in several includes), `GetFormBody`;
+`occurrence`, and `include` for a name in several includes), `GetFormBody` (a function
+group's form too, by the name of one of the group's includes);
 `GetFunctionModuleSignature` (the `FUNCTION` statement with its parameters,
 and any interface comment after it), `GetFunctionModuleBody`. A unit read takes `start_line` and
 `end_line` in the include's numbering — the lines the list gave — inside the
@@ -84,7 +91,8 @@ On compact, `HandlerRead` part `elements` serves the same: `read` (`CLASS_DEFINI
 `METHOD_DEFINITION`, `METHOD_BODY`, `MAIN_PROGRAM`, `EVENT_BODY`,
 `FORM_BODY`, `FUNCTION_MODULE_SIGNATURE`, `FUNCTION_MODULE_BODY`) with
 `unit_name` (an event also with `occurrence` and `program_include`), and `list`
-(`METHODS`, `EVENTS`, `FORMS`), each answering what its core tool answers.
+(`METHODS`, `EVENTS`, `FORMS`), each answering what its core tool answers. An include is
+named as `INCLUDE` or as `PROGRAM` for `FORMS`, `EVENTS` and `FORM_BODY`.
 With `read`, `start_line` and `end_line` are include lines; with `targets`
 they count from the element.
 

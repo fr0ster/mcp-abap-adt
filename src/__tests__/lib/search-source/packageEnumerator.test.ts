@@ -187,7 +187,11 @@ describe('enumerateScanTargets', () => {
       result.targets.map((t) => t.object_name),
       ['P_ZA', 'P_ZB'],
     );
-    assert.deepStrictEqual(Object.keys(result), ['targets']);
+    assert.deepStrictEqual(Object.keys(result), ['targets', 'empty']);
+    assert.deepStrictEqual(
+      result.empty,
+      new Map([['ZGONE', { filtered: false }]]),
+    );
   });
 
   it("a failure the walk passes on is not the enumerator's to decide: it passes through (DO22)", async () => {

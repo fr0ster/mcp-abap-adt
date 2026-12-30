@@ -38,6 +38,7 @@ import {
 import { substringLineMatch } from '../../../lib/search-source/lineScanner';
 import { SEARCH_SOURCE_OBJECT } from '../../../lib/search-source/objectsField';
 import {
+  type NotSearched,
   type OrchestratorResult,
   runSearchSourceWithContext,
 } from '../../../lib/search-source/orchestrator';
@@ -79,9 +80,16 @@ function searchSourceLists(
   columns: Column<Hit>[],
 ): RowSchemas<OrchestratorResult> {
   return {
-    // A source that could not be read is named first, before the counters:
-    // the answer is not whole without it. The terse answer writes it as its
-    // first heads (`# not read`), so this list is the medium one's words.
+    // What was not searched is named first, before the counters: the answer
+    // is not whole without it. The terse answer writes it as its first heads
+    // (`# not searched`, `# not read`), so these lists are the medium one's words.
+    not_searched: about(
+      'each object, package or mask asked that gave no source to search is named first, with why',
+      marks('not_searched', 'not searched', ({ what, why }: NotSearched) => [
+        what,
+        why,
+      ]),
+    ),
     unread: about(
       'the sources that could not be read, so were not searched, are named first, each by its object and address',
       marks('unread', 'not read', (source: SkippedSource) => [
@@ -162,8 +170,16 @@ export const SEARCH_SOURCE_LISTS: Readonly<
 /** The heads every scan's listing opens with. */
 export const SEARCH_SOURCE_HEADS = [
   headShape(
+    'nothing searched',
+    'first, when no source was read: the empty answer does not say whether the text is there',
+  ),
+  headShape(
+    'not searched',
+    'each object, package or mask asked that gave no source to search, with why',
+  ),
+  headShape(
     'not read',
-    'first, each source that could not be read, so was not searched: its object type, name and address',
+    "each source that could not be read, so was not searched: its object type, name and address, with SAP's words",
   ),
   headShape(
     'scanned',
@@ -381,9 +397,21 @@ export function searchSourceRows(
     declaration: TOOL_DEFINITION.listing[declared][answer],
     heads: [
       // What makes the answer partial comes first.
+      ...(result.nothing_searched === undefined
+        ? []
+        : [
+            {
+              head: 'nothing searched' as const,
+              value: result.nothing_searched,
+            },
+          ]),
+      ...(result.not_searched ?? []).map(({ what, why }) => ({
+        head: 'not searched' as const,
+        value: `${what}: ${why}`,
+      })),
       ...(result.unread ?? []).map((source) => ({
         head: 'not read' as const,
-        value: `${source.object_type} ${source.object_name} ${source.uri}`,
+        value: `${source.object_type} ${source.object_name} ${source.uri}${source.why === undefined ? '' : `: ${source.why}`}`,
       })),
       {
         head: 'scanned',
@@ -399,14 +427,19 @@ export function searchSourceRows(
         ? [{ head: 'truncated' as const, value: 'by_unread' }]
         : []),
     ],
-    // The sources not read are the heads above, written once.
-    reading: withoutUnread(result),
+    // What was not searched is the heads above, written once.
+    reading: withoutHeads(result),
   });
 }
 
-/** `result` without its sources not read: the terse answer names them in its heads. */
-function withoutUnread(result: OrchestratorResult): OrchestratorResult {
-  const { unread: _unread, ...rest } = result;
+/** `result` without what was not searched: the terse answer names it in its heads. */
+function withoutHeads(result: OrchestratorResult): OrchestratorResult {
+  const {
+    nothing_searched: _nothing,
+    not_searched: _notSearched,
+    unread: _unread,
+    ...rest
+  } = result;
   return rest;
 }
 

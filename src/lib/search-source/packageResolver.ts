@@ -66,6 +66,8 @@ const FIRST_ROUND = 1000;
 /** The packages the entries name. */
 export interface ResolvedPackages {
   packages: string[];
+  /** The packages each mask matched, by the mask as given; an exact name has no entry. */
+  masks?: ReadonlyMap<string, readonly string[]> | undefined;
 }
 
 /**
@@ -102,13 +104,16 @@ export async function resolvePackagePatterns(
 ): Promise<ResolvedPackages> {
   const exact: string[] = [];
   const resolved: string[] = [];
+  const masks = new Map<string, readonly string[]>();
   for (const entry of entries) {
     if (!isPattern(entry)) {
       exact.push(entry);
       continue;
     }
     try {
-      appendAll(resolved, (await resolveMask(deps, entry)) ?? []);
+      const matched = (await resolveMask(deps, entry)) ?? [];
+      masks.set(entry, matched);
+      appendAll(resolved, matched);
     } catch (error) {
       // Decided at the place: a skipped mask resolves to nothing.
       failedRead(deps.sapAnswers, error, { kind: 'mask', mask: entry });
@@ -122,7 +127,7 @@ export async function resolvePackagePatterns(
     seen.add(key);
     out.push(name);
   }
-  return { packages: out };
+  return { packages: out, masks };
 }
 
 /**

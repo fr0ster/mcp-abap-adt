@@ -22,6 +22,7 @@ import type { AnswerLevel } from './answerLevel';
 import type { LineMatchStrategy } from './lineMatch';
 import {
   createPackageContentsFetcher,
+  type EmptyPackage,
   type EnumeratedObject,
   type EnumerateInput,
   enumerateScanTargets,
@@ -47,6 +48,8 @@ import {
 import {
   envelopeFailure,
   failedRead,
+  notingRefusals,
+  type Refusals,
   type SapAnswerStrategy,
 } from './readFailure';
 import {
@@ -184,6 +187,85 @@ function answeredAs(
   }
 }
 
+/** Something asked that gave no source to search: an object, a package or a mask of packages. */
+export interface NotSearched {
+  /** Its type and name (`FUGR ZGROUP`, `package ZPKG`, `packages ZPKG*`). */
+  what: string;
+  why: string;
+}
+
+/** What the answer of a call that read no source opens with. */
+const NOTHING_SEARCHED =
+  'no source was read, so this answer does not say whether the text is there';
+
+/**
+ * What of the packages asked was not searched: each part SAP refused, with
+ * its words; each entry — a name or a mask — that gave no object, with why.
+ */
+function packagesNotSearched(
+  asked: readonly string[],
+  resolution: ResolvedPackages,
+  empty: ReadonlyMap<string, EmptyPackage>,
+  refusals: Refusals,
+): NotSearched[] {
+  const found = new Map<string, NotSearched>();
+  const add = (what: string, why: string): void => {
+    if (!found.has(what)) found.set(what, { what, why });
+  };
+  for (const { place, why } of refusals.noted()) {
+    switch (place.kind) {
+      case 'mask':
+        add(`packages ${place.mask}`, why);
+        break;
+      case 'package':
+        add(`package ${place.package.toUpperCase()}`, why);
+        break;
+      case 'level':
+        add(
+          'subpackage' in place.level
+            ? `package ${place.level.subpackage.toUpperCase()}`
+            : `package ${place.package.toUpperCase()}, its ${place.level.node.type} objects`,
+          why,
+        );
+        break;
+      // A source or a structure not read is named in `unread`.
+      case 'source':
+      case 'structure':
+        break;
+    }
+  }
+  const nothingIn = (filtered: boolean): string =>
+    filtered
+      ? 'none of its objects of the types searched matches object_filter'
+      : 'SAP lists no object of the types searched in it';
+  for (const entry of asked) {
+    const matched = resolution.masks?.get(entry);
+    if (matched === undefined) {
+      const own = empty.get(entry.toUpperCase());
+      if (own === undefined) continue;
+      add(
+        `package ${entry.toUpperCase()}`,
+        own.filtered
+          ? nothingIn(true)
+          : `${nothingIn(false)}; a package that does not exist is answered the same`,
+      );
+      continue;
+    }
+    if (matched.length === 0) {
+      add(`packages ${entry}`, 'no package matches it');
+      continue;
+    }
+    const owns = matched.map((name) => empty.get(name.toUpperCase()));
+    if (owns.every((own) => own !== undefined)) {
+      add(
+        `packages ${entry}`,
+        `${matched.length} matched: ${nothingIn(owns.some((own) => own.filtered))}`,
+      );
+    }
+  }
+  return [...found.values()];
+}
+
 /**
  * The answer: the hits, and counters of what was done — the objects read (at
  * least one source), the sources read and the objects with a hit. What
@@ -191,6 +273,10 @@ function answeredAs(
  * (DO26): SAP answers a package that does not exist as an empty one.
  */
 export interface OrchestratorResult {
+  /** Present, and first, when no source was read: the empty result says nothing about the text. */
+  nothing_searched?: string;
+  /** Present when something asked gave no source to search: each with why. */
+  not_searched?: NotSearched[];
   results: SearchHit[] | LineHit[] | ObjectEntry[];
   scanned: {
     objects: number;
@@ -218,6 +304,8 @@ export interface OrchestratorDeps {
   lineMatch: LineMatchStrategy;
   /** What a SAP answer to a failed read leads to (DO22): required, the orchestrator has no rule of its own. */
   sapAnswers: SapAnswerStrategy;
+  /** What the call's reads were refused, where its readers share one; absent, the scan notes its own. */
+  refusals?: Refusals | undefined;
   fetchPackageContents: PackageContentsFetcher;
   sourceReader: ReadSourceUnitsDeps;
   resolvePackages: (entries: string[]) => Promise<ResolvedPackages>;
@@ -324,6 +412,7 @@ async function targetsOf(
   targets: EnumeratedObject[];
   notLoaded?: NotLoadedNode[];
   incomplete?: IncompleteTarget[];
+  empty?: ReadonlyMap<string, EmptyPackage>;
 }> {
   if (input.objects !== undefined) {
     return { targets: objectTargets(input.objects) };
@@ -363,8 +452,9 @@ export async function runSearchSource(
   let matched = 0;
   let targetsStarted = 0;
   const version = input.version ?? DEFAULTS.version;
+  const refusals = deps.refusals ?? notingRefusals(deps.sapAnswers);
 
-  const resolution =
+  const resolution: ResolvedPackages =
     input.packages === undefined
       ? { packages: [] }
       : await deps.resolvePackages(input.packages);
@@ -376,6 +466,8 @@ export async function runSearchSource(
   const targets = enumerated.targets;
   // The sources skipped, each once per object, in the order met.
   const unread = new Map<string, SkippedSource>();
+  // The function groups whose structure names no source, by their targets.
+  const sourceless = new Set<number>();
 
   // Every source read, once however many objects name it (DO17: the
   // counters count the work done).
@@ -468,15 +560,17 @@ export async function runSearchSource(
         deps.sourceReader,
         target,
         version,
-        deps.sapAnswers,
+        refusals.strategy,
         (skipped) => {
           // Each object that failed on a source is named: an include two
           // named programs share is named for both.
+          const why = refusals.whyOf(skipped.uri);
           unread.set(
             `${skipped.object_type} ${skipped.object_name} ${skipped.uri}`,
-            skipped,
+            why === undefined ? skipped : { ...skipped, why },
           );
         },
+        () => sourceless.add(index),
       )) {
         // A program include an earlier target answers: nothing here — no
         // hit, no count, no room of `max_hits` (the read was the call's one).
@@ -571,9 +665,30 @@ export async function runSearchSource(
     return a.line - b.line;
   });
 
+  const notSearched: NotSearched[] = [
+    ...packagesNotSearched(
+      input.packages ?? [],
+      resolution,
+      enumerated.empty ?? new Map<string, EmptyPackage>(),
+      refusals,
+    ),
+    ...targets.flatMap((target, index) =>
+      sourceless.has(index)
+        ? [
+            {
+              what: `${target.object_type} ${target.object_name}`,
+              why: 'SAP lists no function module and no include of it; a group that does not exist is answered the same',
+            },
+          ]
+        : [],
+    ),
+  ];
+
   // What makes the answer partial comes first: the sources not read, the
   // targets not searched, then the counters and the hits.
   const result: OrchestratorResult = {
+    ...(sourcesRead.size === 0 ? { nothing_searched: NOTHING_SEARCHED } : {}),
+    ...(notSearched.length > 0 ? { not_searched: notSearched } : {}),
     ...(unread.size > 0 ? { unread: [...unread.values()] } : {}),
     ...(enumerated.incomplete !== undefined
       ? { incomplete: enumerated.incomplete }
@@ -642,7 +757,10 @@ async function runSearchSourceInPhases(
   strategies: SearchSourceStrategies,
 ): Promise<OrchestratorResult> {
   checkInput(input);
-  const { lineMatch, sapAnswers } = strategies;
+  const { lineMatch } = strategies;
+  // One for the call: a failure is decided, and noted, once in all phases.
+  const refusals = notingRefusals(strategies.sapAnswers);
+  const sapAnswers = refusals.strategy;
   const version = input.version ?? DEFAULTS.version;
   // (1) The quickSearch of every package mask, a phase per round: each run
   // of the resolver names the next round of every mask not resolved yet; the
@@ -743,6 +861,7 @@ async function runSearchSourceInPhases(
       {
         lineMatch,
         sapAnswers,
+        refusals,
         fetchPackageContents,
         sourceReader: answeredReaderDeps(sources, unread),
         resolvePackages: async () => resolution,
@@ -872,17 +991,20 @@ export function runSearchSourceWithContext(
   input: OrchestratorInput,
   strategies: SearchSourceStrategies,
 ): Promise<OrchestratorResult> {
-  const { lineMatch, sapAnswers } = strategies;
+  const { lineMatch } = strategies;
   return withSequentialFallback(
     ctx,
     () => runSearchSourceInPhases(ctx, input, strategies),
     () => {
+      const refusals = notingRefusals(strategies.sapAnswers);
+      const sapAnswers = refusals.strategy;
       const searchObjects = createPackagePatternResolver(ctx);
       const resolverDeps: PackageResolverDeps = { searchObjects, sapAnswers };
       return runSearchSource(
         {
           lineMatch,
           sapAnswers,
+          refusals,
           fetchPackageContents: createPackageContentsFetcher(ctx, sapAnswers),
           sourceReader: readingOnce(createSourceReaderDeps(ctx)),
           resolvePackages: (entries) =>

@@ -13,6 +13,7 @@
  */
 import { isCredentialFailure } from '../answer';
 import { failureOf, readOwn } from '../auth/failures';
+import { readExceptionRefusal } from '../readings';
 import type { WalkFailurePlace } from '../strategies/packageWalk';
 import { methodFailureOf } from '../strategies/step';
 import type { ScanObjectType } from './packageEnumerator';
@@ -42,6 +43,56 @@ export interface SapAnswerStrategy {
 export const skipSapAnswers: SapAnswerStrategy = {
   decide: () => 'skip',
 };
+
+/** What the skipped SAP answers of one call said, by the place each was met. */
+export interface Refusals {
+  /** The call's strategy, each answer it skips noted. */
+  readonly strategy: SapAnswerStrategy;
+  /** Every place skipped, in the order met, with SAP's status and words. */
+  noted(): ReadonlyArray<{ place: SapAnswerPlace; why: string }>;
+  /** Why the source at `uri` was not read. */
+  whyOf(uri: string): string | undefined;
+}
+
+/** SAP's answer in words: its status, and the message of its document, else the failure's own. */
+function answerWords(failure: unknown): string {
+  const response =
+    methodFailureOf(failure)?.response ?? readOwn(failure, 'response');
+  const status = statusOf(response);
+  const message =
+    readExceptionRefusal(readOwn(response, 'data'))?.message ??
+    methodFailureOf(failure)?.message ??
+    readOwn(failure, 'message');
+  return [
+    ...(status === undefined ? [] : [`SAP answered ${status}`]),
+    ...(typeof message === 'string' && message !== '' ? [message] : []),
+  ].join(': ');
+}
+
+/**
+ * `strategy` with what it skips noted, so an answer that leaves something out
+ * says why. One per call, shared by its phases: each failure is decided once.
+ */
+export function notingRefusals(strategy: SapAnswerStrategy): Refusals {
+  const notes: Array<{ place: SapAnswerPlace; why: string }> = [];
+  const byUri = new Map<string, string>();
+  return {
+    strategy: {
+      decide(failure, place) {
+        const decision = strategy.decide(failure, place);
+        if (decision === 'skip') {
+          const why = answerWords(failure);
+          notes.push({ place, why });
+          if (place.kind === 'source') byUri.set(place.source.uri, why);
+          if (place.kind === 'structure') byUri.set(place.uri, why);
+        }
+        return decision;
+      },
+    },
+    noted: () => notes,
+    whyOf: (uri) => byUri.get(uri),
+  };
+}
 
 /** An integer HTTP status of `response`, read safely. */
 function statusOf(response: unknown): number | undefined {

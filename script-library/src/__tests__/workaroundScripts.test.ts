@@ -15,6 +15,13 @@ import type {
   JsonValue,
   McpResult,
 } from '../../../script-runs/src/runner/wire';
+import {
+  contextOn,
+  standOn,
+  textOf,
+} from '../../../src/__tests__/helpers/searchSourceStand';
+import { handleSearchSource } from '../../../src/handlers/system/readonly/handleSearchSource';
+import { declareSystemKind } from '../../../src/lib/systemKind';
 import { shippedLibrary } from '../index';
 import { FixtureServer } from './fixtures/analysisCorpus';
 import {
@@ -9920,6 +9927,36 @@ for (const set of SETS) {
         'CUSTOMER-FUNCTION in FUGR/F XYZ',
         'CUSTOMER-FUNCTION in PROG/P SAPMZZ',
       ]);
+    });
+
+    it('a function group that gave no source to search is not a group without the call: incomplete says so, nothing is absent', async () => {
+      const server = new WorkaroundServer(set, undefined, '', () => []);
+      // The served search's own answer over a group SAP lists nothing in.
+      const sap = contextOn(
+        standOn({ nodes: {}, sources: {}, fugrChildren: {}, masks: {} }),
+      );
+      declareSystemKind(sap.connection, 'onprem');
+      const searched = await handleSearchSource(sap, {
+        query: 'CUSTOMER-FUNCTION',
+        objects: [{ object_type: 'FUGR/F', object_name: 'XYZ' }],
+        detail: 'medium',
+      });
+      assert.equal(searched.isError, false, textOf(searched));
+      server.sourceAnswers['FUGR/F XYZ'] = ok(JSON.parse(textOf(searched)));
+      const answer = answerObject(
+        await runStored(
+          code(),
+          { exits: ['EXIT_SAPLXYZ_001'] },
+          server,
+          undefined,
+          { temporary: NO_TEMPORARY },
+        ),
+      );
+      assert.equal(answer.absent, undefined, JSON.stringify(answer));
+      assert.match(
+        JSON.stringify(answer.incomplete),
+        /not searched: FUGR XYZ: SAP lists no function module/,
+      );
     });
 
     it('a name that is no customer exit is refused before anything is searched', async () => {

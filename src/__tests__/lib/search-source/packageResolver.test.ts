@@ -288,6 +288,8 @@ describe('resolvePackagePatterns — a mask is resolved completely (DO12)', () =
     );
     assert.deepStrictEqual(resolved, {
       packages: ['ZEXACT', ...namesOf('X', 2)],
+      // The refused mask is no mask that matched nothing: it is not here.
+      masks: new Map([['X*', namesOf('X', 2)]]),
     });
     assert.deepStrictEqual(
       asked.map((a) => [a.query, a.maxResults]),

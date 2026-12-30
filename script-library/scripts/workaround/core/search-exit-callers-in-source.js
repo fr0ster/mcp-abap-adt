@@ -253,7 +253,10 @@ for (const [program, numbers] of byProgram) {
     continue;
   }
   const unread = found.unread ?? [];
-  if (unread.length > 0 || found.truncated?.by_unread === true) {
+  const without = found.not_searched ?? [];
+  if (without.length > 0) {
+    short.push(`${what}: not searched: ${without.map((each) => `${each.what}: ${each.why}`).join('; ')}`);
+  } else if (unread.length > 0 || found.truncated?.by_unread === true) {
     short.push(`${what}: ${unread.length} sources could not be read and were not searched${unread.length === 0 ? '' : `: ${unread.map((source) => source.object_name).join(', ')}`}`);
   } else {
     searched.add(program);

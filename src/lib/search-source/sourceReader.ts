@@ -407,6 +407,8 @@ export interface SkippedSource {
   object_type: ScanObjectType;
   object_name: string;
   uri: string;
+  /** SAP's status and words, where it answered the read with a refusal. */
+  why?: string;
 }
 
 /** Told each source the scan skipped: what the answer names as not read. */
@@ -554,6 +556,7 @@ function ownReaderOf(code: EnumeratedObject['code']): NamedReader | undefined {
  * order; a source that cannot be read is skipped, told to `skipped`, and the
  * reads go on after it (DO17). A target asked with its includes (a program
  * or an include named in `objects`) reads every include its source names.
+ * A function group whose structure names no source is told to `noSource`.
  * A credential failure ends the call, thrown.
  */
 export async function* readSourceUnits(
@@ -562,6 +565,7 @@ export async function* readSourceUnits(
   version: SourceVersion,
   sapAnswers: SapAnswerStrategy,
   skipped?: OnSkipped,
+  noSource?: () => void,
 ): AsyncGenerator<SourceUnit, void, undefined> {
   const own = ownReaderOf(target.code);
   if (target.includes === true && (own === 'program' || own === 'include')) {
@@ -635,6 +639,7 @@ export async function* readSourceUnits(
     sources.push(source);
   }
   const ordered = sortFugrSources(sources);
+  if (ordered.length === 0) noSource?.();
   for (const [at, source] of ordered.entries()) {
     yield* readOne(
       deps,

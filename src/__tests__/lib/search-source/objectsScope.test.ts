@@ -25,6 +25,7 @@ import {
 } from '../../../lib/strategies/abapIncludeStatement';
 import {
   contextOn,
+  nodeKey,
   type Repository,
   sentUrls,
   standOn,
@@ -163,6 +164,7 @@ describe('runSearchSource — objects: a program with all its includes', () => {
         object_type: 'PROG',
         object_name: 'ZREP',
         uri: '/sap/bc/adt/programs/includes/zrep_gone/source/main',
+        why: 'SAP answered 404: status 404',
       },
     ]);
   });
@@ -434,7 +436,7 @@ describe('SearchSource — objects in the tool', () => {
     assert.equal(
       textOf(answer),
       [
-        '# not read PROG ZREP /sap/bc/adt/programs/includes/zrep_gone/source/main',
+        '# not read PROG ZREP /sap/bc/adt/programs/includes/zrep_gone/source/main: SAP answered 404: Request failed with status code 404',
         '# scanned objects 1 sources 1 objects_with_hits 1',
         '# truncated by_unread',
         'include\tline',
@@ -442,5 +444,165 @@ describe('SearchSource — objects in the tool', () => {
         'ZREP\t2',
       ].join('\n'),
     );
+  });
+});
+
+describe('SearchSource says what gave no source to search', () => {
+  const GONE =
+    '<exc:exception xmlns:exc="http://www.sap.com/abapxml/types/communicationframework"><namespace id="com.sap.adt"/><type id="ExceptionResourceNotFound"/><message lang="EN">Resource PROGRAM ZGONE does not exist.</message><properties/></exc:exception>';
+  const REPO: Repository = {
+    nodes: {
+      [nodeKey('ZFULL')]: { objects: [{ type: 'PROG/P', name: 'ZREP' }] },
+      [nodeKey('ZHOLLOW')]: {},
+      [nodeKey('ZHOLLOW_A')]: {},
+      [nodeKey('ZHOLLOW_B')]: {},
+    },
+    sources: { 'PROGRAM ZREP': 'REPORT zrep.\nmarker.' },
+    fugrChildren: { ZSCREENS: [['FUGR/PS', '0100', '/sap/bc/adt/vit/wb/x']] },
+    masks: { 'ZHOLLOW_*': ['ZHOLLOW_A', 'ZHOLLOW_B'] },
+  };
+  const NOTHING =
+    'no source was read, so this answer does not say whether the text is there';
+  const NO_MEMBER =
+    'SAP lists no function module and no include of it; a group that does not exist is answered the same';
+  const model = {
+    refuse: { [nodeKey('ZLOCKED')]: 403 },
+    refuseWith: { 'PROGRAM ZGONE': { status: 404, body: GONE } },
+  };
+  const search = async (
+    batch: 'served' | 'absent',
+    scope: Pick<
+      Parameters<typeof runSearchSource>[1],
+      'packages' | 'objects' | 'object_filter' | 'max_hits'
+    >,
+  ) =>
+    runSearchSourceWithContext(
+      contextOn(standOn(REPO, model), batch),
+      { query: 'marker', ...scope },
+      { lineMatch: substringLineMatch, sapAnswers: skipSapAnswers },
+    );
+
+  for (const batch of ['served', 'absent'] as const) {
+    it(
+      format('a group with no source alone: said first (%s)', batch),
+      async () => {
+        const result = await search(batch, {
+          objects: [{ object_type: 'FUGR/F', object_name: 'ZEMPTY' }],
+        });
+        assert.deepStrictEqual(Object.keys(result).slice(0, 2), [
+          'nothing_searched',
+          'not_searched',
+        ]);
+        assert.equal(result.nothing_searched, NOTHING);
+        assert.deepStrictEqual(result.not_searched, [
+          { what: 'FUGR ZEMPTY', why: NO_MEMBER },
+        ]);
+      },
+    );
+
+    it(
+      format(
+        'a group with no source among objects that have one is named; the sum does not hide it (%s)',
+        batch,
+      ),
+      async () => {
+        for (const max_hits of [undefined, 5]) {
+          const result = await search(batch, {
+            objects: [
+              { object_type: 'PROG/P', object_name: 'ZREP' },
+              { object_type: 'FUGR/F', object_name: 'ZSCREENS' },
+            ],
+            max_hits,
+          });
+          assert.equal(result.nothing_searched, undefined);
+          assert.deepStrictEqual(result.not_searched, [
+            { what: 'FUGR ZSCREENS', why: NO_MEMBER },
+          ]);
+          assert.equal(result.results.length, 1);
+        }
+      },
+    );
+
+    it(
+      format("a program SAP refuses is named with SAP's words (%s)", batch),
+      async () => {
+        const result = await search(batch, {
+          objects: [{ object_type: 'PROG/P', object_name: 'ZGONE' }],
+        });
+        assert.equal(result.nothing_searched, NOTHING);
+        assert.deepStrictEqual(result.unread, [
+          {
+            object_type: 'PROG',
+            object_name: 'ZGONE',
+            uri: '/sap/bc/adt/programs/programs/zgone/source/main',
+            why: 'SAP answered 404: Resource PROGRAM ZGONE does not exist.',
+          },
+        ]);
+      },
+    );
+
+    it(
+      format(
+        'each package and mask that gave no object is named, among one that did (%s)',
+        batch,
+      ),
+      async () => {
+        const result = await search(batch, {
+          packages: ['ZFULL', 'ZHOLLOW', 'ZLOCKED', 'ZNONE*', 'ZHOLLOW_*'],
+        });
+        assert.equal(result.nothing_searched, undefined);
+        assert.equal(result.results.length, 1);
+        const [locked, ...others] = result.not_searched ?? [];
+        assert.equal(locked?.what, 'package ZLOCKED');
+        assert.match(locked?.why ?? '', /^SAP answered 403/);
+        assert.deepStrictEqual(others, [
+          {
+            what: 'package ZHOLLOW',
+            why: 'SAP lists no object of the types searched in it; a package that does not exist is answered the same',
+          },
+          { what: 'packages ZNONE*', why: 'no package matches it' },
+          {
+            what: 'packages ZHOLLOW_*',
+            why: '2 matched: SAP lists no object of the types searched in it',
+          },
+        ]);
+      },
+    );
+
+    it(
+      format('a filter that leaves nothing is said to be why (%s)', batch),
+      async () => {
+        const result = await search(batch, {
+          packages: ['ZFULL'],
+          object_filter: 'NOPE*',
+        });
+        assert.equal(result.nothing_searched, NOTHING);
+        assert.deepStrictEqual(result.not_searched, [
+          {
+            what: 'package ZFULL',
+            why: 'none of its objects of the types searched matches object_filter',
+          },
+        ]);
+      },
+    );
+  }
+
+  it('the terse answer opens with it', async () => {
+    const answered = await handleSearchSource(
+      contextOn(standOn(REPO, model)),
+      TOOL_DEFINITION.inputSchema.parse({
+        query: 'marker',
+        objects: [
+          { object_type: 'FUGR/F', object_name: 'ZEMPTY' },
+          { object_type: 'PROG/P', object_name: 'ZGONE' },
+        ],
+      }),
+    );
+    assert.deepStrictEqual(textOf(answered).split('\n').slice(0, 4), [
+      `# nothing searched ${NOTHING}`,
+      `# not searched FUGR ZEMPTY: ${NO_MEMBER}`,
+      '# not read PROG ZGONE /sap/bc/adt/programs/programs/zgone/source/main: SAP answered 404: Resource PROGRAM ZGONE does not exist.',
+      '# scanned objects 0 sources 0 objects_with_hits 0',
+    ]);
   });
 });

@@ -276,6 +276,13 @@ export interface EnumeratedTargets {
   notLoaded?: NotLoadedNode[];
   /** The objects SAP listed without a name: what could not be read, so was not scanned. */
   incomplete?: IncompleteTarget[];
+  /** The packages of the call with nothing to scan, by their upper-case names. */
+  empty?: ReadonlyMap<string, EmptyPackage>;
+}
+
+/** Why a package had nothing to scan: `filtered` when `object_filter` left out what it holds. */
+export interface EmptyPackage {
+  filtered: boolean;
 }
 
 /** An object SAP listed without a name, in its package: what tells it apart. */
@@ -302,6 +309,7 @@ export async function enumerateScanTargets(
   const out: EnumeratedObject[] = [];
   const notLoaded: NotLoadedNode[] = [];
   const incomplete: IncompleteTarget[] = [];
+  const empty = new Map<string, EmptyPackage>();
 
   // The call's packages, shared by its walks: each is asked once.
   const walked = new Set(input.packages.map((name) => name.toUpperCase()));
@@ -316,6 +324,8 @@ export async function enumerateScanTargets(
       walked,
       readsNode,
     });
+    let filtered = false;
+    const before = out.length + notLoaded.length + incomplete.length;
     for (const item of items) {
       if (item.notLoaded === true) {
         notLoaded.push({ package: item.packageName, type: item.type });
@@ -350,7 +360,10 @@ export async function enumerateScanTargets(
         });
         continue;
       }
-      if (filter && !globMatches(filter, name)) continue;
+      if (filter && !globMatches(filter, name)) {
+        filtered = true;
+        continue;
+      }
       const key = `${item.packageName} ${family} ${name}`;
       if (seen.has(key)) continue;
       seen.add(key);
@@ -360,6 +373,9 @@ export async function enumerateScanTargets(
         object_name: name,
         code,
       });
+    }
+    if (out.length + notLoaded.length + incomplete.length === before) {
+      empty.set(pkg.toUpperCase(), { filtered });
     }
   }
 
@@ -374,6 +390,7 @@ export async function enumerateScanTargets(
     targets: out,
     ...(notLoaded.length > 0 ? { notLoaded } : {}),
     ...(incomplete.length > 0 ? { incomplete } : {}),
+    ...(empty.size > 0 ? { empty } : {}),
   };
 }
 

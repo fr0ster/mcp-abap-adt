@@ -935,3 +935,11 @@ With it, the main type `MSAG` stands for two where-used codes, and is refused na
 
 A class named with a number after a slash (`<class>/<number>`, `MSAG/N`) is a class's name to SAP, which answers an
 empty list: name the message as `MSAG/NN`.
+
+## The inactive check of a program or a function group (changed)
+
+`CheckProgram`, `CheckFunctionGroup`, `CheckObjectLow` and compact `HandlerTest` `syntax` with
+`version: "inactive"` check each part inactive where you have it so and active otherwise. A sound
+program or group with nothing inactive now answers no error; before, SAP answered "The
+REPORT/PROGRAM statement is missing, or the program type is INCLUDE.". Remove any code that ignored
+that error or repeated the check with `active`.

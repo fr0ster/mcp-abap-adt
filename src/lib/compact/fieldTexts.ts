@@ -1002,6 +1002,8 @@ export const FIELD_TEXTS = {
       atc_results: 'reads the stored ATC results',
       atc_result: 'reads one stored ATC result with its findings',
     },
+    version_of_main:
+      "Of a program or a function group it selects the main program's version only: your other inactive parts are always checked too.",
     source_code:
       'Source to check instead of the saved one; nothing is saved. A type whose check reads only the saved source refuses it.',
     with_long_polling: 'Use long polling while waiting for completion.',

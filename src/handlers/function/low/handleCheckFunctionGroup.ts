@@ -36,7 +36,7 @@ export const TOOL_DEFINITION = {
       .enum(['active', 'inactive'])
       .optional()
       .describe(
-        'Which version to check — it goes into the checkrun body as chkrun:version, as ADT sends it. Without `version` the active version is checked; pass `inactive` for the unsaved one right after a write.',
+        'Which version of the main program to check: "active" (default), or "inactive" where it has one. Your other inactive parts are always checked too.',
       ),
     ...DETAIL_SHAPE,
   }),
@@ -61,18 +61,15 @@ export async function handleCheckFunctionGroup(
   return answer(
     { tool: 'CheckFunctionGroupLow', detail },
     () =>
-      withAdtHeaders(context, 'functionGroup.check', (headers) =>
-        createAdtClient(connection, logger)
-          .getFunctionGroup(resultsFor(functionGroupDocuments))
-          .check(
-            { functionGroupName },
-            args.version === 'inactive' ? 'inactive' : 'active',
-            {
-              headers,
-              analyse: analyseCheckTool,
-            },
-          ),
-      ),
+      withAdtHeaders(context, 'functionGroup.check', (headers) => {
+        const group = createAdtClient(connection, logger).getFunctionGroup(
+          resultsFor(functionGroupDocuments),
+        );
+        const options = { headers, analyse: analyseCheckTool };
+        return args.version === 'inactive'
+          ? group.checkWorkingArea({ functionGroupName }, options)
+          : group.check({ functionGroupName }, 'active', options);
+      }),
     project(detail, terseCheck),
   );
 }

@@ -237,7 +237,7 @@ per request.
 - `object_type` — syntax: required. The object's type.
 - `object_name` — syntax: required. The exact name of the object.
 - `parent_name` — syntax: The name of the object that holds it: the function group of a function module or include, the message class of a message, the program of a variant, the owner of text elements.
-- `version` — syntax: "active" (default) activated, "inactive" saved, not activated.
+- `version` — syntax: Of a program or a function group it selects the main program's version only: your other inactive parts are always checked too. "active" (default) activated, "inactive" saved, not activated.
 - `run_id` — unit_status, unit_result, cds_status, cds_result, atc_status: required. The id the run action answered.
 - `detail` — unit_result, cds_result, atc_findings, atc_results, atc_result: "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
 - `background` — atc_findings, atc_results, atc_result: Default false: the result comes in the call, however long it takes. true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; HandlerScript run_get answers its result once, run_discard cancels the background run while it runs. Over Streamable HTTP, true needs the state_handle of a long session.

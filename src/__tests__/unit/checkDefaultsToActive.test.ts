@@ -48,6 +48,9 @@ mock.method(clients, 'createAdtClient', () => fakeClient);
 
 const DOCUMENT = corpusBody('check-ddlx-active-version--01-checkrun');
 
+/** What a check that names no version is recorded as. */
+const NO_VERSION = 'no version';
+
 let fakeClient: any;
 
 const context = { connection: {} as any, logger: undefined };
@@ -57,8 +60,17 @@ const asking = (asked: unknown[]) => {
     asked.push(version);
     return okResponse(reading(parseStructure(DOCUMENT), DOCUMENT, 200));
   };
+  // A program or a function group asked for `inactive`: no version (#498).
+  const checkWorkingArea = async () => {
+    asked.push(NO_VERSION);
+    return okResponse(reading(parseStructure(DOCUMENT), DOCUMENT, 200));
+  };
   // A function module's metadata names the group the cases give (#2).
-  return fakeClientOf({ check, readMetadata: readsModuleIn('ZG', 'ZFM') });
+  return fakeClientOf({
+    check,
+    checkWorkingArea,
+    readMetadata: readsModuleIn('ZG', 'ZFM'),
+  });
 };
 
 type Handler = (context: any, args: any) => Promise<any>;
@@ -96,7 +108,27 @@ const cases: Array<[string, Handler, Record<string, unknown>]> = [
   ['CheckMetadataExtensionLow', ddlxLow, { name: 'ZX' }],
   ['CheckMetadataExtension', ddlxHigh, { name: 'ZX' }],
   ['CheckObjectLow', objectLow, { object_name: 'ZCL', object_type: 'class' }],
+  [
+    'CheckObjectLow program',
+    objectLow,
+    { object_name: 'ZP', object_type: 'program' },
+  ],
+  [
+    'CheckObjectLow function_group',
+    objectLow,
+    { object_name: 'ZG', object_type: 'function_group' },
+  ],
 ];
+
+/** The cases of an object made of several, each active or inactive (#498). */
+const OF_SEVERAL_OBJECTS: ReadonlySet<string> = new Set([
+  'CheckProgramLow',
+  'CheckProgram',
+  'CheckFunctionGroupLow',
+  'CheckFunctionGroup',
+  'CheckObjectLow program',
+  'CheckObjectLow function_group',
+]);
 
 for (const [_name, handler, base] of cases) {
   describe(format('%s', _name), () => {
@@ -107,11 +139,12 @@ for (const [_name, handler, base] of cases) {
       assert.deepStrictEqual(asked, ['active']);
     });
 
-    it('checks the inactive version when version is inactive', async () => {
+    const inactive = OF_SEVERAL_OBJECTS.has(_name) ? NO_VERSION : 'inactive';
+    it(format('checks %s when version is inactive', inactive), async () => {
       const asked: unknown[] = [];
       fakeClient = asking(asked);
       await handler(context, { ...base, version: 'inactive' });
-      assert.deepStrictEqual(asked, ['inactive']);
+      assert.deepStrictEqual(asked, [inactive]);
     });
   });
 }

@@ -1116,7 +1116,7 @@
       {
         "name": "CheckFunctionGroup",
         "description": "[read-only] Checks the syntax of an ABAP function group (FUGR).",
-        "schema": "49fd00acd42e8cb0d84f13c7dfa01a89a89e6464b339d9e0fd64165c6b2eda83"
+        "schema": "65adb0bf8c69247a8d576ff615af11b9082fef133df84c8f783132d2f275ab82"
       },
       {
         "name": "CheckFunctionModule",
@@ -1141,7 +1141,7 @@
       {
         "name": "CheckProgram",
         "description": "[read-only] Checks the syntax of an ABAP program (PROG) or report.",
-        "schema": "a5db5b44209c3b7aa09616fdfce54aa05aa1340af2b1ed832cb1494d7fe0fea8"
+        "schema": "5355d0182b3c800c42b514f17c09910324c35aa62b65fbd6afdc9539738802b7"
       },
       {
         "name": "CheckStructure",
@@ -1935,7 +1935,7 @@
       {
         "name": "HandlerTest",
         "description": "[read-only] Checks the syntax of a repository object, reads the status of an ABAP Unit test run by its id, reads the result of an ABAP Unit test run by its id, reads the status of a CDS unit test run by its id, reads the result of a CDS unit test run by its id, reads the status of an ATC run, reads an ATC run's findings, reads the stored ATC results, reads one stored ATC result with its findings. Read a result only after its run has finished. The findings carry SAP's long texts where the worklist the result is loaded into holds them (SAP keeps that worklist seven days); otherwise the answer says first that the texts are short, and why. A finding can already be fixed. Place a finding by its message and statement: its position can be that of a later run (seen on another release). Runs on an ABAP session of its own and answers its result in the call. An ATC run's status is read in the call, on the instance's connection.",
-        "schema": "e0dc6e2e70601aa14368e2f9ecc64e22a35c117d6c1bb108331a9d2931af27ba"
+        "schema": "d6da21ce2ee0e1f0205fd4b07dad60d34aa16fbfca7818a509745e389964143e"
       },
       {
         "name": "HandlerFeed",

@@ -78,6 +78,7 @@ import type {
   IAdtVersionListable,
   IAdtVirtualFolders,
   IAdtWhereUsed,
+  IAdtWorkingAreaCheckable,
   IAnalyse,
   IAppendStructureConfig,
   IAppendStructureResults,
@@ -388,6 +389,11 @@ export type ProgramApi<
     >
   > &
   IAdtCheckable<IProgramConfig, ReturnType<R['check']>, 'programName'> &
+  IAdtWorkingAreaCheckable<
+    IProgramConfig,
+    ReturnType<R['check']>,
+    'programName'
+  > &
   PerformedOn<
     V,
     'program',
@@ -1157,6 +1163,11 @@ export type FunctionGroupApi<
     'functionGroupName'
   > &
   IAdtCheckable<
+    IFunctionGroupConfig,
+    ReturnType<R['check']>,
+    'functionGroupName'
+  > &
+  IAdtWorkingAreaCheckable<
     IFunctionGroupConfig,
     ReturnType<R['check']>,
     'functionGroupName'

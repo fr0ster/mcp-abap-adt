@@ -12,13 +12,10 @@
  *
  * Walked as a client receives them: `tools/list` of every set — core,
  * core-ro, compact, compact-ro, tiny and their -ro and Streamable HTTP
- * twins — over stdio and Streamable HTTP, on each system type, with
- * structured content on (the output schemas are listed only then, and
- * only by compact: core lists none, owner 2026-12-29), every tool's
- * `inputSchema` and `outputSchema`, every nested schema. Since core lists
- * none, every set's definitions are walked as well: their output schemas
- * as `outputJsonSchema` publishes them, what an embedder's own
- * registration (`HandlerExporter.registerOnServer`) lists.
+ * twins — over stdio and Streamable HTTP, on each system type, every
+ * tool's `inputSchema`, every nested schema. No listing carries an output
+ * schema (owner, 2026-12-30), so those are walked on every set's
+ * definitions, as `outputJsonSchema` publishes them to an embedder.
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
@@ -76,29 +73,19 @@ describe('every published schema is one the clients accept', () => {
   });
 
   for (const [kind, set] of ALL_SETS) {
-    it(`${kind}: no array-valued items and no additionalItems, input or output, on every transport and system type`, async () => {
+    it(`${kind}: no array-valued items and no additionalItems in an input schema, on every transport and system type`, async () => {
       const found: string[] = [];
       for (const transport of TRANSPORTS)
         for (const systemType of SYSTEM_TYPES)
-          for (const tool of await servedCatalog(
-            set,
-            transport,
-            systemType,
-            true,
-          )) {
-            for (const [which, schema] of [
-              ['inputSchema', tool.inputSchema],
-              ['outputSchema', tool.outputSchema],
-            ] as const)
-              for (const place of refusedConstructs(schema, ''))
-                found.push(
-                  `${transport} ${systemType} ${tool.name} ${which}${place}`,
-                );
+          for (const tool of await servedCatalog(set, transport, systemType)) {
+            for (const place of refusedConstructs(tool.inputSchema, ''))
+              found.push(
+                `${transport} ${systemType} ${tool.name} inputSchema${place}`,
+              );
           }
       assert.deepEqual([...new Set(found)], []);
     });
-    // Compact's definitions carry no output schema of their own: what it
-    // lists is walked above.
+    // Compact's definitions carry no output schema of their own.
     if (kind.startsWith('compact')) continue;
     it(`${kind}: no array-valued items and no additionalItems in a definition's output schema`, () => {
       const found: string[] = [];

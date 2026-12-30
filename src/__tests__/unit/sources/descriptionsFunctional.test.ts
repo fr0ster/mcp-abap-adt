@@ -306,7 +306,6 @@ describe('tool descriptions are purely functional', () => {
       parameters: [],
       search: undefined,
       inputSchema: {},
-      outputSchema: undefined,
     });
     const marked = (name: string) =>
       mustBeMarkedReadOnly(tool(name, 'x'), 'core');

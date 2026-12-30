@@ -209,21 +209,7 @@ export type BackgroundStartedArm = z.infer<typeof BackgroundStartedArm>;
 export type EnvelopeRecordedArm = z.infer<typeof EnvelopeRecordedArm>;
 export type BatchRecordedArm = z.infer<typeof BatchRecordedArm>;
 
-/** The intrinsic contract plus the acknowledgments that a registration can return. */
-export function withAcknowledgments(
-  schema: z.ZodObject,
-  arms: z.ZodObject[],
-): z.ZodObject {
-  if (arms.length === 0) return schema;
-  // Acknowledgments have the same root as the synchronous envelope.
-  const typed: z.ZodObject<Record<string, z.ZodType>> = schema;
-  const answer = typed.shape.answer;
-  if (answer === undefined)
-    throw new Error('Deferred structured answers require an answer envelope');
-  return schema.extend({ answer: z.union([answer, ...arms]) });
-}
-
-/** Output-side draft-7 conversion, matching the SDK's Zod 4 listing. */
+/** A definition's output schema as JSON Schema (draft 7, output side). */
 export function outputJsonSchema(schema: z.ZodObject) {
   return z.toJSONSchema(schema, { target: 'draft-7', io: 'output' });
 }

@@ -17,6 +17,7 @@ import type {
   SystemContextRules,
 } from '../lib/requestSystemResolution';
 import type { ResourceTools } from '../lib/resources/port';
+import type { ViewTool } from '../lib/resources/providerView';
 import type {
   ScriptRunBatchTools,
   ScriptRunTools,
@@ -72,6 +73,13 @@ export interface HandlerContext {
    * absent, `RunScripts` answers `script_runs_unavailable`.
    */
   scriptRunBatch?: ScriptRunBatchTools;
+  /**
+   * @internal Set by the server; not part of the context a consumer builds.
+   * The tools the call's caller — the model, or a script — is served, by
+   * name, as they are registered: an answer names a tool as the next step
+   * only where its reader has it. Absent: not known.
+   */
+  servedTools?: () => ReadonlyMap<string, ViewTool>;
   /** Resources of the authenticated caller, including in a detached script. */
   resources?: ResourceTools;
   /**

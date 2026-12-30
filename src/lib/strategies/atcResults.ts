@@ -45,7 +45,8 @@ export interface AtcResultReading {
   title?: string | undefined;
   check_variant?: string | undefined;
   created_at?: string | undefined;
-  objects_checked: number;
+  /** How many objects have a finding: SAP keeps no others in a stored result. */
+  objects_with_findings: number;
   by_priority: Record<string, number>;
   findings: AtcFindingFull[];
 }
@@ -125,7 +126,7 @@ export function parseKeyedAtcResult(document: string): {
     return {
       reading: {
         display_id: '',
-        objects_checked: 0,
+        objects_with_findings: 0,
         by_priority: {},
         findings: [],
       },
@@ -133,14 +134,16 @@ export function parseKeyedAtcResult(document: string): {
     };
   }
   const { reading, keyed } = readKeyedAtcObjects(result.objects);
-  const { findings, objects_checked, by_priority } = reading;
+  const { findings, by_priority } = reading;
   return {
     reading: {
       display_id: childText(result, 'displayId') ?? '',
       title: childText(result, 'title'),
       check_variant: childText(result, 'checkVariant'),
       created_at: childText(result, 'createdAt'),
-      objects_checked,
+      objects_with_findings: new Set(
+        findings.map((finding) => `${finding.object_type} ${finding.object}`),
+      ).size,
       by_priority,
       findings,
     },

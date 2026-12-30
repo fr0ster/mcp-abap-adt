@@ -8,6 +8,7 @@
  * answers stay readable while the next phase is recorded.
  */
 import type { McpResult } from '../answer';
+import { jsonOrText } from '../json';
 import type { BatchAnswer, InstanceBatch } from './InstanceBatch';
 
 /** A number the last executed batch has no answer for (or no batch ran here). */
@@ -74,27 +75,40 @@ export function readAnswers(
   );
 }
 
-/** The answers' answer: its entries, as JSON. */
+/**
+ * The answers' answer: its entries, as JSON. When any entry has a structured
+ * answer, the structured answer holds every number too — a client may hand its
+ * model that alone (measured) — an entry without one as the text says it.
+ */
 export function batchAnswersAnswer(entries: AnswerEntry[]): McpResult {
-  const structured = entries.flatMap((entry) =>
-    'structuredContent' in entry && entry.structuredContent !== undefined
-      ? [{ number: entry.number, structuredContent: entry.structuredContent }]
-      : [],
-  );
   const legacy = entries.map((entry) => {
     if (!('structuredContent' in entry)) return entry;
     const { structuredContent: _structured, ...rest } = entry;
     return rest;
   });
-  const structuredContent =
-    entries.length === 1
-      ? structured[0]?.structuredContent
-      : { answers: structured };
+  const content: McpResult['content'] = [
+    { type: 'text', text: JSON.stringify(legacy) },
+  ];
+  const structured = entries.map((entry) =>
+    'structuredContent' in entry ? entry.structuredContent : undefined,
+  );
+  if (structured.every((answer) => answer === undefined)) {
+    return { isError: false, content };
+  }
+  const [only] = structured;
+  if (structured.length === 1 && only !== undefined) {
+    return { isError: false, content, structuredContent: only };
+  }
   return {
     isError: false,
-    content: [{ type: 'text', text: JSON.stringify(legacy) }],
-    ...(structured.length === 0 || structuredContent === undefined
-      ? {}
-      : { structuredContent }),
+    content,
+    structuredContent: {
+      answers: entries.map((entry, index) => {
+        const answer = structured[index];
+        return answer === undefined
+          ? jsonOrText(JSON.stringify(entry))
+          : { number: entry.number, structuredContent: answer };
+      }),
+    },
   };
 }

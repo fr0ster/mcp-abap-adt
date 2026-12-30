@@ -21,6 +21,7 @@ import { LONG_BACKGROUND_FIELD } from '../../../lib/longTools';
  */
 
 import type {
+  AdtSearchType,
   AdtTypeCode,
   IAdtError,
   IAdtResponse,
@@ -97,6 +98,12 @@ import {
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { type JsonValue, jsonFields } from '../../../lib/json';
 import { analyseException } from '../../../lib/readings';
+import {
+  offersValue,
+  toolFields,
+  type ViewTool,
+} from '../../../lib/resources/providerView';
+import { servesScriptRun } from '../../../lib/scriptRuns/tools';
 import {
   ASSEMBLED_DETAIL_SHAPE,
   detailOf,
@@ -341,18 +348,29 @@ export const WHERE_USED_LISTS: RowSchemas<WhereUsedRows> =
 export const WHERE_USED_CODE_LISTS: RowSchemas<WhereUsedRows> =
   whereUsedLists(true);
 
+/** The head that says SAP keeps no where-used list for the object: the first one, where it is there. */
+const NOT_ANSWERED_HEAD = headShape(
+  'not_answered',
+  'where SAP keeps no where-used list for the object: the count is then no answer about its users',
+);
+
+/** The head that names what reads on. */
+const NEXT_HEAD = headShape(
+  'next',
+  'where a function module has no usage listed: what reads its callers, with its args',
+);
+
 /** The heads every where-used listing opens with. */
 export const WHERE_USED_HEADS = [
+  NOT_ANSWERED_HEAD,
   headShape('total', 'how many references SAP counts'),
   ...OBJECT_COUNT_HEADS,
-  headShape(
-    'next',
-    'where a function module has no usage listed: the library script that reads its callers, with its args',
-  ),
+  NEXT_HEAD,
 ];
 
 /** The heads an `in_object` listing opens with. */
 export const WHERE_USED_IN_OBJECT_HEADS = [
+  NOT_ANSWERED_HEAD,
   headShape('total', 'how many references SAP counts'),
   headShape(
     'in_object',
@@ -367,6 +385,7 @@ export const WHERE_USED_IN_OBJECT_HEADS = [
     "a usage whose own line read SAP refused, with SAP's error",
   ),
   ...OBJECT_COUNT_HEADS,
+  NEXT_HEAD,
 ];
 
 /**
@@ -566,10 +585,11 @@ const WHERE_USED_LIST_CALL_LISTS = {
     'read',
     byListing(
       WHERE_USED_DECLARATION,
-      (rows, { totals, next }: AnsweredObject) =>
+      (rows, { totals, notAnswered, next }: AnsweredObject) =>
         whereUsedListing(
           rows,
           totals === undefined ? [] : objectCountHeads(totals),
+          notAnswered,
           next,
         ).heads,
     ),
@@ -818,7 +838,7 @@ const COMMON_USAGE = 'gradeDirect,includeProductive';
 interface WhereUsedRead {
   result: WhereUsedListRead;
   args: WhereUsedArgs;
-  /** Where the list leaves the question open: the library script that answers it (`nextStepOf`). */
+  /** Where the list leaves the question open: what answers it (`nextStepOf`). */
   next?: string | undefined;
 }
 
@@ -836,12 +856,67 @@ function libraryListed(context: HandlerContext, uri: string): boolean {
   );
 }
 
+/** The main type SAP gives a customer-exit function group, and so what is in it. */
+const EXIT_GROUP_TYPE: AdtSearchType = 'FUGS';
+
+/**
+ * What to say first where SAP keeps no where-used list for the object asked
+ * about: it answers 200 with 0 results, as for an object nobody uses. The
+ * type SAP gives the object in that answer tells the two apart — measured on
+ * premise, 2026-12-30: the modules of six customer-exit function groups, one
+ * of each, and two such groups are typed FUGS and have no list; the modules
+ * of other groups are FUGR/FF and have one, empty or not. Never the words
+ * SAP sends.
+ */
+function notAnsweredOf(result: WhereUsedListResult): string | undefined {
+  const type = result.askedType;
+  return type?.split('/')[0] === EXIT_GROUP_TYPE && result.totalReferences === 0
+    ? `this is no answer about its users: SAP types the object ${type}, of a customer-exit function group, and keeps no where-used list for those; the 0 counts nothing`
+    : undefined;
+}
+
+/** Whether one of `tools` runs a library script. */
+function runsScripts(tools: ReadonlyMap<string, ViewTool>): boolean {
+  return [...tools.values()].some((tool) =>
+    servesScriptRun(tool.name, (action) => offersValue(tool, action)),
+  );
+}
+
+/** The tools that take an SQL SELECT, core and compact. */
+const SQL_TOOLS = ['GetSqlQuery', 'HandlerGetData'] as const;
+
+/**
+ * What reads the callers of `module` from SAP's cross-reference index, by
+ * what the call's caller is served: the library script, else the SQL read of
+ * the index; `undefined` where it has neither.
+ */
+function callersRoute(
+  context: HandlerContext,
+  module: string,
+  sql: boolean,
+): string | undefined {
+  const tools = context.servedTools?.();
+  if (
+    libraryListed(context, READ_CALLERS_URI) &&
+    (tools === undefined || runsScripts(tools))
+  ) {
+    return `run ${READ_CALLERS_URI} with args { modules: ['${module}'] }`;
+  }
+  const reader = SQL_TOOLS.find((name) => {
+    const tool = tools?.get(name);
+    return tool !== undefined && toolFields(tool).has('sql_query');
+  });
+  return sql && reader !== undefined
+    ? `${reader} with sql_query "SELECT include FROM cross WHERE type = 'F' AND name = '${module}'"`
+    : undefined;
+}
+
 /**
  * The step that reads on (`next`) where a function module's list holds no
- * usage: SAP answers no where-used list for a customer exit, and no list
- * names a call by a name held in a variable; the cross-reference index
- * names the static callers. Named only where the library script is listed.
- * A pointer: the tool reads no table.
+ * usage: SAP keeps none for a customer exit ({@link notAnsweredOf}), and no
+ * list names a call by a name held in a variable; the cross-reference index
+ * names the static callers. Named only where the caller is served it
+ * ({@link callersRoute}). A pointer: the tool reads no table.
  */
 function nextStepOf(
   context: HandlerContext,
@@ -849,16 +924,25 @@ function nextStepOf(
   args: WhereUsedArgs,
   result: WhereUsedListRead,
 ): string | undefined {
-  if (code !== FUNCTION_MODULE_CODE || args.in_object !== undefined) {
-    return undefined;
-  }
-  if (result.references.some((ref) => ref.usage_information !== undefined)) {
-    return undefined;
-  }
-  if (!libraryListed(context, READ_CALLERS_URI)) return undefined;
+  if (code !== FUNCTION_MODULE_CODE) return undefined;
   const name = args.object_name ?? '';
   const module = name.slice(name.indexOf('|') + 1).toUpperCase();
-  return `no usage listed: SAP answers no where-used list for a customer exit, and lists no call by a name in a variable. The callers from SAP's cross-reference index: run ${READ_CALLERS_URI} with args { modules: ['${module}'] }`;
+  if (notAnsweredOf(result) !== undefined) {
+    const route = callersRoute(context, module, true);
+    return route === undefined
+      ? undefined
+      : `its callers from SAP's cross-reference index, which can miss a call: ${route}`;
+  }
+  if (
+    args.in_object !== undefined ||
+    result.references.some((ref) => ref.usage_information !== undefined)
+  ) {
+    return undefined;
+  }
+  const route = callersRoute(context, module, false);
+  return route === undefined
+    ? undefined
+    : `no usage listed: SAP answers no where-used list for a customer exit, and lists no call by a name in a variable. The callers from SAP's cross-reference index: ${route}`;
 }
 
 /** The where-used code of a function module, addressed as GROUP|FM. */
@@ -941,7 +1025,9 @@ function queryOf(
 ): z.infer<typeof WhereUsedQuery> {
   const { result, args, next } = read;
   const { items, totals } = queryRecords(read);
+  const notAnswered = notAnsweredOf(result);
   return {
+    ...(notAnswered === undefined ? {} : { not_answered: notAnswered }),
     ...queryScope(args, code),
     items,
     errors: [],
@@ -1131,7 +1217,9 @@ function fullWhereUsed(
   args: WhereUsedArgs,
   next?: string | undefined,
 ) {
+  const notAnswered = notAnsweredOf(result);
   return {
+    ...(notAnswered === undefined ? {} : { not_answered: notAnswered }),
     object_name: args.object_name,
     object_type: args.object_type,
     container: args.container,
@@ -1155,17 +1243,26 @@ function fullWhereUsed(
 function whereUsedListing(
   result: WhereUsedRows,
   counts: readonly Head<LabelOf<typeof OBJECT_COUNT_HEADS>>[],
+  notAnswered: string | undefined,
   next: string | undefined,
 ): Listing<WhereUsedRows, LabelOf<typeof WHERE_USED_HEADS>> {
   return {
     declaration: TOOL_DEFINITION.listing[declared].whereUsed,
     heads: [
+      ...notAnsweredHeads(notAnswered),
       { head: 'total' as const, value: String(result.totalReferences) },
       ...counts,
       ...(next === undefined ? [] : [{ head: 'next' as const, value: next }]),
     ],
     reading: result,
   };
+}
+
+/** The head that says SAP keeps no list for the object, where that is so. */
+function notAnsweredHeads(words: string | undefined) {
+  return words === undefined
+    ? []
+    : [{ head: 'not_answered' as const, value: words }];
 }
 
 /** The head that counts the usages SAP's line answer left out. */
@@ -1207,10 +1304,13 @@ function inObjectListing(
   inObject: { object_type: string; object_name: string },
   refusals: ReturnType<typeof snippetRefusals>,
   counts: readonly Head<LabelOf<typeof OBJECT_COUNT_HEADS>>[],
+  notAnswered: string | undefined,
+  next: string | undefined,
 ): Listing<WhereUsedRows, LabelOf<typeof WHERE_USED_IN_OBJECT_HEADS>> {
   return {
     declaration: TOOL_DEFINITION.listing[declared].whereUsedInObject,
     heads: [
+      ...notAnsweredHeads(notAnswered),
       { head: 'total' as const, value: String(result.totalReferences) },
       {
         head: 'in_object' as const,
@@ -1221,6 +1321,7 @@ function inObjectListing(
       ...(absent === 0 ? [] : [noSnippetSent(absent)]),
       ...refusals,
       ...counts,
+      ...(next === undefined ? [] : [{ head: 'next' as const, value: next }]),
     ],
     reading: result,
   };
@@ -1242,9 +1343,10 @@ const WHERE_USED_ANSWERS: ListAnswerTable<WhereUsedRead, string | object> = {
     const { result, args, next } = read;
     // The count heads from the structured totals' own value.
     const counts = objectCountHeads(queryRecords(read).totals);
+    const notAnswered = notAnsweredOf(result);
     return writeListing(
       args.in_object === undefined
-        ? whereUsedListing(whereUsedRows(result), counts, next)
+        ? whereUsedListing(whereUsedRows(result), counts, notAnswered, next)
         : inObjectListing(
             whereUsedRows(result),
             result.references.length,
@@ -1254,12 +1356,16 @@ const WHERE_USED_ANSWERS: ListAnswerTable<WhereUsedRead, string | object> = {
             args.in_object,
             snippetRefusals(result.references),
             counts,
+            notAnswered,
+            next,
           ),
     );
   },
-  medium: ({ result, next }) =>
-    writeJson(
+  medium: ({ result, next }) => {
+    const notAnswered = notAnsweredOf(result);
+    return writeJson(
       {
+        ...(notAnswered === undefined ? {} : { not_answered: notAnswered }),
         total_references: result.totalReferences,
         result_description: result.resultDescription,
         ...(next === undefined ? {} : { next }),
@@ -1276,7 +1382,8 @@ const WHERE_USED_ANSWERS: ListAnswerTable<WhereUsedRead, string | object> = {
             : { ...fields, uri };
         }),
       },
-    ),
+    );
+  },
   // The answer before `detail`, as it is.
   full: ({ result, args, next }) => fullWhereUsed(result, args, next),
   raw: ({ result }) => result.document,
@@ -1912,6 +2019,8 @@ function terseList({ objects, targets, results }: ListOf): Written<TextResult> {
           read: rowsOf(read?.result),
           // Each object's totals, the value its count heads are written from.
           totals: read === undefined ? undefined : queryRecords(read).totals,
+          notAnswered:
+            read === undefined ? undefined : notAnsweredOf(read.result),
           next: read?.next,
         };
       }),
@@ -1927,6 +2036,8 @@ export interface AnsweredObject {
   readonly read: WhereUsedRows | undefined;
   /** Its structured totals, objects counted: none for a failed read. */
   readonly totals: ObjectTotals | undefined;
+  /** What to say first where SAP keeps no where-used list for it. */
+  readonly notAnswered: string | undefined;
   /** The step that reads on, where its list leaves the question open. */
   readonly next: string | undefined;
 }

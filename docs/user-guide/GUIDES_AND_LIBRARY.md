@@ -169,8 +169,8 @@ action and one object. A query no tool's own words answer, such as `business rul
 tasks that speak of it.
 Repository and version history actions appear in the tool hints for search, package, program and DDIC reads. See [Compact repository reads](COMPACT_REPOSITORY_READS.md).
 
-Their output schemas are not listed: core's `tools/list` carries none (26.6.0); with
-`--structured-content` they send structured content all the same, as every core tool does. The guidance (the instructions, the index, the scripts guide) points to the
+Their output schemas are not listed: no `tools/list` carries one (26.6.0); with
+`--structured-content` they send structured content all the same. The guidance (the instructions, the index, the scripts guide) points to the
 guide tools where they are served. The four tools keep the
 rules every tool's description keeps (one sentence of the function, at most 160 characters, opening
 with the verb of its action) and carry search texts in `tools/tool-search.json`, as every tool does.
@@ -1666,7 +1666,8 @@ that include it — from SAP's cross-reference index (`CROSS`, type `F` for a mo
 message; the programs from `D010INC`). Use it where the where-used list answers a module empty:
 for a customer exit (`EXIT_<program>_<number>`) SAP answers that its where-used list is unsupported
 (measured on premise: `EXIT_SAPMM06E_012`), while the index holds its two calls; `GetWhereUsed`
-names this script in its `next` there, where it is listed. For where one message is sent,
+says so first (`not_answered`) and names this script in its `next`, where the caller can run it,
+else the SQL read of the index, where that is served. For where one message is sent,
 `GetWhereUsed` reads SAP's where-used list of that message (`MSAG/NN`, `<class>|<number>`); this
 script is the second route, from the index.
 

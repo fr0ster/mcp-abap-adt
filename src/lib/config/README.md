@@ -105,6 +105,7 @@ defaulting to false. CLI wins over environment, then YAML; explicit false wins,
 blank/null count as not given and malformed values refuse startup. The generated
 help and YAML template come from this row (no separate static copies). The readers
 resolve it to `structuredContent` and launchers pass it to the MCP registration
-boundary. Off omits both the listed output schema and the structured MCP result;
+boundary. Off omits the structured MCP result; `tools/list` carries no output
+schema either way (26.6.0);
 direct and script calls retain structured answers. It is not a destination or a
 session setting.

@@ -68,7 +68,7 @@ export const ATC_RESULT_HEADS = [
   headShape('title', 'its title'),
   headShape('check_variant', 'its check variant'),
   headShape('created_at', 'when it was created'),
-  headShape('objects_checked', 'how many objects it covered'),
+  headShape('objects_with_findings', 'how many objects have findings'),
   headShape('finding_count', 'how many findings there are'),
   headShape('from', 'the first finding answered, from 1'),
   headShape('count', 'how many findings are answered'),
@@ -280,7 +280,7 @@ function resultHead({ texts, range }: ResultCut) {
     title: reading.title,
     check_variant: reading.check_variant,
     created_at: reading.created_at,
-    objects_checked: reading.objects_checked,
+    objects_with_findings: reading.objects_with_findings,
     finding_count: reading.findings.length,
     by_priority: reading.by_priority,
     ...(range === undefined ? {} : range),
@@ -331,8 +331,8 @@ const RESULT_ANSWERS: ListAnswerTable<ResultCut, string | object> = (() => {
             ? [{ head: 'created_at' as const, value: reading.created_at }]
             : []),
           {
-            head: 'objects_checked' as const,
-            value: String(reading.objects_checked),
+            head: 'objects_with_findings' as const,
+            value: String(reading.objects_with_findings),
           },
           {
             head: 'finding_count' as const,

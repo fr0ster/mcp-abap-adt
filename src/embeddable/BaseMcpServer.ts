@@ -69,7 +69,7 @@ import {
   useProfileDescription,
   useProfileNotes,
 } from '../lib/access/profileSwitch.js';
-import type { ToolAccess } from '../lib/access/toolAccess.js';
+import type { Caller, ToolAccess } from '../lib/access/toolAccess.js';
 import {
   isLatched,
   registerActiveTool,
@@ -114,7 +114,6 @@ import {
   BACKGROUND_INVALID_WORDS,
   backgroundObjectOf,
   isBackgroundRunTool,
-  isBackgroundTool,
   longToolInTheCall,
   readBackground,
   readObjectOf,
@@ -125,7 +124,6 @@ import {
   createBatchAvailability,
 } from '../lib/batch/availability.js';
 import { isEnvelopeTool, runsBesideBatch } from '../lib/batch/batchTools.js';
-import { batchEntries, whenHolds } from '../lib/batch/eligibility.js';
 import {
   envelopedDescription,
   envelopeSurfaceOf,
@@ -133,10 +131,7 @@ import {
 import type { InstanceBatch } from '../lib/batch/InstanceBatch.js';
 import type { InstanceEnvelopes } from '../lib/batch/InstanceEnvelopes.js';
 import { partsPerEnvelopeOf } from '../lib/batch/phases.js';
-import {
-  envelopeSentence,
-  OUTSIDE_BATCH_SENTENCE,
-} from '../lib/batch/sentence.js';
+import { OUTSIDE_BATCH_SENTENCE } from '../lib/batch/sentence.js';
 import {
   type CapabilityMap,
   UNKNOWN_CAPABILITIES,
@@ -187,7 +182,6 @@ import {
   type DebuggerInstance,
 } from '../lib/debugger/DebuggerInstance.js';
 import type { BreakpointConflict } from '../lib/debugger/ids.js';
-import { recordableInDebugBatch } from '../lib/debugger/ownConnectionTools.js';
 import {
   partsOfDescription,
   sessionKeyHeld,
@@ -233,11 +227,7 @@ import {
   searchMeta,
   statedEnvironment,
 } from '../lib/listedTool.js';
-import {
-  isLongRead,
-  isLongTool,
-  readLongBackground,
-} from '../lib/longTools.js';
+import { isLongTool, readLongBackground } from '../lib/longTools.js';
 import {
   closeOwnedConnections,
   endConnection,
@@ -409,14 +399,7 @@ import {
   STATE_HANDLE_ARGUMENT_WORDS,
   withStateHandle,
 } from '../lib/state/stateHandleArgument.js';
-import { compactDispatches } from '../lib/structuredAnswers/compact';
 import { registerStructuredTool } from '../lib/structuredAnswers/registration';
-import {
-  BackgroundStartedArm,
-  BatchRecordedArm,
-  EnvelopeRecordedArm,
-  withAcknowledgments,
-} from '../lib/structuredAnswers/schemas';
 import {
   getStatedSystemContext,
   type IAdtSystemContext,
@@ -531,10 +514,9 @@ interface SiteFlags {
   readonly finds?: true;
 }
 
-/** A core tool beside the read envelopes: the keys its schema declares, and whether its reads are recorded. */
+/** A core tool beside the read envelopes: the keys its schema declares. */
 interface Enveloping {
   readonly declared: Set<string>;
-  readonly admitted: boolean;
 }
 
 /** Every tool name of `groups`. */
@@ -837,7 +819,6 @@ export abstract class BaseMcpServer extends McpServer {
     {
       readonly description: string;
       readonly inputSchema: z.ZodObject;
-      readonly outputSchema: z.ZodObject | undefined;
       readonly search: Extract<ListedTool, { listed: true }>['search'];
     }
   >();
@@ -2587,8 +2568,12 @@ export abstract class BaseMcpServer extends McpServer {
    * The `SearchSource` strategies and the envelope bound this server was
    * given, for every context it builds: a field per one given, none for one
    * absent (the handler's default — for the bound, none — then answers).
+   * With them, the tools `caller` is served, as the resource providers see
+   * them: an answer names a route only where its reader has it.
    */
-  private searchStrategies(): Pick<
+  private searchStrategies(
+    caller: Caller = 'model',
+  ): Pick<
     HandlerContext,
     | 'sapAnswerStrategy'
     | 'lineMatchStrategy'
@@ -2596,8 +2581,14 @@ export abstract class BaseMcpServer extends McpServer {
     | 'partsPerEnvelope'
     | 'requestsInFlight'
     | 'sqlLineBreak'
+    | 'servedTools'
   > {
     return {
+      servedTools: () => {
+        const view = this.providerView();
+        const tools = caller === 'model' ? view.modelTools : view.scriptTools;
+        return new Map([...tools].filter(([name]) => view.may(caller, name)));
+      },
       ...(this.sourcePartsAnalyzer !== undefined && {
         codeAnalyzer: this.sourcePartsAnalyzer,
       }),
@@ -4214,9 +4205,6 @@ export abstract class BaseMcpServer extends McpServer {
         name,
         listed.description,
         toJsonSchemaCompat(listed.inputSchema),
-        listed.outputSchema === undefined
-          ? null
-          : toJsonSchemaCompat(listed.outputSchema),
         listed.search ?? null,
       ]),
     );
@@ -4614,7 +4602,6 @@ export abstract class BaseMcpServer extends McpServer {
     if (!beside) {
       this.servesCommunicationBatch = servesBatchIn(groups);
     }
-    const sentenced = this.batch !== undefined && this.servesCommunicationBatch;
     // A set that opens and sends read envelopes (the core sets): its reads
     // are recorded by `envelope_handle` (spec §5).
     const servesEnvelopes = servesEnvelopesIn(groups);
@@ -4641,7 +4628,7 @@ export abstract class BaseMcpServer extends McpServer {
         };
         const tool = this.siteToolOf(entry, environment, siteFlags);
         if (tool === undefined) continue;
-        const { listed, definition, withHandle, enveloping } = tool;
+        const { listed, definition, withHandle } = tool;
         const inputSchema = tool.site.inputSchema;
         // The prompts read the tool's own schema: an envelope's
         // `envelope_handle` and looseness are the dispatch's.
@@ -4732,61 +4719,14 @@ export abstract class BaseMcpServer extends McpServer {
         // Register wrapped handler via SDK registerTool, with the
         // description the declared variant serves beside its schema.
         // Note: connection is NOT part of MCP tool signature
-        // Core's tools/list carries no output schema (owner, 2026-12-29:
-        // about 40 % of the analysis listing's bytes): its structured
-        // answers are sent as before, unlisted, and the site tool keeps
-        // its schema (`siteTools`), which decides what is structured.
-        let outputSchema =
-          this.setKind === 'compact' ? listed.outputSchema : undefined;
-        if (this.structuredContent && outputSchema !== undefined) {
-          const arms = [];
-          const dispatches = compactDispatches(name, outputSchema);
-          if (
-            this.backgroundRuns !== undefined &&
-            (isBackgroundTool(name) ||
-              (isLongTool(name) &&
-                !this.longToolsInTheCall.has(name) &&
-                (dispatches === undefined ||
-                  dispatches.some((args) => isLongRead(name, args)))))
-          )
-            arms.push(BackgroundStartedArm);
-          if (enveloping?.admitted && this.envelopes !== undefined)
-            arms.push(EnvelopeRecordedArm);
-          if (
-            (sentenced &&
-              batchEntries().some(
-                (entry) =>
-                  entry.tool === name &&
-                  entry.set === 'compact' &&
-                  (dispatches === undefined ||
-                    dispatches.some((args) =>
-                      whenHolds(
-                        name,
-                        entry.when?.filter((rule) =>
-                          name === 'HandlerSearch'
-                            ? rule.argument === 'action'
-                            : rule.argument === 'part' ||
-                              rule.argument === 'object_type',
-                        ),
-                        args,
-                      ),
-                    )),
-              )) ||
-            (this.batch !== undefined &&
-              (served.has('DebugBatchBegin') || served.has('HandlerDebug')) &&
-              (recordableInDebugBatch(name, undefined, 'abap') ||
-                recordableInDebugBatch(name, undefined, 'amdp')))
-          )
-            arms.push(BatchRecordedArm);
-          outputSchema = withAcknowledgments(outputSchema, arms);
-        }
+        // The site tool keeps the output schema (`siteTools`), which decides
+        // what is structured; the listing carries none.
         const registered = registerStructuredTool(
           this,
           entry.toolDefinition.name,
           {
             description,
             inputSchema,
-            outputSchema,
             ...listed.search,
             annotations: readOnlyHintAnnotations(
               entry.toolDefinition,
@@ -4801,7 +4741,6 @@ export abstract class BaseMcpServer extends McpServer {
         this.modelListings.set(toolName, {
           description,
           inputSchema,
-          outputSchema,
           search: listed.search,
         });
         if (this.servesRun(toolName)) {
@@ -4990,7 +4929,6 @@ export abstract class BaseMcpServer extends McpServer {
       flags.servesEnvelopes && !isEnvelopeTool(entry.toolDefinition.name)
         ? {
             declared: new Set(Object.keys(withHandle.shape)),
-            admitted: envelopeSentence(entry.toolDefinition.name) !== undefined,
           }
         : undefined;
     const inputSchema =
@@ -5635,7 +5573,7 @@ export abstract class BaseMcpServer extends McpServer {
           endpoints,
           servedOn: () => this.abapGitServedBy(systemKey),
         },
-        searchStrategies: this.searchStrategies(),
+        searchStrategies: this.searchStrategies('script'),
         system,
         ...(systemId === undefined || systemId === '' ? {} : { systemId }),
         statedContext: this.statedContextOf(connection),

@@ -898,7 +898,7 @@ describe('the instance read buffer', () => {
       atcResultEntry({
         reading: {
           display_id,
-          objects_checked: 0,
+          objects_with_findings: 0,
           by_priority: {},
           findings: [],
         },

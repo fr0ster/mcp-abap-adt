@@ -131,11 +131,10 @@ none — a tool's tag is the one its typed flag gives (`[read-only]`,
 `[low-level]` or `[debug]`), written by the description builder —, a first sentence no other tool of its set shares, and no vague subject
 ("an ABAP object") in it. The mark is not the set: `--set ro` also serves tools that run code and debug, and those carry none.
 
-Structured answer contracts are discovered from public tool definitions (or, on
-compact, MCP `tools/list` when `--structured-content` is enabled — core's lists no
-output schema), not through search metadata.
-With the default off, MCP lists no output schema and sends no structured result;
-an embedder can still inspect the definition's Zod `outputSchema` and convert it
+Structured answer contracts are discovered from public tool definitions, not through
+search metadata and not from MCP `tools/list`, which carries no output schema whether
+`--structured-content` is on or off (26.6.0). With the default off, no structured
+result is sent. An embedder inspects the definition's Zod `outputSchema` and converts it
 with `outputJsonSchema`. Search texts, meaning vectors, the
 `_meta["mcp-abap-adt/search"]` contract and input argument contracts are unchanged.
 The search metadata still describes the offered members, not their output schema.

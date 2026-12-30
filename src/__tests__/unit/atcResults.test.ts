@@ -69,7 +69,7 @@ describe('one ATC result, against the captured document', () => {
       title: 'ZMCP_SHR_FGRP',
       check_variant: 'DEFAULT',
       created_at: '2026-10-31T09:41:53Z',
-      objects_checked: 1,
+      objects_with_findings: 1,
     });
     assert.deepStrictEqual(
       result.findings.map((f) => [f.priority, f.line, f.check]),
@@ -110,7 +110,7 @@ describe('one ATC result, against the captured document', () => {
         const read = parseAtcResult(document);
         assert.deepStrictEqual(parseAtcWorklist(asWorklist(document)), {
           findings: read.findings,
-          objects_checked: read.objects_checked,
+          objects_checked: read.objects_with_findings,
           by_priority: read.by_priority,
         });
       },
@@ -121,7 +121,7 @@ describe('one ATC result, against the captured document', () => {
 describe('one ATC result over several objects, against the captured document', () => {
   it('keeps each finding beside the object it was found in', () => {
     const result = parseAtcResult(OBJECTS);
-    assert.equal(result.objects_checked, 3);
+    assert.equal(result.objects_with_findings, 3);
     assert.deepStrictEqual(
       result.findings.map((f) => [f.object, f.object_type, f.priority, f.line]),
       [

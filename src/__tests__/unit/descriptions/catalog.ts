@@ -42,9 +42,8 @@ export interface ServedTool {
   readonly parameters: readonly string[];
   /** The search texts `tools/list` carries under `_meta["mcp-abap-adt/search"]`. */
   readonly search: { keywords: string[]; semantic: string } | undefined;
-  /** The published input and output schemas, as `tools/list` carries them. */
+  /** The input schema, as `tools/list` carries it. */
   readonly inputSchema: unknown;
-  readonly outputSchema: unknown;
 }
 
 export const SETS: ReadonlyArray<readonly [ToolSetKind, ToolSet]> = [
@@ -87,11 +86,9 @@ class CatalogServer extends BaseMcpServer {
   constructor(
     registry: IHandlersRegistry,
     systemType: SystemType,
-    structuredContent: boolean,
     toolSetKind: 'core' | 'compact',
   ) {
     super({
-      structuredContent,
       // As the launchers: the family names its guide tools (compact's
       // HandlerHelp, core's FindGuide, ReadGuide and FindTool).
       toolSetKind,
@@ -116,12 +113,10 @@ export async function servedCatalog(
   set: ToolSet,
   transport: ServedTransport = 'stdio',
   systemType: SystemType = 'onprem',
-  structuredContent = false,
 ): Promise<ServedTool[]> {
   const server = new CatalogServer(
     registryOf(set, transport, { dataTools: true }),
     systemType,
-    structuredContent,
     set.kind.startsWith('compact') ? 'compact' : 'core',
   );
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
@@ -140,6 +135,5 @@ export async function servedCatalog(
       'mcp-abap-adt/search'
     ] as ServedTool['search'],
     inputSchema: tool.inputSchema,
-    outputSchema: tool.outputSchema,
   }));
 }

@@ -403,17 +403,24 @@ Only with structured delivery on (`--structured-content`), and for direct calls 
 - **At `full`, `GetWhereUsed` (compact `where_used`) and the standard `GetObjectOutline` answer structured content
   larger than their text, by design**: the typed records carry the resolved using objects and counts, and each
   outline element's record, which no text level carries as JSON.
-- **`HandlerGet` and `HandlerSearch` (was `HandlerSystem`) publish no output schema**: they serve routes with no structured form, which
+- **`HandlerGet` and `HandlerSearch` (was `HandlerSystem`) declare no output schema**: they serve routes with no structured form, which
   now answer their text alone (no `kind: "unstructured"` stub), and MCP requires structured content on every
   success of a tool that declares a schema. Their structured routes still send the direct read's structured
-  content with `operation`; their background and batch acknowledgments are text. `HandlerGetPartial` keeps its schema.
-- **Core's `tools/list` carries no `outputSchema`** (2026-12-29): every core start — every profile and set, stdio
-  and Streamable HTTP — lists its tools without one, `--structured-content` on or off; the structured answers are
-  sent exactly as before. A client or script that read a tool's answer shape from core's listing reads it from the
+  content with `operation`; their background and batch acknowledgments are text.
+- **No `tools/list` carries an `outputSchema`** (2026-12-30; core's since 2026-12-29): every start, core and
+  compact — every profile and set, stdio and Streamable HTTP — and every registration of an embedder
+  (`HandlerExporter.registerOnServer`, a group or registry on its own `McpServer`, the script, resource and guide
+  tools with it) lists its tools without one, `--structured-content` / `structuredContent` on or off. The structured
+  answers are sent exactly as before, but no client, nor the SDK on the server, validates them against a listed
+  schema any more. A client, script or embedder that read a tool's answer shape from the listing reads it from the
   definition instead (`entry.toolDefinition.outputSchema` through `outputJsonSchema`, from `@mcp-abap-adt/lib`) or
-  from [the structured answers](user-guide/AVAILABLE_TOOLS.md#structured-answers). A client no longer validates
-  core's structured answers against a listed schema. Compact's listing, and an embedder's own registration
-  (`HandlerExporter.registerOnServer`, a group or registry on its own `McpServer`), are unchanged.
+  from [the structured answers](user-guide/AVAILABLE_TOOLS.md#structured-answers). A tool a host registers itself
+  with the SDK's `registerTool` is listed as the host registers it.
+- **Library exports that served the listed schema alone are gone** (`@mcp-abap-adt/lib`): `withAcknowledgments` and
+  `compactDispatches`. A consumer that wants a schema with the acknowledgments an answer may be builds the union
+  itself from `BackgroundStartedArm`, `EnvelopeRecordedArm` and `BatchRecordedArm`, which stay. A subclass that
+  calls the protected `BaseHandlerGroup.registerToolOnServer` drops the `outputSchema` argument: `options` follows
+  `statedPerVariant`.
 - `SearchObject`'s typed answer no longer repeats the document (`data.document`; the text and `raw` carry it), the
   standard outline's full answer no longer repeats the tree (`data.outline`), an item error's `details` no longer
   repeat its `code` and `message`; the outline `index` view's structured answer is its text's window (`includes`,
@@ -612,6 +619,9 @@ with SAP's full texts, when they are the result's (#497); the requests it sends 
   their positions; a reader that splits rows by position reads them as before. `GetATCFindings`
   and `HandlerTest` `atc_findings` are unchanged;
 - `raw` is the array of every response, not the one document;
+- the count of objects is named `objects_with_findings` (terse: `# objects_with_findings N`); it was
+  `objects_checked`. SAP keeps only the objects with findings in a stored result, so the number is
+  the same and never was the number of objects checked. `GetATCFindings` keeps `objects_checked`;
 - each call leaves one worklist in SAP, a session entity of the user that SAP removes after seven
   days; the tool stays a read.
 

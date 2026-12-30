@@ -172,6 +172,7 @@ export interface ScriptRunSnapshot {
     | 'partsPerEnvelope'
     | 'requestsInFlight'
     | 'sqlLineBreak'
+    | 'servedTools'
   >;
   /** The starting call's system parameters (responsible, master system). */
   readonly system: ResolvedSystemContext | undefined;

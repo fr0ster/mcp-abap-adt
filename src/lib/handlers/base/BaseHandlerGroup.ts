@@ -170,7 +170,6 @@ export abstract class BaseHandlerGroup implements IHandlerGroup {
             checked: checkedArgumentsOf(entry.toolDefinition, access.readOnly),
           },
       entry.toolDefinition.variants !== undefined,
-      listed.outputSchema,
       options,
       readOnlyHintAnnotations(entry.toolDefinition, options.readOnlyHint),
     );
@@ -199,7 +198,6 @@ export abstract class BaseHandlerGroup implements IHandlerGroup {
       readonly checked: CheckedArguments | undefined;
     },
     statedPerVariant = false,
-    outputSchema?: z.ZodObject,
     options: StructuredContentOptions = {},
     annotations?: { readonly readOnlyHint: true },
   ): void {
@@ -209,7 +207,6 @@ export abstract class BaseHandlerGroup implements IHandlerGroup {
       {
         description,
         inputSchema,
-        outputSchema,
         ...search,
         annotations,
       },

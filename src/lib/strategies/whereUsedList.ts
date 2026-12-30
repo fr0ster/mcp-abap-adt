@@ -169,6 +169,8 @@ export function usingObject(reference: WhereUsedReference): WhereUsedReference {
 export interface WhereUsedListResult {
   totalReferences: number;
   resultDescription?: string | undefined;
+  /** The type SAP gives the object asked about in its answer (`scope/objectIdentifier`). */
+  askedType?: string | undefined;
   references: WhereUsedReference[];
 }
 
@@ -246,9 +248,7 @@ export const whereUsedListReading = (
         };
   });
   const document = rawOf(answer);
-  const root = entries(parseStructure(document)).find(
-    ([key]) => localName(key) === 'usageReferenceResult',
-  )?.[1];
+  const root = memberNamed(parseStructure(document), 'usageReferenceResult');
   const count = attributeOf(root, 'numberOfResults');
   const reportedTotal =
     count !== undefined &&
@@ -257,6 +257,7 @@ export const whereUsedListReading = (
     Number.isSafeInteger(Number(count))
       ? Number(count)
       : undefined;
+  const scope = memberNamed(root, 'scope');
   return {
     totalReferences: read.totalReferences,
     resultDescription: read.resultDescription || undefined,
@@ -264,8 +265,17 @@ export const whereUsedListReading = (
     document,
     referenceNodes: nodes,
     reportedTotal,
+    askedType: attributeOf(
+      memberNamed(scope, 'objectIdentifier'),
+      'globalType',
+    ),
   };
 };
+
+/** The child element of `node` with the local name `name`. */
+function memberNamed(node: XmlRead, name: string): XmlRead {
+  return entries(node).find(([key]) => localName(key) === name)?.[1];
+}
 
 /**
  * The object an element usage belongs to: for a row SAP sent with no type

@@ -729,7 +729,7 @@ it('schemas reject missing success fields, empty errors and unserved arms', asyn
   }
 });
 
-it('real SDK lists and delivers the four schemas only when opted in, without changing content', async () => {
+it('real SDK lists no schema and delivers the four structured answers only when opted in, without changing content', async () => {
   for (const test of [
     {
       entry: defineTool(Class, handleGetClass),
@@ -793,7 +793,7 @@ it('real SDK lists and delivers the four schemas only when opted in, without cha
         await Promise.all([client.connect(ct), server.connect(st)]);
         const listed = (await client.listTools()).tools[0];
         assert.ok(listed);
-        assert.equal(listed.outputSchema !== undefined, structuredContent);
+        assert.equal(listed.outputSchema, undefined);
         const result = await client.callTool({
           name: listed.name,
           arguments: test.args,

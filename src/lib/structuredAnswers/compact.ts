@@ -8,7 +8,6 @@ import {
   isEnhancementHost,
 } from '../compact/readParts';
 import { isSourceless } from '../compact/sourceless';
-import type { ToolArgs } from '../handlers/interfaces';
 import { isJsonObject } from '../json';
 import type { ToolResultLike } from '../toolResult';
 import {
@@ -318,36 +317,4 @@ export function compactAnswer(
       answer: { ...answer, operation },
     },
   };
-}
-
-/** The dispatch arguments represented by a compact intrinsic schema.
- * Used at registration to add only the acknowledgments its remaining routes can return.
- * A host's unrelated schema (even on a compact name) is not a compact operation union.
- */
-export function compactDispatches(
-  tool: string,
-  schema: z.ZodObject,
-): ToolArgs[] | undefined {
-  if (tool !== 'HandlerRead' && tool !== 'HandlerSearch') return undefined;
-  const typed: z.ZodObject<Record<string, z.ZodType>> = schema;
-  const answer = typed.shape.answer;
-  if (!(answer instanceof z.ZodUnion)) return undefined;
-  const operations = new Set<string>();
-  for (const arm of answer.options) {
-    if (!(arm instanceof z.ZodObject)) return undefined;
-    const typedArm: z.ZodObject<Record<string, z.ZodType>> = arm;
-    const operation = typedArm.shape.operation;
-    if (!(operation instanceof z.ZodLiteral)) return undefined;
-    for (const value of operation.values) {
-      if (typeof value !== 'string') return undefined;
-      operations.add(value);
-    }
-  }
-  return [...operations].map((operation) => {
-    if (tool === 'HandlerSearch') return { action: operation };
-    const [memberOrPart, part] = operation.split('.');
-    return part === undefined
-      ? { part: memberOrPart }
-      : { object_type: memberOrPart, part };
-  });
 }

@@ -289,6 +289,7 @@ export interface CallSite {
       | 'partsPerEnvelope'
       | 'requestsInFlight'
       | 'sqlLineBreak'
+      | 'servedTools'
     >;
     readBuffer(): Pick<HandlerContext, 'readBuffer'>;
     readonly longSession: LongSessionPort | undefined;

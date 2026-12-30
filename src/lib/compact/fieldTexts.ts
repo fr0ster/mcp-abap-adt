@@ -473,10 +473,10 @@ export const FIELD_TEXTS = {
     edits:
       'With part edits: the edits to apply, at least one, each to its own place.',
     object_adt_type:
-      'The ADT type code of one object to activate, for a type object_type does not name.',
+      "The ADT type code of one object to activate, for a type object_type does not name, or a class's part as in objects.",
     objects: 'The objects activated together, each by its ADT type code.',
-    object_adt_type_item: "The object's ADT type code.",
-    uri: "Optional: the object's ADT URI.",
+    object_adt_type_item:
+      "The object's ADT type code; for a class's include, section or method the type the list of inactive objects gives it, with the class as parent_name.",
     preaudit: 'Run pre-audit checks before activation.',
     response_format: 'The format of the list of binding types.',
     with_long_polling:

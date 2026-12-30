@@ -643,7 +643,8 @@
     "tool": "HandlerWrite",
     "set": "compact",
     "handler": "compact-modify/src/handlers/handleHandlerWrite.ts#handleHandlerWrite",
-    "sends": "POST /sap/bc/adt/activation?method=activate&preauditRequested=true for the one object (a type the per-object activation maps)",
+    "chain": true,
+    "sends": "POST /sap/bc/adt/activation?method=activate&preauditRequested=true for the one object (a type the per-object activation maps), then GET /sap/bc/adt/activation/inactiveobjects; each step in a later envelope",
     "when": [
       {
         "argument": "action",
@@ -680,7 +681,8 @@
     "tool": "HandlerWrite",
     "set": "compact",
     "handler": "compact-modify/src/handlers/handleHandlerWrite.ts#handleHandlerWrite",
-    "sends": "one request: POST /sap/bc/adt/activation/runs?method=activate&preauditRequested=… for the objects listed, answering { run_id } (one object of a type the per-object activation maps: POST /sap/bc/adt/activation?method=activate)",
+    "chain": true,
+    "sends": "POST /sap/bc/adt/activation/runs?method=activate&preauditRequested=… for the objects listed, answering { run_id } (one object of a type the per-object activation maps: POST /sap/bc/adt/activation?method=activate, then GET /sap/bc/adt/activation/inactiveobjects); a part of a class among them: GET /sap/bc/adt/activation/inactiveobjects first; each step in a later envelope",
     "when": [
       {
         "argument": "action",
@@ -707,7 +709,8 @@
     "tool": "HandlerWrite",
     "set": "compact",
     "handler": "compact-modify/src/handlers/handleHandlerWrite.ts#handleHandlerWrite",
-    "sends": "one request: POST /sap/bc/adt/activation/runs?method=activate&preauditRequested=… for the one object, answering { run_id } (a code the per-object activation maps: POST /sap/bc/adt/activation?method=activate)",
+    "chain": true,
+    "sends": "POST /sap/bc/adt/activation/runs?method=activate&preauditRequested=… for the one object, answering { run_id } (a code the per-object activation maps: POST /sap/bc/adt/activation?method=activate, then GET /sap/bc/adt/activation/inactiveobjects); a part of a class: GET /sap/bc/adt/activation/inactiveobjects first; each step in a later envelope",
     "when": [
       {
         "argument": "action",

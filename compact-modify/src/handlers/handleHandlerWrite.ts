@@ -234,7 +234,6 @@ function activationArgs(args: WriteArgs): ActivationArgs {
     objects: args.objects?.map((item) => ({
       name: item.object_name,
       type: item.object_adt_type,
-      uri: item.uri,
       parentName: item.parent_name,
     })),
   };

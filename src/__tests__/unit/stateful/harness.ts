@@ -218,7 +218,7 @@ export const isLock = (r: StandInRequest): boolean =>
 export const isUnlock = (r: StandInRequest): boolean =>
   r.url.includes('_action=UNLOCK');
 export const isActivation = (r: StandInRequest): boolean =>
-  r.url.startsWith('/sap/bc/adt/activation');
+  r.method === 'POST' && r.url.startsWith('/sap/bc/adt/activation');
 
 /** One line per request, for a failure's message. */
 export const shown = (requests: StandInRequest[]): string[] =>

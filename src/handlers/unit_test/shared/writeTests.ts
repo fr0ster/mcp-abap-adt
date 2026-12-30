@@ -39,7 +39,12 @@ import {
   includeOfStatement,
 } from '../../../lib/strategies/abapIncludeStatement';
 import { activationRouteOf } from '../../../lib/strategies/activationEndpoint';
-import { judgedActivation } from '../../../lib/strategies/activationJudged';
+import {
+  functionGroupMainProgram,
+  judgedActivation,
+  namedUris,
+  namespaceOf,
+} from '../../../lib/strategies/activationJudged';
 import {
   awaitActivationRun,
   isRefusal,
@@ -75,23 +80,6 @@ export function functionGroupTestInclude(functionGroupName: string): string {
   return namespaced
     ? `${namespaced.namespace}L${namespaced.rest}T99`
     : `L${name}T99`;
-}
-
-/**
- * A namespaced name split into its namespace and the rest: `/NS/NAME` is
- * `/NS/` and `NAME`. `undefined` for a name with no namespace — one not
- * starting with `/`, or with an empty namespace or nothing after it.
- */
-function namespaceOf(
-  name: string,
-): { namespace: string; rest: string } | undefined {
-  if (!name.startsWith('/')) return undefined;
-  const closing = name.indexOf('/', 1);
-  if (closing <= 1 || closing === name.length - 1) return undefined;
-  return {
-    namespace: name.slice(0, closing + 1),
-    rest: name.slice(closing + 1),
-  };
 }
 
 /**
@@ -345,18 +333,6 @@ export async function writeFunctionGroupTests(
 }
 
 /**
- * The group's main program, `SAPL<group>` — a namespace stays in front:
- * `/NS/GROUP` has `/NS/SAPLGROUP`.
- */
-export function functionGroupMainProgram(functionGroupName: string): string {
-  const name = functionGroupName.toUpperCase();
-  const namespaced = namespaceOf(name);
-  return namespaced
-    ? `${namespaced.namespace}SAPL${namespaced.rest}`
-    : `SAPL${name}`;
-}
-
-/**
  * Activate the test include, the group and its main program in one run.
  *
  * Writing the test include regenerates the main program with the `INCLUDE`
@@ -383,34 +359,19 @@ async function activateWithMainProgram(
   const utils = client.getUtils({ ...ourUtils, inactive: wireItself });
   const mainProgram = functionGroupMainProgram(groupName);
   // Which endpoint: the system's capability map; no discovery read here.
-  if (activationRouteOf(context) === 'classic') {
-    return withAdtHeaders(context, 'utils.activateObjects', (headers) =>
-      judgedActivation(
-        context,
-        [
-          buildObjectUri(includeName, 'FUGR/I', groupName),
-          buildObjectUri(groupName, 'FUGR/F'),
-          buildObjectUri(mainProgram, 'FUGR/I', groupName),
-        ],
-        (analyse) =>
-          utils.activateObjects(
-            [
-              { type: 'FUGR/I', name: includeName, parentName: groupName },
-              { type: 'FUGR/F', name: groupName },
-              { type: 'FUGR/I', name: mainProgram, parentName: groupName },
-            ],
-            false,
-            { headers, analyse },
-          ),
-      ),
-    );
-  }
-  // The group the run activates, and the references its messages name.
+  // The group activated, and the references a run's messages name.
   const group: IAdtGroupActivationReference<AdtModernVariant>[] = [
     { type: 'FUGR/I', name: includeName, parentName: groupName },
     { type: 'FUGR/F', name: groupName },
     { type: 'FUGR/I', name: mainProgram, parentName: groupName },
   ];
+  if (activationRouteOf(context) === 'classic') {
+    return withAdtHeaders(context, 'utils.activateObjects', (headers) =>
+      judgedActivation(context, namedUris(group), (analyse) =>
+        utils.activateObjects(group, false, { headers, analyse }),
+      ),
+    );
+  }
   const started = await withAdtHeaders(
     context,
     'utils.activateObjectsGroup',
@@ -432,6 +393,7 @@ async function activateWithMainProgram(
       type: object.type,
       uri: buildObjectUri(object.name, object.type, object.parentName),
     })),
+    namedUris(group),
   );
   // Reading the run failed: the method's error as it is, with its step.
   if (outcome.failure !== undefined) return failedWith(outcome.failure);

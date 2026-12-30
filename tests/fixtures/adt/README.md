@@ -148,7 +148,7 @@ test's connection, the request `searchObjects` (adt-clients) sends.
 
 | Case | What provoked it | What came back |
 |---|---|---|
-| `activation-preaudit-still-inactive-751` | `POST /sap/bc/adt/activation?method=activate&preauditRequested=true`, one class reference, SAP_BASIS 751 (fr0ster/mcp-abap-adt#351, 2026-11-09) | 200, `ioc:inactiveObjects` of eight entries, no message; nothing activated |
+| `activation-preaudit-still-inactive-751` | `POST /sap/bc/adt/activation?method=activate&preauditRequested=true`, one class reference, SAP_BASIS 751 (fr0ster/mcp-abap-adt#351, 2026-11-09) | 200, `ioc:inactiveObjects` of eight entries, two of them held here, no message; nothing activated |
 | `activation-sync-activated-751` | the same reference with `preauditRequested=false`, the same system | 200, an empty body; activated |
 | `activation-runs-absent-751` | `POST /sap/bc/adt/activation/runs?…`, the same system | 404: the system's discovery lists no `/activation/runs` |
 | `system-description-751-partial` | `GET /sap/bc/adt/discovery`, the same system | the activation collections the issue lists, and nothing else |
@@ -157,9 +157,8 @@ test's connection, the request `searchObjects` (adt-clients) sends.
 
 Copied from adt-clients' corpus (`corpus/adt/answers/`, `corpus/adt/discovery/`), notes
 and placeholders as recorded there, laid out one element per line as that corpus keeps them,
-with no line break after the XML declaration (as SAP sends it, so the ordered round trip holds): the 751 cases come from the issue's measurements, and six
-of the eight `ioc` entries are reconstructed from the types the issue names (their notes say
-so); the S/4HANA 2025 cases were taken by a hand-run probe, transport numbers and the user as
+with no line break after the XML declaration (as SAP sends it, so the ordered round trip holds): the 751 cases come from the issue's measurements, and of
+the eight `ioc` entries only the two the issue shows in full are held (the note says so); the S/4HANA 2025 cases were taken by a hand-run probe, transport numbers and the user as
 placeholders. The activation tests replay them (`activationNotActivated`, the group path's
 discovery choice, the read after a run's silent results).
 

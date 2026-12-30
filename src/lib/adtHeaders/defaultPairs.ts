@@ -351,6 +351,10 @@ export const DEFAULT_ADT_HEADERS = Object.freeze({
     'application/vnd.sap.adt.deletion.check.response.v1+xml',
     'application/vnd.sap.adt.deletion.check.request.v1+xml',
   ),
+  'functionGroup.checkWorkingArea': pair(
+    'application/vnd.sap.adt.checkmessages+xml',
+    'application/vnd.sap.adt.checkobjects+xml',
+  ),
   'functionGroup.create': pair(
     'application/vnd.sap.adt.functions.groups.v3+xml',
     'application/vnd.sap.adt.functions.groups.v3+xml',
@@ -578,6 +582,10 @@ export const DEFAULT_ADT_HEADERS = Object.freeze({
   'program.checkDeletion': pair(
     'application/vnd.sap.adt.deletion.check.response.v1+xml',
     'application/vnd.sap.adt.deletion.check.request.v1+xml',
+  ),
+  'program.checkWorkingArea': pair(
+    'application/vnd.sap.adt.checkmessages+xml',
+    'application/vnd.sap.adt.checkobjects+xml',
   ),
   'program.create': pair(
     'application/vnd.sap.adt.programs.programs.v2+xml',

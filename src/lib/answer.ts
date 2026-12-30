@@ -34,6 +34,14 @@ import {
 } from './json';
 import { analyseException } from './readings';
 import type { SourcePosition } from './sourceHref';
+import {
+  activationsLeft,
+  holdsOwnEntry,
+  inactiveEntry,
+  type NotedActivations,
+  OWN_ENTRY_WORDS,
+  withActivationsNoted,
+} from './strategies/activationWorklist';
 import type { AnswerDetail } from './strategies/projections';
 import {
   type FailedRequest,
@@ -463,16 +471,11 @@ export function failurePayload(
     if (hint !== undefined) payload.hint = hint;
   }
 
-  // What an activation left inactive, field by field like the messages: the
-  // objects a caller names in its next call (activating them again with
-  // `preaudit: false`, or in a group).
+  // What an activation left inactive, each by its type, name and parent: what
+  // a caller names in its next call. The list read after the call's
+  // activations says it over this one (`besideActivations`).
   if (error.stillInactive !== undefined && error.stillInactive.length > 0) {
-    payload.still_inactive = error.stillInactive.map((o) => ({
-      name: o.name,
-      type: o.type,
-      uri: o.uri,
-      ...(o.parentUri !== undefined ? { parent_uri: o.parentUri } : {}),
-    }));
+    payload.still_inactive = error.stillInactive.map(inactiveEntry);
   }
 
   // SAP's body, by who said no.
@@ -702,6 +705,40 @@ export function answerThrown(
   return local('client_threw', ctx, messageOf(thrown), thrown);
 }
 
+/** The step of the list's read after a call's activations. */
+const READ_WORKLIST = 'read inactive objects';
+
+/**
+ * `ctx` with what the call's activations left inactive beside its answer:
+ * `still_inactive` where SAP's list still holds something of the objects
+ * they named, with `note` where an entry is that of an object with parts;
+ * `worklist_unread`, the read's failure, where the list was not read. Neither
+ * where nothing is left, or the call activated nothing.
+ */
+async function besideActivations(
+  ctx: AnswerContext,
+  activations: NotedActivations,
+): Promise<AnswerContext> {
+  const left = await activationsLeft(activations);
+  if (left === undefined) return ctx;
+  let said: AnswerObject;
+  if ('entries' in left) {
+    if (left.entries.length === 0) return ctx;
+    said = {
+      still_inactive: [...left.entries],
+      ...(holdsOwnEntry(left.entries) ? { note: OWN_ENTRY_WORDS } : {}),
+    };
+  } else {
+    said = {
+      worklist_unread:
+        'failed' in left
+          ? failureEntry(left.failed, READ_WORKLIST)
+          : thrownEntry(left.thrown, READ_WORKLIST),
+    };
+  }
+  return { ...ctx, beside: () => ({ ...ctx.beside?.(), ...said }) };
+}
+
 /**
  * The single entry point a handler uses.
  *
@@ -713,18 +750,29 @@ export function answerThrown(
  * session sends a caller to reauthenticate over a bug in this process.
  */
 export async function answer<T, R>(
-  ctx: AnswerContext,
+  asked: AnswerContext,
   call: () => Promise<IAdtResponse<T, IAdtError>>,
   project: (value: T) => R,
 ): Promise<McpResult> {
+  const activations: NotedActivations = { named: [] };
+  let ctx = asked;
   let response: IAdtResponse<T, IAdtError>;
   try {
-    response = await call();
+    response = await withActivationsNoted(activations, call);
   } catch (thrown) {
-    return answerThrown(thrown, ctx);
+    return answerThrown(
+      thrown,
+      isCredentialFailure(thrown)
+        ? asked
+        : await besideActivations(asked, activations),
+    );
   }
 
   try {
+    // A credential refusal would refuse the read as well.
+    if (response.ok || response.getError().response?.status !== 401) {
+      ctx = await besideActivations(asked, activations);
+    }
     return return_answer(response, project, ctx);
   } catch (thrown) {
     // Deliberately broader than the projection. This catch also covers

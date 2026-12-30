@@ -236,9 +236,10 @@
  * GetATCResult's tool pages re-recorded when the tool answered SAP's long
  * texts and took from / count (#497, 2026-12-29): its description and
  * schema.
- * ActivateObjects' tool pages re-recorded when its preaudit description said
- * the server posts the listed references again with false (#500,
- * 2026-12-30).
+ * ActivateObjects' tool pages re-recorded when its type took the types SAP
+ * lists for a class's parts and its preaudit description changed (#500,
+ * 2026-12-30). CheckProgram's and CheckFunctionGroup's re-recorded when the
+ * version argument said what it selects (#498, 2026-12-30).
  */
 export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'core library mcp-abap://guide/index':
@@ -836,7 +837,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny library mcp-abap://guide/tool/RuntimeRunProgram':
     '531ccb0a89883b2a8979fec2807612e0fc75db001a837453dd4e5cbf0cbe83f9',
   'tiny library mcp-abap://guide/tool/ActivateObjects':
-    '5a74c768deb32a1e8e9971416fbaacbde367045443377897c8059a8fc69ba6a9',
+    '0e59cf0af45f7041be973fc0ce2884d0aa0e6e74ebadb8e8633fae139d7e8315',
   'tiny library mcp-abap://guide/tool/ActivateDomain':
     'c303174474189cff222bb55a467266c5922b2a05c66c507a8c37006021190f3f',
   'tiny library mcp-abap://guide/tool/ActivateTableType':
@@ -1142,7 +1143,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny library mcp-abap://guide/tool/CheckDomain':
     'df3e431f23747dc8782bad0484bcd5c698a0ef56eeda754f64b301b22ee96ef7',
   'tiny library mcp-abap://guide/tool/CheckFunctionGroup':
-    '848fb3ef13f275daad5b17d0ef54efc7bc1fda0a28518deecc0c257438967d26',
+    '3060ed5998a469f749eb7ff779f3bfa369c016898d2da3107e59b0cb5a5cdd26',
   'tiny library mcp-abap://guide/tool/CheckFunctionModule':
     '95dcad39f958d42f04145dfc3eec655eafaa79b891eb8bff51c460f6f5bf6d30',
   'tiny library mcp-abap://guide/tool/CheckInterface':
@@ -1152,7 +1153,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny library mcp-abap://guide/tool/CheckPackage':
     'fdd5740ba15bdea97beaef761aeb1203149c295bce16500b03e11f5c675ee580',
   'tiny library mcp-abap://guide/tool/CheckProgram':
-    'df9e42d8a61bc9dab858cd59b8db935abbfd36c8fcc226f58069b7ddb22ce037',
+    'a0c507503daa63fc0767455d282dc240988ae7de56d075d0a605d912a0ca131f',
   'tiny library mcp-abap://guide/tool/CheckStructure':
     '8b3b0ac695991ecff9061e4133a61fb220a3c2641a7bc1ee473fcbf72392edbf',
   'tiny library mcp-abap://guide/tool/CheckTable':
@@ -1512,7 +1513,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny alone mcp-abap://guide/tool/RuntimeRunProgram':
     '531ccb0a89883b2a8979fec2807612e0fc75db001a837453dd4e5cbf0cbe83f9',
   'tiny alone mcp-abap://guide/tool/ActivateObjects':
-    '5a74c768deb32a1e8e9971416fbaacbde367045443377897c8059a8fc69ba6a9',
+    '0e59cf0af45f7041be973fc0ce2884d0aa0e6e74ebadb8e8633fae139d7e8315',
   'tiny alone mcp-abap://guide/tool/ActivateDomain':
     'c303174474189cff222bb55a467266c5922b2a05c66c507a8c37006021190f3f',
   'tiny alone mcp-abap://guide/tool/ActivateTableType':
@@ -1818,7 +1819,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny alone mcp-abap://guide/tool/CheckDomain':
     'df3e431f23747dc8782bad0484bcd5c698a0ef56eeda754f64b301b22ee96ef7',
   'tiny alone mcp-abap://guide/tool/CheckFunctionGroup':
-    '848fb3ef13f275daad5b17d0ef54efc7bc1fda0a28518deecc0c257438967d26',
+    '3060ed5998a469f749eb7ff779f3bfa369c016898d2da3107e59b0cb5a5cdd26',
   'tiny alone mcp-abap://guide/tool/CheckFunctionModule':
     '95dcad39f958d42f04145dfc3eec655eafaa79b891eb8bff51c460f6f5bf6d30',
   'tiny alone mcp-abap://guide/tool/CheckInterface':
@@ -1828,7 +1829,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny alone mcp-abap://guide/tool/CheckPackage':
     'fdd5740ba15bdea97beaef761aeb1203149c295bce16500b03e11f5c675ee580',
   'tiny alone mcp-abap://guide/tool/CheckProgram':
-    'df9e42d8a61bc9dab858cd59b8db935abbfd36c8fcc226f58069b7ddb22ce037',
+    'a0c507503daa63fc0767455d282dc240988ae7de56d075d0a605d912a0ca131f',
   'tiny alone mcp-abap://guide/tool/CheckStructure':
     '8b3b0ac695991ecff9061e4133a61fb220a3c2641a7bc1ee473fcbf72392edbf',
   'tiny alone mcp-abap://guide/tool/CheckTable':
@@ -2148,7 +2149,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-ro library mcp-abap://guide/tool/CheckDomain':
     'df3e431f23747dc8782bad0484bcd5c698a0ef56eeda754f64b301b22ee96ef7',
   'tiny-ro library mcp-abap://guide/tool/CheckFunctionGroup':
-    '848fb3ef13f275daad5b17d0ef54efc7bc1fda0a28518deecc0c257438967d26',
+    '3060ed5998a469f749eb7ff779f3bfa369c016898d2da3107e59b0cb5a5cdd26',
   'tiny-ro library mcp-abap://guide/tool/CheckFunctionModule':
     '95dcad39f958d42f04145dfc3eec655eafaa79b891eb8bff51c460f6f5bf6d30',
   'tiny-ro library mcp-abap://guide/tool/CheckInterface':
@@ -2156,7 +2157,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-ro library mcp-abap://guide/tool/CheckPackage':
     'fdd5740ba15bdea97beaef761aeb1203149c295bce16500b03e11f5c675ee580',
   'tiny-ro library mcp-abap://guide/tool/CheckProgram':
-    'df9e42d8a61bc9dab858cd59b8db935abbfd36c8fcc226f58069b7ddb22ce037',
+    'a0c507503daa63fc0767455d282dc240988ae7de56d075d0a605d912a0ca131f',
   'tiny-ro library mcp-abap://guide/tool/CheckStructure':
     '8b3b0ac695991ecff9061e4133a61fb220a3c2641a7bc1ee473fcbf72392edbf',
   'tiny-ro library mcp-abap://guide/tool/CheckTable':
@@ -2566,7 +2567,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-ro alone mcp-abap://guide/tool/CheckDomain':
     'df3e431f23747dc8782bad0484bcd5c698a0ef56eeda754f64b301b22ee96ef7',
   'tiny-ro alone mcp-abap://guide/tool/CheckFunctionGroup':
-    '848fb3ef13f275daad5b17d0ef54efc7bc1fda0a28518deecc0c257438967d26',
+    '3060ed5998a469f749eb7ff779f3bfa369c016898d2da3107e59b0cb5a5cdd26',
   'tiny-ro alone mcp-abap://guide/tool/CheckFunctionModule':
     '95dcad39f958d42f04145dfc3eec655eafaa79b891eb8bff51c460f6f5bf6d30',
   'tiny-ro alone mcp-abap://guide/tool/CheckInterface':
@@ -2574,7 +2575,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-ro alone mcp-abap://guide/tool/CheckPackage':
     'fdd5740ba15bdea97beaef761aeb1203149c295bce16500b03e11f5c675ee580',
   'tiny-ro alone mcp-abap://guide/tool/CheckProgram':
-    'df9e42d8a61bc9dab858cd59b8db935abbfd36c8fcc226f58069b7ddb22ce037',
+    'a0c507503daa63fc0767455d282dc240988ae7de56d075d0a605d912a0ca131f',
   'tiny-ro alone mcp-abap://guide/tool/CheckStructure':
     '8b3b0ac695991ecff9061e4133a61fb220a3c2641a7bc1ee473fcbf72392edbf',
   'tiny-ro alone mcp-abap://guide/tool/CheckTable':
@@ -3024,7 +3025,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http library mcp-abap://guide/tool/RuntimeRunProgram':
     '531ccb0a89883b2a8979fec2807612e0fc75db001a837453dd4e5cbf0cbe83f9',
   'tiny-http library mcp-abap://guide/tool/ActivateObjects':
-    '5a74c768deb32a1e8e9971416fbaacbde367045443377897c8059a8fc69ba6a9',
+    '0e59cf0af45f7041be973fc0ce2884d0aa0e6e74ebadb8e8633fae139d7e8315',
   'tiny-http library mcp-abap://guide/tool/ActivateDomain':
     'c303174474189cff222bb55a467266c5922b2a05c66c507a8c37006021190f3f',
   'tiny-http library mcp-abap://guide/tool/ActivateTableType':
@@ -3330,7 +3331,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http library mcp-abap://guide/tool/CheckDomain':
     'df3e431f23747dc8782bad0484bcd5c698a0ef56eeda754f64b301b22ee96ef7',
   'tiny-http library mcp-abap://guide/tool/CheckFunctionGroup':
-    '848fb3ef13f275daad5b17d0ef54efc7bc1fda0a28518deecc0c257438967d26',
+    '3060ed5998a469f749eb7ff779f3bfa369c016898d2da3107e59b0cb5a5cdd26',
   'tiny-http library mcp-abap://guide/tool/CheckFunctionModule':
     '95dcad39f958d42f04145dfc3eec655eafaa79b891eb8bff51c460f6f5bf6d30',
   'tiny-http library mcp-abap://guide/tool/CheckInterface':
@@ -3340,7 +3341,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http library mcp-abap://guide/tool/CheckPackage':
     'fdd5740ba15bdea97beaef761aeb1203149c295bce16500b03e11f5c675ee580',
   'tiny-http library mcp-abap://guide/tool/CheckProgram':
-    'df9e42d8a61bc9dab858cd59b8db935abbfd36c8fcc226f58069b7ddb22ce037',
+    'a0c507503daa63fc0767455d282dc240988ae7de56d075d0a605d912a0ca131f',
   'tiny-http library mcp-abap://guide/tool/CheckStructure':
     '8b3b0ac695991ecff9061e4133a61fb220a3c2641a7bc1ee473fcbf72392edbf',
   'tiny-http library mcp-abap://guide/tool/CheckTable':
@@ -3700,7 +3701,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http alone mcp-abap://guide/tool/RuntimeRunProgram':
     '531ccb0a89883b2a8979fec2807612e0fc75db001a837453dd4e5cbf0cbe83f9',
   'tiny-http alone mcp-abap://guide/tool/ActivateObjects':
-    '5a74c768deb32a1e8e9971416fbaacbde367045443377897c8059a8fc69ba6a9',
+    '0e59cf0af45f7041be973fc0ce2884d0aa0e6e74ebadb8e8633fae139d7e8315',
   'tiny-http alone mcp-abap://guide/tool/ActivateDomain':
     'c303174474189cff222bb55a467266c5922b2a05c66c507a8c37006021190f3f',
   'tiny-http alone mcp-abap://guide/tool/ActivateTableType':
@@ -4006,7 +4007,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http alone mcp-abap://guide/tool/CheckDomain':
     'df3e431f23747dc8782bad0484bcd5c698a0ef56eeda754f64b301b22ee96ef7',
   'tiny-http alone mcp-abap://guide/tool/CheckFunctionGroup':
-    '848fb3ef13f275daad5b17d0ef54efc7bc1fda0a28518deecc0c257438967d26',
+    '3060ed5998a469f749eb7ff779f3bfa369c016898d2da3107e59b0cb5a5cdd26',
   'tiny-http alone mcp-abap://guide/tool/CheckFunctionModule':
     '95dcad39f958d42f04145dfc3eec655eafaa79b891eb8bff51c460f6f5bf6d30',
   'tiny-http alone mcp-abap://guide/tool/CheckInterface':
@@ -4016,7 +4017,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http alone mcp-abap://guide/tool/CheckPackage':
     'fdd5740ba15bdea97beaef761aeb1203149c295bce16500b03e11f5c675ee580',
   'tiny-http alone mcp-abap://guide/tool/CheckProgram':
-    'df9e42d8a61bc9dab858cd59b8db935abbfd36c8fcc226f58069b7ddb22ce037',
+    'a0c507503daa63fc0767455d282dc240988ae7de56d075d0a605d912a0ca131f',
   'tiny-http alone mcp-abap://guide/tool/CheckStructure':
     '8b3b0ac695991ecff9061e4133a61fb220a3c2641a7bc1ee473fcbf72392edbf',
   'tiny-http alone mcp-abap://guide/tool/CheckTable':
@@ -4336,7 +4337,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http-ro library mcp-abap://guide/tool/CheckDomain':
     'df3e431f23747dc8782bad0484bcd5c698a0ef56eeda754f64b301b22ee96ef7',
   'tiny-http-ro library mcp-abap://guide/tool/CheckFunctionGroup':
-    '848fb3ef13f275daad5b17d0ef54efc7bc1fda0a28518deecc0c257438967d26',
+    '3060ed5998a469f749eb7ff779f3bfa369c016898d2da3107e59b0cb5a5cdd26',
   'tiny-http-ro library mcp-abap://guide/tool/CheckFunctionModule':
     '95dcad39f958d42f04145dfc3eec655eafaa79b891eb8bff51c460f6f5bf6d30',
   'tiny-http-ro library mcp-abap://guide/tool/CheckInterface':
@@ -4344,7 +4345,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http-ro library mcp-abap://guide/tool/CheckPackage':
     'fdd5740ba15bdea97beaef761aeb1203149c295bce16500b03e11f5c675ee580',
   'tiny-http-ro library mcp-abap://guide/tool/CheckProgram':
-    'df9e42d8a61bc9dab858cd59b8db935abbfd36c8fcc226f58069b7ddb22ce037',
+    'a0c507503daa63fc0767455d282dc240988ae7de56d075d0a605d912a0ca131f',
   'tiny-http-ro library mcp-abap://guide/tool/CheckStructure':
     '8b3b0ac695991ecff9061e4133a61fb220a3c2641a7bc1ee473fcbf72392edbf',
   'tiny-http-ro library mcp-abap://guide/tool/CheckTable':
@@ -4754,7 +4755,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http-ro alone mcp-abap://guide/tool/CheckDomain':
     'df3e431f23747dc8782bad0484bcd5c698a0ef56eeda754f64b301b22ee96ef7',
   'tiny-http-ro alone mcp-abap://guide/tool/CheckFunctionGroup':
-    '848fb3ef13f275daad5b17d0ef54efc7bc1fda0a28518deecc0c257438967d26',
+    '3060ed5998a469f749eb7ff779f3bfa369c016898d2da3107e59b0cb5a5cdd26',
   'tiny-http-ro alone mcp-abap://guide/tool/CheckFunctionModule':
     '95dcad39f958d42f04145dfc3eec655eafaa79b891eb8bff51c460f6f5bf6d30',
   'tiny-http-ro alone mcp-abap://guide/tool/CheckInterface':
@@ -4762,7 +4763,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http-ro alone mcp-abap://guide/tool/CheckPackage':
     'fdd5740ba15bdea97beaef761aeb1203149c295bce16500b03e11f5c675ee580',
   'tiny-http-ro alone mcp-abap://guide/tool/CheckProgram':
-    'df9e42d8a61bc9dab858cd59b8db935abbfd36c8fcc226f58069b7ddb22ce037',
+    'a0c507503daa63fc0767455d282dc240988ae7de56d075d0a605d912a0ca131f',
   'tiny-http-ro alone mcp-abap://guide/tool/CheckStructure':
     '8b3b0ac695991ecff9061e4133a61fb220a3c2641a7bc1ee473fcbf72392edbf',
   'tiny-http-ro alone mcp-abap://guide/tool/CheckTable':

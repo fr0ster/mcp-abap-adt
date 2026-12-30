@@ -17,6 +17,7 @@
  * this module's (`assembledFromHalves`).
  */
 
+import type { AdtTypeCode } from '@mcp-abap-adt/interfaces-adt';
 import * as z from 'zod';
 import {
   ACTIVATION_CODES,
@@ -40,6 +41,7 @@ import {
 } from '../../description/notes';
 import { listedValues } from '../../handlers/listedValues';
 import { editField } from '../../sourceParts/schema';
+import { ACTIVATION_PART_TYPES } from '../../strategies/activationWorklist';
 import { hintOfActions } from '../actionFacts';
 import type { CompactObjectType } from '../compactObjectTypes';
 import { WRITE_TOOL_FIELDS } from '../compactSchemas';
@@ -234,6 +236,19 @@ function typeFactsOf(
   return facts;
 }
 
+/** The code of a class, whose parts have types of their own. */
+const CLASS_CODE = 'CLAS/OC' satisfies AdtTypeCode;
+
+/**
+ * `codes` with the types of a class's parts, where the class itself is among
+ * them: a part is activated wherever its class may be.
+ */
+function withClassParts(codes: readonly string[]): readonly string[] {
+  return codes.includes(CLASS_CODE)
+    ? [...codes, ...ACTIVATION_PART_TYPES]
+    : codes;
+}
+
 /**
  * `HandlerWrite`'s contract (spec §12) with `types` its `object_type` enum
  * and `codes` the ADT codes activate takes by code (`undefined`: any code).
@@ -246,7 +261,7 @@ export function writeContract(
   const code =
     codes === undefined
       ? z.string()
-      : listedValues(codes.length > 0 ? codes : ['']);
+      : listedValues(codes.length > 0 ? withClassParts(codes) : ['']);
   return groupContract({
     tool: HANDLER_WRITE,
     actions: WRITE_ACTIONS,
@@ -391,7 +406,6 @@ export function writeContract(
           optional: ['parent_name'],
           own: {
             object_adt_type: { schema: code, text: TEXTS.object_adt_type_item },
-            uri: { schema: z.string().optional(), text: TEXTS.uri },
           },
         },
         TEXTS.objects,
@@ -630,7 +644,6 @@ export type WriteObjectItem = {
   readonly object_name: string;
   readonly object_adt_type: string;
   readonly parent_name?: string | undefined;
-  readonly uri?: string | undefined;
 };
 
 /** One edit of `part: edits`, as the schema gives it. */

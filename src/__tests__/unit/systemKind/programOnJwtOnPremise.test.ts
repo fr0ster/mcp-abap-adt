@@ -23,6 +23,7 @@ import { listedTool, statedEnvironment } from '../../../lib/listedTool';
 import { resetSystemContextCache } from '../../../lib/systemContext';
 import { sessionContext } from '../../../lib/utils';
 import { corpusBody } from '../../helpers/adtCorpus';
+import { INACTIVE_LIST_READ } from '../../helpers/inactiveList';
 import { jsonFind, listedJson } from '../../helpers/listedJson';
 import {
   type PinCase,
@@ -88,6 +89,7 @@ const ACTIVATE_ZPIN_PROGRAM = [
     },
     body: '<?xml version="1.0" encoding="UTF-8"?>\n<adtcore:objectReferences xmlns:adtcore="http://www.sap.com/adt/core">\n  <adtcore:objectReference adtcore:uri="/sap/bc/adt/programs/programs/zpin_program" adtcore:name="ZPIN_PROGRAM"/>\n</adtcore:objectReferences>',
   },
+  { ...INACTIVE_LIST_READ, body: undefined },
 ];
 
 const onPremiseWrites: PinCase[] = [

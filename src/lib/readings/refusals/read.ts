@@ -396,7 +396,7 @@ function rootIs(parsed: ParsedElement | null, name: string): boolean {
 }
 
 /** The objects an inactive-objects list names, as `IAdtStillInactive`; `null` for no list. */
-function listedObjects(document: unknown): IAdtStillInactive[] | null {
+export function listedObjects(document: unknown): IAdtStillInactive[] | null {
   const listed = readInactiveList(document);
   if (listed === null) return null;
   return listed.map(({ name, type, uri, parentUri }) =>

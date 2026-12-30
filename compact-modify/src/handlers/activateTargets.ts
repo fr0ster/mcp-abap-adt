@@ -53,7 +53,6 @@ function functionModuleReference(
 export interface ActivationItem {
   readonly name: string;
   readonly type: string;
-  readonly uri?: string | undefined;
   readonly parentName?: string | undefined;
 }
 

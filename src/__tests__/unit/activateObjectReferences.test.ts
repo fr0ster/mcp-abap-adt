@@ -63,20 +63,9 @@ import { stateSystemKind } from '../helpers/systemKind';
 }
 
 /**
- * What reaches the client when a caller gives an address.
- *
- * `ActivateObjectLow`'s schema has advertised `objects[].uri` — "Optional ADT
- * URI" — since the handler existed, and the mapping to the client kept only
- * `type` and `name`. So the field was accepted and discarded: a caller who
- * supplied one was answered as though they had not, one layer below anything
- * that asserted.
- *
- * **What carrying it does not do is fix addressing**, and that is worth
- * stating where the tests are: `activateObjectsGroup` builds its reference
- * with `buildObjectUri(name, type, parentName)` and never reads `uri`; for
- * `fugr/ff` that builder ignores `parentName` too, requiring the group inside
- * the name — `GROUP|MODULE`. So a function module is activated by naming it
- * that way. These cases pin the passthrough, not a cure.
+ * What reaches the client for an object the caller names: its type, name and
+ * parent. No uri is taken from the caller: the library builds the address
+ * from them (fr0ster/mcp-abap-adt#500).
  */
 const context = {
   connection: {},
@@ -84,34 +73,11 @@ const context = {
   capabilities: RUNS_SERVED,
 } as never;
 
-describe('ActivateObjectLow and the address it was given', () => {
+describe('ActivateObjectLow and the objects it was given', () => {
   beforeEach(() => {
     toClient = undefined;
   });
 
-  it('carries a uri through to the client', async () => {
-    await handleActivateObject(context, {
-      objects: [
-        {
-          name: 'Z_AC_FM01',
-          type: 'FUGR/FF',
-          uri: '/sap/bc/adt/functions/groups/zac_fgr01/fmodules/z_ac_fm01',
-          parentName: 'ZAC_FGR01',
-        },
-      ],
-    } as never);
-
-    assert.deepStrictEqual(toClient, [
-      {
-        name: 'Z_AC_FM01',
-        type: 'FUGR/FF',
-        uri: '/sap/bc/adt/functions/groups/zac_fgr01/fmodules/z_ac_fm01',
-        parentName: 'ZAC_FGR01',
-      },
-    ]);
-  });
-
-  /** `parentName` travels for the same reason and by the same contract. */
   it('carries a parentName through to the client', async () => {
     await handleActivateObject(context, {
       objects: [
@@ -124,11 +90,7 @@ describe('ActivateObjectLow and the address it was given', () => {
     ]);
   });
 
-  /**
-   * And nothing is invented for the objects that never needed one — which is
-   * every case that worked before this.
-   */
-  it('sends no uri where the caller gave none', async () => {
+  it('names an object of its own by its type and name alone', async () => {
     await handleActivateObject(context, {
       objects: [
         { name: 'ZCL_A', type: 'CLAS/OC' },
@@ -144,14 +106,13 @@ describe('ActivateObjectLow and the address it was given', () => {
 
   /**
    * A function module's reference names its group (`IAdtCodedReference`,
-   * adt-clients 39): without `parentName` — a `uri` is no address the
-   * group request reads — the group SAP's repository search names is its
+   * adt-clients 39): without `parentName` the group SAP's repository search names is its
    * parent.
    */
   it('activates a function module without its group under the group the search names', async () => {
     const result = await handleActivateObject(context, {
       objects: [
-        { name: 'Z_AC_FM01', type: 'FUGR/FF', uri: '/sap/bc/adt/x' },
+        { name: 'Z_AC_FM01', type: 'FUGR/FF' },
         { name: 'ZCL_B', type: 'CLAS/OC' },
       ],
     } as never);
@@ -178,7 +139,6 @@ describe('ActivateObjectLow and the address it was given', () => {
         {
           name: 'z_ac_fm01',
           type: 'FUGR/FF',
-          uri: '/sap/bc/adt/x',
           parentName: 'ZAC_FGR01',
         },
         { name: 'zcl_b', type: 'CLAS/OC' },

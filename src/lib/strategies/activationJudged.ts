@@ -56,22 +56,16 @@ import { createAdtClient } from '../clients';
 import {
   analyseActivation,
   type IAdtActivationFailure,
-  type IAdtStillInactive,
   readUnstatedActivation,
 } from '../readings';
-import { localName } from '../xml/tree';
-import { parseStructure, rawOf, structured } from './reading';
+import { type InactiveListRead, noteActivation } from './activationWorklist';
+import { structured } from './reading';
 import { resultsFor } from './resultSets';
 
 /** What an activation member answers through the server's result sets. */
 export type ActivationAnswer = IAdtResponse<
   ReturnType<typeof structured>,
   IAdtActivationFailure | IAdtError
->;
-
-/** The inactive list's read: the answer as it came (`wireItself`). */
-export type InactiveListRead = () => Promise<
-  IAdtResponse<IAdtWireResponse, IAdtError>
 >;
 
 /** The words 48.0.0 gave a silent checklist whose list read failed. */
@@ -92,21 +86,21 @@ export function inactiveListOn(
       .getInactiveObjects();
 }
 
-/** What one judged activation attempt answered, with the wire answer it read. */
-interface JudgedAttempt {
-  readonly answered: ActivationAnswer;
-  readonly wire?: IAdtWireResponse;
-}
-
 /**
- * One activation attempt, judged by `analyseActivation` — with the inactive
- * list when the answer leaves the outcome to it.
+ * `activate`, judged by `analyseActivation` — with the inactive list when
+ * the answer leaves the outcome to it — and noted (`noteActivation`), so the
+ * call's answer says what is still inactive of what it named. Nothing more
+ * is activated here: what is left is the caller's to activate.
  */
-async function judgedOnce(
+export async function judgedActivation(
+  context: { connection: IAbapConnection; logger?: ILogger | undefined },
   named: readonly string[],
   activate: (analyse: IAnalyse) => Promise<ActivationAnswer>,
-  readInactiveList: InactiveListRead,
-): Promise<JudgedAttempt> {
+  readInactiveList: InactiveListRead = inactiveListOn(
+    context.connection,
+    context.logger,
+  ),
+): Promise<ActivationAnswer> {
   // MIGRATION-49, "An activation sends the activation alone", Remedy:
   //   1. Call the member with an `analyse` that keeps the starting verdict
   //      and the answer, unjudged.
@@ -125,14 +119,16 @@ async function judgedOnce(
     return verdict;
   });
   // The member answered without its `analyse`: its own answer stands.
-  if (started === undefined || answer === undefined) return { answered };
+  if (started === undefined || answer === undefined) return answered;
   const wire: IAdtWireResponse = answer;
   const kind = readUnstatedActivation(wire);
 
   let verdict: IAdtError | AdtNoFailure = started;
   let given: IAdtAnalyseContext | undefined;
+  let read: Awaited<ReturnType<InactiveListRead>> | undefined;
   if (kind !== undefined) {
     const listed = await readInactiveList();
+    read = listed;
     if (listed.ok) {
       given = {
         activation: { named, inactiveObjects: listed.getResult().value },
@@ -149,151 +145,14 @@ async function judgedOnce(
       }
     }
   }
+  noteActivation(named, readInactiveList, read);
   const judged = analyseActivation(verdict, wire, given);
   // The answer rebuilt with the one judgement: no request.
-  const rebuilt = await answering(
+  return answering(
     async () => wire,
     structured,
     () => judged,
   );
-  return { answered: rebuilt, wire };
-}
-
-/**
- * The second step of a pre-audit: SAP's `ioc:inactiveObjects` answer to an
- * activation request (SAP_BASIS 751, measured in fr0ster/mcp-abap-adt#351)
- * lists the references to activate — the object, its includes and its changed
- * methods. Sending only the main object with `preauditRequested=false` is a
- * silent no-op for a class in a transportable package: `200` with an empty
- * body, which reads as activated while the class stays inactive. Eclipse posts
- * the listed references again with `preauditRequested=false`.
- *
- * Only references of the objects the activation named are posted: the answer
- * can name other objects, which are not the caller's to activate here.
- */
-function isInactiveObjectsAnswer(wire: IAdtWireResponse): boolean {
-  const parsed = parseStructure(rawOf(wire));
-  if (parsed === null) return false;
-  return Object.keys(parsed).some(
-    (name) => localName(name) === 'inactiveObjects',
-  );
-}
-
-/** Whether a reference SAP listed belongs to one of the activation's objects. */
-function refersToRequested(
-  reference: IAdtStillInactive,
-  named: readonly string[],
-): boolean {
-  const uri = reference.uri.toLowerCase();
-  const parentUri = reference.parentUri?.toLowerCase();
-  return named.some((target) => {
-    const base = target.toLowerCase();
-    return (
-      uri === base ||
-      uri.startsWith(`${base}/`) ||
-      uri.startsWith(`${base}#`) ||
-      parentUri === base
-    );
-  });
-}
-
-/** The XML attribute text of `value`, escaped for a double-quoted attribute. */
-function escapeXmlAttribute(value: string): string {
-  const escaped: string[] = [];
-  for (const char of value) {
-    if (char === '&') escaped.push('&amp;');
-    else if (char === '<') escaped.push('&lt;');
-    else if (char === '>') escaped.push('&gt;');
-    else if (char === '"') escaped.push('&quot;');
-    else if (char === "'") escaped.push('&apos;');
-    else escaped.push(char);
-  }
-  return escaped.join('');
-}
-
-/** The `adtcore:objectReferences` body of the follow-up activation. */
-function activationBody(references: readonly IAdtStillInactive[]): string {
-  const rows = references.map((reference) => {
-    const attributes = [
-      `adtcore:uri="${escapeXmlAttribute(reference.uri)}"`,
-      `adtcore:type="${escapeXmlAttribute(reference.type)}"`,
-      `adtcore:name="${escapeXmlAttribute(reference.name)}"`,
-      ...(reference.parentUri === undefined
-        ? []
-        : [`adtcore:parentUri="${escapeXmlAttribute(reference.parentUri)}"`]),
-    ];
-    return `  <adtcore:objectReference ${attributes.join(' ')}/>`;
-  });
-  return `<?xml version="1.0" encoding="UTF-8"?>
-<adtcore:objectReferences xmlns:adtcore="http://www.sap.com/adt/core">
-${rows.join('\n')}
-</adtcore:objectReferences>`;
-}
-
-/**
- * The follow-up activation: all references SAP's pre-audit listed, with
- * `preauditRequested=false`, judged as any other activation answer.
- */
-function activateListedReferences(
-  connection: IAbapConnection,
-  references: readonly IAdtStillInactive[],
-): Promise<IAdtWireResponse> {
-  return connection.makeAdtRequest({
-    url: '/sap/bc/adt/activation?method=activate&preauditRequested=false',
-    method: 'POST',
-    timeout: 0,
-    data: activationBody(references),
-    headers: {
-      Accept: 'application/xml',
-      'Content-Type': 'application/vnd.sap.adt.activation+xml',
-    },
-  });
-}
-
-/**
- * `activate`, judged by `analyseActivation` — with the inactive list when
- * the answer leaves the outcome to it. When SAP answers the pre-audit with
- * the objects still inactive, the references it listed for the requested
- * objects are posted again with `preauditRequested=false`.
- */
-export async function judgedActivation(
-  context: { connection: IAbapConnection; logger?: ILogger | undefined },
-  named: readonly string[],
-  activate: (analyse: IAnalyse) => Promise<ActivationAnswer>,
-  readInactiveList: InactiveListRead = inactiveListOn(
-    context.connection,
-    context.logger,
-  ),
-): Promise<ActivationAnswer> {
-  const first = await judgedOnce(named, activate, readInactiveList);
-  if (first.answered.ok) return first.answered;
-
-  const failure = first.answered.getError();
-  const stillInactive = 'stillInactive' in failure ? failure.stillInactive : [];
-  if (
-    first.wire === undefined ||
-    stillInactive.length === 0 ||
-    !isInactiveObjectsAnswer(first.wire)
-  ) {
-    return first.answered;
-  }
-
-  const references = stillInactive.filter((reference) =>
-    refersToRequested(reference, named),
-  );
-  if (references.length === 0) return first.answered;
-
-  const second = await judgedOnce(
-    references.map((reference) => reference.uri),
-    (analyse) =>
-      answering(
-        () => activateListedReferences(context.connection, references),
-        structured,
-        analyse,
-      ),
-    readInactiveList,
-  );
-  return second.answered;
 }
 
 /**
@@ -304,6 +163,54 @@ export async function judgedActivation(
 export function functionGroupNamed(functionGroupName: string): string[] {
   const group = buildObjectUri(functionGroupName, 'FUGR/F');
   return [group, `${group}/source/main`];
+}
+
+/**
+ * A namespaced name split into its namespace and the rest: `/NS/NAME` is
+ * `/NS/` and `NAME`. `undefined` for a name with no namespace — one not
+ * starting with `/`, or with an empty namespace or nothing after it.
+ */
+export function namespaceOf(
+  name: string,
+): { namespace: string; rest: string } | undefined {
+  if (!name.startsWith('/')) return undefined;
+  const closing = name.indexOf('/', 1);
+  if (closing <= 1 || closing === name.length - 1) return undefined;
+  return {
+    namespace: name.slice(0, closing + 1),
+    rest: name.slice(closing + 1),
+  };
+}
+
+/**
+ * The group's main program, `SAPL<group>` — a namespace stays in front:
+ * `/NS/GROUP` has `/NS/SAPLGROUP`.
+ */
+export function functionGroupMainProgram(functionGroupName: string): string {
+  const name = functionGroupName.toUpperCase();
+  const namespaced = namespaceOf(name);
+  return namespaced
+    ? `${namespaced.namespace}SAPL${namespaced.rest}`
+    : `SAPL${name}`;
+}
+
+/**
+ * The uris a group activation's references are listed under: each its own
+ * address, and for a function group's main program the group's
+ * `source/main` too, where SAP lists it.
+ */
+export function namedUris(
+  references: readonly Parameters<typeof activationUri>[0][],
+): string[] {
+  return references.flatMap((reference) => {
+    const { parentName: group } = reference;
+    const uri = activationUri(reference);
+    return reference.type === 'FUGR/I' &&
+      group !== undefined &&
+      reference.name === functionGroupMainProgram(group)
+      ? [uri, `${buildObjectUri(group, 'FUGR/F')}/source/main`]
+      : [uri];
+  });
 }
 
 /**

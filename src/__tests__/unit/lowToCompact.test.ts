@@ -52,6 +52,7 @@ import { resetSystemContextCache } from '../../lib/systemContext';
 import { assertNoProperty } from '../helpers/assertions';
 import { RUNS_SERVED } from '../helpers/capabilities';
 import { holdingLockOf } from '../helpers/heldLocks';
+import { INACTIVE_LIST_READ } from '../helpers/inactiveList';
 import { listedJson } from '../helpers/listedJson';
 import {
   type LowToCompactRow,
@@ -313,7 +314,14 @@ describe('the low set → compact mapping table', () => {
     it(
       format('%s: the compact call sends the same requests', _tool),
       async () => {
-        assert.deepStrictEqual(await compactRequests(row), row.low_requests);
+        const sent = await compactRequests(row);
+        // An activation is followed by the list of inactive objects, which
+        // the low tools did not read (#500).
+        const activates = row.low_requests?.some((request) =>
+          request.url.startsWith('/sap/bc/adt/activation?'),
+        );
+        if (activates) assert.deepStrictEqual(sent.pop(), INACTIVE_LIST_READ);
+        assert.deepStrictEqual(sent, row.low_requests);
       },
     );
   }

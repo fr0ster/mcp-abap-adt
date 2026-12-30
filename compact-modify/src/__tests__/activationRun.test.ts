@@ -5,9 +5,10 @@
  *
  * - The run path — `objects[]`, `object_adt_type`, and the single types the
  *   per-object activation does not map — is the one `POST
- *   /sap/bc/adt/activation/runs`, answered `{ run_id }`: accepted, no
- *   verdict yet. No status read, no results read, no timer.
- * - The single-object path stays the one `POST /sap/bc/adt/activation`.
+ *   /sap/bc/adt/activation/runs`, answered `{ run_id, note }`: accepted,
+ *   no verdict yet. No status read, no results read, no timer.
+ * - The single-object path is the one `POST /sap/bc/adt/activation`, then the
+ *   list of inactive objects.
  * - `HandlerWrite` `action: 'activation_status'` and `action:
  *   'activation_results'` read the run by `run_id`: one request each, SAP's
  *   document as it came.
@@ -32,7 +33,9 @@ import {
   type Mode,
 } from '../../../src/__tests__/helpers/batchHarness';
 import { callActivate } from '../../../src/__tests__/helpers/handlerWriteCalls';
+import { INACTIVE_LIST_URL } from '../../../src/__tests__/helpers/inactiveList';
 import { RUN_START_WITHOUT_ID } from '../../../src/handlers/common/low/handleActivateObject';
+import { RUN_NOT_ENDED_WORDS } from '../../../src/lib/strategies/activationParts';
 
 // The process declares its system type, as every launcher requires: the ADT
 // client is the declared variant's (`variantOf`), never a default.
@@ -164,6 +167,7 @@ describe('compact HandlerWrite activate: a function module, its group checked, t
       assert.equal(documented.sent[1]?.startsWith(RUN_POST), true);
       assert.deepStrictEqual(jsonOf(documented.answer), {
         run_id: 'RUN_PLACEHOLDER',
+        note: RUN_NOT_ENDED_WORDS,
       });
       // SAP refused the metadata read: no run is started.
       assert.deepStrictEqual(refused.sent, [metadata]);
@@ -188,6 +192,7 @@ describe('compact HandlerWrite activate: an activation run is started in one req
         assert.notEqual(documented.answer?.isError, true);
         assert.deepStrictEqual(jsonOf(documented.answer), {
           run_id: 'RUN_PLACEHOLDER',
+          note: RUN_NOT_ENDED_WORDS,
         });
         assert.equal(refused.answer?.isError, true);
         assert.equal(jsonOf(refused.answer).status, 404);
@@ -229,7 +234,7 @@ describe('compact HandlerWrite activate: an activation run is started in one req
     });
   }
 
-  it('the single-object path is unchanged (one request)', async () => {
+  it('the single-object path: one activation, then the list of inactive objects', async () => {
     const args = { object_type: 'CLASS', object_name: 'CLAS_A' };
     const body = corpusBody('activation-success-verdict--01-activation');
     const [held, documented, refused] = await Promise.all(
@@ -240,8 +245,9 @@ describe('compact HandlerWrite activate: an activation run is started in one req
       held.sent[0].startsWith('POST /sap/bc/adt/activation?method=activate'),
       true,
     );
-    assert.deepStrictEqual(documented.sent, held.sent);
-    assert.deepStrictEqual(refused.sent, held.sent);
+    const chain = [...held.sent, `GET ${INACTIVE_LIST_URL}`];
+    assert.deepStrictEqual(documented.sent, chain);
+    assert.deepStrictEqual(refused.sent, chain);
     assert.notEqual(documented.answer?.isError, true);
     assertNoProperty(jsonOf(documented.answer), 'run_id');
   });

@@ -373,7 +373,7 @@ per request.
 - `headings` — update: The list header and four column headers (programs and function groups); a heading given empty or left out is deleted.
 - `source_hash` — update: With part edits: the source_hash of the version the diff rests on, as the part read gave it, or as update gave it after a change not yet activated.
 - `edits` — update: With part edits: the edits to apply, at least one, each to its own place.
-- `object_adt_type` — activate: The ADT type code of one object to activate, for a type object_type does not name.
+- `object_adt_type` — activate: The ADT type code of one object to activate, for a type object_type does not name, or a class's part as in objects.
 - `preaudit` — activate: Run pre-audit checks before activation.
 - `object_type` — create, update, delete, lock, unlock: required. activate: optional. The object's type. SERVICE_BINDING publishes or unpublishes the binding. MESSAGE_CLASS updates its description under a lock of its own. MESSAGE_CLASS_MESSAGE updates one message under locks of its own, creating it when the message class lacks it. CDS_UNIT_TEST deletes the CDS view's global test class whole. MESSAGE_CLASS deletes its messages with it.
 - `object_name` — create, update, delete, lock, unlock: required. activate: optional. The exact name of the object.

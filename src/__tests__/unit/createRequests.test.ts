@@ -27,6 +27,7 @@ import { writeTypesOf } from '../../lib/compact/write/definitions';
 import { listedTool, statedEnvironment } from '../../lib/listedTool';
 import { resetSystemContextCache } from '../../lib/systemContext';
 import { corpusBody } from '../helpers/adtCorpus';
+import { INACTIVE_LIST_URL } from '../helpers/inactiveList';
 import { jsonFind, listedJson } from '../helpers/listedJson';
 import {
   type PinnedRequest,
@@ -441,7 +442,9 @@ describe('CreateDataElement activates what it created', () => {
         expected: 'none',
       });
       const requests = recording.requests;
-      const last = requests[requests.length - 1];
+      // The last write; the list of inactive objects is read after it.
+      const last = requests[requests.length - 2];
+      assert.equal(requests[requests.length - 1]?.url, INACTIVE_LIST_URL);
       assert.equal(last?.method, 'POST');
       assert.equal(last?.url.startsWith('/sap/bc/adt/activation?'), true);
       assert.ok(last?.body?.includes('adtcore:name="ZPIN_DTEL"'));

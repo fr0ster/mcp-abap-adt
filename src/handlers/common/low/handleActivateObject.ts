@@ -47,10 +47,9 @@ import { DETAIL_LEVELS } from '../../../lib/detail/levels';
  * 18.x wrapper's own invention (an internal poll loop); ADT never promised
  * it, so this is not a capability this migration lost. The fallback answers
  * what the protocol actually said: accepted or not, by whether a run id
- * came back, and it points a caller at `GetInactiveObjects` — the tool this
- * server already exposes for exactly this question — rather than inventing
- * a verdict this call does not have. An object still listed there after the
- * run is one that did not activate.
+ * came back, and it says that what is still inactive was not read
+ * (`RUN_NOT_ENDED_WORDS`) rather than inventing a verdict this call does not
+ * have.
  *
  * What genuinely IS a gap, and stays one on this path: `activateObjectsGroup`
  * cannot judge a refusal the way every per-object `activate()` above does.
@@ -80,6 +79,7 @@ import { buildObjectUri, TEXT_ELEMENTS } from '@mcp-abap-adt/adt-clients/core';
 import type {
   AdtUtilityCode,
   IAdtGroupActivationReference,
+  IAdtListedReference,
 } from '@mcp-abap-adt/interfaces-adt';
 import type { IServerAdtClient } from '../../../lib/adtClientContract';
 import { withAdtHeaders } from '../../../lib/adtHeaders/withAdtHeaders';
@@ -106,7 +106,12 @@ import {
   namesItsParent,
   notAccepted,
 } from '../../../lib/adtTypeCode';
-import { answer, answerFailure, type McpResult } from '../../../lib/answer';
+import {
+  type AnswerContext,
+  answer,
+  answerFailure,
+  type McpResult,
+} from '../../../lib/answer';
 import {
   createAdtClient,
   createOnPremAdtClient,
@@ -120,7 +125,15 @@ import {
   activationUri,
   functionGroupNamed,
   judgedActivation,
+  namedUris,
 } from '../../../lib/strategies/activationJudged';
+import {
+  listedParts,
+  PARTS_SENTENCE,
+  parentRequired,
+  separateParts,
+  startedActivationAnswer,
+} from '../../../lib/strategies/activationParts';
 import {
   type ActivationMessage,
   type ActivationRunOutcome,
@@ -128,6 +141,7 @@ import {
   awaitActivationRun,
   isRefusal,
 } from '../../../lib/strategies/activationRun';
+import type { ActivationPart } from '../../../lib/strategies/activationWorklist';
 import {
   DETAIL_WORDS,
   detailOf,
@@ -163,7 +177,7 @@ type SingleActivationApi =
  * (`SINGLE_ACTIVATION_NAMES`).
  */
 export function preauditDescription(variant: ProjectionVariant): string {
-  return `Request pre-audit before activation. Default: true. Sent as preauditRequested on both paths, single-object activation and group activation. With true a system may answer the objects still inactive and activate nothing; the server then posts the references listed for the named objects again with false. These codes and kinds (either case) and names (lower case) take single-object activation: ${[...SINGLE_ACTIVATION[variant], ...SINGLE_ACTIVATION_NAMES[variant]].join(', ')}. So does a main type or a search name standing for one of these codes; any other call is a group activation.`;
+  return `Request pre-audit before activation. Default: true. Sent as preauditRequested on both paths, single-object activation and group activation. With true a system may answer the objects still inactive and activate nothing. These codes and kinds (either case) and names (lower case) take single-object activation: ${[...SINGLE_ACTIVATION[variant], ...SINGLE_ACTIVATION_NAMES[variant]].join(', ')}. So does a main type or a search name standing for one of these codes; any other call is a group activation.`;
 }
 
 /**
@@ -186,7 +200,7 @@ export function activationTypeDescription(variant: ProjectionVariant): string {
   const kinds = SINGLE_ACTIVATION[variant].filter(
     (name) => !name.includes('/') && !named.has(name),
   );
-  return `Object type: an ADT type code (either case), or a name standing for one (in brackets after it): ${codesWithNames(ACTIVATION_CODES[variant], ACTIVATION_NAMES[variant])}. One object alone may also be named ${kinds.join(', ')}. ${TEXT_ELEMENTS_SENTENCE} ${NAME_CASE_SENTENCE} ${MAIN_TYPE_SENTENCE}`;
+  return `Object type: an ADT type code (either case), or a name standing for one (in brackets after it): ${codesWithNames(ACTIVATION_CODES[variant], ACTIVATION_NAMES[variant])}. One object alone may also be named ${kinds.join(', ')}. ${TEXT_ELEMENTS_SENTENCE} ${PARTS_SENTENCE} ${NAME_CASE_SENTENCE} ${MAIN_TYPE_SENTENCE}`;
 }
 
 export const TOOL_DEFINITION = {
@@ -210,7 +224,6 @@ function activateObjectSchema(variant: ProjectionVariant) {
         z.object({
           name: z.string().describe('Object name in uppercase'),
           type: z.string().describe(activationTypeDescription(variant)),
-          uri: z.string().optional().describe('Optional ADT URI'),
           parentName: z
             .string()
             .optional()
@@ -218,7 +231,7 @@ function activateObjectSchema(variant: ProjectionVariant) {
         }),
       )
       .describe(
-        "Array of objects to activate. Each object must have 'name' and 'type'. URI is optional.",
+        "Array of objects to activate. Each object must have 'name' and 'type', and 'parentName' where its type needs one.",
       ),
     preaudit: z.boolean().optional().describe(preauditDescription(variant)),
     detail: z
@@ -236,23 +249,26 @@ function activateObjectSchema(variant: ProjectionVariant) {
 export interface ActivationObject {
   name: string;
   type: string;
-  uri?: string;
   parentName?: string;
 }
 
 /**
  * A group activation's references, typed by the variant they are sent on
  * (`IAdtGroupActivationReference<V>`): the codes a group activation takes
- * there, each naming its parent where the tables give its code one.
+ * there, each naming its parent where the tables give its code one. `parts`
+ * are the ones no name addresses: SAP's list of inactive objects gives their
+ * references (`listedParts`).
  */
 export type GroupActivation =
   | {
       readonly variant: 'onprem';
       readonly references: IAdtGroupActivationReference<'onprem'>[];
+      readonly parts?: readonly ActivationPart[];
     }
   | {
       readonly variant: 'cloud';
       readonly references: IAdtGroupActivationReference<'cloud'>[];
+      readonly parts?: readonly ActivationPart[];
     };
 
 /**
@@ -303,12 +319,16 @@ export function activationPlan(
   sent: readonly ActivationObject[],
   variant: ProjectionVariant,
 ): ActivationPlan | string {
-  const objects = sent.map((obj) => ({
+  const separated = separateParts(sent);
+  if (typeof separated === 'string') return separated;
+  const { parts } = separated;
+  const objects = separated.objects.map((obj) => ({
     ...obj,
     type: activationTextOf(obj.type, variant),
   }));
+  const withParts = parts.length === 0 ? {} : { parts };
   const [only] = objects;
-  if (objects.length === 1 && only !== undefined) {
+  if (sent.length === 1 && only !== undefined) {
     const single = acceptedOf(only.type, SINGLE_ACTIVATION[variant]);
     if (single !== undefined) {
       return {
@@ -325,7 +345,7 @@ export function activationPlan(
     );
     return typeof references === 'string'
       ? references
-      : { group: { variant, references } };
+      : { group: { variant, references, ...withParts } };
   }
   const references = groupReferences(
     objects,
@@ -335,7 +355,7 @@ export function activationPlan(
   );
   return typeof references === 'string'
     ? references
-    : { group: { variant, references } };
+    : { group: { variant, references, ...withParts } };
 }
 
 /**
@@ -372,7 +392,7 @@ function groupReferences<C extends AdtUtilityCode, N extends TypeName>(
   const unaddressed = references.find((obj) => !namesItsParent(obj));
   return unaddressed === undefined
     ? addressed
-    : `objects[].parentName is required for ${unaddressed.name} (${unaddressed.type}): the name of the object it belongs to; nothing was sent`;
+    : parentRequired(unaddressed.name, unaddressed.type);
 }
 
 /**
@@ -407,6 +427,7 @@ function textElementsAddress(
 function startGroupActivation(
   context: HandlerContext,
   group: GroupActivation,
+  listed: readonly IAdtListedReference[],
   preaudit: boolean,
 ) {
   const { connection, logger } = context;
@@ -414,13 +435,13 @@ function startGroupActivation(
     group.variant === 'onprem'
       ? createOnPremAdtClient(connection, logger)
           .getUtils(ourUtils)
-          .activateObjectsGroup(group.references, preaudit, {
+          .activateObjectsGroup([...group.references, ...listed], preaudit, {
             headers,
             analyse: analyseException,
           })
       : createAdtClient(connection, logger)
           .getUtils(ourUtils)
-          .activateObjectsGroup(group.references, preaudit, {
+          .activateObjectsGroup([...group.references, ...listed], preaudit, {
             headers,
             analyse: analyseException,
           }),
@@ -438,26 +459,38 @@ function startGroupActivation(
 function activateSynchronously(
   context: HandlerContext,
   group: GroupActivation,
+  listed: readonly IAdtListedReference[],
   preaudit: boolean,
 ) {
   const { connection, logger } = context;
   return withAdtHeaders(context, 'utils.activateObjects', (headers) =>
-    judgedActivation(context, group.references.map(activationUri), (analyse) =>
+    judgedActivation(context, activatedUris(group, listed), (analyse) =>
       group.variant === 'onprem'
         ? createOnPremAdtClient(connection, logger)
             .getUtils(ourUtils)
-            .activateObjects(group.references, preaudit, {
+            .activateObjects([...group.references, ...listed], preaudit, {
               headers,
               analyse,
             })
         : createAdtClient(connection, logger)
             .getUtils(ourUtils)
-            .activateObjects(group.references, preaudit, {
+            .activateObjects([...group.references, ...listed], preaudit, {
               headers,
               analyse,
             }),
     ),
   );
+}
+
+/** The uris a group activation names, its parts' as SAP lists them. */
+function activatedUris(
+  group: GroupActivation,
+  listed: readonly IAdtListedReference[],
+): string[] {
+  return [
+    ...namedUris(group.references),
+    ...listed.map((reference) => reference.listed.uri),
+  ];
 }
 
 /** What a group activation answered: a run, or the synchronous document. */
@@ -667,7 +700,6 @@ export async function withModuleParents(
   objects: readonly {
     readonly type: string;
     readonly name: string;
-    readonly uri?: string | undefined;
     readonly parentName?: string | undefined;
   }[],
 ): Promise<
@@ -676,7 +708,6 @@ export async function withModuleParents(
       readonly objects: {
         type: string;
         name: string;
-        uri?: string;
         parentName?: string;
       }[];
     }
@@ -684,7 +715,6 @@ export async function withModuleParents(
   const named: {
     type: string;
     name: string;
-    uri?: string;
     parentName?: string;
   }[] = [];
   for (const obj of objects) {
@@ -697,7 +727,6 @@ export async function withModuleParents(
     named.push({
       type: obj.type,
       name: obj.name.toUpperCase(),
-      ...(obj.uri ? { uri: obj.uri } : {}),
       ...(parentName ? { parentName } : {}),
     });
   }
@@ -728,29 +757,9 @@ export async function handleActivateObject(
   const detail = detailOf(args);
   const client = createAdtClient(connection, logger);
 
-  // **`uri` is carried, not dropped — and today nothing downstream reads
-  // it.** The schema above has advertised it since this handler existed,
-  // "Optional ADT URI", and this mapping kept only the type and the name, so
-  // a caller who supplied one was answered as though they had not. Accepting
-  // a field and discarding it is wrong whoever reads it next, which is the
-  // whole reason to carry it.
-  //
-  // What it does NOT do is fix addressing, and saying so here saves the next
-  // person the two measurements it took: `activateObjectsGroup` builds the
-  // reference with `buildObjectUri(name, type, parentName)` and never looks
-  // at `uri`; and for `fugr/ff` that builder addresses the module under
-  // `parentName` and throws without it (adt-clients 25), never reading a
-  // `GROUP|MODULE` name as the group. A function module is therefore
-  // activated by naming its group in `parentName`, not by supplying an
-  // address.
-  //
-  // `parentName` travels by the same contract — "Owning object, where the
-  // reference is to a part of one" — and is read for the types whose builder
-  // uses it.
-  //
-  // Neither is invented when absent: an object the client can address from a
-  // name is unaffected, which is every case that worked before.
-  //
+  // An object is named by its type, name and parent, never by a uri: the
+  // library builds the address of what a name addresses, and SAP's own list
+  // gives the reference of a class's part (`listedParts`).
   // A function module given without its group (no `parentName`) is
   // activated under the group SAP's repository search names
   // (`withModuleParents`).
@@ -791,6 +800,9 @@ export async function handleActivateObject(
   // The inactive list read after a silent results checklist is judged on
   // the wire as it came (`stillInactiveAmong`).
   const utils = client.getUtils({ ...ourUtils, inactive: wireItself });
+  const parts = await listedParts(context, plan.group.parts, { tool, detail });
+  if ('answered' in parts) return parts.answered;
+  const { listed } = parts;
   return answer(
     { tool, detail },
     async () => {
@@ -804,24 +816,38 @@ export async function handleActivateObject(
       // Which endpoint: the system's capability map (its logon's
       // discovery); no discovery is read here.
       if (activationRouteOf(context) === 'classic') {
-        const done = await activateSynchronously(context, plan.group, preaudit);
+        const done = await activateSynchronously(
+          context,
+          plan.group,
+          listed,
+          preaudit,
+        );
         if (!done.ok) return failedWith<GroupAnswer>(done.getError());
         return succeededWith<GroupAnswer>({
           synchronous: done.getResult().value,
         });
       }
-      const started = await startGroupActivation(context, plan.group, preaudit);
+      const started = await startGroupActivation(
+        context,
+        plan.group,
+        listed,
+        preaudit,
+      );
       if (!started.ok) return failedWith<GroupAnswer>(started.getError());
       const runId = started.getResult().value;
       const outcome = await awaitActivationRun(
         utils,
         runId,
         analyseException,
-        plan.group.references.map((reference) => ({
-          name: reference.name,
-          type: reference.type,
-          uri: activationUri(reference),
-        })),
+        [
+          ...plan.group.references.map((reference) => ({
+            name: reference.name,
+            type: reference.type,
+            uri: activationUri(reference),
+          })),
+          ...listed.map((reference) => reference.listed),
+        ],
+        activatedUris(plan.group, listed),
       );
       // Reading the run failed: the method's error as it is, with its step.
       if (outcome.failure !== undefined)
@@ -984,9 +1010,8 @@ function runAnswer(
         'queued at all.'
       : activated
         ? `Activation run ${outcome.runId} finished for ${activationObjects.length} object(s) with no ` +
-          'error-severity message. GetInactiveObjects is still the answer to "is it active ' +
-          'now": an object can stay listed for scope rather than for failure — activating a ' +
-          "function group clears the regenerated include, not the group's own entry."
+          "error-severity message. still_inactive, where present, names what SAP's list of " +
+          'inactive objects still holds of them.'
         : `Activation run ${outcome.runId} finished without activating ${activationObjects.length} ` +
           'object(s): its results say activationExecuted="false"' +
           (outcome.messages.length === 0
@@ -1070,15 +1095,23 @@ export async function activatePlanOnce(
       preaudit,
       'HandlerWrite',
     );
+  const asked: AnswerContext = { tool: 'HandlerWrite', detail: 'terse' };
+  const parts = await listedParts(context, plan.group.parts, asked);
+  if ('answered' in parts) return parts.answered;
   return answer(
-    { tool: 'HandlerWrite', detail: 'terse' },
+    asked,
     async () => {
       const refused = await checkModuleReferences(
         context,
         plan.group.references,
       );
       if (refused !== undefined) return refused;
-      const started = await startGroupActivation(context, plan.group, preaudit);
+      const started = await startGroupActivation(
+        context,
+        plan.group,
+        parts.listed,
+        preaudit,
+      );
       if (!started.ok) {
         return failedWith<string>(
           withStep(started.getError(), START_ACTIVATION_RUN),
@@ -1099,9 +1132,4 @@ export async function activatePlanOnce(
     },
     startedActivationAnswer,
   );
-}
-
-/** A started activation run's answer: the id its status and results are read by. */
-export function startedActivationAnswer(runId: string) {
-  return { run_id: runId };
 }

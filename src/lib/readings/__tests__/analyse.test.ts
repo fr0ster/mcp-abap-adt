@@ -583,7 +583,7 @@ describe('analyseActivation answers every row of the activation table', () => {
   const GROUP = '/sap/bc/adt/functions/groups/zact751p9325';
   const PROBE = '/sap/bc/adt/oo/classes/zcl_act751_probe_9335';
 
-  it('751: an ioc answer is not activated, its 8 objects named', () => {
+  it('751: an ioc answer is not activated, its objects named', () => {
     const verdict = activationFailure(
       analyseActivation(
         ADT_NO_FAILURE,
@@ -591,7 +591,7 @@ describe('analyseActivation answers every row of the activation table', () => {
       ),
     );
     assertContains(verdict.message, 'SAP answered the objects still inactive');
-    assertLength(verdict.stillInactive, 8);
+    assertLength(verdict.stillInactive, 2);
     assertEqual(verdict.stillInactive[0], {
       uri: '/sap/bc/adt/oo/classes/zcl_ai_act_probe',
       type: 'CLAS/OC',

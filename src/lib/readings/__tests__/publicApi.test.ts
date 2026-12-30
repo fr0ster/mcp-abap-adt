@@ -61,6 +61,7 @@ describe('the index', () => {
       'feedSystemMessages',
       'feedVariants',
       'isIndeterminateWalkAnswer',
+      'listedObjects',
       'objectVersions',
       'profilerDbAccesses',
       'profilerHitList',

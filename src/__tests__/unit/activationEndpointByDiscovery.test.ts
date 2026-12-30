@@ -30,6 +30,7 @@ import { declareSystemKind } from '../../lib/systemKind';
 import { corpusBody } from '../helpers/adtCorpus';
 import { assertMatchObject } from '../helpers/assertions';
 import { mapOfDiscovery } from '../helpers/capabilities';
+import { INACTIVE_LIST_URL, NOTHING_INACTIVE } from '../helpers/inactiveList';
 import { setSystemContext } from '../helpers/processSystemContext';
 
 const RUN_ID = 'RUN0001';
@@ -111,6 +112,8 @@ function system(
       };
     if (url.startsWith(`/sap/bc/adt/activation/results/${RUN_ID}`))
       return { status: 200, data: ACTIVATED };
+    if (url === INACTIVE_LIST_URL)
+      return { status: 200, data: NOTHING_INACTIVE };
     if (url.startsWith('/sap/bc/adt/activation?')) return activation;
     return { status: 200 };
   };
@@ -176,6 +179,7 @@ describe("the group endpoint, from the system's capability map", () => {
       'POST /sap/bc/adt/activation/runs',
       `GET /sap/bc/adt/activation/runs/${RUN_ID}`,
       `GET /sap/bc/adt/activation/results/${RUN_ID}`,
+      `GET ${INACTIVE_LIST_URL}`,
     ]);
   });
 
@@ -195,7 +199,10 @@ describe("the group endpoint, from the system's capability map", () => {
         );
         assert.equal(read(result).isError, false);
         assertMatchObject(read(result).payload, { activated: true });
-        assert.deepStrictEqual(requests, ['POST /sap/bc/adt/activation']);
+        assert.deepStrictEqual(requests, [
+          'POST /sap/bc/adt/activation',
+          `GET ${INACTIVE_LIST_URL}`,
+        ]);
       },
     );
   }
@@ -203,7 +210,10 @@ describe("the group endpoint, from the system's capability map", () => {
   it('no map (no discovery adopted): unknown, one POST /activation, no discovery read', async () => {
     const { result, requests } = await activateGroup(system(NO_DISCOVERY));
     assert.equal(read(result).isError, false);
-    assert.deepStrictEqual(requests, ['POST /sap/bc/adt/activation']);
+    assert.deepStrictEqual(requests, [
+      'POST /sap/bc/adt/activation',
+      `GET ${INACTIVE_LIST_URL}`,
+    ]);
   });
 
   it('a 404 from /activation/runs is the answer: nothing is posted elsewhere', async () => {
@@ -272,7 +282,10 @@ describe('an empty 200 from /activation: activated, at every detail', () => {
       isError: false,
       payload: { activated: true },
     });
-    assert.deepStrictEqual(requests, ['POST /sap/bc/adt/activation']);
+    assert.deepStrictEqual(requests, [
+      'POST /sap/bc/adt/activation',
+      `GET ${INACTIVE_LIST_URL}`,
+    ]);
   });
 
   for (const detail of ['terse', 'full', 'raw'] as const) {
@@ -293,7 +306,10 @@ describe('an empty 200 from /activation: activated, at every detail', () => {
           [{ name: 'ZP', type: 'PROG/P' }],
           detail,
         );
-        assert.equal(requests.at(-1), 'POST /sap/bc/adt/activation');
+        assert.deepStrictEqual(requests.slice(-2), [
+          'POST /sap/bc/adt/activation',
+          `GET ${INACTIVE_LIST_URL}`,
+        ]);
         assert.equal('isError' in result && result.isError === true, false);
         if (detail !== 'raw') {
           assert.deepStrictEqual(read(result).payload, { activated: true });

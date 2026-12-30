@@ -62,16 +62,24 @@ export async function handleCheckProgram(
 
   return answer(
     { tool: 'CheckProgramLow', detail },
-    () =>
-      withAdtHeaders(context, 'program.check', (headers) => {
-        const program = createAdtClient(connection, logger).getProgram(
-          resultsFor(programDocuments),
-        );
-        const options = { headers, analyse: analyseCheckTool };
-        return args.version === 'inactive'
-          ? program.checkWorkingArea({ programName }, options)
-          : program.check({ programName }, 'active', options);
-      }),
+    () => {
+      const program = createAdtClient(connection, logger).getProgram(
+        resultsFor(programDocuments),
+      );
+      return args.version === 'inactive'
+        ? withAdtHeaders(context, 'program.checkWorkingArea', (headers) =>
+            program.checkWorkingArea(
+              { programName },
+              { headers, analyse: analyseCheckTool },
+            ),
+          )
+        : withAdtHeaders(context, 'program.check', (headers) =>
+            program.check({ programName }, 'active', {
+              headers,
+              analyse: analyseCheckTool,
+            }),
+          );
+    },
     project(detail, terseCheck),
   );
 }

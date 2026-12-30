@@ -37,7 +37,7 @@
   },
   "HandlerWrite": {
    "description": "5b38def37038876ce845d973d7cc3cb85fdf189bfdda521200af62b586cfe604",
-   "inputSchema": "80efbdb1a2c8e7f8dbaae37c833743667fc347164f4d8cad3c3cfc8b9d34a3f0",
+   "inputSchema": "b0d15cd7dc0e715c81c0b7b93368ea5190675ada9f103e628f97fa8b82ad2b60",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
   "HandlerTransport": {

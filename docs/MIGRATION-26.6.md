@@ -1,6 +1,6 @@
 # Migrating to 26.6.0
 
-Nine changes in 26.6.0 can break what you have. The first one touches every installation:
+Ten changes in 26.6.0 can break what you have. The first one touches every installation:
 
 - **What a start serves is chosen by two parameters**, `--set` and `--profile`, and a start without them serves less
   than before. `--set rw --profile full` gives every former tool back: see
@@ -23,6 +23,8 @@ Nine changes in 26.6.0 can break what you have. The first one touches every inst
   class. See [Where-used of a message](#where-used-of-a-message-changed).
 - **`GetIncludesList` and compact `HandlerRepository` `include_tree` are removed** (`HandlerRepository` itself is now part of `HandlerSearch`): a program's includes are its
   outline's elements of type `PROG/I`. See [The includes of a program](#the-includes-of-a-program-removed-tools).
+- **An activation takes no `uri` and answers none in `still_inactive`**, and every activating call reads SAP's list of
+  inactive objects once more. See [Activation and what stays inactive](#activation-and-what-stays-inactive-changed).
 
 The release also adds the MCP 2026-07-28 era. If an access list or a profile of yours names a
 compact transport tool, see [Compact transport writes](#compact-transport-writes-under-one-name), and if one names
@@ -943,3 +945,36 @@ empty list: name the message as `MSAG/NN`.
 program or group with nothing inactive now answers no error; before, SAP answered "The
 REPORT/PROGRAM statement is missing, or the program type is INCLUDE.". Remove any code that ignored
 that error or repeated the check with `active`.
+
+## Activation and what stays inactive (changed)
+
+**Input.** `ActivateObjectLow` `objects[]` and compact `HandlerWrite` `activate` (`uri`, `objects[].uri`) no longer
+take a `uri`. Name the object by its type, its name and, for a part, its parent (`parentName`; compact `parent_name`).
+The types SAP lists for a class's parts are accepted too, with the class as parent:
+
+| Part | `type` |
+|---|---|
+| local definitions, implementations, macros, test classes | `CLAS/OCN/definitions`, `CLAS/OCN/implementations`, `CLAS/OCN/macros`, `CLAS/OCN/testclasses` |
+| public, protected, private section | `CLAS/OSU`, `CLAS/OSO`, `CLAS/OSI` |
+| a method, by its own name | `CLAS/OM/public`, `CLAS/OM/protected`, `CLAS/OM/private` |
+
+A part must be in SAP's list of inactive objects. One that is not is refused with `error: "not_in_worklist"`, and
+`listed` holds what SAP lists for that class; no activation is sent, for the other objects of the call either.
+
+**Answer.** Every call that activates reads the list once after its last activation (one more
+`GET /sap/bc/adt/activation/inactiveobjects`), refused or not, and answers:
+
+| Field | When | What |
+|---|---|---|
+| `still_inactive` | something of the call's objects is still inactive | rows `{ type, name, parent }`; before `{ name, type, uri, parent_uri }`, and only on some refusals |
+| `note` | a row is an object with parts of its own (a class, a group, a program) | SAP keeps that row while any of its parts is inactive: it does not say the object's own source is |
+| `worklist_unread` | the list was not read | SAP's answer to the read; what is still inactive is not known |
+
+A successful activation can carry `still_inactive`: a program activated alone leaves its changed text elements
+inactive. Nothing more is activated by itself; send the rows as `objects` of the next activation (`parent` as
+`parentName`, compact `parent_name`). A terse answer that was a bare text is `{ result, still_inactive }` when there is
+something to say, and the text as before when there is not.
+
+A call that starts a run and does not wait for it answers `{ run_id, note }`, was `{ run_id }`: the list was not read.
+
+In batch mode an activation of one object is two requests, the list's read in a later envelope.

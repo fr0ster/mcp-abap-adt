@@ -122,8 +122,9 @@ describe('the compact capability split holds across the packages', () => {
       peerDependencies?: Record<string, string>;
       optionalDependencies?: Record<string, string>;
     };
-    // Every field an install reads names lib alone — a peer, since the
-    // binary package owns lib (one copy per install tree).
+    // Of ours every field an install reads names lib alone — a peer, since
+    // the binary package owns lib (one copy per install tree); zod is what
+    // its sources import.
     assert.deepStrictEqual(
       {
         dependencies: Object.keys(manifest.dependencies ?? {}),
@@ -131,7 +132,7 @@ describe('the compact capability split holds across the packages', () => {
         optionalDependencies: Object.keys(manifest.optionalDependencies ?? {}),
       },
       {
-        dependencies: [],
+        dependencies: ['zod'],
         peerDependencies: ['@mcp-abap-adt/lib'],
         optionalDependencies: [],
       },

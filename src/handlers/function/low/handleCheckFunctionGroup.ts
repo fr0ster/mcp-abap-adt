@@ -60,16 +60,24 @@ export async function handleCheckFunctionGroup(
 
   return answer(
     { tool: 'CheckFunctionGroupLow', detail },
-    () =>
-      withAdtHeaders(context, 'functionGroup.check', (headers) => {
-        const group = createAdtClient(connection, logger).getFunctionGroup(
-          resultsFor(functionGroupDocuments),
-        );
-        const options = { headers, analyse: analyseCheckTool };
-        return args.version === 'inactive'
-          ? group.checkWorkingArea({ functionGroupName }, options)
-          : group.check({ functionGroupName }, 'active', options);
-      }),
+    () => {
+      const group = createAdtClient(connection, logger).getFunctionGroup(
+        resultsFor(functionGroupDocuments),
+      );
+      return args.version === 'inactive'
+        ? withAdtHeaders(context, 'functionGroup.checkWorkingArea', (headers) =>
+            group.checkWorkingArea(
+              { functionGroupName },
+              { headers, analyse: analyseCheckTool },
+            ),
+          )
+        : withAdtHeaders(context, 'functionGroup.check', (headers) =>
+            group.check({ functionGroupName }, 'active', {
+              headers,
+              analyse: analyseCheckTool,
+            }),
+          );
+    },
     project(detail, terseCheck),
   );
 }

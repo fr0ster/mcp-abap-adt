@@ -135,15 +135,14 @@ describe('ActivateClassLow', () => {
         payload.message.includes('SAP answered the objects still inactive'),
     );
     assert.ok(Array.isArray(payload.still_inactive));
-    assert.equal(payload.still_inactive.length, 8);
+    assert.equal(payload.still_inactive.length, 2);
     assert.ok(Array.isArray(payload.still_inactive));
     assert.ok(
       payload.still_inactive.some((e) =>
         isDeepStrictEqual(e, {
           name: 'ZCL_AI_ACT_PROBE',
           type: 'CLAS/OCN/definitions',
-          uri: '/sap/bc/adt/oo/classes/zcl_ai_act_probe/includes/definitions',
-          parent_uri: '/sap/bc/adt/oo/classes/zcl_ai_act_probe',
+          parent: 'ZCL_AI_ACT_PROBE',
         }),
       ),
     );
@@ -165,7 +164,6 @@ describe('ActivateObjects, one object', () => {
         isDeepStrictEqual(e, {
           name: 'ZCL_AI_ACT_PROBE',
           type: 'CLAS/OC',
-          uri: '/sap/bc/adt/oo/classes/zcl_ai_act_probe',
         }),
       ),
     );
@@ -188,13 +186,11 @@ describe('ActivateObjects, one object', () => {
       {
         name: 'ZACT751P9325',
         type: 'FUGR/F',
-        uri: '/sap/bc/adt/functions/groups/zact751p9325',
       },
       {
         name: 'SAPLZACT751P9325',
         type: 'FUGR/I',
-        uri: '/sap/bc/adt/functions/groups/zact751p9325/source/main',
-        parent_uri: '/sap/bc/adt/functions/groups/zact751p9325',
+        parent: 'ZACT751P9325',
       },
     ]);
     assert.ok(requests.includes('GET /sap/bc/adt/activation/inactiveobjects'));
@@ -227,6 +223,6 @@ describe('UpdateClass with activate: true', () => {
     const payload = payloadOf(result);
     assert.equal(payload.step, 'activate');
     assert.ok(Array.isArray(payload.still_inactive));
-    assert.equal(payload.still_inactive.length, 8);
+    assert.equal(payload.still_inactive.length, 2);
   });
 });

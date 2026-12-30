@@ -5,6 +5,7 @@
  * ceiling (§5.3), script-only by value and on the derived routes, and the
  * identity when nothing is configured.
  */
+
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import * as z from 'zod';
@@ -46,6 +47,7 @@ import {
   scriptEligible,
 } from '../../../lib/scriptRuns/eligibility';
 import { isScriptRunTool } from '../../../lib/scriptRuns/tools';
+import { ACTIVATION_PART_TYPES } from '../../../lib/strategies/activationWorklist';
 import { declareSystemKind } from '../../../lib/systemKind';
 import { fullToolSet } from '../../../lib/toolSet';
 import {
@@ -299,7 +301,7 @@ describe('a compact call that names no value, under a profile', () => {
     for (const value of ['CLASS', 'BEHAVIOR_IMPLEMENTATION']) {
       assert.deepEqual(
         codesListed([`HandlerWrite.activate.${value}`], 'onprem'),
-        new Set(['CLAS/OC']),
+        new Set(['CLAS/OC', ...ACTIVATION_PART_TYPES]),
         value,
       );
     }
@@ -311,7 +313,11 @@ describe('a compact call that names no value, under a profile', () => {
       const profile = values.map((value) => `HandlerWrite.activate.${value}`);
       assert.deepEqual(
         codesListed(profile, variant),
-        new Set(values.map((value) => COMPACT_ACTIVATE_ROUTES[value])),
+        // A class's parts go with the class (#500).
+        new Set([
+          ...values.map((value) => COMPACT_ACTIVATE_ROUTES[value]),
+          ...ACTIVATION_PART_TYPES,
+        ]),
       );
     }
     const all = COMPACT_ACTIVATE.onprem;

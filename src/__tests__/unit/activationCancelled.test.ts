@@ -23,6 +23,7 @@ import { handleActivateObjects as handleActivateObjectsOf } from '../../handlers
 import { handleActivateObject as handleActivateObjectOf } from '../../handlers/common/low/handleActivateObject';
 import { handleGetActivationResults } from '../../handlers/common/readonly/handleGetActivationRun';
 import type { HandlerContext } from '../../lib/handlers/interfaces';
+import { RUN_NOT_ENDED_WORDS } from '../../lib/strategies/activationParts';
 import {
   activationExecutedOf,
   activationMessagesOf,
@@ -34,6 +35,7 @@ import { declareSystemKind } from '../../lib/systemKind';
 import { corpusBody } from '../helpers/adtCorpus';
 import { RUNS_SERVED } from '../helpers/capabilities';
 import { callActivate } from '../helpers/handlerWriteCalls';
+import { INACTIVE_LIST_URL } from '../helpers/inactiveList';
 import { setSystemContext } from '../helpers/processSystemContext';
 import { recordingConnection } from '../helpers/recordingConnection';
 
@@ -87,8 +89,7 @@ const REFUSED =
 const RUN_ID = 'RUN0001';
 
 /**
- * The answers of a finished run: its start, its status, its results — and,
- * read only after results that say no activation ran and give no message,
+ * The answers of a finished run: its start, its status, its results and
  * the inactive list (S/4HANA 2025's, empty: nothing left inactive).
  */
 function finishedRun(results: string) {
@@ -210,17 +211,8 @@ describe('activation answers follow SAP’s verdict', () => {
       true,
     );
     assert.ok(urls.includes(`/sap/bc/adt/activation/results/${RUN_ID}`));
-    // The inactive list follows only results that say no activation ran
-    // and give no message.
-    assert.ok(
-      urls
-        .at(-1)
-        ?.includes(
-          results === NOTHING
-            ? '/sap/bc/adt/activation/inactiveobjects'
-            : `/activation/results/${RUN_ID}`,
-        ),
-    );
+    // The inactive list is read once after the results, whatever they say.
+    assert.equal(urls.indexOf(INACTIVE_LIST_URL), urls.length - 1);
     return payloadOf(answered);
   }
 
@@ -321,7 +313,7 @@ describe('activation answers follow SAP’s verdict', () => {
     );
   }
 
-  it('HandlerActivate (compact, group form) starts the run and answers its id alone', async () => {
+  it('HandlerActivate (compact, group form) starts the run and answers its id, reading no list', async () => {
     const connection = finishedRun(CANCELLED);
     declareSystemKind(connection, 'onprem');
     const payload = payloadOf(
@@ -330,7 +322,10 @@ describe('activation answers follow SAP’s verdict', () => {
         { objects: OBJECTS },
       ),
     );
-    assert.deepStrictEqual(payload, { run_id: RUN_ID });
+    assert.deepStrictEqual(payload, {
+      run_id: RUN_ID,
+      note: RUN_NOT_ENDED_WORDS,
+    });
     assert.equal(connection.requests.length, 1);
   });
 

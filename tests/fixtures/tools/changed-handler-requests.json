@@ -9,6 +9,13 @@
           "Accept": "application/xml",
           "Content-Type": "application/vnd.sap.adt.activation+xml"
         }
+      },
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/activation/inactiveobjects",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.inactivectsobjects.v1+xml, application/xml;q=0.8"
+        }
       }
     ],
     "ended": "answered"
@@ -22,6 +29,13 @@
         "headers": {
           "Accept": "application/xml",
           "Content-Type": "application/vnd.sap.adt.activation+xml"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/activation/inactiveobjects",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.inactivectsobjects.v1+xml, application/xml;q=0.8"
         }
       }
     ],
@@ -79,6 +93,13 @@
           "Accept": "application/xml",
           "Content-Type": "application/vnd.sap.adt.activation+xml"
         }
+      },
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/activation/inactiveobjects",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.inactivectsobjects.v1+xml, application/xml;q=0.8"
+        }
       }
     ],
     "ended": "answered"
@@ -92,6 +113,13 @@
         "headers": {
           "Accept": "application/xml",
           "Content-Type": "application/xml"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/activation/inactiveobjects",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.inactivectsobjects.v1+xml, application/xml;q=0.8"
         }
       }
     ],
@@ -107,6 +135,13 @@
           "Accept": "application/xml",
           "Content-Type": "application/vnd.sap.adt.activation+xml"
         }
+      },
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/activation/inactiveobjects",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.inactivectsobjects.v1+xml, application/xml;q=0.8"
+        }
       }
     ],
     "ended": "answered"
@@ -120,6 +155,13 @@
         "headers": {
           "Accept": "application/xml",
           "Content-Type": "application/vnd.sap.adt.activation+xml"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/activation/inactiveobjects",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.inactivectsobjects.v1+xml, application/xml;q=0.8"
         }
       }
     ],
@@ -149,6 +191,13 @@
           "Accept": "application/xml",
           "Content-Type": "application/vnd.sap.adt.activation+xml"
         }
+      },
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/activation/inactiveobjects",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.inactivectsobjects.v1+xml, application/xml;q=0.8"
+        }
       }
     ],
     "ended": "answered"
@@ -162,6 +211,13 @@
         "headers": {
           "Accept": "application/xml",
           "Content-Type": "application/vnd.sap.adt.activation+xml"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/activation/inactiveobjects",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.inactivectsobjects.v1+xml, application/xml;q=0.8"
         }
       }
     ],
@@ -177,6 +233,13 @@
           "Accept": "application/xml",
           "Content-Type": "application/xml"
         }
+      },
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/activation/inactiveobjects",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.inactivectsobjects.v1+xml, application/xml;q=0.8"
+        }
       }
     ],
     "ended": "answered"
@@ -191,6 +254,13 @@
           "Accept": "application/xml",
           "Content-Type": "application/vnd.sap.adt.activation+xml"
         }
+      },
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/activation/inactiveobjects",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.inactivectsobjects.v1+xml, application/xml;q=0.8"
+        }
       }
     ],
     "ended": "answered"
@@ -204,6 +274,13 @@
         "headers": {
           "Accept": "application/xml",
           "Content-Type": "application/vnd.sap.adt.activation+xml"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/activation/inactiveobjects",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.inactivectsobjects.v1+xml, application/xml;q=0.8"
         }
       }
     ],
@@ -281,6 +358,13 @@
         "headers": {
           "Accept": "application/xml",
           "Content-Type": "application/vnd.sap.adt.activation+xml"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/activation/inactiveobjects",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.inactivectsobjects.v1+xml, application/xml;q=0.8"
         }
       }
     ],
@@ -8840,6 +8924,13 @@
           "Accept": "application/xml",
           "Content-Type": "application/vnd.sap.adt.activation+xml"
         }
+      },
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/activation/inactiveobjects",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.inactivectsobjects.v1+xml, application/xml;q=0.8"
+        }
       }
     ],
     "ended": "answered"
@@ -8853,6 +8944,13 @@
         "headers": {
           "Accept": "application/xml",
           "Content-Type": "application/vnd.sap.adt.activation+xml"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/activation/inactiveobjects",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.inactivectsobjects.v1+xml, application/xml;q=0.8"
         }
       }
     ],
@@ -8924,6 +9022,13 @@
           "Accept": "application/xml",
           "Content-Type": "application/vnd.sap.adt.activation+xml"
         }
+      },
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/activation/inactiveobjects",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.inactivectsobjects.v1+xml, application/xml;q=0.8"
+        }
       }
     ],
     "ended": "answered"
@@ -8937,6 +9042,13 @@
         "headers": {
           "Accept": "application/xml",
           "Content-Type": "application/vnd.sap.adt.activation+xml"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/activation/inactiveobjects",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.inactivectsobjects.v1+xml, application/xml;q=0.8"
         }
       }
     ],
@@ -8952,6 +9064,13 @@
           "Accept": "application/xml",
           "Content-Type": "application/xml"
         }
+      },
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/activation/inactiveobjects",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.inactivectsobjects.v1+xml, application/xml;q=0.8"
+        }
       }
     ],
     "ended": "answered"
@@ -8966,6 +9085,13 @@
           "Accept": "application/xml",
           "Content-Type": "application/vnd.sap.adt.activation+xml"
         }
+      },
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/activation/inactiveobjects",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.inactivectsobjects.v1+xml, application/xml;q=0.8"
+        }
       }
     ],
     "ended": "answered"
@@ -8979,6 +9105,13 @@
         "headers": {
           "Accept": "application/xml",
           "Content-Type": "application/vnd.sap.adt.activation+xml"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/activation/inactiveobjects",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.inactivectsobjects.v1+xml, application/xml;q=0.8"
         }
       }
     ],
@@ -9008,6 +9141,13 @@
           "Accept": "application/xml",
           "Content-Type": "application/vnd.sap.adt.activation+xml"
         }
+      },
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/activation/inactiveobjects",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.inactivectsobjects.v1+xml, application/xml;q=0.8"
+        }
       }
     ],
     "ended": "answered"
@@ -9021,6 +9161,13 @@
         "headers": {
           "Accept": "application/xml",
           "Content-Type": "application/vnd.sap.adt.activation+xml"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/activation/inactiveobjects",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.inactivectsobjects.v1+xml, application/xml;q=0.8"
         }
       }
     ],
@@ -9036,6 +9183,13 @@
           "Accept": "application/xml",
           "Content-Type": "application/xml"
         }
+      },
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/activation/inactiveobjects",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.inactivectsobjects.v1+xml, application/xml;q=0.8"
+        }
       }
     ],
     "ended": "answered"
@@ -9050,6 +9204,13 @@
           "Accept": "application/xml",
           "Content-Type": "application/vnd.sap.adt.activation+xml"
         }
+      },
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/activation/inactiveobjects",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.inactivectsobjects.v1+xml, application/xml;q=0.8"
+        }
       }
     ],
     "ended": "answered"
@@ -9063,6 +9224,13 @@
         "headers": {
           "Accept": "application/xml",
           "Content-Type": "application/vnd.sap.adt.activation+xml"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/activation/inactiveobjects",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.inactivectsobjects.v1+xml, application/xml;q=0.8"
         }
       }
     ],
@@ -9140,6 +9308,13 @@
         "headers": {
           "Accept": "application/xml",
           "Content-Type": "application/vnd.sap.adt.activation+xml"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/activation/inactiveobjects",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.inactivectsobjects.v1+xml, application/xml;q=0.8"
         }
       }
     ],
@@ -16612,6 +16787,13 @@
           "Accept": "application/xml",
           "Content-Type": "application/vnd.sap.adt.activation+xml"
         }
+      },
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/activation/inactiveobjects",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.inactivectsobjects.v1+xml, application/xml;q=0.8"
+        }
       }
     ],
     "ended": "answered"
@@ -16625,6 +16807,13 @@
         "headers": {
           "Accept": "application/xml",
           "Content-Type": "application/vnd.sap.adt.activation+xml"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/activation/inactiveobjects",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.inactivectsobjects.v1+xml, application/xml;q=0.8"
         }
       }
     ],

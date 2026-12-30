@@ -10,6 +10,7 @@ import { SINGLE_ACTIVATION } from '../../lib/adtProjections';
 import { resetSystemContextCache } from '../../lib/systemContext';
 import { declareSystemKind } from '../../lib/systemKind';
 import { RUNS_SERVED } from '../helpers/capabilities';
+import { INACTIVE_LIST_URL } from '../helpers/inactiveList';
 import { jsonAt, listedJson } from '../helpers/listedJson';
 import { setSystemContext } from '../helpers/processSystemContext';
 import { recordingConnection } from '../helpers/recordingConnection';
@@ -92,6 +93,7 @@ describe('ActivateObject: preaudit on the wire', () => {
         const urls = await activationUrls([{ name: 'ZA', type }], false);
         assert.deepStrictEqual(urls, [
           '/sap/bc/adt/activation?method=activate&preauditRequested=false',
+          INACTIVE_LIST_URL,
         ]);
       },
     );
@@ -107,6 +109,7 @@ describe('ActivateObject: preaudit on the wire', () => {
         const urls = await activationUrls([{ name: 'ZA', type }], undefined);
         assert.deepStrictEqual(urls, [
           '/sap/bc/adt/activation?method=activate&preauditRequested=true',
+          INACTIVE_LIST_URL,
         ]);
       },
     );

@@ -269,7 +269,12 @@ describe('ATC Handlers Integration', () => {
       const result = payload(read);
       assert.equal(result.display_id, newest.display_id);
       assert.equal(result.title, params.object_name);
-      assert.equal(result.objects_checked, fromWorklist.objects_checked);
+      assert.equal(
+        result.objects_with_findings,
+        new Set(
+          fromWorklist.findings.map((f: any) => `${f.object_type} ${f.object}`),
+        ).size,
+      );
       const checks = (findings: any[]) =>
         findings.map((f) => `${f.object}|${f.line}|${f.check}`).sort();
       assertEquals(checks(result.findings), checks(fromWorklist.findings));

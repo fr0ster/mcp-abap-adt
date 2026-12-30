@@ -612,6 +612,9 @@ with SAP's full texts, when they are the result's (#497); the requests it sends 
   their positions; a reader that splits rows by position reads them as before. `GetATCFindings`
   and `HandlerTest` `atc_findings` are unchanged;
 - `raw` is the array of every response, not the one document;
+- the count of objects is named `objects_with_findings` (terse: `# objects_with_findings N`); it was
+  `objects_checked`. SAP keeps only the objects with findings in a stored result, so the number is
+  the same and never was the number of objects checked. `GetATCFindings` keeps `objects_checked`;
 - each call leaves one worklist in SAP, a session entity of the user that SAP removes after seven
   days; the tool stays a read.
 

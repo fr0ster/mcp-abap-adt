@@ -378,12 +378,13 @@ export function statedCallOf(
 
 /**
  * The user a call on `connection` is logged on as, as this server knows him:
- * the connection's own (`statedUserOf`), else the one its parameters were
- * made with; `undefined` when none is known. Nothing is asked of SAP.
+ * the one its parameters were made with (the user the system named at logon),
+ * else the login stated (`statedUserOf`), which may be an alias; `undefined`
+ * when none is known. Nothing is asked of SAP.
  */
 export const loggedOnUser = (connection: object): string | undefined =>
-  statedUserOf(connection, getRequestContext()?.login) ??
-  getRequestContext()?.user;
+  getRequestContext()?.user ??
+  statedUserOf(connection, getRequestContext()?.login);
 
 /**
  * Run `fn` with the responsible person and master system of the

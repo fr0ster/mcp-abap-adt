@@ -1139,7 +1139,7 @@ export function objectTypeText(
  */
 export const SCRIPT_NOTE_TEXTS = {
   callable:
-    "In the program, mcp.call(name, args) calls a tool and resolves to its result. The session-bound tools (long and leftover sessions, the debugger batch), the background-run tools and the script tools stay outside the program; it may start a script and wait for it, down to the server's nesting depth.",
+    "In the program, mcp.call(name, args) calls a tool and resolves to its result: where structuredContent.answer.data is there, read it, as the text in content may name the same things otherwise. The session-bound tools (long and leftover sessions, the debugger batch), the background-run tools and the script tools stay outside the program; it may start a script and wait for it, down to the server's nesting depth.",
   savedRun:
     'Where the resource tools are available, a program that may run again is better saved once as a script and run by its uri as script_uri than sent again through the context; args carry what changes between runs.',
   longRun:

@@ -1,22 +1,22 @@
 /**
  * @script code-facts
- * @description Extracts the facts a specification is written from out of a corpus's code — the
+ * @description Extracts from a corpus's code what it does, statement by statement — the
  * inputs (selection screen fields with their texts, parameters of function modules and public
  * methods, files read), the database tables with their access, the fields named of them with
  * description, data element, type and key, the messages with their texts, the authorization checks,
  * the external calls (RFC, SUBMIT, transactions, update task), every call of a function module, the calls into
- * enhancements (BAdIs, customer functions), the outputs (lists, ALV with its field catalog's structure,
- * files, forms, mail, IDocs, each with the calls that lead to it from the root),
+ * enhancements (BAdIs, customer functions), the outputs, each with its kind and the calls
+ * that lead to it from the root,
  * the events in their order with what each calls, the conditions and the screens — and builds one
  * finished table of each: object, unit, include, line number and the statement as written. The
  * script itself collects all the data: it reads every unit of the corpus from this session's
  * resources and takes each statement apart, and reads from SAP the text elements, the message
- * classes and the fields of the tables the rows need, each once; the index of the corpus is all it
+ * classes, the fields of the tables and the superclasses the rows need, each once; the index of the corpus is all it
  * needs, and the tables are ready to write from; stores them in session resources, one per table, returns their
  * URIs.
  * @input {
  *   "type": "object",
- *   "description": "The facts of the code a corpus holds, as tables, for a specification or a review: which fields a user fills in, which tables the code reads and writes, which messages it gives, what it checks, calls outside itself and puts out. Each row stands for one statement, or for one part of a chained statement (`PARAMETERS: a, b.` is two rows), with its include and the line there. A keyword inside a literal, a comment or a string template is text and gives no row. What is held in a variable is marked dynamic. Calls of methods are the call graph's (call-graph.js). Use it in place of reading the code for these facts. From SAP it reads the texts and the dictionary, each object once and only what the rows need: the text elements of the objects with a selection field or a text symbol, in one call each with the parts the rows need, the message classes their messages name, and the fields of the tables a field is named of. A statement in a source code plug-in gives rows like any other, enhancement naming the plug-in, include and line those of its own source. The tables and their own columns: inputs — PARAMETERS and SELECT-OPTIONS; the parameters of function modules and public methods (of the method or module, direction); the files opened to be read (OPEN DATASET … FOR INPUT, kind file): kind, name, type, obligatory, default; text, the selection text of a field, with text_from dictionary where it is the dictionary's; a frame title or a comment of the selection screen out of a text symbol is a row of kind screen text. data — each table or view with its access: read (after FROM and every JOIN, subqueries too), insert, update, modify, delete; cluster for a data cluster; a statement on an internal table stays outside; unproven marks a write whose words serve both (MODIFY x FROM wa) and whose name the code read leaves undeclared: each such name is asked of the dictionary once, with the fields, and the mark stays, as the statement may write an internal table of that name; its gap says what the dictionary has: a database table of that name (TABL/DT) is evidence, short of proof, and the fields the code names of it are listed; anything else is outside the database tables; a failed read is told in SAP's words, with zero fields listed. fields — a row is a field the code names of those tables: table, field, description, data_element, type, length, decimals, key as the dictionary has them, and places, each with its object, unit, include, line and clause (SELECT, ON, WHERE, SET, GROUP BY, HAVING, ORDER BY, or by name for TABLE-FIELD); SELECT * is a row with all_fields true, a list or a condition in a variable one with dynamic true, each leaving the table's fields unlisted; a name without its table that two tables of a join have is a row of each, or naming the other; a component of a variable typed as a table stays unfollowed. messages — class, type, number, text as the message class has it; a message whose class is unnamed takes the program's MESSAGE-ID (class_from); free_text for a text in place of a message. authorizations — authorization_object and its fields, each { id, field } or { id, dummy: true }. external_calls — RFC with its destination, background and new tasks, update task, SUBMIT, transactions. function_calls — every CALL FUNCTION, from any unit: name, destination where given, mode (in update task, starting new task, in background); one with either is in external_calls too. enhancement_calls — where code of others can change what the program does: GET BADI, CALL BADI, CL_EXITHANDLER=>GET_INSTANCE and the methods called through its instance, CALL CUSTOMER-FUNCTION: badi where the code proves the name (the declaration of the handle, a literal EXIT_NAME), else null and a gap; handle, method, filters, interface of a classic BAdI, number of a customer function. outputs — lists, ALV, files, forms, mail, IDocs, logs, print, by their statement or by a known function module or class of SAP, an object by the class its variable is declared with; a list is one row per unit, lines naming each WRITE; field_catalog, the structure an ALV's field catalog is made from and where; through, with a corpus read from a root, the calls that lead from the root to the output (a corpus of depth 0 holds the root alone: what it calls is said first as not followed). flow — the events in the order a report runs through them, calls what each calls by itself. conditions — each IF, ELSEIF, CASE and CHECK: where a business rule may be. screens — each CALL SCREEN, SET SCREEN and LEAVE TO SCREEN, and the PBO and PAI modules. A row whose statement names a text symbol (TEXT-001, 'a text'(001), one in a string template too) has its text in text_symbols; a list row of several lines has them of all its lines, and text_symbol_lines the lines that name each. <object> / <unit> is the unit's id excerpt takes; unit is null for a declaration of the outline outside every unit.",
+ *   "description": "The facts of the code a corpus holds, as tables: which fields a user fills in, which tables the code reads and writes, which messages it gives, what it checks, calls outside itself and puts out. Each row stands for one statement, or for one part of a chained statement (`PARAMETERS: a, b.` is two rows), with its include and the line there. A keyword inside a literal, a comment or a string template is text and gives no row. What is held in a variable is marked dynamic. Calls of methods are the call graph's (call-graph.js). Use it in place of reading the code for these facts. From SAP it reads the texts, the dictionary and the superclasses, each object once and only what the rows need: the text elements of the objects with a selection field or a text symbol, in one call each with the parts the rows need, the message classes their messages name, the fields of the tables a field is named of, and the superclasses of the classes objects are made of. A statement in a source code plug-in gives rows like any other, enhancement naming the plug-in, include and line those of its own source. The tables and their own columns: inputs — PARAMETERS and SELECT-OPTIONS; the parameters of function modules and public methods (of the method or module, direction); the files opened to be read (OPEN DATASET … FOR INPUT, kind file): kind, name, type, obligatory, default; text, the selection text of a field, with text_from dictionary where it is the dictionary's; a frame title or a comment of the selection screen out of a text symbol is a row of kind screen text. data — each table or view with its access: read (after FROM and every JOIN, subqueries too), insert, update, modify, delete; cluster for a data cluster; a statement on an internal table stays outside; unproven marks a write whose words serve both (MODIFY x FROM wa) and whose name the code read leaves undeclared: each such name is asked of the dictionary once, with the fields, and the mark stays, as the statement may write an internal table of that name; its gap says what the dictionary has: a database table of that name (TABL/DT) is evidence, short of proof, and the fields the code names of it are listed; anything else is outside the database tables; a failed read is told in SAP's words, with zero fields listed. fields — a row is a field the code names of those tables: table, field, description, data_element, type, length, decimals, key as the dictionary has them, and places, each with its object, unit, include, line and clause (SELECT, ON, WHERE, SET, GROUP BY, HAVING, ORDER BY, or by name for TABLE-FIELD); SELECT * is a row with all_fields true, a list or a condition in a variable one with dynamic true, each leaving the table's fields unlisted; a name without its table that two tables of a join have is a row of each, or naming the other; a component of a variable typed as a table stays unfollowed. messages — class, type, number, text as the message class has it; a message whose class is unnamed takes the program's MESSAGE-ID (class_from); free_text for a text in place of a message. authorizations — authorization_object and its fields, each { id, field } or { id, dummy: true }. external_calls — RFC with its destination, background and new tasks, update task, SUBMIT, transactions. function_calls — every CALL FUNCTION, from any unit: name, destination where given, mode (in update task, starting new task, in background); one with either is in external_calls too. enhancement_calls — where code of others can change what the program does: GET BADI, CALL BADI, CL_EXITHANDLER=>GET_INSTANCE and the methods called through its instance, CALL CUSTOMER-FUNCTION: badi where the code proves the name (the declaration of the handle, a literal EXIT_NAME), else null and a gap; handle, method, filters, interface of a classic BAdI, number of a customer function. outputs — what is put out, with its kind: found by the statement, an object by the superclasses of its class as the system has them, a function module by what its code puts out; a list is one row per unit, lines naming each WRITE; field_catalog, the structure an ALV's field catalog is made from and where; through, with a corpus read from a root, the calls that lead from the root to the output, and steps, how many they are, the nearest output first (a corpus of depth 0 holds the root alone: what it calls is said first as not followed). flow — the events in the order a report runs through them, calls what each calls by itself. conditions — each IF, ELSEIF, CASE and CHECK: where a business rule may be. screens — each CALL SCREEN, SET SCREEN and LEAVE TO SCREEN, and the PBO and PAI modules. A row whose statement names a text symbol (TEXT-001, 'a text'(001), one in a string template too) has its text in text_symbols; a list row of several lines has them of all its lines, and text_symbol_lines the lines that name each. <object> / <unit> is the unit's id excerpt takes; unit is null for a declaration of the outline outside every unit.",
  *   "properties": {
  *     "index": {"type": "string", "dataKind": "corpus-index", "description": "The URI of the corpus index the corpus script answered (index_uri)."}
  *   },
@@ -38,7 +38,7 @@
  *   },
  *   "required": ["evidence", "overview_uri", "facts_uri", "counts", "gaps", "stored_in", "resources", "next"]
  * }
- * @purpose Extracts the facts a specification is written from out of a corpus's code, one finished table per kind of fact.
+ * @purpose Determines from a corpus's code what it asks for, reads, writes, checks, calls and puts out: one table of each, everything with its place.
  * @calls HandlerResource read
  * @calls HandlerResource write
  * @calls [HandlerRead]
@@ -275,6 +275,7 @@ const READS = {
   },
   messages: (name) => ({ tool: 'HandlerRead', input: { object_type: 'MESSAGE_CLASS', object_name: name, part: 'metadata' }, together: true }),
   fields: (name) => ({ tool: 'HandlerRead', input: { object_type: 'TABLE', object_name: name, part: 'fields' }, together: true }),
+  opening: (name, lines) => ({ tool: 'HandlerRead', input: { object_type: 'CLASS', object_name: name, ...lines }, together: true }),
 };
 
 // ---- ABAP statements, read by plain code -------------------------------
@@ -1211,21 +1212,33 @@ function authorizationOf(tokens) {
 
 // ---- calls outside, outputs, screens ---------------------------------------------------------
 
-/** The function modules known to put something out, by what they put out. */
+/**
+ * SAP's own function modules that put something out by a way no ABAP code
+ * shows: the frontend's file transfer, the text engine, generated form
+ * modules, SAPoffice, the IDoc interface, the application log's tables, and
+ * the ALV's call interface. Any other module is known by its code: what it
+ * puts out where the corpus holds it, named as not followed where not.
+ */
 const OUTPUT_FUNCTIONS = new Map(
   Object.entries({
     alv: ['REUSE_ALV_GRID_DISPLAY', 'REUSE_ALV_GRID_DISPLAY_LVC', 'REUSE_ALV_LIST_DISPLAY', 'REUSE_ALV_HIERSEQ_LIST_DISPLAY', 'REUSE_ALV_BLOCK_LIST_DISPLAY'],
-    file: ['GUI_DOWNLOAD', 'WS_DOWNLOAD', 'DOWNLOAD', 'WS_EXCEL', 'SAP_CONVERT_TO_XLS_FORMAT', 'EXCEL_OLE_STANDARD_DAT'],
-    form: ['OPEN_FORM', 'START_FORM', 'WRITE_FORM', 'WRITE_FORM_LINES', 'END_FORM', 'CLOSE_FORM', 'PRINT_TEXT', 'SSF_FUNCTION_MODULE_NAME', 'SSF_OPEN', 'SSF_CLOSE', 'FP_JOB_OPEN', 'FP_JOB_CLOSE', 'FP_FUNCTION_MODULE_NAME'],
-    mail: ['SO_NEW_DOCUMENT_SEND_API1', 'SO_NEW_DOCUMENT_ATT_SEND_API1', 'SO_DOCUMENT_SEND_API1', 'SO_OBJECT_SEND'],
-    idoc: ['MASTER_IDOC_DISTRIBUTE', 'COMMUNICATION_IDOC_CREATE', 'EDI_DOCUMENT_OPEN_FOR_CREATE', 'IDOC_INBOUND_ASYNCHRONOUS', 'INBOUND_IDOC_PROCESS'],
-    log: ['BAL_DSP_LOG_DISPLAY', 'BAL_DB_SAVE'],
+    file: ['GUI_DOWNLOAD'],
+    form: ['OPEN_FORM', 'START_FORM', 'WRITE_FORM', 'WRITE_FORM_LINES', 'END_FORM', 'CLOSE_FORM', 'SSF_FUNCTION_MODULE_NAME', 'SSF_OPEN', 'SSF_CLOSE', 'FP_JOB_OPEN', 'FP_JOB_CLOSE', 'FP_FUNCTION_MODULE_NAME'],
+    mail: ['SO_DOCUMENT_SEND_API1', 'SO_OBJECT_SEND'],
+    idoc: ['EDI_DOCUMENT_OPEN_FOR_CREATE'],
+    log: ['BAL_DB_SAVE'],
   }).flatMap(([kind, names]) => names.map((name) => [name, kind])),
 );
-/** The classes known to put something out. */
+/**
+ * What an object on the screen is, by the first of these its superclasses
+ * reach: an ALV, any other control, or null for one that shows nothing of its
+ * own (a container holds other controls, a timer has no picture).
+ */
+const SCREEN_CLASSES = new Map([['CL_GUI_ALV_GRID', 'alv'], ['CL_ALV_TREE_BASE', 'alv'], ['CL_GUI_CONTAINER', null], ['CL_GUI_TIMER', null], ['CL_GUI_CONTROL', 'control']]);
+/** The classes that put something out and are no control, which no superclass tells: { kind, by }, the method that does it. */
 const OUTPUT_CLASSES = new Map([
-  ['CL_SALV_TABLE', 'alv'], ['CL_SALV_HIERSEQ_TABLE', 'alv'], ['CL_SALV_TREE', 'alv'], ['CL_SALV_GUI_TABLE_IDA', 'alv'], ['CL_GUI_ALV_GRID', 'alv'], ['CL_GUI_ALV_TREE', 'alv'],
-  ['CL_BCS', 'mail'], ['CL_BCS_MESSAGE', 'mail'],
+  ...['CL_SALV_TABLE', 'CL_SALV_HIERSEQ_TABLE', 'CL_SALV_TREE', 'CL_SALV_GUI_TABLE_IDA'].map((name) => [name, { kind: 'alv', by: 'DISPLAY' }]),
+  ...['CL_BCS', 'CL_BCS_MESSAGE'].map((name) => [name, { kind: 'mail', by: 'SEND' }]),
 ]);
 
 /** Whether OPEN DATASET opens its file to be read alone: FOR INPUT. */
@@ -1239,9 +1252,6 @@ const CATALOG_FUNCTIONS = new Map([['REUSE_ALV_FIELDCATALOG_MERGE', 'I_STRUCTURE
 /** The parameters a display takes its field catalog by, and those that name its structure themselves. */
 const CATALOG_PARAMETERS = ['IT_FIELDCAT', 'IT_FIELDCAT_LVC', 'IT_FIELDCATALOG'];
 const STRUCTURE_PARAMETERS = ['I_STRUCTURE_NAME', 'I_STRUCTURE_NAME_HEADER', 'I_STRUCTURE_NAME_ITEM'];
-/** The method by which an object of a class that puts something out does it, by the start of the class's name. */
-const SHOWN_BY = [['CL_SALV_', 'DISPLAY'], ['CL_BCS', 'SEND']];
-
 /** The reference that ends before the arrow at `at`, as `pathAt` gives one; undefined for a call's answer. */
 function pathBefore(tokens, at) {
   if (tokens[at - 1]?.word !== true) return undefined;
@@ -1252,11 +1262,15 @@ function pathBefore(tokens, at) {
 
 /**
  * What a statement puts out: { kind, target }; undefined for none. A list's
- * WRITE, SKIP and ULINE have `list`. `known(name)`: the known output class
- * `name` is, or inherits from; `classAt(path)`: the class a reference is
- * declared with.
+ * WRITE, SKIP and ULINE have `list`. `shownAs(name)`: what an object of the
+ * class `name` shows, { kind, inherits }, undefined for nothing;
+ * `classAt(path)`: the class a reference is declared with.
  */
-function outputOf(tokens, depths, known, classAt) {
+function outputOf(tokens, depths, shownAs, classAt) {
+  const object = (name) => {
+    const shown = name === undefined ? undefined : shownAs(name);
+    return shown === undefined ? undefined : { kind: shown.kind, target: name, inherits: shown.inherits };
+  };
   const [first, second] = [tokens[0].v, word(tokens, 1)];
   if (isKeyword(tokens)) {
     if (first === 'WRITE') return find(tokens, depths, ['TO']) === -1 ? { kind: 'list', target: null, list: true } : undefined;
@@ -1277,8 +1291,8 @@ function outputOf(tokens, depths, known, classAt) {
   /** An object made without its class: of the class its variable is declared with. */
   const made = first === 'CREATE' && second === 'OBJECT' && tokens[2]?.word && find(tokens, depths, ['TYPE'], 3) === -1 ? 2 : tokens[0].word && sign(tokens[1], '=') && word(tokens, 2) === 'NEW' && sign(tokens[3], '#') ? 0 : -1;
   if (made !== -1) {
-    const target = known(classAt(pathAt(tokens, made).path));
-    if (target !== undefined) return { kind: OUTPUT_CLASSES.get(target), target };
+    const output = object(classAt(pathAt(tokens, made).path));
+    if (output !== undefined) return output;
   }
   for (let at = 0; at < tokens.length; at += 1) {
     const name = word(tokens, at);
@@ -1287,20 +1301,21 @@ function outputOf(tokens, depths, known, classAt) {
     const called = (sign(tokens[at + 1], '(') && tokens[at + 1].glued) || (first === 'CALL' && second === 'METHOD');
     if (called && name === 'SET_TABLE_FOR_FIRST_DISPLAY') {
       const owner = sign(tokens[at - 1], '->') ? classAt(pathBefore(tokens, at - 1)) : undefined;
-      return { kind: 'alv', target: `${known(owner) ?? ''}->${name}` };
+      return { ...object(owner), kind: 'alv', target: `${owner ?? ''}->${name}` };
     }
-    if (called && sign(tokens[at - 1], '->') && tokens[at - 2]?.word && SHOWN_BY.some(([, method]) => method === name)) {
-      const owner = known(classAt(pathBefore(tokens, at - 1)));
-      if (SHOWN_BY.some(([start, method]) => method === name && owner?.startsWith(start))) return { kind: OUTPUT_CLASSES.get(owner), target: `${owner}->${name}` };
+    if (called && sign(tokens[at - 1], '->')) {
+      const owner = classAt(pathBefore(tokens, at - 1));
+      const own = OUTPUT_CLASSES.get(owner);
+      if (own?.by === name) return { kind: own.kind, target: `${owner}->${name}` };
     }
-    // Its static method called, or an object of it made. An ALV class is also asked things (`is_offline( )`): only what makes an ALV puts one out.
-    const own = OUTPUT_CLASSES.get(name);
+    // Its static method called, or an object of a class made. An ALV class is also asked things (`is_offline( )`): only what makes an ALV puts one out.
+    const own = OUTPUT_CLASSES.get(name)?.kind;
     if (own !== undefined && sign(tokens[at + 1], '=>') && sign(tokens[at + 3], '(')) {
       const method = tokens[at + 2].v;
       if (own !== 'alv' || method.startsWith('FACTORY') || method.startsWith('CREATE')) return { kind: own, target: `${name}=>${method}` };
     }
-    const target = word(tokens, at - 1) === 'NEW' || (first === 'CREATE' && second === 'OBJECT' && word(tokens, at - 1) === 'TYPE') ? known(name) : undefined;
-    if (target !== undefined) return { kind: OUTPUT_CLASSES.get(target), target };
+    const output = (word(tokens, at - 1) === 'NEW' && sign(tokens[at + 1], '(') && tokens[at + 1].glued) || (first === 'CREATE' && second === 'OBJECT' && word(tokens, at - 1) === 'TYPE') ? object(name) : undefined;
+    if (output !== undefined) return output;
   }
   return undefined;
 }
@@ -1870,17 +1885,100 @@ function enhancementRows(statement) {
   }
 }
 
-/** The class known to put something out that the class `name` of the object `at` is, or inherits from. */
-function knownOutput(at, name) {
+/** The superclass of each class the corpus does not hold, as SAP's source of it says: { parent }, or { failed } why it is not known. */
+const superclasses = new Map();
+
+/**
+ * The superclasses of the class `name` of the object `at`, nearest first, up
+ * to one of SCREEN_CLASSES: { inherits, end }, `end` that one; `open`, the
+ * first class of them whose superclass is not known yet.
+ */
+function ancestry(at, name) {
+  const inherits = [];
   const passed = new Set();
+  let place = at;
   for (let owner = name; owner !== undefined && !passed.has(owner); ) {
-    if (OUTPUT_CLASSES.has(owner)) return owner;
+    if (owner !== name) inherits.push(owner);
+    if (SCREEN_CLASSES.has(owner)) return { inherits, end: owner };
     passed.add(owner);
-    const place = facts[at].classes.has(owner) ? at : objectAt.get(`CLAS ${owner}`);
-    owner = place === undefined ? undefined : facts[place].classes.get(owner)?.parent;
+    if (!facts[place]?.classes.has(owner)) place = objectAt.get(`CLAS ${owner}`);
+    const declared = facts[place]?.classes.get(owner) ?? superclasses.get(owner);
+    if (declared === undefined) return { inherits, open: owner };
+    owner = declared.parent;
+  }
+  return { inherits };
+}
+
+/** What an object of the class `name` of the object `at` shows on the screen: { kind, inherits? }; undefined for nothing, or not known. */
+function shownAs(at, name) {
+  const { inherits, end } = ancestry(at, name);
+  const kind = SCREEN_CLASSES.get(end) ?? undefined;
+  return kind === undefined ? undefined : { kind, ...(inherits.length === 0 ? {} : { inherits }) };
+}
+
+/** The class a reference `path` of a statement is declared with. */
+const classFor = ({ at, unit }) => (path) => typeOf(variableOf(at, unit, path));
+
+/** The lines read of a class for its CLASS statement; it is read whole where that statement does not end in them, and where SAP's source is shorter than they are. */
+const OPENING = { start_line: 1, end_line: 30 };
+
+/** The class `name` inherits from by the CLASS statement in `text`: { parent? }; undefined where the statement is not whole there. */
+function superclassIn(text, name) {
+  const own = statementsOf(text);
+  for (const [place, { tokens }] of own.entries()) {
+    if (word(tokens, 0) !== 'CLASS' || word(tokens, 1) !== name || word(tokens, 2) !== 'DEFINITION' || ['DEFERRED', 'LOAD', 'LOCAL'].includes(word(tokens, 3))) continue;
+    const from = tokens.findIndex((_, at) => word(tokens, at) === 'INHERITING' && word(tokens, at + 1) === 'FROM');
+    const parent = word(tokens, from + 2);
+    if (from !== -1 && parent !== undefined) return { parent };
+    // Another statement behind it: it is whole, and names none.
+    return place < own.length - 1 ? {} : undefined;
   }
   return undefined;
 }
+
+/** The superclasses of `names` read from SAP in one round of requests. */
+async function readSuperclasses(names) {
+  let wanted = names;
+  for (const lines of [OPENING, {}]) {
+    const answers = await readAll(wanted.map((name) => READS.opening(name, lines)));
+    const again = [];
+    for (const [at, name] of wanted.entries()) {
+      const { read: source, failed } = answers[at];
+      const found = failed === undefined ? superclassIn(source.source_part?.text ?? '', name) : { failed };
+      if (lines === OPENING && (found === undefined || failed !== undefined)) again.push(name);
+      else superclasses.set(name, found ?? { failed: 'its source has no CLASS statement of this name' });
+    }
+    wanted = again;
+  }
+}
+
+/** The statements that make an object, each with the class it is made of: what is asked for is the superclasses of those alone. */
+const creations = [];
+for (const statement of statements) {
+  const { at, tokens, depths, again } = statement;
+  if (again || !tokens.some((token) => token.word && (token.v === 'NEW' || token.v === 'OBJECT'))) continue;
+  outputOf(tokens, depths, (name) => {
+    creations.push({ at, name, statement });
+    return undefined;
+  }, classFor(statement));
+}
+// Every class still open in one round, then the superclasses these name: as many rounds as there are levels.
+for (let open = creations; open.length > 0; ) {
+  const names = [...new Set(open.map(({ at, name }) => ancestry(at, name).open).filter((name) => name !== undefined))];
+  if (names.length > 0) await readSuperclasses(names);
+  open = names.length === 0 ? [] : open.filter(({ at, name }) => ancestry(at, name).open !== undefined);
+}
+/** The classes objects are made of whose superclasses are not all known, each with the places. */
+const unclassified = new Map();
+for (const { at, name, statement } of creations) {
+  const last = ancestry(at, name).inherits.at(-1) ?? name;
+  const { failed } = superclasses.get(last) ?? {};
+  if (failed === undefined) continue;
+  if (!unclassified.has(name)) unclassified.set(name, { target: `class ${name}`, code: 'superclass_unknown', message: `whether its objects are shown on the screen is not known: the superclass of ${last} is not read: ${failed}`, named_at: [] });
+  const { unit, where } = statement;
+  unclassified.get(name).named_at.push({ object: ids[at], unit: unitPart(unit), include: where.include, line: where.line });
+}
+gaps.push(...unclassified.values());
 
 /** The statement each row of `outputs` stands for. */
 const outputStatements = new Map();
@@ -2016,7 +2114,7 @@ for (const statement of statements) {
   if (screen !== undefined) row('screens', statement, screen);
   if (['IF', 'ELSEIF', 'CASE', 'CHECK'].includes(first) && isKeyword(tokens)) row('conditions', statement, { kind: first });
 
-  const output = outputOf(tokens, depths, (name) => knownOutput(at, name), (path) => typeOf(variableOf(at, unit, path)));
+  const output = outputOf(tokens, depths, (name) => shownAs(at, name), classFor(statement));
   if (output !== undefined) {
     const { list, ...columns } = output;
     const key = `${unit.unit}\n${where.include}\n${macro}`;
@@ -2223,9 +2321,9 @@ function calledBy(statement) {
   return found;
 }
 
-/** The calls of each statement, where an output or a root asks for them. */
+/** The calls of each statement. */
 const callsOf = new Map();
-if (outputStatements.size > 0 || index.scope?.root !== undefined) for (const { statements: own } of blocks.values()) for (const statement of own) callsOf.set(statement, calledBy(statement));
+for (const { statements: own } of blocks.values()) for (const statement of own) callsOf.set(statement, calledBy(statement));
 
 /** Where a statement stands, in short: its include and line. */
 const spotOf = ({ where }) => `${where.include ?? where.unit} ${where.line ?? ''}`.trim();
@@ -2244,8 +2342,13 @@ function rootBlocks() {
   return { begins: own.filter((each) => levels.includes(each.level)), later: own.filter((each) => each.level === 'module') };
 }
 
-/** What leads to a block weighs: a call nothing; a name the code only mentions something; a way through an output more than all of those. */
+/**
+ * What leads to a block weighs: a call nothing; a name the code only mentions
+ * something; a way into the class of a control more than those, a way through
+ * an output of SAP's own more than all.
+ */
 const NAMED_ONLY = 1;
+const INSIDE_A_CONTROL = 1000;
 const INSIDE_AN_OUTPUT = 1_000_000;
 
 /**
@@ -2284,8 +2387,9 @@ function reachedFrom({ begins, later }) {
             const isOutput = shown !== undefined || CATALOG_FUNCTIONS.has(calls.slice('function '.length));
             if (!isOutput && !calls.endsWith('=>CONSTRUCTOR')) outside.set(calls, [...(outside.get(calls) ?? []), place]);
           } else {
-            const inside = shown !== undefined && calls.startsWith('function ') ? shown : undefined;
-            go(target, { from: block, said: `${place}: ${calls}${how === undefined ? '' : `, ${how}`}`, ...(inside === undefined ? {} : { inside }) }, inside !== undefined ? INSIDE_AN_OUTPUT : how === undefined ? 0 : NAMED_ONLY);
+            const through = shown !== undefined && calls.startsWith('function ') ? shown : undefined;
+            const inside = through ?? controlOf(target);
+            go(target, { from: block, said: `${place}: ${calls}${how === undefined ? '' : `, ${how}`}`, ...(inside === undefined ? {} : { inside }) }, through !== undefined ? INSIDE_AN_OUTPUT : inside !== undefined ? INSIDE_A_CONTROL : how === undefined ? 0 : NAMED_ONLY);
           }
         }
       }
@@ -2307,6 +2411,13 @@ function reachedFrom({ begins, later }) {
   return { reached, dynamic, outside, unknown };
 }
 
+/** The class of a control a method belongs to, where it is an object of its own that the root is not: what is put out in it is part of the control. */
+function controlOf({ level, name, home }) {
+  if (level !== 'method' || !ids[home].startsWith('CLAS ') || index.objects[home].depth === 0) return undefined;
+  const owner = name.slice(0, name.indexOf('=>'));
+  return SCREEN_CLASSES.get(ancestry(home, owner).end) === undefined && !OUTPUT_CLASSES.has(owner) ? undefined : owner;
+}
+
 /** The steps from the root to `block`, and the output one of them passes through. */
 function wayTo(reached, block) {
   const steps = [];
@@ -2319,33 +2430,31 @@ function wayTo(reached, block) {
 }
 
 const beginning = rootBlocks();
-/** What the outputs of a corpus read from a root rest on: undefined for any other corpus. */
-const reach = beginning === undefined ? undefined : reachedFrom(beginning);
-if (reach !== undefined) {
+/** What is reached and what is not followed: from the root, or, in a corpus read from none, of all its code. */
+const reach = reachedFrom(beginning ?? { begins: [...blocks.values()], later: [] });
+if (beginning !== undefined) {
   for (const [made, { block }] of outputStatements) {
     if (!reach.reached.has(block)) {
-      made.through = null;
+      Object.assign(made, { steps: null, through: null });
       continue;
     }
     const { steps, inside } = wayTo(reach.reached, block);
-    made.through = steps;
-    if (inside !== undefined) made.part_of = inside;
+    Object.assign(made, { steps: steps.length, through: steps, ...(inside === undefined || inside === made.target ? {} : { part_of: inside }) });
   }
-  if (reach.dynamic.length + reach.outside.size + reach.unknown.size > 0) {
-    const listed = (found) => [...found].map(([calls, at]) => ({ calls, at }));
-    gaps.push({
-      code: 'outputs_not_followed',
-      message: 'these calls the root reaches were not followed, so what they put out is in no row of outputs: a target held in a variable is known at run time alone, code the corpus does not hold is read by a corpus of greater depth or from its own root, and the class of a reference may be declared where the corpus has no code. Calls in the code by which a listed output itself is made (part_of) are not among them',
-      held_in_a_variable: reach.dynamic,
-      not_in_the_corpus: listed(reach.outside),
-      of_an_unknown_class: listed(reach.unknown),
-    });
-  }
+}
+if (reach.dynamic.length + reach.outside.size + reach.unknown.size > 0) {
+  const listed = (found) => [...found].map(([calls, at]) => ({ calls, at }));
+  gaps.push({
+    code: 'outputs_not_followed',
+    message: `these calls ${beginning === undefined ? 'of the code read' : 'the root reaches'} were not followed, so what they put out is in no row of outputs: a target held in a variable is known at run time alone, code the corpus does not hold is read by a corpus of greater depth or from its own root, and the class of a reference may be declared where the corpus has no code. Calls in SAP's own code by which a listed output itself is made are not among them`,
+    held_in_a_variable: reach.dynamic,
+    not_in_the_corpus: listed(reach.outside),
+    of_an_unknown_class: listed(reach.unknown),
+  });
 }
 
 /** How many calls the outputs may lie behind unseen, and why, in words; undefined for none. */
 function notFollowed() {
-  if (reach === undefined) return undefined;
   const calls = (found) => [...found.values()].reduce((sum, at) => sum + at.length, 0);
   const [held, outside, unknown] = [reach.dynamic.length, calls(reach.outside), calls(reach.unknown)];
   const all = held + outside + unknown;
@@ -2817,7 +2926,7 @@ const COLUMNS = {
   external_calls: 'kind (RFC, asynchronous RFC, background RFC, new task, update task, submit, transaction); target; destination, or destination_from the variable that holds it',
   function_calls: 'name; destination, or destination_from the variable that holds it; mode (in update task, starting new task, in background); a call with a destination or a mode is also in external_calls',
   enhancement_calls: 'kind (get badi, call badi, classic badi: CL_EXITHANDLER=>GET_INSTANCE, classic badi call: a method called through such an instance, customer function); badi: the name of the BAdI, null where the code does not prove it; handle: its variable; method; filters, each { filter, value }, filter_table, context of GET BADI; badi_from: the variable that holds the name; interface: the one the variable of a classic BAdI refers to; number of a customer function',
-  outputs: 'kind (list, alv, file, form, mail, idoc, log, print); target; a list has one row per unit and include, at its first WRITE, ULINE or SKIP, lines naming them all, text_symbol_lines the lines that name each text symbol; field_catalog of an ALV: what its field catalog is made from, each { structure, by, include, line }, by the function module that makes it out of the structure or the statement that adds columns (structure null; structure_from the variable that holds its name), empty where the code read does not tell; through, where the corpus was read from a root: the calls that lead from the root to the output, one way of them, each `<include> <line>: <what it calls>`, empty for the root\'s own code outside procedures, null where no call read leads to it; a step with `, by …` is no call in the code: a form named in a text, an event of the system, or a module of the program of a screen, whose flow logic was not read, so which screen runs it is not known; part_of: the output whose own function module holds this one. The rows the root leads to come first',
+  outputs: 'kind (list, alv, control: any other object on the screen, file, form, mail, idoc, log, print); target; inherits: the superclasses, nearest first, that make an object one of the screen; a list has one row per unit and include, at its first WRITE, ULINE or SKIP, lines naming them all, text_symbol_lines the lines that name each text symbol; field_catalog of an ALV: what its field catalog is made from, each { structure, by, include, line }, by the function module that makes it out of the structure or the statement that adds columns (structure null; structure_from the variable that holds its name), empty where the code read does not tell; through, where the corpus was read from a root: the calls that lead from the root to the output, one way of them, each `<include> <line>: <what it calls>`, empty for the root\'s own code outside procedures, null where no call read leads to it; a step with `, by …` is no call in the code: a form named in a text, an event of the system, or a module of the program of a screen, whose flow logic was not read, so which screen runs it is not known; part_of: the output whose own function module or class holds this one; steps: how many calls through has. The rows the root leads to come first, the fewest steps before the others',
   flow: 'event, in the order a report runs through its events; calls: what the event calls by itself, each { call, name, program, line }, include where it is another',
   conditions: 'kind (IF, ELSEIF, CASE, CHECK)',
   screens: 'kind (call screen, call selection screen, set screen, leave to screen, PBO module, PAI module); name: the number of the screen or the name of the module',
@@ -2837,10 +2946,10 @@ for (const table of TABLES.filter((each) => each !== 'fields')) {
     return at === -1 ? 0 : one[at] - other[at];
   });
 }
-// The outputs the root leads to first, then those inside another output, then those no call leads to.
-if (reach !== undefined) {
+// The outputs the root leads to first, the fewest steps from it before the others; then those inside another output, then those no call leads to.
+if (beginning !== undefined) {
   const rank = (each) => (each.through === null ? 2 : each.part_of === undefined ? 0 : 1);
-  rowsOf.outputs.sort((a, b) => rank(a) - rank(b));
+  rowsOf.outputs.sort((a, b) => rank(a) - rank(b) || (a.steps ?? 0) - (b.steps ?? 0));
 }
 
 /** The macros of the corpus, and those a list of rows names. */
@@ -2894,7 +3003,7 @@ const HOLDS = {
   external_calls: 'the calls outside: RFC, SUBMIT, transactions, update task',
   function_calls: 'every call of a function module, from any unit',
   enhancement_calls: 'the places where code of others can change what the program does: BAdIs, new and classic, and customer functions',
-  outputs: 'what is put out: lists, ALV with the structure of the field catalog, files, forms, mail, IDocs, each with the calls that lead to it from the root',
+  outputs: 'what is put out, each with its kind and the calls that lead to it from the root',
   flow: 'the events in their order, each with what it calls',
   conditions: 'every IF, ELSEIF, CASE and CHECK: where a business rule may be',
   screens: 'the screens called and the PBO and PAI modules',
@@ -2977,6 +3086,8 @@ function evidenceOf() {
   if (foreign > 0) missing.push(`${some(foreign, 'statement')} in native SQL or through a business object ${foreign === 1 ? 'is' : 'are'} not taken apart`);
   const commented = coded('signature_in_comments').length;
   if (commented > 0) missing.push(`${some(commented, 'function module has its', 'function modules have their')} parameters in comments only`);
+  const classless = coded('superclass_unknown').length;
+  if (classless > 0) missing.push(`whether the objects of ${some(classless, 'class', 'classes')} are shown on the screen is not known`);
   const unread = coded('texts_unread').length + coded('fields_unread').length;
   if (unread > 0) missing.push(`${some(unread, 'text pool, message class or table was', 'text pools, message classes and tables were')} not read`);
   const textless = coded('text_missing').length;
@@ -2987,18 +3098,20 @@ function evidenceOf() {
   if (missing.length > 0) said.push(`Partial: ${missing.join('; ')}.`);
   const lines = read.reduce((sum, each) => sum + (each.text === '' ? 0 : each.text.split('\n').length), 0);
   said.push(`The code of ${some(read.length, 'unit')} of ${some(new Set(read.map((each) => each.at)).size, 'object')} was read from the corpus: ${some(lines, 'line')}, ${some(statements.length, 'statement')}.`);
-  if (reads.length > 0) said.push(`From SAP were read: ${[[textsOf, 'object\'s text elements', 'objects\' text elements'], [messagesOf, 'message class', 'message classes'], [fieldsOf, 'table in the dictionary', 'tables in the dictionary']].filter(([answers]) => answers.size > 0).map(([answers, one, many]) => some(answers.size, one, many)).join(', ')}.`);
+  if (reads.length + superclasses.size > 0) said.push(`From SAP were read: ${[[textsOf, 'object\'s text elements', 'objects\' text elements'], [messagesOf, 'message class', 'message classes'], [fieldsOf, 'table in the dictionary', 'tables in the dictionary'], [superclasses, 'class for its superclass', 'classes for their superclasses']].filter(([answers]) => answers.size > 0).map(([answers, one, many]) => some(answers.size, one, many)).join(', ')}.`);
   said.push(`The tables hold ${some(TABLES.reduce((sum, table) => sum + counts[table], 0), 'row')}: ${TABLES.map((table) => `${counts[table]} ${table}`).join(', ')}.`);
-  if (reach !== undefined && counts.outputs > 0) {
+  if (beginning !== undefined && counts.outputs > 0) {
     const alone = rowsOf.outputs.filter((each) => each.through === null).length;
     const inside = rowsOf.outputs.filter((each) => each.part_of !== undefined).length;
-    said.push(`Calls from the root lead to ${counts.outputs - alone - inside} of the ${some(counts.outputs, 'output')}, each row with them in through${inside === 0 ? '' : `; ${inside} more ${inside === 1 ? 'is' : 'are'} part of how another output is made`}${alone === 0 ? '' : `; no call read from the root leads to ${alone} of the ${some(counts.outputs, 'output')}`}.`);
+    const distances = rowsOf.outputs.filter((each) => each.through !== null && each.part_of === undefined).map((each) => each.steps);
+    const near = [...new Set(distances)].map((steps) => `${distances.filter((each) => each === steps).length} at ${steps}`).join(', ');
+    said.push(`Calls from the root lead to ${counts.outputs - alone - inside} of the ${some(counts.outputs, 'output')}, each row with them in through${near === '' ? '' : `, by the steps from the root: ${near}`}${inside === 0 ? '' : `; ${inside} more ${inside === 1 ? 'is' : 'are'} part of how another output is made`}${alone === 0 ? '' : `; no call read from the root leads to ${alone} of the ${some(counts.outputs, 'output')}`}.`);
   }
   const outlines = index.objects.filter((object) => object.boundary && object.kind === undefined).length;
   if (outlines > 0) said.push(`${some(outlines, 'object')} outside the development ${outlines === 1 ? 'is' : 'are'} in the corpus as an outline only and gave no row.`);
   const dynamic = TABLES.reduce((sum, table) => sum + rowsOf[table].filter((each) => each.dynamic).length, 0);
   if (dynamic > 0) said.push(`${some(dynamic, 'row names', 'rows name')} something held in a variable.`);
-  said.push('An output is found by its statement or by a known function module or class of SAP: another one is not recognised.');
+  said.push("An output is found by its statement, by the superclasses of the class an object is made of, and by the function modules and classes of SAP whose code does not show it.");
   return said.join(' ');
 }
 

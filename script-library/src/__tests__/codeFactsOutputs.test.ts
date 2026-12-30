@@ -63,7 +63,7 @@ describe('code-facts.js: an ALV by its object', () => {
       );
       assert.deepEqual(pick(rows('outputs'), 'line', 'kind', 'target'), [
         { line: 7, kind: 'alv', target: 'CL_GUI_ALV_TREE' },
-        { line: 9, kind: 'alv', target: 'CL_GUI_ALV_GRID' },
+        { line: 9, kind: 'alv', target: 'LCL_GRID' },
         { line: 10, kind: 'alv', target: 'CL_GUI_ALV_TREE' },
         {
           line: 11,
@@ -73,7 +73,7 @@ describe('code-facts.js: an ALV by its object', () => {
         {
           line: 12,
           kind: 'alv',
-          target: 'CL_GUI_ALV_GRID->SET_TABLE_FOR_FIRST_DISPLAY',
+          target: 'LCL_GRID->SET_TABLE_FOR_FIRST_DISPLAY',
         },
         { line: 13, kind: 'alv', target: '->SET_TABLE_FOR_FIRST_DISPLAY' },
       ]);
@@ -269,14 +269,11 @@ describe('code-facts.js: the calls that lead to an output', () => {
       assert.deepEqual(targets(outputs, 'GUI_DOWNLOAD')[0]?.through, [
         'ZSTOCK 6: form ON_DOUBLE_CLICK, by its name in a text',
       ]);
-      assert.deepEqual(
-        targets(outputs, 'SO_NEW_DOCUMENT_SEND_API1')[0]?.through,
-        [
-          'ZSTOCK 7: method ZCL_STOCK=>NOTIFY',
-          'ZCL_STOCK 2: method ZCL_STOCK_BASE=>MAIL',
-        ],
-      );
-      assert.deepEqual(targets(outputs, 'BAL_DSP_LOG_DISPLAY')[0]?.through, [
+      assert.deepEqual(targets(outputs, 'SO_DOCUMENT_SEND_API1')[0]?.through, [
+        'ZSTOCK 7: method ZCL_STOCK=>NOTIFY',
+        'ZCL_STOCK 2: method ZCL_STOCK_BASE=>MAIL',
+      ]);
+      assert.deepEqual(targets(outputs, 'BAL_DB_SAVE')[0]?.through, [
         'ZSTOCK 5: form SHOW_TREE',
         'ZSTOCK 10: enhancement ZSTOCK_ENH',
       ]);

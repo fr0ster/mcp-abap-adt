@@ -767,9 +767,18 @@ outline no unit holds. A row of a line the development modified in a standard ob
   `CL_EXITHANDLER=>GET_INSTANCE` and the methods called through its instance, `CALL CUSTOMER-FUNCTION`:
   `badi` where the code proves the name (the declaration of the handle, a literal `EXIT_NAME`), else null
   and a gap; `handle`, `method`, `filters`, `interface` of a classic BAdI, `number` of a customer function;
-- `outputs` — lists, ALV, files, forms, mail, IDocs, logs, print, by their statement or by a known
-  function module or class of SAP, an object by the class its variable is declared with; a list is
-  one row per unit, `lines` naming each `WRITE`;
+- `outputs` — what the code puts out, each with its `kind` (`list`, `alv`, `control`, `file`, `form`,
+  `mail`, `idoc`, `log`, `print`) and `target`; a list is one row per unit, `lines` naming each `WRITE`.
+  What an output is, the system says:
+  - an object, by the superclasses of its class, the class a variable is declared with included: one
+    that comes from `CL_GUI_CONTROL` is on the screen, an `alv` where the grid or the ALV tree is among
+    them, else a `control`; a container and a timer show nothing of their own. `inherits` names the
+    superclasses. Those the corpus does not hold are read from SAP, the classes of one level in one
+    request; one SAP does not answer is the gap `superclass_unknown`, with the places;
+  - a function module, by the code the corpus holds of it. By name are known only those of SAP whose
+    code does not show what they put out (the ALV's call interface, the download to the frontend, the
+    form modules, sending by SAPoffice, IDocs, saving the application log), and the classes that are
+    no controls (`CL_SALV_…`, `CL_BCS`). A module the corpus does not hold is named as not followed;
   - `field_catalog` of an ALV: what its field catalog is made from, each `{ structure, by, include,
     line }` — by the function module that makes it out of a structure or the statement that adds
     columns (`structure: null`; `structure_from`, the variable that holds the name), followed through
@@ -779,8 +788,10 @@ outline no unit holds. A row of a line the development modified in a standard ob
     procedures, `null` where no call read leads to it. A step ending `, by …` is no call in the code:
     a form named in a text, an event of the system, or a module of a screen, whose flow logic is not
     read;
-  - `part_of`: the output whose own function module holds this one.
-  The outputs the root leads to come first. The calls that were not followed — a target held in a
+  - `steps`: how many calls `through` has;
+  - `part_of`: the output whose own function module or class holds this one.
+  The outputs the root leads to come first, the fewest steps before the others: the program's own
+  before those of the services it calls. `evidence` counts them by steps. The calls that were not followed — a target held in a
   variable, code the corpus does not hold, a reference of an unknown class — are counted first in
   `evidence` and at the head of the table, and named in the gap `outputs_not_followed`;
 - `flow` — the events in the order a report runs through them, `calls` what each calls by itself;

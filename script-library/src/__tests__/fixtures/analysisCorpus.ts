@@ -38,6 +38,7 @@ import {
   envelopeNotRecordableWords,
 } from '../../../../src/lib/auth/serverRefusal';
 import { type BatchSet, eligible } from '../../../../src/lib/batch/eligibility';
+import { classOpening } from './classOpenings';
 import { legacyRead } from './legacyRead';
 import { bareText } from './storedCode';
 
@@ -1078,6 +1079,8 @@ export class FixtureServer {
   }
 
   private async typed(name: string, args: JsonValue): Promise<McpResult> {
+    const opening = classOpening(name, args);
+    if (opening !== undefined) return opening;
     const used = usedSourceOf(name, args);
     if (used !== undefined) return used;
     const own = ownSourceRead(name, args);

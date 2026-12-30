@@ -27,6 +27,9 @@ const callsOf = (event: Row | undefined): readonly Row[] => {
   return event.calls as readonly Row[];
 };
 
+/** A gap of the calls into enhancements, not one of the calls whose outputs are not known. */
+const ofBadis = (gap: Row): boolean => gap.code !== 'outputs_not_followed';
+
 describe('code-facts.js: the inputs', () => {
   inBoth(
     'a chain gives a row per part, each with its own line',
@@ -820,7 +823,7 @@ describe('code-facts.js: the calls outside, the outputs, the screens', () => {
         },
         { line: 12, kind: 'customer function', number: '003' },
       ]);
-      assert.deepEqual(gaps, []);
+      assert.deepEqual(gaps.filter(ofBadis), []);
     },
   );
 
@@ -880,7 +883,7 @@ describe('code-facts.js: the calls outside, the outputs, the screens', () => {
         ],
       );
       assert.deepEqual(
-        gaps.map((gap) => [gap.code, gap.line]),
+        gaps.filter(ofBadis).map((gap) => [gap.code, gap.line]),
         [3, 4, 5, 9, 10].map((line) => ['badi_unknown', line]),
       );
     },
@@ -985,7 +988,7 @@ describe('code-facts.js: the calls outside, the outputs, the screens', () => {
         ],
       );
       assert.deepEqual(
-        gaps.map((gap) => [gap.code, gap.line]),
+        gaps.filter(ofBadis).map((gap) => [gap.code, gap.line]),
         [['badi_unknown', 8]],
       );
     },
@@ -1209,7 +1212,7 @@ describe('code-facts.js: the calls outside, the outputs, the screens', () => {
           'CREATE OBJECT go_grid TYPE cl_gui_alv_grid EXPORTING i_parent = x.',
           "CALL FUNCTION 'OPEN_FORM'.",
           'lo_mail = cl_bcs=>create_persistent( ).',
-          "CALL FUNCTION 'MASTER_IDOC_DISTRIBUTE' IN UPDATE TASK.",
+          "CALL FUNCTION 'EDI_DOCUMENT_OPEN_FOR_CREATE' IN UPDATE TASK.",
           'DATA lo TYPE REF TO cl_salv_table.',
         ),
       );
@@ -1223,7 +1226,7 @@ describe('code-facts.js: the calls outside, the outputs, the screens', () => {
           { line: 10, kind: 'alv', target: 'CL_GUI_ALV_GRID' },
           { line: 11, kind: 'form', target: 'OPEN_FORM' },
           { line: 12, kind: 'mail', target: 'CL_BCS=>CREATE_PERSISTENT' },
-          { line: 13, kind: 'idoc', target: 'MASTER_IDOC_DISTRIBUTE' },
+          { line: 13, kind: 'idoc', target: 'EDI_DOCUMENT_OPEN_FOR_CREATE' },
         ],
       );
     },

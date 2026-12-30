@@ -875,7 +875,9 @@ for (const set of SETS) {
       // The texts this world has none of are codeFactsTexts.test.ts's.
       const gaps = listOf(resourceOf(server, built, 'gaps_uri').gaps)
         .map(objectOf)
-        .filter((gap) => !String(gap.code).startsWith('text'));
+        .filter((gap) => !String(gap.code).startsWith('text'))
+        // Nor are the calls whose outputs are not known: codeFactsControls.test.ts's.
+        .filter((gap) => gap.code !== 'outputs_not_followed');
       assert.deepEqual(
         gaps.map((gap) => [gap.code, gap.includes_without_a_unit ?? null]),
         [

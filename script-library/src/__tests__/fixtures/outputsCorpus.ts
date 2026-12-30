@@ -160,7 +160,7 @@ export const stockCorpus: readonly Entry[] = [
       ]),
       unit('method', 'MAIL', global('zcl_stock_base'), 1, [
         'METHOD mail.',
-        "  CALL FUNCTION 'SO_NEW_DOCUMENT_SEND_API1'.",
+        "  CALL FUNCTION 'SO_DOCUMENT_SEND_API1'.",
         'ENDMETHOD.',
       ]),
     ],
@@ -176,7 +176,7 @@ export const stockCorpus: readonly Entry[] = [
           'ZSTOCK_ENH',
           '/sap/bc/adt/enhancements/enhoxhh/zstock_enh/source/main',
           1,
-          ["CALL FUNCTION 'BAL_DSP_LOG_DISPLAY'."],
+          ["CALL FUNCTION 'BAL_DB_SAVE'."],
         ),
         hooks: [{ object: 'PROG/P ZSTOCK', include: program, line: 10 }],
       },
@@ -310,4 +310,102 @@ export const keptInAClass: readonly Entry[] = [
       'ENDMETHOD.',
     ]),
   ]),
+];
+
+/** Outputs of a report, of what it calls and of what that calls, the farther ones first in the code. */
+export const nearAndFar: readonly Entry[] = [
+  root([
+    unit('declarations', 'ZSTOCK', program, 1, ['REPORT zstock.']),
+    unit('form', 'FAR', program, 2, [
+      'FORM far.',
+      '  NEW-PAGE PRINT ON.',
+      'ENDFORM.',
+    ]),
+    unit('form', 'NEAR', program, 5, [
+      'FORM near.',
+      '  WRITE / gv_one.',
+      '  PERFORM far.',
+      'ENDFORM.',
+    ]),
+    unit('event', 'START-OF-SELECTION', program, 9, [
+      'START-OF-SELECTION.',
+      '  PERFORM near.',
+      "  CALL FUNCTION 'Z_STOCK_NEAR'.",
+      '  TRANSFER gv_one TO gv_file.',
+    ]),
+  ]),
+  {
+    type: 'FUGR/F',
+    name: 'ZSTOCK',
+    index: { depth: 1 },
+    units: [
+      unit('function', 'Z_STOCK_NEAR', fmodule('z_stock_near'), 1, [
+        'FUNCTION z_stock_near.',
+        '  WRITE / gv_two.',
+        'ENDFUNCTION.',
+        'FORM nobody.',
+        '  NEW-PAGE PRINT ON.',
+        'ENDFORM.',
+      ]),
+    ],
+  },
+];
+
+/** A report with a grid class of its own, which downloads and calls a module the corpus does not hold. */
+export const withOwnGrid: readonly Entry[] = [
+  root([
+    unit('declarations', 'ZSTOCK', program, 1, [
+      'REPORT zstock.',
+      'DATA go_grid TYPE REF TO zcl_own_grid.',
+      'CREATE OBJECT go_grid.',
+      'go_grid->save( ).',
+    ]),
+  ]),
+  {
+    type: 'CLAS/OC',
+    name: 'ZCL_OWN_GRID',
+    index: { depth: 1 },
+    units: [
+      unit('declarations', 'ZCL_OWN_GRID', global('zcl_own_grid'), 10, [
+        'CLASS zcl_own_grid DEFINITION INHERITING FROM cl_gui_alv_grid.',
+        '  PUBLIC SECTION.',
+        '    METHODS save.',
+        'ENDCLASS.',
+      ]),
+      unit('method', 'SAVE', global('zcl_own_grid'), 1, [
+        'METHOD save.',
+        "  CALL FUNCTION 'GUI_DOWNLOAD'.",
+        "  CALL FUNCTION 'Z_PRINT_STOCK'.",
+        'ENDMETHOD.',
+      ]),
+    ],
+  },
+];
+
+/** A control class whose objects its own method makes. */
+export const selfMade: readonly Entry[] = [
+  root([
+    unit('declarations', 'ZSTOCK', program, 1, [
+      'REPORT zstock.',
+      'zcl_self_made=>create( ).',
+    ]),
+  ]),
+  {
+    type: 'CLAS/OC',
+    name: 'ZCL_SELF_MADE',
+    index: { depth: 1 },
+    units: [
+      unit('declarations', 'ZCL_SELF_MADE', global('zcl_self_made'), 10, [
+        'CLASS zcl_self_made DEFINITION INHERITING FROM cl_gui_control.',
+        '  PUBLIC SECTION.',
+        '    CLASS-METHODS create.',
+        'ENDCLASS.',
+      ]),
+      unit('method', 'CREATE', global('zcl_self_made'), 1, [
+        'METHOD create.',
+        '  CREATE OBJECT go_one TYPE zcl_self_made.',
+        'ENDMETHOD.',
+      ]),
+    ],
+  },
 ];

@@ -1,10 +1,9 @@
 /**
  * @script write-specification
- * @description Collects in one run the facts a specification of an object, packages or a
- * transport is written from, or one question about them is answered with: answers what it is, what
- * it consists of and uses, the tables of its code facts (inputs, database tables, messages,
- * authorization checks, calls, and what it puts out — lists, ALV, files, forms, mail — each
- * with its place and the calls that lead to it) and what is not known; stores the corpus, both graphs, the tables and the
+ * @description Reads the code of an object, packages or a transport in one run and
+ * answers what it is, what it consists of and uses, the tables of its code facts (inputs, database
+ * tables, messages, authorization checks, calls and outputs, each with its place) and what is not
+ * known; stores the corpus, both graphs, the tables and the
  * record of its runs in session resources.
  * @input {
  *   "type": "object",
@@ -128,7 +127,7 @@
  *     "next"
  *   ]
  * }
- * @purpose Collects in one run the facts a specification of an object, packages or a transport is written from.
+ * @purpose Reads the code of an object, packages or a transport and tells what it is, uses, asks for, reads, writes, checks, calls and puts out.
  * @calls RunScript
  * @calls WriteResource
  * @runs analysis/explain-development

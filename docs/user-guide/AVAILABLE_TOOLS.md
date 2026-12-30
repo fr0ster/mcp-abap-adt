@@ -4,9 +4,9 @@ Generated from the tool definitions the server builds (not from docs).
 
 ## Summary
 
-- Total tools: 379
-- Read-only tools: 138
-- High-level tools: 206
+- Total tools: 384
+- Read-only tools: 139
+- High-level tools: 210
 - Debug tools: 33
 - Session tools: 2
 
@@ -136,6 +136,8 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
   - [Interface](#read-only-interface)
     - [CheckInterface](#checkinterface-read-only-interface)
     - [GetInterface](#getinterface-read-only-interface)
+  - [Lock Object](#read-only-lock-object)
+    - [GetLockObject](#getlockobject-read-only-lock-object)
   - [Message Class](#read-only-message-class)
     - [GetMessageClass](#getmessageclass-read-only-message-class)
     - [GetMessageClassMessage](#getmessageclassmessage-read-only-message-class)
@@ -349,6 +351,11 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
     - [DeleteInterface](#deleteinterface-high-level-interface)
     - [GetInterface](#getinterface-high-level-interface)
     - [UpdateInterface](#updateinterface-high-level-interface)
+  - [Lock Object](#high-level-lock-object)
+    - [CreateLockObject](#createlockobject-high-level-lock-object)
+    - [DeleteLockObject](#deletelockobject-high-level-lock-object)
+    - [GetLockObject](#getlockobject-high-level-lock-object)
+    - [UpdateLockObject](#updatelockobject-high-level-lock-object)
   - [Message Class](#high-level-message-class)
     - [CreateMessageClass](#createmessageclass-high-level-message-class)
     - [CreateMessageClassMessage](#createmessageclassmessage-high-level-message-class)
@@ -1611,6 +1618,21 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 - `part` (string, optional (default: source), one of: `source`, `metadata`, `size`) - The document to read: "source" (default) the source code, "metadata" the ADT metadata document (package, responsible, description, ...), "size" the size of the source alone, from the same one read: its address, version, bytes, lines, source_hash and the etag SAP sent, no text.
 - `start_line` (integer, optional) - First line of the source to answer, from 1. Without it, from the first line.
 - `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
+
+---
+
+<a id="read-only-lock-object"></a>
+### Read-Only / Lock Object
+
+<a id="getlockobject-read-only-lock-object"></a>
+#### GetLockObject (Read-Only / Lock Object)
+**Description:** [read-only] Reads an ABAP DDIC lock object (ENQU/DL): its primary table (TABL), lock mode, RFC flag and lock parameters, at the version asked for.
+
+**Source:** `src/handlers/lock_object/high/handleGetLockObject.ts`
+
+**Parameters:**
+- `lock_object_name` (string, required) - Lock object name.
+- `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - Version to read. Default: active.
 
 ---
 
@@ -4476,6 +4498,70 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 ---
 
+<a id="high-level-lock-object"></a>
+### High-Level / Lock Object
+
+<a id="createlockobject-high-level-lock-object"></a>
+#### CreateLockObject (High-Level / Lock Object)
+**Description:** Creates an ABAP DDIC lock object (ENQU/DL), with its primary table (TABL), lock mode, RFC flag and lock parameters, activating it when asked, recorded in the transport given.
+
+**Source:** `src/handlers/lock_object/high/handleCreateLockObject.ts`
+
+**Parameters:**
+- `activate` (boolean, optional (default: true)) - Activate the lock object after creation. Default: true.
+- `allow_rfc` (boolean, optional (default: false)) - Allow RFC lock modules. Default: false.
+- `description` (string, optional) - Lock object description. If not provided, lock_object_name is used.
+- `lock_mode` (string, optional (default: E)) - Lock mode, usually E (exclusive) or S (shared).
+- `lock_object_name` (string, required) - Lock object name.
+- `lock_parameters` (array, required) - Lock key field names. At least one is required.
+- `package_name` (string, required) - Package name.
+- `primary_table_name` (string, required) - Primary table name.
+- `transport_request` (string, optional) - Transport request number, not a task. Required for transportable packages.
+
+---
+
+<a id="deletelockobject-high-level-lock-object"></a>
+#### DeleteLockObject (High-Level / Lock Object)
+**Description:** Deletes an ABAP DDIC lock object (ENQU/DL), recorded in the transport given.
+
+**Source:** `src/handlers/lock_object/high/handleDeleteLockObject.ts`
+
+**Parameters:**
+- `lock_object_name` (string, required) - Lock object name.
+- `transport_request` (string, optional) - Transport request number, not a task. Required for transportable objects.
+
+---
+
+<a id="getlockobject-high-level-lock-object"></a>
+#### GetLockObject (High-Level / Lock Object)
+**Description:** [read-only] Reads an ABAP DDIC lock object (ENQU/DL): its primary table (TABL), lock mode, RFC flag and lock parameters, at the version asked for.
+
+**Source:** `src/handlers/lock_object/high/handleGetLockObject.ts`
+
+**Parameters:**
+- `lock_object_name` (string, required) - Lock object name.
+- `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - Version to read. Default: active.
+
+---
+
+<a id="updatelockobject-high-level-lock-object"></a>
+#### UpdateLockObject (High-Level / Lock Object)
+**Description:** Updates an ABAP DDIC lock object (ENQU/DL), changing its description, primary table (TABL), lock mode, RFC flag or lock parameters, activating it when asked, recorded in the transport given.
+
+**Source:** `src/handlers/lock_object/high/handleUpdateLockObject.ts`
+
+**Parameters:**
+- `activate` (boolean, optional (default: true)) - Activate the lock object after the update. Default: true.
+- `allow_rfc` (boolean, optional) - Allow RFC lock modules.
+- `description` (string, optional) - New description.
+- `lock_mode` (string, optional) - New lock mode, usually E (exclusive) or S (shared).
+- `lock_object_name` (string, required) - Lock object name.
+- `lock_parameters` (array, optional) - New lock key field names.
+- `primary_table_name` (string, optional) - New primary table name.
+- `transport_request` (string, optional) - Transport request number, not a task.
+
+---
+
 <a id="high-level-message-class"></a>
 ### High-Level / Message Class
 
@@ -6517,4 +6603,4 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 ---
 
-*Last updated: 2026-12-13*
+*Last updated: 2026-12-30*

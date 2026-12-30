@@ -118,6 +118,12 @@
       "cloud": "src/__tests__/integration/coverage/abapGit.live.test.ts"
     }
   },
+  "CreateLockObject": {
+    "unit": "src/__tests__/unit/pins/lockObject.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/lockObjects.live.test.ts"
+    }
+  },
   "CreateMessageClass": {
     "unit": "src/__tests__/unit/pins/messageClass.pins.test.ts",
     "live": {
@@ -220,6 +226,12 @@
     "live": {
       "onprem": "src/__tests__/integration/coverage/debugger.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/debugger.live.test.ts"
+    }
+  },
+  "DeleteLockObject": {
+    "unit": "src/__tests__/unit/pins/lockObject.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/lockObjects.live.test.ts"
     }
   },
   "DeleteMessageClass": {
@@ -587,6 +599,12 @@
     "live": {
       "onprem": "src/__tests__/integration/coverage/mainPrograms.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/mainPrograms.live.test.ts"
+    }
+  },
+  "GetLockObject": {
+    "unit": "src/__tests__/unit/pins/lockObject.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/lockObjects.live.test.ts"
     }
   },
   "GetMessageClass": {
@@ -2105,6 +2123,12 @@
     "live": {
       "onprem": "src/__tests__/integration/coverage/abapGit.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/abapGit.live.test.ts"
+    }
+  },
+  "UpdateLockObject": {
+    "unit": "src/__tests__/unit/pins/lockObject.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/lockObjects.live.test.ts"
     }
   },
   "UpdateMessageClass": {

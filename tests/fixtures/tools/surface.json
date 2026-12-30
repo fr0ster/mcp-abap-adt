@@ -163,6 +163,12 @@
   },
   {
     "group": "readonly",
+    "name": "GetLockObject",
+    "inputs": "lock_object_name*, version",
+    "available_in": "onprem"
+  },
+  {
+    "group": "readonly",
     "name": "GetTableType",
     "inputs": "table_type_name*",
     "available_in": "cloud, onprem"
@@ -448,6 +454,30 @@
     "name": "DeleteDomain",
     "inputs": "domain_name*, transport_request, detail",
     "available_in": "cloud, onprem"
+  },
+  {
+    "group": "high",
+    "name": "CreateLockObject",
+    "inputs": "lock_object_name*, package_name*, transport_request, description, primary_table_name*, lock_mode, allow_rfc, lock_parameters*, activate",
+    "available_in": "onprem"
+  },
+  {
+    "group": "high",
+    "name": "GetLockObject",
+    "inputs": "lock_object_name*, version",
+    "available_in": "onprem"
+  },
+  {
+    "group": "high",
+    "name": "UpdateLockObject",
+    "inputs": "lock_object_name*, description, primary_table_name, lock_mode, allow_rfc, lock_parameters, transport_request, activate",
+    "available_in": "onprem"
+  },
+  {
+    "group": "high",
+    "name": "DeleteLockObject",
+    "inputs": "lock_object_name*, transport_request",
+    "available_in": "onprem"
   },
   {
     "group": "high",

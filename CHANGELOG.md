@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **DDIC lock object tools (`ENQU/DL`, on premise)** (2026-12-30): `CreateLockObject`, `GetLockObject`, `UpdateLockObject` and `DeleteLockObject`, read in the high and readonly groups, writes on premise only.
+  - `CreateLockObject` creates the lock object with its primary table, lock mode, RFC flag and lock parameters, activates it by default, and records it in the transport given.
+  - `GetLockObject` reads the metadata at the active, inactive or working-area version.
+  - `UpdateLockObject` locks the object, reads the working copy, patches the description, primary table, lock mode, RFC flag or lock parameters, unlocks in every outcome and activates by default.
+  - `DeleteLockObject` checks deletion before deleting and records the deletion in the transport given.
+  - The tool search texts, generated tool docs, surface fixtures, coverage ledger, pins, live coverage case and static stateful/type-code ledgers follow.
 - **`RunScripts` (compact `HandlerScriptRuns`): several scripts in parallel inside one call** (2026-12-12). `runs` is a list of `RunScript`-style items (`script` or `script_uri`, `args`); the call answers once every script has ended, `{ runs: [...] }` in input order, no handles. The scripts take no place of the session's run limit, are not recorded in the host's store, and `GetScriptRun` / `StopScript` do not see them.
   - An unreadable `script_uri` refuses the call whole, naming the item's index, counted from 0 (`runs[0]` is the first item). The call runs up to its bound at once and starts the rest in input order as scripts end.
   - The bound: `--script-runs-parallel` / `MCP_SCRIPT_RUNS_PARALLEL` / YAML `script-runs.parallel` / lib `scriptRunsParallel` on `ScriptRunOwner`; default 16, apart from `parallelCalls`.

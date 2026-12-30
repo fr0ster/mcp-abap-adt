@@ -970,5 +970,23 @@
     "window": "the UNLOCK alone (one request)",
     "stateless": "in the same call: a finally sets it stateless, also when the UNLOCK is refused or throws",
     "whose": "adt-clients"
+  },
+  {
+    "file": "src/handlers/lock_object/lockObjectApi.ts",
+    "function": "inLockObjectSession",
+    "site": "setSessionType('stateful')",
+    "count": 1,
+    "window": "one LOCK or UNLOCK of a DDIC lock object, which SAP binds to a stateful session; the caller's write then runs on the same connection in its normal stateless mode",
+    "stateless": "the finally right after that one request sets the connection stateless, also when the request is refused or throws",
+    "whose": "server"
+  },
+  {
+    "file": "src/handlers/lock_object/lockObjectApi.ts",
+    "function": "inLockObjectSession",
+    "site": "setSessionType('stateless')",
+    "count": 1,
+    "window": "none of its own: closes the one-request stateful window of a DDIC lock object's LOCK or UNLOCK",
+    "stateless": "the finally after the request returns the connection to stateless",
+    "whose": "server"
   }
 ]

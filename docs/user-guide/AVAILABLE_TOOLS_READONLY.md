@@ -5,7 +5,7 @@ Generated from the tool definitions the server builds (not from docs).
 Exactly the tools `mcp-abap-adt-ro` serves, with the parameters they take there — taken from `fullReadOnlyToolSet`, the set the read-only binaries use. `mcp-abap-adt-sse-ro` serves them without `ListLeftoverSessions`, which is stdio's only, and `mcp-abap-adt-http-ro` the same, with what its [Streamable HTTP section](#streamable-http-binaries) adds. Nothing here changes the system: no high, run, debugger, leftover-session logoff or resume tool; the background-run tools serve the long reads called with `background: true`; without it a long read answers its result in the call. The read envelopes are served here (`CreateReadEnvelope`, `ExecuteReadEnvelope`, `DiscardReadEnvelope`, `ListReadEnvelopes`, [BATCH_MODE.md](BATCH_MODE.md#envelopes-in-the-core-binaries)); compact batch mode (`HandlerBatch`) is the compact binaries'. `mcp-abap-adt` serves these and more: [all tools](AVAILABLE_TOOLS.md).
 
 - Level: Read-Only
-- Total tools: 147
+- Total tools: 148
 
 ## Structured answers
 
@@ -129,6 +129,8 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
     - [CheckInterface](#checkinterface-read-only-interface)
   - [Leftover Session](#read-only-leftover-session)
     - [ListLeftoverSessions](#listleftoversessions-read-only-leftover-session)
+  - [Lock Object](#read-only-lock-object)
+    - [GetLockObject](#getlockobject-read-only-lock-object)
   - [Message Class](#read-only-message-class)
     - [GetMessageClass](#getmessageclass-read-only-message-class)
     - [GetMessageClassMessage](#getmessageclassmessage-read-only-message-class)
@@ -1419,6 +1421,21 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 ---
 
+<a id="read-only-lock-object"></a>
+### Read-Only / Lock Object
+
+<a id="getlockobject-read-only-lock-object"></a>
+#### GetLockObject (Read-Only / Lock Object)
+**Description:** [read-only] Reads an ABAP DDIC lock object (ENQU/DL): its primary table (TABL), lock mode, RFC flag and lock parameters, at the version asked for.
+
+**Source:** `src/handlers/lock_object/high/handleGetLockObject.ts`
+
+**Parameters:**
+- `lock_object_name` (string, required) - Lock object name.
+- `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - Version to read. Default: active.
+
+---
+
 <a id="read-only-message-class"></a>
 ### Read-Only / Message Class
 
@@ -2478,4 +2495,4 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 ---
 
-*Last updated: 2026-12-13*
+*Last updated: 2026-12-30*

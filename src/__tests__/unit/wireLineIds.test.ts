@@ -541,6 +541,95 @@ describe('the connection’s own resend: every request it sends for an exchange 
   });
 });
 
+describe('a syntax check the connection replays on a fresh session (connection 25.3.0, withCheckRelogon)', () => {
+  it('every line of the replay carries the original call and exchange; conn the original connection, try not counting the replacement', async () => {
+    process.env.DEBUG_CONNECTORS = 'true';
+    let posts = 0;
+    const seen: string[] = [];
+    const icf = await scriptedIcf((method, url) => {
+      seen.push(`${method} ${url.split('?', 1)[0]}`);
+      if (method === 'POST' && url.startsWith('/sap/bc/adt/checkruns')) {
+        posts += 1;
+        // The first check: a CSRF refusal that brings another session
+        // cookie — the session replaced; the replay's check answers.
+        if (posts === 1)
+          return {
+            status: 403,
+            body: 'CSRF token validation failed',
+            headers: { 'set-cookie': 'SAP_SESSIONID_X01_100=s2; path=/' },
+          };
+        return { status: 200, body: '<chkrun:checkRunReports/>' };
+      }
+      return { status: 200, body: 'ok' };
+    });
+    try {
+      await oneRequest(icf.url, 81, {
+        method: 'POST',
+        url: '/sap/bc/adt/checkruns?reporters=abapCheckRun',
+        timeout: 0,
+        data: '<chkrun:checkObjectList/>',
+      });
+    } finally {
+      await icf.close();
+    }
+    // The replay happened: a logon of its own (the discovery) and the check
+    // sent again, after the replaced session's logoff.
+    assert.deepEqual(seen, [
+      'GET /sap/bc/adt/core/discovery',
+      'POST /sap/bc/adt/checkruns',
+      'GET /sap/public/bc/icf/logoff',
+      'GET /sap/bc/adt/core/discovery',
+      'POST /sap/bc/adt/checkruns',
+    ]);
+    const lines = written
+      .join('')
+      .split('\n')
+      .filter((line) => line.startsWith('[WIRE ') || line.startsWith('[CONN '));
+    const fieldsOfLine = (line: string) =>
+      fieldsOf(prefixOf(`[WIRE ${line.slice(6)}`) ?? '');
+    const call = lines.filter((line) => fieldsOfLine(line).rpc === '81');
+    const first = fieldsOfLine(call[0] ?? '');
+    // The connection's own id on its first request: the original's.
+    const original = first.conn ?? '';
+    assert.match(original, /^"[0-9a-f-]{36}"$/);
+    // The replay's lines, from the loss on: the replacement's logon, its
+    // check, its answer.
+    const lost = call.findIndex((line) =>
+      line.includes('Session lost: the session cookie changed under us'),
+    );
+    assert.ok(lost > 0, call.join('\n'));
+    const replay = call.slice(lost);
+    const resent = replay.filter((line) =>
+      line.includes('Executing POST request to: /sap/bc/adt/checkruns'),
+    );
+    assert.equal(resent.length, 1, replay.join('\n'));
+    // The resent check is the replacement's: its own connection id in the
+    // connection's tag, not the original's.
+    const tagged = (resent[0] ?? '').indexOf('ADT[');
+    const replacementId = (resent[0] ?? '').slice(tagged + 4, tagged + 40);
+    assert.notEqual(`"${replacementId}"`, original);
+    assert.ok(
+      replay.some((line) => line.includes('CSRF token obtained')),
+      replay.join('\n'),
+    );
+    assert.ok(replay.some((line) => line.includes('] → 200 OK')));
+    // Every line of the call, the replay's included: the one call, the one
+    // exchange, and — the documented gap — the original connection's conn,
+    // and its try: 1, the original's one send; the replacement's logon and
+    // resent check are not counted.
+    for (const line of call) {
+      const fields = fieldsOfLine(line);
+      assert.equal(fields.conn, original, line);
+      assert.equal(fields.x, first.x, line);
+      assert.equal(fields.call, first.call, line);
+      assert.equal(fields.rpc, '81', line);
+    }
+    for (const line of replay) assert.equal(fieldsOfLine(line).try, '1', line);
+    assert.match(first.x ?? '', /^[1-9][0-9]*$/);
+    assert.match(first.call ?? '', /^[1-9][0-9]*$/);
+  });
+});
+
 describe('a thrown exchange names the attempt that produced what it threw', () => {
   it('403, the CSRF token fetched, the resend refused 500, the 403 rethrown: the record says try=1 and 403', async () => {
     process.env.DEBUG_CONNECTORS = 'true';

@@ -10,7 +10,7 @@
  * the client library it sends through — never a guess from a release:
  *
  * - a delete goes through the deletion framework (`deletion/delete`), but a
- *   metadata extension's, a type group's and an Adobe form's delete and the
+ *   metadata extension's, a type group's, an Adobe form's and a check variant's delete and the
  *   deletes that are an update (a local section, a test class, a message)
  *   do not;
  * - the run tools go to the class run and the program run;
@@ -132,7 +132,7 @@ const OBJECT_TYPE_NEEDS: { readonly [T in CompactObjectType]: Needs } = {
  * What `HandlerWrite` delete needs per object type, keyed by its routes
  * (`COMPACT_DELETE_ROUTES`), so a new route does not compile without its
  * row: the deletion framework for every delete but a metadata extension's,
- * a type group's and an Adobe form's, none for those that are an update; a
+ * a type group's, an Adobe form's and a check variant's, none for those that are an update; a
  * class's and an interface's also their own collection, as `DeleteClass` and
  * `DeleteInterface` need.
  */
@@ -154,6 +154,7 @@ const DELETE_NEEDS: {
   INCLUDE: DELETION,
   TYPE_GROUP: NOTHING,
   ADOBE_FORM: NOTHING,
+  CHECK_VARIANT: NOTHING,
   INTERFACE: [...INTERFACES, ...DELETION],
   FUNCTION_GROUP: DELETION,
   FUNCTION_MODULE: DELETION,
@@ -335,6 +336,7 @@ export const SERVED_TOOLS = [
   'CreateBehaviorDefinition',
   'CreateBehaviorImplementation',
   'CreateCdsUnitTest',
+  'CreateCheckVariant',
   'CreateClass',
   'CreateDataElement',
   'CreateDdl',
@@ -388,6 +390,7 @@ export const SERVED_TOOLS = [
   'DeleteBehaviorDefinition',
   'DeleteBehaviorImplementation',
   'DeleteCdsUnitTest',
+  'DeleteCheckVariant',
   'DeleteClass',
   'DeleteDataElement',
   'DeleteDdl',
@@ -610,6 +613,7 @@ export const SERVED_TOOLS = [
   'UpdateBehaviorDefinition',
   'UpdateBehaviorImplementation',
   'UpdateCdsUnitTest',
+  'UpdateCheckVariant',
   'UpdateClass',
   'UpdateDataElement',
   'UpdateDdl',
@@ -698,6 +702,7 @@ export const TOOL_NEEDS: { readonly [T in ServedTool]: ToolNeed } = {
   CreateBehaviorDefinition: NOTHING,
   CreateBehaviorImplementation: NOTHING,
   CreateCdsUnitTest: NOTHING,
+  CreateCheckVariant: NOTHING,
   CreateClass: CLASSES,
   CreateDataElement: NOTHING,
   CreateDdl: NOTHING,
@@ -751,6 +756,7 @@ export const TOOL_NEEDS: { readonly [T in ServedTool]: ToolNeed } = {
   DeleteBehaviorDefinition: DELETION,
   DeleteBehaviorImplementation: DELETION,
   DeleteCdsUnitTest: DELETION,
+  DeleteCheckVariant: NOTHING,
   DeleteClass: [...CLASSES, ...DELETION],
   DeleteDataElement: DELETION,
   DeleteDdl: DELETION,
@@ -975,6 +981,7 @@ export const TOOL_NEEDS: { readonly [T in ServedTool]: ToolNeed } = {
   UpdateBehaviorDefinition: NOTHING,
   UpdateBehaviorImplementation: NOTHING,
   UpdateCdsUnitTest: NOTHING,
+  UpdateCheckVariant: NOTHING,
   UpdateClass: CLASSES,
   UpdateDataElement: NOTHING,
   UpdateDdl: NOTHING,

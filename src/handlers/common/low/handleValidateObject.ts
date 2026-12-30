@@ -23,6 +23,7 @@ import { DETAIL_SHAPE } from '../../../lib/strategies/detail';
 import {
   adobeFormDocuments,
   behaviorDefinitionDocuments,
+  checkVariantDocuments,
   classDocuments,
   dataElementDocuments,
   ddlDocuments,
@@ -356,6 +357,16 @@ export async function validateObject(
                 packageName,
                 description: normalizedDescription,
               },
+              { analyse: analyseException },
+            );
+        case 'check_variant':
+          // A check variant is validated on premise only (`ADT_TYPES_ONPREM`):
+          // a free name answers `CHECK_RESULT` `X`, one a classic variant
+          // has `400` (measured).
+          return createOnPremAdtClient(connection, logger)
+            .getCheckVariant(resultsFor(checkVariantDocuments))
+            .validate(
+              { checkVariantName: objectName, packageName, ...described },
               { analyse: analyseException },
             );
         case 'table_type':

@@ -125,6 +125,21 @@ export const COMPACT_CLUSTERS: FamilyClusters = {
       ],
     },
     {
+      name: 'change-check-variant',
+      members: [
+        'HandlerWrite.lock.CHECK_VARIANT',
+        'HandlerWrite.unlock.CHECK_VARIANT',
+        'HandlerWrite.update.CHECK_VARIANT',
+        'HandlerWrite.activate.CHECK_VARIANT',
+      ],
+      writes: [
+        'HandlerWrite.lock.CHECK_VARIANT',
+        'HandlerWrite.unlock.CHECK_VARIANT',
+        'HandlerWrite.update.CHECK_VARIANT',
+        'HandlerWrite.activate.CHECK_VARIANT',
+      ],
+    },
+    {
       name: 'change-ddl',
       members: [
         'HandlerWrite.lock.DDL',
@@ -766,6 +781,7 @@ export const COMPACT_CLUSTERS: FamilyClusters = {
     'HandlerWrite.create.FUNCTION_MODULE',
     'HandlerWrite.create.TYPE_GROUP',
     'HandlerWrite.create.ADOBE_FORM',
+    'HandlerWrite.create.CHECK_VARIANT',
     'HandlerWrite.create.DDL',
     'HandlerWrite.create.METADATA_EXTENSION',
     'HandlerWrite.create.BEHAVIOR_DEFINITION',
@@ -788,6 +804,7 @@ export const COMPACT_CLUSTERS: FamilyClusters = {
     'HandlerWrite.validate.FUNCTION_MODULE',
     'HandlerWrite.validate.TYPE_GROUP',
     'HandlerWrite.validate.ADOBE_FORM',
+    'HandlerWrite.validate.CHECK_VARIANT',
     'HandlerWrite.validate.DDL',
     'HandlerWrite.validate.METADATA_EXTENSION',
     'HandlerWrite.validate.BEHAVIOR_DEFINITION',
@@ -809,6 +826,7 @@ export const COMPACT_CLUSTERS: FamilyClusters = {
     // Deletions without a deletion check.
     'HandlerWrite.delete.TYPE_GROUP',
     'HandlerWrite.delete.ADOBE_FORM',
+    'HandlerWrite.delete.CHECK_VARIANT',
     'HandlerWrite.delete.MESSAGE_CLASS_MESSAGE',
     // Transports.
     'HandlerTransport.create_request',

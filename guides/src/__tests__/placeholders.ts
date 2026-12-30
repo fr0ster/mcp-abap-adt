@@ -19,6 +19,7 @@ const METADATA =
 
 /** A value of its kind for every placeholder the calls hold, as an answer before it gives one. */
 export const VALUES: ReadonlyMap<string, string> = new Map([
+  ['<check from the list of checks>', 'CL_DEMO_CHECK'],
   ['<content_uri from the list>', `${VERSIONS}/20261219101500/00001/content`],
   [
     '<content_uri of the newer version>',
@@ -52,6 +53,7 @@ export const VALUES: ReadonlyMap<string, string> = new Map([
   ['<name>', 'ZCL_DEMO'],
   ['<other task number>', 'DEVK900003'],
   ['<task number>', 'DEVK900002'],
+  ['<parameter>', 'P_DEMO'],
   ['<path>', '/src/'],
   ['<position from the object list>', '000001'],
   ['<profiler id of the schedule>', '/sap/bc/adt/runtime/traces/parameters/1'],
@@ -77,6 +79,7 @@ export const VALUES: ReadonlyMap<string, string> = new Map([
   ['<unified diff of the include>', DIFF],
   ['<unified diff of the part>', DIFF],
   ['<uri>', '/sap/bc/adt/oo/classes/zcl_demo'],
+  ['<value>', 'X'],
   ['<version>', 'active'],
   ['<wbkey>', 'CLASZCL_DEMO'],
   ['<worklist_id>', '080027A1B2C31EEF8C9D0E1F2A3B4C5D'],

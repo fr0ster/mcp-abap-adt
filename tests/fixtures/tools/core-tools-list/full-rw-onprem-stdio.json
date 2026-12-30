@@ -194,6 +194,9 @@
   "CreateAdobeForm",
   "UpdateAdobeForm",
   "DeleteAdobeForm",
+  "CreateCheckVariant",
+  "UpdateCheckVariant",
+  "DeleteCheckVariant",
   "CreateProgram",
   "GetProgram",
   "UpdateProgram",
@@ -419,7 +422,7 @@
   },
   "GetObjectVersions": {
    "description": "40b4c3594c0de488e9f818ddf9cd863ebb23337b138a56a0cab442042d3736f6",
-   "inputSchema": "3882e21c68bed98f603bbb6398c753cf40e59f9275de2a64dc01423324b4c719",
+   "inputSchema": "968bd489e35992601d3227deaa7a430a8972654312911c83eccce9a18cd520cd",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "GetObjectDraft": {
@@ -429,12 +432,12 @@
   },
   "GetObjectVersionSource": {
    "description": "22b8635cbe962b41a98136232cdb179a37fab8a339c326766d310cbb58268fe7",
-   "inputSchema": "798db939e34154065c9d42f7bb26e09004a7fd2a4bddaf4113f402f145278272",
+   "inputSchema": "f902746db0c5f406aebd42d716c5bc9d636acc0ebbced5137337a93dac643722",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "GetObjectVersionDiff": {
    "description": "cb0b1b0561960e9d49460a1fb0e4f86afc7262a8cebd364b9e0f7d83ecc13c6f",
-   "inputSchema": "4748ae4f4107479e59841941e5b8110cd9ea6a5ac7f3142cd7ea8ab95f00c0f7",
+   "inputSchema": "5b6f18a68ba8047d7810abeb9daf09bafc0329518601dcc14c4838ca3c6f9dd7",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "ListFunctionGroupIncludes": {
@@ -498,7 +501,7 @@
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "RunATC": {
-   "description": "4b13cc698eb9605537b81b24a8d0c20c21a548d6bfa57cde70ef606719472ac1",
+   "description": "69b63a8dd2fc34ae7b38fc66bb92b5dc9fab73e4d9c9a7decc653bfe5de633b3",
    "inputSchema": "fcd5ca3a76887a05e251c11a954dc5673b95e1941d19e08e4494647a9718cba8",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
@@ -704,7 +707,7 @@
   },
   "ActivateObjects": {
    "description": "923678ab876a20707bb9e7416f6c06aa6e6ba036904c0bbc71fc6327950d9b5d",
-   "inputSchema": "8438fed77fe3e24df0d671547d90e9acf696fedbd83494240975d6475bc12612",
+   "inputSchema": "059bfb983ea0cad02c1c84422181d5a45e5e7366652edbe29049035952cde83d",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
   "ActivateDomain": {
@@ -1305,6 +1308,21 @@
   "DeleteAdobeForm": {
    "description": "feb1f9393d8c1f4e5793ff4b687ccf5b2cdb1f5d161b5ff4f68363ee7be76d6c",
    "inputSchema": "dd032fadc84c539d310d54b71cb1bbd237f68e0b643afde02544654839b0c67d",
+   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
+  "CreateCheckVariant": {
+   "description": "60916df0eb3e8a1fc8bed3c10f87065acdecd6dce57b0601271877f9d9a55845",
+   "inputSchema": "bf2bbacb40238708e79d36761d0d20ab888960ff18c719fa7ed1d4eba3ae104d",
+   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
+  "UpdateCheckVariant": {
+   "description": "69b16724cecb05881b9e99b40a5e504b4106df7c99ee2fe8412a5e6e8f99b2cc",
+   "inputSchema": "927164fa45c7fecc94d5482ece0c9612c82c386255a5349c856b75c340da43ba",
+   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
+  "DeleteCheckVariant": {
+   "description": "708a457f474944f835c2584f5e2ef7cac656e3e7433cd9252e960a1451e393d6",
+   "inputSchema": "1bf692231a7aff6702409731404b2bf704c8976d5aec961d7118bcc9d1f34561",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
   "CreateProgram": {

@@ -225,12 +225,19 @@ const INCLUDES: Array<[string, string]> = [
  */
 const CORE_CHAINS = ['MESSAGE_CLASS', 'MESSAGE_CLASS_MESSAGE'];
 
+/**
+ * A check variant is deleted under its own lock after the one read that says
+ * whose it is, held in `src/__tests__/unit/checkVariants/checkVariantWrites.test.ts`.
+ */
+const READ_FIRST = ['CHECK_VARIANT'];
+
 const ALL_TYPES = [
   ...CORE_CHAINS,
   ...DELETIONS.map(([t]) => t),
   ...INCLUDES.map(([t]) => t),
   'TYPE_GROUP',
   'ADOBE_FORM',
+  ...READ_FIRST,
 ];
 
 /** The class includes HandlerWrite deletes as CLASS with include; the unit tests are HandlerTest's (D5). */
@@ -636,12 +643,13 @@ describe('HandlerWrite delete: its contract and the types it advertises', () => 
       advertised.map(([type]) => type).sort(),
       [...ALL_TYPES].sort(),
     );
-    // A type group and an Adobe form are deleted under their own lock
+    // A type group, an Adobe form and a check variant are deleted under their own lock
     // (`handleDeleteOnly`).
     const includeTypes = [
       ...INCLUDES.map(([t]) => t),
       'TYPE_GROUP',
       'ADOBE_FORM',
+      ...READ_FIRST,
     ];
     for (const [type, args] of advertised) {
       assert.deepStrictEqual(

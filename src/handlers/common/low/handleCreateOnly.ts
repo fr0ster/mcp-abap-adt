@@ -4,6 +4,9 @@
  * call, the consumer chains lock, update, unlock and activate as calls of
  * their own). The full sets' `Create<Type>` keep their chains.
  *
+ * A check variant's (CHECK_VARIANT) is the exception: `CreateCheckVariant`,
+ * whose validation goes first, so that a name in use changes nothing.
+ *
  * Only the create of the type's adt-clients `create()` is sent, with the
  * arguments the full create maps for its own create step: nothing validated,
  * locked, written, checked or activated, no service-group read for a service
@@ -83,6 +86,10 @@ import {
   TOOL_DEFINITION as CreateAdobeForm_Tool,
   handleCreateAdobeForm,
 } from '../../adobe_form/high/handleCreateAdobeForm';
+import {
+  TOOL_DEFINITION as CreateCheckVariant_Tool,
+  handleCreateCheckVariant,
+} from '../../atc/high/handleCreateCheckVariant';
 import {
   TOOL_DEFINITION as CreateClass_Tool,
   handleCreateClass,
@@ -204,6 +211,7 @@ const create = {
   INCLUDE: delegate(CreateInclude_Tool, handleCreateInclude),
   TYPE_GROUP: delegate(CreateTypeGroup_Tool, handleCreateTypeGroup),
   ADOBE_FORM: delegate(CreateAdobeForm_Tool, handleCreateAdobeForm),
+  CHECK_VARIANT: delegate(CreateCheckVariant_Tool, handleCreateCheckVariant),
   INTERFACE: delegate(CreateInterface_Tool, handleCreateInterface),
   FUNCTION_MODULE: delegate(
     CreateFunctionModule_Tool,
@@ -349,6 +357,15 @@ export async function handleCreateOnly(
         transport_request: transportRequest,
         master_language: masterLanguage,
         abap_language_version: args.abap_language_version,
+        detail: detailOf(args),
+      });
+    case 'CHECK_VARIANT':
+      return create.CHECK_VARIANT(context, {
+        check_variant_name: text(args.check_variant_name),
+        package_name: text(args.package_name),
+        description: text(args.description),
+        transport_request: transportRequest,
+        master_language: masterLanguage,
         detail: detailOf(args),
       });
     case 'INTERFACE':

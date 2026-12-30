@@ -16,6 +16,9 @@ const ATC = [
   'GetATCCustomizing',
   'ListCheckVariants',
   'GetCheckVariant',
+  'CreateCheckVariant',
+  'UpdateCheckVariant',
+  'DeleteCheckVariant',
   'GetATCChecks',
 ] as const;
 

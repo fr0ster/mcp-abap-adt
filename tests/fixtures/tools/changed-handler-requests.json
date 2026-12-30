@@ -83,6 +83,20 @@
     ],
     "ended": "error answer: {\"message\":\"SAP answered the activation run start without a run id: no Location header carried one, so the run cannot be read.\",\"origin\":\"refusal\",\"step\":\"start activation run\"}"
   },
+  "onprem HandlerActivate CHECK_VARIANT": {
+    "requests": [
+      {
+        "method": "POST",
+        "url": "/sap/bc/adt/activation/runs?method=activate&preauditRequested=true",
+        "data": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><adtcore:objectReferences xmlns:adtcore=\"http://www.sap.com/adt/core\">\n  <adtcore:objectReference adtcore:uri=\"/sap/bc/adt/atc/checkvariants/obj_a\" adtcore:type=\"CHKV/TYP\" adtcore:name=\"OBJ_A\"/>\n</adtcore:objectReferences>",
+        "headers": {
+          "Accept": "application/xml",
+          "Content-Type": "application/xml"
+        }
+      }
+    ],
+    "ended": "error answer: {\"message\":\"SAP answered the activation run start without a run id: no Location header carried one, so the run cannot be read.\",\"origin\":\"refusal\",\"step\":\"start activation run\"}"
+  },
   "onprem HandlerActivate INTERFACE": {
     "requests": [
       {
@@ -811,6 +825,10 @@
     ],
     "ended": "answered"
   },
+  "onprem HandlerCreate CHECK_VARIANT": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool CreateCheckVariant: check_variant_name is required. at check_variant_name"
+  },
   "onprem HandlerCreate INTERFACE": {
     "requests": [
       {
@@ -1171,6 +1189,10 @@
       }
     ],
     "ended": "answered"
+  },
+  "onprem HandlerDelete CHECK_VARIANT": {
+    "requests": [],
+    "ended": "error answer: check_variant_name is required"
   },
   "onprem HandlerDelete INTERFACE": {
     "requests": [
@@ -5313,7 +5335,7 @@
   },
   "onprem HandlerRead CHECK_VARIANT part=source": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=source is not available for object_type=CHECK_VARIANT. It offers: metadata. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=source is not available for object_type=CHECK_VARIANT. It offers: metadata, versions, version_source, version_diff. at part"
   },
   "onprem HandlerRead CHECK_VARIANT part=metadata": {
     "requests": [
@@ -5329,75 +5351,83 @@
   },
   "onprem HandlerRead CHECK_VARIANT part=urls": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=CHECK_VARIANT. It offers: metadata. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=urls is not available for object_type=CHECK_VARIANT. It offers: metadata, versions, version_source, version_diff. at part"
   },
   "onprem HandlerRead CHECK_VARIANT part=fields": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=fields is not available for object_type=CHECK_VARIANT. It offers: metadata. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=fields is not available for object_type=CHECK_VARIANT. It offers: metadata, versions, version_source, version_diff. at part"
   },
   "onprem HandlerRead CHECK_VARIANT part=layout": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=layout is not available for object_type=CHECK_VARIANT. It offers: metadata. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=layout is not available for object_type=CHECK_VARIANT. It offers: metadata, versions, version_source, version_diff. at part"
   },
   "onprem HandlerRead CHECK_VARIANT part=schema": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=schema is not available for object_type=CHECK_VARIANT. It offers: metadata. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=schema is not available for object_type=CHECK_VARIANT. It offers: metadata, versions, version_source, version_diff. at part"
   },
   "onprem HandlerRead CHECK_VARIANT part=size": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=size is not available for object_type=CHECK_VARIANT. It offers: metadata. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=size is not available for object_type=CHECK_VARIANT. It offers: metadata, versions, version_source, version_diff. at part"
   },
   "onprem HandlerRead CHECK_VARIANT part=enhancements": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=enhancements is not available for object_type=CHECK_VARIANT. It offers: metadata. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=enhancements is not available for object_type=CHECK_VARIANT. It offers: metadata, versions, version_source, version_diff. at part"
   },
   "onprem HandlerRead CHECK_VARIANT part=action_log": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=action_log is not available for object_type=CHECK_VARIANT. It offers: metadata. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=action_log is not available for object_type=CHECK_VARIANT. It offers: metadata, versions, version_source, version_diff. at part"
   },
   "onprem HandlerRead CHECK_VARIANT part=main_programs": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=main_programs is not available for object_type=CHECK_VARIANT. It offers: metadata. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=main_programs is not available for object_type=CHECK_VARIANT. It offers: metadata, versions, version_source, version_diff. at part"
   },
   "onprem HandlerRead CHECK_VARIANT part=draft": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=draft is not available for object_type=CHECK_VARIANT. It offers: metadata. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=draft is not available for object_type=CHECK_VARIANT. It offers: metadata, versions, version_source, version_diff. at part"
   },
   "onprem HandlerRead CHECK_VARIANT part=outline": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=outline is not available for object_type=CHECK_VARIANT. It offers: metadata. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=outline is not available for object_type=CHECK_VARIANT. It offers: metadata, versions, version_source, version_diff. at part"
   },
   "onprem HandlerRead CHECK_VARIANT part=elements": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=elements is not available for object_type=CHECK_VARIANT. It offers: metadata. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=elements is not available for object_type=CHECK_VARIANT. It offers: metadata, versions, version_source, version_diff. at part"
   },
   "onprem HandlerRead CHECK_VARIANT part=versions": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=versions is not available for object_type=CHECK_VARIANT. It offers: metadata. at part"
+    "requests": [
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/atc/checkvariants/obj_a/versions",
+        "headers": {
+          "Accept": "application/atom+xml;type=feed"
+        }
+      }
+    ],
+    "ended": "answered"
   },
   "onprem HandlerRead CHECK_VARIANT part=version_source": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=version_source is not available for object_type=CHECK_VARIANT. It offers: metadata. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri is required for version_source"
   },
   "onprem HandlerRead CHECK_VARIANT part=version_diff": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=version_diff is not available for object_type=CHECK_VARIANT. It offers: metadata. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri_from is required for version_diff\ncontent_uri_to is required for version_diff"
   },
   "onprem HandlerRead CHECK_VARIANT part=traces": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=traces is not available for object_type=CHECK_VARIANT. It offers: metadata. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=traces is not available for object_type=CHECK_VARIANT. It offers: metadata, versions, version_source, version_diff. at part"
   },
   "onprem HandlerRead CHECK_VARIANT part=hitlist": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=hitlist is not available for object_type=CHECK_VARIANT. It offers: metadata. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=hitlist is not available for object_type=CHECK_VARIANT. It offers: metadata, versions, version_source, version_diff. at part"
   },
   "onprem HandlerRead CHECK_VARIANT part=statements": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=statements is not available for object_type=CHECK_VARIANT. It offers: metadata. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=statements is not available for object_type=CHECK_VARIANT. It offers: metadata, versions, version_source, version_diff. at part"
   },
   "onprem HandlerRead CHECK_VARIANT part=db_accesses": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=db_accesses is not available for object_type=CHECK_VARIANT. It offers: metadata. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: part=db_accesses is not available for object_type=CHECK_VARIANT. It offers: metadata, versions, version_source, version_diff. at part"
   },
   "onprem HandlerRead FORM part=source": {
     "requests": [
@@ -8050,6 +8080,18 @@
     ],
     "ended": "answered"
   },
+  "onprem HandlerLock CHECK_VARIANT": {
+    "requests": [
+      {
+        "method": "POST",
+        "url": "/sap/bc/adt/atc/checkvariants/obj_a?_action=LOCK&accessMode=MODIFY",
+        "headers": {
+          "Accept": "application/vnd.sap.as+xml;charset=UTF-8;dataname=com.sap.adt.lock.result;q=0.8, application/vnd.sap.as+xml;charset=UTF-8;dataname=com.sap.adt.lock.result2;q=0.9"
+        }
+      }
+    ],
+    "ended": "answered"
+  },
   "onprem HandlerLock INTERFACE": {
     "requests": [
       {
@@ -8564,6 +8606,10 @@
     "requests": [],
     "ended": "error answer: part is required for ADOBE_FORM: metadata, layout, source, written in that order"
   },
+  "onprem HandlerUpdate CHECK_VARIANT": {
+    "requests": [],
+    "ended": "error answer: check_variant_name is required"
+  },
   "onprem HandlerUpdate INTERFACE": {
     "requests": [
       {
@@ -8787,6 +8833,18 @@
       {
         "method": "POST",
         "url": "/sap/bc/adt/formobjects/sfpf5f/validation?objname=OBJ_A",
+        "headers": {
+          "Accept": "application/vnd.sap.as+xml"
+        }
+      }
+    ],
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"ValidateObjectLow\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for ValidateObjectLow\"}"
+  },
+  "onprem HandlerValidate CHECK_VARIANT": {
+    "requests": [
+      {
+        "method": "POST",
+        "url": "/sap/bc/adt/atc/checkvariants/validation?objname=OBJ_A",
         "headers": {
           "Accept": "application/vnd.sap.as+xml"
         }

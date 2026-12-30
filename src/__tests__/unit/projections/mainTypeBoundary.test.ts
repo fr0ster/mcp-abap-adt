@@ -623,13 +623,13 @@ describe("each projection's main types", () => {
       ),
       () => {
         assert.deepStrictEqual(mainTypesOf(TABLE_CODES[variant]), {
-          // Adobe forms (`SFPF/5F`) are on the on-premise table only.
+          // Adobe forms and check variants are on the on-premise table only.
           one: [
             ...ONE_IN_EVERY,
             'FTG2',
             'ENHS',
             'TYPE',
-            ...(variant === 'onprem' ? ['SFPF'] : []),
+            ...(variant === 'onprem' ? ['SFPF', 'CHKV'] : []),
           ],
           shared: ['PROG', 'FUGR', 'TABL', 'MSAG', 'ENHO'],
         });
@@ -655,7 +655,7 @@ describe("each projection's main types", () => {
 
   it('group activation on premise', () => {
     assert.deepStrictEqual(mainTypesOf(ACTIVATION_CODES.onprem), {
-      one: [...ONE_IN_EVERY, 'FTG2', 'ENHS', 'TYPE', 'SFPF'],
+      one: [...ONE_IN_EVERY, 'FTG2', 'ENHS', 'TYPE', 'SFPF', 'CHKV'],
       shared: ['PROG', 'FUGR', 'TABL', 'ENHO'],
     });
   });

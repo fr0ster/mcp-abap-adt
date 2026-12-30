@@ -170,6 +170,7 @@ const NO_OBJECT_READ: Readonly<Record<string, string>> = {
   CreateServiceDefinition: 'creates',
   CreateStructure: 'creates',
   CreateTable: 'creates',
+  CreateCheckVariant: 'creates',
   CreateTransport: 'works on transport requests',
   CreateTypeGroup: 'creates',
   CreateTransportTask: 'works on transport requests',
@@ -417,6 +418,10 @@ const SAMPLES: Readonly<Record<string, Sample>> = {
     args: { table_name: 'TABL_A', data_class: 'APPL0', activate: false },
   },
   CreateDomain: { args: { domain_name: 'DOM_A', package_name: 'PKG_A' } },
+  // A change to make: the variant is read, and whose it is, before the lock.
+  UpdateCheckVariant: {
+    args: { check_variant_name: 'CHKV_A', description: 'New' },
+  },
   // A layout to write: the window reads the metadata and the source under
   // the lock, each at the version it names.
   UpdateAdobeForm: { args: { adobe_form_name: 'SFPF_A', layout: '<xdp/>' } },

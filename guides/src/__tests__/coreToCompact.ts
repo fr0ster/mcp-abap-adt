@@ -69,6 +69,7 @@ export const CORE_TOOLS = [
   'CreateBehaviorDefinition',
   'CreateBehaviorImplementation',
   'CreateCdsUnitTest',
+  'CreateCheckVariant',
   'CreateClass',
   'CreateDataElement',
   'CreateDdl',
@@ -122,6 +123,7 @@ export const CORE_TOOLS = [
   'DeleteBehaviorDefinition',
   'DeleteBehaviorImplementation',
   'DeleteCdsUnitTest',
+  'DeleteCheckVariant',
   'DeleteClass',
   'DeleteDataElement',
   'DeleteDdl',
@@ -325,6 +327,7 @@ export const CORE_TOOLS = [
   'UpdateBehaviorDefinition',
   'UpdateBehaviorImplementation',
   'UpdateCdsUnitTest',
+  'UpdateCheckVariant',
   'UpdateClass',
   'UpdateDataElement',
   'UpdateDdl',
@@ -390,6 +393,7 @@ export const CORE_TO_COMPACT: Readonly<
     'HandlerWrite.activate.ADOBE_FORM',
     'HandlerWrite.activate.BEHAVIOR_DEFINITION',
     'HandlerWrite.activate.BEHAVIOR_IMPLEMENTATION',
+    'HandlerWrite.activate.CHECK_VARIANT',
     'HandlerWrite.activate.CLASS',
     'HandlerWrite.activate.CLASS_TEXT_ELEMENTS',
     'HandlerWrite.activate.DATA_ELEMENT',
@@ -456,6 +460,7 @@ export const CORE_TO_COMPACT: Readonly<
   ],
   CreateBehaviorImplementation: ['HandlerWrite.create.BEHAVIOR_IMPLEMENTATION'],
   CreateCdsUnitTest: ['HandlerWrite.create.CDS_UNIT_TEST'],
+  CreateCheckVariant: ['HandlerWrite.create.CHECK_VARIANT'],
   CreateClass: ['HandlerWrite.create.CLASS'],
   CreateDataElement: ['HandlerWrite.create.DATA_ELEMENT'],
   CreateDdl: ['HandlerWrite.create.DDL'],
@@ -572,6 +577,11 @@ export const CORE_TO_COMPACT: Readonly<
   DeleteCdsUnitTest: [
     'HandlerWrite.delete.CDS_UNIT_TEST',
     'HandlerWrite.delete_check.CDS_UNIT_TEST',
+  ],
+  DeleteCheckVariant: [
+    'HandlerWrite.lock.CHECK_VARIANT',
+    'HandlerWrite.unlock.CHECK_VARIANT',
+    'HandlerWrite.delete.CHECK_VARIANT',
   ],
   DeleteClass: ['HandlerWrite.delete.CLASS', 'HandlerWrite.delete_check.CLASS'],
   DeleteDataElement: [
@@ -753,6 +763,7 @@ export const CORE_TO_COMPACT: Readonly<
   GetObjectVersionDiff: [
     'HandlerRead.ACCESS_CONTROL',
     'HandlerRead.BEHAVIOR_DEFINITION',
+    'HandlerRead.CHECK_VARIANT',
     'HandlerRead.CLASS',
     'HandlerRead.DATA_ELEMENT',
     'HandlerRead.DDL',
@@ -775,6 +786,7 @@ export const CORE_TO_COMPACT: Readonly<
   GetObjectVersionSource: [
     'HandlerRead.ACCESS_CONTROL',
     'HandlerRead.BEHAVIOR_DEFINITION',
+    'HandlerRead.CHECK_VARIANT',
     'HandlerRead.CLASS',
     'HandlerRead.DATA_ELEMENT',
     'HandlerRead.DDL',
@@ -797,6 +809,7 @@ export const CORE_TO_COMPACT: Readonly<
   GetObjectVersions: [
     'HandlerRead.ACCESS_CONTROL',
     'HandlerRead.BEHAVIOR_DEFINITION',
+    'HandlerRead.CHECK_VARIANT',
     'HandlerRead.CLASS',
     'HandlerRead.DATA_ELEMENT',
     'HandlerRead.DDL',
@@ -963,6 +976,11 @@ export const CORE_TO_COMPACT: Readonly<
     'HandlerWrite.activate.BEHAVIOR_IMPLEMENTATION',
   ],
   UpdateCdsUnitTest: ['HandlerWrite.update.CDS_UNIT_TEST'],
+  UpdateCheckVariant: [
+    'HandlerWrite.lock.CHECK_VARIANT',
+    'HandlerWrite.unlock.CHECK_VARIANT',
+    'HandlerWrite.update.CHECK_VARIANT',
+  ],
   UpdateClass: [
     'HandlerWrite.lock.CLASS',
     'HandlerWrite.unlock.CLASS',

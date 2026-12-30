@@ -3,6 +3,10 @@ import {
   ADOBE_FORM_LANGUAGE_VERSIONS,
   ADOBE_FORM_LOCKED_PARTS,
 } from '../../handlers/adobe_form/adobeFormFields';
+import {
+  CHECKS_FIELD,
+  REMOVE_CHECKS_FIELD,
+} from '../../handlers/atc/checkVariantFields';
 import { settingsFields as settingsFieldsIn } from '../../handlers/table/tableSettingsFields';
 import {
   headingsField,
@@ -132,6 +136,7 @@ const CREATE_PROPERTIES = {
   include_name: z.string().optional(),
   type_group_name: z.string().optional(),
   adobe_form_name: z.string().optional(),
+  check_variant_name: z.string().optional(),
   abap_language_version: z.enum(ADOBE_FORM_LANGUAGE_VERSIONS).optional(),
   table_type_name: z.string().optional(),
   service_definition_name: z.string().optional(),
@@ -215,6 +220,7 @@ export const COMPACT_CREATE_TAKES = takesOf<
     // The create request alone: the data provider and the layout are
     // HandlerWrite `update`'s writes under the caller's lock.
     ADOBE_FORM: ['adobe_form_name', 'master_language', 'abap_language_version'],
+    CHECK_VARIANT: ['check_variant_name', 'master_language'],
     INTERFACE: ['interface_name', 'master_language'],
     FUNCTION_GROUP: ['function_group_name', 'master_language'],
     FUNCTION_MODULE: ['function_module_name', 'function_group_name'],
@@ -485,6 +491,9 @@ const UPDATE_PROPERTIES = {
   include_name: z.string().optional(),
   type_group_name: z.string().optional(),
   adobe_form_name: z.string().optional(),
+  check_variant_name: z.string().optional(),
+  checks: CHECKS_FIELD.optional(),
+  remove_checks: REMOVE_CHECKS_FIELD.optional(),
   data_provider: z.string().optional(),
   layout: z.string().optional(),
   table_type_name: z.string().optional(),
@@ -657,6 +666,14 @@ export const COMPACT_UPDATE_TAKES = takesOf<
       'layout',
       'data_provider',
     ],
+    CHECK_VARIANT: [
+      'lock_handle',
+      'transport_request',
+      'check_variant_name',
+      'description',
+      'checks',
+      'remove_checks',
+    ],
     INTERFACE: [
       'lock_handle',
       'transport_request',
@@ -801,6 +818,7 @@ const DELETE_PROPERTIES = {
   include_name: z.string().optional(),
   type_group_name: z.string().optional(),
   adobe_form_name: z.string().optional(),
+  check_variant_name: z.string().optional(),
   table_type_name: z.string().optional(),
   service_definition_name: z.string().optional(),
   service_binding_name: z.string().optional(),
@@ -870,6 +888,7 @@ export const COMPACT_DELETE_TAKES = takesOf<
     TYPE_GROUP: ['type_group_name', 'lock_handle'],
     // No deletion check for an Adobe form either: deleted under its own lock.
     ADOBE_FORM: ['adobe_form_name', 'lock_handle'],
+    CHECK_VARIANT: ['check_variant_name', 'lock_handle'],
     INTERFACE: [DELETION_NAME_FIELDS.INTERFACE],
     FUNCTION_GROUP: [DELETION_NAME_FIELDS.FUNCTION_GROUP],
     FUNCTION_MODULE: [

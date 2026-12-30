@@ -851,7 +851,9 @@ for (const transportName of [
         // The ATC setup reads (2026-12-30): GetATCCustomizing,
         // ListCheckVariants, GetATCChecks and, on premise, GetCheckVariant:
         // four more.
-        assert.equal(full.tools.length, onStdio || onHttp ? 335 : 333);
+        // CreateCheckVariant, UpdateCheckVariant and DeleteCheckVariant
+        // (on premise): three more.
+        assert.equal(full.tools.length, onStdio || onHttp ? 338 : 336);
         {
           const actual = full.tools;
           for (const expected of [

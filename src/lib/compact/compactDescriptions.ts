@@ -41,6 +41,8 @@ const CREATE_TOKENS: Tokens<CreateMember> = {
   TYPE_GROUP: 'TYPE_GROUP(type_group_name*, package_name*)',
   ADOBE_FORM:
     'ADOBE_FORM(adobe_form_name*, package_name*, description*, abap_language_version)',
+  CHECK_VARIANT:
+    'CHECK_VARIANT(check_variant_name*, package_name*, description*)',
   INTERFACE: 'INTERFACE(interface_name*, package_name*)',
   FUNCTION_GROUP: 'FUNCTION_GROUP(function_group_name*, package_name*)',
   FUNCTION_MODULE:
@@ -185,6 +187,8 @@ const UPDATE_TOKENS: Tokens<UpdateMember> = {
   TYPE_GROUP: 'TYPE_GROUP(type_group_name*, source_code*, transport_request)',
   ADOBE_FORM:
     'ADOBE_FORM(adobe_form_name*, part*, source_code, layout, data_provider, transport_request)',
+  CHECK_VARIANT:
+    'CHECK_VARIANT(check_variant_name*, description, checks, remove_checks, transport_request)',
   INTERFACE: 'INTERFACE(interface_name*, source_code*, transport_request)',
   FUNCTION_MODULE:
     'FUNCTION_MODULE(function_module_name*, function_group_name*, source_code*, transport_request)',
@@ -234,6 +238,8 @@ const DELETE_TOKENS: Tokens<DeleteMember> = {
   INCLUDE: 'INCLUDE(include_name*, transport_request)',
   TYPE_GROUP: 'TYPE_GROUP(type_group_name*, lock_handle*, transport_request)',
   ADOBE_FORM: 'ADOBE_FORM(adobe_form_name*, lock_handle*, transport_request)',
+  CHECK_VARIANT:
+    'CHECK_VARIANT(check_variant_name*, lock_handle*, transport_request)',
   INTERFACE: 'INTERFACE(interface_name*, transport_request)',
   FUNCTION_GROUP: 'FUNCTION_GROUP(function_group_name*, transport_request)',
   FUNCTION_MODULE:

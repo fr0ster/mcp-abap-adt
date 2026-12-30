@@ -13,7 +13,7 @@
  "digests": {
   "HandlerRead": {
    "description": "03ec72ee4c8b2a500b3ba31f36abab60861efae7d8869b7618bb2309fd22f311",
-   "inputSchema": "5afd7a508bcaef2d596f3167b7c3d6fc097624b02b6ab2a89aacf4d43a9dd8f0",
+   "inputSchema": "3b2ccc7eef540b68adc91c5fea0243375316a66dc23680363dae46ff52262025",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "HandlerSearch": {
@@ -53,7 +53,7 @@
   },
   "HandlerHelp": {
    "description": "4c4ea964e80ceb82353e74e58a3ac4d273aafdd0fb40c3254398a95f070878ba",
-   "inputSchema": "76342e5fa879c2323efddbfadeaa355b4742c2ac3e0cfd9355ae3c90db1fa1d7",
+   "inputSchema": "69c71b49830a873f5c5790f5fe1be586fa8d7799b4620219b24ad98a0e707267",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   }
  }

@@ -21,7 +21,8 @@
  * both families (2026-12-29): GetMessageClassMessage and HandlerRead
  * MESSAGE_CLASS_MESSAGE. Analysis and development gain the ATC setup reads
  * (2026-12-30): the customizing, the check variants, the checks and one
- * check variant.
+ * check variant. Development gains the writes of one's own check variants,
+ * and compact's support their versions, as core's serves them (2026-12-30).
  */
 export interface RecordedProfile {
   readonly allow: readonly string[];
@@ -158,6 +159,7 @@ export const SHIPPED_PROFILES: Readonly<
         'CreateBehaviorDefinition',
         'CreateBehaviorImplementation',
         'CreateCdsUnitTest',
+        'CreateCheckVariant',
         'CreateClass',
         'CreateDataElement',
         'CreateDdl',
@@ -281,6 +283,7 @@ export const SHIPPED_PROFILES: Readonly<
         'UpdateBehaviorDefinition',
         'UpdateBehaviorImplementation',
         'UpdateCdsUnitTest',
+        'UpdateCheckVariant',
         'UpdateClass',
         'UpdateDataElement',
         'UpdateDdl',
@@ -621,6 +624,7 @@ export const SHIPPED_PROFILES: Readonly<
         'HandlerWrite.activate.ADOBE_FORM',
         'HandlerWrite.activate.BEHAVIOR_DEFINITION',
         'HandlerWrite.activate.BEHAVIOR_IMPLEMENTATION',
+        'HandlerWrite.activate.CHECK_VARIANT',
         'HandlerWrite.activate.CLASS',
         'HandlerWrite.activate.CLASS_TEXT_ELEMENTS',
         'HandlerWrite.activate.DATA_ELEMENT',
@@ -649,6 +653,7 @@ export const SHIPPED_PROFILES: Readonly<
         'HandlerWrite.create.BEHAVIOR_DEFINITION',
         'HandlerWrite.create.BEHAVIOR_IMPLEMENTATION',
         'HandlerWrite.create.CDS_UNIT_TEST',
+        'HandlerWrite.create.CHECK_VARIANT',
         'HandlerWrite.create.CLASS',
         'HandlerWrite.create.DATA_ELEMENT',
         'HandlerWrite.create.DDL',
@@ -669,6 +674,7 @@ export const SHIPPED_PROFILES: Readonly<
         'HandlerWrite.lock.ADOBE_FORM',
         'HandlerWrite.lock.BEHAVIOR_DEFINITION',
         'HandlerWrite.lock.BEHAVIOR_IMPLEMENTATION',
+        'HandlerWrite.lock.CHECK_VARIANT',
         'HandlerWrite.lock.CLASS',
         'HandlerWrite.lock.CLASS_TEXT_ELEMENTS',
         'HandlerWrite.lock.DATA_ELEMENT',
@@ -693,6 +699,7 @@ export const SHIPPED_PROFILES: Readonly<
         'HandlerWrite.unlock.ADOBE_FORM',
         'HandlerWrite.unlock.BEHAVIOR_DEFINITION',
         'HandlerWrite.unlock.BEHAVIOR_IMPLEMENTATION',
+        'HandlerWrite.unlock.CHECK_VARIANT',
         'HandlerWrite.unlock.CLASS',
         'HandlerWrite.unlock.CLASS_TEXT_ELEMENTS',
         'HandlerWrite.unlock.DATA_ELEMENT',
@@ -718,6 +725,7 @@ export const SHIPPED_PROFILES: Readonly<
         'HandlerWrite.update.BEHAVIOR_DEFINITION',
         'HandlerWrite.update.BEHAVIOR_IMPLEMENTATION',
         'HandlerWrite.update.CDS_UNIT_TEST',
+        'HandlerWrite.update.CHECK_VARIANT',
         'HandlerWrite.update.CLASS',
         'HandlerWrite.update.CLASS_TEXT_ELEMENTS',
         'HandlerWrite.update.DATA_ELEMENT',
@@ -793,6 +801,9 @@ export const SHIPPED_PROFILES: Readonly<
         'HandlerRead.ACCESS_CONTROL',
         'HandlerRead.APPLICATION_LOG',
         'HandlerRead.BEHAVIOR_DEFINITION',
+        'HandlerRead.CHECK_VARIANT.version_diff',
+        'HandlerRead.CHECK_VARIANT.version_source',
+        'HandlerRead.CHECK_VARIANT.versions',
         'HandlerRead.CLASS',
         'HandlerRead.CLASS_TEXT_ELEMENTS',
         'HandlerRead.DATA_ELEMENT',

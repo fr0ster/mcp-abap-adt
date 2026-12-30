@@ -1,0 +1,13 @@
+{
+  "checkName": "CI_SEARCH_ABAP_PATTERN",
+  "parameters": [
+    {
+      "name": "StatementPattern",
+      "valueList": []
+    },
+    {
+      "name": "FindingSeverity",
+      "value": "N"
+    }
+  ]
+}

@@ -284,6 +284,7 @@ const VERSIONED: Readonly<Record<VersionedKind, string>> = {
   domain: 'ZDEMO_DOM',
   enhancement: 'ZDEMO_ENH',
   transformation: 'ZDEMO_ST',
+  check_variant: 'ZDEMO_CHECKS',
 };
 
 /** The kinds that keep versions on cloud too. */

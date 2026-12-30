@@ -159,7 +159,8 @@ describe('the coverage ledger guard', () => {
     // GetAbapGitBranchInfo removed (owner, 2026-12-28): one fewer.
     // GetATCCustomizing, ListCheckVariants, GetATCChecks and
     // GetCheckVariant (2026-12-30): four more.
-    assert.equal(new Set(served.map((tool) => tool.name)).size, 356);
+    // Create/Update/DeleteCheckVariant (2026-12-30): three more.
+    assert.equal(new Set(served.map((tool) => tool.name)).size, 359);
     assertEquals(of(findings, 'served-mismatch'), []);
   });
 

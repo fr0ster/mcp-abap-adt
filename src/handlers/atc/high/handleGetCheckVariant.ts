@@ -129,6 +129,13 @@ function repositoryAnswer(variant: CheckVariantReading, namesOnly: boolean) {
     ...(variant.version === undefined ? {} : { version: variant.version }),
     description: variant.description,
     ...(variant.package === undefined ? {} : { package: variant.package }),
+    ...(variant.responsible === undefined
+      ? {}
+      : { responsible: variant.responsible }),
+    ...(variant.createdBy === undefined ||
+    variant.createdBy === variant.responsible
+      ? {}
+      : { created_by: variant.createdBy }),
     remote_enabled: variant.remoteEnabled,
     ...(variant.referencedVariant === undefined
       ? {}

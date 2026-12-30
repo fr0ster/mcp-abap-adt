@@ -313,13 +313,24 @@ const withSystemContext = () => {
  */
 const CORE_CHAINS = ['MESSAGE_CLASS', 'MESSAGE_CLASS_MESSAGE'];
 
+/**
+ * A check variant's create asks SAP's validation whether the name is free,
+ * then sends the create: held in
+ * `src/__tests__/unit/pins/checkVariantWrites.pins.test.ts`.
+ */
+const VALIDATED_FIRST = ['CHECK_VARIANT'];
+
 describe('HandlerWrite create is one POST', () => {
   withSystemContext();
 
   it('covers every type it creates; a type created by a chain is none of them', () => {
     assert.deepStrictEqual(
       [...COMPACT_CREATE.onprem].sort(),
-      [...TYPES.map(([type]) => type), ...CORE_CHAINS].sort(),
+      [
+        ...TYPES.map(([type]) => type),
+        ...CORE_CHAINS,
+        ...VALIDATED_FIRST,
+      ].sort(),
     );
     for (const [type] of CHAINS) {
       assert.ok(!COMPACT_CREATE.onprem.some((member) => member === type), type);
@@ -627,6 +638,7 @@ const CARRIES: Record<string, string[]> = {
   TABLE_TYPE: ['table_type_name', 'master_language'],
   TYPE_GROUP: ['type_group_name', 'master_language'],
   ADOBE_FORM: ['adobe_form_name', 'master_language', 'abap_language_version'],
+  CHECK_VARIANT: ['check_variant_name', 'master_language'],
   MESSAGE_CLASS: ['message_class_name', 'master_language'],
   MESSAGE_CLASS_MESSAGE: [
     'message_class_name',
@@ -1020,7 +1032,11 @@ describe('HandlerWrite create: its contract and the types it advertises', () => 
     ) as Array<[string, string[]]>;
     assert.deepStrictEqual(
       advertised.map(([type]) => type).sort(),
-      [...TYPES.map(([type]) => type), ...CORE_CHAINS].sort(),
+      [
+        ...TYPES.map(([type]) => type),
+        ...CORE_CHAINS,
+        ...VALIDATED_FIRST,
+      ].sort(),
     );
     for (const [type, args] of advertised) {
       const accepted = new Set([...ACCEPTED_EVERYWHERE, ...CARRIES[type]]);

@@ -330,7 +330,72 @@ per request.
 
 - `action` (required) — The operation, required: create (a new object), update (write an object under its lock), delete (remove an object), lock (lock an object for editing), unlock (release the lock lock_handle names), activate (activate one object, or several together).
 - `part` — update: The part written: source (default) the source; metadata an include's or a form's metadata document (source_code); layout a form's XDP (layout); edits unified diffs of the source a part read gave (source_hash, edits). SAP keeps a form's writes only in this order: metadata, layout, source.
-- `lock_handle` — unlock: required. update, delete: optional. The handle the lock answered. update sends its write under it (a class include under the lock of its class; a message class and a message take their own locks and need none). delete empties an include or deletes a type group or a form under it. unlock releases it.
+- `lock_handle` — unlock: required. update, delete: optional. The handle the lock answered. update sends its write under it (a class include under the lock of its class; a message class and a message take their own locks and need none). delete empties an include or deletes a type group, a form or a check variant under it. unlock releases it.
+- `transport_request` — create, update, delete: The transport request the change is recorded in, not a task. Required for a transportable package.
+- `package_name` — create: The package of the new object.
+- `description` — create, update: The object's description; of a message class its short text, of a message its long text.
+- `master_language` — create: Original language of the created object (e.g. EN, DE). Absent, the session language (SAP_LANGUAGE or x-sap-language) is used; with none, SAP's logon language applies.
+- `super_package` — create: The package a new package belongs to, which must exist (SAP creates the package with no super package when the named one is missing). Without one the package is top level, which SAP allows for a structure package or a package in software component LOCAL ($ or TEST names, no transport layer); in an ABAP Cloud software component the top level is a structure package (SAP answers TR 462 to any other).
+- `package_type` — create: Package type of a new package.
+- `software_component` — create: Software component of a new package.
+- `transport_layer` — create: Transport layer of a new package.
+- `record_changes` — create: Record changes of a new package.
+- `application_component` — create: Application component of a new package.
+- `superclass` — create: Superclass of the new class.
+- `final` — create: Mark the new class final.
+- `create_protected` — create: Protected constructor of the new class.
+- `application` — create: Application area of a new program.
+- `abap_language_version` — create: The form's ABAP language version: "cloudDevelopment" for a form printed through the released form API, "standard" otherwise. Absent, SAP's default (standard).
+- `behavior_definition` — create: The behavior definition a behavior implementation is for.
+- `implementation_type` — create: A behavior definition's implementation type.
+- `service_definition_name` — create: The service definition a service binding binds.
+- `service_name` — create, update: The binding's service name; at create the binding's name when absent.
+- `service_version` — create, update: The binding's service version; 0001 when absent.
+- `binding_variant` — create, update: The binding's variant; at create ODATA_V4_UI when absent.
+- `desired_publication_state` — update: The binding's target publication state.
+- `msgtext` — create, update: Message text. May contain placeholders &1 &2 &3 &4 (or &).
+- `self_explanatory` — create, update: Mark the message as self-explanatory (no long text needed).
+- `source_code` — update: The content written: the source, or the whole metadata document for a type written as one, or an include's metadata document with part metadata.
+- `ddl_code` — update: Complete DDL source code of the table or structure.
+- `ddl_source` — update: Complete DDL source code of the DDL source.
+- `implementation_code` — update: Behavior implementation methods source code. The main source of the behavior pool is written as its class.
+- `test_class_source` — update: ABAP source of the local test classes of a unit test.
+- `data_provider` — update: The service definition the form reads its data from (its leading entity supports #OUTPUT_FORM_DATA_PROVIDER): a form's part source, set in the inactive source.
+- `layout` — update: The layout, a whole XDP document (UTF-8): a form's part layout, replacing the form's.
+- `checks` — update: Checks of a check variant to add, or to set values of where it holds them; every other check stays.
+- `remove_checks` — update: Checks to remove from a check variant.
+- `data_class` — update: Data class. The value help lists APPL0 (master data), APPL1 (transaction data), APPL2 (organization and customizing) and DDIM, DFACT, DODS; SAP checks the value when the table is activated.
+- `size_category` — update: Size category, a digit from 0 to 9.
+- `buffering` — update: Buffering; each field given replaces the stored one.
+- `storage_type` — update: Storage type.
+- `sharing_type` — update: Sharing type.
+- `load_unit` — update: Load unit.
+- `translation` — update: Translation value; the translation flags keep their stored values.
+- `logging_enabled` — update: Whether changes to the table data are logged.
+- `is_writable_by_amdp` — update: On the cloud: true allows AMDP writes; activation then needs buffering N, logging off and no replacement object.
+- `symbols` — update: The text symbols: the whole list; symbols left out are deleted.
+- `selections` — update: The selection texts (programs and function groups): the whole list; texts left out are deleted.
+- `headings` — update: The list header and four column headers (programs and function groups); a heading given empty or left out is deleted.
+- `source_hash` — update: With part edits: the source_hash of the version the diff rests on, as the part read gave it, or as update gave it after a change not yet activated.
+- `edits` — update: With part edits: the edits to apply, at least one, each to its own place.
+- `object_adt_type` — activate: The ADT type code of one object to activate, for a type object_type does not name, or a class's part as in objects.
+- `preaudit` — activate: Run pre-audit checks before activation.
+- `object_type` — create, update, delete, lock, unlock: required. activate: optional. The object's type. SERVICE_BINDING publishes or unpublishes the binding. MESSAGE_CLASS updates its description under a lock of its own. MESSAGE_CLASS_MESSAGE updates one message under locks of its own, creating it when the message class lacks it. CDS_UNIT_TEST deletes the CDS view's global test class whole. MESSAGE_CLASS deletes its messages with it.
+- `object_name` — create, update, delete, lock, unlock: required. activate: optional. The exact name of the object.
+- `parent_name` — The name of the object that holds it: the function group of a function module or include, the message class of a message, the program of a variant, the owner of text elements.
+- `include` — update, delete: A class's local include; the main source when omitted.
+- `program_include` — update: An include by its name inside the program or function group; the object's own source when omitted.
+- `version` — update: "active" (default) activated, "inactive" saved, not activated.
+- `detail` — create, update, delete: "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `objects` — activate: The objects activated together, each by its ADT type code.
+
+**On ABAP Cloud (`cloud`):** Creates a repository object, writes a repository object under its lock, deletes a repository object, locks a repository object for editing, releases a lock, activates repository objects. Over Streamable HTTP a lock is taken inside a long session, and a lock that gives a non-empty lock_handle gives the state_handle of that session: send it as the state_handle argument of every call under the lock, the lock itself included (or in the x-mcp-state-handle header). Over Streamable HTTP it runs under the lock's state_handle: send it as the state_handle argument of every call under the lock (or in the x-mcp-state-handle header). Over Streamable HTTP an unlock runs under the state_handle the lock gave: send it as the state_handle argument (or in the x-mcp-state-handle header). With part edits, send the source_hash and the first_line/last_line the source-part read gave; for inactive use the last update's hash; reread on source_changed. A diff holds the bare code: the read's numbers are left out.
+
+**Parameters (`cloud`):**
+
+- `action` (required) — The operation, required: create (a new object), update (write an object under its lock), delete (remove an object), lock (lock an object for editing), unlock (release the lock lock_handle names), activate (activate one object, or several together).
+- `part` — update: The part written: source (default) the source; metadata an include's or a form's metadata document (source_code); layout a form's XDP (layout); edits unified diffs of the source a part read gave (source_hash, edits). SAP keeps a form's writes only in this order: metadata, layout, source.
+- `lock_handle` — unlock: required. update, delete: optional. The handle the lock answered. update sends its write under it (a class include under the lock of its class; a message class and a message take their own locks and need none). delete empties an include or deletes a type group, a form or a check variant under it. unlock releases it.
 - `transport_request` — create, update, delete: The transport request the change is recorded in, not a task. Required for a transportable package.
 - `package_name` — create: The package of the new object.
 - `description` — create, update: The object's description; of a message class its short text, of a message its long text.
@@ -417,7 +482,7 @@ per request.
 
 **Half:** `@mcp-abap-adt/compact-modify`
 
-**Description:** Runs an ABAP classrun, runs an ABAP report, schedules an ABAP profiler trace for a later profiled run, with the parameters given, runs the ABAP Unit tests of chosen test classes, of a repository object or of every object in a package, giving the run's id at once or the finished result of the test classes, runs ATC checks on objects and packages.
+**Description:** Runs an ABAP classrun, runs an ABAP report, schedules an ABAP profiler trace for a later profiled run, with the parameters given, runs the ABAP Unit tests of chosen test classes, of a repository object or of every object in a package, giving the run's id at once or the finished result of the test classes, runs ATC checks on the active version of objects and packages.
 
 **Available in:** cloud, onprem
 
@@ -455,7 +520,7 @@ per request.
 - `object_name` — run: required. The exact name of the object.
 - `background` — run: Default false: the result comes in the call, however long it takes. true: the run goes on in the background on an ABAP session of its own and the call answers at once with a run_handle; HandlerScript run_get answers its result once, run_discard removes it. A started run cannot be stopped. Over Streamable HTTP, true needs the state_handle of a long session.
 
-**On ABAP Cloud (`cloud`):** Runs an ABAP classrun, schedules an ABAP profiler trace for a later profiled run, with the parameters given, runs the ABAP Unit tests of chosen test classes, of a repository object or of every object in a package, giving the run's id at once or the finished result of the test classes, runs ATC checks on objects and packages.
+**On ABAP Cloud (`cloud`):** Runs an ABAP classrun, schedules an ABAP profiler trace for a later profiled run, with the parameters given, runs the ABAP Unit tests of chosen test classes, of a repository object or of every object in a package, giving the run's id at once or the finished result of the test classes, runs ATC checks on the active version of objects and packages.
 
 **Parameters (`cloud`):**
 

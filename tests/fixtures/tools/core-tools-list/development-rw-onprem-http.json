@@ -114,6 +114,8 @@
   "UpdateSourcePart",
   "CreateAdobeForm",
   "UpdateAdobeForm",
+  "CreateCheckVariant",
+  "UpdateCheckVariant",
   "CreateProgram",
   "GetProgram",
   "UpdateProgram",
@@ -257,7 +259,7 @@
   },
   "GetObjectVersions": {
    "description": "40b4c3594c0de488e9f818ddf9cd863ebb23337b138a56a0cab442042d3736f6",
-   "inputSchema": "45e79608b39a4d6db4c1625b37bd0464d9af39f0dec9e4ccb2d2dbe9355921e3",
+   "inputSchema": "8af0d26ac27b409c1d83a53b8146a047bab01670d016a73a291d4cfc2932ca7b",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "GetObjectDraft": {
@@ -267,12 +269,12 @@
   },
   "GetObjectVersionSource": {
    "description": "22b8635cbe962b41a98136232cdb179a37fab8a339c326766d310cbb58268fe7",
-   "inputSchema": "438ac67d519f14d5691d77ddcd6484a02d88845bc58c7024de4d80cf963a951a",
+   "inputSchema": "7d1298b26ec986a141f14948e95c012558631af21d61abd1a7afdb8a5e4ae5a1",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "GetObjectVersionDiff": {
    "description": "cb0b1b0561960e9d49460a1fb0e4f86afc7262a8cebd364b9e0f7d83ecc13c6f",
-   "inputSchema": "7e60e469b25fed152847529dbe460d8843fc6421fde400dee9ede0f16ba43c48",
+   "inputSchema": "60690ac6a3f10fc58dcf97139113682df623dca27511ae3bca2108351e97b3dc",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "GetTableSettings": {
@@ -306,7 +308,7 @@
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "RunATC": {
-   "description": "4b13cc698eb9605537b81b24a8d0c20c21a548d6bfa57cde70ef606719472ac1",
+   "description": "69b63a8dd2fc34ae7b38fc66bb92b5dc9fab73e4d9c9a7decc653bfe5de633b3",
    "inputSchema": "69ab0f7c0b754827db47e0b47986266e56ab4e8f23237da16443d09d1aeca8e0",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
@@ -422,7 +424,7 @@
   },
   "ActivateObjects": {
    "description": "923678ab876a20707bb9e7416f6c06aa6e6ba036904c0bbc71fc6327950d9b5d",
-   "inputSchema": "814a84c0b0f680c301f84ecdd3d691f8f8b229f936ea40c8910cf7084ed1af2f",
+   "inputSchema": "c5cf063754f496219e7dc5413874a784ac4d21739248f04a188e9cba8511b8fb",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
   "CreatePackage": {
@@ -758,6 +760,16 @@
   "UpdateAdobeForm": {
    "description": "c9e3c2dafea90740b51d53873f10decdea101636a3ece38de64dba482ed5dc8d",
    "inputSchema": "1c0c9d7b4004c1a3ba7d69b2328678a7e8badd74f257e42d6817bf3e0f304f4c",
+   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
+  "CreateCheckVariant": {
+   "description": "60916df0eb3e8a1fc8bed3c10f87065acdecd6dce57b0601271877f9d9a55845",
+   "inputSchema": "280e21a2d57752b32cbf1204d21dbba9bf2627ca312dfc9f2d7d6b03b9dc96b3",
+   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
+  "UpdateCheckVariant": {
+   "description": "69b16724cecb05881b9e99b40a5e504b4106df7c99ee2fe8412a5e6e8f99b2cc",
+   "inputSchema": "e10abd0870c8782e7600e9001f81cd70b483cfec3e8bdae5ea6ebe5002497e3c",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
   "CreateProgram": {

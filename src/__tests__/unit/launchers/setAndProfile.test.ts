@@ -290,7 +290,7 @@ const ADDED_ONPREM_CORE_READS = ['GetAdobeForm', 'GetCheckVariant'];
 
 /**
  * The core writes added on purpose since the record on premise only: the
- * Adobe form writes (2026-12-25), wherever the record lists core's type
+ * Adobe form writes (2026-12-25) and the check variant's (2026-12-30), wherever the record lists core's type
  * group writes (`CreateTypeGroup` among them).
  */
 const ADDED_ONPREM_CORE_WRITES = [
@@ -298,6 +298,9 @@ const ADDED_ONPREM_CORE_WRITES = [
   'UpdateAdobeForm',
   'DeleteAdobeForm',
   'ActivateAdobeForm',
+  'CreateCheckVariant',
+  'UpdateCheckVariant',
+  'DeleteCheckVariant',
 ];
 
 /**

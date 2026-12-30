@@ -201,7 +201,10 @@ export const OBJECT_CONTRACT: {
     parent: { type: 'PROGRAM', required: true },
     qualifiers: ['variant_language', 'variant_values'],
   },
-  CHECK_VARIANT: { object: 'the check variant' },
+  CHECK_VARIANT: {
+    object: 'the check variant',
+    adtCode: COMPACT_ACTIVATE_ROUTES.CHECK_VARIANT,
+  },
   TRANSACTION: { object: 'the transaction code' },
   TRANSFORMATION: { object: 'the transformation' },
   ACCESS_CONTROL: { object: 'the access control' },

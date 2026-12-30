@@ -17,6 +17,18 @@ import {
   handleActivateAdobeForm,
 } from '../../../handlers/adobe_form/low/handleActivateAdobeForm';
 import {
+  TOOL_DEFINITION as CreateCheckVariant_Tool,
+  handleCreateCheckVariant,
+} from '../../../handlers/atc/high/handleCreateCheckVariant';
+import {
+  TOOL_DEFINITION as DeleteCheckVariant_Tool,
+  handleDeleteCheckVariant,
+} from '../../../handlers/atc/high/handleDeleteCheckVariant';
+import {
+  handleUpdateCheckVariant,
+  TOOL_DEFINITION as UpdateCheckVariant_Tool,
+} from '../../../handlers/atc/high/handleUpdateCheckVariant';
+import {
   TOOL_DEFINITION as CheckBehaviorDefinition_Tool,
   handleCheckBehaviorDefinition,
 } from '../../../handlers/behavior_definition/high/handleCheckBehaviorDefinition';
@@ -1009,6 +1021,9 @@ export class HighLevelHandlersGroup extends BaseHandlerGroup {
       defineTool(CreateAdobeForm_Tool, handleCreateAdobeForm),
       defineTool(UpdateAdobeForm_Tool, handleUpdateAdobeForm),
       defineTool(DeleteAdobeForm_Tool, handleDeleteAdobeForm),
+      defineTool(CreateCheckVariant_Tool, handleCreateCheckVariant),
+      defineTool(UpdateCheckVariant_Tool, handleUpdateCheckVariant),
+      defineTool(DeleteCheckVariant_Tool, handleDeleteCheckVariant),
       defineTool(CreateProgram_Tool, handleCreateProgram),
       defineTool(GetProgram_Tool, handleGetProgram),
       defineTool(UpdateProgramHigh_Tool, handleUpdateProgramHigh),

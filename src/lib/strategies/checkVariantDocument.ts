@@ -19,6 +19,9 @@ export interface CheckVariantReading {
   readonly name: string;
   readonly description: string;
   readonly package?: string | undefined;
+  /** The user responsible for the variant, as SAP states him. */
+  readonly responsible?: string | undefined;
+  readonly createdBy?: string | undefined;
   /** `active` or `inactive`, as SAP states it. */
   readonly version?: string | undefined;
   readonly remoteEnabled: boolean;
@@ -44,12 +47,16 @@ export function parseCheckVariant(document: string): CheckVariantReading {
     return { check, parameters: parameters ?? [] };
   });
   const packageName = attr(childAt(variant, 'packageRef', '@'), 'name');
+  const responsible = attr(header, 'responsible');
+  const createdBy = attr(header, 'createdBy');
   const version = attr(header, 'version');
   const referenced = text(child(content, 'referencedVariant'));
   return {
     name: attr(header, 'name') ?? '',
     description: attr(header, 'description') ?? '',
     ...(packageName === undefined ? {} : { package: packageName }),
+    ...(responsible ? { responsible } : {}),
+    ...(createdBy ? { createdBy } : {}),
     ...(version === undefined ? {} : { version }),
     remoteEnabled: text(child(content, 'remoteEnabled')) === 'true',
     ...(referenced ? { referencedVariant: referenced } : {}),

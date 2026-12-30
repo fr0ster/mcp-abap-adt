@@ -309,7 +309,7 @@ export const FIELD_TEXTS = {
         'schedules an ABAP profiler trace for a later profiled run, with the parameters given',
       unit_run:
         "runs the ABAP Unit tests of chosen test classes, of a repository object or of every object in a package, giving the run's id at once or the finished result of the test classes",
-      atc_run: 'runs ATC checks on objects and packages',
+      atc_run: 'runs ATC checks on the active version of objects and packages',
     },
     profiler_id:
       'The profiler id of a scheduled trace. Given, the run goes under that trace; absent, the run is plain.',
@@ -401,7 +401,7 @@ export const FIELD_TEXTS = {
       update:
         'update sends its write under it (a class include under the lock of its class; a message class and a message take their own locks and need none).',
       delete:
-        'delete empties an include or deletes a type group or a form under it.',
+        'delete empties an include or deletes a type group, a form or a check variant under it.',
       unlock: 'unlock releases it.',
     },
     transport_request:
@@ -451,6 +451,17 @@ export const FIELD_TEXTS = {
       "The service definition the form reads its data from (its leading entity supports #OUTPUT_FORM_DATA_PROVIDER): a form's part source, set in the inactive source.",
     layout:
       "The layout, a whole XDP document (UTF-8): a form's part layout, replacing the form's.",
+    checks:
+      'Checks of a check variant to add, or to set values of where it holds them; every other check stays.',
+    /** The words inside `checks`. */
+    check_words: {
+      check: 'Check name.',
+      parameters:
+        "Values to set; the check's other parameters keep theirs, or their defaults in an added check.",
+      parameter_name: 'Parameter name.',
+      parameter_value: 'Its value, or its whole list of values.',
+    },
+    remove_checks: 'Checks to remove from a check variant.',
     data_class:
       'Data class. The value help lists APPL0 (master data), APPL1 (transaction data), APPL2 (organization and customizing) and DDIM, DFACT, DODS; SAP checks the value when the table is activated.',
     size_category: 'Size category, a digit from 0 to 9.',

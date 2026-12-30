@@ -18,13 +18,20 @@ import {
 } from '../../../lib/access/checkedArguments';
 import { UNKNOWN_CAPABILITIES } from '../../../lib/capabilities/capabilityMap';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import { declareSystemKind } from '../../../lib/systemKind';
+import { corpusBody } from '../../helpers/adtCorpus';
 import { corpusConnection } from '../../helpers/corpusConnection';
+import { recordingConnection } from '../../helpers/recordingConnection';
 
 const VARIANT = '/sap/bc/adt/atc/checkvariants';
 const FREESTYLE = 'POST /sap/bc/adt/datapreview/freestyle?rowNumber=2147483646';
 const REPOSITORY = {
   [`GET ${VARIANT}/sap_cp_readiness?version=active`]:
     'atc-check-variant-repository--01-checkvariants-sap_cp_readiness',
+};
+const OWN = {
+  [`GET ${VARIANT}/zmcp_own_checks?version=active`]:
+    'atc-check-variant-own--01-checkvariants-zmcp_own_checks',
 };
 const CLASSIC = {
   [`GET ${VARIANT}/sap_cp_readiness_internal?version=active`]:
@@ -54,6 +61,20 @@ async function read(
   return { answer, sent, text, json: () => JSON.parse(text) };
 }
 
+/** The answer over a variant's `document`. */
+async function readDocument(document: string) {
+  const connection = recordingConnection([{ status: 200, data: document }]);
+  declareSystemKind(connection, 'onprem');
+  const answer = await handleGetCheckVariant(
+    { connection, logger: undefined },
+    TOOL_DEFINITION.inputSchema.parse({
+      check_variant_name: 'zmcp_own_checks',
+    }),
+  );
+  const [first] = answer.content ?? [];
+  return JSON.parse(first !== undefined && 'text' in first ? first.text : '');
+}
+
 describe('GetCheckVariant: a repository variant', () => {
   const args = { check_variant_name: 'sap_cp_readiness' };
 
@@ -67,6 +88,27 @@ describe('GetCheckVariant: a repository variant', () => {
     assert.equal(variant.package, 'S_CODE_INSPECTOR_TESTS_CR');
     assert.equal(variant.check_count, 8);
     assert.equal(variant.checks[2], 'CI_NO_ORDER_BY');
+  });
+
+  it('says whose it is; its creator only where that is somebody else', async () => {
+    const own = (
+      await read(OWN, { check_variant_name: 'zmcp_own_checks' })
+    ).json();
+    assert.equal(own.responsible, 'SAPUSER01');
+    assert.equal('created_by' in own, false);
+    const document = corpusBody(
+      'atc-check-variant-own--01-checkvariants-zmcp_own_checks',
+    );
+    const handed = await readDocument(
+      document.replace('responsible="SAPUSER01"', 'responsible="SAPUSER02"'),
+    );
+    assert.equal(handed.responsible, 'SAPUSER02');
+    assert.equal(handed.created_by, 'SAPUSER01');
+    const unnamed = await readDocument(
+      document.replace(' adtcore:responsible="SAPUSER01"', ''),
+    );
+    assert.equal('responsible' in unnamed, false);
+    assert.equal(unnamed.created_by, 'SAPUSER01');
   });
 
   it('medium: every check with its parameter values', async () => {

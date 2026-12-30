@@ -184,6 +184,21 @@ export const DEFAULT_ADT_HEADERS = Object.freeze({
     'text/plain',
     'text/plain; charset=utf-8',
   ),
+  // ATC check variants (`CHKV/TYP`, on premise): the pairs the measured run
+  // sent (2026-12-29).
+  'checkVariant.activate': pair('application/xml', 'application/xml'),
+  'checkVariant.create': pair(
+    'application/vnd.sap.adt.chkvv4+xml',
+    'application/vnd.sap.adt.chkvv4+xml',
+  ),
+  'checkVariant.delete': pair(
+    'application/vnd.sap.adt.chkvv4+xml',
+    'application/vnd.sap.adt.chkvv4+xml',
+  ),
+  'checkVariant.updateMetadata': pair(
+    'application/vnd.sap.adt.chkvv4+xml',
+    'application/vnd.sap.adt.chkvv4+xml',
+  ),
   'class.activate': pair(
     'application/xml',
     'application/vnd.sap.adt.activation+xml',

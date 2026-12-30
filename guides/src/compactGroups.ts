@@ -85,13 +85,9 @@ function checks(types: readonly string[]): GroupTool {
 /** The ABAP Unit run and the ATC run. */
 const TEST_RUNS = runs(['unit_run', 'atc_run']);
 
-/** The checks of `types`, the test runs with their reads, and the check variant an ATC run takes. */
+/** The checks of `types`, the test runs with their reads, and the check variant an ATC run takes, read and written. */
 function checksAndTests(types: readonly string[]): readonly GroupTool[] {
-  return [
-    checks(types),
-    TEST_RUNS,
-    ...objectTools(['CHECK_VARIANT'], ['HandlerRead']),
-  ];
+  return [checks(types), TEST_RUNS, ...objectTools(['CHECK_VARIANT'])];
 }
 
 /** The syntax check alone of `types`, for the types with no unit tests of their own. */

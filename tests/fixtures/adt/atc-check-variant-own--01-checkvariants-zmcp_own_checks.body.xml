@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?><chkv:checkvariant abapsource:fixPointArithmetic="false" abapsource:activeUnicodeCheck="false" adtcore:responsible="SAPUSER01" adtcore:masterLanguage="EN" adtcore:masterSystem="SID" adtcore:abapLanguageVersion="standard" adtcore:name="ZMCP_OWN_CHECKS" adtcore:type="CHKV/TYP" adtcore:changedAt="2026-12-30T18:33:53Z" adtcore:version="active" adtcore:createdAt="2026-12-30T18:33:51Z" adtcore:changedBy="SAPUSER01" adtcore:createdBy="SAPUSER01" adtcore:description="Own checks" adtcore:language="EN" xmlns:chkv="http://www.sap.com/wbobj/atc/chkv" xmlns:abapsource="http://www.sap.com/adt/abapsource" xmlns:adtcore="http://www.sap.com/adt/core"><atom:link href="versions" rel="http://www.sap.com/adt/relations/versions" title="Historic versions" xmlns:atom="http://www.w3.org/2005/Atom"/><atom:link href="/sap/bc/adt/repository/informationsystem/abaplanguageversions?uri=%2Fsap%2Fbc%2Fadt%2Fatc%2Fcheckvariants%2Fzmcp_own_checks" rel="http://www.sap.com/adt/relations/informationsystem/abaplanguageversions" type="application/vnd.sap.adt.nameditems.v1+xml" title="Allowed ABAP language versions" xmlns:atom="http://www.w3.org/2005/Atom"/><atom:link href="./zmcp_own_checks/versions" rel="http://www.sap.com/adt/relations/versions" title="Historic versions" xmlns:atom="http://www.w3.org/2005/Atom"/><atom:link href="./zmcp_own_checks" rel="http://www.sap.com/adt/relations/source" type="text/html" title="Landing Page (HTML)" xmlns:atom="http://www.w3.org/2005/Atom"/><adtcore:packageRef adtcore:uri="/sap/bc/adt/packages/%24tmp" adtcore:type="DEVC/K" adtcore:name="$TMP" adtcore:description="Temporary Objects (never transported!)"/><abapsource:syntaxConfiguration><abapsource:language><abapsource:version/><atom:link href="/sap/bc/adt/abapsource/parsers/rnd/grammar" rel="http://www.sap.com/adt/relations/abapsource/parser" type="text/plain" etag="816" xmlns:atom="http://www.w3.org/2005/Atom"/></abapsource:language></abapsource:syntaxConfiguration><chkv:content><chkv:name>ZMCP_OWN_CHECKS</chkv:name><chkv:remoteEnabled>false</chkv:remoteEnabled><chkv:referencedVariant/><chkvcheck:check xmlns:chkvcheck="http://www.sap.com/wbobj/atc/chkvCheck"><chko:checkObject adtcore:name="CI_ANALYZE_WHERE" xmlns:chko="http://www.sap.com/wbobj/atc/chko"><chko:content/></chko:checkObject><chkvcheck:parameterValueXml>{
+  "checkName": "CI_ANALYZE_WHERE",
+  "parameters": [
+    {
+      "name": "NoWhereCondition",
+      "value": "true"
+    },
+    {
+      "name": "NoIndexInWhereCondition",
+      "value": "true"
+    },
+    {
+      "name": "NoFirstIndexFieldInWhereCondition",
+      "value": "true"
+    },
+    {
+      "name": "ClientSpecifiedWithoutMandt",
+      "value": "false"
+    }
+  ]
+}</chkvcheck:parameterValueXml></chkvcheck:check><chkvcheck:check xmlns:chkvcheck="http://www.sap.com/wbobj/atc/chkvCheck"><chko:checkObject adtcore:name="CI_SEARCH_DB_OPS_IN_PC" xmlns:chko="http://www.sap.com/wbobj/atc/chko"><chko:content/></chko:checkObject><chkvcheck:parameterValueXml>{
+  "checkName": "CI_SEARCH_DB_OPS_IN_PC"
+}</chkvcheck:parameterValueXml></chkvcheck:check></chkv:content></chkv:checkvariant>

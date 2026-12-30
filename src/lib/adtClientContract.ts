@@ -856,13 +856,42 @@ export type TypeGroupApi<
 
 /**
  * What the server calls on `getCheckVariant()`'s answer (`CHKV/TYP`), served
- * on premise only: the variant's document, holding its checks. A read names
- * its version.
+ * on premise only: the variant's document, holding its checks, with the
+ * lifecycle around it. A read names its version; a write replaces the whole
+ * document.
  */
-export type CheckVariantApi<R extends ICheckVariantResults> =
+export type CheckVariantApi<R extends ICheckVariantResults> = IAdtValidatable<
+  ICheckVariantConfig,
+  ReturnType<R['validation']>,
+  'checkVariantName'
+> &
+  IAdtCreatable<ICheckVariantConfig, ReturnType<R['created']>> &
   StatedMetadataReadable<
     ICheckVariantConfig,
     ReturnType<R['metadata']>,
+    'checkVariantName'
+  > &
+  IAdtMetadataUpdatable<
+    ICheckVariantConfig,
+    ReturnType<R['metadataUpdated']>,
+    'checkVariantName',
+    'source'
+  > &
+  IAdtLockable<ICheckVariantConfig, 'checkVariantName'> &
+  IAdtActivatable<
+    ICheckVariantConfig,
+    ReturnType<R['activation']>,
+    'checkVariantName'
+  > &
+  IAdtVersionable<
+    ICheckVariantConfig,
+    ReturnType<R['versions']>,
+    ReturnType<R['versionSource']>,
+    'checkVariantName'
+  > &
+  IAdtLockedDeletable<
+    ICheckVariantConfig,
+    ReturnType<R['deletion']>,
     'checkVariantName'
   >;
 

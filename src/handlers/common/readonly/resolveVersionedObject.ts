@@ -12,6 +12,7 @@
 import {
   accessControlDocuments,
   behaviorDefinitionDocuments,
+  checkVariantDocuments,
   classDocuments,
   dataElementDocuments,
   ddlDocuments,
@@ -268,6 +269,12 @@ export function resolveVersionedObject(
         onPremise(served).getServiceBinding(resultsFor(serviceDocuments)),
         { bindingName: name },
       );
+    case 'check_variant':
+      // A version's content is the variant's JSON text, as it came.
+      return bound(
+        onPremise(served).getCheckVariant(resultsFor(checkVariantDocuments)),
+        { checkVariantName: name },
+      );
     case 'domain':
       // The list alone: SAP refuses a version's content (interfaces-adt
       // 34.7.0 lists `versionList`, on premise only).
@@ -289,7 +296,18 @@ const LIST_ONLY_OBJECT: Readonly<Record<VersionListKind, string>> = {
   data_element: 'a data element',
 };
 
-const VERSION_ADDRESS_TABLES = {
+/** Each kind's collection, where the variant's table has the kind. */
+const VERSION_ADDRESS_TABLES: Readonly<
+  Record<
+    ProjectionVariant,
+    Partial<
+      Record<
+        (typeof VERSION_SOURCE_ROUTES)[VersionSourceKind]['api'],
+        { readonly collection: string | null }
+      >
+    >
+  >
+> = {
   onprem: ADT_TYPES_ONPREM,
   cloud: ADT_TYPES_CLOUD,
 };

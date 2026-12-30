@@ -340,6 +340,13 @@ const withSystemContext = () => {
  */
 const CORE_CHAINS = ['MESSAGE_CLASS', 'MESSAGE_CLASS_MESSAGE'];
 
+/**
+ * A check variant's update reads whose it is and what it holds, then writes
+ * the whole document once: held in
+ * `src/__tests__/unit/checkVariants/checkVariantWrites.test.ts`.
+ */
+const READ_FIRST = ['CHECK_VARIANT'];
+
 describe('HandlerWrite update is one write under lock_handle', () => {
   withSystemContext();
 
@@ -349,6 +356,7 @@ describe('HandlerWrite update is one write under lock_handle', () => {
       [
         ...new Set([...TYPES, ...SUB_RESOURCES, ...FORMS].map(([t]) => t)),
         ...CORE_CHAINS,
+        ...READ_FIRST,
       ].sort(),
     );
   });
@@ -911,6 +919,7 @@ describe('HandlerWrite update: its rules and the types it advertises', () => {
       [
         ...new Set([...TYPES, ...SUB_RESOURCES, ...FORMS].map(([t]) => t)),
         ...CORE_CHAINS,
+        ...READ_FIRST,
       ].sort(),
     );
     for (const [type, args] of advertised) {

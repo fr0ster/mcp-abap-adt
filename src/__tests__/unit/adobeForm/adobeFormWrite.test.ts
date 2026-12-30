@@ -20,6 +20,10 @@ import { writeAdobeFormPart } from '../../../handlers/adobe_form/low/adobeFormPa
 import { handleActivateAdobeForm } from '../../../handlers/adobe_form/low/handleActivateAdobeForm';
 import { declareSystemKind } from '../../../lib/systemKind';
 import {
+  INACTIVE_LIST_URL,
+  NOTHING_INACTIVE,
+} from '../../helpers/inactiveList';
+import {
   type RecordedRequest,
   type RecordingConnection,
   recordingConnection,
@@ -182,6 +186,7 @@ function system(state: FormState): RecordingConnection {
     if (method === 'POST' && url === '/sap/bc/adt/formobjects/sfpf5f') {
       return { status: 201, data: metadataAt('inactive') };
     }
+    if (url === INACTIVE_LIST_URL) return { data: NOTHING_INACTIVE };
     if (method === 'DELETE') return {};
     return { status: 500, data: `unrouted ${method} ${url}` };
   };
@@ -317,6 +322,7 @@ describe('UpdateAdobeForm', () => {
       `GET ${FORM}/source/main inactive`,
       'UNLOCK',
       'POST /sap/bc/adt/activation',
+      `GET ${INACTIVE_LIST_URL}`,
     ]);
     const write = sourceSent(connection);
     assert.equal(write?.headers?.['If-Match'], ETAG);
@@ -609,6 +615,7 @@ describe('CreateAdobeForm', () => {
       `GET ${FORM}/source/main inactive`,
       'UNLOCK',
       'POST /sap/bc/adt/activation',
+      `GET ${INACTIVE_LIST_URL}`,
     ]);
     const create = connection.requests[0];
     assert.ok(
@@ -685,7 +692,10 @@ describe('DeleteAdobeForm and ActivateAdobeForm', () => {
       text(result).includes('Data Provider does not exist'),
       text(result),
     );
-    assert.deepStrictEqual(sent(connection), ['POST /sap/bc/adt/activation']);
+    assert.deepStrictEqual(sent(connection), [
+      'POST /sap/bc/adt/activation',
+      `GET ${INACTIVE_LIST_URL}`,
+    ]);
   });
 
   it('a connection declared cloud is refused before anything is sent', async () => {

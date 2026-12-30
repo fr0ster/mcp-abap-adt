@@ -266,6 +266,21 @@ export function sharedObjectType(
 }
 
 /**
+ * `version` (SC5) with `values`, a subset of its enum: `fact`, what a version
+ * means for the group's objects that the values do not say, then their words.
+ */
+export function sharedVersion(
+  values: readonly SharedValue<'version'>[],
+  fact: string,
+): SharedField<'version'> {
+  return declared(
+    'version',
+    z.enum(values),
+    () => `${fact} ${versionWords(values)}`,
+  );
+}
+
+/**
  * `detail` (SC6) with `levels`, a subset of its enum where the group takes
  * fewer, and `words`: the table's text naming only those levels (the
  * `levelWords` of `levels`, as every tool's detail text does).

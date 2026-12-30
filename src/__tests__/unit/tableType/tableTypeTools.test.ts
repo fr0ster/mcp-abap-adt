@@ -60,6 +60,7 @@ import {
   assertNoProperty,
   assertRejects,
 } from '../../helpers/assertions';
+import { INACTIVE_LIST_URL } from '../../helpers/inactiveList';
 import { jsonAt, listedJson } from '../../helpers/listedJson';
 import { setSystemContext } from '../../helpers/processSystemContext';
 import {
@@ -292,6 +293,7 @@ describe('CreateTableType', () => {
       `POST ${CHECK_URL}`,
       'POST /sap/bc/adt/activation?method=activate&preauditRequested=true',
       `GET ${TTYP}/ztt_x?version=active`,
+      `GET ${INACTIVE_LIST_URL}`,
     ]);
     assert.deepStrictEqual(connection.sessions, [
       'stateless',
@@ -300,6 +302,7 @@ describe('CreateTableType', () => {
       'stateless',
       'stateless',
       'stateful',
+      'stateless',
       'stateless',
       'stateless',
       'stateless',
@@ -493,7 +496,7 @@ describe('CreateTableType', () => {
       { table_type_name: 'ZTT_X', package_name: 'ZP' },
     );
     assert.equal(result.isError, false);
-    assert.equal(connection.requests.length, 10);
+    assert.equal(connection.requests.length, 11);
   });
 });
 
@@ -522,6 +525,7 @@ describe('UpdateTableType', () => {
       `GET ${TTYP}/ztt_x?version=inactive&withLongPolling=true`,
       'POST /sap/bc/adt/activation?method=activate&preauditRequested=true',
       `GET ${TTYP}/ztt_x?version=active`,
+      `GET ${INACTIVE_LIST_URL}`,
     ]);
     assert.deepStrictEqual(connection.sessions, [
       'stateful',
@@ -529,6 +533,7 @@ describe('UpdateTableType', () => {
       'stateless',
       'stateless',
       'stateful',
+      'stateless',
       'stateless',
       'stateless',
       'stateless',
@@ -643,7 +648,7 @@ describe('UpdateTableType', () => {
       { table_type_name: 'ZTT_X' },
     );
     assert.equal(result.isError, false);
-    assert.equal(connection.requests.length, 8);
+    assert.equal(connection.requests.length, 9);
   });
 });
 
@@ -764,6 +769,7 @@ describe('the definition SAP stored, read at a stated version', () => {
           `POST ${CHECK_URL}`,
           `POST ${ACTIVATE_URL}`,
           `GET ${ACTIVE_URL}`,
+          `GET ${INACTIVE_LIST_URL}`,
         ]);
         // The definition SAP stored at full; at the other levels the
         // version it was read at alone (terse answers, step 5).
@@ -820,6 +826,7 @@ describe('the definition SAP stored, read at a stated version', () => {
           `GET ${WAIT_URL}`,
           `POST ${ACTIVATE_URL}`,
           `GET ${ACTIVE_URL}`,
+          `GET ${INACTIVE_LIST_URL}`,
         ]);
         // The definition SAP stored at full; at the other levels the
         // version it was read at alone (terse answers, step 5).
@@ -857,7 +864,7 @@ describe('the definition SAP stored, read at a stated version', () => {
       { table_type_name: 'ZTT_X', package_name: 'ZP', access_type: 'hashed' },
     );
     assert.equal(result.isError, true);
-    assert.equal(connection.requests.length, 9);
+    assert.equal(connection.requests.length, 10);
     assertMatchObject(answerOf(result), {
       status: 403,
       raw_body: REFUSED.data,
@@ -898,7 +905,7 @@ describe('the definition SAP stored, read at a stated version', () => {
       { table_type_name: 'ZTT_X', access_type: 'hashed' },
     );
     assert.equal(result.isError, true);
-    assert.equal(connection.requests.length, 7);
+    assert.equal(connection.requests.length, 8);
     assertMatchObject(answerOf(result), {
       status: 403,
       raw_body: REFUSED.data,
@@ -957,7 +964,7 @@ describe('the definition SAP stored, read at a stated version', () => {
       { table_type_name: 'ZTT_X', access_type: 'hashed' },
     );
     assert.equal(result.isError, false);
-    assert.equal(connection.requests.length, 8);
+    assert.equal(connection.requests.length, 9);
     const answered = answerOf(result);
     assert.equal(answered.stored_definition, undefined);
     assert.equal(answered.stored_version, 'active');
@@ -1155,6 +1162,7 @@ describe('ActivateTableType', () => {
     assertMatchObject(JSON.parse(textOf(result)), { activated: true });
     assert.deepStrictEqual(wire(connection), [
       'POST /sap/bc/adt/activation?method=activate&preauditRequested=true',
+      `GET ${INACTIVE_LIST_URL}`,
     ]);
     const [sent] = connection.requests;
     assert.ok(String(sent?.data).includes(`${TTYP}/ztt_x`));
@@ -1164,7 +1172,7 @@ describe('ActivateTableType', () => {
       sent?.headers?.['Content-Type'],
       'application/vnd.sap.adt.activation+xml',
     );
-    assert.deepStrictEqual(connection.sessions, ['stateless']);
+    assert.deepStrictEqual(connection.sessions, ['stateless', 'stateless']);
   });
 
   it('refuses an empty table_type_name, sending nothing', async () => {
@@ -1201,7 +1209,7 @@ describe('ActivateTableType', () => {
       { table_type_name: 'ZTT_X' },
     );
     assert.equal(result.isError, false);
-    assert.equal(connection.requests.length, 1);
+    assert.equal(connection.requests.length, 2);
   });
 });
 

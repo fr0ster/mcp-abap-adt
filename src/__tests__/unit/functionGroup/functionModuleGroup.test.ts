@@ -20,6 +20,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
 import { envelopeResponse } from '../../helpers/batchEnvelope';
+import { INACTIVE_LIST_READ } from '../../helpers/inactiveList';
 import {
   type PinnedRequest,
   recordCase,
@@ -236,6 +237,7 @@ const CASES: readonly GroupCase[] = [
         },
         body: '<?xml version="1.0" encoding="UTF-8"?>\n<adtcore:objectReferences xmlns:adtcore="http://www.sap.com/adt/core">\n  <adtcore:objectReference adtcore:uri="/sap/bc/adt/functions/groups/zpin_fg/fmodules/zpin_fm" adtcore:name="ZPIN_FM"/>\n</adtcore:objectReferences>',
       },
+      { ...INACTIVE_LIST_READ, body: undefined },
     ],
   },
   {

@@ -28,7 +28,7 @@
   },
   "HandlerTest": {
    "description": "bfb8f249414c17380d33dff8e9098a5777196280a984a7fc964103151aef4bb5",
-   "inputSchema": "466da43beccef915b171546c36479a30d2af6e8ca98c080956a240a73fdd3a25",
+   "inputSchema": "0241f408b7d7e923944f89aeb3656c6fad3c03768e68c7a5aed37660fe10754a",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "HandlerFeed": {
@@ -38,7 +38,7 @@
   },
   "HandlerWrite": {
    "description": "577f00ad3bfdc59fb867acbf64ab5abf5fe336f88acd9d7e630ff99def084d75",
-   "inputSchema": "62524a329512c9d362b884beb6b982a4d2eb9c4b588210b7085a5ce3426ad6d6",
+   "inputSchema": "a0e439b20166eddad2514163a4d77358a7522d43782d475089d26ebd333090e9",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
   "HandlerTransport": {

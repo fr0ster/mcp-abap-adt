@@ -959,9 +959,15 @@ const WRITES: BatchEntryCase[] = [
     'METADATA_EXTENSION',
     'BEHAVIOR_IMPLEMENTATION',
   ].map((object_type) => ({
+    chained: true as const,
     tool: 'HandlerWrite',
     args: { action: 'activate', object_type, object_name: 'OBJ_A' },
-    body: ACTIVATED,
+    corpus: {
+      'POST /sap/bc/adt/activation':
+        'activation-success-verdict--01-activation',
+      'GET /sap/bc/adt/activation/inactiveobjects':
+        'activation-reactivate-active-s4-2025--04-inactiveobjects',
+    },
   })),
   // An activation run started: the one POST, answered { run_id }.
   ...[

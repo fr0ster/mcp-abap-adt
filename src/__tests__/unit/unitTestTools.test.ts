@@ -41,7 +41,6 @@ import {
 } from '../../handlers/unit_test/high/handleRunUnitTest';
 import { handleUpdateProgramUnitTest } from '../../handlers/unit_test/high/handleUpdateProgramUnitTest';
 import {
-  functionGroupMainProgram,
   functionGroupTestInclude,
   programTestInclude,
 } from '../../handlers/unit_test/shared/writeTests';
@@ -51,11 +50,13 @@ import {
   type HandlerContext,
   type ToolArgs,
 } from '../../lib/handlers/interfaces';
+import { functionGroupMainProgram } from '../../lib/strategies/activationJudged';
 import { resetSystemContextCache } from '../../lib/systemContext';
 import { corpusBody } from '../helpers/adtCorpus';
 import { assertMatchObject, assertRejects } from '../helpers/assertions';
 import { mapOfDiscovery, RUNS_SERVED } from '../helpers/capabilities';
 import { moduleInGroup } from '../helpers/functionModuleMetadata';
+import { INACTIVE_LIST_URL, NOTHING_INACTIVE } from '../helpers/inactiveList';
 import { setSystemContext } from '../helpers/processSystemContext';
 import {
   LOCK_SUCCESS_XML,
@@ -679,9 +680,14 @@ describe('CreateProgramUnitTest: a test include, pulled into the report', () => 
     assert.ok(reportLock > -1);
     assert.ok(reportRead > reportLock);
     const activations = connection.requests.filter((r) =>
-      r.url.includes('/activation'),
+      r.url.includes('/activation?'),
     );
     assert.equal(activations.length, 2);
+    // Two activations, the list of inactive objects read once after both.
+    assert.equal(
+      connection.requests.filter((r) => r.url === INACTIVE_LIST_URL).length,
+      1,
+    );
   });
 
   it('leaves the report alone when it already pulls the include in', async () => {
@@ -1059,6 +1065,7 @@ describe("CreateFunctionGroupUnitTest: the activation endpoint from the system's
           data = RUN_FINISHED;
         else if (url.startsWith('/sap/bc/adt/activation/results/RUN-9'))
           data = RUN_ACTIVATED;
+        else if (url === INACTIVE_LIST_URL) data = NOTHING_INACTIVE;
         else if (url.startsWith('/sap/bc/adt/activation?')) data = activation;
         // A recorded body is text; `T` is the caller's view of it, which a
         // replay does not narrow — the assertion every fake connection makes.
@@ -1104,6 +1111,7 @@ describe("CreateFunctionGroupUnitTest: the activation endpoint from the system's
         assert.equal(lines.includes('GET /sap/bc/adt/discovery'), false);
         assert.deepStrictEqual(activationOf(lines), [
           'POST /sap/bc/adt/activation',
+          `GET ${INACTIVE_LIST_URL}`,
         ]);
       },
     );
@@ -1121,6 +1129,7 @@ describe("CreateFunctionGroupUnitTest: the activation endpoint from the system's
       'POST /sap/bc/adt/activation/runs',
       'GET /sap/bc/adt/activation/runs/RUN-9',
       'GET /sap/bc/adt/activation/results/RUN-9',
+      `GET ${INACTIVE_LIST_URL}`,
     ]);
   });
 

@@ -84,6 +84,22 @@ const ALLOWED: ReadonlyMap<string, string> = new Map([
     'ADT outline element type; no interfaces-adt table holds outline element types yet — the table is added in the capability-table redesign after 26.6.0, which removes this entry.',
   ],
   [
+    'src/lib/sourceParts/elementTypes.ts:CLAS/OCN',
+    "A local include: the type SAP's list of inactive objects has for a class's part; no interfaces-adt table holds element types yet — the table is added in the capability-table redesign after 26.6.0, which removes this entry.",
+  ],
+  [
+    'src/lib/sourceParts/elementTypes.ts:CLAS/OSU',
+    "The public section: the type SAP's list of inactive objects has for a class's part; no interfaces-adt table holds element types yet — the table is added in the capability-table redesign after 26.6.0, which removes this entry.",
+  ],
+  [
+    'src/lib/sourceParts/elementTypes.ts:CLAS/OSO',
+    "The protected section: the type SAP's list of inactive objects has for a class's part; no interfaces-adt table holds element types yet — the table is added in the capability-table redesign after 26.6.0, which removes this entry.",
+  ],
+  [
+    'src/lib/sourceParts/elementTypes.ts:CLAS/OSI',
+    "The private section: the type SAP's list of inactive objects has for a class's part; no interfaces-adt table holds element types yet — the table is added in the capability-table redesign after 26.6.0, which removes this entry.",
+  ],
+  [
     'src/lib/sourceParts/elementTypes.ts:INTF/IO',
     'ADT outline element type; no interfaces-adt table holds outline element types yet — the table is added in the capability-table redesign after 26.6.0, which removes this entry.',
   ],

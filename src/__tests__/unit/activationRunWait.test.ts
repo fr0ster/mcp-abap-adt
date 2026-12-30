@@ -29,6 +29,7 @@ import {
   useFakeTimers,
   useRealTimers,
 } from '../helpers/fakeTime';
+import { INACTIVE_LIST_URL } from '../helpers/inactiveList';
 import { setSystemContext } from '../helpers/processSystemContext';
 import {
   RUNS_DISCOVERY,
@@ -127,6 +128,7 @@ describe('a group activation waits for its run on long polling alone', () => {
       `GET ${STATUS_URL}`,
       `GET ${STATUS_URL}`,
       `GET ${RESULTS_URL}`,
+      `GET ${INACTIVE_LIST_URL}`,
     ]);
   });
 
@@ -159,10 +161,10 @@ describe('a group activation waits for its run on long polling alone', () => {
       { objects: OBJECTS },
     );
     assert.equal(answered.isError, false);
-    // Six requests, the run's own: the route comes from the map, so no
+    // Seven requests, the run's own and the inactive list's: the route comes from the map, so no
     // discovery is read (fr0ster/mcp-abap-adt#351).
-    assert.equal(connection.requests.length, 6);
-    assert.deepStrictEqual(pendingAtReads, [0, 0, 0, 0, 0, 0]);
+    assert.equal(connection.requests.length, 7);
+    assert.deepStrictEqual(pendingAtReads, [0, 0, 0, 0, 0, 0, 0]);
     assert.equal(getTimerCount(), 0);
   });
 
@@ -178,7 +180,7 @@ describe('a group activation waits for its run on long polling alone', () => {
     assert.equal(payload.activated, true);
     const urls = connection.requests.map((request) => request.url);
     assert.equal(urls.filter((url) => url === STATUS_URL).length, 8);
-    assert.equal(urls.at(-1), RESULTS_URL);
+    assert.deepStrictEqual(urls.slice(-2), [RESULTS_URL, INACTIVE_LIST_URL]);
   });
 
   /**
@@ -260,6 +262,7 @@ describe('a group activation waits for its run on long polling alone', () => {
         STATUS_URL,
         STATUS_URL,
         RESULTS_URL,
+        INACTIVE_LIST_URL,
       ],
     );
   });
@@ -381,13 +384,11 @@ describe('the read after a run whose results are silent', () => {
       {
         name: 'ZACT751P9325',
         type: 'FUGR/F',
-        uri: '/sap/bc/adt/functions/groups/zact751p9325',
       },
       {
         name: 'SAPLZACT751P9325',
         type: 'FUGR/I',
-        uri: '/sap/bc/adt/functions/groups/zact751p9325/source/main',
-        parent_uri: '/sap/bc/adt/functions/groups/zact751p9325',
+        parent: 'ZACT751P9325',
       },
     ]);
     assert.equal(requests.filter((r) => r === READ).length, 1);
@@ -450,13 +451,21 @@ describe('the read after a run whose results are silent', () => {
     ['activationExecuted="true"', RESULTS.data],
     ['an E', REFUSED_RESULTS],
   ]) {
-    it(format('results with %s: no read', _what), async () => {
-      const { connection, requests } = run(results, LISTED);
-      await handleActivateObject(
-        { connection, capabilities: RUNS_SERVED },
-        { objects: GROUP_AND_PROGRAM },
-      );
-      assert.ok(!requests.includes(READ));
-    });
+    it(
+      format(
+        'results with %s: one read, which does not change the verdict',
+        _what,
+      ),
+      async () => {
+        const { connection, requests } = run(results, LISTED);
+        const answered = await handleActivateObject(
+          { connection, capabilities: RUNS_SERVED },
+          { objects: GROUP_AND_PROGRAM },
+        );
+        assert.equal(requests.filter((r) => r === READ).length, 1);
+        assert.equal(answered.isError, results === REFUSED_RESULTS);
+        assert.ok(Array.isArray(payloadOf(answered).still_inactive));
+      },
+    );
   }
 });

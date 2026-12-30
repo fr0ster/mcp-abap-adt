@@ -89,7 +89,9 @@ export const TOOL_DEFINITION = {
     version: z
       .enum(['active', 'inactive'])
       .optional()
-      .describe("Version to check: 'active' or 'inactive' (default active)"),
+      .describe(
+        "Version to check: 'active' or 'inactive' (default active). Of a program or a function group it selects the main program's version only: your other inactive parts are always checked too.",
+      ),
     ...DETAIL_SHAPE,
   }),
 } as const;
@@ -194,14 +196,24 @@ export async function checkObject(
               ),
           );
         case 'program':
-          return withAdtHeaders(context, 'program.check', (headers) =>
-            client
-              .getProgram(resultsFor(programDocuments))
-              .check({ programName: objectName }, checkVersion, {
-                headers,
-                analyse: analyseCheckTool,
-              }),
-          );
+          // `inactive` names no version (#498): see `CheckProgramLow`.
+          return checkVersion === 'inactive'
+            ? withAdtHeaders(context, 'program.checkWorkingArea', (headers) =>
+                client
+                  .getProgram(resultsFor(programDocuments))
+                  .checkWorkingArea(
+                    { programName: objectName },
+                    { headers, analyse: analyseCheckTool },
+                  ),
+              )
+            : withAdtHeaders(context, 'program.check', (headers) =>
+                client
+                  .getProgram(resultsFor(programDocuments))
+                  .check({ programName: objectName }, 'active', {
+                    headers,
+                    analyse: analyseCheckTool,
+                  }),
+              );
         case 'interface':
           return withAdtHeaders(context, 'interface.check', (headers) =>
             client
@@ -212,14 +224,27 @@ export async function checkObject(
               }),
           );
         case 'function_group':
-          return withAdtHeaders(context, 'functionGroup.check', (headers) =>
-            client
-              .getFunctionGroup(resultsFor(functionGroupDocuments))
-              .check({ functionGroupName: objectName }, checkVersion, {
-                headers,
-                analyse: analyseCheckTool,
-              }),
-          );
+          // `inactive` names no version (#498): see `CheckProgramLow`.
+          return checkVersion === 'inactive'
+            ? withAdtHeaders(
+                context,
+                'functionGroup.checkWorkingArea',
+                (headers) =>
+                  client
+                    .getFunctionGroup(resultsFor(functionGroupDocuments))
+                    .checkWorkingArea(
+                      { functionGroupName: objectName },
+                      { headers, analyse: analyseCheckTool },
+                    ),
+              )
+            : withAdtHeaders(context, 'functionGroup.check', (headers) =>
+                client
+                  .getFunctionGroup(resultsFor(functionGroupDocuments))
+                  .check({ functionGroupName: objectName }, 'active', {
+                    headers,
+                    analyse: analyseCheckTool,
+                  }),
+              );
         case 'table':
           return withAdtHeaders(context, 'table.check', (headers) =>
             client

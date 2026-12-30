@@ -174,7 +174,7 @@ describe('ActivateObjects and the text elements', () => {
       { name: 'ZCL_X', type: 'CLAS/OC' },
     ]);
     const activation = requests.filter((r) =>
-      r.url.startsWith('/sap/bc/adt/activation'),
+      r.url.startsWith('/sap/bc/adt/activation?'),
     );
     assert.equal(activation.length, 1);
     assert.doesNotMatch(String(activation[0]?.data), /textelements/);
@@ -194,8 +194,7 @@ describe('ActivateObjects and the text elements', () => {
       {
         name: 'ZCL_MCP_TV70D2================CP',
         type: 'PROG/PX',
-        uri: '/sap/bc/adt/textelements/classes/zcl_mcp_tv70d2',
-        parent_uri: '/sap/bc/adt/oo/classes/zcl_mcp_tv70d2',
+        parent: 'ZCL_MCP_TV70D2',
       },
     ]);
   });

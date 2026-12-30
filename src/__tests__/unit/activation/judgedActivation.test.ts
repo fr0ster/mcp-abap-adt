@@ -16,9 +16,9 @@ import type { IAdtError, IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
 import {
   functionGroupNamed,
-  type InactiveListRead,
   judgedActivation,
 } from '../../../lib/strategies/activationJudged';
+import type { InactiveListRead } from '../../../lib/strategies/activationWorklist';
 import { structured } from '../../../lib/strategies/reading';
 import { declareSystemKind } from '../../../lib/systemKind';
 import { corpusBody } from '../../helpers/adtCorpus';

@@ -713,6 +713,15 @@ pinCases([
         },
         body: '<?xml version="1.0" encoding="UTF-8"?>\n<adtcore:objectReferences xmlns:adtcore="http://www.sap.com/adt/core">\n  <adtcore:objectReference adtcore:uri="/sap/bc/adt/ddic/typegroups/ZPIN" adtcore:name="ZPIN"/>\n</adtcore:objectReferences>',
       },
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/activation/inactiveobjects',
+        headers: {
+          Accept:
+            'application/vnd.sap.adt.inactivectsobjects.v1+xml, application/xml;q=0.8',
+        },
+        body: undefined,
+      },
     ],
   },
   {

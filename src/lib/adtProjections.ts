@@ -327,7 +327,8 @@ export type TypeNameFor<P> = ServedCodeName<typeof TYPE_NAMES, P>;
  * The codes the interface tables list (interfaces-adt 34) that no tool of
  * this server serves yet: the application log objects and the application
  * job catalogs and templates (`APLO/TYP`, `SAJC`, `SAJT`),
- * fr0ster/mcp-abap-adt#404's. Left out of every projection that lists codes
+ * fr0ster/mcp-abap-adt#404's, and the ATC check variant (`CHKV/TYP`, on
+ * premise). Left out of every projection that lists codes
  * from the tables (where-used, activation, every code of a table), so no
  * schema names them before their tools exist; each of those changes takes
  * its codes out of this list.
@@ -336,6 +337,7 @@ export const NOT_YET_SERVED = [
   'APLO/TYP',
   'SAJC',
   'SAJT',
+  'CHKV/TYP',
 ] as const satisfies readonly AdtTypeCode[];
 
 /** A code of {@link NOT_YET_SERVED}. */

@@ -18,6 +18,7 @@ import {
 } from '../../../handlers/type_group/readonly/handleGetTypeGroup';
 import { resetSystemContextCache } from '../../../lib/systemContext';
 import { declareSystemKind } from '../../../lib/systemKind';
+import { INACTIVE_LIST_URL } from '../../helpers/inactiveList';
 import { setSystemContext } from '../../helpers/processSystemContext';
 import {
   type RecordingConnection,
@@ -181,7 +182,8 @@ describe('UpdateTypeGroup', () => {
       activate: true,
     });
     assert.equal(result.isError, false, result.content[0]?.text);
-    assert.equal(connection.requests.length, 4);
+    assert.equal(connection.requests.length, 5);
+    assert.equal(connection.requests[4]?.url, INACTIVE_LIST_URL);
     const activation = connection.requests[3];
     assert.ok(activation?.url.includes('/sap/bc/adt/activation'));
     assert.ok(String(activation?.data).includes(`${TYPE_GROUPS}/ZTG1`));
@@ -234,7 +236,8 @@ describe('ActivateTypeGroup', () => {
       type_group_name: 'ztg1',
     });
     assert.equal(result.isError, false, result.content[0]?.text);
-    assert.equal(connection.requests.length, 1);
+    assert.equal(connection.requests.length, 2);
+    assert.equal(connection.requests[1]?.url, INACTIVE_LIST_URL);
     assert.ok(connection.requests[0]?.url.includes('/sap/bc/adt/activation'));
     assert.ok(
       String(connection.requests[0]?.data).includes(`${TYPE_GROUPS}/ZTG1`),

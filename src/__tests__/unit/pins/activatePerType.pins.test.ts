@@ -40,6 +40,15 @@ describe('onprem', () => {
           },
           body: '<?xml version="1.0" encoding="UTF-8"?>\n<adtcore:objectReferences xmlns:adtcore="http://www.sap.com/adt/core">\n  <adtcore:objectReference adtcore:uri="/sap/bc/adt/ddic/domains/zmcp_pin_dom" adtcore:name="ZMCP_PIN_DOM"/>\n</adtcore:objectReferences>',
         },
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/activation/inactiveobjects',
+          headers: {
+            Accept:
+              'application/vnd.sap.adt.inactivectsobjects.v1+xml, application/xml;q=0.8',
+          },
+          body: undefined,
+        },
       ],
     },
     {
@@ -57,6 +66,15 @@ describe('onprem', () => {
             'Content-Type': 'application/vnd.sap.adt.activation+xml',
           },
           body: '<?xml version="1.0" encoding="UTF-8"?>\n<adtcore:objectReferences xmlns:adtcore="http://www.sap.com/adt/core">\n  <adtcore:objectReference adtcore:uri="/sap/bc/adt/ddic/tabletypes/zmcp_pin_tt" adtcore:name="ZMCP_PIN_TT"/>\n</adtcore:objectReferences>',
+        },
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/activation/inactiveobjects',
+          headers: {
+            Accept:
+              'application/vnd.sap.adt.inactivectsobjects.v1+xml, application/xml;q=0.8',
+          },
+          body: undefined,
         },
       ],
     },
@@ -76,6 +94,15 @@ describe('onprem', () => {
           },
           body: '<?xml version="1.0" encoding="UTF-8"?>\n<adtcore:objectReferences xmlns:adtcore="http://www.sap.com/adt/core">\n  <adtcore:objectReference adtcore:uri="/sap/bc/adt/ddic/tables/zmcp_pin_tab" adtcore:name="ZMCP_PIN_TAB"/>\n</adtcore:objectReferences>',
         },
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/activation/inactiveobjects',
+          headers: {
+            Accept:
+              'application/vnd.sap.adt.inactivectsobjects.v1+xml, application/xml;q=0.8',
+          },
+          body: undefined,
+        },
       ],
     },
     {
@@ -93,6 +120,15 @@ describe('onprem', () => {
             'Content-Type': 'application/vnd.sap.adt.activation+xml',
           },
           body: '<?xml version="1.0" encoding="UTF-8"?>\n<adtcore:objectReferences xmlns:adtcore="http://www.sap.com/adt/core">\n  <adtcore:objectReference adtcore:uri="/sap/bc/adt/ddic/structures/zmcp_pin_str" adtcore:name="ZMCP_PIN_STR"/>\n</adtcore:objectReferences>',
+        },
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/activation/inactiveobjects',
+          headers: {
+            Accept:
+              'application/vnd.sap.adt.inactivectsobjects.v1+xml, application/xml;q=0.8',
+          },
+          body: undefined,
         },
       ],
     },
@@ -112,6 +148,15 @@ describe('onprem', () => {
           },
           body: '<?xml version="1.0" encoding="UTF-8"?>\n<adtcore:objectReferences xmlns:adtcore="http://www.sap.com/adt/core">\n  <adtcore:objectReference adtcore:uri="/sap/bc/adt/ddic/ddl/sources/zi_mcp_pin_ddl" adtcore:name="ZI_MCP_PIN_DDL"/>\n</adtcore:objectReferences>',
         },
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/activation/inactiveobjects',
+          headers: {
+            Accept:
+              'application/vnd.sap.adt.inactivectsobjects.v1+xml, application/xml;q=0.8',
+          },
+          body: undefined,
+        },
       ],
     },
     {
@@ -130,6 +175,15 @@ describe('onprem', () => {
           },
           body: '<?xml version="1.0" encoding="UTF-8"?>\n<adtcore:objectReferences xmlns:adtcore="http://www.sap.com/adt/core">\n  <adtcore:objectReference adtcore:uri="/sap/bc/adt/oo/interfaces/zif_mcp_pin" adtcore:name="ZIF_MCP_PIN"/>\n</adtcore:objectReferences>',
         },
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/activation/inactiveobjects',
+          headers: {
+            Accept:
+              'application/vnd.sap.adt.inactivectsobjects.v1+xml, application/xml;q=0.8',
+          },
+          body: undefined,
+        },
       ],
     },
     {
@@ -147,6 +201,15 @@ describe('onprem', () => {
             'Content-Type': 'application/xml',
           },
           body: '<?xml version="1.0" encoding="UTF-8"?>\n<adtcore:objectReferences xmlns:adtcore="http://www.sap.com/adt/core">\n  <adtcore:objectReference adtcore:uri="/sap/bc/adt/functions/groups/zmcp_pin_fg" adtcore:name="ZMCP_PIN_FG"/>\n  <adtcore:objectReference adtcore:uri="/sap/bc/adt/functions/groups/zmcp_pin_fg/source/main" adtcore:type="FUGR/I" adtcore:name="SAPLZMCP_PIN_FG"/>\n</adtcore:objectReferences>',
+        },
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/activation/inactiveobjects',
+          headers: {
+            Accept:
+              'application/vnd.sap.adt.inactivectsobjects.v1+xml, application/xml;q=0.8',
+          },
+          body: undefined,
         },
       ],
     },
@@ -178,6 +241,15 @@ describe('onprem', () => {
           },
           body: '<?xml version="1.0" encoding="UTF-8"?>\n<adtcore:objectReferences xmlns:adtcore="http://www.sap.com/adt/core">\n  <adtcore:objectReference adtcore:uri="/sap/bc/adt/functions/groups/zmcp_shr_fgrp/fmodules/z_mcp_shr_fm" adtcore:name="Z_MCP_SHR_FM"/>\n</adtcore:objectReferences>',
         },
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/activation/inactiveobjects',
+          headers: {
+            Accept:
+              'application/vnd.sap.adt.inactivectsobjects.v1+xml, application/xml;q=0.8',
+          },
+          body: undefined,
+        },
       ],
     },
     {
@@ -195,6 +267,15 @@ describe('onprem', () => {
             'Content-Type': 'application/xml',
           },
           body: '<?xml version="1.0" encoding="UTF-8"?>\n<adtcore:objectReferences xmlns:adtcore="http://www.sap.com/adt/core">\n  <adtcore:objectReference adtcore:uri="/sap/bc/adt/ddic/srvd/sources/zmcp_pin_srvd" adtcore:name="ZMCP_PIN_SRVD"/>\n</adtcore:objectReferences>',
+        },
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/activation/inactiveobjects',
+          headers: {
+            Accept:
+              'application/vnd.sap.adt.inactivectsobjects.v1+xml, application/xml;q=0.8',
+          },
+          body: undefined,
         },
       ],
     },
@@ -214,6 +295,15 @@ describe('onprem', () => {
           },
           body: '<?xml version="1.0" encoding="UTF-8"?>\n<adtcore:objectReferences xmlns:adtcore="http://www.sap.com/adt/core">\n  <adtcore:objectReference adtcore:uri="/sap/bc/adt/ddic/ddlx/sources/zc_mcp_pin_ddlx" adtcore:name="ZC_MCP_PIN_DDLX"/>\n</adtcore:objectReferences>',
         },
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/activation/inactiveobjects',
+          headers: {
+            Accept:
+              'application/vnd.sap.adt.inactivectsobjects.v1+xml, application/xml;q=0.8',
+          },
+          body: undefined,
+        },
       ],
     },
     {
@@ -232,6 +322,15 @@ describe('onprem', () => {
           },
           body: '<?xml version="1.0" encoding="UTF-8"?>\n<adtcore:objectReferences xmlns:adtcore="http://www.sap.com/adt/core">\n  <adtcore:objectReference adtcore:uri="/sap/bc/adt/bo/behaviordefinitions/zi_mcp_pin_root" adtcore:name="ZI_MCP_PIN_ROOT"/>\n</adtcore:objectReferences>',
         },
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/activation/inactiveobjects',
+          headers: {
+            Accept:
+              'application/vnd.sap.adt.inactivectsobjects.v1+xml, application/xml;q=0.8',
+          },
+          body: undefined,
+        },
       ],
     },
     {
@@ -249,6 +348,15 @@ describe('onprem', () => {
             'Content-Type': 'application/vnd.sap.adt.activation+xml',
           },
           body: '<?xml version="1.0" encoding="UTF-8"?>\n<adtcore:objectReferences xmlns:adtcore="http://www.sap.com/adt/core">\n  <adtcore:objectReference adtcore:uri="/sap/bc/adt/programs/programs/zmcp_pin_prog" adtcore:name="ZMCP_PIN_PROG"/>\n</adtcore:objectReferences>',
+        },
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/activation/inactiveobjects',
+          headers: {
+            Accept:
+              'application/vnd.sap.adt.inactivectsobjects.v1+xml, application/xml;q=0.8',
+          },
+          body: undefined,
         },
       ],
     },
@@ -273,6 +381,15 @@ describe('cloud', () => {
           },
           body: '<?xml version="1.0" encoding="UTF-8"?>\n<adtcore:objectReferences xmlns:adtcore="http://www.sap.com/adt/core">\n  <adtcore:objectReference adtcore:uri="/sap/bc/adt/ddic/domains/zmcp_pin_dom" adtcore:name="ZMCP_PIN_DOM"/>\n</adtcore:objectReferences>',
         },
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/activation/inactiveobjects',
+          headers: {
+            Accept:
+              'application/vnd.sap.adt.inactivectsobjects.v1+xml, application/xml;q=0.8',
+          },
+          body: undefined,
+        },
       ],
     },
     {
@@ -290,6 +407,15 @@ describe('cloud', () => {
             'Content-Type': 'application/vnd.sap.adt.activation+xml',
           },
           body: '<?xml version="1.0" encoding="UTF-8"?>\n<adtcore:objectReferences xmlns:adtcore="http://www.sap.com/adt/core">\n  <adtcore:objectReference adtcore:uri="/sap/bc/adt/ddic/tabletypes/zmcp_pin_tt" adtcore:name="ZMCP_PIN_TT"/>\n</adtcore:objectReferences>',
+        },
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/activation/inactiveobjects',
+          headers: {
+            Accept:
+              'application/vnd.sap.adt.inactivectsobjects.v1+xml, application/xml;q=0.8',
+          },
+          body: undefined,
         },
       ],
     },
@@ -309,6 +435,15 @@ describe('cloud', () => {
           },
           body: '<?xml version="1.0" encoding="UTF-8"?>\n<adtcore:objectReferences xmlns:adtcore="http://www.sap.com/adt/core">\n  <adtcore:objectReference adtcore:uri="/sap/bc/adt/ddic/tables/zmcp_pin_tab" adtcore:name="ZMCP_PIN_TAB"/>\n</adtcore:objectReferences>',
         },
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/activation/inactiveobjects',
+          headers: {
+            Accept:
+              'application/vnd.sap.adt.inactivectsobjects.v1+xml, application/xml;q=0.8',
+          },
+          body: undefined,
+        },
       ],
     },
     {
@@ -326,6 +461,15 @@ describe('cloud', () => {
             'Content-Type': 'application/vnd.sap.adt.activation+xml',
           },
           body: '<?xml version="1.0" encoding="UTF-8"?>\n<adtcore:objectReferences xmlns:adtcore="http://www.sap.com/adt/core">\n  <adtcore:objectReference adtcore:uri="/sap/bc/adt/ddic/structures/zmcp_pin_str" adtcore:name="ZMCP_PIN_STR"/>\n</adtcore:objectReferences>',
+        },
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/activation/inactiveobjects',
+          headers: {
+            Accept:
+              'application/vnd.sap.adt.inactivectsobjects.v1+xml, application/xml;q=0.8',
+          },
+          body: undefined,
         },
       ],
     },
@@ -345,6 +489,15 @@ describe('cloud', () => {
           },
           body: '<?xml version="1.0" encoding="UTF-8"?>\n<adtcore:objectReferences xmlns:adtcore="http://www.sap.com/adt/core">\n  <adtcore:objectReference adtcore:uri="/sap/bc/adt/ddic/ddl/sources/zi_mcp_pin_ddl" adtcore:name="ZI_MCP_PIN_DDL"/>\n</adtcore:objectReferences>',
         },
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/activation/inactiveobjects',
+          headers: {
+            Accept:
+              'application/vnd.sap.adt.inactivectsobjects.v1+xml, application/xml;q=0.8',
+          },
+          body: undefined,
+        },
       ],
     },
     {
@@ -363,6 +516,15 @@ describe('cloud', () => {
           },
           body: '<?xml version="1.0" encoding="UTF-8"?>\n<adtcore:objectReferences xmlns:adtcore="http://www.sap.com/adt/core">\n  <adtcore:objectReference adtcore:uri="/sap/bc/adt/oo/interfaces/zif_mcp_pin" adtcore:name="ZIF_MCP_PIN"/>\n</adtcore:objectReferences>',
         },
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/activation/inactiveobjects',
+          headers: {
+            Accept:
+              'application/vnd.sap.adt.inactivectsobjects.v1+xml, application/xml;q=0.8',
+          },
+          body: undefined,
+        },
       ],
     },
     {
@@ -380,6 +542,15 @@ describe('cloud', () => {
             'Content-Type': 'application/xml',
           },
           body: '<?xml version="1.0" encoding="UTF-8"?>\n<adtcore:objectReferences xmlns:adtcore="http://www.sap.com/adt/core">\n  <adtcore:objectReference adtcore:uri="/sap/bc/adt/functions/groups/zmcp_pin_fg" adtcore:name="ZMCP_PIN_FG"/>\n  <adtcore:objectReference adtcore:uri="/sap/bc/adt/functions/groups/zmcp_pin_fg/source/main" adtcore:type="FUGR/I" adtcore:name="SAPLZMCP_PIN_FG"/>\n</adtcore:objectReferences>',
+        },
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/activation/inactiveobjects',
+          headers: {
+            Accept:
+              'application/vnd.sap.adt.inactivectsobjects.v1+xml, application/xml;q=0.8',
+          },
+          body: undefined,
         },
       ],
     },
@@ -411,6 +582,15 @@ describe('cloud', () => {
           },
           body: '<?xml version="1.0" encoding="UTF-8"?>\n<adtcore:objectReferences xmlns:adtcore="http://www.sap.com/adt/core">\n  <adtcore:objectReference adtcore:uri="/sap/bc/adt/functions/groups/zmcp_shr_fgrp/fmodules/z_mcp_shr_fm" adtcore:name="Z_MCP_SHR_FM"/>\n</adtcore:objectReferences>',
         },
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/activation/inactiveobjects',
+          headers: {
+            Accept:
+              'application/vnd.sap.adt.inactivectsobjects.v1+xml, application/xml;q=0.8',
+          },
+          body: undefined,
+        },
       ],
     },
     {
@@ -428,6 +608,15 @@ describe('cloud', () => {
             'Content-Type': 'application/xml',
           },
           body: '<?xml version="1.0" encoding="UTF-8"?>\n<adtcore:objectReferences xmlns:adtcore="http://www.sap.com/adt/core">\n  <adtcore:objectReference adtcore:uri="/sap/bc/adt/ddic/srvd/sources/zmcp_pin_srvd" adtcore:name="ZMCP_PIN_SRVD"/>\n</adtcore:objectReferences>',
+        },
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/activation/inactiveobjects',
+          headers: {
+            Accept:
+              'application/vnd.sap.adt.inactivectsobjects.v1+xml, application/xml;q=0.8',
+          },
+          body: undefined,
         },
       ],
     },
@@ -447,6 +636,15 @@ describe('cloud', () => {
           },
           body: '<?xml version="1.0" encoding="UTF-8"?>\n<adtcore:objectReferences xmlns:adtcore="http://www.sap.com/adt/core">\n  <adtcore:objectReference adtcore:uri="/sap/bc/adt/ddic/ddlx/sources/zc_mcp_pin_ddlx" adtcore:name="ZC_MCP_PIN_DDLX"/>\n</adtcore:objectReferences>',
         },
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/activation/inactiveobjects',
+          headers: {
+            Accept:
+              'application/vnd.sap.adt.inactivectsobjects.v1+xml, application/xml;q=0.8',
+          },
+          body: undefined,
+        },
       ],
     },
     {
@@ -464,6 +662,15 @@ describe('cloud', () => {
             'Content-Type': 'application/vnd.sap.adt.activation+xml',
           },
           body: '<?xml version="1.0" encoding="UTF-8"?>\n<adtcore:objectReferences xmlns:adtcore="http://www.sap.com/adt/core">\n  <adtcore:objectReference adtcore:uri="/sap/bc/adt/bo/behaviordefinitions/zi_mcp_pin_root" adtcore:name="ZI_MCP_PIN_ROOT"/>\n</adtcore:objectReferences>',
+        },
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/activation/inactiveobjects',
+          headers: {
+            Accept:
+              'application/vnd.sap.adt.inactivectsobjects.v1+xml, application/xml;q=0.8',
+          },
+          body: undefined,
         },
       ],
     },

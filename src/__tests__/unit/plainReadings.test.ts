@@ -20,7 +20,6 @@ import {
   dumpQueryOf,
 } from '../../handlers/system/readonly/handleRuntimeListFeeds';
 import {
-  functionGroupMainProgram,
   functionGroupTestInclude,
   pullsInclude,
 } from '../../handlers/unit_test/shared/writeTests';
@@ -35,6 +34,7 @@ import {
   stateIdleMinutesOf,
 } from '../../lib/state/idleBound';
 import { includeNameOf } from '../../lib/strategies/abapIncludeStatement';
+import { functionGroupMainProgram } from '../../lib/strategies/activationJudged';
 import { isRefusal } from '../../lib/strategies/activationRun';
 import {
   browserHostOf,

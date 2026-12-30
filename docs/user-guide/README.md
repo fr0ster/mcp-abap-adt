@@ -241,6 +241,22 @@ run (its report `notProcessed`: the object does not exist, or the version asked 
 there) is a failure, `isError: true`, with SAP's status text as the message. Before 26.1.1 such
 an answer was `isError: false` with `ran: false`; read `isError` instead.
 
+### What an activation leaves inactive
+
+Every call that activates reads SAP's list of inactive objects once after its last activation. What of the call's
+objects is still inactive comes in `still_inactive`, each by `type`, `name` and `parent`; a list that could not be read
+is `worklist_unread`. Nothing more is activated by itself. A row of a class, a group or a program stays in SAP's list
+while any part of it is inactive, so alone it does not say the object's own source is (`note`).
+
+Send the rows back as `objects` of `ActivateObjects` (`parent` as `parentName`; compact `HandlerWrite` `activate`:
+`object_adt_type`, `object_name`, `parent_name`). A class's include, section or method is activated this way, by the
+type SAP lists (`CLAS/OCN/testclasses`, `CLAS/OSU`, `CLAS/OM/public`, …) with the class as parent; one that is not in
+the list is refused with `not_in_worklist`, naming in `listed` what SAP lists for the class.
+
+SAP activates what is named. Exception, for a class: when nothing but methods of the class would stay inactive, SAP
+activates the whole class, so all its inactive methods with it. While an unnamed include or section is inactive, only
+the named parts are activated (measured on premise).
+
 ### Text elements
 
 Read program text symbols, selection texts and headings on premise and in ABAP Cloud with
@@ -248,7 +264,7 @@ Read program text symbols, selection texts and headings on premise and in ABAP C
 Program text writes are available on premise. Function group and class text writes are available on both system types.
 
 A write of text elements (`UpdateTextElements` with `activate: false`) lands inactive beside its
-object, and an activation naming the object alone activates nothing: its answer lists the text
+object, and an activation naming the object alone does not activate them: its answer lists the text
 elements in `still_inactive` (measured on premise). Name both: `PROG/PX` is a program's text
 elements, or with `parentName` a function group's; `CLAS/OCX` is a class's. Compact
 `HandlerWrite` `activate` names them `PROGRAM_TEXT_ELEMENTS` (on premise only), `FUNCTION_GROUP_TEXT_ELEMENTS` and

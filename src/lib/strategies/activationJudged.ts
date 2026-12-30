@@ -58,6 +58,7 @@ import {
   type IAdtActivationFailure,
   readUnstatedActivation,
 } from '../readings';
+import { type InactiveListRead, noteActivation } from './activationWorklist';
 import { structured } from './reading';
 import { resultsFor } from './resultSets';
 
@@ -65,11 +66,6 @@ import { resultsFor } from './resultSets';
 export type ActivationAnswer = IAdtResponse<
   ReturnType<typeof structured>,
   IAdtActivationFailure | IAdtError
->;
-
-/** The inactive list's read: the answer as it came (`wireItself`). */
-export type InactiveListRead = () => Promise<
-  IAdtResponse<IAdtWireResponse, IAdtError>
 >;
 
 /** The words 48.0.0 gave a silent checklist whose list read failed. */
@@ -92,7 +88,9 @@ export function inactiveListOn(
 
 /**
  * `activate`, judged by `analyseActivation` — with the inactive list when
- * the answer leaves the outcome to it.
+ * the answer leaves the outcome to it — and noted (`noteActivation`), so the
+ * call's answer says what is still inactive of what it named. Nothing more
+ * is activated here: what is left is the caller's to activate.
  */
 export async function judgedActivation(
   context: { connection: IAbapConnection; logger?: ILogger | undefined },
@@ -127,8 +125,10 @@ export async function judgedActivation(
 
   let verdict: IAdtError | AdtNoFailure = started;
   let given: IAdtAnalyseContext | undefined;
+  let read: Awaited<ReturnType<InactiveListRead>> | undefined;
   if (kind !== undefined) {
     const listed = await readInactiveList();
+    read = listed;
     if (listed.ok) {
       given = {
         activation: { named, inactiveObjects: listed.getResult().value },
@@ -145,6 +145,7 @@ export async function judgedActivation(
       }
     }
   }
+  noteActivation(named, readInactiveList, read);
   const judged = analyseActivation(verdict, wire, given);
   // The answer rebuilt with the one judgement: no request.
   return answering(
@@ -162,6 +163,54 @@ export async function judgedActivation(
 export function functionGroupNamed(functionGroupName: string): string[] {
   const group = buildObjectUri(functionGroupName, 'FUGR/F');
   return [group, `${group}/source/main`];
+}
+
+/**
+ * A namespaced name split into its namespace and the rest: `/NS/NAME` is
+ * `/NS/` and `NAME`. `undefined` for a name with no namespace — one not
+ * starting with `/`, or with an empty namespace or nothing after it.
+ */
+export function namespaceOf(
+  name: string,
+): { namespace: string; rest: string } | undefined {
+  if (!name.startsWith('/')) return undefined;
+  const closing = name.indexOf('/', 1);
+  if (closing <= 1 || closing === name.length - 1) return undefined;
+  return {
+    namespace: name.slice(0, closing + 1),
+    rest: name.slice(closing + 1),
+  };
+}
+
+/**
+ * The group's main program, `SAPL<group>` — a namespace stays in front:
+ * `/NS/GROUP` has `/NS/SAPLGROUP`.
+ */
+export function functionGroupMainProgram(functionGroupName: string): string {
+  const name = functionGroupName.toUpperCase();
+  const namespaced = namespaceOf(name);
+  return namespaced
+    ? `${namespaced.namespace}SAPL${namespaced.rest}`
+    : `SAPL${name}`;
+}
+
+/**
+ * The uris a group activation's references are listed under: each its own
+ * address, and for a function group's main program the group's
+ * `source/main` too, where SAP lists it.
+ */
+export function namedUris(
+  references: readonly Parameters<typeof activationUri>[0][],
+): string[] {
+  return references.flatMap((reference) => {
+    const { parentName: group } = reference;
+    const uri = activationUri(reference);
+    return reference.type === 'FUGR/I' &&
+      group !== undefined &&
+      reference.name === functionGroupMainProgram(group)
+      ? [uri, `${buildObjectUri(group, 'FUGR/F')}/source/main`]
+      : [uri];
+  });
 }
 
 /**

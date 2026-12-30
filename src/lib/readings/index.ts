@@ -38,6 +38,7 @@ export {
   type AdtRefusal,
   type IAdtStillInactive,
   isIndeterminateWalkAnswer,
+  listedObjects,
   readAdtRefusal,
   readDeletionRefusal,
   readExceptionRefusal,

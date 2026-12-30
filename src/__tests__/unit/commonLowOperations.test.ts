@@ -421,7 +421,11 @@ describe('ActivateObjectLow', () => {
     assert.equal(members.includes('discovery'), false);
     assert.equal(members[0], 'activateObjectsGroup');
     assert.ok(members.includes('getActivationRun'));
-    assert.equal(members.at(-1), 'getActivationResults');
+    // The list of inactive objects is read once after them (#500).
+    assert.deepStrictEqual(members.slice(-2), [
+      'getActivationResults',
+      'getInactiveObjects',
+    ]);
     for (const call of seen.calls) {
       assert.equal(call.factory, 'getUtils');
       assert.equal(call.carriedAnalyse, true);

@@ -32,6 +32,7 @@ import { resetSystemContextCache } from '../../../lib/systemContext';
 import { declareSystemKind } from '../../../lib/systemKind';
 import { corpusBody } from '../../helpers/adtCorpus';
 import { assertMatchObject, assertRejects } from '../../helpers/assertions';
+import { INACTIVE_LIST_URL } from '../../helpers/inactiveList';
 import { setSystemContext } from '../../helpers/processSystemContext';
 import {
   type RecordingConnection,
@@ -256,7 +257,8 @@ describe('UpdateInclude', () => {
       { include_name: 'ZI_X', source_code: 'x', activate: true },
     );
     assert.equal(result.isError, false);
-    assert.equal(connection.requests.length, 4);
+    assert.equal(connection.requests.length, 5);
+    assert.equal(connection.requests[4]?.url, INACTIVE_LIST_URL);
     const activation = connection.requests[3];
     assert.equal(activation?.method, 'POST');
     assert.ok(activation?.url.includes('/sap/bc/adt/activation'));
@@ -285,12 +287,14 @@ describe('UpdateInclude', () => {
         `PUT ${INCLUDES}/zi_x/source/main?lockHandle=${HANDLE}`,
         `POST ${UNLOCK_URL}`,
         'POST /sap/bc/adt/activation?method=activate&preauditRequested=true',
+        `GET ${INACTIVE_LIST_URL}`,
       ],
     );
     assert.deepStrictEqual(connection.sessions, [
       'stateful',
       'stateless',
       'stateful',
+      'stateless',
       'stateless',
     ]);
     const text = result.content.map((item) => item.text ?? '').join('\n');
@@ -618,7 +622,8 @@ describe('ActivateInclude', () => {
     assertMatchObject(JSON.parse(result.content[0].text), {
       activated: true,
     });
-    assert.equal(connection.requests.length, 1);
+    assert.equal(connection.requests.length, 2);
+    assert.equal(connection.requests[1]?.url, INACTIVE_LIST_URL);
     const [sent] = connection.requests;
     assert.equal(sent?.method, 'POST');
     assert.ok(
@@ -633,7 +638,7 @@ describe('ActivateInclude', () => {
       sent?.headers?.['Content-Type'],
       'application/vnd.sap.adt.activation+xml',
     );
-    assert.deepStrictEqual(connection.sessions, ['stateless']);
+    assert.deepStrictEqual(connection.sessions, ['stateless', 'stateless']);
   });
 
   for (const [name, args] of [

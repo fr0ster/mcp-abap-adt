@@ -41,6 +41,7 @@ import {
 } from '../readings';
 import type { SourcePosition } from '../sourceHref';
 import { child, entries, listOf, text, type XmlRead } from '../xml/tree';
+import { noteActivation } from './activationWorklist';
 import {
   type AdtReading,
   attributeOf,
@@ -418,13 +419,19 @@ export function isRefusal(message: ActivationMessage): boolean {
  * `stillInactive`, none is nothing to activate. A read that fails, or answers
  * no list, is the outcome's `failure` at step `inactiveObjects`: the outcome
  * could not be decided. Every other results document is read as it came.
+ *
+ * A run that ended is noted (`noteActivation`): the call's answer says what
+ * is still inactive of its references. `named` is the uris they are listed
+ * under, where that is more than each one's own.
  */
 export async function awaitActivationRun(
   utils: ActivationRunSource,
   runId: string,
   analyse: RunAnalyse,
   references: readonly RunReference[],
+  named: readonly string[] = references.map((reference) => reference.uri),
 ): Promise<ActivationRunOutcome> {
+  const readInactive = () => utils.getInactiveObjects({ analyse });
   if (runId === '') {
     return {
       runId,
@@ -458,6 +465,7 @@ export async function awaitActivationRun(
     }
   }
 
+  noteActivation(named, readInactive);
   const produced = await utils.getActivationResults(runId, { analyse });
   if (!produced.ok) {
     return {
@@ -484,7 +492,8 @@ export async function awaitActivationRun(
   // is read once, and the run's references still on it decide
   // (fr0ster/mcp-abap-adt#351, Q8). The judgement is adt-strategies' own,
   // the one analyseActivation makes on the synchronous paths.
-  const listed = await utils.getInactiveObjects({ analyse });
+  const listed = await readInactive();
+  noteActivation([], readInactive, listed);
   if (!listed.ok) {
     const error = listed.getError();
     return {
@@ -498,10 +507,7 @@ export async function awaitActivationRun(
       ),
     };
   }
-  const still = stillInactiveAmong(
-    references.map((reference) => reference.uri),
-    listed.getResult().value,
-  );
+  const still = stillInactiveAmong(named, listed.getResult().value);
   if (still === null) {
     return {
       ...outcome,

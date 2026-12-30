@@ -5,12 +5,12 @@ import { DETAIL_SHAPE } from '../../../lib/strategies/detail';
  *
  * Uses AdtClient.getProgram().check from @mcp-abap-adt/adt-clients 19.
  *
- * The shipped `check(config, status, options)` reads `status === 'active' ?
- * 'active' : 'inactive'`, so the handler names the version itself: active
- * unless `version` is `inactive` (#181). `checkProgram(connection,
- * config.programName, version, config.source, contentType)` also reads a
- * fourth argument for an unsaved source; this tool has no `source_code`
- * parameter, so nothing is forwarded there. Verified against `AdtProgram.js`.
+ * `active` (the default, #181) names the version to SAP; `inactive` is
+ * `checkWorkingArea`, one check run that names no version (#498): a program
+ * is a main program and its includes, each active or inactive on its own,
+ * SAP takes `chkrun:version` for the main program alone, and `inactive` of a
+ * main program with no inactive version checked an empty text. Naming none,
+ * SAP checks each part inactive where the caller has it so.
  */
 
 import { programDocuments } from '@mcp-abap-adt/adt-clients';
@@ -38,7 +38,7 @@ export const TOOL_DEFINITION = {
       .enum(['active', 'inactive'])
       .optional()
       .describe(
-        'Which version to check — it goes into the checkrun body as chkrun:version, as ADT sends it. Without `version` the active version is checked; pass `inactive` for the unsaved one right after a write.',
+        'Which version of the main program to check: "active" (default), or "inactive" where it has one. Your other inactive parts are always checked too.',
       ),
     ...DETAIL_SHAPE,
   }),
@@ -62,19 +62,24 @@ export async function handleCheckProgram(
 
   return answer(
     { tool: 'CheckProgramLow', detail },
-    () =>
-      withAdtHeaders(context, 'program.check', (headers) =>
-        createAdtClient(connection, logger)
-          .getProgram(resultsFor(programDocuments))
-          .check(
-            { programName },
-            args.version === 'inactive' ? 'inactive' : 'active',
-            {
+    () => {
+      const program = createAdtClient(connection, logger).getProgram(
+        resultsFor(programDocuments),
+      );
+      return args.version === 'inactive'
+        ? withAdtHeaders(context, 'program.checkWorkingArea', (headers) =>
+            program.checkWorkingArea(
+              { programName },
+              { headers, analyse: analyseCheckTool },
+            ),
+          )
+        : withAdtHeaders(context, 'program.check', (headers) =>
+            program.check({ programName }, 'active', {
               headers,
               analyse: analyseCheckTool,
-            },
-          ),
-      ),
+            }),
+          );
+    },
     project(detail, terseCheck),
   );
 }

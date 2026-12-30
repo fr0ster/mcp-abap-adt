@@ -38,6 +38,7 @@ import {
   sharedBackground,
   sharedEnum,
   sharedString,
+  sharedVersion,
 } from '../sharedFields';
 
 export const HANDLER_TEST: 'HandlerTest' = 'HandlerTest';
@@ -256,7 +257,7 @@ export function testContract(_kind: TestKind) {
       object_type: sharedEnum('object_type', syntaxTypesOn('onprem')),
       object_name: OBJECT_NAME,
       parent_name: PARENT_NAME,
-      version: sharedEnum('version', SYNTAX_VERSIONS),
+      version: sharedVersion(SYNTAX_VERSIONS, TEXTS.version_of_main),
       run_id: sharedString('run_id'),
       detail: sharedEnum('detail'),
       background: sharedBackground({ read: TEST_LONG_READS }),

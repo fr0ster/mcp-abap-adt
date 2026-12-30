@@ -1,0 +1,465 @@
+/**
+ * SAP's list of inactive objects around an activation (fr0ster/mcp-abap-adt#500):
+ *
+ * - a class's include, section or method is activated by the reference SAP
+ *   lists for it, found by its type, name and parent; one the list does not
+ *   hold is refused with nothing sent;
+ * - after every activation the list is read once, and the answer names what
+ *   of the activated objects it still holds — never a uri. A read that
+ *   failed is said, never taken for an empty list;
+ * - the server activates nothing more by itself.
+ *
+ * Replayed over a connection answering by request: real adt-clients code,
+ * no SAP. The references are written as the list was measured on premise
+ * (2026-12-30).
+ */
+import assert from 'node:assert/strict';
+import { after, before, describe, it } from 'node:test';
+import type {
+  IAbapConnection,
+  IAbapRequestOptions,
+  IAdtWireResponse,
+} from '@mcp-abap-adt/interfaces-adt-connection';
+import { handleActivateClass } from '../../../handlers/class/low/handleActivateClass';
+import { handleActivateObjects } from '../../../handlers/common/high/handleActivateObjects';
+import { handleActivateObjectOnce } from '../../../handlers/common/low/handleActivateObject';
+import { handleUpdateProgram } from '../../../handlers/program/high/handleUpdateProgram';
+import { answer } from '../../../lib/answer';
+import type { HandlerContext } from '../../../lib/handlers/interfaces';
+import {
+  NOT_IN_WORKLIST,
+  RUN_NOT_ENDED_WORDS,
+} from '../../../lib/strategies/activationParts';
+import {
+  noteActivation,
+  OWN_ENTRY_WORDS,
+} from '../../../lib/strategies/activationWorklist';
+import { succeeded } from '../../../lib/strategies/stepResponse';
+import { resetSystemContextCache } from '../../../lib/systemContext';
+import { declareSystemKind } from '../../../lib/systemKind';
+import { corpusBody } from '../../helpers/adtCorpus';
+import { RUNS_SERVED } from '../../helpers/capabilities';
+import { setSystemContext } from '../../helpers/processSystemContext';
+import { LOCK_SUCCESS_XML } from '../../helpers/recordingConnection';
+
+const RUN_ID = 'RUN0001';
+const ACTIVATED =
+  '<?xml version="1.0" encoding="utf-8"?><chkl:messages xmlns:chkl="http://www.sap.com/abapxml/checklist"><chkl:properties checkExecuted="true" activationExecuted="true" generationExecuted="true"/></chkl:messages>';
+const REFUSED =
+  '<?xml version="1.0" encoding="utf-8"?><chkl:messages xmlns:chkl="http://www.sap.com/abapxml/checklist"><chkl:properties activationExecuted="false"/><msg objDescr="Program ZPROG_X" type="E" line="1" href="/sap/bc/adt/programs/programs/zprog_x/source/main#start=2,0" forceSupported="true"><shortText><txt>Field "LV_X" is unknown.</txt></shortText></msg></chkl:messages>';
+const SILENT = corpusBody('activation-group-alone-s4-2025--04-activation');
+
+const LIST = '/sap/bc/adt/activation/inactiveobjects';
+const CLASS_URI = '/sap/bc/adt/oo/classes/zcl_x';
+const PROGRAM_URI = '/sap/bc/adt/programs/programs/zprog_x';
+
+interface Row {
+  readonly type: string;
+  readonly name: string;
+  readonly uri: string;
+  readonly parentUri?: string;
+}
+
+/** The list SAP answers, its first entry the one of a request alone. */
+function listOf(...rows: Row[]): string {
+  const entry = ({ type, name, uri, parentUri }: Row) =>
+    `<ioc:entry><ioc:object ioc:user="" ioc:deleted="false"><ioc:ref adtcore:uri="${uri}" adtcore:type="${type}" adtcore:name="${name}"${parentUri === undefined ? '' : ` adtcore:parentUri="${parentUri}"`}/></ioc:object><ioc:transport/></ioc:entry>`;
+  return `<?xml version="1.0" encoding="utf-8"?><ioc:inactiveObjects xmlns:ioc="http://www.sap.com/abapxml/inactiveCtsObjects" xmlns:adtcore="http://www.sap.com/adt/core"><ioc:entry><ioc:object/><ioc:transport ioc:linked="false"/></ioc:entry>${rows.map(entry).join('')}</ioc:inactiveObjects>`;
+}
+
+const CLASS_ROW: Row = { type: 'CLAS/OC', name: 'ZCL_X', uri: CLASS_URI };
+const MACROS_ROW: Row = {
+  type: 'CLAS/OCN/macros',
+  name: 'ZCL_X',
+  uri: `${CLASS_URI}/includes/macros`,
+  parentUri: CLASS_URI,
+};
+/** SAP names a method by its class filled with blanks to 30, and its own name. */
+const METHOD_NAME = `${'ZCL_X'.padEnd(30)}GET_VALUE`;
+const METHOD_ROW: Row = {
+  type: 'CLAS/OM/public',
+  name: METHOD_NAME,
+  uri: `${CLASS_URI}/source/main#type=CLAS%2FOM;name=GET_VALUE`,
+  parentUri: CLASS_URI,
+};
+const PROGRAM_ROW: Row = { type: 'PROG/P', name: 'ZPROG_X', uri: PROGRAM_URI };
+const PROGRAM_TEXTS_ROW: Row = {
+  type: 'PROG/PX',
+  name: 'ZPROG_X',
+  uri: '/sap/bc/adt/textelements/programs/zprog_x',
+  parentUri: PROGRAM_URI,
+};
+const OTHER_ROW: Row = {
+  type: 'DOMA/DD',
+  name: 'ZOTHER',
+  uri: '/sap/bc/adt/ddic/domains/zother',
+};
+
+type ListAnswer = string | { readonly refused: number } | 'throws';
+
+/** A system answering each read of the list in turn, the last one from then on. */
+function system(lists: readonly ListAnswer[], activation = ACTIVATED) {
+  const requests: IAbapRequestOptions[] = [];
+  let reads = 0;
+  const connection: IAbapConnection = {
+    async connect() {},
+    async getBaseUrl() {
+      return 'https://example.com';
+    },
+    getSessionId() {
+      return null;
+    },
+    setSessionType() {},
+    async makeAdtRequest<T = unknown, D = unknown>(
+      options: IAbapRequestOptions,
+    ): Promise<IAdtWireResponse<T, D>> {
+      requests.push(options);
+      const { url } = options;
+      const reply = (
+        status: number,
+        data = '',
+        headers: Record<string, string> = {},
+      ): IAdtWireResponse<T, D> =>
+        // A recorded body is text; `T` is the caller's view of it.
+        ({ data: data as T, status, statusText: 'OK', headers });
+      if (url.startsWith('/sap/bc/adt/activation/runs?')) {
+        return reply(202, '', {
+          location: `/sap/bc/adt/activation/runs/${RUN_ID}`,
+        });
+      }
+      if (url.startsWith(`/sap/bc/adt/activation/runs/${RUN_ID}`)) {
+        return reply(
+          200,
+          '<?xml version="1.0" encoding="utf-8"?><runs:run xmlns:runs="http://www.sap.com/adt/activation/runs" runs:status="finished"/>',
+        );
+      }
+      if (url.startsWith(`/sap/bc/adt/activation/results/${RUN_ID}`)) {
+        return reply(200, activation);
+      }
+      if (url.startsWith(LIST)) {
+        const list = lists[Math.min(reads, lists.length - 1)] ?? 'throws';
+        reads += 1;
+        if (list === 'throws') throw new Error('socket hang up');
+        if (typeof list === 'string') return reply(200, list);
+        throw Object.assign(new Error('refused'), {
+          response: reply(list.refused),
+        });
+      }
+      if (url.startsWith('/sap/bc/adt/activation?')) {
+        return reply(200, activation);
+      }
+      if (url.includes('_action=LOCK')) return reply(200, LOCK_SUCCESS_XML);
+      return reply(200);
+    },
+  };
+  return { connection, requests };
+}
+
+type Stand = ReturnType<typeof system>;
+
+/** The context of a call; `runs`: the system serves activation runs. */
+function contextOf(stand: Stand, runs = true): HandlerContext {
+  declareSystemKind(stand.connection, 'onprem');
+  return {
+    connection: stand.connection,
+    logger: undefined,
+    ...(runs ? { capabilities: RUNS_SERVED } : {}),
+  };
+}
+
+function payloadOf(result: object): Record<string, unknown> {
+  const content = 'content' in result ? result.content : undefined;
+  const first = Array.isArray(content) ? content[0] : undefined;
+  const text =
+    typeof first === 'object' &&
+    first !== null &&
+    'text' in first &&
+    typeof first.text === 'string'
+      ? first.text
+      : '{}';
+  return JSON.parse(text);
+}
+
+const isError = (result: object): boolean =>
+  'isError' in result && result.isError === true;
+
+const reads = ({ requests }: Stand): number =>
+  requests.filter((r) => r.url.startsWith(LIST)).length;
+
+/** The activation requests, either endpoint's. */
+const posts = ({ requests }: Stand): IAbapRequestOptions[] =>
+  requests.filter(
+    (r) =>
+      r.method === 'POST' &&
+      (r.url.startsWith('/sap/bc/adt/activation?') ||
+        r.url.startsWith('/sap/bc/adt/activation/runs?')),
+  );
+
+before(() => {
+  setSystemContext({ masterSystem: 'SID', responsible: 'SAPUSER01' });
+});
+after(() => resetSystemContextCache());
+
+describe("ActivateObjects of a class's parts", () => {
+  const parts = [
+    { type: 'clas/om/PUBLIC', name: 'get_value', parentName: 'zcl_x' },
+    { type: 'CLAS/OCN/macros', name: 'ZCL_X', parentName: 'ZCL_X' },
+  ];
+
+  for (const runs of [true, false]) {
+    it(`sends the references SAP lists for them, ${runs ? 'in a run' : 'on /activation'}`, async () => {
+      const stand = system([
+        listOf(CLASS_ROW, MACROS_ROW, METHOD_ROW, OTHER_ROW),
+        listOf(OTHER_ROW),
+      ]);
+      const result = await handleActivateObjects(contextOf(stand, runs), {
+        objects: parts,
+      });
+      const [post, more] = posts(stand);
+      assert.equal(more, undefined, 'one activation');
+      const body = String(post?.data);
+      assert.ok(body.includes(`adtcore:uri="${METHOD_ROW.uri}"`), body);
+      assert.ok(body.includes(`adtcore:name="${METHOD_NAME}"`), body);
+      assert.ok(body.includes(`adtcore:uri="${MACROS_ROW.uri}"`), body);
+      assert.ok(body.includes('adtcore:type="CLAS/OCN/macros"'), body);
+      assert.ok(!body.includes('parentUri'), body);
+      assert.ok(!body.includes('CLAS/OC"'), 'the class itself is not named');
+      assert.equal(stand.requests[0]?.url.startsWith(LIST), true);
+      assert.equal(reads(stand), 2, 'one before, one after');
+      const payload = payloadOf(result);
+      assert.equal(payload.activated, true);
+      assert.equal('still_inactive' in payload, false);
+    });
+  }
+
+  it('takes a method by the name SAP lists it by, and an object beside it by its own', async () => {
+    const stand = system([listOf(CLASS_ROW, METHOD_ROW), listOf()]);
+    await handleActivateObjects(contextOf(stand), {
+      objects: [
+        { type: 'CLAS/OM/public', name: METHOD_NAME, parentName: 'ZCL_X' },
+        { type: 'PROG/P', name: 'ZPROG_X' },
+      ],
+    });
+    const body = String(posts(stand)[0]?.data);
+    assert.ok(body.includes(METHOD_ROW.uri), body);
+    assert.ok(body.includes(PROGRAM_URI), body);
+  });
+
+  it('refuses a part the list does not hold, showing what it holds for the class', async () => {
+    const stand = system([listOf(CLASS_ROW, MACROS_ROW, OTHER_ROW)]);
+    const result = await handleActivateObjects(contextOf(stand), {
+      objects: parts,
+    });
+    assert.equal(isError(result), true);
+    const payload = payloadOf(result);
+    assert.equal(payload.error, NOT_IN_WORKLIST);
+    assert.ok(String(payload.message).includes('CLAS/OM/public GET_VALUE'));
+    assert.deepEqual(payload.listed, [
+      { type: 'CLAS/OC', name: 'ZCL_X' },
+      { type: 'CLAS/OCN/macros', name: 'ZCL_X', parent: 'ZCL_X' },
+    ]);
+    assert.equal(posts(stand).length, 0, 'nothing is activated');
+  });
+
+  for (const [what, list] of [
+    ['SAP refuses', { refused: 500 }],
+    ['no answer reaches', 'throws'],
+    ['is no list', '<html/>'],
+  ] as const) {
+    it(`activates nothing when the list ${what}`, async () => {
+      const stand = system([list]);
+      const result = await handleActivateObjects(contextOf(stand), {
+        objects: parts,
+      });
+      assert.equal(isError(result), true);
+      assert.notEqual(payloadOf(result).error, NOT_IN_WORKLIST);
+      assert.equal(posts(stand).length, 0);
+    });
+  }
+
+  it('needs the class named', async () => {
+    const stand = system([listOf(METHOD_ROW)]);
+    const result = await handleActivateObjects(contextOf(stand), {
+      objects: [{ type: 'CLAS/OM/public', name: 'GET_VALUE' }],
+    });
+    assert.equal(isError(result), true);
+    assert.ok(JSON.stringify(result).includes('objects[].parentName'));
+    assert.equal(stand.requests.length, 0);
+  });
+
+  it("takes a class's text elements as the list names them", async () => {
+    const stand = system([listOf()]);
+    await handleActivateObjects(contextOf(stand), {
+      objects: [
+        {
+          type: 'PROG/PX',
+          name: `${'ZCL_X'.padEnd(30, '=')}CP`,
+          parentName: 'ZCL_X',
+        },
+      ],
+    });
+    const body = String(posts(stand)[0]?.data);
+    assert.ok(body.includes('/sap/bc/adt/textelements/classes/zcl_x'), body);
+  });
+
+  it('HandlerWrite answers a run id and says the list was not read after it', async () => {
+    const stand = system([listOf(CLASS_ROW, METHOD_ROW)]);
+    const result = await handleActivateObjectOnce(contextOf(stand), {
+      objects: [
+        { type: 'CLAS/OM/public', name: 'GET_VALUE', parentName: 'ZCL_X' },
+      ],
+    });
+    assert.deepEqual(payloadOf(result), {
+      run_id: RUN_ID,
+      note: RUN_NOT_ENDED_WORDS,
+    });
+    assert.equal(reads(stand), 1, 'the one before');
+  });
+});
+
+describe('what an activation leaves inactive', () => {
+  const program = [{ name: 'ZPROG_X', type: 'PROG/P' }];
+
+  it('is named by type, name and parent, the objects of others left out', async () => {
+    const stand = system([listOf(OTHER_ROW, PROGRAM_ROW, PROGRAM_TEXTS_ROW)]);
+    const result = await handleActivateObjects(contextOf(stand), {
+      objects: program,
+    });
+    assert.equal(isError(result), false);
+    const payload = payloadOf(result);
+    assert.deepEqual(payload.still_inactive, [
+      { type: 'PROG/P', name: 'ZPROG_X' },
+      { type: 'PROG/PX', name: 'ZPROG_X', parent: 'ZPROG_X' },
+    ]);
+    assert.equal(payload.note, OWN_ENTRY_WORDS);
+    assert.equal(reads(stand), 1);
+    assert.equal(posts(stand).length, 1, 'nothing more is activated');
+  });
+
+  it("names a function group's main program where SAP lists it", async () => {
+    const group = '/sap/bc/adt/functions/groups/zg';
+    const stand = system([
+      listOf({
+        type: 'FUGR/I',
+        name: 'SAPLZG',
+        uri: `${group}/source/main`,
+        parentUri: group,
+      }),
+    ]);
+    const result = await handleActivateObjects(contextOf(stand), {
+      objects: [{ name: 'SAPLZG', type: 'FUGR/I', parentName: 'ZG' }],
+    });
+    const payload = payloadOf(result);
+    assert.deepEqual(payload.still_inactive, [
+      { type: 'FUGR/I', name: 'SAPLZG', parent: 'ZG' },
+    ]);
+    assert.equal('note' in payload, false);
+  });
+
+  it('is absent when the list holds none of it', async () => {
+    const stand = system([listOf(OTHER_ROW)]);
+    const payload = payloadOf(
+      await handleActivateObjects(contextOf(stand), { objects: program }),
+    );
+    assert.equal(payload.activated, true);
+    assert.equal('still_inactive' in payload, false);
+    assert.equal('worklist_unread' in payload, false);
+    assert.equal(reads(stand), 1);
+  });
+
+  it("stands beside a write's answer", async () => {
+    const stand = system([listOf(PROGRAM_ROW, PROGRAM_TEXTS_ROW)]);
+    const result = await handleUpdateProgram(contextOf(stand), {
+      program_name: 'ZPROG_X',
+      source_code: 'REPORT zprog_x.',
+      activate: true,
+    });
+    assert.equal(isError(result), false);
+    const payload = payloadOf(result);
+    assert.equal(payload.result, 'SUCCESS');
+    assert.equal(Array.isArray(payload.still_inactive), true);
+  });
+
+  it("stands beside SAP's refusal of the activation", async () => {
+    const stand = system([listOf(PROGRAM_ROW)], REFUSED);
+    const result = await handleActivateObjects(contextOf(stand), {
+      objects: program,
+    });
+    assert.equal(isError(result), true);
+    const payload = payloadOf(result);
+    assert.ok(String(payload.message).includes('LV_X'));
+    assert.deepEqual(payload.still_inactive, [
+      { type: 'PROG/P', name: 'ZPROG_X' },
+    ]);
+  });
+
+  it("is what a pre-audit's own list leaves, and nothing is posted again", async () => {
+    const preaudit = listOf(CLASS_ROW, METHOD_ROW);
+    const stand = system([preaudit], preaudit);
+    const result = await handleActivateClass(contextOf(stand), {
+      class_name: 'ZCL_X',
+    });
+    assert.equal(isError(result), true);
+    assert.deepEqual(payloadOf(result).still_inactive, [
+      { type: 'CLAS/OC', name: 'ZCL_X' },
+      { type: 'CLAS/OM/public', name: 'GET_VALUE', parent: 'ZCL_X' },
+    ]);
+    assert.equal(posts(stand).length, 1);
+  });
+
+  for (const runs of [true, false]) {
+    it(`is read once after a silent checklist, which the list decides (${runs ? 'a run' : '/activation'})`, async () => {
+      const stand = system([listOf(PROGRAM_ROW)], SILENT);
+      const result = await handleActivateObjects(contextOf(stand, runs), {
+        objects: [...program, { name: 'ZOTHER', type: 'DOMA/DD' }],
+      });
+      assert.equal(isError(result), true);
+      assert.equal(reads(stand), 1);
+    });
+  }
+
+  for (const [what, list] of [
+    ['SAP refuses', { refused: 500 }],
+    ['no answer reaches', 'throws'],
+    ['is no list', '<html/>'],
+  ] as const) {
+    it(`is said unread when the list ${what}, the activation's answer standing`, async () => {
+      const stand = system([list]);
+      const result = await handleActivateObjects(contextOf(stand), {
+        objects: program,
+      });
+      assert.equal(isError(result), false);
+      const payload = payloadOf(result);
+      assert.equal(payload.activated, true);
+      assert.equal('still_inactive' in payload, false);
+      assert.equal(typeof payload.worklist_unread, 'object');
+    });
+  }
+
+  it('is read once after the last of several activations', async () => {
+    let read = 0;
+    const list = async () => {
+      read += 1;
+      return succeeded<IAdtWireResponse>({
+        data: listOf(PROGRAM_ROW, OTHER_ROW),
+        status: 200,
+        statusText: 'OK',
+        headers: {},
+      });
+    };
+    const result = await answer(
+      { tool: 'Two', detail: 'terse' },
+      async () => {
+        noteActivation([PROGRAM_URI], list);
+        noteActivation([OTHER_ROW.uri], list);
+        return succeeded('SUCCESS');
+      },
+      (value) => value,
+    );
+    assert.equal(read, 1);
+    assert.deepEqual(payloadOf(result).still_inactive, [
+      { type: 'PROG/P', name: 'ZPROG_X' },
+      { type: 'DOMA/DD', name: 'ZOTHER' },
+    ]);
+  });
+});

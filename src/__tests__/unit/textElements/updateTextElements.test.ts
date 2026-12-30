@@ -197,8 +197,8 @@ describe('UpdateTextElements', () => {
       },
     );
     assert.notEqual(result.isError, true);
-    const activation = connection.requests.filter((r) =>
-      r.url.startsWith('/sap/bc/adt/activation'),
+    const activation = connection.requests.filter(
+      (r) => r.method === 'POST' && r.url.startsWith('/sap/bc/adt/activation'),
     );
     assert.equal(activation.length, 1);
     const body = String(activation[0]?.data);

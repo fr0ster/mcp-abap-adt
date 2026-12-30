@@ -3,6 +3,7 @@ import type {
   IAbapRequestOptions,
   IAdtWireResponse,
 } from '@mcp-abap-adt/interfaces-adt-connection';
+import { INACTIVE_LIST_URL, NOTHING_INACTIVE } from './inactiveList';
 
 /**
  * A real `IAbapConnection`, for tests that must run real adt-clients code
@@ -82,7 +83,8 @@ function withoutRequestIdValue(
  * does not name). Once the queue is exhausted — or at any index left
  * `undefined` — the default takes over: a `_action=LOCK` request answers
  * `LOCK_SUCCESS_XML` (a real lock handle, so a chain that locks before the
- * write under test does not need one queued by hand), and everything else
+ * write under test does not need one queued by hand), the list of inactive
+ * objects read after an activation answers that nothing is, and everything else
  * answers 200 with an empty body — a successful create, update, unlock or
  * activate all answer exactly that in the corpus.
  */
@@ -146,7 +148,10 @@ export function recordingConnection(
       index += 1;
       const isLock =
         typeof options.url === 'string' && options.url.includes('_action=LOCK');
-      const data = answer?.data ?? (isLock ? LOCK_SUCCESS_XML : '');
+      const isInactiveList = options.url === INACTIVE_LIST_URL;
+      const data =
+        answer?.data ??
+        (isLock ? LOCK_SUCCESS_XML : isInactiveList ? NOTHING_INACTIVE : '');
       served.push(typeof data === 'string' ? data : JSON.stringify(data));
       return {
         data,

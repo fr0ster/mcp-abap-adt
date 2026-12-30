@@ -281,6 +281,8 @@ export interface Refusals {
   programOutline?: string;
   /** Replace the function group include's outline. */
   groupIncludeOutline?: string;
+  /** The outline SAP answers for an include, that of what uses it: include, in lower case → document. */
+  includeOutlines?: Readonly<Record<string, string>>;
   /** Replace a source, or answer one the world does not hold: include → text. */
   texts?: Readonly<Record<string, string>>;
 }
@@ -329,6 +331,11 @@ export function world(
       return { status: refusals.envelope ? 500 : 202 };
     if (method === 'GET' && url.includes('/objectstructure')) {
       if (refusals.outline) return { status: 404, data: refusal('no outline') };
+      for (const [name, outline] of Object.entries(
+        refusals.includeOutlines ?? {},
+      ))
+        if (url.startsWith(`/sap/bc/adt/programs/programs/${name}/`))
+          return { status: 200, data: outline };
       if (url.startsWith('/sap/bc/adt/programs/programs/zprog/'))
         return {
           status: 200,

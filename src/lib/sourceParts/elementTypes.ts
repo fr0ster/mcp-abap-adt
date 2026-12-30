@@ -29,6 +29,8 @@ export const ELEMENT_TYPES = {
   programDialogModule: 'PROG/PM',
   /** A form of a function group. */
   functionGroupForm: 'FUGR/PU',
+  /** An event block of a function group. */
+  functionGroupEvent: 'FUGR/PE',
 } as const;
 
 /** An outline element type lib names. */

@@ -36,10 +36,10 @@ import {
   ELEMENT_TYPES,
   type ElementType,
 } from '../../../lib/sourceParts/elementTypes';
+import { unitsOf } from '../../../lib/sourceParts/includeUnits';
 import { legacyRefusal } from '../../../lib/sourceParts/legacy';
 import { sourceHash } from '../../../lib/sourceParts/sourceHash';
 import type {
-  FullAddress,
   OutlineElement,
   Side,
   SourceObject,
@@ -291,24 +291,19 @@ function methodClassesOf(
 }
 
 /**
- * A program's events or forms: each located in one `part` call over the
- * outline already read; a unit the analyzer refuses (an event across an
- * `INCLUDE`, say) keeps its name without lines. An event's occurrence is
+ * A program's or an include's events or forms (`unitsOf`): each located in
+ * one `part` call over the outline already read; a unit the analyzer refuses
+ * (an event across an `INCLUDE`, say) keeps its name without lines. An event's occurrence is
  * named when its name repeats in its include.
  */
 async function programUnitsOf(
   context: HandlerContext,
   object: SourceObject,
   outline: SourceOutline,
-  type: typeof ELEMENT_TYPES.programEvent | typeof ELEMENT_TYPES.programForm,
+  kind: 'events' | 'forms',
   version: AdtReadVersion,
 ): Promise<Listed[] | McpResult> {
-  const elements = outline.elements.filter(
-    (element): element is OutlineElement & { address: FullAddress } =>
-      element.type === type &&
-      element.readable &&
-      element.address !== undefined,
-  );
+  const elements = unitsOf(object.name, outline, kind);
   if (elements.length === 0) return [];
   const targets: Target[] = elements.map((element) => ({
     address: element.address,
@@ -392,9 +387,7 @@ async function listed(
         context,
         object,
         outline.value,
-        kind === 'events'
-          ? ELEMENT_TYPES.programEvent
-          : ELEMENT_TYPES.programForm,
+        kind,
         version,
       );
       if (!Array.isArray(units)) return units;

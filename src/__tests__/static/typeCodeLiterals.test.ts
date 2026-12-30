@@ -120,6 +120,10 @@ const ALLOWED: ReadonlyMap<string, string> = new Map([
     'ADT outline element type; no interfaces-adt table holds outline element types yet — the table is added in the capability-table redesign after 26.6.0, which removes this entry.',
   ],
   [
+    'src/lib/sourceParts/elementTypes.ts:FUGR/PE',
+    'ADT outline element type; no interfaces-adt table holds outline element types yet — the table is added in the capability-table redesign after 26.6.0, which removes this entry.',
+  ],
+  [
     'guides/src/scriptExamples.ts:PROG/PE',
     'ADT outline element type; no interfaces-adt table holds outline element types yet — the table is added in the capability-table redesign after 26.6.0, which removes this entry.',
   ],

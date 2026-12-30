@@ -4,7 +4,7 @@
  * for each its spot, interface, implementations with their classes and whether each is active; stores each in a session resource, returns the index and counts.
  * @input {
  *   "type": "object",
- *   "description": "Reads the implementations of enhancements, which ADT lists for none of them: each one by ADT first, then what only SAP's tables hold by the SQL read, else by a temporary helper class; route names the last way taken. adt: a new BAdI's definition found by its exact name, its spot and interface read, the interface's where-used list naming its enhancement implementations, each read for its implementations, classes and active state; a classic BAdI's interface IF_EX_<name> (SAP's convention) and the classes its where-used list names, SAP's proxy left out; a customer exit's function, its group and the code of the includes it names. sql (--enable-data-tools) adds what only the tables hold: for a new BAdI BADI_MAIN (single use, default class), and where ADT could not read it BADI_SPOT and BADI_IMPL (its active implementations); for a classic BAdI SXS_ATTR, SXS_INTER and SXC_EXIT, SXC_ATTR, SXC_CLASS; for a customer exit function MODSAP, MODACT and MODATTR, and who calls it from SAP's cross-reference index (CROSS, type F: CALL FUNCTION and CALL CUSTOMER-FUNCTION) with the programs of each calling include (D010INC). helper-class (--allow-workaround, no SQL read): the same tables read by a temporary helper class in the package and under the name the server gives, deleted at the end, also when a step failed. adt alone (neither): what only the tables hold (a customer exit's callers included) is a named gap. A customer exit's callers come from the index alone, no source is searched: the answer names the script that searches the source, workaround/search-exit-callers-in-source.js, a heavy operation. Takes the names, or the enhancement_calls table of a code-facts run. Creates nothing but the helper class.",
+ *   "description": "Reads the implementations of enhancements, which ADT lists for none of them: each one by ADT first, then what only SAP's tables hold by the SQL read, else by a temporary helper class; routes names the ways that gave it. adt: a new BAdI's definition found by its exact name, its spot and interface read, the interface's where-used list naming its enhancement implementations, each read for its implementations, classes and active state; a classic BAdI's interface IF_EX_<name> (SAP's convention) and the classes its where-used list names, SAP's proxy left out; a customer exit's function, its group and the code of the includes it names. sql (--enable-data-tools) adds what only the tables hold: for a new BAdI BADI_MAIN (single use, default class), and where ADT could not read it BADI_SPOT and BADI_IMPL (its active implementations); for a classic BAdI SXS_ATTR, SXS_INTER and SXC_EXIT, SXC_ATTR, SXC_CLASS; for a customer exit function MODSAP, MODACT and MODATTR, and who calls it from SAP's cross-reference index (CROSS, type F: CALL FUNCTION and CALL CUSTOMER-FUNCTION) with the programs of each calling include (D010INC). temporary-class (--allow-workaround, no SQL read): the same tables read by a temporary helper class in the package and under the name the server gives, deleted at the end, also when a step failed. adt alone (neither): what only the tables hold (a customer exit's callers included) is a named gap. A customer exit's callers come from the index alone, no source is searched: the answer names the script that searches the source, workaround/search-exit-callers-in-source.js, a heavy operation. Takes the names, or the enhancement_calls table of a code-facts run. Creates nothing but the helper class.",
  *   "properties": {
  *     "badis": {"type": "array", "items": {"type": ["string", "object"]}, "description": "With badis: new BAdIs (BAdI definitions of an enhancement spot), each its name, or { name, interface?, spot? } where the interface or the spot is known: a value given is used as it is."},
  *     "classic": {"type": "array", "items": {"type": ["string", "object"]}, "description": "With classic: classic BAdIs (BAdI definitions of SE18 of old), each its name, or { name, interface? } where the interface is known."},
@@ -15,7 +15,7 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { callers_from?, route, badis: [{ badi, spot?, interface?, single_use?, default_class?, implementations: [{ implementation, enhancement, class?, default?, active? }] }], classic: [{ badi, interface?, interface_by?, multiple_use?, filter_type?, internal?, migrated_to?, implementations?: [{ implementation, class?, active }], classes?: [], example_classes?: [] }], functions: [{ function, enhancement?, projects?: [{ project, status, active }], callers?: [{ include, programs }], function_group?, includes?: [{ include, lines?, created? }] }], absent?, gaps?, incomplete?, class_name?, deleted?, delete_failed? }: callers_from, first, only where a customer exit SAP knows was asked for: that its callers come from the cross-reference index alone (on route adt: that none was read), no source search ran (the index can miss a call), and the script that searches its program's source, a heavy operation to run only after asking the user; route adt, sql or helper-class, the last way taken, as said in the input; each enhancement asked for that SAP knows, with its implementations, none where none is there. A new BAdI's implementations, classes and active state are ADT's; where ADT could not read the BAdI, those BADI_IMPL holds, all active, its inactive ones a gap. On sql and helper-class: a classic one's implementations, each active as SXC_ATTR has it, beside the classes its interface's where-used list names where the tables give the same interface; a project is active where MODATTR has status A; a customer exit's callers are each include whose code calls it (CALL FUNCTION, CALL CUSTOMER-FUNCTION), with the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it, a call by a name held in a variable left out as the index leaves it out, beside its group and includes as ADT reads them. On adt alone: a classic one's classes those its interface's where-used list names, SAP's proxy CL_EX_ left out — its implementing classes, SAP's example class CL_EXM_IM_ also named in example_classes, and any class that uses it —, interface_by convention where the interface was taken as IF_EX_<name>; a customer exit's group and the code of each include its function names, created false for one never created; what only the tables hold (single use, default class, a classic implementation, its activity and whether it uses SAP's example class, the SAP enhancement, project and callers of a customer exit) is a gap. absent names each name SAP knows nothing of; gaps names each thing not known, { target, code, message }; incomplete is there only when a read served fewer rows or usages than SAP counts, a line for each such read, and the result is then not all there is; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, each enhancement a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+ *   "description": "The result, JSON { callers_from?, routes, badis: [{ badi, spot?, interface?, single_use?, default_class?, implementations: [{ implementation, enhancement, class?, default?, active? }] }], classic: [{ badi, interface?, interface_by?, multiple_use?, filter_type?, internal?, migrated_to?, implementations?: [{ implementation, class?, active }], classes?: [], example_classes?: [] }], functions: [{ function, enhancement?, projects?: [{ project, status, active }], callers?: [{ include, programs }], function_group?, includes?: [{ include, lines?, created? }] }], absent?, gaps?, incomplete?, class_name?, deleted?, delete_failed? }: callers_from, first, only where a customer exit SAP knows was asked for: that its callers come from the cross-reference index alone (where only adt was read: that none was), no source search ran (the index can miss a call), and the script that searches its program's source, a heavy operation to run only after asking the user; routes the ways that gave it, as said in the input: adt, then sql or temporary-class; each enhancement asked for that SAP knows, with its implementations, none where none is there. A new BAdI's implementations, classes and active state are ADT's; where ADT could not read the BAdI, those BADI_IMPL holds, all active, its inactive ones a gap. On sql and temporary-class: a classic one's implementations, each active as SXC_ATTR has it, beside the classes its interface's where-used list names where the tables give the same interface; a project is active where MODATTR has status A; a customer exit's callers are each include whose code calls it (CALL FUNCTION, CALL CUSTOMER-FUNCTION), with the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it, a call by a name held in a variable left out as the index leaves it out, beside its group and includes as ADT reads them. On adt alone: a classic one's classes those its interface's where-used list names, SAP's proxy CL_EX_ left out — its implementing classes, SAP's example class CL_EXM_IM_ also named in example_classes, and any class that uses it —, interface_by convention where the interface was taken as IF_EX_<name>; a customer exit's group and the code of each include its function names, created false for one never created; what only the tables hold (single use, default class, a classic implementation, its activity and whether it uses SAP's example class, the SAP enhancement, project and callers of a customer exit) is a gap. absent names each name SAP knows nothing of; gaps names each thing not known, { target, code, message }; incomplete is there only when a read served fewer rows or usages than SAP counts, a line for each such read, and the result is then not all there is; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, each enhancement a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
  *   "properties": {
  *     "callers_from": {"type": "string"},
  *     "stored_in": {"type": "string"},
@@ -24,7 +24,7 @@
  *     "counts": {"type": "object"},
  *     "stored": {"type": "integer"},
  *     "refused": {"type": "array"},
- *     "route": {"enum": ["sql", "helper-class", "adt"]},
+ *     "routes": {"type": "array", "items": {"enum": ["adt", "sql", "temporary-class"]}},
  *     "absent": {"type": "array"},
  *     "gaps": {"type": "array"},
  *     "incomplete": {"type": "array"},
@@ -32,7 +32,7 @@
  *     "deleted": {"type": "boolean"},
  *     "delete_failed": {"type": "string"}
  *   },
- *   "required": ["stored_in", "resources", "next", "counts", "stored", "route"]
+ *   "required": ["routes", "stored_in", "resources", "next", "counts", "stored"]
  * }
  * @purpose Reads the implementations of BAdIs and customer exits: new and classic BAdIs, their classes, and the exits, projects and callers of customer exits.
  * @calls [CreateClass]
@@ -51,7 +51,7 @@
  * @calls WriteResource
  * @route adt: tool GetEnhancementImpl, tool SearchObject, tool GetEnhancementSpot, tool GetWhereUsed, tool GetFunctionModule, tool GetInclude
  * @route sql: tool GetSqlQuery
- * @route helper-class: temporary-class
+ * @route temporary-class: temporary-class
  * @kind onprem
  * @tables BADI_IMPL, BADI_MAIN, BADI_SPOT, CROSS, D010INC, MODACT, MODATTR, MODSAP, SXC_ATTR, SXC_CLASS, SXC_EXIT, SXS_ATTR, SXS_INTER
  * @set core
@@ -89,7 +89,7 @@ const UNITS = {
  * whole field) a session resource of its own, so a broad read is never
  * refused whole by the store's bound of one resource; and an index of the
  * units, each with its resource's URI and a line saying what it holds. The
- * model is answered the index, the counts and the run's facts (its route,
+ * model is answered the index, the counts and the run's facts (its routes,
  * the helper class). A unit the store refuses alone is named in `refused`
  * with the store's words, and the others are stored; an index the store
  * refuses whole is stored in halves until each part is taken.
@@ -466,7 +466,7 @@ async function fromFacts() {
   }
 }
 
-// ---- the tables: what route sql and route helper-class add -------------------------
+// ---- the tables: what route sql and route temporary-class add -------------------------
 
 /**
  * The reads of the tables for what ADT did not give (`need`: the names of
@@ -942,7 +942,7 @@ let helper = {};
 let tables = reads.length === 0 ? undefined : await bySql(reads);
 if (tables !== undefined) route = 'sql';
 else if (reads.length > 0 && temporary.allowed) {
-  route = 'helper-class';
+  route = 'temporary-class';
   const className = helperName('RSE');
   const made = await inHelperClass(className, helperSource(className, reads), 'Temporary: reads the tables of enhancements', readOutput);
   tables = made.result;
@@ -996,7 +996,7 @@ function callersFromWords(exits, indexRead) {
 const exitsKnown = found.functions.map((each) => each.function).filter(isCustomerExit);
 return stored({
   ...(exitsKnown.length === 0 ? {} : { callers_from: callersFromWords(exitsKnown, route !== 'adt') }),
-  route,
+  routes: [...(route === 'adt' || Object.values(byAdt).some((read) => read.size > 0) ? ['adt'] : []), ...(route === 'adt' ? [] : [route])],
   ...found,
   ...(absent.length === 0 ? {} : { absent }),
   ...(reported.length === 0 ? {} : { gaps: reported }),

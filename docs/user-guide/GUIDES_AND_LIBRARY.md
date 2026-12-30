@@ -297,10 +297,17 @@ by `--allow-workaround` itself, on premise.
 `--set ro` or `rw` is no condition of its own: it counts only through the tools it serves.
 
 The groups are the kinds of work, `analysis`, `development` and `support`, and `workaround`,
-which holds the scripts of the workaround guides. Today `analysis` and `workaround` hold scripts;
-`development` and `support` hold only their intro, and a group with no script is not listed.
+which holds the scripts of the workaround guides. Today `analysis`, `development` and `workaround` hold
+scripts; `support` holds only its intro, and a group with no script is not listed.
 
 ### What a script answers
+
+**Every answer names its route.** `routes` is the list of the ways that gave the answer, at the top
+or in its `summary`: `adt` (this server's own tools), `sql` (SAP's tables by the SQL read),
+`rfc-table` (`RFC_READ_TABLE`), `rfc` (another function module), `temporary-class` (a temporary
+class), `library` (the resources of an earlier run alone). A script with several ways of one kind
+names each (`rfc-read` and `rfc-write`). It tells what the facts rest on, and which permission was
+used. The sections below name `routes` where a script can take more than one.
 
 Each script answers what its header declares, said in its description and in its catalog block: a
 script may store resources, return a plain value, or return nothing. A script returns `{ summary,
@@ -313,7 +320,7 @@ resources and answer `stored_in` (one sentence: "Stored in N resources of this s
 first."), `resources` (each resource it wrote, `{ uri, holds }`, its URI always in the answer's
 text), `next` (the steps that read on: `{ read: <uri>, for }`, or `{ run: <script URI>, args, for }`
 with the arguments ready) and the data the next step needs — counts, the URIs a chain passes on, a
-workaround's route and helper class. The library's unit tests check every run of a shipped script against its header
+workaround's helper class. The library's unit tests check every run of a shipped script against its header
 ([the library README](../../script-library/README.md#what-a-script-answers)).
 
 ### analysis
@@ -1103,28 +1110,72 @@ the reverse graph name their own includes and lines.
 
 ### development
 
-No script yet. `mcp-abap://library/development` carries the text below and is listed once the group
-holds a script.
+Two scripts, each in a core and a compact version: `create-check-variant` and
+`activate-inactive-parts`. They write, so a server that serves no write (`--set ro`) does not list
+them. `mcp-abap://library/development` carries the text below.
 
 Scripts that change ABAP objects: create, write, check, activate and test, each step through the
 tools of this server, stopping at the first failed step.
 
+#### create-check-variant
+
+Answers: a new ATC check variant of your own, active and ready for an ATC run to name.
+
+It creates a new variant and changes no existing one: a name in use is refused before anything else
+is read. Every check and every value is compared with the system's own checks (`GetATCChecks`,
+compact `HandlerTest` `atc_checks`) before anything is written; then the variant is created, given
+its checks, activated and read back. **It writes only with `write: true`**: without it the answer
+is the plan, `written: false`. Where a step fails after the create, the error names the step and
+the variant that stays inactive. On premise only.
+
+- **`name`**, **`package`**, **`description`**: of the new variant; **`transport`** where the package
+  needs a request.
+- **`checks`**: each `{ check, parameters?: [{ name, value }] }`; a parameter not given keeps its
+  default. Or **`copy_from`**, the variant whose checks it gets, anybody's: it is only read.
+- **`write`** (optional): `true` creates it.
+- Example: `{ name: 'ZMY_CHECKS', package: '$TMP', description: 'WHERE conditions', checks: [{ check: 'CI_ANALYZE_WHERE' }] }`.
+
+**What a copy leaves out** is listed in `not_taken`, each `{ check?, parameters?, why }`. Of a
+variant kept in the repository the values that differ from the defaults are copied, but for ranges.
+Of a classic one (Code Inspector, transaction `SCI`) **the checks alone are taken, their parameters'
+values are not**: the defaults apply, and `not_taken` names every such parameter. Set the values you
+need in `checks`.
+
+It returns `{ written, version?, missing?, not_taken?, name, package, description, transport?,
+copied_from?, checks, routes, note? }`: `checks` with the values set, `missing` the checks SAP does
+not list after the write.
+
+#### activate-inactive-parts
+
+Answers: one object activated with every inactive part of it, and what stays inactive.
+
+It reads SAP's list of inactive objects, takes the object's rows — a class's methods and local
+includes, a function group's modules and includes, the text elements of either, a program's own —
+and sends them in one activation. Nothing in the list: nothing is sent, and `note` says so. SAP's
+refusal is the answer, not an error: `refused` with its words and `messages`.
+
+- **`type`**: the object's ADT type code, or its main type; **`name`**: its name.
+- Example: `{ type: 'CLAS', name: 'ZCL_MINE' }`.
+
+It returns `{ still_inactive?, activated, refused?, messages?, routes, note? }`, each part `{ type, name, parent? }`.
+Run it before an ATC run: ATC checks the active version.
+
 ### workaround
 
-Twelve scripts, each in a core and a compact version: `read-class-enhancement`, the worked example of
+Seventeen scripts, each in a core and a compact version: `read-class-enhancement`, the worked example of
 the helper-class workaround (`mcp-abap://guide/workaround/helper-class` names it where the library
 serves it); `read-version-history`, the executable form of the version-history workaround
 (`mcp-abap://guide/workaround/version-history` names it where the library serves it);
 `read-application-logs` and `background-jobs` (named by `workaround/logs`), `read-documentation` and
 `read-sapscript-texts` (`workaround/texts`), `read-field-catalog` (`workaround/field-catalog`) and
 `read-transport-keys` (`workaround/transport-keys`), each named by its workaround where the library
-serves it; `screens`, which reads the screens of programs and writes one; `read-modifications`, SAP's log of modifications; `read-enhancements`, the implementations of BAdIs and customer exits; `search-exit-callers-in-source`, a customer exit's callers from its program's source (a heavy operation, run on the user's word); `read-program-enhancements`, every enhancement of a program from SAP's tables; and `read-callers`, who calls function modules and customer exits and where messages are sent, from SAP's cross-reference index. They are listed on premise on either set, `ro` included: the class tools are optional
+serves it; `screens`, which reads the screens of programs and writes one; `read-modifications`, SAP's log of modifications; `read-enhancements`, the implementations of BAdIs and customer exits; `search-exit-callers-in-source`, a customer exit's callers from its program's source (a heavy operation, run on the user's word); `read-program-enhancements`, every enhancement of a program from SAP's tables; `read-callers`, who calls function modules and customer exits and where messages are sent, from SAP's cross-reference index; `read-atc-setup`, the system-wide ATC setup; `atc-variant-usage`, where a check variant is used; and, on ABAP Cloud alone, `abapgit-branch-info`. The others are listed on premise on either set, `ro` included: the class tools are optional
 (`[CreateClass]` …, compact `[HandlerWrite create]` …), a script that reads table rows uses the SQL read
 where it is served (`[GetSqlQuery]`, compact `[HandlerGetData]`), one that needs a function module
 calls it over RFC where the operator allows it (`@rfc [MODULE]`), and a helper class is created only
 where the server was started with `--allow-workaround`
 ([Temporary objects](SCRIPT_RUNS.md#temporary-objects)). Without a way, a script names what it
-lacks and creates nothing. ABAP Cloud lists none of them.
+lacks and creates nothing. ABAP Cloud lists none of these.
 `mcp-abap://library/workaround` carries the text below.
 
 Scripts that read what ADT does not serve. Each takes the existing ways first: the SQL read where
@@ -1146,8 +1197,8 @@ never refused whole by the store's bound of one resource; and an index resource 
 `{ of, unit, holds, uri }`: the result's field it belongs to, its name, one line saying what it holds,
 its resource. It answers only the index in `resources` (in parts, each listing its `first` to `last`
 unit, when the store refuses it whole), `next` — read it with `ReadResource`, then the units you
-need —, `counts` (the length of each list), `stored` (the units stored), and its route and helper
-class. `incomplete` is there only where an SQL read served fewer rows than SAP counts, one line for
+need —, `counts` (the length of each list), `stored` (the units stored), `routes`, and its
+helper class. `incomplete` is there only where an SQL read served fewer rows than SAP counts, one line for
 each such read: the result is then not all there is, and an object asked for is never said not to
 exist because of it. Where the helper class could not be deleted, what was read is answered all the
 same, with `deleted: false`, the reason in `delete_failed` and the name in `class_name`: the class is
@@ -1193,14 +1244,16 @@ for a class enhancement — another class's enhancement that only uses the class
   when there is none; else by the same `SELECT` inside the helper class — and each is read whole.
 - Example: `{ enhancement: 'ZMY_CLASS_ENHANCEMENT' }`, or `{ class: 'ZCL_MY_CLASS' }`.
 
-It returns `{ class?, found_by?, enhancements, absent?, note?, includes, route?, class_name?,
+It returns `{ class?, found_by?, enhancements, absent?, note?, includes, routes, class_name?,
 deleted?, delete_failed?, incomplete? }`:
 each include as `{ enhancement, include, lines }` (its lines as `READ REPORT` or `RPY_PROGRAM_READ`
 read them) or
 `{ enhancement, include, missing }`, in name order; `absent` names an enhancement with no
 include; with `class`, `found_by` says whether SQL, the where-used list or the helper class found
 the enhancements, and
-`note` says when the class has none; `route` is `rfc` or `helper-class`, as the includes were read.
+`note` says when the class has none; `routes` names the routes taken, in their
+order: `adt` (the class's where-used list), `sql` (the enhancements or the includes listed), then
+`rfc` or `temporary-class` for the code.
 An enhancement given by name with no include is an error.
 
 #### read-version-history
@@ -1250,8 +1303,8 @@ it when it was not. The class runs as your user. Its `main`:
 - Example: `{ name: 'ZMY_CLASS_ENHANCEMENT', type: 'ENHO', version: 1 }`, or
   `{ name: 'ZMY_DOMAIN', type: 'DOMA', version: 'active' }`.
 
-It returns `{ name, type, versions, note?, code?, enhancement?, definition?, route, class_name?,
-deleted?, delete_failed? }` (`route` `sql`, `sql+rfc` or `helper-class`):
+It returns `{ name, type, versions, note?, code?, enhancement?, definition?, routes, class_name?,
+deleted?, delete_failed? }` (`routes` `sql`, `sql` and `rfc`, or `temporary-class`):
 
 - `versions`: each version's number, request, author, date and time. Where the version directory lists
   none, it is an empty list and a `note` that says so, not an error; a `version` asked for is read also
@@ -1304,13 +1357,13 @@ is answered `missing`.
   refused before it starts.
 - Example: `{ language: 'E', documents: [{ id: 'DE', object: 'ZMY_DATA_ELEMENT' }], messages: [{ class: 'ZMY_MESSAGES', number: 1 }] }`.
 
-It returns `{ documents, route, class_name?, deleted?, delete_failed?, incomplete? }`: each document
+It returns `{ documents, routes, class_name?, deleted?, delete_failed?, incomplete? }`: each document
 as asked, in order, one asked for twice once —
 `{ id, object, language, type, version, state?, lines }`, each line its paragraph format (two
 characters) and its text, or `{ id, object, language, missing }` with the reason. A document
 whose lines may not all be there says so in its own `incomplete`; so does one whose newest active
 version could not be established, as where its lines came without their header (it has no `state`
-then). `route` is `sql` or `helper-class`.
+then). `routes` is `sql` or `temporary-class`.
 
 #### background-jobs
 
@@ -1413,7 +1466,7 @@ list entry that opens a route) —, then `action`; for `list`, `log` and `status
 are in `data`), `statuses` (how many in each), `absent` (each job asked for by name and count that
 was not found, `{ name, count, why }`), for `log` `lines` and `language`; for the other actions
 `job` and `steps` (`read`), `step` and `lines` (`spool`), `done`, `step` (`create`) or `copy`
-(`copy`, the new job's `{ name, count }`); `routes`, each `{ route, gave, jobs? }` (`sql`, `rfc`,
+(`copy`, the new job's `{ name, count }`); `routes`, the routes that gave something, and `by_route`, each `{ route, gave, jobs? }` (`sql`, `rfc`,
 `rfc-read` for `read`, `status` and `spool`, `rfc-write` for the writing actions); `logon?`.
 `data`: for `list` and `log` each job `{ name, count, status, started?, ended?, user, client, log?,
 empty?, log_unread? }` (each log line `{ time, type, message, text }`, the message as
@@ -1441,7 +1494,7 @@ message whose text the BAPI leaves empty is built from its class, number and var
 - **`language`** (optional): the one-letter SAP language key of the message texts.
 - Example: `{ object: 'ZMY_OBJECT', from: '2026-12-14' }`.
 
-It returns `{ logs, route, class_name?, deleted?, delete_failed?, incomplete?, detail_refused? }`: each log `{ number, object, subobject,
+It returns `{ logs, routes, class_name?, deleted?, delete_failed?, incomplete?, detail_refused? }`: each log `{ number, object, subobject,
 external_id, time, user, transaction, program, message_count }` with its `messages` in order, each
 `{ type, message, text }`, and `unread` when fewer came than its header counts; a log asked for in
 `lognumbers` that is not there is `{ number, missing }`. A refusal of the BAPI is in `detail_refused`,
@@ -1456,7 +1509,7 @@ labels and fixed values — added to that list.
 Each object is read by the routes in order, each only for what the ones before it leave open, and
 a route refused for one object or one kind of fact leaves the rest read:
 
-1. **ADT**: the field list by `GetDdicFields` (compact: `HandlerRead` part `fields`, which serves
+1. **ADT** (`adt`): the field list by `GetDdicFields` (compact: `HandlerRead` part `fields`, which serves
    tables, structures and views alike), one read per object side by side;
 2. **SQL** (`--enable-data-tools`): `DD03L` joined with `DD04L`, `DD04T` and `DD03T` in one read for
    every object (positions, domains, check tables, internal types and lengths, references, output
@@ -1486,7 +1539,7 @@ temporary class): with the field list alone it would do no more than `GetDdicFie
 
 It returns `{ summary, data }` ([A large answer](SCRIPT_RUNS.md#a-large-answer)). `summary` opens with
 `unread` where something was not read — each `{ object, what, why, how? }`, `how` the option or
-configuration that opens a route —, then `objects`, each `{ name, kind?, description?, fields,
+configuration that opens a route —, then `routes`, those of all the objects, and `objects`, each `{ name, kind?, description?, fields,
 routes }`, `{ name, missing }` or `{ name, not_read }`, and `class_name`, `deleted`, `delete_failed?` where a helper class
 was created. `data` holds, per object found, `{ name, object_type?, description?, fields, includes? }`,
 a field with the list's facts (`key`, `data_element`, `type`, `length`, `decimals`, `text`) and the
@@ -1507,7 +1560,7 @@ creates nothing. Without it, the same two SELECTs run inside a temporary class
 - **`requests`**: the transport requests or tasks.
 - Example: `{ requests: ['<request>'] }`.
 
-It returns `{ requests, route, class_name?, deleted?, delete_failed?, incomplete? }`: each request as
+It returns `{ requests, routes, class_name?, deleted?, delete_failed?, incomplete? }`: each request as
 asked, `{ request, keys, incomplete? }` (`incomplete`: not all of its keys may be
 there, or the request itself was not among the rows read),
 each key `{ task?, pgmid, object, name, master_type, master_name, view?, function?, language?, key }`
@@ -1563,7 +1616,7 @@ and `RFC_READ_TEXT` (optional) under the script.
 It returns `{ summary, data }`. `summary`: `unread` first, only where something was not read —
 each `{ what, texts?, why, how }` (`how` the option, the allow list entry or the change that opens a route) —;
 then `texts` and `lines` (the counts in `data`), `absent` (each text asked for by its whole key that
-a header read, or `READ_TEXT`, found missing, with why), `routes` (each `{ route, gave, texts }`) and, where a class was created,
+a header read, or `READ_TEXT`, found missing, with why), `routes`, the routes that gave something, `by_route` (each `{ route, gave, texts }`) and, where a class was created,
 `class_name`, `deleted` and `delete_failed?`. `data`: each text found `{ object, name, id, language,
 title?, style?, form?, created_on?, created_by?, changed_on?, changed_by?, pages?, windows?, lines }`,
 sorted by its key, its header (title, style, form, creation and change) `STXH`'s on every route, each
@@ -1598,7 +1651,7 @@ option that opens the route.
 - **`screens`** (optional): the screen numbers to read of each program; absent, every screen.
 - Example: `{ action: 'read', programs: ['ZMY_MODULE_POOL'], screens: ['0100'] }`.
 
-It returns `{ summary, data }`: `summary` holds `unread?`, `screens` (each `{ program, screen, type,
+It returns `{ summary, data }`: `summary` holds `unread?`, `routes` (`sql`, `temporary-class`), `screens` (each `{ program, screen, type,
 field_texts, fields?, flow_lines?, routes }`, the counts of what `data` holds), `absent?` and the
 temporary class (`class_name`, `deleted`, `delete_failed?`); `data` each screen `{ program, screen,
 type, titles, field_texts, header?, containers?, fields?, flow_logic?, params?, unread? }` — `type`
@@ -1623,7 +1676,7 @@ message — is the run's error as SAP gives it; nothing is retried.
 - Example: `{ action: 'write', screen: { program: 'ZMY_PROGRAM', screen: '0100', header: { … },
   containers: [ … ], fields: [ … ], flow_logic: ['PROCESS BEFORE OUTPUT.', 'PROCESS AFTER INPUT.'] } }`.
 
-It returns `{ summary, data }`: `summary` `{ written: { program, screen, created }, transport?,
+It returns `{ summary, data }`: `summary` `{ routes, written: { program, screen, created }, transport?,
 generated, fields, flow_lines, class_name, deleted, delete_failed? }`; `data` the screen as SAP holds
 it after the write, read back in the read's shape without titles and field texts.
 
@@ -1646,7 +1699,7 @@ development's modification: they are counted apart, per object and in all.
   names the request.
 - Example: `{ objects: ['SAPMV45A'] }`, or `{ requests: ['<request>'] }`.
 
-It returns `{ objects, absent?, note_corrections, without_request, incomplete? }`: each object
+It returns `{ objects, absent?, note_corrections, without_request, incomplete?, routes }`: each object
 `{ object_type, object, changes, note_corrections }`, each change `{ part_type, part, element_type?,
 element?, operation, main_program?, include?, user, date, time, request?, attributes? }` by date
 and time — `part_type` and `part` the part changed (`REPS` an include, `METH` a method, `DYNP` a
@@ -1685,7 +1738,7 @@ reads nothing. It creates nothing.
   filled with blanks to 20 characters, then its three-digit number.
 - Give `modules`, `messages` or both. Example: `{ modules: ['EXIT_SAPMM06E_012'], messages: [{ class: 'FE', number: 752 }] }`.
 
-It returns `{ callers_from?, modules?, messages?, absent?, incomplete? }`: `callers_from`, first,
+It returns `{ callers_from?, modules?, messages?, absent?, incomplete?, routes }`: `callers_from`, first,
 only where a customer exit is asked for (above); each module `{ module, callers }`, each
 message `{ class, number, callers }` (the number three digits), each caller
 `{ include, programs }` — `programs` the programs that include it (a main program, a function
@@ -1706,7 +1759,7 @@ the index alone, name it in their answer. It creates nothing and reads no table.
 
 - **`exits`**: the customer exits, by their function's name. Example: `{ exits: ['EXIT_SAPMV45A_002'] }`.
 
-It returns `{ exits, absent?, incomplete? }`: each exit `{ exit, program, callers }`, each caller
+It returns `{ exits, absent?, incomplete?, routes }`: each exit `{ exit, program, callers }`, each caller
 `{ include, programs }`; `absent` names each exit whose program's source was searched whole and holds
 no call of it; `incomplete` is there only where a search was refused or left a source unread.
 
@@ -1715,7 +1768,7 @@ no call of it; `incomplete` is there only where a search was refused or left a s
 Answers: the implementations of BAdIs and customer exits — which are there, in which enhancement
 implementation or project, with which class, and whether each is active — which ADT lists for
 none of them. Each one is read by ADT first; what only SAP's tables hold is then read by the SQL
-read, else by a temporary class; `route` names the last way taken:
+read, else by a temporary class; `routes` names the ways that gave it:
 
 - **`adt`** (first, always): a new BAdI's definition is found by its exact name (never a near
   one), its spot read for its interface, and the interface's where-used list names the enhancement
@@ -1739,7 +1792,7 @@ read, else by a temporary class; `route` names the last way taken:
 - No route searches a customer exit's program source: its callers come from the index alone (on
   route `adt`, none is read), and the answer says so first (`callers_from`), naming
   `search-exit-callers-in-source`, a heavy operation, run only after asking the user.
-- **`helper-class`** (no SQL read, `--allow-workaround`): the same tables, read by one
+- **`temporary-class`** (no SQL read, `--allow-workaround`): the same tables, read by one
   temporary class, deleted at the end; the same answer.
 
 Where neither is served, what only the tables hold is a gap: single use and default class, a
@@ -1757,7 +1810,7 @@ It creates nothing but the helper class, and reads nothing over RFC.
   program.
 - Example: `{ badis: ['BADI_SD_SALES'], classic: ['ME_GUI_PO_CUST'], functions: ['EXIT_SAPMM06E_012'] }`.
 
-It returns `{ callers_from?, route, badis, classic, functions, absent?, gaps?, incomplete?, class_name?, deleted?,
+It returns `{ callers_from?, routes, badis, classic, functions, absent?, gaps?, incomplete?, class_name?, deleted?,
 delete_failed? }`: each new BAdI `{ badi, spot?, interface?, single_use?, default_class?,
 implementations }`, each implementation `{ implementation, enhancement, class?, default?, active? }`;
 each classic one `{ badi, interface?, interface_by?, multiple_use?, filter_type?, internal?,
@@ -1785,7 +1838,7 @@ names, `MODSAP` (type `E`, `EXIT_<program>_<number>`), `MODACT` and `MODATTR`.
 - **`programs`**: the main programs, by name — a module pool, a report, a function group's `SAPL`
   program. Example: `{ programs: ['SAPMV45A'] }`.
 
-It returns `{ programs, absent?, incomplete? }`: each program `{ program, implementations, exits }`,
+It returns `{ programs, absent?, incomplete?, routes }`: each program `{ program, implementations, exits }`,
 each implementation `{ enhancement, package?, kind?, point, mode, include }` — `kind` as `ENHHEADER`
 keeps it (`HOOK_IMPL` a source code plug-in, `BADI_IMPL` a BAdI implementation …), `point` the place
 it is hooked into as SAP names it (`\PR:<program>\EX:<point>` an explicit point or section,
@@ -1795,6 +1848,41 @@ it is hooked into as SAP names it (`\PR:<program>\EX:<point>` an explicit point 
 read with `GetEnhancementImpl` (compact `HandlerRead` `ENHANCEMENT_IMPLEMENTATION`), a customer
 exit's code and callers with `read-enhancements`. `absent` names each program the tables hold no
 enhancement of; `incomplete` is there only where an SQL read served fewer rows than SAP counts.
+
+#### read-atc-setup
+
+Answers: how ATC is set up on the system. **It changes no setting, and neither does any other script
+or tool here**: the settings hold for everybody and belong to the ATC administrator, who changes them
+in transaction `ATC`.
+
+- **`adt`**: the check variant a run uses by default, its checks, and the reasons and validities an
+  exemption may name.
+- **`sql`** (`--enable-data-tools`): what ADT serves nowhere — the configuration (`SATC_CI_CF`: what
+  blocks a transport release, what is only told at it, what pseudo comments do), each setting with
+  SAP's own words for its value in the logon language; the priorities that differ from their defaults
+  (`SATC_CI_CF_P_E`, those alone); and the exemption policy (`SATC_CI_CHECK_POLICY`).
+
+Without the SQL read the answer opens with `unread`, naming what is missing and how to open it.
+It takes no args. It returns `{ summary, data }`: `summary` `{ unread?, routes, system_variant, configurations,
+counts }`, each configuration `{ name, check_variant, blocks_release, informs_at_release, release_check,
+pseudo_comments, changed_at, changed_by }` with the settings as `{ value, means? }`; `data` `{ checks,
+named_by, exemption_reasons, exemption_validities, changed_priorities, exemption_policy }`. Measured on premise,
+2026-12-31, on a system with no exemption policy and no changed priority. On premise only.
+
+#### atc-variant-usage
+
+Answers: where a check variant is used, before it is changed or deleted — the ATC configurations and
+run series that name it, the Code Inspector inspections on it, how many ATC results and worklists
+were made with it and when the latest was, and the variants it stands for (`SCICHKV_ALTER`).
+
+It reads with the SQL read alone (`--enable-data-tools`); without it, it is not listed. A tool that
+names the variant on each run shows only in the results it made.
+
+- **`variant`**: the check variant's name. Example: `{ variant: 'ZMY_CHECKS' }`.
+
+It returns `{ summary, data }`: `summary` `{ unread?, routes, variant, configurations, run_series,
+results: { count, latest? }, worklists: { count, latest? }, inspections, stands_for }`; `data` the
+run series and the inspections, one by one. On premise only.
 
 ## On our binaries
 

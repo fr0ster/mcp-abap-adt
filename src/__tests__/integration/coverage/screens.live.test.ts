@@ -88,8 +88,8 @@ const PROGRAMS: Readonly<Record<Binary, string>> = {
 /** The routes of the read, by the flags that serve them. */
 type ReadRoute = 'sql+temporary-class' | 'temporary-class';
 const READ_FLAGS: Readonly<Record<ReadRoute, readonly string[]>> = {
-  'sql+temporary-class': ROUTE_FLAGS['sql+helper-class'],
-  'temporary-class': ROUTE_FLAGS['helper-class'],
+  'sql+temporary-class': ROUTE_FLAGS['sql+temporary-class'],
+  'temporary-class': ROUTE_FLAGS['temporary-class'],
 };
 
 interface Screen {

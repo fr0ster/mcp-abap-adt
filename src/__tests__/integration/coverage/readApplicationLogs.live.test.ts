@@ -5,8 +5,8 @@
  * number the newest application log the system writes for `ISLM` /
  * `METADATA_SYNC`, and a log number BALHDR does not hold:
  *
- * - route sql+helper-class (`--enable-data-tools
- *   --allow-workaround`) and route helper-class
+ * - route sql+temporary-class (`--enable-data-tools
+ *   --allow-workaround`) and route temporary-class
  *   (`--allow-workaround` alone): the log's object, subobject and
  *   message count are its BALHDR header's (`GetSqlQuery`), and its messages
  *   by type the header's counts of errors and successes; the number BALHDR
@@ -107,7 +107,7 @@ const answers = new Map<string, unknown[]>();
 
 function routeCases(
   binary: Binary,
-  route: 'sql+helper-class' | 'helper-class',
+  route: 'sql+temporary-class' | 'temporary-class',
   facts: (started: ScriptServer) => Promise<Expected>,
 ): void {
   const server = serverFor(binary, ROUTE_FLAGS[route]);
@@ -126,9 +126,9 @@ function routeCases(
   it(`${binary}, route ${route}: the log is its BALHDR header, message for message`, async () => {
     const ran = await run();
     if (ran === undefined) return;
-    assert.equal(
-      member(ran.result, 'route'),
-      route,
+    assert.deepEqual(
+      member(ran.result, 'routes'),
+      route.split('+'),
       JSON.stringify(ran.result),
     );
     assertHelperDeleted(ran.result, 'ZCL_TMP_RAL_');
@@ -182,14 +182,14 @@ function routeCases(
 
 liveSuite(['onprem'], 'read-application-logs: application logs (SLG1)', () => {
   temporaryClassesUnchanged(SCRIPT);
-  describe('core, route sql+helper-class', () =>
-    routeCases('core', 'sql+helper-class', expectedOn));
-  describe('compact, route sql+helper-class', () =>
-    routeCases('compact', 'sql+helper-class', readFacts));
-  describe('core, route helper-class', () =>
-    routeCases('core', 'helper-class', readFacts));
-  describe('compact, route helper-class', () =>
-    routeCases('compact', 'helper-class', readFacts));
+  describe('core, route sql+temporary-class', () =>
+    routeCases('core', 'sql+temporary-class', expectedOn));
+  describe('compact, route sql+temporary-class', () =>
+    routeCases('compact', 'sql+temporary-class', readFacts));
+  describe('core, route temporary-class', () =>
+    routeCases('core', 'temporary-class', readFacts));
+  describe('compact, route temporary-class', () =>
+    routeCases('compact', 'temporary-class', readFacts));
   describe('route sql+rfc', () => {
     for (const binary of ['core', 'compact'] as const) {
       it(`${binary}, route sql+rfc: the log's messages over RFC`, async () => {
@@ -208,9 +208,9 @@ liveSuite(['onprem'], 'read-application-logs: application logs (SLG1)', () => {
           const result = await finished(started, SCRIPT, {
             lognumbers: [want.number],
           });
-          assert.equal(
-            member(result, 'route'),
-            'sql+rfc',
+          assert.deepEqual(
+            member(result, 'routes'),
+            ['sql', 'rfc'],
             JSON.stringify(result),
           );
           const [log] = await unitsOf(started, result, 'logs');

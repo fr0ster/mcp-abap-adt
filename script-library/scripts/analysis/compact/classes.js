@@ -15,12 +15,13 @@
  *   "type": "object",
  *   "description": "Resources lists every resource written, each { uri, holds } with one line saying what it holds — per class its overview first, then its definition, its method implementations, its local and test classes, its units for excerpt —, then the interfaces and the index; next says to read each class's overview and to find lines with excerpt. unread names a class whose metadata, outline or main source could not be read, with SAP's words; a unit whose lines were not all read is described as incomplete code, or not written where none were, and the class's overview and the index name it in gaps. The overview is plain text; every declaration in it carries its line in the class's source, and every unit of code the URI of its resource, where each line stands behind its number in its include (`196: code`) after a line `## <INCLUDE>`.",
  *   "properties": {
+ *     "routes": {"type": "array", "items": {"enum": ["adt"]}},
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
  *     "next": {"type": "array"},
  *     "unread": {"type": "array"}
  *   },
- *   "required": ["stored_in", "resources", "next"]
+ *   "required": ["routes", "stored_in", "resources", "next"]
  * }
  * @purpose Reads a few classes by name into session resources, each structured: overview, definition, methods and local classes.
  * @calls HandlerRead CLASS
@@ -28,6 +29,7 @@
  * @calls HandlerRead outline CLASS
  * @calls HandlerRead outline INTERFACE
  * @calls HandlerResource write
+ * @route adt
  * @set compact
  * @group analysis
  */
@@ -1118,6 +1120,7 @@ const listed = [
   },
 ];
 return {
+  routes: ['adt'],
   stored_in: `Stored in ${listed.length} resources of this session; read ${indexUri} first.`,
   resources: listed,
   next: [

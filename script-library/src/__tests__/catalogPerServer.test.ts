@@ -118,6 +118,7 @@ function hereOf(block: string): string | undefined {
     .find((line) => line.startsWith('- Here ') || line.startsWith('- Runs '));
 }
 
+const DEVELOPMENT = 'mcp-abap://library/development';
 const WORKAROUND = 'mcp-abap://library/workaround';
 const ANALYSIS = 'mcp-abap://library/analysis';
 
@@ -264,8 +265,12 @@ describe('every library catalog fits one answer', () => {
         );
       }
     }
-    // Both groups with scripts are measured.
-    assert.deepEqual([...sizes.keys()].sort(), [ANALYSIS, WORKAROUND]);
+    // Every group with scripts of its own is measured.
+    assert.deepEqual([...sizes.keys()].sort(), [
+      ANALYSIS,
+      DEVELOPMENT,
+      WORKAROUND,
+    ]);
   });
 
   it('gives each script its purpose, args, run and where its header is read whole', async () => {

@@ -361,7 +361,7 @@ async function ran(
 
 /** The routes a summary names, each `route: gave`. */
 function routesOf(summary: unknown): string[] {
-  const routes = member(summary, 'routes');
+  const routes = member(summary, 'by_route');
   assert.ok(Array.isArray(routes), JSON.stringify(summary));
   return routes.map(
     (each) =>

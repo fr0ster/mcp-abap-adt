@@ -31,7 +31,7 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "{ summary, data }. summary: unread first, only where something was not read — each { what, jobs?, why, how? }: what was not read, the jobs it concerns (NAME COUNT), why, and how to get it (the option or the allow list entry that opens a route); then action; for list, log and status jobs (the number of jobs in data), statuses (how many of them in each status), absent (each job asked for by name and count that was not found, { name, count, why }), lines (log: the log lines in all) and language (log: the language of the texts built from T100); for read, spool and the writing actions job ({ name, count }), and steps (read), step and lines (spool), done, step (create) or copy (copy: the new job's { name, count }); routes, each { route, gave, jobs? }: the route (sql; rfc-table where the server serves no SQL read; rfc for list and log; rfc-read for read, spool and status; rfc-write for the writing actions), what it gave and for how many jobs; logon where the run logged on to XBP (BAPI_XMI_LOGON) and off. data: list and log — each job { name, count, status?, started?, ended?, user?, client?, log?, empty?, log_unread? }: status, started, ended, user (who scheduled it) and client from TBTCO (by the SQL read or RFC_READ_TABLE) or BAPI_XBP_JOB_SELECT, absent only where unread names them; log (log) its lines, each { time, type, message, text, variables?, unread?, blank? } (time YYYY-MM-DD HH:MM:SS, message ID/number; a line naming no message is blank as SAP answers it; one whose text could not be built carries its variables and unread), empty where it has no stored line, log_unread why its log was not read; status — each job { name, count, status }; read — one { name, count, header, steps }, the header and each step as SAP gives them, their empty fields left out; spool — one { name, count, step, lines }; a writing action — none. Where SAP refuses read, spool or a writing action the run fails with SAP's message.",
+ *   "description": "{ summary, data }. summary: unread first, only where something was not read — each { what, jobs?, why, how? }: what was not read, the jobs it concerns (NAME COUNT), why, and how to get it (the option or the allow list entry that opens a route); then action; for list, log and status jobs (the number of jobs in data), statuses (how many of them in each status), absent (each job asked for by name and count that was not found, { name, count, why }), lines (log: the log lines in all) and language (log: the language of the texts built from T100); for read, spool and the writing actions job ({ name, count }), and steps (read), step and lines (spool), done, step (create) or copy (copy: the new job's { name, count }); routes, those that gave something, and by_route, each { route, gave, jobs? }: the route (sql; rfc-table where the server serves no SQL read; rfc for list and log; rfc-read for read, spool and status; rfc-write for the writing actions), what it gave and for how many jobs; logon where the run logged on to XBP (BAPI_XMI_LOGON) and off. data: list and log — each job { name, count, status?, started?, ended?, user?, client?, log?, empty?, log_unread? }: status, started, ended, user (who scheduled it) and client from TBTCO (by the SQL read or RFC_READ_TABLE) or BAPI_XBP_JOB_SELECT, absent only where unread names them; log (log) its lines, each { time, type, message, text, variables?, unread?, blank? } (time YYYY-MM-DD HH:MM:SS, message ID/number; a line naming no message is blank as SAP answers it; one whose text could not be built carries its variables and unread), empty where it has no stored line, log_unread why its log was not read; status — each job { name, count, status }; read — one { name, count, header, steps }, the header and each step as SAP gives them, their empty fields left out; spool — one { name, count, step, lines }; a writing action — none. Where SAP refuses read, spool or a writing action the run fails with SAP's message.",
  *   "properties": {
  *     "summary": {"type": "object"},
  *     "data": {"type": "array"}
@@ -859,12 +859,12 @@ async function logsByRfc(jobs) {
 // ---- the answer ------------------------------------------------------------------
 
 /** What each route gave, in the order they gave it: `{ route, gave, jobs? }`. */
-const routes = [];
+const byRoute = [];
 
 /** Records that `route` gave `gave`, for `jobs` jobs where it is a number. */
 function gave(route, what, jobs) {
   if (jobs === 0) return;
-  routes.push(jobs === undefined ? { route, gave: what } : { route, gave: what, jobs });
+  byRoute.push(jobs === undefined ? { route, gave: what } : { route, gave: what, jobs });
 }
 
 /** What was not read, said first: `{ what, jobs?, why, how? }`. */
@@ -898,7 +898,7 @@ function statusesOf(jobs) {
 
 /** The summary: unread first, then the facts, then the routes. */
 function summaryOf(facts) {
-  return { ...(unread.length > 0 ? { unread } : {}), action, ...facts, routes };
+  return { ...(unread.length > 0 ? { unread } : {}), action, ...facts, routes: [...new Set(byRoute.map((each) => each.route))], by_route: byRoute };
 }
 
 // ---- list and log --------------------------------------------------------------

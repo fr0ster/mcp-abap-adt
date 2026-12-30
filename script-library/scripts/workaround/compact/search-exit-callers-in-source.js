@@ -14,6 +14,7 @@
  *   "type": "object",
  *   "description": "The result, JSON { exits: [{ exit, program, callers: [{ include, programs }] }], absent?, incomplete? }: each exit asked for, with its program and each include whose source calls it by CALL CUSTOMER-FUNCTION, with the program it was searched in; absent names each exit whose program's source was searched whole and holds no call of it; incomplete is there only when a search was refused or left a source unread, a line for each such search, and the result is then not all there is. It is stored unit by unit, each exit a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
  *   "properties": {
+ *     "routes": {"type": "array", "items": {"enum": ["adt"]}},
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
  *     "next": {"type": "array"},
@@ -23,7 +24,7 @@
  *     "absent": {"type": "array"},
  *     "incomplete": {"type": "array"}
  *   },
- *   "required": ["stored_in", "resources", "next", "counts", "stored"]
+ *   "required": ["routes", "stored_in", "resources", "next", "counts", "stored"]
  * }
  * @purpose Searches a customer exit's program source, every include, for its CALL CUSTOMER-FUNCTION calls: a heavy operation, run only after asking the user.
  * @calls HandlerSearch search_source
@@ -54,7 +55,7 @@ const UNITS = {
  * whole field) a session resource of its own, so a broad read is never
  * refused whole by the store's bound of one resource; and an index of the
  * units, each with its resource's URI and a line saying what it holds. The
- * model is answered the index, the counts and the run's facts (its route,
+ * model is answered the index, the counts and the run's facts (its routes,
  * the helper class). A unit the store refuses alone is named in `refused`
  * with the store's words, and the others are stored; an index the store
  * refuses whole is stored in halves until each part is taken.
@@ -277,4 +278,5 @@ return stored({
   exits,
   ...(absent.length === 0 ? {} : { absent }),
   ...(short.length === 0 ? {} : { incomplete: short }),
+  routes: ['adt'],
 });

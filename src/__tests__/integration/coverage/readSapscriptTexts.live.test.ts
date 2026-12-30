@@ -354,7 +354,7 @@ async function ran(
 
 /** The routes a summary names, each `route: gave`. */
 function routesOf(summary: unknown): string[] {
-  const routes = member(summary, 'routes');
+  const routes = member(summary, 'by_route');
   assert.ok(Array.isArray(routes), JSON.stringify(summary));
   return routes.map(
     (each) =>
@@ -488,12 +488,7 @@ function classCases(
   binary: Binary,
   route: 'sql+temporary-class' | 'temporary-class',
 ): void {
-  const server = lazyServer(
-    binary,
-    ROUTE_FLAGS[
-      route === 'sql+temporary-class' ? 'sql+helper-class' : 'helper-class'
-    ],
-  );
+  const server = lazyServer(binary, ROUTE_FLAGS[route]);
   /** The facts where this route runs here; undefined (the case skipped, saying why) elsewhere. */
   const here = async (): Promise<Facts | undefined> => {
     if (!scriptRunsHere()) return undefined;
@@ -753,9 +748,9 @@ function rfcCases(binary: Binary): void {
   formCase(binary, 'sql+rfc', bySql, (want) => rfcHere() && want.sql);
   formCase(binary, 'rfc-table+rfc', byTable, () => rfcHere());
 
-  const everything = lazyServer(binary, ROUTE_FLAGS['sql+helper-class'], {});
-  const tableAndClass = lazyServer(binary, ROUTE_FLAGS['helper-class'], {});
-  const classAndReader = lazyServer(binary, ROUTE_FLAGS['helper-class'], {
+  const everything = lazyServer(binary, ROUTE_FLAGS['sql+temporary-class'], {});
+  const tableAndClass = lazyServer(binary, ROUTE_FLAGS['temporary-class'], {});
+  const classAndReader = lazyServer(binary, ROUTE_FLAGS['temporary-class'], {
     without: ['RFC_READ_TABLE'],
   });
 
@@ -820,7 +815,7 @@ function rfcCases(binary: Binary): void {
       'temporary-class: the headers (STXH)',
       'temporary-class: the lines (READ_TEXT)',
     ]);
-    const routes = member(answer.summary, 'routes');
+    const routes = member(answer.summary, 'by_route');
     assert.ok(Array.isArray(routes));
     // RFC_READ_TEXT read the key alone; the class read the pattern's lines and every header.
     assert.deepEqual(

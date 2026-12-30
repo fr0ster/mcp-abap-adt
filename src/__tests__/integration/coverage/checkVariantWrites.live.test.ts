@@ -162,11 +162,13 @@ async function ranWith(variant: string) {
 }
 
 liveSuite(['onprem'], 'A check variant of the run, written', () => {
-  throughServer();
+  // Before the server's own end (the hooks run in this order): only the
+  // server knows the logged-on user, whose a variant to delete must be.
   after(async () => {
     await releaseHeldLocks();
     await deleteRecorded();
   });
+  throughServer();
 
   it('core: created, given its checks, activated, run, changed and deleted', async () => {
     await expectNameFree(readOf(CORE));

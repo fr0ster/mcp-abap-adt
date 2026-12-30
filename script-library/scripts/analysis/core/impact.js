@@ -45,11 +45,12 @@
  *     "edges": {"type": "integer"},
  *     "gaps": {"type": "integer"},
  *     "boundary": {"type": "integer"},
+ *     "routes": {"type": "array", "items": {"enum": ["adt", "library"]}},
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
  *     "next": {"type": "array"}
  *   },
- *   "required": ["evidence", "targets", "users", "edges", "gaps", "boundary", "stored_in", "resources", "next"]
+ *   "required": ["evidence", "targets", "users", "edges", "gaps", "boundary", "routes", "stored_in", "resources", "next"]
  * }
  * @purpose Finds every user of an object, each use with its place in the code, and inside a development who uses the users.
  * @calls ReadResource
@@ -77,6 +78,8 @@
  * @calls ReadTransportObjects
  * @calls GetObjectVersions
  * @calls WriteResource
+ * @route adt
+ * @route library
  * @set core
  * @group analysis
  */
@@ -2001,6 +2004,7 @@ return {
   edges: edges.length,
   gaps: graph.gaps.length,
   boundary: graph.nodes.filter((node) => node.boundary).length,
+  routes: args.index === undefined && args.development === undefined ? ['adt'] : ['adt', 'library'],
   stored_in: `Stored in ${pieces.length + (graphParts?.length ?? 1) + (overview === undefined ? 0 : 1)} resources of this session; read ${steps[0]?.uri ?? recordUri} first.`,
   resources: [...steps.map(({ uri, holds }) => ({ uri, holds })), { uri: recordUri, holds: recordHolds }],
   next:

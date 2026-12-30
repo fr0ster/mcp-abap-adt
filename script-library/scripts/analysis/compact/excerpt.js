@@ -19,15 +19,17 @@
  *     "excerpts_uri": {"type": "string"},
  *     "excerpts": {"type": "integer"},
  *     "lines": {"type": "integer"},
+ *     "routes": {"type": "array", "items": {"enum": ["library"]}},
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
  *     "next": {"type": "array"}
  *   },
- *   "required": ["excerpts_uri", "excerpts", "lines", "stored_in", "resources", "next"]
+ *   "required": ["excerpts_uri", "excerpts", "lines", "routes", "stored_in", "resources", "next"]
  * }
  * @purpose Takes excerpts of a corpus's stored code by unit, include, range or text, each with its include and number there.
  * @calls HandlerResource read
  * @calls HandlerResource write
+ * @route library
  * @set compact
  * @group analysis
  */
@@ -338,6 +340,7 @@ return {
   excerpts_uri: saved.uri,
   excerpts: excerpts.length,
   lines: lineCount,
+  routes: ['library'],
   stored_in: `Stored in 1 resources of this session; read ${saved.uri} first.`,
   resources: [
     {

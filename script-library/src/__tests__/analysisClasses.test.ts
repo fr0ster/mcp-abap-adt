@@ -209,6 +209,7 @@ for (const set of SETS) {
       assert.deepEqual(Object.keys(answer).sort(), [
         'next',
         'resources',
+        'routes',
         'stored_in',
         'unread',
       ]);

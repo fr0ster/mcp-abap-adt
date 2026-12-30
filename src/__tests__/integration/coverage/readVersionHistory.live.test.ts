@@ -7,11 +7,11 @@
  * transported version and the active one), and version 0 of each:
  *
  * - route sql (`--enable-data-tools`, the directory alone) and route
- *   helper-class (`--allow-workaround` alone): the directory lists
+ *   temporary-class (`--allow-workaround` alone): the directory lists
  *   the versions ADT's version list lists (`GetObjectVersions`), number for
  *   number, each with ADT's request and author — version 0 the active
  *   version, the newest transported one numbered above the others;
- * - route helper-class, `version: 0`: the domain's definition names the
+ * - route temporary-class, `version: 0`: the domain's definition names the
  *   author of ADT's active version, and the program's code is the active
  *   source `GetProgram` reads, line for line;
  * - route sql+rfc (a REPS version over RFC) needs the RFC allow list, which
@@ -148,7 +148,7 @@ const answers = new Map<string, unknown[]>();
 
 function routeCases(
   binary: Binary,
-  route: 'sql' | 'helper-class',
+  route: 'sql' | 'temporary-class',
   facts: (started: ScriptServer) => Promise<Expected>,
 ): void {
   const server = serverFor(binary, ROUTE_FLAGS[route]);
@@ -169,9 +169,9 @@ function routeCases(
     it(`${binary}, route ${route}: the directory of ${type} ${name} is ADT's version list`, async () => {
       const ran = await run();
       if (ran === undefined) return;
-      assert.equal(
-        member(ran.result, 'route'),
-        route,
+      assert.deepEqual(
+        member(ran.result, 'routes'),
+        route.split('+'),
         JSON.stringify(ran.result),
       );
       const adt = ran.want.versions.get(name) ?? [];
@@ -198,7 +198,7 @@ function routeCases(
     }
   }
 
-  if (route !== 'helper-class') return;
+  if (route !== 'temporary-class') return;
 
   const domain = once(async () => {
     const started = server();
@@ -225,7 +225,7 @@ function routeCases(
     return { result, code, want };
   });
 
-  it(`${binary}, route helper-class: version 0 of the domain names ADT's active author`, async () => {
+  it(`${binary}, route temporary-class: version 0 of the domain names ADT's active author`, async () => {
     const ran = await domain();
     if (ran === undefined) return;
     assertHelperDeleted(ran.result, 'ZCL_TMP_RVH_');
@@ -238,7 +238,7 @@ function routeCases(
     );
   });
 
-  it(`${binary}, route helper-class: version 0 of the program is GetProgram's active source`, async () => {
+  it(`${binary}, route temporary-class: version 0 of the program is GetProgram's active source`, async () => {
     const ran = await program();
     if (ran === undefined) return;
     assertHelperDeleted(ran.result, 'ZCL_TMP_RVH_');
@@ -260,10 +260,10 @@ liveSuite(
     describe('core, route sql', () => routeCases('core', 'sql', expectedOn));
     describe('compact, route sql', () =>
       routeCases('compact', 'sql', readFacts));
-    describe('core, route helper-class', () =>
-      routeCases('core', 'helper-class', readFacts));
-    describe('compact, route helper-class', () =>
-      routeCases('compact', 'helper-class', readFacts));
+    describe('core, route temporary-class', () =>
+      routeCases('core', 'temporary-class', readFacts));
+    describe('compact, route temporary-class', () =>
+      routeCases('compact', 'temporary-class', readFacts));
     describe('route sql+rfc', () => {
       for (const binary of ['core', 'compact'] as const) {
         it(`${binary}, route sql+rfc: version 0 of the program over RFC is GetProgram's source`, async () => {
@@ -284,9 +284,9 @@ liveSuite(
               type: 'REPS',
               version: 0,
             });
-            assert.equal(
-              member(result, 'route'),
-              'sql+rfc',
+            assert.deepEqual(
+              member(result, 'routes'),
+              ['sql', 'rfc'],
               JSON.stringify(result),
             );
             const [code] = await unitsOf(started, result, 'code');

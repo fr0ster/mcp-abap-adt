@@ -1788,6 +1788,18 @@
       {
         "uri": "mcp-abap://library/analysis/read-sapscript-form.js",
         "description": "read-sapscript-form(form: string, language?: string) → { summary, data } — Reads a SAPscript form whole — header, pages, windows with their placement, paragraphs, each window's elements and INCLUDEs — and the texts its INCLUDEs name; returns { summary, data }. Does not look for where the form is used."
+      },
+      {
+        "uri": "mcp-abap://library/development",
+        "description": "Script library development: activate-inactive-parts, create-check-variant — what each does, its args, what a run does on this server and how to run it."
+      },
+      {
+        "uri": "mcp-abap://library/development/activate-inactive-parts.js",
+        "description": "activate-inactive-parts(type: string, name: string) → { still_inactive, activated, refused: string, messages, note: string, routes } — Activates everything of one object that is inactive: SAP's list of inactive objects gives its parts, one activation takes them all together, and the answer says what became active and what stays inactive."
+      },
+      {
+        "uri": "mcp-abap://library/development/create-check-variant.js",
+        "description": "create-check-variant(name, package, description, transport?, checks?: {…}[], copy_from?, write?: boolean) → { written: boolean, version: string, missing, not_taken, name: string, package: string, description: string, transport: string, copied_from: string, checks, routes, note: string } — Creates an ATC check variant of your own, from chosen checks or as a copy of another variant's, and activates it. Without write it writes nothing and answers the plan."
       }
     ],
     "prompts": [
@@ -2036,6 +2048,18 @@
       {
         "uri": "mcp-abap://library/analysis/read-sapscript-form.js",
         "description": "read-sapscript-form(form: string, language?: string) → { summary, data } — Reads a SAPscript form whole — header, pages, windows with their placement, paragraphs, each window's elements and INCLUDEs — and the texts its INCLUDEs name; returns { summary, data }. Does not look for where the form is used."
+      },
+      {
+        "uri": "mcp-abap://library/development",
+        "description": "Script library development: activate-inactive-parts, create-check-variant — what each does, its args, what a run does on this server and how to run it."
+      },
+      {
+        "uri": "mcp-abap://library/development/activate-inactive-parts.js",
+        "description": "activate-inactive-parts(type: string, name: string) → { still_inactive, activated, refused: string, messages, note: string, routes } — Activates everything of one object that is inactive: SAP's list of inactive objects gives its parts, one activation takes them all together, and the answer says what became active and what stays inactive."
+      },
+      {
+        "uri": "mcp-abap://library/development/create-check-variant.js",
+        "description": "create-check-variant(name, package, description, transport?, checks?: {…}[], copy_from?, write?: boolean) → { written: boolean, version: string, missing, not_taken, name: string, package: string, description: string, transport: string, copied_from: string, checks, routes, note: string } — Creates an ATC check variant of your own, from chosen checks or as a copy of another variant's, and activates it. Without write it writes nothing and answers the plan."
       }
     ],
     "prompts": [

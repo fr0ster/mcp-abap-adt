@@ -5,7 +5,7 @@
  * transport requests of the system, one with tasks and one whose task holds
  * keys of its own, and a request that is not there:
  *
- * - route sql (`--enable-data-tools`) and route helper-class
+ * - route sql (`--enable-data-tools`) and route temporary-class
  *   (`--allow-workaround` alone): every table key of each request
  *   and its tasks is the request's E071K rows, read directly with
  *   `GetSqlQuery` (E070 for the tasks), key for key, each in the task that
@@ -127,7 +127,7 @@ const answers = new Map<string, unknown[]>();
 /** The cases of one route on one binary: one server, one run. */
 function routeCases(
   binary: Binary,
-  route: 'sql' | 'helper-class',
+  route: 'sql' | 'temporary-class',
   facts: (started: ScriptServer) => Promise<Expected>,
 ): void {
   const server = serverFor(binary, ROUTE_FLAGS[route]);
@@ -146,9 +146,9 @@ function routeCases(
   it(`${binary}, route ${route}: every key of each request and its tasks is its E071K rows`, async () => {
     const ran = await run();
     if (ran === undefined) return;
-    assert.equal(
-      member(ran.result, 'route'),
-      route,
+    assert.deepEqual(
+      member(ran.result, 'routes'),
+      route.split('+'),
       JSON.stringify(ran.result),
     );
     for (const request of ran.want.requests) {
@@ -181,8 +181,8 @@ function routeCases(
     assertCarriedInline(ran.result, 'requests', ran.units);
   });
 
-  if (route === 'helper-class') {
-    it(`${binary}, route helper-class: the run deleted its helper class`, async () => {
+  if (route === 'temporary-class') {
+    it(`${binary}, route temporary-class: the run deleted its helper class`, async () => {
       const ran = await run();
       if (ran === undefined) return;
       assertHelperDeleted(ran.result, 'ZCL_TMP_RTK_');
@@ -219,11 +219,11 @@ liveSuite(
     describe('compact, route sql', () => {
       routeCases('compact', 'sql', readFacts);
     });
-    describe('core, route helper-class', () => {
-      routeCases('core', 'helper-class', readFacts);
+    describe('core, route temporary-class', () => {
+      routeCases('core', 'temporary-class', readFacts);
     });
-    describe('compact, route helper-class', () => {
-      routeCases('compact', 'helper-class', readFacts);
+    describe('compact, route temporary-class', () => {
+      routeCases('compact', 'temporary-class', readFacts);
     });
   },
 );

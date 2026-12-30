@@ -23,15 +23,17 @@
  *     "edges": {"type": "integer"},
  *     "unresolved": {"type": "integer"},
  *     "gaps": {"type": "integer"},
+ *     "routes": {"type": "array", "items": {"enum": ["library"]}},
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
  *     "next": {"type": "array"}
  *   },
- *   "required": ["overview_uri", "nodes", "edges", "unresolved", "gaps", "stored_in", "resources", "next"]
+ *   "required": ["overview_uri", "nodes", "edges", "unresolved", "gaps", "routes", "stored_in", "resources", "next"]
  * }
  * @purpose Builds the call graph of a corpus: which method, event block, FORM and function module calls which.
  * @calls ReadResource
  * @calls WriteResource
+ * @route library
  * @set core
  * @group analysis
  */
@@ -1006,6 +1008,7 @@ return {
   edges: graph.edges.length,
   unresolved: unresolved.length,
   gaps: gaps.length,
+  routes: ['library'],
   stored_in: `Stored in ${saved.uri === undefined ? 2 : 3} resources of this session; read ${overview.uri} first.`,
   resources: [
     {

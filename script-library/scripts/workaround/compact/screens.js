@@ -16,7 +16,7 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "{ summary, data }. read: summary — unread first, only where something was not read: each { what, why, how? }: what was not read (of every screen, or of the screens it names), why, and the option that opens a route; then screens, each { program, screen, type, field_texts, fields?, flow_lines?, routes } (field_texts the number of texts, fields and flow_lines where the class read them, routes those that gave it something: sql, temporary-class), absent: each program, or program and screen, asked for with no screen found, and class_name, deleted and delete_failed? where a temporary class was created: deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. data — each screen { program, screen, type, size?, titles, field_texts, header?, containers?, fields?, flow_logic?, params?, unread? }: its type (N normal, M modal dialog box, I subscreen, S selection screen; from D020S, else from the header), its size from D020S, each value named — size.defined { lines, columns } the size the screen's attributes set (the header's lines and columns), size.used { lines, columns } the area its elements occupy —, its titles and its field texts by language ({ E: text } and { FIELD: { E: text } }), and, where the class read it, RPY_DYNPRO_READ's header, containers and fields (each with SAP's component names in lower case, a component left out where it is initial) and the flow logic as its source lines; params where the screen has any; unread says why one screen's header, fields and flow logic were not read. write: summary { written: { program, screen, created }, transport?, generated, fields, flow_lines, class_name, deleted, delete_failed? }: created true where the screen was new; data — the screen as SAP holds it after the write, read back by RPY_DYNPRO_READ in the read's shape, without titles and field texts.",
+ *   "description": "{ summary, data }. read: summary — unread first, only where something was not read: each { what, why, how? }: what was not read (of every screen, or of the screens it names), why, and the option that opens a route; then routes, those that gave something, and screens, each { program, screen, type, field_texts, fields?, flow_lines?, routes } (field_texts the number of texts, fields and flow_lines where the class read them, routes those that gave it something: sql, temporary-class), absent: each program, or program and screen, asked for with no screen found, and class_name, deleted and delete_failed? where a temporary class was created: deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. data — each screen { program, screen, type, size?, titles, field_texts, header?, containers?, fields?, flow_logic?, params?, unread? }: its type (N normal, M modal dialog box, I subscreen, S selection screen; from D020S, else from the header), its size from D020S, each value named — size.defined { lines, columns } the size the screen's attributes set (the header's lines and columns), size.used { lines, columns } the area its elements occupy —, its titles and its field texts by language ({ E: text } and { FIELD: { E: text } }), and, where the class read it, RPY_DYNPRO_READ's header, containers and fields (each with SAP's component names in lower case, a component left out where it is initial) and the flow logic as its source lines; params where the screen has any; unread says why one screen's header, fields and flow logic were not read. write: summary { routes (temporary-class-write), written: { program, screen, created }, transport?, generated, fields, flow_lines, class_name, deleted, delete_failed? }: created true where the screen was new; data — the screen as SAP holds it after the write, read back by RPY_DYNPRO_READ in the read's shape, without titles and field texts.",
  *   "properties": {
  *     "summary": {"type": "object"},
  *     "data": {"type": "array"}
@@ -29,7 +29,7 @@
  * @calls [HandlerRun]
  * @route sql: tool HandlerGetData; when read: the screens, their types, titles and element texts
  * @route temporary-class: temporary-class; when read: the header, containers, elements, flow logic and params, and the screen tables the SQL read left open
- * @route write: temporary-class writes; when write: one screen written, generated and read back
+ * @route temporary-class-write: temporary-class writes; when write: one screen written, generated and read back
  * @kind onprem
  * @tables D020S, D020T, D021T
  * @set compact
@@ -612,7 +612,7 @@ async function readScreens() {
   const refused = (what, sqlRead) => ({ what, why: `${SQL_TOOL}: ${sqlRead.refused}`, ...(temporary.allowed ? {} : { how: HOW.sql }) });
   if (listed === undefined) {
     unread.unshift(refused('the screens: their list, types, titles and field texts', listRead));
-    return { summary: { unread, screens: [], ...helper }, data: [] };
+    return { summary: { unread, routes: [], screens: [], ...helper }, data: [] };
   }
   if (titles === undefined) unread.unshift(refused('the titles of every screen', titleRead));
   if (texts === undefined) unread.unshift(refused('the field texts of every screen', textRead));
@@ -641,6 +641,7 @@ async function readScreens() {
   return {
     summary: {
       ...(unread.length > 0 ? { unread } : {}),
+      routes: [...new Set(summaryScreens.flatMap((screen) => screen.routes))],
       screens: summaryScreens,
       ...(absent.length > 0 ? { absent } : {}),
       ...helper,
@@ -799,6 +800,7 @@ async function writeScreen() {
   const screens = screensOf(result.listed, [], [], result.read, [program]).map(({ titles, field_texts, ...screen }) => screen);
   const back = screens[0];
   const summary = {
+    routes: ['temporary-class-write'],
     written: { program, screen: number, created: result.write.existed !== true },
     ...(transport === '' ? {} : { transport }),
     generated: true,

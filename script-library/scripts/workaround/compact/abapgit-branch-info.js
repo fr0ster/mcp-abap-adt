@@ -17,7 +17,7 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "{ summary, data }. summary: url, branch, package_name, access_mode (PUBLIC or PRIVATE, as the remote check answers it), head ({ name, sha1, type, is_head }: the branch as the remote lists it), folder_logic (PREFIX or FULL, as .abapgit.xml sets it; '' where it sets none), starting_folder ('' where it sets none), repository_key (the key the temporary link had), unlinked (true where the unlink answered; false with unlink_failed, why, where it did not: the run's cleanup then tries again). data: settings, the text of the remote's .abapgit.xml as SAP sent it.",
+ *   "description": "{ summary, data }. summary: routes (adt), url, branch, package_name, access_mode (PUBLIC or PRIVATE, as the remote check answers it), head ({ name, sha1, type, is_head }: the branch as the remote lists it), folder_logic (PREFIX or FULL, as .abapgit.xml sets it; '' where it sets none), starting_folder ('' where it sets none), repository_key (the key the temporary link had), unlinked (true where the unlink answered; false with unlink_failed, why, where it did not: the run's cleanup then tries again). data: settings, the text of the remote's .abapgit.xml as SAP sent it.",
  *   "properties": {
  *     "summary": {"type": "object"},
  *     "data": {"type": "object"}
@@ -30,7 +30,7 @@
  * @calls HandlerAbapGit repos
  * @calls HandlerAbapGit file
  * @calls HandlerAbapGit unlink
- * @route temporary-link: tool HandlerAbapGit
+ * @route adt: tool HandlerAbapGit
  * @kind cloud
  * @set compact
  * @group workaround
@@ -115,6 +115,7 @@ if (failure !== undefined) throw failure;
 
 return {
   summary: {
+    routes: ['adt'],
     url,
     branch,
     package_name: packageName,

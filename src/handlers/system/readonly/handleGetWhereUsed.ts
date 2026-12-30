@@ -98,12 +98,8 @@ import {
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { type JsonValue, jsonFields } from '../../../lib/json';
 import { analyseException } from '../../../lib/readings';
-import {
-  offersValue,
-  toolFields,
-  type ViewTool,
-} from '../../../lib/resources/providerView';
-import { servesScriptRun } from '../../../lib/scriptRuns/tools';
+import { toolFields, type ViewTool } from '../../../lib/resources/providerView';
+import { canRunScripts } from '../../../lib/resources/scriptStart';
 import {
   ASSEMBLED_DETAIL_SHAPE,
   detailOf,
@@ -875,13 +871,6 @@ function notAnsweredOf(result: WhereUsedListResult): string | undefined {
     : undefined;
 }
 
-/** Whether one of `tools` runs a library script. */
-function runsScripts(tools: ReadonlyMap<string, ViewTool>): boolean {
-  return [...tools.values()].some((tool) =>
-    servesScriptRun(tool.name, (action) => offersValue(tool, action)),
-  );
-}
-
 /** The tools that take an SQL SELECT, core and compact. */
 const SQL_TOOLS = ['GetSqlQuery', 'HandlerGetData'] as const;
 
@@ -898,7 +887,7 @@ function callersRoute(
   const tools = context.servedTools?.();
   if (
     libraryListed(context, READ_CALLERS_URI) &&
-    (tools === undefined || runsScripts(tools))
+    (tools === undefined || canRunScripts(tools))
   ) {
     return `run ${READ_CALLERS_URI} with args { modules: ['${module}'] }`;
   }

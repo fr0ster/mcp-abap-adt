@@ -768,7 +768,8 @@ process, so a run keeps them for its life; changing them takes a restart, which 
 **Both action lists accept the script tool names**: `RunScript`, `GetScriptRun`,
 `StopScript`, and in the compact binaries `HandlerScript` and its actions (`HandlerScript.run`,
 `HandlerScript.get`, …). Denying `RunScript` (`HandlerScript.run`) keeps scripts out of the server under every
-profile but `tiny`, whose own tools no list removes; the other two then have nothing to read or stop. To run without
+profile but `tiny`, whose own tools no list removes; the other two then have nothing to read or stop. The guides, the
+finders and the server's instructions then name no script, and the script library is not listed. To run without
 scripts, start with `--profile full` or a kind of work. The names are new in 26.2.0, so no deny list
 written before names them, except through a prefix (`Run*` denies `RunScript`, `Get*`
 `GetScriptRun`). Beside a script-only list a deny pattern (`Run*`, `Get*`, `*`) leaves the

@@ -28,7 +28,7 @@ import type {
   ToolArgs,
 } from '../../../lib/handlers/interfaces';
 import { CompositeHandlersRegistry } from '../../../lib/handlers/registry/CompositeHandlersRegistry';
-import { uriRunnable } from '../../../lib/resources/providerView';
+import { uriRunnable } from '../../../lib/resources/scriptStart';
 import type { ScriptToolAnswer } from '../../../lib/scriptRuns/scriptTools';
 import { fullToolSet } from '../../../lib/toolSet';
 import { registryOf, tinyToolSet } from '../../helpers/tinySets';

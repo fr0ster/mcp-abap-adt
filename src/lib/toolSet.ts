@@ -178,17 +178,14 @@ import {
   type ViewTool,
   viewToolOf,
 } from './resources/providerView';
+import { startsRuns } from './resources/scriptStart';
 import { scriptEligible } from './scriptRuns/eligibility.js';
 import {
   TEMPORARY_LINK_TOOLS,
   TEMPORARY_OBJECT_TOOLS,
   temporaryObjectsServed,
 } from './scriptRuns/temporaryObjects.js';
-import {
-  accessBaseOf,
-  isScriptRunTool,
-  servesScriptRun,
-} from './scriptRuns/tools.js';
+import { accessBaseOf, isScriptRunTool } from './scriptRuns/tools.js';
 import { SHIPPED_PROFILE_NAMES, SHIPPED_PROMPT_NAMES } from './shippedNames';
 import type { SessionKey } from './state/sessionKeys';
 import {
@@ -1665,10 +1662,9 @@ export function setProviderView(
           : access.forModel(groups),
       ).filter((entry) => scriptEligible(entry))
     : [];
-  const runs = [...model, ...script].some((entry) => {
-    const tool = asViewTool(entry);
-    return servesScriptRun(tool.name, (action) => offersValue(tool, action));
-  });
+  const runs = [...model, ...script].some((entry) =>
+    startsRuns(asViewTool(entry)),
+  );
   return providerViewOf({
     setKind: familyOf(toolSet),
     registered: {

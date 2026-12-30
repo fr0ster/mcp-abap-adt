@@ -38,6 +38,7 @@ import {
   type ProviderView,
   profileReached,
   promptText,
+  runCallOf,
   runToolOf,
   type ScriptHeader,
   statedProfile,
@@ -440,7 +441,7 @@ function callReached(
     inUse === undefined || inUse === profile
       ? toolServed(view, call, 'model')
       : serves(profile, call.tool, call.value);
-  const scripts = byModel({ tool: runToolOf(view.setKind) });
+  const scripts = byModel(runCallOf(view.setKind));
   return calls.some(
     (call) =>
       call.beside !== true &&

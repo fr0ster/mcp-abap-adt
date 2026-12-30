@@ -10,6 +10,7 @@
 import {
   type ProviderView,
   type ResourceProvider,
+  startsRuns,
   toolFields,
   uriRunnable,
 } from '@mcp-abap-adt/lib/embeddable';
@@ -89,7 +90,7 @@ function joined(words: readonly string[]): string {
 function modelRunTools(view: ProviderView): string[] {
   const run = runToolsOf(view);
   return [...new Set([run.one, run.several])].filter((name) =>
-    view.modelTools.has(name),
+    startsRuns(view.modelTools.get(name)),
   );
 }
 
@@ -158,7 +159,7 @@ function insideScript(view: ProviderView): string {
   }
   const run = runToolsOf(view).one;
   if (
-    view.scriptTools.has(run) &&
+    startsRuns(view.scriptTools.get(run)) &&
     view.nestingDepth !== undefined &&
     view.nestingDepth >= 1
   ) {

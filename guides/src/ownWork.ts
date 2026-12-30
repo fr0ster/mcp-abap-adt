@@ -9,7 +9,7 @@ import {
   offersValue,
   type PromptKit,
   type ProviderView,
-  runToolOf,
+  runCallOf,
   runWordsOf,
   toolFields,
 } from '@mcp-abap-adt/lib/embeddable';
@@ -137,7 +137,7 @@ function writeLines(
   // Without `scope`, the argument a script goes into says where one is kept.
   const place = scope === undefined && kind === 'script' ? argument : 'scope';
   const kept = descriptionOf(schema, place);
-  const run = runToolOf(view.setKind);
+  const run = runCallOf(view.setKind);
   return [
     kind === 'script' && argument === 'script'
       ? `Write it with ${named}, the program in \`${argument}\`. The answer gives its URI.`
@@ -145,7 +145,7 @@ function writeLines(
     ...(kept === undefined
       ? []
       : [`\`${place}\`: ${kept}${kept.endsWith('.') ? '' : '.'}`]),
-    ...(kind === 'script' && has(run)
+    ...(kind === 'script' && has(run.tool, run.value)
       ? [
           `Then try it: run it with \`${runWordsOf(view.setKind)}\` by its URI (\`script_uri\`) on a small input, and correct it until its answer is right.`,
         ]

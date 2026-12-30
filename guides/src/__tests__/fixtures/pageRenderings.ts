@@ -235,7 +235,8 @@
  * tool's input and its envelope sentence.
  * GetATCResult's tool pages re-recorded when the tool answered SAP's long
  * texts and took from / count (#497, 2026-12-29): its description and
- * schema.
+ * schema. SearchSource's likewise when its answer said what it did not
+ * search and carried each hit's line (2026-12-30).
  */
 export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'core library mcp-abap://guide/index':
@@ -1281,7 +1282,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny library mcp-abap://guide/tool/SearchObject':
     'c4ef9f9f55d10c247aee349c8e8e7b2c67fe4b75ec4d2e7468196e44130a564c',
   'tiny library mcp-abap://guide/tool/SearchSource':
-    '289d61a4566f1a1bae44405547cc8f017aa04a011d23046f82256a3399a15255',
+    'af84e654533f59ad47603ebbd4a36ae3de2ed84858ea1f15b97cf1b6b395cea2',
   'tiny library mcp-abap://guide/tool/GetObjectsList':
     'de7806c6d1eb311861685205cad4893a67603478c99672accbd552de92477514',
   'tiny library mcp-abap://guide/tool/GetObjectsByType':
@@ -1957,7 +1958,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny alone mcp-abap://guide/tool/SearchObject':
     'c4ef9f9f55d10c247aee349c8e8e7b2c67fe4b75ec4d2e7468196e44130a564c',
   'tiny alone mcp-abap://guide/tool/SearchSource':
-    '289d61a4566f1a1bae44405547cc8f017aa04a011d23046f82256a3399a15255',
+    'af84e654533f59ad47603ebbd4a36ae3de2ed84858ea1f15b97cf1b6b395cea2',
   'tiny alone mcp-abap://guide/tool/GetObjectsList':
     'de7806c6d1eb311861685205cad4893a67603478c99672accbd552de92477514',
   'tiny alone mcp-abap://guide/tool/GetObjectsByType':
@@ -2307,7 +2308,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-ro library mcp-abap://guide/tool/SearchObject':
     'c4ef9f9f55d10c247aee349c8e8e7b2c67fe4b75ec4d2e7468196e44130a564c',
   'tiny-ro library mcp-abap://guide/tool/SearchSource':
-    '289d61a4566f1a1bae44405547cc8f017aa04a011d23046f82256a3399a15255',
+    'af84e654533f59ad47603ebbd4a36ae3de2ed84858ea1f15b97cf1b6b395cea2',
   'tiny-ro library mcp-abap://guide/tool/GetObjectsList':
     'de7806c6d1eb311861685205cad4893a67603478c99672accbd552de92477514',
   'tiny-ro library mcp-abap://guide/tool/GetObjectsByType':
@@ -2725,7 +2726,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-ro alone mcp-abap://guide/tool/SearchObject':
     'c4ef9f9f55d10c247aee349c8e8e7b2c67fe4b75ec4d2e7468196e44130a564c',
   'tiny-ro alone mcp-abap://guide/tool/SearchSource':
-    '289d61a4566f1a1bae44405547cc8f017aa04a011d23046f82256a3399a15255',
+    'af84e654533f59ad47603ebbd4a36ae3de2ed84858ea1f15b97cf1b6b395cea2',
   'tiny-ro alone mcp-abap://guide/tool/GetObjectsList':
     'de7806c6d1eb311861685205cad4893a67603478c99672accbd552de92477514',
   'tiny-ro alone mcp-abap://guide/tool/GetObjectsByType':
@@ -3469,7 +3470,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http library mcp-abap://guide/tool/SearchObject':
     'c4ef9f9f55d10c247aee349c8e8e7b2c67fe4b75ec4d2e7468196e44130a564c',
   'tiny-http library mcp-abap://guide/tool/SearchSource':
-    '289d61a4566f1a1bae44405547cc8f017aa04a011d23046f82256a3399a15255',
+    'af84e654533f59ad47603ebbd4a36ae3de2ed84858ea1f15b97cf1b6b395cea2',
   'tiny-http library mcp-abap://guide/tool/GetObjectsList':
     'de7806c6d1eb311861685205cad4893a67603478c99672accbd552de92477514',
   'tiny-http library mcp-abap://guide/tool/GetObjectsByType':
@@ -4145,7 +4146,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http alone mcp-abap://guide/tool/SearchObject':
     'c4ef9f9f55d10c247aee349c8e8e7b2c67fe4b75ec4d2e7468196e44130a564c',
   'tiny-http alone mcp-abap://guide/tool/SearchSource':
-    '289d61a4566f1a1bae44405547cc8f017aa04a011d23046f82256a3399a15255',
+    'af84e654533f59ad47603ebbd4a36ae3de2ed84858ea1f15b97cf1b6b395cea2',
   'tiny-http alone mcp-abap://guide/tool/GetObjectsList':
     'de7806c6d1eb311861685205cad4893a67603478c99672accbd552de92477514',
   'tiny-http alone mcp-abap://guide/tool/GetObjectsByType':
@@ -4495,7 +4496,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http-ro library mcp-abap://guide/tool/SearchObject':
     'c4ef9f9f55d10c247aee349c8e8e7b2c67fe4b75ec4d2e7468196e44130a564c',
   'tiny-http-ro library mcp-abap://guide/tool/SearchSource':
-    '289d61a4566f1a1bae44405547cc8f017aa04a011d23046f82256a3399a15255',
+    'af84e654533f59ad47603ebbd4a36ae3de2ed84858ea1f15b97cf1b6b395cea2',
   'tiny-http-ro library mcp-abap://guide/tool/GetObjectsList':
     'de7806c6d1eb311861685205cad4893a67603478c99672accbd552de92477514',
   'tiny-http-ro library mcp-abap://guide/tool/GetObjectsByType':
@@ -4913,7 +4914,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http-ro alone mcp-abap://guide/tool/SearchObject':
     'c4ef9f9f55d10c247aee349c8e8e7b2c67fe4b75ec4d2e7468196e44130a564c',
   'tiny-http-ro alone mcp-abap://guide/tool/SearchSource':
-    '289d61a4566f1a1bae44405547cc8f017aa04a011d23046f82256a3399a15255',
+    'af84e654533f59ad47603ebbd4a36ae3de2ed84858ea1f15b97cf1b6b395cea2',
   'tiny-http-ro alone mcp-abap://guide/tool/GetObjectsList':
     'de7806c6d1eb311861685205cad4893a67603478c99672accbd552de92477514',
   'tiny-http-ro alone mcp-abap://guide/tool/GetObjectsByType':

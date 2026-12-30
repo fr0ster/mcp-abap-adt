@@ -8,6 +8,7 @@ import {
 import { listedTool } from '../../listedTool.js';
 import { isLongTool } from '../../longTools.js';
 import type { ListedPromptTool } from '../../prompts/types.js';
+import { runCallOf } from '../../resources/scriptStart.js';
 import { isScriptRunTool } from '../../scriptRuns/tools.js';
 import type { StructuredContentOptions } from '../../structuredAnswers/registration';
 import { BaseHandlerGroup } from '../base/BaseHandlerGroup.js';
@@ -413,7 +414,7 @@ export function toolSetKindOf(
 
 /**
  * Whether `registry` serves the model its run tool (`RunScript`, compact
- * `HandlerScript`) as its access decision says: what the server's
+ * `HandlerScript` `run`) as its access decision says: what the server's
  * instructions may name (owner, 2026-12-16). A registry with no decision
  * of its own: `true`.
  */
@@ -421,8 +422,6 @@ export function modelRunServed(registry: IHandlersRegistry): boolean {
   if (!(registry instanceof CompositeHandlersRegistry)) return true;
   const may = registry.accessMay();
   if (may === undefined) return true;
-  return may(
-    'model',
-    registry.toolSetKind() === 'compact' ? 'HandlerScript' : 'RunScript',
-  );
+  const run = runCallOf(registry.toolSetKind() ?? 'core');
+  return may('model', run.tool, run.value);
 }

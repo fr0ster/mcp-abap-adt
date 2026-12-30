@@ -107,6 +107,7 @@ import {
 } from '../../../helpers/tinySets';
 import { ProviderServer } from '../../resources/providerStand';
 import { fakeRunner } from '../../scriptRuns/runHarness';
+import { modelRuns } from './modelRuns';
 
 /** The tools of both families, as a use case's call is granted. */
 const FAMILIES = {
@@ -817,7 +818,7 @@ function goalServed(view: ProviderView, name: string): boolean {
   assert.ok(useCase, name);
   const needed = useCase.onlyWith?.[set];
   const family = FAMILIES[set];
-  const runs = callable(view, 'model', runToolOf(view.setKind));
+  const runs = modelRuns(view);
   return useCase[set].some((call) => {
     // A batch alone reaches no goal.
     if (call.beside === true) return false;
@@ -1117,7 +1118,7 @@ function checkListing(
       forbid(USE_CASE_SCRIPTS, 'a composing script needs nested runs');
     }
     if (isTiny(view)) forbid(TOOLS_NAMES, 'tiny has no tools prompt');
-    if (!callable(view, 'model', runToolOf(view.setKind))) {
+    if (!modelRuns(view)) {
       forbid(SCRIPTS_NAMES, 'the model cannot launch a run');
     }
     for (const row of PROMPT_ROWS) {

@@ -96,13 +96,13 @@ import type { ProfileRules } from '../resources/ownProfiles.js';
 import { type ResourceTools, resourceTools } from '../resources/port.js';
 import { NO_PROFILES, type ResourceProvider } from '../resources/providers.js';
 import {
-  offersValue,
   type ProviderView,
   providerViewOf,
   rfcViewOf,
   type ViewTool,
   viewToolOf,
 } from '../resources/providerView.js';
+import { startsRuns } from '../resources/scriptStart.js';
 import { StartSelections } from '../resources/startSelections.js';
 import { scriptEligible } from '../scriptRuns/eligibility.js';
 import {
@@ -125,7 +125,7 @@ import {
   temporaryLinksServed,
   temporaryObjectsServed,
 } from '../scriptRuns/temporaryObjects.js';
-import { isScriptRunTool, servesScriptRun } from '../scriptRuns/tools.js';
+import { isScriptRunTool } from '../scriptRuns/tools.js';
 import type { LineMatchStrategy } from '../search-source/lineMatch.js';
 import type { SapAnswerStrategy } from '../search-source/readFailure.js';
 import type { CodeAnalyzerFactory } from '../sourceParts/types.js';
@@ -1194,9 +1194,7 @@ export class HandlerExporter {
       .filter((entry) => scriptEligible(entry))
       .map(asViewTool);
     // The run bounds only where the final surface starts a run.
-    const owner = [...modelTools, ...scriptTools].some((tool) =>
-      servesScriptRun(tool.name, (action) => offersValue(tool, action)),
-    )
+    const owner = [...modelTools, ...scriptTools].some(startsRuns)
       ? this.scriptRuns?.config.owner
       : undefined;
     return providerViewOf({

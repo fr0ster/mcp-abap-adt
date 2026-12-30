@@ -10,6 +10,7 @@
  * puts those of the visible scripts in order. Plain code, no pattern.
  */
 import {
+  canRunScripts,
   runToolOf as libRunToolOf,
   offersValueOrPart,
   type ProviderSetKind,
@@ -546,9 +547,7 @@ export function renderCatalog(
 ): string {
   const names = new Set(scripts.map((script) => script.name));
   const caller = uriRunnable(view, 'model') ? 'model' : 'script';
-  const finder = view.modelTools.has(runToolOf(view.setKind))
-    ? 'model'
-    : 'script';
+  const finder = canRunScripts(view.modelTools) ? 'model' : 'script';
   return [
     `# Script library: ${group}`,
     '',

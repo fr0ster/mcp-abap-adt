@@ -408,6 +408,7 @@ for (const set of SETS) {
         'graph_uri',
         'next',
         'nodes',
+        'not_in_edges',
         'overview_uri',
         'resources',
         'stored_in',

@@ -36,6 +36,7 @@ import {
   runCallText,
   runToolOf,
 } from './providerView.js';
+import { startsRuns } from './scriptStart.js';
 
 export const FIND_SCRIPT = 'FindScript';
 
@@ -175,7 +176,10 @@ export function findScript(
   own: boolean,
 ): HandlerEntry | undefined {
   const runTool = runToolOf(view.setKind);
-  if (!view.modelTools.has(runTool) || (scripts.length === 0 && !own)) {
+  if (
+    !startsRuns(view.modelTools.get(runTool)) ||
+    (scripts.length === 0 && !own)
+  ) {
     return undefined;
   }
   return defineTool(

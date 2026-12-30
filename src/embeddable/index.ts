@@ -335,9 +335,14 @@ export {
   runWordsOf,
   type ToolFields,
   toolFields,
-  uriRunnable,
   type ViewTool,
 } from '../lib/resources/providerView.js';
+export {
+  canRunScripts,
+  runCallOf,
+  startsRuns,
+  uriRunnable,
+} from '../lib/resources/scriptStart.js';
 export { StartSelections } from '../lib/resources/startSelections.js';
 /**
  * A script's typed header (`@script`, `@description`, `@input`,

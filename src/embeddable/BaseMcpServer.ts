@@ -318,6 +318,7 @@ import {
   type ViewTool,
   viewToolOf,
 } from '../lib/resources/providerView.js';
+import { startsRuns } from '../lib/resources/scriptStart.js';
 import {
   SelectedLibrary,
   type StartFacts,
@@ -4167,11 +4168,7 @@ export abstract class BaseMcpServer extends McpServer {
 
   /** Whether the model's tool `name` as registered starts a script run (compact's HandlerScript where it serves `run`). */
   private servesRun(name: string): boolean {
-    const tool = this.modelViewTools.get(name);
-    return (
-      tool !== undefined &&
-      servesScriptRun(name, (action) => offersValue(tool, action))
-    );
+    return startsRuns(this.modelViewTools.get(name));
   }
 
   /** Whether the model's HandlerHelp serves find_tool now. */
@@ -5293,9 +5290,7 @@ export abstract class BaseMcpServer extends McpServer {
     const runs =
       owner !== undefined &&
       ([...this.modelViewTools.keys()].some((name) => this.servesRun(name)) ||
-        script.some((tool) =>
-          servesScriptRun(tool.name, (action) => offersValue(tool, action)),
-        ))
+        script.some(startsRuns))
         ? owner
         : undefined;
     const view = providerViewOf({

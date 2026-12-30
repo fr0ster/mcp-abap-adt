@@ -82,7 +82,7 @@ export interface SqlQueryResponse {
  * largest accepted, and a request without `rowNumber` answered 100.
  */
 export const ROW_BOUND_WORDS =
-  '[read-only] Most records to read, required. SAP refuses 0, and the largest count it accepts is 2147483646.';
+  'Most records to read, required. SAP refuses 0, and the largest count it accepts is 2147483646.';
 
 export async function handleGetSqlQuery(
   context: HandlerContext,

@@ -73,18 +73,15 @@ import { child, listOf, entries as xmlEntries } from '../../../lib/xml/tree';
 /** SearchObject's arguments but `background`. */
 const FIELDS = {
   object_name: requiredText('object_name is required').describe(
-    "[read-only] Object name or mask (e.g. 'MARA*')",
+    "Object name or mask (e.g. 'MARA*')",
   ),
-  object_type: z
-    .string()
-    .optional()
-    .describe(`[read-only] ${SEARCH_TYPE_DESCRIPTION}`),
+  object_type: z.string().optional().describe(SEARCH_TYPE_DESCRIPTION),
   object_types: z
     .array(z.string().trim().min(1))
     .min(1)
     .optional()
     .describe(
-      '[read-only] Several types at once, each one object_type takes: one search per type, the objects found answered together. Give this or object_type.',
+      'Several types at once, each one object_type takes: one search per type, the objects found answered together. Give this or object_type.',
     ),
   // No bound of the server's (#391): absent, SAP's own applies — the quick
   // search answered 200 hits of 8886, and `maxResults=0` 200 as well (BTP
@@ -92,9 +89,7 @@ const FIELDS = {
   maxResults: z
     .number()
     .optional()
-    .describe(
-      '[read-only] Most results to read. Absent: SAP gives at most 200.',
-    ),
+    .describe('Most results to read. Absent: SAP gives at most 200.'),
   ...DETAIL_SHAPE,
 };
 

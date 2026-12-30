@@ -770,7 +770,7 @@ function whereUsedFields(variant: ProjectionVariant) {
       .default(false)
       .optional()
       .describe(
-        "If true, expands the scope to all available object types (Eclipse 'select all' behavior) by flipping every isSelected flag in the scope XML. Default: false (SAP default scope). Note: on large systems this can make the search significantly slower.",
+        "true: every object type of the object's where-used scope is searched; false (default): SAP's default scope. On a large system true can make the search much slower.",
       ),
     enable_only_types: z
       .array(z.string())
@@ -782,7 +782,7 @@ function whereUsedFields(variant: ProjectionVariant) {
       .array(z.string())
       .optional()
       .describe(
-        "Remove these ADT object types from the default scope, keeping the rest (e.g. ['CLAS/OC'] to drop class usages). Applied on top of the default scope or of enable_only_types/enable_all_types.",
+        'ADT object types to leave out of the search, the rest of the scope kept. Applied on top of the default scope, enable_only_types or enable_all_types.',
       ),
     in_object: IN_OBJECT_FIELD,
     object_identifiers: OBJECT_IDENTIFIERS_FIELD,

@@ -10,9 +10,9 @@ export const TOOL_DEFINITION = {
     ),
   }),
   inputSchema: z.object({
-    object_type: z.string().describe('[read-only] Object type'),
-    object_name: z.string().describe('[read-only] Object name'),
-    tech_name: z.string().describe('[read-only] Technical name'),
+    object_type: z.string().describe('Object type'),
+    object_name: z.string().describe('Object name'),
+    tech_name: z.string().describe('Technical name'),
   }),
 } as const;
 

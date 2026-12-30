@@ -449,12 +449,12 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="getatcfindings-high-level-atc"></a>
 #### GetATCFindings (High-Level / Atc)
-**Description:** [read-only] Reads the findings of an ATC run by its worklist, whether the run was waited for or goes on in the background. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
+**Description:** [read-only] Reads the findings of an ATC run by its worklist, whether the run was waited for or goes on in the background. Runs on an ABAP session of its own; its result comes in the call. With background true the call gives a run_handle at once, and the result is read later under it. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.
 
 **Source:** `src/handlers/atc/high/handleGetATCFindings.ts`
 
 **Parameters:**
-- `background` (boolean, optional) - Default false: the call answers the result itself, however long the read takes. true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; GetBackgroundRun answers its result once, and DiscardBackgroundRun cancels it while it runs. Over Streamable HTTP without the state_handle of a long session, true is refused.
+- `background` (boolean, optional) - false (default): the result comes in the call, however long the read takes. true: the read goes on in the background and the call answers a run_handle at once; GetBackgroundRun answers its result once, DiscardBackgroundRun cancels it while it runs. Over Streamable HTTP, true without a long session's state_handle is refused.
 - `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
 - `envelope_handle` (string, optional) - Open read envelope handle.
 - `worklist_id` (string, required) - Worklist identifier an ATC run answered.
@@ -463,12 +463,12 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="getatcresult-high-level-atc"></a>
 #### GetATCResult (High-Level / Atc)
-**Description:** [read-only] Reads a stored ATC result by its display ID: its findings with SAP's long texts, and the counts per priority. Read a result only after its run has finished. The findings carry SAP's long texts where the worklist the result is loaded into holds them (SAP keeps that worklist seven days); otherwise the answer says first that the texts are short, and why. A finding can already be fixed. Place a finding by its message and statement: its position can be that of a later run (seen on another release). Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
+**Description:** [read-only] Reads a stored ATC result by its display ID: its findings with SAP's long texts, and the counts per priority. Read a result only after its run has finished. The findings carry SAP's long texts where the worklist the result is loaded into holds them (SAP keeps that worklist seven days); otherwise the answer says first that the texts are short, and why. A finding can already be fixed. Place a finding by its message and statement: its position can be that of a later run (seen on another release). Runs on an ABAP session of its own; its result comes in the call. With background true the call gives a run_handle at once, and the result is read later under it. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.
 
 **Source:** `src/handlers/atc/high/handleGetATCResult.ts`
 
 **Parameters:**
-- `background` (boolean, optional) - Default false: the call answers the result itself, however long the read takes. true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; GetBackgroundRun answers its result once, and DiscardBackgroundRun cancels it while it runs. Over Streamable HTTP without the state_handle of a long session, true is refused.
+- `background` (boolean, optional) - false (default): the result comes in the call, however long the read takes. true: the read goes on in the background and the call answers a run_handle at once; GetBackgroundRun answers its result once, DiscardBackgroundRun cancels it while it runs. Over Streamable HTTP, true without a long session's state_handle is refused.
 - `count` (integer, optional) - How many findings to answer from from. Without it, to the last.
 - `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
 - `display_id` (string, required) - Display ID of a stored ATC result.
@@ -490,14 +490,14 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="listatcresults-high-level-atc"></a>
 #### ListATCResults (High-Level / Atc)
-**Description:** [read-only] Lists the ATC results the system holds for a user or for every user, newest first, within an age range in days. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
+**Description:** [read-only] Lists the ATC results the system holds for a user or for every user, newest first, within an age range in days. Runs on an ABAP session of its own; its result comes in the call. With background true the call gives a run_handle at once, and the result is read later under it. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.
 
 **Source:** `src/handlers/atc/high/handleListATCResults.ts`
 
 **Parameters:**
 - `age_max` (integer, optional) - Oldest age to list, in days.
 - `age_min` (integer, optional) - Youngest age to list, in days.
-- `background` (boolean, optional) - Default false: the call answers the result itself, however long the read takes. true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; GetBackgroundRun answers its result once, and DiscardBackgroundRun cancels it while it runs. Over Streamable HTTP without the state_handle of a long session, true is refused.
+- `background` (boolean, optional) - false (default): the result comes in the call, however long the read takes. true: the read goes on in the background and the call answers a run_handle at once; GetBackgroundRun answers its result once, DiscardBackgroundRun cancels it while it runs. Over Streamable HTTP, true without a long session's state_handle is refused.
 - `central_only` (boolean, optional) - true lists central results only; absent lists every kind.
 - `created_by` (string, required) - Whose results: a user name, or * for every user.
 - `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
@@ -588,7 +588,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="getbehaviordefinition-high-level-behavior-definition"></a>
 #### GetBehaviorDefinition (High-Level / Behavior Definition)
-**Description:** [read-only] Reads the current source code of a RAP behavior definition (BDEF), or its metadata. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
+**Description:** [read-only] Reads the current source code of a RAP behavior definition (BDEF), or its metadata. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.
 
 **Source:** `src/handlers/behavior_definition/high/handleGetBehaviorDefinition.ts`
 
@@ -596,10 +596,10 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 **Parameters:**
 - `behavior_definition_name` (string, required) - BehaviorDefinition name.
-- `end_line` (integer, optional) - Last line of the source to answer, included. Without it, to the last line.
+- `end_line` (integer, optional) - Last source line to answer, included; absent: the last.
 - `envelope_handle` (string, optional) - Open read envelope handle.
-- `part` (string, optional (default: source), one of: `source`, `metadata`, `size`) - The document to read: "source" (default) the source code, "metadata" the ADT metadata document (package, responsible, description, ...), "size" the size of the source alone, from the same one read: its address, version, bytes, lines, source_hash and the etag SAP sent, no text.
-- `start_line` (integer, optional) - First line of the source to answer, from 1. Without it, from the first line.
+- `part` (string, optional (default: source), one of: `source`, `metadata`, `size`) - "source" (default) the source code; "metadata" the ADT metadata document (package, responsible, description, ...); "size" the source's address, version, bytes, lines, source_hash and SAP's etag, from one read, no text.
+- `start_line` (integer, optional) - First source line to answer, from 1; absent: the first.
 - `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
 
 ---
@@ -659,7 +659,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="getbehaviorimplementation-high-level-behavior-implementation"></a>
 #### GetBehaviorImplementation (High-Level / Behavior Implementation)
-**Description:** [read-only] Reads the current source code of a RAP behavior implementation class (CLAS), or its metadata. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
+**Description:** [read-only] Reads the current source code of a RAP behavior implementation class (CLAS), or its metadata. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.
 
 **Source:** `src/handlers/behavior_implementation/high/handleGetBehaviorImplementation.ts`
 
@@ -667,10 +667,10 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 **Parameters:**
 - `behavior_implementation_name` (string, required) - BehaviorImplementation name.
-- `end_line` (integer, optional) - Last line of the source to answer, included. Without it, to the last line.
+- `end_line` (integer, optional) - Last source line to answer, included; absent: the last.
 - `envelope_handle` (string, optional) - Open read envelope handle.
-- `part` (string, optional (default: source), one of: `source`, `metadata`, `size`) - The document to read: "source" (default) the source code, "metadata" the ADT metadata document (package, responsible, description, ...), "size" the size of the source alone, from the same one read: its address, version, bytes, lines, source_hash and the etag SAP sent, no text.
-- `start_line` (integer, optional) - First line of the source to answer, from 1. Without it, from the first line.
+- `part` (string, optional (default: source), one of: `source`, `metadata`, `size`) - "source" (default) the source code; "metadata" the ADT metadata document (package, responsible, description, ...); "size" the source's address, version, bytes, lines, source_hash and SAP's etag, from one read, no text.
+- `start_line` (integer, optional) - First source line to answer, from 1; absent: the first.
 - `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
 
 ---
@@ -827,7 +827,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="getclass-high-level-class"></a>
 #### GetClass (High-Level / Class)
-**Description:** [read-only] Reads the current source code of an ABAP class (CLAS), or its metadata. The local definitions, local types and implementations, local macros and local test classes of the class have read tools of their own. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
+**Description:** [read-only] Reads the current source code of an ABAP class (CLAS), or its metadata. The local definitions, local types and implementations, local macros and local test classes of the class have read tools of their own. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.
 
 **Source:** `src/handlers/class/high/handleGetClass.ts`
 
@@ -837,17 +837,17 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 **Parameters:**
 - `class_name` (string, required) - Class name.
-- `end_line` (integer, optional) - Last line of the source to answer, included. Without it, to the last line.
+- `end_line` (integer, optional) - Last source line to answer, included; absent: the last.
 - `envelope_handle` (string, optional) - Open read envelope handle.
-- `part` (string, optional (default: source), one of: `source`, `metadata`, `size`) - The document to read: "source" (default) the source code, "metadata" the ADT metadata document (package, responsible, description, ...), "size" the size of the source alone, from the same one read: its address, version, bytes, lines, source_hash and the etag SAP sent, no text.
-- `start_line` (integer, optional) - First line of the source to answer, from 1. Without it, from the first line.
+- `part` (string, optional (default: source), one of: `source`, `metadata`, `size`) - "source" (default) the source code; "metadata" the ADT metadata document (package, responsible, description, ...); "size" the source's address, version, bytes, lines, source_hash and SAP's etag, from one read, no text.
+- `start_line` (integer, optional) - First source line to answer, from 1; absent: the first.
 - `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
 
 ---
 
 <a id="getlocaldefinitions-high-level-class"></a>
 #### GetLocalDefinitions (High-Level / Class)
-**Description:** [read-only] Reads the local definitions of an ABAP class (CLAS). With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
+**Description:** [read-only] Reads the local definitions of an ABAP class (CLAS). With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.
 
 **Source:** `src/handlers/class/high/handleGetLocalDefinitions.ts`
 
@@ -855,17 +855,17 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 **Parameters:**
 - `class_name` (string, required) - Parent class name.
-- `end_line` (integer, optional) - Last line of the source to answer, included. Without it, to the last line.
+- `end_line` (integer, optional) - Last source line to answer, included; absent: the last.
 - `envelope_handle` (string, optional) - Open read envelope handle.
-- `part` (string, optional (default: source), one of: `source`, `size`) - What to read: "source" (default) the source code, "size" the size of the source alone, from the same one read: its address, version, bytes, lines, source_hash and the etag SAP sent, no text.
-- `start_line` (integer, optional) - First line of the source to answer, from 1. Without it, from the first line.
+- `part` (string, optional (default: source), one of: `source`, `size`) - "source" (default) the source code; "size" the source's address, version, bytes, lines, source_hash and SAP's etag, from one read, no text.
+- `start_line` (integer, optional) - First source line to answer, from 1; absent: the first.
 - `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
 
 ---
 
 <a id="getlocalmacros-high-level-class"></a>
 #### GetLocalMacros (High-Level / Class)
-**Description:** [read-only] Reads the local macros of an ABAP class (CLAS). With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
+**Description:** [read-only] Reads the local macros of an ABAP class (CLAS). With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.
 
 **Source:** `src/handlers/class/high/handleGetLocalMacros.ts`
 
@@ -873,17 +873,17 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 **Parameters:**
 - `class_name` (string, required) - Parent class name.
-- `end_line` (integer, optional) - Last line of the source to answer, included. Without it, to the last line.
+- `end_line` (integer, optional) - Last source line to answer, included; absent: the last.
 - `envelope_handle` (string, optional) - Open read envelope handle.
-- `part` (string, optional (default: source), one of: `source`, `size`) - What to read: "source" (default) the source code, "size" the size of the source alone, from the same one read: its address, version, bytes, lines, source_hash and the etag SAP sent, no text.
-- `start_line` (integer, optional) - First line of the source to answer, from 1. Without it, from the first line.
+- `part` (string, optional (default: source), one of: `source`, `size`) - "source" (default) the source code; "size" the source's address, version, bytes, lines, source_hash and SAP's etag, from one read, no text.
+- `start_line` (integer, optional) - First source line to answer, from 1; absent: the first.
 - `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
 
 ---
 
 <a id="getlocaltestclass-high-level-class"></a>
 #### GetLocalTestClass (High-Level / Class)
-**Description:** [read-only] Reads the local test classes of an ABAP class (CLAS). With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
+**Description:** [read-only] Reads the local test classes of an ABAP class (CLAS). With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.
 
 **Source:** `src/handlers/class/high/handleGetLocalTestClass.ts`
 
@@ -891,17 +891,17 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 **Parameters:**
 - `class_name` (string, required) - Parent class name.
-- `end_line` (integer, optional) - Last line of the source to answer, included. Without it, to the last line.
+- `end_line` (integer, optional) - Last source line to answer, included; absent: the last.
 - `envelope_handle` (string, optional) - Open read envelope handle.
-- `part` (string, optional (default: source), one of: `source`, `size`) - What to read: "source" (default) the source code, "size" the size of the source alone, from the same one read: its address, version, bytes, lines, source_hash and the etag SAP sent, no text.
-- `start_line` (integer, optional) - First line of the source to answer, from 1. Without it, from the first line.
+- `part` (string, optional (default: source), one of: `source`, `size`) - "source" (default) the source code; "size" the source's address, version, bytes, lines, source_hash and SAP's etag, from one read, no text.
+- `start_line` (integer, optional) - First source line to answer, from 1; absent: the first.
 - `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
 
 ---
 
 <a id="getlocaltypes-high-level-class"></a>
 #### GetLocalTypes (High-Level / Class)
-**Description:** [read-only] Reads the local types and implementations of an ABAP class (CLAS). With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
+**Description:** [read-only] Reads the local types and implementations of an ABAP class (CLAS). With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.
 
 **Source:** `src/handlers/class/high/handleGetLocalTypes.ts`
 
@@ -909,10 +909,10 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 **Parameters:**
 - `class_name` (string, required) - Parent class name.
-- `end_line` (integer, optional) - Last line of the source to answer, included. Without it, to the last line.
+- `end_line` (integer, optional) - Last source line to answer, included; absent: the last.
 - `envelope_handle` (string, optional) - Open read envelope handle.
-- `part` (string, optional (default: source), one of: `source`, `size`) - What to read: "source" (default) the source code, "size" the size of the source alone, from the same one read: its address, version, bytes, lines, source_hash and the etag SAP sent, no text.
-- `start_line` (integer, optional) - First line of the source to answer, from 1. Without it, from the first line.
+- `part` (string, optional (default: source), one of: `source`, `size`) - "source" (default) the source code; "size" the source's address, version, bytes, lines, source_hash and SAP's etag, from one read, no text.
+- `start_line` (integer, optional) - First source line to answer, from 1; absent: the first.
 - `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
 
 ---
@@ -1455,7 +1455,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="getdataelement-high-level-data-element"></a>
 #### GetDataElement (High-Level / Data Element)
-**Description:** [read-only] Reads an ABAP data element (DTEL) at the version asked, with its domain (DOMA) or built-in type, its labels, search help, package (DEVC) and description. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
+**Description:** [read-only] Reads an ABAP data element (DTEL) at the version asked, with its domain (DOMA) or built-in type, its labels, search help, package (DEVC) and description. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.
 
 **Source:** `src/handlers/data_element/high/handleGetDataElement.ts`
 
@@ -1565,7 +1565,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="getddl-high-level-ddl"></a>
 #### GetDdl (High-Level / Ddl)
-**Description:** [read-only] Reads the current source code of a CDS view (DDLS) or classic DDL view, or its metadata. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
+**Description:** [read-only] Reads the current source code of a CDS view (DDLS) or classic DDL view, or its metadata. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.
 
 **Source:** `src/handlers/ddl/high/handleGetDdl.ts`
 
@@ -1573,10 +1573,10 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 **Parameters:**
 - `ddl_name` (string, required) - DDL source name.
-- `end_line` (integer, optional) - Last line of the source to answer, included. Without it, to the last line.
+- `end_line` (integer, optional) - Last source line to answer, included; absent: the last.
 - `envelope_handle` (string, optional) - Open read envelope handle.
-- `part` (string, optional (default: source), one of: `source`, `metadata`, `size`) - The document to read: "source" (default) the source code, "metadata" the ADT metadata document (package, responsible, description, ...), "size" the size of the source alone, from the same one read: its address, version, bytes, lines, source_hash and the etag SAP sent, no text.
-- `start_line` (integer, optional) - First line of the source to answer, from 1. Without it, from the first line.
+- `part` (string, optional (default: source), one of: `source`, `metadata`, `size`) - "source" (default) the source code; "metadata" the ADT metadata document (package, responsible, description, ...); "size" the source's address, version, bytes, lines, source_hash and SAP's etag, from one read, no text.
+- `start_line` (integer, optional) - First source line to answer, from 1; absent: the first.
 - `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
 
 ---
@@ -1740,7 +1740,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="getdomain-high-level-domain"></a>
 #### GetDomain (High-Level / Domain)
-**Description:** [read-only] Reads an ABAP domain (DOMA) at the version asked, with its data type, length, output format, value table, fixed values, package (DEVC) and description. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
+**Description:** [read-only] Reads an ABAP domain (DOMA) at the version asked, with its data type, length, output format, value table, fixed values, package (DEVC) and description. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.
 
 **Source:** `src/handlers/domain/high/handleGetDomain.ts`
 
@@ -1930,18 +1930,18 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="getfunctiongroup-high-level-function-group"></a>
 #### GetFunctionGroup (High-Level / Function Group)
-**Description:** [read-only] Reads the source of an ABAP function group (FUGR) — its main program (PROG), the function pool that includes the group's TOP and function-module includes (PROG) — or its metadata. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
+**Description:** [read-only] Reads the source of an ABAP function group (FUGR) — its main program (PROG), the function pool that includes the group's TOP and function-module includes (PROG) — or its metadata. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.
 
 **Source:** `src/handlers/function_group/high/handleGetFunctionGroup.ts`
 
 **Prompt:** the `get`, `update` prompts ask the model to call this tool ([PROMPTS.md](PROMPTS.md)).
 
 **Parameters:**
-- `end_line` (integer, optional) - Last line of the source to answer, included. Without it, to the last line.
+- `end_line` (integer, optional) - Last source line to answer, included; absent: the last.
 - `envelope_handle` (string, optional) - Open read envelope handle.
 - `function_group_name` (string, required) - FunctionGroup name.
-- `part` (string, optional (default: source), one of: `source`, `metadata`, `size`) - The document to read: "source" (default) the source code, "metadata" the ADT metadata document (package, responsible, description, ...), "size" the size of the source alone, from the same one read: its address, version, bytes, lines, source_hash and the etag SAP sent, no text.
-- `start_line` (integer, optional) - First line of the source to answer, from 1. Without it, from the first line.
+- `part` (string, optional (default: source), one of: `source`, `metadata`, `size`) - "source" (default) the source code; "metadata" the ADT metadata document (package, responsible, description, ...); "size" the source's address, version, bytes, lines, source_hash and SAP's etag, from one read, no text.
+- `start_line` (integer, optional) - First source line to answer, from 1; absent: the first.
 - `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
 
 ---
@@ -2015,19 +2015,19 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="getfunctionmodule-high-level-function-module"></a>
 #### GetFunctionModule (High-Level / Function Module)
-**Description:** [read-only] Reads the current source code of an ABAP function module (FUGR), BAPI and RFC-enabled ones too, with its parameter signature, or its metadata. When part is metadata and function_group_name is given, with envelope_handle, records the call under the next number for later execution; its result comes back with the others.
+**Description:** [read-only] Reads the current source code of an ABAP function module (FUGR), BAPI and RFC-enabled ones too, with its parameter signature, or its metadata. When part is metadata and function_group_name is given, with envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.
 
 **Source:** `src/handlers/function_module/high/handleGetFunctionModule.ts`
 
 **Prompt:** the `get`, `update` prompts ask the model to call this tool ([PROMPTS.md](PROMPTS.md)).
 
 **Parameters:**
-- `end_line` (integer, optional) - Last line of the source to answer, included. Without it, to the last line.
+- `end_line` (integer, optional) - Last source line to answer, included; absent: the last.
 - `envelope_handle` (string, optional) - Open read envelope handle.
 - `function_group_name` (string, optional) - Function group containing the function module. Optional: without it, the group the repository search names is read.
 - `function_module_name` (string, required) - Function module name.
-- `part` (string, optional (default: source), one of: `source`, `metadata`, `size`) - The document to read: "source" (default) the source code, "metadata" the ADT metadata document (package, responsible, description, ...), "size" the size of the source alone, from the same one read: its address, version, bytes, lines, source_hash and the etag SAP sent, no text.
-- `start_line` (integer, optional) - First line of the source to answer, from 1. Without it, from the first line.
+- `part` (string, optional (default: source), one of: `source`, `metadata`, `size`) - "source" (default) the source code; "metadata" the ADT metadata document (package, responsible, description, ...); "size" the source's address, version, bytes, lines, source_hash and SAP's etag, from one read, no text.
+- `start_line` (integer, optional) - First source line to answer, from 1; absent: the first.
 - `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
 
 ---
@@ -2179,18 +2179,18 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="getinterface-high-level-interface"></a>
 #### GetInterface (High-Level / Interface)
-**Description:** [read-only] Reads the current source code of an ABAP interface (INTF), or its metadata. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
+**Description:** [read-only] Reads the current source code of an ABAP interface (INTF), or its metadata. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.
 
 **Source:** `src/handlers/interface/high/handleGetInterface.ts`
 
 **Prompt:** the `get`, `update` prompts ask the model to call this tool ([PROMPTS.md](PROMPTS.md)).
 
 **Parameters:**
-- `end_line` (integer, optional) - Last line of the source to answer, included. Without it, to the last line.
+- `end_line` (integer, optional) - Last source line to answer, included; absent: the last.
 - `envelope_handle` (string, optional) - Open read envelope handle.
 - `interface_name` (string, required) - Interface name.
-- `part` (string, optional (default: source), one of: `source`, `metadata`, `size`) - The document to read: "source" (default) the source code, "metadata" the ADT metadata document (package, responsible, description, ...), "size" the size of the source alone, from the same one read: its address, version, bytes, lines, source_hash and the etag SAP sent, no text.
-- `start_line` (integer, optional) - First line of the source to answer, from 1. Without it, from the first line.
+- `part` (string, optional (default: source), one of: `source`, `metadata`, `size`) - "source" (default) the source code; "metadata" the ADT metadata document (package, responsible, description, ...); "size" the source's address, version, bytes, lines, source_hash and SAP's etag, from one read, no text.
+- `start_line` (integer, optional) - First source line to answer, from 1; absent: the first.
 - `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
 
 ---
@@ -2275,7 +2275,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="getmessageclass-high-level-message-class"></a>
 #### GetMessageClass (High-Level / Message Class)
-**Description:** [read-only] Reads an ABAP message class (MSAG): its messages with their numbers and texts, and its master language. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
+**Description:** [read-only] Reads an ABAP message class (MSAG): its messages with their numbers and texts, and its master language. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.
 
 **Source:** `src/handlers/message_class/high/handleGetMessageClass.ts`
 
@@ -2288,7 +2288,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="getmessageclassmessage-high-level-message-class"></a>
 #### GetMessageClassMessage (High-Level / Message Class)
-**Description:** [read-only] Reads one message of an ABAP message class (MSAG) at its active version, with its number, text, self-explanatory and long-text flags, last changer and change time. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
+**Description:** [read-only] Reads one message of an ABAP message class (MSAG) at its active version, with its number, text, self-explanatory and long-text flags, last changer and change time. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.
 
 **Source:** `src/handlers/message_class/high/handleGetMessageClassMessage.ts`
 
@@ -2350,18 +2350,18 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="getmetadataextension-high-level-metadata-extension"></a>
 #### GetMetadataExtension (High-Level / Metadata Extension)
-**Description:** [read-only] Reads the current source code of a CDS metadata extension (DDLX), or its metadata. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
+**Description:** [read-only] Reads the current source code of a CDS metadata extension (DDLX), or its metadata. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.
 
 **Source:** `src/handlers/metadata_extension/high/handleGetMetadataExtension.ts`
 
 **Prompt:** the `get`, `update` prompts ask the model to call this tool ([PROMPTS.md](PROMPTS.md)).
 
 **Parameters:**
-- `end_line` (integer, optional) - Last line of the source to answer, included. Without it, to the last line.
+- `end_line` (integer, optional) - Last source line to answer, included; absent: the last.
 - `envelope_handle` (string, optional) - Open read envelope handle.
 - `metadata_extension_name` (string, required) - MetadataExtension name.
-- `part` (string, optional (default: source), one of: `source`, `metadata`, `size`) - The document to read: "source" (default) the source code, "metadata" the ADT metadata document (package, responsible, description, ...), "size" the size of the source alone, from the same one read: its address, version, bytes, lines, source_hash and the etag SAP sent, no text.
-- `start_line` (integer, optional) - First line of the source to answer, from 1. Without it, from the first line.
+- `part` (string, optional (default: source), one of: `source`, `metadata`, `size`) - "source" (default) the source code; "metadata" the ADT metadata document (package, responsible, description, ...); "size" the source's address, version, bytes, lines, source_hash and SAP's etag, from one read, no text.
+- `start_line` (integer, optional) - First source line to answer, from 1; absent: the first.
 - `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
 
 ---
@@ -2424,7 +2424,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="getpackage-high-level-package"></a>
 #### GetPackage (High-Level / Package)
-**Description:** [read-only] Reads an ABAP package (DEVC) at the version asked. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
+**Description:** [read-only] Reads an ABAP package (DEVC) at the version asked. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.
 
 **Source:** `src/handlers/package/high/handleGetPackage.ts`
 
@@ -2521,18 +2521,18 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="getprogram-high-level-program"></a>
 #### GetProgram (High-Level / Program)
-**Description:** [read-only] Reads the current source code of an ABAP program (PROG) or report, on ABAP Cloud one of SAP's standard programs, or its metadata. Each include of the program is an object of its own, with a read tool of its own. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
+**Description:** [read-only] Reads the current source code of an ABAP program (PROG) or report, on ABAP Cloud one of SAP's standard programs, or its metadata. Each include of the program is an object of its own, with a read tool of its own. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.
 
 **Source:** `src/handlers/program/high/handleGetProgram.ts`
 
 **Prompt:** the `get`, `update` prompts ask the model to call this tool ([PROMPTS.md](PROMPTS.md)).
 
 **Parameters:**
-- `end_line` (integer, optional) - Last line of the source to answer, included. Without it, to the last line.
+- `end_line` (integer, optional) - Last source line to answer, included; absent: the last.
 - `envelope_handle` (string, optional) - Open read envelope handle.
-- `part` (string, optional (default: source), one of: `source`, `metadata`, `size`) - The document to read: "source" (default) the source code, "metadata" the ADT metadata document (package, responsible, description, ...), "size" the size of the source alone, from the same one read: its address, version, bytes, lines, source_hash and the etag SAP sent, no text.
+- `part` (string, optional (default: source), one of: `source`, `metadata`, `size`) - "source" (default) the source code; "metadata" the ADT metadata document (package, responsible, description, ...); "size" the source's address, version, bytes, lines, source_hash and SAP's etag, from one read, no text.
 - `program_name` (string, required) - Program name.
-- `start_line` (integer, optional) - First line of the source to answer, from 1. Without it, from the first line.
+- `start_line` (integer, optional) - First source line to answer, from 1; absent: the first.
 - `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
 
 ---
@@ -2643,7 +2643,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="getservicebinding-high-level-service-binding"></a>
 #### GetServiceBinding (High-Level / Service Binding)
-**Description:** [read-only] Reads an OData service binding (SRVB) at its active version, with its binding definition, or its package (DEVC), person responsible and description, in the format asked. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
+**Description:** [read-only] Reads an OData service binding (SRVB) at its active version, with its binding definition, or its package (DEVC), person responsible and description, in the format asked. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.
 
 **Source:** `src/handlers/service_binding/high/handleGetServiceBinding.ts`
 
@@ -2651,7 +2651,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 **Parameters:**
 - `envelope_handle` (string, optional) - Open read envelope handle.
-- `part` (string, optional (default: source), one of: `source`, `metadata`) - The document to read: "source" (default) the source code, "metadata" the ADT metadata document (package, responsible, description, ...).
+- `part` (string, optional (default: source), one of: `source`, `metadata`) - "source" (default) the source code; "metadata" the ADT metadata document (package, responsible, description, ...).
 - `response_format` (string, optional (default: xml), one of: `xml`, `json`, `plain`) - Preferred response format. "json" requests JSON from endpoint, "xml" parses XML payload, "plain" returns raw text.
 - `service_binding_name` (string, required) - Service binding name. Case-insensitive.
 
@@ -2659,7 +2659,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="listservicebindingtypes-high-level-service-binding"></a>
 #### ListServiceBindingTypes (High-Level / Service Binding)
-**Description:** [read-only] Lists the service binding (SRVB) types the system offers, such as OData V2 and OData V4, in the format asked. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
+**Description:** [read-only] Lists the service binding (SRVB) types the system offers, such as OData V2 and OData V4, in the format asked. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.
 
 **Source:** `src/handlers/service_binding/high/handleListServiceBindingTypes.ts`
 
@@ -2758,18 +2758,18 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="getservicedefinition-high-level-service-definition"></a>
 #### GetServiceDefinition (High-Level / Service Definition)
-**Description:** [read-only] Reads the current source code of a service definition (SRVD), or its metadata. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
+**Description:** [read-only] Reads the current source code of a service definition (SRVD), or its metadata. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.
 
 **Source:** `src/handlers/service_definition/high/handleGetServiceDefinition.ts`
 
 **Prompt:** the `get`, `update` prompts ask the model to call this tool ([PROMPTS.md](PROMPTS.md)).
 
 **Parameters:**
-- `end_line` (integer, optional) - Last line of the source to answer, included. Without it, to the last line.
+- `end_line` (integer, optional) - Last source line to answer, included; absent: the last.
 - `envelope_handle` (string, optional) - Open read envelope handle.
-- `part` (string, optional (default: source), one of: `source`, `metadata`, `size`) - The document to read: "source" (default) the source code, "metadata" the ADT metadata document (package, responsible, description, ...), "size" the size of the source alone, from the same one read: its address, version, bytes, lines, source_hash and the etag SAP sent, no text.
+- `part` (string, optional (default: source), one of: `source`, `metadata`, `size`) - "source" (default) the source code; "metadata" the ADT metadata document (package, responsible, description, ...); "size" the source's address, version, bytes, lines, source_hash and SAP's etag, from one read, no text.
 - `service_definition_name` (string, required) - ServiceDefinition name.
-- `start_line` (integer, optional) - First line of the source to answer, from 1. Without it, from the first line.
+- `start_line` (integer, optional) - First source line to answer, from 1; absent: the first.
 - `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
 
 ---
@@ -2898,17 +2898,17 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="getstructure-high-level-structure"></a>
 #### GetStructure (High-Level / Structure)
-**Description:** [read-only] Reads an ABAP structure (TABL) at the version asked, with its source code, or its package (DEVC), person responsible and description. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
+**Description:** [read-only] Reads an ABAP structure (TABL) at the version asked, with its source code, or its package (DEVC), person responsible and description. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.
 
 **Source:** `src/handlers/structure/high/handleGetStructure.ts`
 
 **Prompt:** the `get`, `update` prompts ask the model to call this tool ([PROMPTS.md](PROMPTS.md)).
 
 **Parameters:**
-- `end_line` (integer, optional) - Last line of the source to answer, included. Without it, to the last line.
+- `end_line` (integer, optional) - Last source line to answer, included; absent: the last.
 - `envelope_handle` (string, optional) - Open read envelope handle.
-- `part` (string, optional (default: source), one of: `source`, `metadata`, `size`) - The document to read: "source" (default) the source code, "metadata" the ADT metadata document (package, responsible, description, ...), "size" the size of the source alone, from the same one read: its address, version, bytes, lines, source_hash and the etag SAP sent, no text.
-- `start_line` (integer, optional) - First line of the source to answer, from 1. Without it, from the first line.
+- `part` (string, optional (default: source), one of: `source`, `metadata`, `size`) - "source" (default) the source code; "metadata" the ADT metadata document (package, responsible, description, ...); "size" the source's address, version, bytes, lines, source_hash and SAP's etag, from one read, no text.
+- `start_line` (integer, optional) - First source line to answer, from 1; absent: the first.
 - `structure_name` (string, required) - Structure name.
 - `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
 
@@ -2936,12 +2936,12 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="getpackagetree-high-level-system"></a>
 #### GetPackageTree (High-Level / System)
-**Description:** [read-only] Reads the whole hierarchy of one or more ABAP packages (DEVC): each package with its subpackages and their objects, down to the last level. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives.
+**Description:** [read-only] Reads the whole hierarchy of one or more ABAP packages (DEVC): each package with its subpackages and their objects, down to the last level. Runs on an ABAP session of its own; its result comes in the call. With background true the call gives a run_handle at once, and the result is read later under it.
 
 **Source:** `src/handlers/system/high/handleGetPackageTree.ts`
 
 **Parameters:**
-- `background` (boolean, optional) - Default false: the call answers the result itself, however long the read takes. true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; GetBackgroundRun answers its result once, and DiscardBackgroundRun cancels it while it runs. Over Streamable HTTP without the state_handle of a long session, true is refused.
+- `background` (boolean, optional) - false (default): the result comes in the call, however long the read takes. true: the read goes on in the background and the call answers a run_handle at once; GetBackgroundRun answers its result once, DiscardBackgroundRun cancels it while it runs. Over Streamable HTTP, true without a long session's state_handle is refused.
 - `debug` (boolean, optional (default: false)) - Include diagnostic metadata in response (counts, types, hierarchy info). Default: false
 - `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
 - `include_descriptions` (boolean, optional (default: false)) - Include each object's description in the response. The package metadata and the walk's levels are then read as single requests, several at a time, rather than in ADT batch envelopes. Default: false
@@ -3097,7 +3097,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="gettable-high-level-table"></a>
 #### GetTable (High-Level / Table)
-**Description:** [read-only] Reads an ABAP database table (TABL) at the version asked, with its source code, or its package (DEVC), person responsible and description. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
+**Description:** [read-only] Reads an ABAP database table (TABL) at the version asked, with its source code, or its package (DEVC), person responsible and description. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.
 
 **Source:** `src/handlers/table/high/handleGetTable.ts`
 
@@ -3106,10 +3106,10 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 **Structured answer:** `data.object`, `table_name`, `version` and `part` identify the read. Source returns `source_part` and whole-include `line_count`; metadata retains the XML and package when known; size returns include, bytes, lines, hash and optional ETag, without source text. Source ranges have inclusive one-based lines in the include; empty or unknown bounds are null. The SHA-256 hash covers the whole include exactly as received, even for a range.
 
 **Parameters:**
-- `end_line` (integer, optional) - Last line of the source to answer, included. Without it, to the last line.
+- `end_line` (integer, optional) - Last source line to answer, included; absent: the last.
 - `envelope_handle` (string, optional) - Open read envelope handle.
-- `part` (string, optional (default: source), one of: `source`, `metadata`, `size`) - The document to read: "source" (default) the source code, "metadata" the ADT metadata document (package, responsible, description, ...), "size" the size of the source alone, from the same one read: its address, version, bytes, lines, source_hash and the etag SAP sent, no text.
-- `start_line` (integer, optional) - First line of the source to answer, from 1. Without it, from the first line.
+- `part` (string, optional (default: source), one of: `source`, `metadata`, `size`) - "source" (default) the source code; "metadata" the ADT metadata document (package, responsible, description, ...); "size" the source's address, version, bytes, lines, source_hash and SAP's etag, from one read, no text.
+- `start_line` (integer, optional) - First source line to answer, from 1; absent: the first.
 - `table_name` (string, required) - Table name.
 - `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
 
@@ -3245,7 +3245,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="gettabletype-high-level-table-type"></a>
 #### GetTableType (High-Level / Table Type)
-**Description:** [read-only] Reads an ABAP table type (TTYP) at the version asked, with its element type, access, key, package (DEVC) and description. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
+**Description:** [read-only] Reads an ABAP table type (TTYP) at the version asked, with its element type, access, key, package (DEVC) and description. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.
 
 **Source:** `src/handlers/table_type/high/handleGetTableType.ts`
 

@@ -264,13 +264,13 @@ export const TOOL_DEFINITION = {
       .array(
         z.object({
           name: requiredText('object_name is required').describe(
-            '[read-only] Object name (required, must be valid ABAP object name or mask)',
+            'Object name (required, must be valid ABAP object name or mask)',
           ),
           type: z
             .string()
             .optional()
             .describe(
-              "[read-only] Optional type: a name of the system's object types list (e.g. CLAS, DTAB, STRU) or an ADT type code (e.g. PROG/P, PROG/I, FUGR/F, FUGR/FF, CLAS/OC, INTF/OI), either case, or a name standing for a code, in lower case (e.g. class, table, structure; view is a CDS view, while VIEW is the dictionary views); an object of any other type is searched by its name alone.",
+              "Optional type: a name of the system's object types list (e.g. CLAS, DTAB, STRU) or an ADT type code (e.g. PROG/P, PROG/I, FUGR/F, FUGR/FF, CLAS/OC, INTF/OI), either case, or a name standing for a code, in lower case (e.g. class, table, structure; view is a CDS view, while VIEW is the dictionary views); an object of any other type is searched by its name alone.",
             ),
         }),
       )

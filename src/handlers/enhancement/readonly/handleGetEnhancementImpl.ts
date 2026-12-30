@@ -101,7 +101,7 @@ export const TOOL_DEFINITION = {
   inputSchema: z.object({
     enhancement_name: z
       .string()
-      .describe('[read-only] Name of the enhancement implementation'),
+      .describe('Name of the enhancement implementation'),
     enhancement_spot: z
       .string()
       .optional()
@@ -113,7 +113,7 @@ export const TOOL_DEFINITION = {
       .enum(['source', 'metadata'])
       .optional()
       .describe(
-        'The document to read: "source" the code of a source code plug-in, "metadata" the metadata of either. Absent: the code of a plug-in, the metadata of a BAdI implementation.',
+        '"source" the code of a source code plug-in, "metadata" the metadata of either. Absent: the code of a plug-in, the metadata of a BAdI implementation.',
       ),
   }),
 } as const;

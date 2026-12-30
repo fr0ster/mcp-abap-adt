@@ -10,18 +10,18 @@
       },
       {
         "name": "GetInclude",
-        "description": "[read-only] Reads the current source code of an ABAP include (PROG), or its metadata. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
-        "schema": "9f5bcbc09f3a55f68a4a142395b269fa77a52789364bef5e3187f3d29e1e481f"
+        "description": "[read-only] Reads the current source code of an ABAP include (PROG), or its metadata. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
+        "schema": "65b26412ceae8d9d4ae1a24273b30f790fa9dd529bfd5a6e43fa73d69602de86"
       },
       {
         "name": "GetMainPrograms",
-        "description": "[read-only] Reads the main programs (PROG) of an ABAP include (PROG): each program that includes it, or the function group (FUGR) it belongs to. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "description": "[read-only] Reads the main programs (PROG) of an ABAP include (PROG): each program that includes it, or the function group (FUGR) it belongs to. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
         "schema": "46230ae87548c3f8fab949470f74e058cf0484535603adf564f348904f38f8e8"
       },
       {
         "name": "GetTypeGroup",
         "description": "[read-only] Reads the current source code of an ABAP type group, or its metadata.",
-        "schema": "bc81c79e711d9158cae674b2bc34e505952d3afb8ca8a61ec78f003025294539"
+        "schema": "93294cd2c6a146a08b4974264ed4d374b65ea06264e7396c2911ba37ac459dcc"
       },
       {
         "name": "GetAdobeForm",
@@ -45,8 +45,8 @@
       },
       {
         "name": "GetEnhancements",
-        "description": "[read-only] Reads the enhancement implementations (ENHO) of ABAP programs (PROG), includes (PROG), function groups (FUGR) or classes (CLAS) at their active version, and of their includes when asked. A source code plug-in comes with its enhancement option, its mode and its position. A program or function group lists those of its main source; an include and a function module have their own. The include of a module is named L, the name of the group, U and the number of the module. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
-        "schema": "27cf706195924b5435e684048498e3ee52a784dfa6f0e03b13c93b76eb39b851"
+        "description": "[read-only] Reads the enhancement implementations (ENHO) of ABAP programs (PROG), includes (PROG), function groups (FUGR) or classes (CLAS) at their active version, and of their includes when asked. A source code plug-in comes with its enhancement option, its mode and its position. A program or function group lists those of its main source; an include and a function module have their own. The include of a module is named L, the name of the group, U and the number of the module. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
+        "schema": "c6c0566ac753929d4788645f37d47baffacccd4b1e5f123f8f45049f2a7fd695"
       },
       {
         "name": "GetEnhancementSpot",
@@ -56,7 +56,7 @@
       {
         "name": "GetEnhancementImpl",
         "description": "[read-only] Reads the active source code of an ABAP source code plug-in, or the metadata of it or of a BAdI implementation, by the enhancement implementation (ENHO) name. The metadata names the objects the implementation uses or enhances, each with its usage, and each implementation of a BAdI with its BAdI definition, its implementing class and whether it is active.",
-        "schema": "e020ee7132dfeefef6648221f3d3482f7a885e223f100b59feb3b825e79f2e74"
+        "schema": "9dae3cceb6a45f583dd788595ca89216d43e97fafeb8b148d2f2a1f8fe47c78d"
       },
       {
         "name": "GetTransport",
@@ -81,26 +81,26 @@
       {
         "name": "GetStructuresList",
         "description": "[read-only] Reads the structures (TABL) embedded in one or more ABAP structures, through their includes and appends, down to the last, at the version asked. Runs on an ABAP session of its own and answers its result in the call.",
-        "schema": "b8c073b158df939e9a5943133316e017b8bbd80ccd6fb618ca24988af50fe269"
+        "schema": "e8d996d5bfe147839ff80eacc853f54703a3718388e18fd418186f20c1c47b29"
       },
       {
         "name": "GetObjectVersions",
-        "description": "[read-only] Reads the version history of an ABAP class (CLAS), program (PROG), function module (FUGR), table (TABL), CDS view (DDLS), enhancement or other versioned object. When object_type is any value but function_module, enhancement; or object_type is one of function_module, enhancement, with envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "description": "[read-only] Reads the version history of an ABAP class (CLAS), program (PROG), function module (FUGR), table (TABL), CDS view (DDLS), enhancement or other versioned object. When object_type is any value but function_module, enhancement; or object_type is one of function_module, enhancement, with envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
         "schema": "3882e21c68bed98f603bbb6398c753cf40e59f9275de2a64dc01423324b4c719"
       },
       {
         "name": "GetObjectDraft",
-        "description": "[read-only] Reads whether an ABAP class (CLAS), interface (INTF), program (PROG), CDS view (DDLS), table (TABL) or other development object holds an unactivated change, and whose. When a FUNCTION_MODULE, if read, is named with function_group_name, with envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "description": "[read-only] Reads whether an ABAP class (CLAS), interface (INTF), program (PROG), CDS view (DDLS), table (TABL) or other development object holds an unactivated change, and whose. When a FUNCTION_MODULE, if read, is named with function_group_name, with envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
         "schema": "a2b66b84c0b20cf6377518f53e941b651924c80c23a29428d83368f26b15472f"
       },
       {
         "name": "GetObjectVersionSource",
-        "description": "[read-only] Reads an older version of the source code of an ABAP class (CLAS), program (PROG), function module (FUGR), CDS view (DDLS), enhancement or other versioned object from its version history. When object_type is any value but domain, data_element, with envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "description": "[read-only] Reads an older version of the source code of an ABAP class (CLAS), program (PROG), function module (FUGR), CDS view (DDLS), enhancement or other versioned object from its version history. When object_type is any value but domain, data_element, with envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
         "schema": "798db939e34154065c9d42f7bb26e09004a7fd2a4bddaf4113f402f145278272"
       },
       {
         "name": "GetObjectVersionDiff",
-        "description": "[read-only] Reads two versions of a class (CLAS), program (PROG), CDS view (DDLS) or other source object from its version history and compares them. When object_type is any value but domain, data_element, with envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "description": "[read-only] Reads two versions of a class (CLAS), program (PROG), CDS view (DDLS) or other source object from its version history and compares them. When object_type is any value but domain, data_element, with envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
         "schema": "4748ae4f4107479e59841941e5b8110cd9ea6a5ac7f3142cd7ea8ab95f00c0f7"
       },
       {
@@ -115,12 +115,12 @@
       },
       {
         "name": "GetTableSettings",
-        "description": "[read-only] Reads the technical settings of an ABAP database table (TABL) at the version asked. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "description": "[read-only] Reads the technical settings of an ABAP database table (TABL) at the version asked. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
         "schema": "d8ac0ae763304187f7f3dccbe55bad62c8b80861badb0fb803e6c02b618331e7"
       },
       {
         "name": "GetDdicFields",
-        "description": "[read-only] Reads every component of an ABAP database table (TABL), structure (TABL) or database view in one call, those of its includes (PROG) and append structures resolved. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "description": "[read-only] Reads every component of an ABAP database table (TABL), structure (TABL) or database view in one call, those of its includes (PROG) and append structures resolved. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
         "schema": "2f3d57d5536820aec13136fa292a9877d7fd1daf871a655c5646105eb9ee4287"
       },
       {
@@ -130,8 +130,8 @@
       },
       {
         "name": "GetFunctionInclude",
-        "description": "[read-only] Reads the current source code of an include (FUGR) of an ABAP function group (FUGR), or its metadata. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
-        "schema": "43a361a3942eadc8664222732b487737036d851491d404046330da807d5eaf56"
+        "description": "[read-only] Reads the current source code of an include (FUGR) of an ABAP function group (FUGR), or its metadata. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
+        "schema": "83d5dd0ae7b6200d4ae71296ba35911ba6646af56518615224f63d692628d19f"
       },
       {
         "name": "GetServiceBindingPreviewUrl",
@@ -145,22 +145,22 @@
       },
       {
         "name": "GetTransaction",
-        "description": "[read-only] Reads the properties of an ABAP transaction code. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "description": "[read-only] Reads the properties of an ABAP transaction code. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
         "schema": "3cf144ec321e2ffa61c576df33e0b781befa6cc62d182dc90f8c66a493394ffb"
       },
       {
         "name": "RuntimeListProfilerTraceFiles",
-        "description": "[read-only] Lists the ABAP profiler traces recorded in the system. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "description": "[read-only] Lists the ABAP profiler traces recorded in the system. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
         "schema": "55b092b95e52ca4c7be473ebfaaae2c25c5152427a19cb78ac6904758e56d248"
       },
       {
         "name": "RuntimeGetProfilerTraceData",
-        "description": "[read-only] Reads one view of an ABAP profiler trace: its hit list, its statements or its database accesses. Runs on an ABAP session of its own and answers its result in the call. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "description": "[read-only] Reads one view of an ABAP profiler trace: its hit list, its statements or its database accesses. Runs on an ABAP session of its own and answers its result in the call. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
         "schema": "976adf0eea737210c48b60d0436e6b804773f502b5600c5d908e55a2522c0b4a"
       },
       {
         "name": "RuntimeGetDumpById",
-        "description": "[read-only] Reads an ABAP runtime dump by its id, with a summary of where and why its program (PROG) terminated. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "description": "[read-only] Reads an ABAP runtime dump by its id, with a summary of where and why its program (PROG) terminated. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
         "schema": "8e5178cf45a45d241a1366f48d34302ee41ca54ddc4d69b8a82b6d5cdfc1d6aa"
       },
       {
@@ -175,22 +175,22 @@
       },
       {
         "name": "GetATCFindings",
-        "description": "[read-only] Reads the findings of an ATC run by its worklist, whether the run was waited for or goes on in the background. Runs on an ABAP session of its own and answers its result in the call. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "description": "[read-only] Reads the findings of an ATC run by its worklist, whether the run was waited for or goes on in the background. Runs on an ABAP session of its own and answers its result in the call. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
         "schema": "784e021643af294fa172c60991461b73dd59bc101d8b5413dc5074b41e5f417f"
       },
       {
         "name": "ListATCResults",
-        "description": "[read-only] Lists the ATC results the system holds for a user or for every user, newest first, within an age range in days. Runs on an ABAP session of its own and answers its result in the call. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "description": "[read-only] Lists the ATC results the system holds for a user or for every user, newest first, within an age range in days. Runs on an ABAP session of its own and answers its result in the call. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
         "schema": "dd88dd3beed2e3411efce17c77c937b2eb0cc5d84cb6b3cfbe8f3ae86c225165"
       },
       {
         "name": "GetATCResult",
-        "description": "[read-only] Reads a stored ATC result by its display ID: its findings with SAP's long texts, and the counts per priority. Read a result only after its run has finished. The findings carry SAP's long texts where the worklist the result is loaded into holds them (SAP keeps that worklist seven days); otherwise the answer says first that the texts are short, and why. A finding can already be fixed. Place a finding by its message and statement: its position can be that of a later run (seen on another release). Runs on an ABAP session of its own and answers its result in the call. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "description": "[read-only] Reads a stored ATC result by its display ID: its findings with SAP's long texts, and the counts per priority. Read a result only after its run has finished. The findings carry SAP's long texts where the worklist the result is loaded into holds them (SAP keeps that worklist seven days); otherwise the answer says first that the texts are short, and why. A finding can already be fixed. Place a finding by its message and statement: its position can be that of a later run (seen on another release). Runs on an ABAP session of its own and answers its result in the call. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
         "schema": "7656457889e3e99e96245c83f6930e7d7f3eb7a23b0115deab12afe993f8151c"
       },
       {
         "name": "RuntimeAnalyzeProfilerTrace",
-        "description": "[read-only] Analyzes one view of an ABAP profiler trace, its hit list, its statements or its database accesses, ranked by time. Runs on an ABAP session of its own and answers its result in the call. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "description": "[read-only] Analyzes one view of an ABAP profiler trace, its hit list, its statements or its database accesses, ranked by time. Runs on an ABAP session of its own and answers its result in the call. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
         "schema": "b2afd7bc6bdc7a51180a9e0379f30dd9c9c0c0150d4f61fc5be02c00580f5115"
       },
       {
@@ -205,42 +205,42 @@
       },
       {
         "name": "RuntimeListSystemMessages",
-        "description": "[read-only] Lists the system messages of the SAP system, the ones SM02 shows, optionally by one author. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "description": "[read-only] Lists the system messages of the SAP system, the ones SM02 shows, optionally by one author. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
         "schema": "54eed8b20784a1e487bd20e2bf64c5df20d93db61264f1054b1481256fc7f3c0"
       },
       {
         "name": "RuntimeGetGatewayErrorLog",
-        "description": "[read-only] Reads the errors of the SAP Gateway error log, the one /IWFND/ERROR_LOG shows, or the detail of one error. When from is absent and to is absent, with envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "description": "[read-only] Reads the errors of the SAP Gateway error log, the one /IWFND/ERROR_LOG shows, or the detail of one error. When from is absent and to is absent, with envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
         "schema": "cafa23d4d351efcf63d977aaad5a8e1998da1f62af893ffb7e74312bb8ca413e"
       },
       {
         "name": "GetWhereUsed",
-        "description": "[read-only] Reads where an ABAP class (CLAS), function module (FUGR), table (TABL) or other repository object is used: every object that uses, calls or references it. Runs on an ABAP session of its own and answers its result in the call. When objects is absent and enable_only_types is absent and disable_types is absent, with envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
-        "schema": "5c589bed38fd265df96d84d8fe11360a200b95ec4f1a68dbc45e23a88e09c62b"
+        "description": "[read-only] Reads where an ABAP class (CLAS), function module (FUGR), table (TABL) or other repository object is used: every object that uses, calls or references it. Runs on an ABAP session of its own and answers its result in the call. When objects is absent and enable_only_types is absent and disable_types is absent, with envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
+        "schema": "8ffa67fce8d6ee33bd20576a25f1dfbb0d76f2e8305ce2b2394cd2735cebf709"
       },
       {
         "name": "GetObjectInfo",
         "description": "[read-only] Reads the repository browser of a package (DEVC), class (CLAS), program (PROG), function group (FUGR) or other repository object, with descriptions and packages when asked. Runs on an ABAP session of its own and answers its result in the call.",
-        "schema": "efc7d449f5b14c9637e888e40d2c54b037a29ddb26df86efa7704e7c90c098bc"
+        "schema": "101c5fbe9c1fe554db46fe33fc1cf90e51a334f09e159fa9b0f322c4ce01a3bf"
       },
       {
         "name": "GetInactiveObjects",
-        "description": "[read-only] Reads the inactive ABAP objects of the system: classes (CLAS), tables (TABL), CDS views (DDLS) and other objects changed and awaiting activation. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "description": "[read-only] Reads the inactive ABAP objects of the system: classes (CLAS), tables (TABL), CDS views (DDLS) and other objects changed and awaiting activation. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
         "schema": "55b092b95e52ca4c7be473ebfaaae2c25c5152427a19cb78ac6904758e56d248"
       },
       {
         "name": "GetAdtTypes",
-        "description": "[read-only] Reads the repository object types the ABAP system knows, by their type codes. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "description": "[read-only] Reads the repository object types the ABAP system knows, by their type codes. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
         "schema": "36bfcde857ee2f7d6420ea56589d0631e0db41ccc0b8713a121dec11a7fdf6a0"
       },
       {
         "name": "GetObjectStructure",
-        "description": "[read-only] Reads the structure of an ABAP repository object, such as a CDS view (DDLS): its parts and their parts, down to the last level. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "description": "[read-only] Reads the structure of an ABAP repository object, such as a CDS view (DDLS): its parts and their parts, down to the last level. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
         "schema": "39ffabf2cbb4013622634312844def3c1d43eaa625777ee99d6d013eabc768fa"
       },
       {
         "name": "GetObjectOutline",
-        "description": "[read-only] Reads ABAP object components and their source locations. View \"kinds\" counts the elements by type and include, the smallest view; view \"parts\" gives the elements of the types chosen with their interfaces and addresses, narrowed by element_types, element_name and parent. Detail shapes the default outline alone. When view is absent and element_types is absent and element_name is absent and parent is absent; or view is given, with envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "description": "[read-only] Reads ABAP object components and their source locations. View \"kinds\" counts the elements by type and include, the smallest view; view \"parts\" gives the elements of the types chosen with their interfaces and addresses, narrowed by element_types, element_name and parent. Detail shapes the default outline alone. When view is absent and element_types is absent and element_name is absent and parent is absent; or view is given, with envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
         "schema": "f7401bf755bbebfd7e7db18cd5eeae9d56ba45ab3762762ad0989168149de124"
       },
       {
@@ -306,12 +306,12 @@
       {
         "name": "GetObjectNodeFromCache",
         "description": "[read-only] Reads one repository object the last objects listing named, by its type, name and technical name, with the content at its URI in the active version.",
-        "schema": "042a78a9b2305aaa636d1a41b13eb66b7424666e902cc5da6d442bf5d9c6f072"
+        "schema": "62154315291614d3d149e7cf49558190e3e1ea2515fa3c683afda637d0d40a7b"
       },
       {
         "name": "DescribeByList",
         "description": "[read-only] Describes several ABAP repository objects named in one call, each by its name and, when known, its type. Runs on an ABAP session of its own and answers its result in the call.",
-        "schema": "3b61920d82894285ccccce1196f998e1286da8c6c098c5f665590469cefa42cf"
+        "schema": "2d8330483d87bb67f706bd5508479016f00bd7d68b582f943d0b8374483a148f"
       },
       {
         "name": "GetPackageTree",
@@ -445,7 +445,7 @@
       },
       {
         "name": "GetPackage",
-        "description": "[read-only] Reads an ABAP package (DEVC) at the version asked. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "description": "[read-only] Reads an ABAP package (DEVC) at the version asked. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
         "schema": "19ba3d168ece261a707325a56ed6caeaa19ad4e596e86495853e283cc0b39f03"
       },
       {
@@ -455,12 +455,12 @@
       },
       {
         "name": "GetDomain",
-        "description": "[read-only] Reads an ABAP domain (DOMA) at the version asked, with its data type, length, output format, value table, fixed values, package (DEVC) and description. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "description": "[read-only] Reads an ABAP domain (DOMA) at the version asked, with its data type, length, output format, value table, fixed values, package (DEVC) and description. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
         "schema": "ce1dd6d3b2d488aab641475d0bacbd919d1f39471bd52619756b5851d94f2585"
       },
       {
         "name": "GetTableType",
-        "description": "[read-only] Reads an ABAP table type (TTYP) at the version asked, with its element type, access, key, package (DEVC) and description. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "description": "[read-only] Reads an ABAP table type (TTYP) at the version asked, with its element type, access, key, package (DEVC) and description. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
         "schema": "a46efc667e4ccb19a945299a331516b3ddcf6211f5aa367def76b861ed35da26"
       },
       {
@@ -495,7 +495,7 @@
       },
       {
         "name": "GetMessageClass",
-        "description": "[read-only] Reads an ABAP message class (MSAG): its messages with their numbers and texts, and its master language. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "description": "[read-only] Reads an ABAP message class (MSAG): its messages with their numbers and texts, and its master language. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
         "schema": "5744fd64d6475d21e2f69b4966ef079762f1658646ad19df71bdc29e22c49bd2"
       },
       {
@@ -515,7 +515,7 @@
       },
       {
         "name": "GetMessageClassMessage",
-        "description": "[read-only] Reads one message of an ABAP message class (MSAG) at its active version, with its number, text, self-explanatory and long-text flags, last changer and change time. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "description": "[read-only] Reads one message of an ABAP message class (MSAG) at its active version, with its number, text, self-explanatory and long-text flags, last changer and change time. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
         "schema": "6ed77a6304c128d404e37720c522890a57aa2ec0893bb19df960e8f72c58a9dd"
       },
       {
@@ -540,7 +540,7 @@
       },
       {
         "name": "GetDataElement",
-        "description": "[read-only] Reads an ABAP data element (DTEL) at the version asked, with its domain (DOMA) or built-in type, its labels, search help, package (DEVC) and description. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "description": "[read-only] Reads an ABAP data element (DTEL) at the version asked, with its domain (DOMA) or built-in type, its labels, search help, package (DEVC) and description. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
         "schema": "3b363ffe65e8089094b75ffd95f04c0eba3126fc22ccae4c15c42eefde4e7334"
       },
       {
@@ -590,8 +590,8 @@
       },
       {
         "name": "GetTable",
-        "description": "[read-only] Reads an ABAP database table (TABL) at the version asked, with its source code, or its package (DEVC), person responsible and description. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
-        "schema": "56e382be8ae0d7610b85b90097396b8da074ede0210ff54d6796989fb39ac0b7"
+        "description": "[read-only] Reads an ABAP database table (TABL) at the version asked, with its source code, or its package (DEVC), person responsible and description. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
+        "schema": "21d52dbe54dfd5309cc6d4898fb296412188f5a185bb1f6513fd7801e8a1cf76"
       },
       {
         "name": "UpdateTable",
@@ -620,8 +620,8 @@
       },
       {
         "name": "GetStructure",
-        "description": "[read-only] Reads an ABAP structure (TABL) at the version asked, with its source code, or its package (DEVC), person responsible and description. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
-        "schema": "5fe6dc26ff99b3ecb97752dd4d9e637c907bb02476182062d0434f9476e9d5cc"
+        "description": "[read-only] Reads an ABAP structure (TABL) at the version asked, with its source code, or its package (DEVC), person responsible and description. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
+        "schema": "610d2b22225cc9c6e084c2dc4609233db5f48e018d1a1865c88dee5086006bbb"
       },
       {
         "name": "UpdateStructure",
@@ -640,8 +640,8 @@
       },
       {
         "name": "GetDdl",
-        "description": "[read-only] Reads the current source code of a CDS view (DDLS) or classic DDL view, or its metadata. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
-        "schema": "4550649c562a1358c1432d9c63a339995ac8e90151d7c11f1746633becf26d60"
+        "description": "[read-only] Reads the current source code of a CDS view (DDLS) or classic DDL view, or its metadata. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
+        "schema": "2d861d3c072cb663600ac7c19121e8e7e69473f3c57c52a06aa7d356ca756fd4"
       },
       {
         "name": "UpdateDdl",
@@ -660,8 +660,8 @@
       },
       {
         "name": "GetServiceDefinition",
-        "description": "[read-only] Reads the current source code of a service definition (SRVD), or its metadata. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
-        "schema": "a2ef83786280e310371a16037a54bcd3584e188999ae21826f6451a64737747a"
+        "description": "[read-only] Reads the current source code of a service definition (SRVD), or its metadata. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
+        "schema": "1a4a255f90f1f9e75f5e2d6ffbb5041a1a92ff88a570a066e308dac7560f3c64"
       },
       {
         "name": "UpdateServiceDefinition",
@@ -680,13 +680,13 @@
       },
       {
         "name": "ListServiceBindingTypes",
-        "description": "[read-only] Lists the service binding (SRVB) types the system offers, such as OData V2 and OData V4, in the format asked. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "description": "[read-only] Lists the service binding (SRVB) types the system offers, such as OData V2 and OData V4, in the format asked. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
         "schema": "83c7a5ff7ec154c5916d4649210a095ba3691e40529d4c1c575d5dc2326f84e4"
       },
       {
         "name": "GetServiceBinding",
-        "description": "[read-only] Reads an OData service binding (SRVB) at its active version, with its binding definition, or its package (DEVC), person responsible and description, in the format asked. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
-        "schema": "d2063a1090c97773af20a6843d6289ac6d0ebe418e9cb44d5012fff99039aaf3"
+        "description": "[read-only] Reads an OData service binding (SRVB) at its active version, with its binding definition, or its package (DEVC), person responsible and description, in the format asked. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
+        "schema": "acd84ab7aa2056481e7a305a13b93c80cb67d5643caaf3e8c5ee14d5ca06a144"
       },
       {
         "name": "UpdateServiceBinding",
@@ -705,8 +705,8 @@
       },
       {
         "name": "GetClass",
-        "description": "[read-only] Reads the current source code of an ABAP class (CLAS), or its metadata. The local definitions, local types and implementations, local macros and local test classes of the class have read tools of their own. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
-        "schema": "d85c88f6dc3ec596ea8c77288c1d2bf2802f5f216d29dd6e01cf471f4b89e7f4"
+        "description": "[read-only] Reads the current source code of an ABAP class (CLAS), or its metadata. The local definitions, local types and implementations, local macros and local test classes of the class have read tools of their own. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
+        "schema": "7c6f4d1282f9655c99b9b03153a96e6d5523345e830e4f06e1d72ab3ead95469"
       },
       {
         "name": "CreateClass",
@@ -825,8 +825,8 @@
       },
       {
         "name": "GetLocalTestClass",
-        "description": "[read-only] Reads the local test classes of an ABAP class (CLAS). With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
-        "schema": "55dc022d5e6b087225e48be52d9d5af3824d84f2e939842eff136e61a6f2f926"
+        "description": "[read-only] Reads the local test classes of an ABAP class (CLAS). With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
+        "schema": "00edd89b95e0155011ebe102cd9543e40bf593f6f12c71e6b916aef6dc133ab1"
       },
       {
         "name": "UpdateLocalTestClass",
@@ -840,8 +840,8 @@
       },
       {
         "name": "GetLocalTypes",
-        "description": "[read-only] Reads the local types and implementations of an ABAP class (CLAS). With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
-        "schema": "55dc022d5e6b087225e48be52d9d5af3824d84f2e939842eff136e61a6f2f926"
+        "description": "[read-only] Reads the local types and implementations of an ABAP class (CLAS). With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
+        "schema": "00edd89b95e0155011ebe102cd9543e40bf593f6f12c71e6b916aef6dc133ab1"
       },
       {
         "name": "UpdateLocalTypes",
@@ -855,8 +855,8 @@
       },
       {
         "name": "GetLocalDefinitions",
-        "description": "[read-only] Reads the local definitions of an ABAP class (CLAS). With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
-        "schema": "55dc022d5e6b087225e48be52d9d5af3824d84f2e939842eff136e61a6f2f926"
+        "description": "[read-only] Reads the local definitions of an ABAP class (CLAS). With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
+        "schema": "00edd89b95e0155011ebe102cd9543e40bf593f6f12c71e6b916aef6dc133ab1"
       },
       {
         "name": "UpdateLocalDefinitions",
@@ -870,8 +870,8 @@
       },
       {
         "name": "GetLocalMacros",
-        "description": "[read-only] Reads the local macros of an ABAP class (CLAS). With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
-        "schema": "55dc022d5e6b087225e48be52d9d5af3824d84f2e939842eff136e61a6f2f926"
+        "description": "[read-only] Reads the local macros of an ABAP class (CLAS). With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
+        "schema": "00edd89b95e0155011ebe102cd9543e40bf593f6f12c71e6b916aef6dc133ab1"
       },
       {
         "name": "UpdateLocalMacros",
@@ -945,8 +945,8 @@
       },
       {
         "name": "GetProgram",
-        "description": "[read-only] Reads the current source code of an ABAP program (PROG) or report, on ABAP Cloud one of SAP's standard programs, or its metadata. Each include of the program is an object of its own, with a read tool of its own. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
-        "schema": "1709c768ce2c919b37e1544399db71c4e0d02a3ec6f15f928edd17af6ee0098f"
+        "description": "[read-only] Reads the current source code of an ABAP program (PROG) or report, on ABAP Cloud one of SAP's standard programs, or its metadata. Each include of the program is an object of its own, with a read tool of its own. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
+        "schema": "f5bba381b8402bdb503305410bdd1b9354c67585054649307d7c4fef08c02c5d"
       },
       {
         "name": "UpdateProgram",
@@ -965,8 +965,8 @@
       },
       {
         "name": "GetInterface",
-        "description": "[read-only] Reads the current source code of an ABAP interface (INTF), or its metadata. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
-        "schema": "ddeb73706d4cedfdff712729d50b9c5e594a962e7e216f955db4dc2cf17ebd3b"
+        "description": "[read-only] Reads the current source code of an ABAP interface (INTF), or its metadata. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
+        "schema": "1bcf9329a08850e3035dafd13a606c0a546cb70c8ad85ff0724e5786f198f25a"
       },
       {
         "name": "UpdateInterface",
@@ -985,8 +985,8 @@
       },
       {
         "name": "GetFunctionGroup",
-        "description": "[read-only] Reads the source of an ABAP function group (FUGR) — its main program (PROG), the function pool that includes the group's TOP and function-module includes (PROG) — or its metadata. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
-        "schema": "9c3399ce56b65ded03850ad3d9e483e927949049df0f4c71701d1d0ebe3755a8"
+        "description": "[read-only] Reads the source of an ABAP function group (FUGR) — its main program (PROG), the function pool that includes the group's TOP and function-module includes (PROG) — or its metadata. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
+        "schema": "682dd86a391d405fa4960e37dc2cb2bae47f084dc1fdf7b7b3f128b4c5c6d0b8"
       },
       {
         "name": "UpdateFunctionGroup",
@@ -1005,8 +1005,8 @@
       },
       {
         "name": "GetFunctionModule",
-        "description": "[read-only] Reads the current source code of an ABAP function module (FUGR), BAPI and RFC-enabled ones too, with its parameter signature, or its metadata. When part is metadata and function_group_name is given, with envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
-        "schema": "9bedbf233fe2a49ab0501d5366e9236a7f1e3c613738d0039fc0465df5b51442"
+        "description": "[read-only] Reads the current source code of an ABAP function module (FUGR), BAPI and RFC-enabled ones too, with its parameter signature, or its metadata. When part is metadata and function_group_name is given, with envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
+        "schema": "2440d3274c65d2cfb313a38f6ab2383af6d0826a538fe777356b6e6fe706f668"
       },
       {
         "name": "UpdateFunctionModule",
@@ -1040,8 +1040,8 @@
       },
       {
         "name": "GetBehaviorDefinition",
-        "description": "[read-only] Reads the current source code of a RAP behavior definition (BDEF), or its metadata. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
-        "schema": "4a8ee40c9d37271bef6844fbae733aba51c16473552f93d043f6a92079703bfd"
+        "description": "[read-only] Reads the current source code of a RAP behavior definition (BDEF), or its metadata. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
+        "schema": "6f1a6c6191c6dab4e3b263c398e95d9a506abc580bf051e607adda919e5a3703"
       },
       {
         "name": "UpdateBehaviorDefinition",
@@ -1060,8 +1060,8 @@
       },
       {
         "name": "GetBehaviorImplementation",
-        "description": "[read-only] Reads the current source code of a RAP behavior implementation class (CLAS), or its metadata. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
-        "schema": "aa41636ac10128a54c13698fe2e6de0febbab4aa90efb0306504222442381f76"
+        "description": "[read-only] Reads the current source code of a RAP behavior implementation class (CLAS), or its metadata. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
+        "schema": "2df3236dd02feaf26a3d46f6334d5bf2d7eddbabd9356e201448eff0b5052f91"
       },
       {
         "name": "UpdateBehaviorImplementation",
@@ -1080,8 +1080,8 @@
       },
       {
         "name": "GetMetadataExtension",
-        "description": "[read-only] Reads the current source code of a CDS metadata extension (DDLX), or its metadata. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
-        "schema": "12b64f8cc5b75eb75c6d2ff0f563abaf824e87bbb707dbf6a5acb8c406095edf"
+        "description": "[read-only] Reads the current source code of a CDS metadata extension (DDLX), or its metadata. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
+        "schema": "9afac15c2e381cb127eb0888ee9f58781d4251a5b635b48bf623a78408259003"
       },
       {
         "name": "UpdateMetadataExtension",
@@ -1465,23 +1465,23 @@
       },
       {
         "name": "SearchObject",
-        "description": "[read-only] Finds ABAP repository objects by name or name pattern, of any type or of one: classes (CLAS), programs (PROG), tables (TABL), interfaces (INTF) and every other kind. Runs on an ABAP session of its own and answers its result in the call. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
-        "schema": "392bafc7b03f55298af783619ade188df2e9cbeca516e0e7e405e680c119e9f9"
+        "description": "[read-only] Finds ABAP repository objects by name or name pattern, of any type or of one: classes (CLAS), programs (PROG), tables (TABL), interfaces (INTF) and every other kind. Runs on an ABAP session of its own and answers its result in the call. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
+        "schema": "c1adbc128308b33f1b46b5a859fe38a0201ddf56fe7232465ed1740ffdcf1086"
       },
       {
         "name": "SearchSource",
-        "description": "[read-only] Searches ABAP source for a text: in the objects you name (a program (PROG) with its includes (PROG), a function group (FUGR), a class (CLAS)), or in packages (DEVC) when the object is unknown. Runs on an ABAP session of its own and answers its result in the call. The source search reads every source of the packages it is given, seconds per package and longer for a wide mask such as /FTI/*; where-used, an object's outline or a read of a known object come first. When packages is absent, with envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "description": "[read-only] Searches ABAP source for a text: in the objects you name (a program (PROG) with its includes (PROG), a function group (FUGR), a class (CLAS)), or in packages (DEVC) when the object is unknown. Runs on an ABAP session of its own and answers its result in the call. The source search reads every source of the packages it is given, seconds per package and longer for a wide mask such as /FTI/*; where-used, an object's outline or a read of a known object come first. When packages is absent, with envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
         "schema": "9af25bc9915f2c882e06829815949c25ba53a526b7f450fa234ab49ff976af9e"
       },
       {
         "name": "GetObjectsList",
         "description": "[read-only] Reads every object inside an ABAP program (PROG), function group (FUGR), class (CLAS), package (DEVC) or other composite object, down to its nested includes (PROG) and subcomponents. Runs on an ABAP session of its own and answers its result in the call.",
-        "schema": "289b562247cc5fb1a24883e2ec731202e1ccaaffbb21ae33c776941b29f20e28"
+        "schema": "d6bd301007e7c25ff18b5c650972b85cb9cfbaf315d16788844dea95803672bc"
       },
       {
         "name": "GetObjectsByType",
-        "description": "[read-only] Reads the objects of one type, such as classes (CLAS), tables (TABL), programs (PROG) or interfaces (INTF), in an ABAP package (DEVC) or other composite object. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
-        "schema": "f2a48df3e4b8b7b0e428d850e81afee7b107d0b034b96064df608a3683f1a1ce"
+        "description": "[read-only] Reads the objects of one type, such as classes (CLAS), tables (TABL), programs (PROG) or interfaces (INTF), in an ABAP package (DEVC) or other composite object. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
+        "schema": "347430135a4448f02751c8de12bb2be4bd35b9f59e02e314cd042aae0159e014"
       },
       {
         "name": "ListLeftoverSessions",

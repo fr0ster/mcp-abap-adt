@@ -32,7 +32,7 @@ import { lineCountOf, withLfLineEnds } from './sourceRange';
 
 /** What `part: "size"` adds to a read's description. */
 export const SIZE_PART_WORDS =
-  '"size" the size of the source alone, from the same one read: its address, version, bytes, lines, source_hash and the etag SAP sent, no text.';
+  '"size" the source\'s address, version, bytes, lines, source_hash and SAP\'s etag, from one read, no text.';
 
 /** The `part` field of a source read that also answers metadata. */
 export const READ_PART_SIZED_FIELD = z
@@ -40,7 +40,7 @@ export const READ_PART_SIZED_FIELD = z
   .default('source')
   .optional()
   .describe(
-    `The document to read: "source" (default) the source code, "metadata" the ADT metadata document (package, responsible, description, ...), ${SIZE_PART_WORDS}`,
+    `"source" (default) the source code; "metadata" the ADT metadata document (package, responsible, description, ...); ${SIZE_PART_WORDS}`,
   );
 
 /** The `part` field of a source read with no metadata (a class's local include). */
@@ -48,9 +48,7 @@ export const SOURCE_PART_SIZED_FIELD = z
   .enum(['source', 'size'])
   .default('source')
   .optional()
-  .describe(
-    `What to read: "source" (default) the source code, ${SIZE_PART_WORDS}`,
-  );
+  .describe(`"source" (default) the source code; ${SIZE_PART_WORDS}`);
 
 /**
  * What refuses a size read before its GET: a line range with it

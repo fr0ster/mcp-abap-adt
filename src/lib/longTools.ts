@@ -120,7 +120,7 @@ export function backgroundNotForRunWords(tool: string, args: ToolArgs): string {
  * that read and cancel a run are named in the `background` parameter.
  */
 export const LONG_TOOL_ADVICE =
-  'Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives.';
+  'Runs on an ABAP session of its own; its result comes in the call. With background true the call gives a run_handle at once, and the result is read later under it.';
 
 /**
  * The words a listed tool's description carries where it is listed without
@@ -132,7 +132,7 @@ export const LONG_TOOL_IN_CALL_ADVICE =
 
 /** The `background` property of a listed full tool. */
 export const LONG_BACKGROUND_DESCRIPTION =
-  'Default false: the call answers the result itself, however long the read takes. true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; GetBackgroundRun answers its result once, and DiscardBackgroundRun cancels it while it runs. Over Streamable HTTP without the state_handle of a long session, true is refused.';
+  "false (default): the result comes in the call, however long the read takes. true: the read goes on in the background and the call answers a run_handle at once; GetBackgroundRun answers its result once, DiscardBackgroundRun cancels it while it runs. Over Streamable HTTP, true without a long session's state_handle is refused.";
 
 /** The `background` field of a listed full tool's zod input schema. */
 export const LONG_BACKGROUND_FIELD = z

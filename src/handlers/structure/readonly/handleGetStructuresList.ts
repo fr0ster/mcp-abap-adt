@@ -109,7 +109,7 @@ const FIELDS = {
     .default(true)
     .optional()
     .describe(
-      '[read-only] Also find extension (append) structures via where-used (objects that `extend type <this> with …`). Default true. Set false to skip the (slower) where-used lookups and return includes only.',
+      'Also find extension (append) structures via where-used (objects that `extend type <this> with …`). Default true. Set false to skip the (slower) where-used lookups and return includes only.',
     ),
   ...ASSEMBLED_DETAIL_SHAPE,
 };

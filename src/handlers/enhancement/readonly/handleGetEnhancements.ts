@@ -1222,7 +1222,7 @@ export const TOOL_DEFINITION = {
       .string()
       .optional()
       .describe(
-        '[read-only] Type of the ABAP object. A class enhancement (ENHO/XH) is not listed: it is among the users of the class.',
+        'Type of the ABAP object. A class enhancement (ENHO/XH) is not listed: it is among the users of the class.',
       ),
     objects: z
       .array(
@@ -1233,25 +1233,23 @@ export const TOOL_DEFINITION = {
       )
       .optional()
       .describe(
-        '[read-only] Several objects, read together (give this or object_name and object_type)',
+        'Several objects, read together (give this or object_name and object_type)',
       ),
     program: z
       .string()
       .optional()
-      .describe(
-        "[read-only] An include's main program, when its metadata names none",
-      ),
+      .describe("An include's main program, when its metadata names none"),
     include_nested: z
       .boolean()
       .optional()
       .describe(
-        '[read-only] true: also the enhancements of every include of a program or function group, the includes of its function modules left out: read each of those by name, as an include',
+        'true: also the enhancements of every include of a program or function group, the includes of its function modules left out: read each of those by name, as an include',
       ),
     detailed: z
       .boolean()
       .optional()
       .describe(
-        '[read-only] true: every field of each enhancement, as read; false (default): each enhancement by name, type, source and the anchor of its plug-in (option, mode, position). Either way every object read is answered, one without enhancements with total_enhancements 0',
+        'true: every field of each enhancement, as read; false (default): each enhancement by name, type, source and the anchor of its plug-in (option, mode, position). Either way every object read is answered, one without enhancements with total_enhancements 0',
       ),
     max_includes: z
       .number()
@@ -1259,7 +1257,7 @@ export const TOOL_DEFINITION = {
       .nonnegative()
       .optional()
       .describe(
-        '[read-only] With include_nested true, the number of includes to read. Use 0 to read none. Omit to read every include found.',
+        'With include_nested true, the number of includes to read. Use 0 to read none. Omit to read every include found.',
       ),
     ...ASSEMBLED_DETAIL_SHAPE,
   }),

@@ -228,25 +228,23 @@ export const TOOL_DEFINITION = {
     ),
   }),
   inputSchema: z.object({
-    parent_name: z.string().describe('[read-only] Parent object name'),
-    parent_tech_name: z.string().describe('[read-only] Parent technical name'),
-    parent_type: z.string().describe('[read-only] Parent object type'),
+    parent_name: z.string().describe('Parent object name'),
+    parent_tech_name: z.string().describe('Parent technical name'),
+    parent_type: z.string().describe('Parent object type'),
     node_id: z
       .string()
-      .describe(
-        '[read-only] Numeric node ID from GetObjectStructure, not an object type.',
-      ),
+      .describe('Numeric node ID from GetObjectStructure, not an object type.'),
     format: z
       .string()
       .optional()
       .describe(
-        "[read-only] Output format: 'parsed' (default). 'raw' is accepted for backward compatibility and answers the same TSV.",
+        "Output format: 'parsed' (default). 'raw' is accepted for backward compatibility and answers the same TSV.",
       ),
     with_short_descriptions: z
       .boolean()
       .optional()
       .describe(
-        '[read-only] Include short descriptions (default true): a description column on each row',
+        'Include short descriptions (default true): a description column on each row',
       ),
   }),
 } as const;

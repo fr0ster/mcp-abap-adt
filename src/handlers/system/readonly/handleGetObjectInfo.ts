@@ -93,42 +93,40 @@ const FIELDS = {
     .string()
     .optional()
     .describe(
-      '[read-only] Parent object type (e.g. DEVC/K, CLAS/OC, PROG/P); with parent_name, or give objects',
+      'Parent object type, an ADT type code; with parent_name, or give objects',
     ),
-  parent_name: z.string().optional().describe('[read-only] Parent object name'),
+  parent_name: z.string().optional().describe('Parent object name'),
   objects: z
     .array(
       z.object({
-        object_type: z
-          .string()
-          .describe('Object type (e.g. DEVC/K, CLAS/OC, PROG/P)'),
+        object_type: z.string().describe('Object type, an ADT type code'),
         object_name: z.string().describe('Object name'),
       }),
     )
     .optional()
     .describe(
-      '[read-only] Several objects, read together (give this or parent_type and parent_name)',
+      'Several objects, read together (give this or parent_type and parent_name)',
     ),
   maxDepth: z
     .number()
     .int()
     .optional()
     .describe(
-      "[read-only] Maximum tree depth; absent, every level. 0 is the object alone. Every object's own type folders and their contents are shown at depth 1; a higher value only descends further for PACKAGES, expanding nested subpackages that many tiers deep — no captured node-structure document shows a non-package object usefully recursable beyond its own type folders, so other object types stay at one tier whatever the value.",
+      "Maximum tree depth; absent, every level. 0 is the object alone. Every object's own type folders and their contents are shown at depth 1; a higher value only descends further for PACKAGES, expanding nested subpackages that many tiers deep — no captured node-structure document shows a non-package object usefully recursable beyond its own type folders, so other object types stay at one tier whatever the value.",
     ),
   enrich: z
     .boolean()
     .default(true)
     .optional()
     .describe(
-      '[read-only] Whether to add description and package via SearchObject (default true)',
+      'Whether to add description and package via SearchObject (default true)',
     ),
   include_descriptions: z
     .boolean()
     .default(false)
     .optional()
     .describe(
-      "[read-only] Include each leaf's description, read from the leaf's metadata once the structure is read: one more read per leaf (in ADT batch envelopes where the system serves them), which on a large tree takes most of the call (default false)",
+      "Include each leaf's description, read from the leaf's metadata once the structure is read: one more read per leaf (in ADT batch envelopes where the system serves them), which on a large tree takes most of the call (default false)",
     ),
   ...ASSEMBLED_DETAIL_SHAPE,
 };

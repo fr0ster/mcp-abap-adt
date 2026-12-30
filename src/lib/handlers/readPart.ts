@@ -11,7 +11,7 @@ export type ReadPart = 'source' | 'metadata';
 
 /** The `part` property of a `Get<Type>` input schema. */
 const READ_PART_WORDS =
-  'The document to read: "source" (default) the source code, "metadata" the ADT metadata document (package, responsible, description, ...).';
+  '"source" (default) the source code; "metadata" the ADT metadata document (package, responsible, description, ...).';
 
 /** The `part` field of a `Get<Type>` zod input schema. */
 export const READ_PART_FIELD = z

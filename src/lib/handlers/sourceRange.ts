@@ -38,9 +38,7 @@ export const START_LINE_FIELD = z
   .int()
   .min(1)
   .optional()
-  .describe(
-    'First line of the source to answer, from 1. Without it, from the first line.',
-  );
+  .describe('First source line to answer, from 1; absent: the first.');
 
 /** The `end_line` field of a source read's zod input schema. */
 export const END_LINE_FIELD = z
@@ -48,9 +46,7 @@ export const END_LINE_FIELD = z
   .int()
   .min(1)
   .optional()
-  .describe(
-    'Last line of the source to answer, included. Without it, to the last line.',
-  );
+  .describe('Last source line to answer, included; absent: the last.');
 
 /** A source read's range fields, spread into its input schema. */
 export const SOURCE_RANGE_SHAPE = {

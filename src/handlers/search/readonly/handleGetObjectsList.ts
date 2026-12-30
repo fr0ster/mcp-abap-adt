@@ -52,34 +52,29 @@ const FIELDS = {
     .string()
     .optional()
     .describe(
-      '[read-only] Parent object name (with parent_tech_name and parent_type; or give objects)',
+      'Parent object name (with parent_tech_name and parent_type; or give objects)',
     ),
-  parent_tech_name: z
-    .string()
-    .optional()
-    .describe('[read-only] Parent technical name'),
+  parent_tech_name: z.string().optional().describe('Parent technical name'),
   parent_type: z
     .string()
     .optional()
-    .describe('[read-only] Parent object type (e.g. PROG/P, FUGR)'),
+    .describe('Parent object type, an ADT type code'),
   objects: z
     .array(
       z.object({
         parent_type: z
           .string()
-          .describe('Parent object type (e.g. PROG/P, FUGR)'),
+          .describe('Parent object type, an ADT type code'),
         parent_name: z.string().describe('Parent object name'),
       }),
     )
     .optional()
-    .describe(
-      '[read-only] Several parents, read together (give this or parent_name)',
-    ),
+    .describe('Several parents, read together (give this or parent_name)'),
   with_short_descriptions: z
     .boolean()
     .optional()
     .describe(
-      "[read-only] With detail medium or full: read each object's description from its metadata (default: true)",
+      "With detail medium or full: read each object's description from its metadata (default: true)",
     ),
   ...ASSEMBLED_DETAIL_SHAPE,
 };

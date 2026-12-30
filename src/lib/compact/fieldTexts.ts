@@ -79,7 +79,7 @@ export const FIELD_TEXTS = {
       /** SC8: one lead, a tail per kind of action, the HTTP clause once. */
       background: {
         lead: 'Default false: the result comes in the call, however long it takes.',
-        read: 'true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; HandlerScript run_get answers its result once, run_discard cancels the background run while it runs.',
+        read: 'true: the read goes on in the background and the call answers a run_handle at once; HandlerScript run_get answers its result once, run_discard cancels the background run while it runs.',
         run: 'true: the run goes on in the background on an ABAP session of its own and the call answers at once with a run_handle; HandlerScript run_get answers its result once, run_discard removes it. A started run cannot be stopped.',
         http: 'Over Streamable HTTP, true needs the state_handle of a long session.',
       },

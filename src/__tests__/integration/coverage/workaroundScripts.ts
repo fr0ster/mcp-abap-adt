@@ -657,16 +657,19 @@ export function assertHelperDeleted(result: unknown, prefix: string): void {
 /**
  * One server for the cases of the describe it is called in: `binary` with
  * `flags`, started before them and closed after. The case calls the answer
- * to get it; where script runs cannot run here the case skips.
+ * to get it; where script runs cannot run here the case skips. With
+ * `rfcScript`, on that script's RFC route (`startScriptServer`).
  */
 export function serverFor(
   binary: Binary,
   flags: readonly string[],
+  rfcScript?: string,
+  choice?: RfcChoice,
 ): () => ScriptServer | undefined {
   let started: ScriptServer | undefined;
   before(async () => {
     if (!scriptRunsSupported()) return;
-    started = await startScriptServer(binary, flags);
+    started = await startScriptServer(binary, flags, rfcScript, choice);
   });
   after(async () => {
     const ending = started;

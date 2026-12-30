@@ -98,8 +98,8 @@ import {
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { type JsonValue, jsonFields } from '../../../lib/json';
 import { analyseException } from '../../../lib/readings';
+import { libraryScriptServed } from '../../../lib/resources/libraryScript';
 import { toolFields, type ViewTool } from '../../../lib/resources/providerView';
-import { canRunScripts } from '../../../lib/resources/scriptStart';
 import {
   ASSEMBLED_DETAIL_SHAPE,
   detailOf,
@@ -841,17 +841,6 @@ interface WhereUsedRead {
 /** The library script that reads callers and message uses from SAP's cross-reference index. */
 export const READ_CALLERS_URI = 'mcp-abap://library/workaround/read-callers.js';
 
-/**
- * Whether this server lists the library script `uri` to the caller: a
- * pointer names a script only where the model can find and run it.
- */
-function libraryListed(context: HandlerContext, uri: string): boolean {
-  return (
-    context.resources?.listProvided().some((entry) => entry.uri === uri) ??
-    false
-  );
-}
-
 /** The main type SAP gives a customer-exit function group, and so what is in it. */
 const EXIT_GROUP_TYPE: AdtSearchType = 'FUGS';
 
@@ -885,10 +874,7 @@ function callersRoute(
   sql: boolean,
 ): string | undefined {
   const tools = context.servedTools?.();
-  if (
-    libraryListed(context, READ_CALLERS_URI) &&
-    (tools === undefined || canRunScripts(tools))
-  ) {
+  if (libraryScriptServed(context, READ_CALLERS_URI)) {
     return `run ${READ_CALLERS_URI} with args { modules: ['${module}'] }`;
   }
   const reader = SQL_TOOLS.find((name) => {

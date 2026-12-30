@@ -27,14 +27,11 @@ import {
   createBatchAvailability,
   NO_BATCH_ENDPOINT_STATUS,
 } from '../../../lib/batch/availability';
-import type {
-  ListedResource,
-  ResourceTools,
-} from '../../../lib/resources/port';
 import { type ViewTool, viewToolOf } from '../../../lib/resources/providerView';
 import { declareSystemKind } from '../../../lib/systemKind';
 import { corpusBody } from '../../helpers/adtCorpus';
 import { CALL_EXTRA, type CallExtra } from '../../helpers/callExtra';
+import { resourcesListing } from '../../helpers/listedResources';
 import {
   type RecordedRequest,
   recordingConnection,
@@ -67,28 +64,6 @@ function noBatch() {
   const availability = createBatchAvailability();
   availability.noteOuterStatus(NO_BATCH_ENDPOINT_STATUS);
   return availability;
-}
-
-/** The resource port of a server whose providers list `uris`; nothing else is asked of it. */
-function resourcesListing(uris: readonly string[]): ResourceTools {
-  const listed: readonly ListedResource[] = uris.map((uri) => ({
-    uri,
-    kind: 'script',
-    scope: 'provider',
-    mime_type: 'text/javascript',
-    bytes: 0,
-  }));
-  const unused = () => Promise.reject(new Error('not asked in this test'));
-  return {
-    read: unused,
-    write: unused,
-    list: unused,
-    listProvided: () => listed,
-    ownScripts: unused,
-    libraryScripts: () => [],
-    setKind: 'core',
-    discard: unused,
-  };
 }
 
 /** One call of GetWhereUsed with `args`, the library listing `uris`, on a connection answering `documents`. */

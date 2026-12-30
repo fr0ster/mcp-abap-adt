@@ -36,15 +36,7 @@ const UPLOADED = {
   data: '<?xml version="1.0" encoding="utf-8"?><actions:actionResult status="OK" xmlns:actions="http://www.sap.com/adt/actions"><actions:message><actions:shortText>The file is uploaded successfully</actions:shortText></actions:message></actions:actionResult>',
 };
 
-/** The search that tells the form's kind, asked before every update. */
-const KIND_SEARCH = {
-  method: 'GET',
-  url: '/sap/bc/adt/repository/informationsystem/search?operation=quickSearch&query=ZPIN&objectType=SFPF',
-  headers: { Accept: 'application/xml' },
-  body: undefined,
-};
-
-/** Its answer: a form ADT writes. */
+/** The answer to the search that tells the form's kind, asked before every update: a form ADT writes. */
 const NEW_FORM = { status: 200, data: newFormHit('ZPIN') };
 
 /** The answer's text. */
@@ -89,7 +81,12 @@ pinCases([
     ],
     ran: (answer) => assert.equal(answer.isError, false, textOf(answer)),
     expected: [
-      KIND_SEARCH,
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/repository/informationsystem/search?operation=quickSearch&query=ZPIN&objectType=SFPF',
+        headers: { Accept: 'application/xml' },
+        body: undefined,
+      },
       {
         method: 'POST',
         url: '/sap/bc/adt/formobjects/sfpf5f/zpin?_action=LOCK&accessMode=MODIFY',
@@ -304,7 +301,12 @@ pinCases([
     ran: (answer) => assert.equal(answer.isError, false, textOf(answer)),
     answers: [NEW_FORM],
     expected: [
-      KIND_SEARCH,
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/repository/informationsystem/search?operation=quickSearch&query=ZPIN&objectType=SFPF',
+        headers: { Accept: 'application/xml' },
+        body: undefined,
+      },
       {
         method: 'PUT',
         url: '/sap/bc/adt/formobjects/sfpf5f/zpin?lockHandle=B92E65858E83454C783181344F429D4BFD8E395D',
@@ -336,7 +338,12 @@ pinCases([
     ],
     ran: (answer) => assert.equal(answer.isError, false, textOf(answer)),
     expected: [
-      KIND_SEARCH,
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/repository/informationsystem/search?operation=quickSearch&query=ZPIN&objectType=SFPF',
+        headers: { Accept: 'application/xml' },
+        body: undefined,
+      },
       {
         method: 'GET',
         url: '/sap/bc/adt/formobjects/sfpf5f/zpin/source/main?version=inactive',
@@ -384,7 +391,12 @@ pinCases([
     answers: [NEW_FORM, SOURCE_WITH_ETAG, undefined, SOURCE_NAMING_NEW],
     ran: (answer) => assert.equal(answer.isError, false, textOf(answer)),
     expected: [
-      KIND_SEARCH,
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/repository/informationsystem/search?operation=quickSearch&query=ZPIN&objectType=SFPF',
+        headers: { Accept: 'application/xml' },
+        body: undefined,
+      },
       {
         method: 'GET',
         url: '/sap/bc/adt/formobjects/sfpf5f/zpin/source/main?version=inactive',

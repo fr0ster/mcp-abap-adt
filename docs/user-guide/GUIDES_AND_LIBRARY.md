@@ -1111,14 +1111,14 @@ tools of this server, stopping at the first failed step.
 
 ### workaround
 
-Twelve scripts, each in a core and a compact version: `read-class-enhancement`, the worked example of
+Scripts, each in a core and a compact version: `read-class-enhancement`, the worked example of
 the helper-class workaround (`mcp-abap://guide/workaround/helper-class` names it where the library
 serves it); `read-version-history`, the executable form of the version-history workaround
 (`mcp-abap://guide/workaround/version-history` names it where the library serves it);
 `read-application-logs` and `background-jobs` (named by `workaround/logs`), `read-documentation` and
 `read-sapscript-texts` (`workaround/texts`), `read-field-catalog` (`workaround/field-catalog`) and
 `read-transport-keys` (`workaround/transport-keys`), each named by its workaround where the library
-serves it; `screens`, which reads the screens of programs and writes one; `read-modifications`, SAP's log of modifications; `read-enhancements`, the implementations of BAdIs and customer exits; `search-exit-callers-in-source`, a customer exit's callers from its program's source (a heavy operation, run on the user's word); `read-program-enhancements`, every enhancement of a program from SAP's tables; and `read-callers`, who calls function modules and customer exits and where messages are sent, from SAP's cross-reference index. They are listed on premise on either set, `ro` included: the class tools are optional
+serves it; `screens`, which reads the screens of programs and writes one; `adobe-form`, which reads and writes one Adobe form of either kind; `read-modifications`, SAP's log of modifications; `read-enhancements`, the implementations of BAdIs and customer exits; `search-exit-callers-in-source`, a customer exit's callers from its program's source (a heavy operation, run on the user's word); `read-program-enhancements`, every enhancement of a program from SAP's tables; and `read-callers`, who calls function modules and customer exits and where messages are sent, from SAP's cross-reference index. They are listed on premise on either set, `ro` included: the class tools are optional
 (`[CreateClass]` …, compact `[HandlerWrite create]` …), a script that reads table rows uses the SQL read
 where it is served (`[GetSqlQuery]`, compact `[HandlerGetData]`), one that needs a function module
 calls it over RFC where the operator allows it (`@rfc [MODULE]`), and a helper class is created only
@@ -1626,6 +1626,51 @@ message — is the run's error as SAP gives it; nothing is retried.
 It returns `{ summary, data }`: `summary` `{ written: { program, screen, created }, transport?,
 generated, fields, flow_lines, class_name, deleted, delete_failed? }`; `data` the screen as SAP holds
 it after the write, read back in the read's shape without titles and field texts.
+
+
+#### adobe-form
+
+Answers and changes: one Adobe form (on premise), whichever kind it is — a **new** one, made through
+ADT with a service definition as its data provider, or a **classic** one, made in transaction SFP
+with an interface. The form tools refuse to write a classic form (`CLASSIC_ADOBE_FORM`): ADT would
+damage it. The run asks the repository search for the kind first; `summary` says it, with the
+`routes` taken.
+
+| `action` | New form | Classic form |
+|---|---|---|
+| `read` | the tools: source, layout, schema | `SVRS_GET_VERSION_SFPF_40` over RFC: the active version whole |
+| `copy` | refused: create it from what `read` gives | SFP over RFC |
+| `create` | the tools | SFP over RFC, with an interface of the type XML schema |
+| `update` | the tools: data provider, layout | a temporary class: the layouts of the languages given |
+| `activate` | the tools | the tools, this form alone |
+| `delete` | the tools | SFP over RFC, which also deletes the generated function modules |
+
+- **`action`**, **`name`** (required). `copy` takes `source`; `copy` and `create` take `package`;
+  `create` takes `kind` (`new` or `classic`), `description` and, classic, `interface`; `update` takes
+  `data_provider` and `layout` (new) or `layouts`, each `{ language, layout }` (classic); `read` takes
+  `version`; a write takes `activate`, a new form's write `transport`. An argument of another action
+  or kind is refused.
+- Example: `{ action: 'update', name: 'ZMY_FORM', layouts: [{ language: 'E', layout: '<xdp…' }],
+  activate: true }`.
+
+**What it needs for a classic form.** SFP runs through `ABAP4_CALL_TRANSACTION`: an RFC destination
+whose `rfc.allow` holds it (it can run any transaction the user may, so weigh that before allowing
+it). `read` needs `SVRS_GET_VERSION_SFPF_40` there; without it, or for the inactive version, ADT's one
+layout is answered and `unread` names the rest first. `create` needs the SQL read
+(`--enable-data-tools`) for the type of the interface: with one of the dictionary SFP ends in a
+short dump, so it is refused. What is missing is refused before anything is written.
+
+**Limits.** A classic form is copied, created, changed and deleted in `$TMP` alone: the request
+screen of a transportable package is not answered. `update` replaces layouts and adds none in a
+language beside those the form has; those it left are in `left`. `copy` and `create` overwrite no
+form. Each write is judged by reading the form back, not by the transaction's return code; where the
+form is not as asked, the run fails with SFP's messages (type, class and number).
+
+It returns `{ summary, data }`: `summary` holds `unread?`, `action`, `name`, `kind`, `package`,
+`routes` (`adt`, `sql`, `rfc-read`, `sfp-transaction`, `temporary-class`) and the action's own facts;
+`data` the documents of a `read` — new `{ source, layout, schema? }`, classic `{ interface?,
+descriptions?, layouts, document? }`, `document` the rest of the form as SAP writes it, its context
+included — and is empty after a write.
 
 #### read-modifications
 

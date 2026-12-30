@@ -22,8 +22,8 @@ object document), \`layout\` (the XDP) or \`schema\` (the XSD of the data provid
 (default) or \`inactive\`. SAP refuses \`inactive\` on a form with no inactive version: the layout
 read answers 422 "The model could not be retrieved from the database". Of a classic SFP form (no
 data provider) the \`source\` names its description, the \`metadata\` its package (\`packageRef\`)
-and the \`layout\` is its XDP; its \`schema\` is refused, and no tool reads its interface or its
-context or writes it: those are changed in SFP.`;
+and the \`layout\` is its XDP; its \`schema\` is refused, and a form tool reads neither its interface
+nor its context; its write is refused, the refusal naming what changes such a form.`;
 
 /**
  * Who prints an Adobe form, where its read and the source search are

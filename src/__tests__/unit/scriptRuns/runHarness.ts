@@ -778,6 +778,7 @@ export function memoryResources(): ResourceTools & {
     },
     list: async () => [],
     listProvided: () => [],
+    ownScripts: async () => ({ scripts: [], unread: false }),
     discard: async (uri) => uri,
   };
 }

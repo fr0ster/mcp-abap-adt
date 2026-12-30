@@ -9,6 +9,7 @@ import { throwIfRequestAborted } from '../requestSignal.js';
 import type { LiveSessionKeys, SessionKey } from '../state/sessionKeys.js';
 import {
   descriptionOf,
+  type FindableScripts,
   type IResourceStore,
   offeredResourceScopes,
   type ProviderKind,
@@ -29,6 +30,7 @@ import {
   PROMPT_FORMAT_WORDS,
   promptsThatNeed,
 } from './ownPrompts.js';
+import { listedScripts } from './ownScripts.js';
 import {
   matchesQuery,
   type ProviderEntry,
@@ -64,6 +66,8 @@ export interface ResourceTools {
   list(query?: string): Promise<readonly ListedResource[]>;
   /** The providers' resources alone, the store not asked. */
   listProvided(): readonly ListedResource[];
+  /** The user's own scripts the caller reaches, with their texts, for the script finder: the store's, no provider's. */
+  ownScripts(): Promise<FindableScripts>;
   /** The URI discarded. */
   discard(uri: string): Promise<string>;
 }
@@ -358,6 +362,15 @@ export function resourceTools(options: ResourceToolsOptions): ResourceTools {
       );
     },
     listProvided: provided,
+    async ownScripts() {
+      if (store === undefined) return { scripts: [], unread: false };
+      const found = await operation(
+        (key) =>
+          store.store.findableScripts?.(key) ?? listedScripts(store.store, key),
+      );
+      if (signal !== undefined) throwIfRequestAborted(signal);
+      return found;
+    },
     async discard(uri) {
       if (providerOf(uri) !== undefined || store === undefined) {
         throw new ServerRefusal('resource_not_available');

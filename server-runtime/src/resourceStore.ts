@@ -115,6 +115,7 @@ import {
 } from '@mcp-abap-adt/lib/embeddable';
 import type { SessionKey } from '@mcp-abap-adt/lib/state';
 import { type JsonValue, jsonAt, parseJson } from '@mcp-abap-adt/lib/utils';
+import { operatorScripts, scriptsOf } from './findableScripts.js';
 
 /** A store's constructor options. */
 export interface ResourceStoreOptions {
@@ -569,10 +570,10 @@ export class FileResourceStore {
     return undefined;
   }
 
-  /** Every valid record of every subdirectory; what fails the read's checks is skipped. */
-  async list(): Promise<readonly ResourceReference[]> {
+  /** Every valid record of `kinds`' subdirectories; what fails the read's checks is skipped. */
+  async list(kinds = STORED_KINDS): Promise<readonly ResourceReference[]> {
     const references: ResourceReference[] = [];
-    for (const kind of STORED_KINDS) {
+    for (const kind of kinds) {
       const sub = await this.reach(kind);
       if (sub === undefined) continue;
       const names = await readdir(sub.path);
@@ -946,6 +947,14 @@ export function standaloneResourceStore(
       ? [SESSION_RESOURCE_SCOPE]
       : [SESSION_RESOURCE_SCOPE, GLOBAL_RESOURCE_SCOPE],
   );
+  const read: IResourceStore['read'] = async (key, uri) => {
+    if (isOperatorScript(uri)) {
+      return namedDirectory === undefined
+        ? undefined
+        : readNamedScript(namedDirectory, uri, bound.bytes);
+    }
+    return (await memory.read(key, uri)) ?? files?.read(uri);
+  };
   return {
     scopes,
     write: async (
@@ -967,18 +976,20 @@ export function standaloneResourceStore(
         ? files.write(input)
         : memory.write(key, input);
     },
-    read: async (key, uri) => {
-      if (isOperatorScript(uri)) {
-        return namedDirectory === undefined
-          ? undefined
-          : readNamedScript(namedDirectory, uri, bound.bytes);
-      }
-      return (await memory.read(key, uri)) ?? files?.read(uri);
-    },
+    read,
     list: async (key) => [
       ...(await memory.list(key)),
       ...((await files?.list()) ?? []),
     ],
+    findableScripts: (key) =>
+      scriptsOf(
+        [
+          () => memory.list(key),
+          async () => (await files?.list(['script'])) ?? [],
+          () => operatorScripts(namedDirectory),
+        ],
+        (uri) => read(key, uri),
+      ),
     // An operator script's URI names no written resource: neither store
     // holds one at it, so it is never discarded.
     discard: async (key, uri) =>

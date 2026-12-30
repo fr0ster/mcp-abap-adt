@@ -14,8 +14,10 @@
  * is plain code: the words of the query found in a script's URI, its
  * description or its purpose; ties in catalogue order.
  *
- * The own scripts are asked of the store at each call, under the call's
- * session key; nothing of them is kept.
+ * The own scripts — saved ones and the operator's files — are asked of the
+ * store at each call, under the call's session key, and searched by their
+ * whole header (`ownScripts.ts`); nothing of them is kept. Scripts of one
+ * name are all answered where it is asked.
  */
 import * as z from 'zod';
 import { ServerRefusal, serverRefusalOf } from '../auth/serverRefusal.js';
@@ -28,7 +30,13 @@ import {
 import type { LibraryScriptInterface } from '../description/librarySection.js';
 import { defineTool, type HandlerEntry } from '../handlers/interfaces.js';
 import type { JsonObject } from '../json.js';
-import { type ListedResource, PROVIDER_SCOPE } from './port.js';
+import {
+  type Candidate,
+  type FoundScript,
+  OWN_SCRIPTS_PARTLY_UNREAD_WORDS,
+  ownCandidate,
+} from './ownScripts.js';
+import type { ResourceTools } from './port.js';
 import { matchesQuery, wordsOf } from './providers.js';
 import {
   type ProviderSetKind,
@@ -90,9 +98,6 @@ export function moreScriptsWords(
   return `${more} more ${more === 1 ? 'script matches' : 'scripts match'}: give ${countField(setKind)} ${all} to see them all.`;
 }
 
-/** The group the user's own scripts are answered in. */
-const OWN_GROUP = 'own';
-
 /** The scripts of `scripts` whose URI or words hold every word of `query`. */
 export function scriptsMatching(
   scripts: readonly LibraryScriptInterface[],
@@ -101,15 +106,6 @@ export function scriptsMatching(
   return scripts.filter(({ uri, header }) =>
     matchesQuery({ uri, description: header.description }, query),
   );
-}
-
-/** A script FindScript can answer: its short entry, and the words it is found by. */
-interface Candidate {
-  readonly entry: FoundScript;
-  /** Its URI, lower case. */
-  readonly uri: string;
-  /** Its description and purpose, lower case. */
-  readonly words: string;
 }
 
 /** Whether `character` is an ASCII or Unicode letter or digit. */
@@ -292,44 +288,48 @@ export function findScript(
             ...(here === undefined ? {} : { here }),
           },
           uri: uri.toLowerCase(),
+          names: [uri.toLowerCase()],
+          header,
           words: `${header.description}\n${script.purpose ?? ''}`.toLowerCase(),
         };
       });
-      const kept = own ? await ownScripts(context.resources) : [];
-      const all = [
-        ...shipped,
-        ...(kept ?? []).map(
-          (entry): Candidate => ({
-            entry,
-            uri: entry.uri.toLowerCase(),
-            words: entry.does.toLowerCase(),
-          }),
-        ),
-      ];
-      const unread = kept === undefined ? [OWN_SCRIPTS_UNREAD_WORDS] : [];
+      const kept = own
+        ? await ownScripts(context.resources)
+        : { scripts: [], unread: false };
+      const all = [...shipped, ...(kept?.scripts ?? [])];
+      const unread =
+        kept === undefined
+          ? [OWN_SCRIPTS_UNREAD_WORDS]
+          : kept.unread
+            ? [OWN_SCRIPTS_PARTLY_UNREAD_WORDS]
+            : [];
       const asked = query?.trim() ?? '';
       const name = asked.toLowerCase();
-      // A script's name or URI alone finds that script alone, whole.
+      const cap = limit ?? FIND_SCRIPT_LIMIT;
+      // A script's name or URI alone finds the scripts of that name alone, whole.
       const named = all.filter(
-        ({ uri }) =>
+        ({ names }) =>
           name !== '' &&
-          (uri === name ||
-            uri.endsWith(`/${name}.js`) ||
-            (name.endsWith('.js') && uri.endsWith(`/${name}`))),
+          names.some(
+            (each) =>
+              each === name ||
+              each.endsWith(`/${name}.js`) ||
+              (name.endsWith('.js') && each.endsWith(`/${name}`)),
+          ),
       );
-      const only = named.length === 1 ? named[0] : undefined;
-      if (only !== undefined) {
-        const described = scripts.find(
-          (script) => script.uri === only.entry.uri,
-        );
-        const whole: FoundScript =
-          described === undefined
-            ? only.entry
-            : wholeScript(described, only.entry);
+      if (named.length > 0) {
+        const more = Math.max(named.length - cap, 0);
+        const notes = [
+          ...(more > 0
+            ? [moreScriptsWords(more, named.length, view.setKind)]
+            : []),
+          ...unread,
+        ];
         return answer({
           run: runCallText(view.setKind, '{ script_uri: <uri>, args: { … } }'),
-          scripts: [whole],
-          ...(unread.length === 0 ? {} : { note: unread.join(' ') }),
+          scripts: named.slice(0, cap).map(wholeScript),
+          ...(more > 0 ? { more } : {}),
+          ...(notes.length === 0 ? {} : { note: notes.join(' ') }),
         });
       }
       const words = distinctWords(asked);
@@ -337,7 +337,6 @@ export function findScript(
         words.length === 0
           ? all.map((candidate) => ({ candidate, held: 0 }))
           : rankedByWords(all, words);
-      const cap = limit ?? FIND_SCRIPT_LIMIT;
       const shown = ranked.slice(0, cap);
       const more = ranked.length - shown.length;
       const notes = [
@@ -372,23 +371,24 @@ export function findScript(
   );
 }
 
-/** One script whole: what it does in full, what it returns, how it works, its args in words. */
-function wholeScript(
-  script: LibraryScriptInterface,
-  entry: FoundScript,
-): FoundScript {
-  const { does, args, returns } = scriptWords(script.header);
+/**
+ * One script whole: what it does in full, what it returns, how it works, its
+ * args in words; its short entry where no header of it could be read.
+ */
+function wholeScript({ entry, header }: Candidate): FoundScript {
+  if (header === undefined) return entry;
+  const { does, args, returns } = scriptWords(header);
   return {
     uri: entry.uri,
     group: entry.group,
     does,
     args,
     ...(returns === undefined ? {} : { returns }),
-    ...(script.here === undefined ? {} : { here: script.here }),
-    ...(script.header.input.description === undefined
+    ...(entry.here === undefined ? {} : { here: entry.here }),
+    ...(header.input.description === undefined
       ? {}
-      : { how: script.header.input.description }),
-    arg_descriptions: argDescriptions(script.header.input),
+      : { how: header.input.description }),
+    arg_descriptions: argDescriptions(header.input),
   };
 }
 
@@ -403,36 +403,23 @@ function answer(json: JsonObject): {
   };
 }
 
-/** A script as it is answered. */
-type FoundScript = {
-  readonly uri: string;
-  readonly group: string;
-  readonly does: string;
-  readonly args?: string;
-  readonly returns?: string;
-  readonly here?: string;
-  readonly how?: string;
-  readonly arg_descriptions?: Readonly<Record<string, string>>;
-};
-
-/** The user's own scripts the caller reaches; `undefined` where the store could not be read. */
-async function ownScripts(
-  resources: { list(): Promise<readonly ListedResource[]> } | undefined,
-): Promise<readonly FoundScript[] | undefined> {
+/**
+ * The user's own scripts the caller reaches, and whether some could not be
+ * read; `undefined` where the store could not be asked.
+ */
+async function ownScripts(resources: ResourceTools | undefined): Promise<
+  | {
+      readonly scripts: readonly Candidate[];
+      readonly unread: boolean;
+    }
+  | undefined
+> {
   if (resources === undefined) {
     throw new ServerRefusal('resource_store_unavailable');
   }
   try {
-    const listed = await resources.list();
-    return listed
-      .filter(
-        ({ kind, scope }) => kind === 'script' && scope !== PROVIDER_SCOPE,
-      )
-      .map(({ uri, description }) => ({
-        uri,
-        group: OWN_GROUP,
-        does: description ?? '',
-      }));
+    const { scripts, unread } = await resources.ownScripts();
+    return { scripts: scripts.map(ownCandidate), unread };
   } catch (error) {
     if (serverRefusalOf(error)?.code === 'resource_store_unavailable') {
       return undefined;

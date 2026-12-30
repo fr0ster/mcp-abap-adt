@@ -769,6 +769,11 @@ The `IResourceStore` contract
   one line (`isPrintableResourceText`), never parsed and not unique;
 - `read(key | undefined, uri)` → the record the caller reaches, or `undefined`;
 - `list(key | undefined)` → the resources the caller reaches;
+- `findableScripts?(key | undefined)` → `{ scripts, unread }`, the scripts the script finder looks
+  through, each a record with its text (since 26.6.0, optional): those `list` holds and any more the
+  caller may read and run that `list` leaves out, as this project's servers leave out the operator's
+  files; `unread` is true where a script or a place of them could not be read. Absent, the finder
+  reads the scripts `list` names;
 - `discard(key | undefined, uri)` → whether a resource the caller reaches was discarded;
 - `endSession(key)` → the session of the key ended: what the store kept for it alone may go.
 

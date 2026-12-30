@@ -121,8 +121,8 @@ stored resource always returns its URI; read the description back from the listi
   server's decision: on stdio one user; a local HTTP server, the machine's users; a
   published one, whoever it admits. It ends when a caller discards it or the operator removes
   its file.
-- **`operator`** — a file of `MCP_SCRIPT_DIR` (below): read by `ReadResource`, never listed by
-  `ListResources` and never discarded.
+- **`operator`** — a file of `MCP_SCRIPT_DIR` (below): read by `ReadResource`, found by
+  `FindScript` ([Finding a script](#finding-a-script)), never listed by `ListResources` and never discarded.
 - **`provider`** (since 26.6.0) — a resource a resource provider serves (below): listed, read and
   run, never written or discarded.
 
@@ -192,7 +192,7 @@ Set `MCP_SCRIPT_DIR` (also `--script-dir`, YAML `resources.script-dir`) to a dir
 `.js` file such as `analyze.js` directly in it. Read or run it using
 `mcp-abap://scripts/analyze.js`. Encode spaces as `%20` in the URI.
 The server reads the file on each access. These files are shared with authenticated
-callers allowed to use `ReadResource`.
+callers allowed to use `ReadResource`; `FindScript` answers their names and headers.
 
 When the user chooses to keep a working script, save it with `WriteScript({ script })` or
 `WriteResource` with `kind: script`. Use its URI and new `args` for later runs. Build on that code
@@ -713,6 +713,44 @@ What the server does with it:
 
 The script library's scripts all carry one
 ([the library README](../../script-library/README.md#the-header)).
+
+### Finding a script
+
+`FindScript` (compact: `HandlerScript` `find`) looks through three sources, each read at the call: the
+shipped script library, the scripts you saved, and the `.js` files of `MCP_SCRIPT_DIR`. Your own are
+answered in the group `own`, after the shipped ones where they match equally well.
+
+- **By name.** The name alone answers the script whole: what it does and returns, how it works and each
+  arg in words. The name is the header's `@script`, so a saved script needs no URI to be found; for a
+  file its file name does too, with or without `.js`. Scripts of one name are all answered, a shipped one
+  with yours: choose by `uri` and `group`.
+- **By words.** The words of a task are looked for in your script's name, its URI and its whole header:
+  `@description`, `@purpose` (one sentence on what it does, answered as `does` in a list; optional), the
+  names and descriptions in `@input` and `@output`, and every other tag.
+- **Without a header** a script is found by its file name, its URI or the description it was saved with.
+  One whose typed header cannot be read is found the same way, and its entry says so; a run of it is refused.
+- A link, a file larger than `--resource-max-mb` and one that is not UTF-8 are not found, as they are not
+  read. Where a folder or a script cannot be read, the others are answered and `note` says so.
+
+So a prompt can name your script and nothing else. With `collect-info.js` in `MCP_SCRIPT_DIR`:
+
+```js
+/**
+ * @script collect-info
+ * @purpose Collects what a review of a package needs.
+ * @description Reads the package's objects and stores their sources; returns the count and the URI.
+ * @input {
+ *   "type": "object",
+ *   "properties": {"package": {"type": "string", "description": "The package to review."}},
+ *   "required": ["package"]
+ * }
+ */
+```
+
+> The task is a review of this package. First collect the information: for this there is the script collect-info.
+
+The model calls `FindScript({ query: 'collect-info' })`, reads the arg `package` in the answer, and runs
+`RunScript({ script_uri: 'mcp-abap://scripts/collect-info.js', args: { package: … } })`.
 
 ### Which tools a script may call
 

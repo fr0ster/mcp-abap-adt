@@ -285,6 +285,12 @@ export const READING_BY_SLOT = {
   // `nameditem:namedItemList`.
   checkVariants: structured,
 
+  // Arrived with adt-clients 50.1.0, on the ATC check catalogue
+  // (`atcCheckCatalogueDocuments`), which no tool reads yet: the document as
+  // it came, the set's own shipped reading (`checkDefaults` answers JSON).
+  formTemplate: verbatim,
+  checkDefaults: verbatim,
+
   // Arrived with adt-clients 26.0.0: the ABAP and AMDP debuggers and memory
   // snapshots. Generic readings so a `resultsFor` over their sets gets
   // something rather than a throw; the debugger tools read through their own.

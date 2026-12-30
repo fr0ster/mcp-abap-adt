@@ -22,7 +22,12 @@ import {
   wireItself,
 } from '@mcp-abap-adt/adt-clients';
 import { buildObjectUri } from '@mcp-abap-adt/adt-clients/core';
-import type { IAdtError, IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
+import type {
+  AdtModernVariant,
+  IAdtError,
+  IAdtGroupActivationReference,
+  IAdtResponse,
+} from '@mcp-abap-adt/interfaces-adt';
 import type { IServerAdtClient } from '../../../lib/adtClientContract';
 import { withAdtHeaders } from '../../../lib/adtHeaders/withAdtHeaders';
 import { createAdtClient, createOnPremAdtClient } from '../../../lib/clients';
@@ -401,7 +406,7 @@ async function activateWithMainProgram(
     );
   }
   // The group the run activates, and the references its messages name.
-  const group: Parameters<typeof utils.activateObjectsGroup>[0] = [
+  const group: IAdtGroupActivationReference<AdtModernVariant>[] = [
     { type: 'FUGR/I', name: includeName, parentName: groupName },
     { type: 'FUGR/F', name: groupName },
     { type: 'FUGR/I', name: mainProgram, parentName: groupName },

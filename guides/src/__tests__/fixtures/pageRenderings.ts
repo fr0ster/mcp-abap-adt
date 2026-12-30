@@ -236,6 +236,9 @@
  * GetATCResult's tool pages re-recorded when the tool answered SAP's long
  * texts and took from / count (#497, 2026-12-29): its description and
  * schema.
+ * ActivateObjects' tool pages re-recorded when its preaudit description said
+ * the server posts the listed references again with false (#500,
+ * 2026-12-30).
  */
 export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'core library mcp-abap://guide/index':
@@ -833,7 +836,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny library mcp-abap://guide/tool/RuntimeRunProgram':
     '531ccb0a89883b2a8979fec2807612e0fc75db001a837453dd4e5cbf0cbe83f9',
   'tiny library mcp-abap://guide/tool/ActivateObjects':
-    'ae95facd0c096f3c02f791670332a459b44d09ead99b01c4ba076d3a70d69150',
+    '5a74c768deb32a1e8e9971416fbaacbde367045443377897c8059a8fc69ba6a9',
   'tiny library mcp-abap://guide/tool/ActivateDomain':
     'c303174474189cff222bb55a467266c5922b2a05c66c507a8c37006021190f3f',
   'tiny library mcp-abap://guide/tool/ActivateTableType':
@@ -1509,7 +1512,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny alone mcp-abap://guide/tool/RuntimeRunProgram':
     '531ccb0a89883b2a8979fec2807612e0fc75db001a837453dd4e5cbf0cbe83f9',
   'tiny alone mcp-abap://guide/tool/ActivateObjects':
-    'ae95facd0c096f3c02f791670332a459b44d09ead99b01c4ba076d3a70d69150',
+    '5a74c768deb32a1e8e9971416fbaacbde367045443377897c8059a8fc69ba6a9',
   'tiny alone mcp-abap://guide/tool/ActivateDomain':
     'c303174474189cff222bb55a467266c5922b2a05c66c507a8c37006021190f3f',
   'tiny alone mcp-abap://guide/tool/ActivateTableType':
@@ -3021,7 +3024,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http library mcp-abap://guide/tool/RuntimeRunProgram':
     '531ccb0a89883b2a8979fec2807612e0fc75db001a837453dd4e5cbf0cbe83f9',
   'tiny-http library mcp-abap://guide/tool/ActivateObjects':
-    'ae95facd0c096f3c02f791670332a459b44d09ead99b01c4ba076d3a70d69150',
+    '5a74c768deb32a1e8e9971416fbaacbde367045443377897c8059a8fc69ba6a9',
   'tiny-http library mcp-abap://guide/tool/ActivateDomain':
     'c303174474189cff222bb55a467266c5922b2a05c66c507a8c37006021190f3f',
   'tiny-http library mcp-abap://guide/tool/ActivateTableType':
@@ -3697,7 +3700,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http alone mcp-abap://guide/tool/RuntimeRunProgram':
     '531ccb0a89883b2a8979fec2807612e0fc75db001a837453dd4e5cbf0cbe83f9',
   'tiny-http alone mcp-abap://guide/tool/ActivateObjects':
-    'ae95facd0c096f3c02f791670332a459b44d09ead99b01c4ba076d3a70d69150',
+    '5a74c768deb32a1e8e9971416fbaacbde367045443377897c8059a8fc69ba6a9',
   'tiny-http alone mcp-abap://guide/tool/ActivateDomain':
     'c303174474189cff222bb55a467266c5922b2a05c66c507a8c37006021190f3f',
   'tiny-http alone mcp-abap://guide/tool/ActivateTableType':

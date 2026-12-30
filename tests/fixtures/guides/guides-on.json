@@ -336,7 +336,7 @@
       {
         "name": "ActivateObjects",
         "description": "Activates several ABAP repository objects of any type together in one activation, such as domains (DOMA), data elements (DTEL) and tables (TABL) at once.",
-        "schema": "ff1ad8fd42f0ef286f75216a21af4c8d59c30be82210b74a44f208b9fe382a9a"
+        "schema": "50a6ba1a526fb77e0c5ec42e2d1f158cd462b3273bb7c9ceeb66b7bc7711aa2f"
       },
       {
         "name": "ActivateDomain",

@@ -931,7 +931,7 @@
       {
         "name": "UpdateAdobeForm",
         "description": "Updates the data provider or layout of an existing Adobe form (SFPF/5F), checking SAP kept each, activating it when asked, recorded in the transport given.",
-        "schema": "61f39cdda70a5f2ad94bc0408f62637170ff7623d219f0b5826cbc9ce5bdb2b8"
+        "schema": "3c4a04d53f325c00f248298946a871697990cc753f2abf1bc65e85f9b81bd32f"
       },
       {
         "name": "DeleteAdobeForm",

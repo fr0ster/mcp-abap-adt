@@ -219,7 +219,7 @@ describe('the prompts of the user’s own work', () => {
       // A name is free again only when the old one is gone.
       assert.equal(
         text.includes('to keep the name, keep its text, discard it'),
-        name === 'tiny-write-prompt' || name === 'tiny-write-profile',
+        name !== 'tiny-write-guide',
         name,
       );
       assert.equal(

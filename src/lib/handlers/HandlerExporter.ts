@@ -102,6 +102,7 @@ import {
   type ViewTool,
   viewToolOf,
 } from '../resources/providerView.js';
+import { runnableScript } from '../resources/scriptConflicts.js';
 import { startsRuns } from '../resources/scriptStart.js';
 import { StartSelections } from '../resources/startSelections.js';
 import { scriptEligible } from '../scriptRuns/eligibility.js';
@@ -1585,18 +1586,11 @@ export class HandlerExporter {
       // the server reads it: a `script` resource only.
       ...(resources?.readsScripts === true
         ? {
-            readScript: async (uri: string) => {
-              const record = await this.resourcePort(
-                resources,
-                key,
-                signal,
-                viewOf,
-              ).read(uri);
-              if (record.kind !== 'script') {
-                throw new ServerRefusal('resource_kind_mismatch');
-              }
-              return record.text;
-            },
+            readScript: (uri: string) =>
+              runnableScript(
+                this.resourcePort(resources, key, signal, viewOf),
+                uri,
+              ),
           }
         : {}),
       owner: config.owner,
@@ -1676,18 +1670,11 @@ export class HandlerExporter {
               (entry) => entry.toolDefinition.name === READ_RESOURCE,
             )
               ? {
-                  readScript: async (uri: string, reading: AbortSignal) => {
-                    const record = await this.resourcePort(
-                      resources,
-                      key,
-                      reading,
-                      viewOf,
-                    ).read(uri);
-                    if (record.kind !== 'script') {
-                      throw new ServerRefusal('resource_kind_mismatch');
-                    }
-                    return record.text;
-                  },
+                  readScript: (uri: string, reading: AbortSignal) =>
+                    runnableScript(
+                      this.resourcePort(resources, key, reading, viewOf),
+                      uri,
+                    ),
                 }
               : {}),
           }),

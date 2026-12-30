@@ -960,6 +960,9 @@ const noResources: ResourceTools = {
   },
   list: async () => [],
   listProvided: () => [],
+  ownScripts: async () => ({ scripts: [], unread: false }),
+  libraryScripts: () => [],
+  setKind: 'core',
   discard: async (uri) => uri,
 };
 

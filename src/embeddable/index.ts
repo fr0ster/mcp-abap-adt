@@ -217,6 +217,8 @@ export {
 export {
   DEFAULT_RESOURCE_MAX_MB,
   descriptionOf,
+  type FindableScript,
+  type FindableScripts,
   type IResourceStore,
   isAbsentOrPrintable,
   isPrintableResourceText,

@@ -103,6 +103,7 @@ import {
 } from '../requestSignal';
 import type { ResolvedSystemContext } from '../requestSystemResolution';
 import type { ResourceTools } from '../resources/port.js';
+import { runnableScript } from '../resources/scriptConflicts.js';
 import { schemaFields } from '../schemaFields.js';
 import {
   type HeldLockEntry,
@@ -974,16 +975,8 @@ export function detachedContext(
               'action',
             ),
           )
-            ? async (uri: string): Promise<string> => {
-                const record = await raceRequestSignal(
-                  resources.read(uri),
-                  signal,
-                );
-                if (record.kind !== 'script') {
-                  throw new ServerRefusal('resource_kind_mismatch');
-                }
-                return record.text;
-              }
+            ? (uri: string): Promise<string> =>
+                raceRequestSignal(runnableScript(resources, uri), signal)
             : undefined;
         try {
           const result = await runWithRequestSignal(signal, () => {

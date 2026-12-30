@@ -110,6 +110,18 @@ export interface ResourceRecord extends ResourceReference {
   readonly text: string;
 }
 
+/** A script the finder looks through: its reference, and its text where it could be read. */
+export interface FindableScript extends ResourceReference {
+  readonly text?: string | undefined;
+}
+
+/** What `IResourceStore.findableScripts` answers. */
+export interface FindableScripts {
+  readonly scripts: readonly FindableScript[];
+  /** Whether a script, or a place scripts are kept in, could not be read. */
+  readonly unread: boolean;
+}
+
 /**
  * A write refused because the text and the description together are
  * larger than the store's bound.
@@ -166,6 +178,15 @@ export interface IResourceStore extends SessionScopedStore {
   ): Promise<ResourceRecord | undefined>;
   /** The resources the caller reaches. */
   list(key: SessionKey | undefined): Promise<readonly ResourceReference[]>;
+  /**
+   * The scripts the script finder looks through for the caller, each with
+   * its text: those `list` holds and any more the caller may read and run
+   * that `list` leaves out (an operator's files). Asked at each search, and
+   * for the names scripts share at each save and each run by URI. One
+   * place that cannot be read hides no other: `unread` says so. Absent: the
+   * finder reads the scripts `list` names.
+   */
+  findableScripts?(key: SessionKey | undefined): Promise<FindableScripts>;
   /** Whether a resource the caller reaches at `uri` was discarded. */
   discard(key: SessionKey | undefined, uri: string): Promise<boolean>;
   /** The session of `key` ended: what the store kept for it alone may go. */

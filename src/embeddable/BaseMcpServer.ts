@@ -318,6 +318,7 @@ import {
   type ViewTool,
   viewToolOf,
 } from '../lib/resources/providerView.js';
+import { runnableScript } from '../lib/resources/scriptConflicts.js';
 import { startsRuns } from '../lib/resources/scriptStart.js';
 import {
   SelectedLibrary,
@@ -5170,13 +5171,7 @@ export abstract class BaseMcpServer extends McpServer {
                 (this.scriptSiteTools !== undefined &&
                   siteReadsResources(this.scriptSiteTools)))
                 ? {
-                    readScript: async (uri: string) => {
-                      const record = await resources.read(uri);
-                      if (record.kind !== 'script') {
-                        throw new ServerRefusal('resource_kind_mismatch');
-                      }
-                      return record.text;
-                    },
+                    readScript: (uri: string) => runnableScript(resources, uri),
                   }
                 : {}),
             })
@@ -5230,9 +5225,16 @@ export abstract class BaseMcpServer extends McpServer {
         ? {}
         : { providers: this.resourceProviders, view: this.providerView() };
     return store === undefined
-      ? resourceTools({ mode: 'providers-only', key, signal, ...providers })
+      ? resourceTools({
+          mode: 'providers-only',
+          key,
+          signal,
+          setKind: this.setKind,
+          ...providers,
+        })
       : resourceTools({
           store,
+          setKind: this.setKind,
           kinds: offeredResourceKinds(this.resourceScopes),
           keys: this.liveSessionKeys,
           profileRules: this.profileRules,

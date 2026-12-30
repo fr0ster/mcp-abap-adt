@@ -372,7 +372,7 @@ export const OWN_USE_CASES: readonly UseCase[] = [
         'A script is the body of an async JavaScript function: it calls the tools with `mcp.call(tool, args)`, takes its input from `args` and returns its answer. It does a class of tasks, not one: what changes from one to the next comes in `args`. Independent calls run in parallel, as many as `mcp.parallelCalls`, each lane on a session key of its own (`{ session: n }`). It answers `{ summary, data }`: the summary is what the model reads first. A result above the size limit of the server comes back as its summary and session resources (`data_stored`); store a resource yourself only for what another script reads next. A comment at its top states its interface, which the list of resources shows: @script, @description, and @input and @output as JSON schemas.',
       change: each(
         (family) =>
-          `${neverInPlace(family, 'script')}, write the changed text as a new copy, then discard the old one with ${storeNamed(family, 'discard')}; the new copy has a URI of its own.`,
+          `${neverInPlace(family, 'script')} and write the changed text as a new copy; it has a URI of its own. The name after \`@script\` stays taken as long as the old one is stored: to keep the name, keep its text, discard it with ${storeNamed(family, 'discard')} and write the new one.`,
       ),
       examples: SCRIPTS,
     },

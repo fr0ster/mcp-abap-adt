@@ -296,6 +296,35 @@ function refusedStart(refused: StartRefusal): ItemDocument {
 }
 
 /**
+ * The text at the `script_uri` of the item at `index`; a refusal of it
+ * keeps `RunScript`'s reason and names the item.
+ */
+async function itemScript(
+  port: Pick<ScriptRunTools, 'readScript'>,
+  uri: string | undefined,
+  index: number,
+): Promise<string> {
+  if (uri === undefined || port.readScript === undefined) {
+    throw new ServerRefusal('resource_not_available', { item: index });
+  }
+  try {
+    return await port.readScript(uri);
+  } catch (error) {
+    const refusal = serverRefusalOf(error);
+    if (refusal?.code === 'script_name_conflict') {
+      throw new ServerRefusal(
+        'script_name_conflict',
+        `runs[${index}].script_uri: ${refusal.words}`,
+      );
+    }
+    const code =
+      refusal === undefined ? undefined : scriptUriRefusalCode(refusal.code);
+    if (code === undefined) throw error;
+    throw new ServerRefusal(code, { item: index });
+  }
+}
+
+/**
  * Each item's script, `script_uri` read — in input order, the scope read
  * after each read: `undefined` once it stopped (nothing starts). A uri not
  * read refuses the call whole, with `RunScript`'s reason and the item's
@@ -314,20 +343,7 @@ async function resolveScripts(
       scripts.push(item.script);
       continue;
     }
-    const uri = item.script_uri;
-    if (uri === undefined || port.readScript === undefined) {
-      throw new ServerRefusal('resource_not_available', { item: index });
-    }
-    let text: string;
-    try {
-      text = await port.readScript(uri);
-    } catch (error) {
-      const refusal = serverRefusalOf(error);
-      const code =
-        refusal === undefined ? undefined : scriptUriRefusalCode(refusal.code);
-      if (code === undefined) throw error;
-      throw new ServerRefusal(code, { item: index });
-    }
+    const text = await itemScript(port, item.script_uri, index);
     checkScriptArgs(text, item.args, index);
     scripts.push(text);
   }
@@ -488,14 +504,8 @@ export async function answerScriptRunList(
   const port = portOf(context);
   const scripts: string[] = [];
   for (const [index, item] of source.runs.entries()) {
-    let script = item.script;
-    if (script === undefined) {
-      const uri = item.script_uri;
-      if (uri === undefined || port.readScript === undefined) {
-        throw new ServerRefusal('resource_not_available', { item: index });
-      }
-      script = await port.readScript(uri);
-    }
+    const script =
+      item.script ?? (await itemScript(port, item.script_uri, index));
     checkScriptArgs(script, item.args, index);
     scripts.push(script);
   }

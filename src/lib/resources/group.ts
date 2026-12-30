@@ -25,10 +25,9 @@ import {
   RESOURCE_DESCRIPTION_WORDS,
   type ResourceInput,
   type ResourceKind,
-  type ResourceReference,
   type ResourceScopeInfo,
 } from './index.js';
-import type { ListedResource } from './port.js';
+import type { ListedResource, WrittenResource } from './port.js';
 import { isSelection, selectPart } from './selection.js';
 
 export const READ_RESOURCE = 'ReadResource';
@@ -64,15 +63,26 @@ export function referenceOf(reference: ListedResource) {
   return { uri, ...descriptionOf(reference), kind, scope, mime_type, bytes };
 }
 
+/** What a write says where the scripts it checked a name against could not all be read. */
+export const NAME_UNCHECKED_WORDS =
+  "Some of the user's own scripts could not be read: its name was not checked against theirs.";
+
 /**
  * A write's acknowledgement: the URI, the kind, the scope and the text's
  * size. It carries no description, so its size does not grow with one and
  * a committed write always returns its URI within one transport frame; the
- * description is read back from the listing or a read.
+ * description is read back from the listing or a read. A `note` says where
+ * the name of a script could not be checked against every other.
  */
-export function acknowledgementOf(reference: ResourceReference) {
-  const { uri, kind, scope, bytes } = reference;
-  return { uri, kind, scope, bytes };
+export function acknowledgementOf(written: WrittenResource) {
+  const { uri, kind, scope, bytes, nameUnchecked } = written;
+  return {
+    uri,
+    kind,
+    scope,
+    bytes,
+    ...(nameUnchecked === true ? { note: NAME_UNCHECKED_WORDS } : {}),
+  };
 }
 
 /** One entry of ListResources: the reference without its MIME type. */

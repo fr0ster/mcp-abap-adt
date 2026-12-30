@@ -50,6 +50,9 @@
     "lint:check": "biome check src",
     "prepublishOnly": "npm run build"
   },
+  "dependencies": {
+    "zod": "^4.6.5"
+  },
   "peerDependencies": {
     "@mcp-abap-adt/lib": "^26.5.14"
   },

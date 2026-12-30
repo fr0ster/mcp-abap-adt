@@ -1763,7 +1763,7 @@ export const STRUCTURED_CONTENT_ROW: Parameter = {
   kind: 'flag',
   default: false,
   section: 'STRUCTURED CONTENT',
-  help: "Deliver structured tool answers over MCP; compact also lists their output schemas, core's tools/list carries none. true or false; off by default.",
+  help: 'Deliver structured tool answers over MCP; tools/list carries no output schema either way. true or false; off by default.',
 };
 
 export const SQL_LINE_BREAK_CLI = '--sql-line-break';

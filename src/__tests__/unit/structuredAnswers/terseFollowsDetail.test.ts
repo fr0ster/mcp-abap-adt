@@ -34,7 +34,6 @@ import type {
   ToolArgs,
 } from '../../../lib/handlers/interfaces';
 import { isJsonObject, type JsonValue, jsonValueOf } from '../../../lib/json';
-import { compactDispatches } from '../../../lib/structuredAnswers';
 import { declareSystemKind } from '../../../lib/systemKind';
 import { servedDefinition } from '../../../lib/variantToolSet';
 import { corpusBody } from '../../helpers/adtCorpus';
@@ -193,14 +192,6 @@ function operationOf(arm: z.ZodObject): string | undefined {
   return typeof value === 'string' ? value : undefined;
 }
 
-/** The dispatch arguments of a compact operation, as `compactDispatches` states them. */
-function operationKey(tool: string, args: ToolArgs): string {
-  if (typeof args.action === 'string') return `${tool} ${args.action}`;
-  return typeof args.object_type === 'string'
-    ? `${tool} ${args.object_type}.${String(args.part)}`
-    : `${tool} ${String(args.part)}`;
-}
-
 /** Every structured tool or compact route a variant serves that takes `detail`, with its schema. */
 function structuredDetail(
   variant: Variant,
@@ -214,21 +205,15 @@ function structuredDetail(
       z.toJSONSchema(served.inputSchema, { io: 'input' }),
     );
     if (!namesDetail(input)) continue;
-    const dispatches = compactDispatches(name, schema);
-    if (dispatches === undefined) {
+    const arms = armsOf(schema);
+    if (arms.every((arm) => operationOf(arm) === undefined)) {
       found.set(name, { entry, schema });
       continue;
     }
-    const arms = armsOf(schema);
-    for (const dispatch of dispatches) {
-      const key = operationKey(name, dispatch);
-      const operation = key.slice(name.length + 1);
-      if (
-        arms.some(
-          (arm) => operationOf(arm) === operation && selectsByDetail(arm),
-        )
-      )
-        found.set(key, { entry, schema });
+    for (const arm of arms) {
+      const operation = operationOf(arm);
+      if (operation !== undefined && selectsByDetail(arm))
+        found.set(`${name} ${operation}`, { entry, schema });
     }
   }
   return found;

@@ -24,7 +24,7 @@ Generated from the tool definitions the server builds (not from docs).
 
 ## Structured answers
 
-The tools marked **Structured answer** below have a public Zod output schema. Direct handler calls and scripts always receive their structured value alongside the legacy `content`. For MCP clients, opt in at server start with `--structured-content` (`MCP_STRUCTURED_CONTENT=true`, YAML `structured-content: true`). Default false: no `structuredContent` is sent over MCP. When enabled, the covered tools send it with every answer, but core's `tools/list` carries no `outputSchema` (since 26.6.0: it was 96 KB of the analysis profile's 237 KB): the shape of each answer is described here, and an embedder converts a definition's Zod schema with `outputJsonSchema`. See [SCRIPT_RUNS.md](SCRIPT_RUNS.md) and [CLI_OPTIONS.md](CLI_OPTIONS.md).
+The tools marked **Structured answer** below have a public Zod output schema. Direct handler calls and scripts always receive their structured value alongside the legacy `content`. For MCP clients, opt in at server start with `--structured-content` (`MCP_STRUCTURED_CONTENT=true`, YAML `structured-content: true`). Default false: no `structuredContent` is sent over MCP. When enabled, the covered tools send it with every answer. `tools/list` carries no `outputSchema`, on core or compact, on or off (since 26.6.0: it was 96 KB of core's 237 KB analysis listing): the shape of each answer is described here, and an embedder converts a definition's Zod schema with `outputJsonSchema`. See [SCRIPT_RUNS.md](SCRIPT_RUNS.md) and [CLI_OPTIONS.md](CLI_OPTIONS.md).
 
 Read `structuredContent.answer`. `detail` selects its shape as it selects the text's: at `detail: "terse"` (the default) the answer is `kind: "answer"`, `detail: "terse"` and `data.text`, the terse text exactly as `content` carries it and nothing more; at `medium` it is `kind: "answer"`, `detail: "medium"` and `data`, the medium text's answer as `content` carries it (its JSON value) and nothing more; at `full` `kind: "answer"` has typed `data`, the whole reading (for `GetWhereUsed`, compact `where_used` and the standard `GetObjectOutline` larger than the full text by design: their records carry the resolved using objects and counts, and each element's record, which no text level carries as JSON); `kind: "error"` has `errors` and the call fails as before. Partial failures stay in the data's `errors` (with per-target indices where applicable). SDK protocol failures may be content-only. Where supported, `kind: "raw"` carries the original `data.document` or ordered `data.responses` (status and body), not normalized records. Background and recording acknowledgments have their own kinds; the completed result retains its data.
 
@@ -6986,4 +6986,4 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 ---
 
-*Last updated: 2026-12-29*
+*Last updated: 2026-12-30*

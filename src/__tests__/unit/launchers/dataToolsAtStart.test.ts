@@ -145,22 +145,17 @@ function withStructuredTool(set: ToolSet): ToolSet {
   };
 }
 /**
- * The frame tool's listed output schema: compact lists it where structured
- * content is delivered; core lists none (owner, 2026-12-29), and its answer
- * still carries the structured content (`checkFrameCall`).
+ * The frame tool is listed with no output schema (owner, 2026-12-30), and
+ * its answer still carries the structured content (`checkFrameCall`).
  */
 function checkStructured(
   listed: ReturnType<typeof ListToolsResultSchema.parse>,
   enabled: boolean | undefined,
-  toolSet: ToolSet,
 ) {
   if (enabled === undefined) return;
   const tool = listed.tools.find((item) => item.name === FRAME_TOOL);
   assert.ok(tool);
-  assert.equal(
-    tool.outputSchema !== undefined,
-    enabled && toolSet === compactToolSet,
-  );
+  assert.equal(tool.outputSchema, undefined);
 }
 
 function checkFrameCall(
@@ -227,7 +222,7 @@ async function stdioNames(
   await client.connect(clientSide);
   try {
     const listed = await client.listTools();
-    checkStructured(listed, structured, toolSet);
+    checkStructured(listed, structured);
     if (structured !== undefined)
       checkFrameCall(
         CallToolResultSchema.parse(
@@ -311,7 +306,7 @@ async function httpNames(
       return z.object({ result: z.json() }).parse(JSON.parse(json)).result;
     };
     const listed = ListToolsResultSchema.parse(await rpc('tools/list'));
-    checkStructured(listed, structured, toolSet);
+    checkStructured(listed, structured);
     if (structured !== undefined) {
       checkFrameCall(
         CallToolResultSchema.parse(
@@ -334,7 +329,6 @@ async function httpNames(
           await rpc('tools/list', undefined, state_handle),
         ),
         structured,
-        toolSet,
       );
       checkFrameCall(
         CallToolResultSchema.parse(

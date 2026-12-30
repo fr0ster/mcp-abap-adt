@@ -18,14 +18,18 @@ export interface StructuredContentOptions {
   readOnlyHint?: readonly ToolPattern[] | undefined;
 }
 
-/** Register the schema and gate the callback together, at the MCP boundary. */
+/**
+ * The one place a tool is registered with an MCP server. `config` has no
+ * output schema: no `tools/list` of ours carries one (owner, 2026-12-30).
+ * With `enabled` the answer's `structuredContent` is sent, unlisted; its
+ * schema is the definition's (`toolDefinition.outputSchema`).
+ */
 export function registerStructuredTool(
   server: McpServer,
   name: string,
   config: {
     description: string;
     inputSchema: z.ZodObject;
-    outputSchema?: z.ZodObject | undefined;
     _meta?: SearchMeta;
     /** Present only where the hint is: an unmatched tool has no `annotations` key. */
     annotations?: { readonly readOnlyHint: true } | undefined;
@@ -36,13 +40,12 @@ export function registerStructuredTool(
     extra: Parameters<ToolCallback<z.ZodObject>>[1],
   ) => CallAnswer | Promise<CallAnswer>,
 ) {
-  const { outputSchema, annotations, ...legacy } = config;
+  const { annotations, ...listed } = config;
   return server.registerTool(
     name,
     {
-      ...legacy,
+      ...listed,
       ...(annotations === undefined ? {} : { annotations }),
-      ...(enabled && outputSchema !== undefined ? { outputSchema } : {}),
     },
     // The call's JSON-RPC id names every wire line it makes (`wireTrace.ts`).
     async (args, extra) =>

@@ -2167,7 +2167,6 @@ export class HandlerExporter {
             {
               description: listed.description,
               inputSchema: listed.inputSchema,
-              outputSchema: listed.outputSchema,
               ...listed.search,
               annotations: readOnlyHintAnnotations(
                 entry.toolDefinition,
@@ -2208,7 +2207,6 @@ export class HandlerExporter {
             {
               description: listed.description,
               inputSchema: listed.inputSchema,
-              outputSchema: listed.outputSchema,
               ...listed.search,
               annotations: readOnlyHintAnnotations(
                 entry.toolDefinition,

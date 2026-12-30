@@ -692,10 +692,10 @@ binary. A client with no prompt support lists the tools as before. See [PROMPTS.
 Use the server-start flag `--structured-content`, environment variable
 `MCP_STRUCTURED_CONTENT=true`, or YAML `structured-content: true` to enable
 structured answers over MCP. The default is false: no `structuredContent` is sent.
-Enabled, compact lists each structured tool's `outputSchema` beside it; core's
-`tools/list` carries no `outputSchema` (26.6.0: it was 96 KB of the analysis
-profile's 237 KB listing), and its tools send their structured answers all the
-same — MCP requires an answer to match a schema only where one is listed.
+Either way `tools/list` carries no `outputSchema`, on core and compact alike (26.6.0:
+it was 96 KB of core's 237 KB analysis listing); enabled, the tools send their
+structured answers all the same — MCP requires an answer to match a schema only
+where one is listed — so a client does not validate them.
 CLI takes precedence over environment, which takes precedence over YAML. Explicit
 false disables delivery; blank/null count as not given, and malformed values refuse
 startup. The option is common to all transports and tool sets, not a header or

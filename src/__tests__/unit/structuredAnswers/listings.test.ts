@@ -471,7 +471,7 @@ class ListingGroup extends BaseHandlerGroup {
   }
 }
 
-it('the actual SDK lists and accepts each migrated schema only with structured delivery enabled', async () => {
+it('the actual SDK lists no schema and sends each migrated answer only with structured delivery enabled, valid by its definition’s schema', async () => {
   for (const test of [
     {
       entry: defineTool(WhereUsed, handleGetWhereUsed),
@@ -521,7 +521,7 @@ it('the actual SDK lists and accepts each migrated schema only with structured d
         const listed = (await client.listTools()).tools[0];
         assert.ok(listed);
         assert.equal(listed.name, test.entry.toolDefinition.name);
-        assert.equal(listed.outputSchema !== undefined, structuredContent);
+        assert.equal(listed.outputSchema, undefined);
         const result = await client.callTool({
           name: listed.name,
           arguments: test.args,

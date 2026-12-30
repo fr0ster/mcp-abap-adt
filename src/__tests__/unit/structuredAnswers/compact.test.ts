@@ -399,7 +399,7 @@ it('deny-list narrowing removes the partial root types it removes from input; th
   }
 });
 
-it('real SDK lists and delivers compact schemas only when opted in', async () => {
+it('real SDK lists no schema and delivers compact structured answers only when opted in', async () => {
   for (const variant of variants) {
     const legacyAnswer: object[] = [];
     for (const structuredContent of [false, true]) {

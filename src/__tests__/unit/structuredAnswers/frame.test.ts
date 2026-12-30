@@ -25,11 +25,9 @@ import {
   EnvelopeRecordedArm,
   ErrorArm,
   itemError,
-  outputJsonSchema,
   projectedAnswer,
   scriptEligible,
   typedFailurePayload,
-  withAcknowledgments,
   withStructuredFailure,
 } from '../../../lib/handlers';
 import { HighLevelHandlersGroup } from '../../../lib/handlers/groups/HighLevelHandlersGroup';
@@ -259,12 +257,12 @@ describe('structured answer frame', () => {
           const listed = (await client.listTools()).tools;
           const tool = listed.find((item) => item.name === definition.name);
           assert.ok(tool);
-          // Core's server lists no output schema (owner, 2026-12-29); an
-          // embedder's own registration on its server still does.
-          const lists = enabled && path !== 'server';
-          assert.equal('outputSchema' in tool, lists);
-          if (lists)
-            assert.deepEqual(tool.outputSchema, outputJsonSchema(schema));
+          // No registration lists an output schema (owner, 2026-12-30);
+          // the host's own tool keeps the one it was registered with.
+          assert.equal('outputSchema' in tool, false);
+          assert.ok(
+            listed.find((item) => item.name === 'HostTool')?.outputSchema,
+          );
           const result = await client.callTool({
             name: definition.name,
             arguments: { value },
@@ -345,7 +343,7 @@ describe('structured answer frame', () => {
     });
   });
 
-  it('registered acknowledgment arms extend rather than change the intrinsic schema', () => {
+  it('an acknowledgment is of its own arm, never of the intrinsic schema', () => {
     const started = answerBackgroundStarted({
       run_handle: 'handle',
       tool: 'GetClass',
@@ -353,33 +351,26 @@ describe('structured answer frame', () => {
       started_at: 'date',
       kind: 'read',
     });
-    const arms = withAcknowledgments(schema, [
-      BackgroundStartedArm,
-      EnvelopeRecordedArm,
-      BatchRecordedArm,
-    ]);
     assert.equal(schema.safeParse(started.structuredContent).success, false);
-    assert.equal(arms.safeParse(started.structuredContent).success, true);
-    assert.equal(
-      arms.safeParse({
-        answer: {
+    for (const [arm, answer] of [
+      [BackgroundStartedArm, started.structuredContent?.answer],
+      [
+        EnvelopeRecordedArm,
+        {
           kind: 'envelope_recorded',
           data: { envelope_handle: 'handle', number: 1 },
         },
-      }).success,
-      true,
-    );
+      ],
+      [BatchRecordedArm, { kind: 'batch_recorded', data: {} }],
+    ] as const)
+      assert.equal(arm.safeParse(answer).success, true);
     assert.equal(
-      arms.safeParse({ answer: { kind: 'batch_recorded', data: {} } }).success,
-      true,
-    );
-    assert.equal(
-      arms.safeParse({
-        answer: { kind: 'batch_recorded', data: { number: 1 } },
+      BatchRecordedArm.safeParse({
+        kind: 'batch_recorded',
+        data: { number: 1 },
       }).success,
       false,
     );
-    assert.equal(arms.safeParse(structuredContent).success, true);
   });
 
   it('recorded answers keep payload association without changing serialized text', () => {
@@ -411,9 +402,14 @@ describe('deferred results over MCP', () => {
     mock.restoreAll();
     resetProcessLatchForTests();
   });
-  for (const enabled of [false, true]) {
+  for (const [toolSetKind, enabled] of [
+    ['core', false],
+    ['core', true],
+    ['compact', false],
+    ['compact', true],
+  ] as const) {
     it(
-      'envelope, batch and background acknowledgments and results with switch ' +
+      `${toolSetKind}: envelope, batch and background acknowledgments and results with switch ` +
         enabled,
       async () => {
         const inputSchema = z.object({
@@ -457,9 +453,10 @@ describe('deferred results over MCP', () => {
           backgroundRuns: store,
           freshConnections: true,
           structuredContent: enabled,
+          toolSetKind,
         });
         try {
-          // A core server lists no output schema (owner, 2026-12-29); the
+          // No server lists an output schema (owner, 2026-12-30); the
           // acknowledgments and results below carry their structured
           // content all the same.
           const listed = (await s.list()).tools;
@@ -573,59 +570,4 @@ describe('deferred results over MCP', () => {
       },
     );
   }
-});
-
-describe('a compact server lists the schemas core no longer lists', () => {
-  afterEach(() => {
-    mock.restoreAll();
-    resetProcessLatchForTests();
-  });
-  it('the reads are listed with their schema and its acknowledgment arms', async () => {
-    const inputSchema = z.object({
-      value: z.string(),
-      object_type: z.string().optional(),
-      part: z.string().optional(),
-      background: z.boolean().optional(),
-    });
-    class DeferredGroup extends BaseHandlerGroup {
-      protected groupName = 'Deferred';
-      getHandlers() {
-        return ['GetClass', 'HandlerRead', 'SearchObject'].map((name) =>
-          defineTool({ ...definition, name, inputSchema }, entry.call),
-        );
-      }
-    }
-    const s = await batchStand({
-      tools: [],
-      groups: [new DeferredGroup(noConnectionContext())],
-      part: () => ({ status: 200, body: value }),
-      envelopes: new InstanceEnvelopes({ keepRawParts: false }),
-      backgroundRuns: new InMemoryBackgroundRuns(),
-      freshConnections: true,
-      structuredContent: true,
-      toolSetKind: 'compact',
-    });
-    try {
-      const listed = (await s.list()).tools;
-      const kindsOf = (name: string) =>
-        JSON.stringify(listed.find((tool) => tool.name === name)?.outputSchema);
-      // Each read lists its schema with the arms of what it may answer
-      // instead: a read envelope records GetClass and SearchObject;
-      // HandlerRead runs in the background and is recorded by the batch.
-      for (const [name, arms] of [
-        ['GetClass', ['answer', 'envelope_recorded']],
-        ['SearchObject', ['answer', 'envelope_recorded']],
-        ['HandlerRead', ['answer', 'background_started', 'batch_recorded']],
-      ] as const) {
-        const kinds = kindsOf(name);
-        for (const arm of arms)
-          assert.ok(
-            kinds.includes(`"const":"${arm}"`),
-            `${name} ${arm}: ${kinds}`,
-          );
-      }
-    } finally {
-      await s.close();
-    }
-  });
 });

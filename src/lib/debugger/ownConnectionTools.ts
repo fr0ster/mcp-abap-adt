@@ -96,18 +96,17 @@ const COMPACT_ABAP_RECORDED = new Set([
  * over, continue and the data preview — in the full set `AmdpDebugStep` and
  * `AmdpDebugGetTable`; in the compact set `HandlerDebug` (step_over,
  * step_continue, get_data_preview) of kind amdp. Every other call is refused while the
- * debugger batch is open. With args absent, this queries whether the tool
- * has a recordable operation on that debuggee, for output schema composition.
+ * debugger batch is open.
  */
 export function recordableInDebugBatch(
   tool: string,
-  args: ToolArgs | undefined,
+  args: ToolArgs,
   debuggee: 'abap' | 'amdp',
 ): boolean {
   if (debuggee === 'amdp') return recordableAtAmdpBreak(tool, args);
   switch (tool) {
     case 'DebugStep':
-      return args === undefined || FULL_STEPS.has(String(args.action));
+      return FULL_STEPS.has(String(args.action));
     case 'DebugStepToLine':
     case 'DebugGetStack':
     case 'DebugGetVariables':
@@ -116,8 +115,7 @@ export function recordableInDebugBatch(
       return true;
     case 'HandlerDebug':
       return (
-        args === undefined ||
-        (args.kind === 'abap' && COMPACT_ABAP_RECORDED.has(String(args.action)))
+        args.kind === 'abap' && COMPACT_ABAP_RECORDED.has(String(args.action))
       );
     default:
       return false;
@@ -132,18 +130,14 @@ const COMPACT_AMDP_RECORDED = new Set([
 ]);
 
 /** The AMDP half of `recordableInDebugBatch`. */
-function recordableAtAmdpBreak(
-  tool: string,
-  args: ToolArgs | undefined,
-): boolean {
+function recordableAtAmdpBreak(tool: string, args: ToolArgs): boolean {
   switch (tool) {
     case 'AmdpDebugStep':
     case 'AmdpDebugGetTable':
       return true;
     case 'HandlerDebug':
       return (
-        args === undefined ||
-        (args.kind === 'amdp' && COMPACT_AMDP_RECORDED.has(String(args.action)))
+        args.kind === 'amdp' && COMPACT_AMDP_RECORDED.has(String(args.action))
       );
     default:
       return false;

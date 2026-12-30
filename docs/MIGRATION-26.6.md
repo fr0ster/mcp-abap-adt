@@ -1,6 +1,6 @@
 # Migrating to 26.6.0
 
-Nine changes in 26.6.0 can break what you have. The first one touches every installation:
+Ten changes in 26.6.0 can break what you have. The first one touches every installation:
 
 - **What a start serves is chosen by two parameters**, `--set` and `--profile`, and a start without them serves less
   than before. `--set rw --profile full` gives every former tool back: see
@@ -11,6 +11,8 @@ Nine changes in 26.6.0 can break what you have. The first one touches every inst
   [The operation prompts](#the-operation-prompts-are-off-by-default).
 - **Reads of source parts answer terse by default.** `detail: "full"` keeps the former shape: see
   [Source parts](#source-parts-answer-terse-by-default).
+- **A source search answers the matched line's text by default, at terse too.** `answer: "lines"` keeps the line
+  numbers alone: see [Source search](#a-source-search-answers-the-matched-lines-text-changed).
 - **At `detail: "medium"` the structured answer has another shape**: for scripts and direct calls, and over MCP with
   `--structured-content`. See
   [Structured answers](#structured-answers-follow-detail-changed).
@@ -391,6 +393,19 @@ loads as no key (26.5 refused it as empty YAML). See
 Each part answers with a header and its source lines. If a script or client reads the previous JSON
 fields or `structuredContent.answer.data.parts`, pass `detail: "full"` to keep that shape.
 See [What a part read answers](user-guide/SOURCE_PARTS.md#what-a-part-read-answers-detail).
+
+## A source search answers the matched line's text (changed)
+
+`SearchSource` (compact `HandlerSearch` `search_source`) at `detail: "terse"` with no `answer` gave each hit as its
+include and line number. It now gives the matched line's text as well, as `medium` and `full` already did, whatever the
+number of hits, never cut:
+
+| | Until 26.5 | From 26.6 |
+| --- | --- | --- |
+| terse, no `answer` | `include`, `line` | `include`, `line`, `snippet` |
+| terse, `answer: "lines"` | `include`, `line` | the same |
+
+A script or client that reads the two columns passes `answer: "lines"`.
 
 ## Structured answers follow `detail` (changed)
 

@@ -8,11 +8,8 @@ import {
   toolDescription,
 } from '../../../lib/description';
 import {
-  type AnswerTable,
   about,
-  answerAt,
   type Column,
-  type DetailLevel,
   declared,
   headShape,
   jsonText,
@@ -270,7 +267,7 @@ const SEARCH_SOURCE_FIELDS = {
     .enum(ANSWER_LEVELS)
     .optional()
     .describe(
-      'What each hit is answered as: lines (line, no snippet; the default at detail terse), snippets (line and snippet; the default at medium and full) or objects (one entry per object and include with its number of hits).',
+      'What each hit is answered as: snippets (line and snippet; the default), lines (line, no snippet) or objects (one entry per object and include with its number of hits).',
     ),
   version: z
     .enum(['active', 'inactive', 'workingArea'])
@@ -322,15 +319,15 @@ export const TOOL_DEFINITION = {
   name: 'SearchSource',
   listing: listingModes({
     objects: {
-      when: [{ argument: 'answer', equals: 'objects', default: 'lines' }],
+      when: [{ argument: 'answer', equals: 'objects', default: 'snippets' }],
       declaration: SEARCH_SOURCE_DECLARATIONS.objects,
     },
     lines: {
-      when: [{ argument: 'answer', equals: 'lines', default: 'lines' }],
+      when: [{ argument: 'answer', equals: 'lines', default: 'snippets' }],
       declaration: SEARCH_SOURCE_DECLARATIONS.lines,
     },
     snippets: {
-      when: [{ argument: 'answer', equals: 'snippets', default: 'lines' }],
+      when: [{ argument: 'answer', equals: 'snippets', default: 'snippets' }],
       declaration: SEARCH_SOURCE_DECLARATIONS.snippets,
     },
   }),
@@ -355,26 +352,6 @@ type SearchSourceArgs = z.output<typeof TOOL_DEFINITION.inputSchema>;
 // A destination with no communication batch keeps as many fetches in flight
 // as the consumer set (`--requests-in-flight`; absent, one — no number of the
 // server's, #391), and one over RFC (`readsInFlight`, where the measurement is told).
-
-/**
- * What each hit is read as, selected before the scan: the `answer` given, or
- * — none given — `lines` at terse (the snippets at `answer: snippets` or at
- * medium and full) and `snippets` at the other levels, as before `detail`.
- */
-export function searchSourceAnswerLevel(
-  level: DetailLevel,
-  answer: AnswerLevel | undefined,
-): AnswerLevel {
-  return answerAt(HIT_READINGS, level)(answer);
-}
-
-/** Each level's default for what a hit is read as, the `answer` given kept. */
-const HIT_READINGS: AnswerTable<AnswerLevel | undefined, AnswerLevel> = {
-  terse: (answer) => answer ?? 'lines',
-  medium: (answer) => answer ?? 'snippets',
-  full: (answer) => answer ?? 'snippets',
-  raw: (answer) => answer ?? 'snippets',
-};
 
 /** The include column of a hit: the class include, or a module's or include's group. */
 function includeColumn(hit: OrchestratorResult['results'][number]): string {
@@ -498,11 +475,9 @@ async function answeredSearchSource(
   args: SearchSourceArgs,
 ): Promise<McpResult> {
   const { logger } = context;
-  const level = levelOf(args);
-  const asked = {
-    ...args,
-    answer: searchSourceAnswerLevel(level, args.answer),
-  };
+  // The matched line's text comes by default, at every level: a bare line
+  // number is asked for (`answer: lines`).
+  const asked = { ...args, answer: args.answer ?? 'snippets' };
   const shown = listAnswerAt(searchSourceAnswers(asked.answer), levelOf(args));
   try {
     const result = await runSearchSourceWithContext(

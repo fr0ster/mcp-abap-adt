@@ -5,11 +5,11 @@
  * - **terse** (default): TSV — `# scanned` (and `# truncated` when it is
  *   so), `# not loaded by SAP` per node the walk could not read, then the
  *   hits under `# object PACKAGE TYPE NAME` group lines, one row per hit:
- *   `include\tline` (an `answer` given: `\tsnippet` at snippets, `include\thits`
- *   at objects). A hit of a function module or include names its group in
- *   the include column. With no `answer`, terse reads the hits as lines: the
- *   snippets come at `answer: snippets` or at medium and full.
- * - **medium**, **full**: the answer before `detail`, snippets by default.
+ *   `include\tline\tsnippet` (an `answer` given: `include\tline` at lines,
+ *   `include\thits` at objects). A hit of a function module or include names
+ *   its group in the include column.
+ * - **medium**, **full**: the answer before `detail`.
+ * - Snippets are the default at every level, whatever the number of hits.
  * - A type node SAP could not load in a scanned package is named in every
  *   answer (`not_loaded`), not dropped.
  */
@@ -17,12 +17,14 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  searchSourceAnswerLevel,
+  handleSearchSource,
   searchSourceRows,
 } from '../../../handlers/system/readonly/handleSearchSource';
 import { substringLineMatch } from '../../../lib/search-source/lineScanner';
 import { runSearchSource } from '../../../lib/search-source/orchestrator';
 import { skipSapAnswers } from '../../../lib/search-source/readFailure';
+import { declareSystemKind } from '../../../lib/systemKind';
+import { contextOn, standOn, textOf } from '../../helpers/searchSourceStand';
 import {
   exactPackages,
   listing,
@@ -65,11 +67,38 @@ describe('SearchSource detail', () => {
     ]);
   });
 
-  it('terse with no answer reads the hits as lines; an answer given is kept', () => {
-    assert.equal(searchSourceAnswerLevel('terse', undefined), 'lines');
-    assert.equal(searchSourceAnswerLevel('terse', 'snippets'), 'snippets');
-    assert.equal(searchSourceAnswerLevel('full', undefined), 'snippets');
-    assert.equal(searchSourceAnswerLevel('medium', 'objects'), 'objects');
+  it("with no answer asked, terse gives each hit's whole line, however many hits; lines gives the numbers alone", async () => {
+    const long = `marker ${'x'.repeat(400)}`;
+    const context = contextOn(
+      standOn({
+        nodes: {},
+        sources: {
+          'PROGRAM ZREP': Array.from({ length: 200 }, () => long).join('\n'),
+        },
+        fugrChildren: {},
+        masks: {},
+      }),
+    );
+    declareSystemKind(context.connection, 'onprem');
+    const search = async (args: { answer?: 'lines' }) => {
+      const answer = textOf(
+        await handleSearchSource(context, {
+          query: 'marker',
+          objects: [{ object_type: 'PROG/P', object_name: 'ZREP' }],
+          ...args,
+        }),
+      );
+      return answer.split('\n');
+    };
+    const [, header, , ...hits] = await search({});
+    assert.equal(header, 'include\tline\tsnippet');
+    assert.deepStrictEqual(
+      hits,
+      Array.from({ length: 200 }, (_, at) => `ZREP\t${at + 1}\t${long}`),
+    );
+    const bare = await search({ answer: 'lines' });
+    assert.equal(bare[1], 'include\tline');
+    assert.equal(bare[3], 'ZREP\t1');
   });
 
   it('terse at lines: the hits under their object, include and line', async () => {

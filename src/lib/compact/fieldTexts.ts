@@ -215,7 +215,7 @@ export const FIELD_TEXTS = {
     max_hits:
       'The most hits of the whole answer in scan order, after max_hits_per_object. At the limit no new targets start. With single requests, in-flight targets finish. Absent, every object is read and every hit answered.',
     answer:
-      'What each hit is answered as: lines (the default at detail terse), snippets (the default at medium and full) or objects.',
+      'What each hit is answered as: snippets (line and snippet; the default), lines (line alone) or objects.',
     objects:
       'Several objects, read together (give this or object_type and object_name).',
     // A field's words for one action, said only where that action is served.

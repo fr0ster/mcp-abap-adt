@@ -172,7 +172,7 @@ per request.
 - `exclude_comments` — search_source: Skip col-1 '*' and full-line '"' comment lines (default false).
 - `max_hits_per_object` — search_source: The most hits answered per object; absent, every hit.
 - `max_hits` — search_source: The most hits of the whole answer in scan order, after max_hits_per_object. At the limit no new targets start. With single requests, in-flight targets finish. Absent, every object is read and every hit answered.
-- `answer` — search_source: What each hit is answered as: lines (the default at detail terse), snippets (the default at medium and full) or objects.
+- `answer` — search_source: What each hit is answered as: snippets (line and snippet; the default), lines (line alone) or objects.
 - `enable_all_types` — where_used: True selects every object type of the where-used scope (default false, the SAP default scope).
 - `enable_only_types` — where_used: The only ADT object types searched, codes of the object's where-used scope.
 - `disable_types` — where_used: ADT object types removed from the scope.

@@ -439,9 +439,9 @@ describe('SearchSource — objects in the tool', () => {
         '# not read PROG ZREP /sap/bc/adt/programs/includes/zrep_gone/source/main: SAP answered 404: Request failed with status code 404',
         '# scanned objects 1 sources 1 objects_with_hits 1',
         '# truncated by_unread',
-        'include\tline',
+        'include\tline\tsnippet',
         '# object PROG ZREP',
-        'ZREP\t2',
+        'ZREP\t2\tmarker main',
       ].join('\n'),
     );
   });

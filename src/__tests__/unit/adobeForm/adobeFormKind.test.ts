@@ -10,11 +10,13 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import {
   ADOBE_FORM_KIND_UNKNOWN,
+  ADOBE_FORM_SCRIPT_URI,
   CLASSIC_ADOBE_FORM,
 } from '../../../handlers/adobe_form/adobeFormKind';
 import { handleDeleteAdobeForm } from '../../../handlers/adobe_form/high/handleDeleteAdobeForm';
 import { handleUpdateAdobeForm } from '../../../handlers/adobe_form/high/handleUpdateAdobeForm';
 import { writeAdobeFormPart } from '../../../handlers/adobe_form/low/adobeFormPartUnderLock';
+import type { ViewTool } from '../../../lib/resources/providerView';
 import { declareSystemKind } from '../../../lib/systemKind';
 import {
   classicFormHit,
@@ -24,6 +26,7 @@ import {
   NO_FORM_HIT,
   newFormHit,
 } from '../../helpers/adobeFormSearch';
+import { resourcesListing } from '../../helpers/listedResources';
 import {
   type RecordedRequest,
   type RecordingConnection,
@@ -104,6 +107,33 @@ describe('UpdateAdobeForm asks the kind before the lock', () => {
     )?.url;
     assert.ok(query?.includes('query=ZF1'), query);
     assert.ok(query?.includes('objectType=SFPF'), query);
+  });
+
+  it('the refusal names the script only where it is listed to the caller and they can run one', async () => {
+    const message = async (
+      uris: readonly string[],
+      served?: ReadonlyMap<string, ViewTool>,
+    ) =>
+      failure(
+        await handleUpdateAdobeForm(
+          {
+            ...ctx(searchAnswering({ data: classicFormHit('ZF1') })),
+            resources: resourcesListing(uris),
+            ...(served === undefined ? {} : { servedTools: () => served }),
+          },
+          { adobe_form_name: 'zf1', layout: '<xdp/>' },
+        ),
+      ).message;
+    const named = await message([ADOBE_FORM_SCRIPT_URI]);
+    assert.ok(named.includes(ADOBE_FORM_SCRIPT_URI), named);
+    assert.ok(named.includes("name: 'ZF1'"), named);
+    assert.ok(named.includes('transaction SFP'), named);
+    for (const other of [
+      await message(['mcp-abap://library/workaround/screens.js']),
+      await message([ADOBE_FORM_SCRIPT_URI], new Map()),
+    ]) {
+      assert.ok(other.endsWith('Change it in transaction SFP.'), other);
+    }
   });
 
   for (const [what, data] of [

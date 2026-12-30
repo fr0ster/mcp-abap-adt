@@ -25,6 +25,7 @@ import { ADT_TYPES_ONPREM } from '@mcp-abap-adt/interfaces-adt';
 import { createOnPremAdtClient } from '../../lib/clients';
 import type { HandlerContext } from '../../lib/handlers/interfaces';
 import { analyseException, utilSearchHits } from '../../lib/readings';
+import { libraryScriptServed } from '../../lib/resources/libraryScript';
 import { ourUtils } from '../../lib/strategies/resultSets';
 import { atStep, withStep } from '../../lib/strategies/step';
 import {
@@ -44,6 +45,17 @@ export const CLASSIC_ADOBE_FORM = 'CLASSIC_ADOBE_FORM';
 
 /** The code of the refusal of a write to a form whose kind is not known. */
 export const ADOBE_FORM_KIND_UNKNOWN = 'ADOBE_FORM_KIND_UNKNOWN';
+
+/** The library script that writes a classic form, by the routes ADT leaves. */
+export const ADOBE_FORM_SCRIPT_URI =
+  'mcp-abap://library/workaround/adobe-form.js';
+
+/** Where a classic form is changed: the script where the caller can run it, else SFP. */
+function changedBy(context: HandlerContext, adobeFormName: string): string {
+  return libraryScriptServed(context, ADOBE_FORM_SCRIPT_URI)
+    ? `Change it with the script ${ADOBE_FORM_SCRIPT_URI}, args { action: 'update', name: '${adobeFormName}', layouts: [{ language, layout }] }, which needs its package to be local; else in transaction SFP.`
+    : 'Change it in transaction SFP.';
+}
 
 /** Where the search says a form opens: the ADT form editor, or SAP GUI. */
 const ADT_FORMS = '/sap/bc/adt/formobjects/';
@@ -92,7 +104,7 @@ export async function adtWritableForm(
   if (hit.uri?.startsWith(SAP_GUI_OBJECTS)) {
     return refusal(
       CLASSIC_ADOBE_FORM,
-      `Nothing was written: ${adobeFormName} is a classic Adobe form (transaction SFP). A write through ADT would turn it into a form of the new kind without its interface, or replace its layout in one language only. Change it in transaction SFP.`,
+      `Nothing was written: ${adobeFormName} is a classic Adobe form (transaction SFP). A write through ADT would turn it into a form of the new kind without its interface, or replace its layout in one language only. ${changedBy(context, adobeFormName)}`,
     );
   }
   return refusal(

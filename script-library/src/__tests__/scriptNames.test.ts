@@ -14,6 +14,13 @@ import { SHIPPED_SCRIPTS } from '../shipped';
 /** "Cannot find name", with and without a suggestion. */
 const UNDECLARED = new Set([2304, 2552]);
 
+/** Globals of a run beyond ECMAScript's that scripts use (SCRIPT_RUNS.md lists all). */
+const RUNTIME_FILE = '/runtime.d.ts';
+const RUNTIME_GLOBALS = [
+  'declare function atob(data: string): string;',
+  'declare function btoa(data: string): string;',
+].join('\n');
+
 /** The undeclared names of `sources` (file name → code), as `file: message`. */
 function undeclaredIn(sources: ReadonlyMap<string, string>): string[] {
   const options: ts.CompilerOptions = {
@@ -29,6 +36,9 @@ function undeclaredIn(sources: ReadonlyMap<string, string>): string[] {
   const host = ts.createCompilerHost(options);
   const readFile = host.getSourceFile.bind(host);
   host.getSourceFile = (file, target, ...rest) => {
+    if (file === RUNTIME_FILE) {
+      return ts.createSourceFile(file, RUNTIME_GLOBALS, target, true);
+    }
     const code = sources.get(file);
     return code === undefined
       ? readFile(file, target, ...rest)
@@ -39,7 +49,11 @@ function undeclaredIn(sources: ReadonlyMap<string, string>): string[] {
           true,
         );
   };
-  const program = ts.createProgram([...sources.keys()], options, host);
+  const program = ts.createProgram(
+    [RUNTIME_FILE, ...sources.keys()],
+    options,
+    host,
+  );
   return [...sources.keys()].flatMap((file) =>
     program
       .getSemanticDiagnostics(program.getSourceFile(file))

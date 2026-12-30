@@ -75,6 +75,15 @@ written in the shape `read` answers it (a new number creates it), generated, and
 stayed unread comes first in the answer, with how to get it. A write changes the program: give the
 transport request where its package needs one.
 
+## adobe-form
+
+Answers and changes: one Adobe form, of the new kind (made through ADT) or a classic one (transaction
+SFP) — `read`, `copy`, `create`, `update`, `activate`, `delete`; the answer says which kind the form
+is and the routes taken. Use it for a classic form, whose writes the form tools refuse: it reads the
+form whole, copies, creates and deletes it by running SFP, and changes its layouts by language.
+A new form it reads and writes with the form tools. A classic form is written in the local package
+alone. What stayed unread comes first in the answer, with how to get it.
+
 ## read-modifications
 
 Answers: SAP's log of modifications (`SMODILOG`) — which objects are changed, in which part, by

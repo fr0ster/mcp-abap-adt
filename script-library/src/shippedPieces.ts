@@ -5408,6 +5408,381 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
   {
     group: 'workaround',
     set: 'core',
+    name: 'adobe-form',
+    header: {
+      script: {
+        name: 'adobe-form',
+        description:
+          'Reads, creates, copies, changes, activates and deletes an Adobe form of either kind: a new one through the tools, a classic one (transaction SFP) by the routes ADT leaves; returns { summary, data }, what was not read said first in the summary.',
+        input: {
+          types: ['object'],
+          properties: [
+            {
+              name: 'action',
+              schema: {
+                types: ['string'],
+                enum: [
+                  'read',
+                  'copy',
+                  'create',
+                  'update',
+                  'activate',
+                  'delete',
+                ],
+                description:
+                  "read: the form's documents; copy: a classic form under a new name; create: a form, of the kind given; update: a new form's data provider and layout, a classic form's layouts; activate: this form alone; delete: the form.",
+              },
+            },
+            {
+              name: 'name',
+              schema: {
+                types: ['string'],
+                description:
+                  "The form worked on; copy, create: the new form's name.",
+              },
+            },
+            {
+              name: 'source',
+              schema: {
+                types: ['string'],
+                description: 'copy: the classic form copied.',
+              },
+            },
+            {
+              name: 'version',
+              schema: {
+                types: ['string'],
+                enum: ['active', 'inactive'],
+                description:
+                  "read: the version read (default active). A classic form's inactive version is read in part: one layout through ADT.",
+              },
+            },
+            {
+              name: 'kind',
+              schema: {
+                types: ['string'],
+                enum: ['new', 'classic'],
+                description: 'create: the kind of the form created, required.',
+              },
+            },
+            {
+              name: 'package',
+              schema: {
+                types: ['string'],
+                description:
+                  'copy, create: the package, required; for a classic form $TMP.',
+              },
+            },
+            {
+              name: 'description',
+              schema: {
+                types: ['string'],
+                description:
+                  "create: the form's description, required; for a classic form at most 60 characters.",
+              },
+            },
+            {
+              name: 'interface',
+              schema: {
+                types: ['string'],
+                description:
+                  "create, classic: the form's interface, required: an active one of the type XML schema. SFP ends in a short dump in the background with one of the dictionary, which is refused beforehand; copy a form that has it instead.",
+              },
+            },
+            {
+              name: 'data_provider',
+              schema: {
+                types: ['string'],
+                description:
+                  'create, update, new form: the service definition the form reads its data from.',
+              },
+            },
+            {
+              name: 'layout',
+              schema: {
+                types: ['string'],
+                description:
+                  'create, update, new form: the layout, a whole XDP document.',
+              },
+            },
+            {
+              name: 'layouts',
+              schema: {
+                types: ['array'],
+                items: {
+                  types: ['object'],
+                  properties: [
+                    { name: 'language', schema: { types: ['string'] } },
+                    { name: 'layout', schema: { types: ['string'] } },
+                  ],
+                  required: ['language', 'layout'],
+                },
+                description:
+                  "update, classic form: the layouts replaced, each { language, layout }: SAP's one-character language key and the whole XDP document. The form's layouts in other languages stay as they are and are named in the answer.",
+              },
+            },
+            {
+              name: 'abap_language_version',
+              schema: {
+                types: ['string'],
+                enum: ['standard', 'cloudDevelopment'],
+                description:
+                  "create, new form: its ABAP language version (absent: SAP's default).",
+              },
+            },
+            {
+              name: 'transport',
+              schema: {
+                types: ['string'],
+                description:
+                  'create, update, delete, new form: the transport request, where its package needs one.',
+              },
+            },
+            {
+              name: 'activate',
+              schema: {
+                types: ['boolean'],
+                description:
+                  'copy, update, and create of a new form: activate the form after the write (default false).',
+              },
+            },
+          ],
+          required: ['action', 'name'],
+          description:
+            "Works on one Adobe form (on premise). A form is new (made through ADT, its data from a service definition) or classic (transaction SFP, its data from an interface). The run asks the repository search first which kind the form is and says it in its answer. A new form goes through the server's tools alone. A classic form: read whole by the function module SVRS_GET_VERSION_SFPF_40 over the run's RFC destination (without it, one layout through ADT, the rest named in unread); copy, create and delete by the module ABAP4_CALL_TRANSACTION, which runs transaction SFP in the background; update of its layouts by a temporary class (CL_FP_WB_FORM, SAP's own authorization check and lock), only where the server allows temporary objects; activate through ADT. The writes of a classic form are served for the local package $TMP alone. Every write is read back; what a route needs and the server does not give is refused before anything is written; an existing form is never overwritten by copy or create.",
+        },
+        inputSource: {
+          type: 'object',
+          description:
+            "Works on one Adobe form (on premise). A form is new (made through ADT, its data from a service definition) or classic (transaction SFP, its data from an interface). The run asks the repository search first which kind the form is and says it in its answer. A new form goes through the server's tools alone. A classic form: read whole by the function module SVRS_GET_VERSION_SFPF_40 over the run's RFC destination (without it, one layout through ADT, the rest named in unread); copy, create and delete by the module ABAP4_CALL_TRANSACTION, which runs transaction SFP in the background; update of its layouts by a temporary class (CL_FP_WB_FORM, SAP's own authorization check and lock), only where the server allows temporary objects; activate through ADT. The writes of a classic form are served for the local package $TMP alone. Every write is read back; what a route needs and the server does not give is refused before anything is written; an existing form is never overwritten by copy or create.",
+          properties: {
+            action: {
+              type: 'string',
+              enum: ['read', 'copy', 'create', 'update', 'activate', 'delete'],
+              description:
+                "read: the form's documents; copy: a classic form under a new name; create: a form, of the kind given; update: a new form's data provider and layout, a classic form's layouts; activate: this form alone; delete: the form.",
+            },
+            name: {
+              type: 'string',
+              description:
+                "The form worked on; copy, create: the new form's name.",
+            },
+            source: {
+              type: 'string',
+              description: 'copy: the classic form copied.',
+            },
+            version: {
+              type: 'string',
+              enum: ['active', 'inactive'],
+              description:
+                "read: the version read (default active). A classic form's inactive version is read in part: one layout through ADT.",
+            },
+            kind: {
+              type: 'string',
+              enum: ['new', 'classic'],
+              description: 'create: the kind of the form created, required.',
+            },
+            package: {
+              type: 'string',
+              description:
+                'copy, create: the package, required; for a classic form $TMP.',
+            },
+            description: {
+              type: 'string',
+              description:
+                "create: the form's description, required; for a classic form at most 60 characters.",
+            },
+            interface: {
+              type: 'string',
+              description:
+                "create, classic: the form's interface, required: an active one of the type XML schema. SFP ends in a short dump in the background with one of the dictionary, which is refused beforehand; copy a form that has it instead.",
+            },
+            data_provider: {
+              type: 'string',
+              description:
+                'create, update, new form: the service definition the form reads its data from.',
+            },
+            layout: {
+              type: 'string',
+              description:
+                'create, update, new form: the layout, a whole XDP document.',
+            },
+            layouts: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  language: { type: 'string' },
+                  layout: { type: 'string' },
+                },
+                required: ['language', 'layout'],
+              },
+              description:
+                "update, classic form: the layouts replaced, each { language, layout }: SAP's one-character language key and the whole XDP document. The form's layouts in other languages stay as they are and are named in the answer.",
+            },
+            abap_language_version: {
+              type: 'string',
+              enum: ['standard', 'cloudDevelopment'],
+              description:
+                "create, new form: its ABAP language version (absent: SAP's default).",
+            },
+            transport: {
+              type: 'string',
+              description:
+                'create, update, delete, new form: the transport request, where its package needs one.',
+            },
+            activate: {
+              type: 'boolean',
+              description:
+                'copy, update, and create of a new form: activate the form after the write (default false).',
+            },
+          },
+          required: ['action', 'name'],
+        },
+        output: {
+          types: ['object'],
+          properties: [
+            { name: 'summary', schema: { types: ['object'] } },
+            { name: 'data', schema: { types: ['object'] } },
+          ],
+          required: ['summary', 'data'],
+          description:
+            "{ summary, data }. summary: unread first, only where something was not read, each { what, why, how? }; then action, name, kind (new or classic), package, routes (the routes taken, by the names this script declares; adt stands for the form tools, a new form's writes and an activation included), and by action: version, languages (read: the languages with a layout), source (copy), interface (create), written (update: what was written; for a classic form the languages), left (update, classic: the languages whose layout was left as it is), activated (true where the run activated the form), deleted (delete), class_name with class_deleted and class_delete_failed? where a temporary class was created. data: read, new form { source (the form's JSON), layout (the XDP, null for none), schema? (the XSD of its data provider) }; read, classic form { interface?, descriptions? (by language), layouts (each { language?, layout }: the XDP; no language where ADT names none), document? (the whole form as SAP writes it in asXML — the context's nodes and conditions, the layout's type — each layout and its document taken out, as layouts gives it) }; a write: empty.",
+        },
+        outputSource: {
+          type: 'object',
+          description:
+            "{ summary, data }. summary: unread first, only where something was not read, each { what, why, how? }; then action, name, kind (new or classic), package, routes (the routes taken, by the names this script declares; adt stands for the form tools, a new form's writes and an activation included), and by action: version, languages (read: the languages with a layout), source (copy), interface (create), written (update: what was written; for a classic form the languages), left (update, classic: the languages whose layout was left as it is), activated (true where the run activated the form), deleted (delete), class_name with class_deleted and class_delete_failed? where a temporary class was created. data: read, new form { source (the form's JSON), layout (the XDP, null for none), schema? (the XSD of its data provider) }; read, classic form { interface?, descriptions? (by language), layouts (each { language?, layout }: the XDP; no language where ADT names none), document? (the whole form as SAP writes it in asXML — the context's nodes and conditions, the layout's type — each layout and its document taken out, as layouts gives it) }; a write: empty.",
+          properties: { summary: { type: 'object' }, data: { type: 'object' } },
+          required: ['summary', 'data'],
+        },
+        tags: [
+          {
+            name: 'purpose',
+            text: 'Reads and writes an Adobe form, new or classic (transaction SFP): reads, creates, copies, changes, activates and deletes it.',
+          },
+          { name: 'calls', text: '[SearchObject]' },
+          { name: 'calls', text: '[GetAdobeForm]' },
+          { name: 'calls', text: '[CreateAdobeForm]' },
+          { name: 'calls', text: '[UpdateAdobeForm]' },
+          { name: 'calls', text: '[ActivateAdobeForm]' },
+          { name: 'calls', text: '[DeleteAdobeForm]' },
+          { name: 'calls', text: '[GetSqlQuery]' },
+          { name: 'calls', text: '[CreateClass]' },
+          { name: 'calls', text: '[UpdateClass]' },
+          { name: 'calls', text: '[ActivateClass]' },
+          { name: 'calls', text: '[RuntimeRunClass]' },
+          { name: 'calls', text: '[DeleteClass]' },
+          { name: 'rfc', text: '[SVRS_GET_VERSION_SFPF_40]' },
+          { name: 'rfc', text: '[ABAP4_CALL_TRANSACTION] writes' },
+          {
+            name: 'route',
+            text: "adt: tool SearchObject; when the kind of every form, a new form's documents, and one layout of a classic form where the RFC read leaves it",
+          },
+          {
+            name: 'route',
+            text: "sql: tool GetSqlQuery; when a classic form's interface: its type before a create, its name where the RFC read leaves it",
+          },
+          {
+            name: 'route',
+            text: "rfc-read: rfc SVRS_GET_VERSION_SFPF_40; when read of a classic form's active version, whole",
+          },
+          {
+            name: 'route',
+            text: 'sfp-transaction: rfc ABAP4_CALL_TRANSACTION; when copy, create and delete of a classic form',
+          },
+          {
+            name: 'route',
+            text: "temporary-class: temporary-class writes; when update of a classic form's layouts",
+          },
+          { name: 'kind', text: 'onprem' },
+          { name: 'tables', text: 'FPCONTEXT, FPINTERFACE, FPLAYOUTT' },
+          { name: 'set', text: 'core' },
+          { name: 'group', text: 'workaround' },
+        ],
+      },
+      calls: [],
+      callsWhenServed: [
+        'SearchObject',
+        'GetAdobeForm',
+        'CreateAdobeForm',
+        'UpdateAdobeForm',
+        'ActivateAdobeForm',
+        'DeleteAdobeForm',
+        'GetSqlQuery',
+        'CreateClass',
+        'UpdateClass',
+        'ActivateClass',
+        'RuntimeRunClass',
+        'DeleteClass',
+      ],
+      runs: [],
+      stores: [],
+      rfc: [],
+      rfcWhenAllowed: ['SVRS_GET_VERSION_SFPF_40', 'ABAP4_CALL_TRANSACTION'],
+      rfcWrites: ['ABAP4_CALL_TRANSACTION'],
+      tables: ['FPCONTEXT', 'FPINTERFACE', 'FPLAYOUTT'],
+      purpose:
+        'Reads and writes an Adobe form, new or classic (transaction SFP): reads, creates, copies, changes, activates and deletes it.',
+      routes: [
+        {
+          name: 'adt',
+          needs: [{ kind: 'tool', tool: 'SearchObject' }],
+          when: "the kind of every form, a new form's documents, and one layout of a classic form where the RFC read leaves it",
+        },
+        {
+          name: 'sql',
+          needs: [{ kind: 'tool', tool: 'GetSqlQuery' }],
+          when: "a classic form's interface: its type before a create, its name where the RFC read leaves it",
+        },
+        {
+          name: 'rfc-read',
+          needs: [
+            { kind: 'rfc', module: 'SVRS_GET_VERSION_SFPF_40', writes: false },
+          ],
+          when: "read of a classic form's active version, whole",
+        },
+        {
+          name: 'sfp-transaction',
+          needs: [
+            { kind: 'rfc', module: 'ABAP4_CALL_TRANSACTION', writes: true },
+          ],
+          when: 'copy, create and delete of a classic form',
+        },
+        {
+          name: 'temporary-class',
+          needs: [{ kind: 'temporary-class', writes: true }],
+          when: "update of a classic form's layouts",
+        },
+      ],
+      needs: [],
+      kind: 'onprem',
+      set: 'core',
+      group: 'workaround',
+    },
+    pieces: {
+      uri: 'mcp-abap://library/workaround/adobe-form.js',
+      signature:
+        'adobe-form(action: "read"|"copy"|"create"|"update"|"activate"|"delete", name, source?, version?: "active"|"inactive", kind?: "new"|"classic", package?, description?, interface?, data_provider?, layout?, layouts?: {…}[], abap_language_version?: "standard"|"cloudDevelopment", transport?, activate?: boolean) → { summary, data } — Reads, creates, copies, changes, activates and deletes an Adobe form of either kind: a new one through the tools, a classic one (transaction SFP) by the routes ADT leaves; returns { summary, data }, what was not read said first in the summary.',
+      bytes: 40018,
+      block:
+        '## adobe-form\n\nReads and writes an Adobe form, new or classic (transaction SFP): reads, creates, copies, changes, activates and deletes it.\n\nAnswers and changes: one Adobe form, of the new kind (made through ADT) or a classic one (transaction\nSFP) — `read`, `copy`, `create`, `update`, `activate`, `delete`; the answer says which kind the form\nis and the routes taken. Use it for a classic form, whose writes the form tools refuse: it reads the\nform whole, copies, creates and deletes it by running SFP, and changes its layouts by language.\nA new form it reads and writes with the form tools. A classic form is written in the local package\nalone. What stayed unread comes first in the answer, with how to get it.\n\n- Args: action: "read"|"copy"|"create"|"update"|"activate"|"delete", name: string, source?: string, version?: "active"|"inactive", kind?: "new"|"classic", package?: string, description?: string, interface?: string, data_provider?: string, layout?: string, layouts?: { language: string, layout: string }[], abap_language_version?: "standard"|"cloudDevelopment", transport?: string, activate?: boolean',
+      run: {
+        model:
+          "- Run: `RunScript({ script_uri: 'mcp-abap://library/workaround/adobe-form.js', args: { action, name } })`",
+        script:
+          "- Run from a script: `mcp.call('RunScript', { script_uri: 'mcp-abap://library/workaround/adobe-form.js', args: { action, name } })`",
+      },
+      full: {
+        model: "- In full: `FindScript({ query: 'adobe-form' })`",
+        script:
+          "- In full: `ReadResource({ uri: 'mcp-abap://library/workaround/adobe-form.js' })`, its header at the top of its code",
+      },
+    },
+  },
+  {
+    group: 'workaround',
+    set: 'core',
     name: 'background-jobs',
     header: {
       script: {
@@ -8535,6 +8910,368 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           "- In full: `HandlerScript({ action: 'find', query: 'abapgit-branch-info' })`",
         script:
           "- In full: `HandlerResource({ action: 'read', uri: 'mcp-abap://library/workaround/abapgit-branch-info.js' })`, its header at the top of its code",
+      },
+    },
+  },
+  {
+    group: 'workaround',
+    set: 'compact',
+    name: 'adobe-form',
+    header: {
+      script: {
+        name: 'adobe-form',
+        description:
+          'Reads, creates, copies, changes, activates and deletes an Adobe form of either kind: a new one through the tools, a classic one (transaction SFP) by the routes ADT leaves; returns { summary, data }, what was not read said first in the summary.',
+        input: {
+          types: ['object'],
+          properties: [
+            {
+              name: 'action',
+              schema: {
+                types: ['string'],
+                enum: [
+                  'read',
+                  'copy',
+                  'create',
+                  'update',
+                  'activate',
+                  'delete',
+                ],
+                description:
+                  "read: the form's documents; copy: a classic form under a new name; create: a form, of the kind given; update: a new form's data provider and layout, a classic form's layouts; activate: this form alone; delete: the form.",
+              },
+            },
+            {
+              name: 'name',
+              schema: {
+                types: ['string'],
+                description:
+                  "The form worked on; copy, create: the new form's name.",
+              },
+            },
+            {
+              name: 'source',
+              schema: {
+                types: ['string'],
+                description: 'copy: the classic form copied.',
+              },
+            },
+            {
+              name: 'version',
+              schema: {
+                types: ['string'],
+                enum: ['active', 'inactive'],
+                description:
+                  "read: the version read (default active). A classic form's inactive version is read in part: one layout through ADT.",
+              },
+            },
+            {
+              name: 'kind',
+              schema: {
+                types: ['string'],
+                enum: ['new', 'classic'],
+                description: 'create: the kind of the form created, required.',
+              },
+            },
+            {
+              name: 'package',
+              schema: {
+                types: ['string'],
+                description:
+                  'copy, create: the package, required; for a classic form $TMP.',
+              },
+            },
+            {
+              name: 'description',
+              schema: {
+                types: ['string'],
+                description:
+                  "create: the form's description, required; for a classic form at most 60 characters.",
+              },
+            },
+            {
+              name: 'interface',
+              schema: {
+                types: ['string'],
+                description:
+                  "create, classic: the form's interface, required: an active one of the type XML schema. SFP ends in a short dump in the background with one of the dictionary, which is refused beforehand; copy a form that has it instead.",
+              },
+            },
+            {
+              name: 'data_provider',
+              schema: {
+                types: ['string'],
+                description:
+                  'create, update, new form: the service definition the form reads its data from.',
+              },
+            },
+            {
+              name: 'layout',
+              schema: {
+                types: ['string'],
+                description:
+                  'create, update, new form: the layout, a whole XDP document.',
+              },
+            },
+            {
+              name: 'layouts',
+              schema: {
+                types: ['array'],
+                items: {
+                  types: ['object'],
+                  properties: [
+                    { name: 'language', schema: { types: ['string'] } },
+                    { name: 'layout', schema: { types: ['string'] } },
+                  ],
+                  required: ['language', 'layout'],
+                },
+                description:
+                  "update, classic form: the layouts replaced, each { language, layout }: SAP's one-character language key and the whole XDP document. The form's layouts in other languages stay as they are and are named in the answer.",
+              },
+            },
+            {
+              name: 'abap_language_version',
+              schema: {
+                types: ['string'],
+                enum: ['standard', 'cloudDevelopment'],
+                description:
+                  "create, new form: its ABAP language version (absent: SAP's default).",
+              },
+            },
+            {
+              name: 'transport',
+              schema: {
+                types: ['string'],
+                description:
+                  'create, update, delete, new form: the transport request, where its package needs one.',
+              },
+            },
+            {
+              name: 'activate',
+              schema: {
+                types: ['boolean'],
+                description:
+                  'copy, update, and create of a new form: activate the form after the write (default false).',
+              },
+            },
+          ],
+          required: ['action', 'name'],
+          description:
+            "Works on one Adobe form (on premise). A form is new (made through ADT, its data from a service definition) or classic (transaction SFP, its data from an interface). The run asks the repository search first which kind the form is and says it in its answer. A new form goes through the server's tools alone. A classic form: read whole by the function module SVRS_GET_VERSION_SFPF_40 over the run's RFC destination (without it, one layout through ADT, the rest named in unread); copy, create and delete by the module ABAP4_CALL_TRANSACTION, which runs transaction SFP in the background; update of its layouts by a temporary class (CL_FP_WB_FORM, SAP's own authorization check and lock), only where the server allows temporary objects; activate through ADT. The writes of a classic form are served for the local package $TMP alone. Every write is read back; what a route needs and the server does not give is refused before anything is written; an existing form is never overwritten by copy or create.",
+        },
+        inputSource: {
+          type: 'object',
+          description:
+            "Works on one Adobe form (on premise). A form is new (made through ADT, its data from a service definition) or classic (transaction SFP, its data from an interface). The run asks the repository search first which kind the form is and says it in its answer. A new form goes through the server's tools alone. A classic form: read whole by the function module SVRS_GET_VERSION_SFPF_40 over the run's RFC destination (without it, one layout through ADT, the rest named in unread); copy, create and delete by the module ABAP4_CALL_TRANSACTION, which runs transaction SFP in the background; update of its layouts by a temporary class (CL_FP_WB_FORM, SAP's own authorization check and lock), only where the server allows temporary objects; activate through ADT. The writes of a classic form are served for the local package $TMP alone. Every write is read back; what a route needs and the server does not give is refused before anything is written; an existing form is never overwritten by copy or create.",
+          properties: {
+            action: {
+              type: 'string',
+              enum: ['read', 'copy', 'create', 'update', 'activate', 'delete'],
+              description:
+                "read: the form's documents; copy: a classic form under a new name; create: a form, of the kind given; update: a new form's data provider and layout, a classic form's layouts; activate: this form alone; delete: the form.",
+            },
+            name: {
+              type: 'string',
+              description:
+                "The form worked on; copy, create: the new form's name.",
+            },
+            source: {
+              type: 'string',
+              description: 'copy: the classic form copied.',
+            },
+            version: {
+              type: 'string',
+              enum: ['active', 'inactive'],
+              description:
+                "read: the version read (default active). A classic form's inactive version is read in part: one layout through ADT.",
+            },
+            kind: {
+              type: 'string',
+              enum: ['new', 'classic'],
+              description: 'create: the kind of the form created, required.',
+            },
+            package: {
+              type: 'string',
+              description:
+                'copy, create: the package, required; for a classic form $TMP.',
+            },
+            description: {
+              type: 'string',
+              description:
+                "create: the form's description, required; for a classic form at most 60 characters.",
+            },
+            interface: {
+              type: 'string',
+              description:
+                "create, classic: the form's interface, required: an active one of the type XML schema. SFP ends in a short dump in the background with one of the dictionary, which is refused beforehand; copy a form that has it instead.",
+            },
+            data_provider: {
+              type: 'string',
+              description:
+                'create, update, new form: the service definition the form reads its data from.',
+            },
+            layout: {
+              type: 'string',
+              description:
+                'create, update, new form: the layout, a whole XDP document.',
+            },
+            layouts: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  language: { type: 'string' },
+                  layout: { type: 'string' },
+                },
+                required: ['language', 'layout'],
+              },
+              description:
+                "update, classic form: the layouts replaced, each { language, layout }: SAP's one-character language key and the whole XDP document. The form's layouts in other languages stay as they are and are named in the answer.",
+            },
+            abap_language_version: {
+              type: 'string',
+              enum: ['standard', 'cloudDevelopment'],
+              description:
+                "create, new form: its ABAP language version (absent: SAP's default).",
+            },
+            transport: {
+              type: 'string',
+              description:
+                'create, update, delete, new form: the transport request, where its package needs one.',
+            },
+            activate: {
+              type: 'boolean',
+              description:
+                'copy, update, and create of a new form: activate the form after the write (default false).',
+            },
+          },
+          required: ['action', 'name'],
+        },
+        output: {
+          types: ['object'],
+          properties: [
+            { name: 'summary', schema: { types: ['object'] } },
+            { name: 'data', schema: { types: ['object'] } },
+          ],
+          required: ['summary', 'data'],
+          description:
+            "{ summary, data }. summary: unread first, only where something was not read, each { what, why, how? }; then action, name, kind (new or classic), package, routes (the routes taken, by the names this script declares; adt stands for the form tools, a new form's writes and an activation included), and by action: version, languages (read: the languages with a layout), source (copy), interface (create), written (update: what was written; for a classic form the languages), left (update, classic: the languages whose layout was left as it is), activated (true where the run activated the form), deleted (delete), class_name with class_deleted and class_delete_failed? where a temporary class was created. data: read, new form { source (the form's JSON), layout (the XDP, null for none), schema? (the XSD of its data provider) }; read, classic form { interface?, descriptions? (by language), layouts (each { language?, layout }: the XDP; no language where ADT names none), document? (the whole form as SAP writes it in asXML — the context's nodes and conditions, the layout's type — each layout and its document taken out, as layouts gives it) }; a write: empty.",
+        },
+        outputSource: {
+          type: 'object',
+          description:
+            "{ summary, data }. summary: unread first, only where something was not read, each { what, why, how? }; then action, name, kind (new or classic), package, routes (the routes taken, by the names this script declares; adt stands for the form tools, a new form's writes and an activation included), and by action: version, languages (read: the languages with a layout), source (copy), interface (create), written (update: what was written; for a classic form the languages), left (update, classic: the languages whose layout was left as it is), activated (true where the run activated the form), deleted (delete), class_name with class_deleted and class_delete_failed? where a temporary class was created. data: read, new form { source (the form's JSON), layout (the XDP, null for none), schema? (the XSD of its data provider) }; read, classic form { interface?, descriptions? (by language), layouts (each { language?, layout }: the XDP; no language where ADT names none), document? (the whole form as SAP writes it in asXML — the context's nodes and conditions, the layout's type — each layout and its document taken out, as layouts gives it) }; a write: empty.",
+          properties: { summary: { type: 'object' }, data: { type: 'object' } },
+          required: ['summary', 'data'],
+        },
+        tags: [
+          {
+            name: 'purpose',
+            text: 'Reads and writes an Adobe form, new or classic (transaction SFP): reads, creates, copies, changes, activates and deletes it.',
+          },
+          { name: 'calls', text: '[HandlerSearch]' },
+          { name: 'calls', text: '[HandlerRead]' },
+          { name: 'calls', text: '[HandlerWrite]' },
+          { name: 'calls', text: '[HandlerGetData]' },
+          { name: 'calls', text: '[HandlerRun]' },
+          { name: 'rfc', text: '[SVRS_GET_VERSION_SFPF_40]' },
+          { name: 'rfc', text: '[ABAP4_CALL_TRANSACTION] writes' },
+          {
+            name: 'route',
+            text: "adt: tool HandlerSearch; when the kind of every form, a new form's documents, and one layout of a classic form where the RFC read leaves it",
+          },
+          {
+            name: 'route',
+            text: "sql: tool HandlerGetData; when a classic form's interface: its type before a create, its name where the RFC read leaves it",
+          },
+          {
+            name: 'route',
+            text: "rfc-read: rfc SVRS_GET_VERSION_SFPF_40; when read of a classic form's active version, whole",
+          },
+          {
+            name: 'route',
+            text: 'sfp-transaction: rfc ABAP4_CALL_TRANSACTION; when copy, create and delete of a classic form',
+          },
+          {
+            name: 'route',
+            text: "temporary-class: temporary-class writes; when update of a classic form's layouts",
+          },
+          { name: 'kind', text: 'onprem' },
+          { name: 'tables', text: 'FPCONTEXT, FPINTERFACE, FPLAYOUTT' },
+          { name: 'set', text: 'compact' },
+          { name: 'group', text: 'workaround' },
+        ],
+      },
+      calls: [],
+      callsWhenServed: [
+        'HandlerSearch',
+        'HandlerRead',
+        'HandlerWrite',
+        'HandlerGetData',
+        'HandlerRun',
+      ],
+      runs: [],
+      stores: [],
+      rfc: [],
+      rfcWhenAllowed: ['SVRS_GET_VERSION_SFPF_40', 'ABAP4_CALL_TRANSACTION'],
+      rfcWrites: ['ABAP4_CALL_TRANSACTION'],
+      tables: ['FPCONTEXT', 'FPINTERFACE', 'FPLAYOUTT'],
+      purpose:
+        'Reads and writes an Adobe form, new or classic (transaction SFP): reads, creates, copies, changes, activates and deletes it.',
+      routes: [
+        {
+          name: 'adt',
+          needs: [{ kind: 'tool', tool: 'HandlerSearch' }],
+          when: "the kind of every form, a new form's documents, and one layout of a classic form where the RFC read leaves it",
+        },
+        {
+          name: 'sql',
+          needs: [{ kind: 'tool', tool: 'HandlerGetData' }],
+          when: "a classic form's interface: its type before a create, its name where the RFC read leaves it",
+        },
+        {
+          name: 'rfc-read',
+          needs: [
+            { kind: 'rfc', module: 'SVRS_GET_VERSION_SFPF_40', writes: false },
+          ],
+          when: "read of a classic form's active version, whole",
+        },
+        {
+          name: 'sfp-transaction',
+          needs: [
+            { kind: 'rfc', module: 'ABAP4_CALL_TRANSACTION', writes: true },
+          ],
+          when: 'copy, create and delete of a classic form',
+        },
+        {
+          name: 'temporary-class',
+          needs: [{ kind: 'temporary-class', writes: true }],
+          when: "update of a classic form's layouts",
+        },
+      ],
+      needs: [],
+      kind: 'onprem',
+      set: 'compact',
+      group: 'workaround',
+    },
+    pieces: {
+      uri: 'mcp-abap://library/workaround/adobe-form.js',
+      signature:
+        'adobe-form(action: "read"|"copy"|"create"|"update"|"activate"|"delete", name, source?, version?: "active"|"inactive", kind?: "new"|"classic", package?, description?, interface?, data_provider?, layout?, layouts?: {…}[], abap_language_version?: "standard"|"cloudDevelopment", transport?, activate?: boolean) → { summary, data } — Reads, creates, copies, changes, activates and deletes an Adobe form of either kind: a new one through the tools, a classic one (transaction SFP) by the routes ADT leaves; returns { summary, data }, what was not read said first in the summary.',
+      bytes: 43089,
+      block:
+        '## adobe-form\n\nReads and writes an Adobe form, new or classic (transaction SFP): reads, creates, copies, changes, activates and deletes it.\n\nAnswers and changes: one Adobe form, of the new kind (made through ADT) or a classic one (transaction\nSFP) — `read`, `copy`, `create`, `update`, `activate`, `delete`; the answer says which kind the form\nis and the routes taken. Use it for a classic form, whose writes the form tools refuse: it reads the\nform whole, copies, creates and deletes it by running SFP, and changes its layouts by language.\nA new form it reads and writes with the form tools. A classic form is written in the local package\nalone. What stayed unread comes first in the answer, with how to get it.\n\n- Args: action: "read"|"copy"|"create"|"update"|"activate"|"delete", name: string, source?: string, version?: "active"|"inactive", kind?: "new"|"classic", package?: string, description?: string, interface?: string, data_provider?: string, layout?: string, layouts?: { language: string, layout: string }[], abap_language_version?: "standard"|"cloudDevelopment", transport?: string, activate?: boolean',
+      run: {
+        model:
+          "- Run: `HandlerScript({ action: 'run', runs: [{ script_uri: 'mcp-abap://library/workaround/adobe-form.js', args: { action, name } }] })`",
+        script:
+          "- Run from a script: `mcp.call('HandlerScript', { action: 'run', runs: [{ script_uri: 'mcp-abap://library/workaround/adobe-form.js', args: { action, name } }] })`",
+      },
+      full: {
+        model:
+          "- In full: `HandlerScript({ action: 'find', query: 'adobe-form' })`",
+        script:
+          "- In full: `HandlerResource({ action: 'read', uri: 'mcp-abap://library/workaround/adobe-form.js' })`, its header at the top of its code",
       },
     },
   },

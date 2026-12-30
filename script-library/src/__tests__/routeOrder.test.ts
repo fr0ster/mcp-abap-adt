@@ -64,11 +64,40 @@ interface RouteCase {
   readonly routes?: readonly string[];
 }
 
+/** The classic Adobe form the fake's repository search finds. */
+const CLASSIC_FORM = 'ZCLASSIC_FORM';
+
 /**
  * The runs per script, one representative call per action or case, the
  * arguments taken from the script's unit tests (workaroundScripts.test.ts).
  */
 const CASES: Readonly<Record<string, readonly RouteCase[]>> = {
+  // Its writes read themselves back through ADT after a later route, which
+  // this order check has no words for: adobeForm.test.ts pins their calls.
+  'adobe-form': [
+    {
+      title: 'read',
+      args: { action: 'read', name: CLASSIC_FORM },
+      keys: [CLASSIC_FORM],
+      routes: ['adt', 'rfc-read'],
+    },
+    {
+      title: 'read of the inactive version',
+      args: { action: 'read', name: CLASSIC_FORM, version: 'inactive' },
+      keys: [CLASSIC_FORM],
+      routes: ['adt', 'sql'],
+    },
+    {
+      title: 'update',
+      args: {
+        action: 'update',
+        name: CLASSIC_FORM,
+        layouts: [{ language: 'E', layout: '<xdp/>' }],
+      },
+      keys: [CLASSIC_FORM],
+      routes: ['adt', 'temporary-class'],
+    },
+  ],
   'background-jobs': [
     {
       title: 'list',
@@ -221,6 +250,17 @@ function whereUsedOfClass(name: string, args: JsonValue): boolean {
   return objects.some((object) => field(object, 'object_type') === 'CLAS/OC');
 }
 
+/** Whether a call searches the repository for an Adobe form (SearchObject; compact HandlerSearch search_object). */
+function searchesForm(name: string, args: JsonValue): boolean {
+  const searches =
+    name === 'SearchObject' ||
+    (name === 'HandlerSearch' && field(args, 'action') === 'search_object');
+  return searches && field(args, 'object_type') === 'SFPF/5F';
+}
+
+/** What the temporary class of adobe-form writes: the layout SAP holds is the one given. */
+const FORM_CLASS_OUTPUT = 'AFL:SAME E\nAFL:END';
+
 /** The rows of a table parameter, or none. */
 function rowsOf(value: JsonValue | undefined): JsonObject[] {
   if (!Array.isArray(value)) return [];
@@ -327,6 +367,17 @@ const RFC_ANSWERS: Readonly<
   BAPI_XBP_JOB_DELETE: () => ({ RETURN: DONE }),
   BAPI_XMI_LOGON: () => ({ RETURN: DONE }),
   BAPI_XMI_LOGOFF: () => ({ RETURN: DONE }),
+  SVRS_GET_VERSION_SFPF_40: () => {
+    const form = '<asx:abap><INTERFACE>ZIF</INTERFACE><LAYOUTT/></asx:abap>';
+    return {
+      RDATA_TAB: [
+        {
+          LENGTH: form.length,
+          FORM: { $base64: Buffer.from(form).toString('base64') },
+        },
+      ],
+    };
+  },
 };
 
 /** The SQL read tool of each set. */
@@ -382,6 +433,19 @@ class RouteServer extends FixtureServer {
       const data = { rows, total_rows: rows.length };
       return [ok(data), data];
     }
+    if (searchesForm(name, args)) {
+      const data = {
+        items: [
+          {
+            object_name: CLASSIC_FORM,
+            object_type: 'SFPF/5F',
+            package: '$TMP',
+            uri: `/sap/bc/adt/vit/wb/object_type/sfpf5f/object_name/${CLASSIC_FORM}`,
+          },
+        ],
+      };
+      return [ok(data), data];
+    }
     if (whereUsedOfClass(name, args)) {
       // A class's where-used list, read: it names no user.
       const data = {
@@ -402,11 +466,12 @@ class RouteServer extends FixtureServer {
       return [ok(data), data];
     }
     if (name === 'RuntimeRunClass' || name === 'HandlerRun') {
+      const className =
+        field(args, 'class_name') ?? field(args, 'object_name') ?? '';
       const data = {
         success: true,
-        class_name:
-          field(args, 'class_name') ?? field(args, 'object_name') ?? '',
-        output: '',
+        class_name: className,
+        output: className.includes('AFL_') ? FORM_CLASS_OUTPUT : '',
       };
       return [ok(data), data];
     }

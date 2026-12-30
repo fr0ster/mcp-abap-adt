@@ -246,6 +246,9 @@
  * GetWhereUsed, GetEnhancements, GetEnhancementImpl, SearchObject, the object
  * lists, the table contents and the SQL query re-recorded when their
  * parameter texts were shortened, the same facts said (2026-12-30).
+ * The texts hint and UpdateAdobeForm's tool page re-recorded when they said
+ * that the refusal of a classic form's write names what changes it
+ * (2026-12-30).
  */
 export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'core library mcp-abap://guide/index':
@@ -273,7 +276,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'core library mcp-abap://guide/tools/ddic':
     '22df05af9968d45ff8811d2656be96833d668d6b22b349fa4614e5c5cea0e56a',
   'core library mcp-abap://guide/tools/texts':
-    '1ea1425d57cea750454249f16777337a6560dd5593907c22c3641a9196b0bc17',
+    '5735c764ef083d96970660d98394617f42e914d5265561233431aebace561fe1',
   'core library mcp-abap://guide/tools/rap':
     'e76cf854bde5e27dbf88f871d6016811a08b7ff6bfe209ee21406f25c617d27f',
   'core library mcp-abap://guide/tools/package':
@@ -331,7 +334,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'core alone mcp-abap://guide/tools/ddic':
     '22df05af9968d45ff8811d2656be96833d668d6b22b349fa4614e5c5cea0e56a',
   'core alone mcp-abap://guide/tools/texts':
-    '1ea1425d57cea750454249f16777337a6560dd5593907c22c3641a9196b0bc17',
+    '5735c764ef083d96970660d98394617f42e914d5265561233431aebace561fe1',
   'core alone mcp-abap://guide/tools/rap':
     'e76cf854bde5e27dbf88f871d6016811a08b7ff6bfe209ee21406f25c617d27f',
   'core alone mcp-abap://guide/tools/package':
@@ -389,7 +392,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'core-ro library mcp-abap://guide/tools/ddic':
     'fb0de1f6ced16678886797cc974cd558a5082a743a2a6d79499c24ab35141699',
   'core-ro library mcp-abap://guide/tools/texts':
-    '441159564a95493b01ce20ff3c84cbf09179858c3540782446ccaf6197b89b1a',
+    '20e29d9f7db3c8629d723c5f108de16807cacc4c5770334cd666bba2fe267959',
   'core-ro library mcp-abap://guide/tools/rap':
     '12aab42ae3ecc36a9a856ba5cfd268e2b1f5e6f40f1658cbac76b72552194fdb',
   'core-ro library mcp-abap://guide/tools/package':
@@ -431,7 +434,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'core-ro alone mcp-abap://guide/tools/ddic':
     'fb0de1f6ced16678886797cc974cd558a5082a743a2a6d79499c24ab35141699',
   'core-ro alone mcp-abap://guide/tools/texts':
-    '441159564a95493b01ce20ff3c84cbf09179858c3540782446ccaf6197b89b1a',
+    '20e29d9f7db3c8629d723c5f108de16807cacc4c5770334cd666bba2fe267959',
   'core-ro alone mcp-abap://guide/tools/rap':
     '12aab42ae3ecc36a9a856ba5cfd268e2b1f5e6f40f1658cbac76b72552194fdb',
   'core-ro alone mcp-abap://guide/tools/package':
@@ -473,7 +476,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'compact library mcp-abap://guide/tools/ddic':
     '51ccac9525611bde926149573eae60b85e50c485103521de4f1cd3756557a78a',
   'compact library mcp-abap://guide/tools/texts':
-    '50a6120d51d41b87ac120a2c355ea5626f67339e267db3b2afc32bf6fc5885bf',
+    '3e673c7c9865749db48d150d34ab8323e5dd5167fb3b53768529443d8edf0213',
   'compact library mcp-abap://guide/tools/rap':
     '9bba377c75d54fad7ca356110d0af9ccf6d60bc88740751c47b8b9ff6ed872e0',
   'compact library mcp-abap://guide/tools/package':
@@ -531,7 +534,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'compact alone mcp-abap://guide/tools/ddic':
     '51ccac9525611bde926149573eae60b85e50c485103521de4f1cd3756557a78a',
   'compact alone mcp-abap://guide/tools/texts':
-    '50a6120d51d41b87ac120a2c355ea5626f67339e267db3b2afc32bf6fc5885bf',
+    '3e673c7c9865749db48d150d34ab8323e5dd5167fb3b53768529443d8edf0213',
   'compact alone mcp-abap://guide/tools/rap':
     '9bba377c75d54fad7ca356110d0af9ccf6d60bc88740751c47b8b9ff6ed872e0',
   'compact alone mcp-abap://guide/tools/package':
@@ -589,7 +592,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'compact-ro library mcp-abap://guide/tools/ddic':
     '22bb0bb0904cbac6a0ac1bf97d31d2a0199ca8ed94561f777d05f1aa23926c03',
   'compact-ro library mcp-abap://guide/tools/texts':
-    'ecc790405d8a8b9d8a65540bc1b5d81bac2ca7bac67860c7b1a81b2e5716402d',
+    '734e7464863530cae4ef1f1b4653c589e6cd456b5d187123c3be7c1a32592b0c',
   'compact-ro library mcp-abap://guide/tools/rap':
     '8032709ec04c257e2dc5ea0469b1072f1f04632c8ca67c5cf1b48ee13c59e79b',
   'compact-ro library mcp-abap://guide/tools/package':
@@ -631,7 +634,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'compact-ro alone mcp-abap://guide/tools/ddic':
     '22bb0bb0904cbac6a0ac1bf97d31d2a0199ca8ed94561f777d05f1aa23926c03',
   'compact-ro alone mcp-abap://guide/tools/texts':
-    'ecc790405d8a8b9d8a65540bc1b5d81bac2ca7bac67860c7b1a81b2e5716402d',
+    '734e7464863530cae4ef1f1b4653c589e6cd456b5d187123c3be7c1a32592b0c',
   'compact-ro alone mcp-abap://guide/tools/rap':
     '8032709ec04c257e2dc5ea0469b1072f1f04632c8ca67c5cf1b48ee13c59e79b',
   'compact-ro alone mcp-abap://guide/tools/package':
@@ -673,7 +676,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny library mcp-abap://guide/tools/ddic':
     'df2cdc1f835dd81b270e7ee25e943ba26a7811506fa796fcb7044cb2bc370419',
   'tiny library mcp-abap://guide/tools/texts':
-    'e99e65c1b70c21f5a96c0b4d8dcd84817219f928017665bbe8495e27ac1979ec',
+    '7a736bef99e18523c2d4a823c59d4e2e490866b8e8f81b0aafeeabb4358bac8f',
   'tiny library mcp-abap://guide/tools/rap':
     'd0c9eafa3a31dcf10612400a4502563df8b37099b13d62660c955c852b9ead72',
   'tiny library mcp-abap://guide/tools/package':
@@ -1075,7 +1078,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny library mcp-abap://guide/tool/CreateAdobeForm':
     '4da7ab7242a0bbec3aef74117a40e15efada92f211fad22f3442a39ea29e9554',
   'tiny library mcp-abap://guide/tool/UpdateAdobeForm':
-    '0c67008f27ca6e7f0c2e2f75caf7f4eb234dbf451890ad4e8e7ced37b9c44b77',
+    '69d26bbaf7187c66c32ebe9fc30f44f70f85efecd8316a738bf608e8932c65b9',
   'tiny library mcp-abap://guide/tool/DeleteAdobeForm':
     '3f74df3da9be5c9766c2010abbef9c354a0236cb249c7187f8e2ebd6c4f7b5e0',
   'tiny library mcp-abap://guide/tool/CreateProgram':
@@ -1349,7 +1352,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny alone mcp-abap://guide/tools/ddic':
     'df2cdc1f835dd81b270e7ee25e943ba26a7811506fa796fcb7044cb2bc370419',
   'tiny alone mcp-abap://guide/tools/texts':
-    'e99e65c1b70c21f5a96c0b4d8dcd84817219f928017665bbe8495e27ac1979ec',
+    '7a736bef99e18523c2d4a823c59d4e2e490866b8e8f81b0aafeeabb4358bac8f',
   'tiny alone mcp-abap://guide/tools/rap':
     'd0c9eafa3a31dcf10612400a4502563df8b37099b13d62660c955c852b9ead72',
   'tiny alone mcp-abap://guide/tools/package':
@@ -1751,7 +1754,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny alone mcp-abap://guide/tool/CreateAdobeForm':
     '4da7ab7242a0bbec3aef74117a40e15efada92f211fad22f3442a39ea29e9554',
   'tiny alone mcp-abap://guide/tool/UpdateAdobeForm':
-    '0c67008f27ca6e7f0c2e2f75caf7f4eb234dbf451890ad4e8e7ced37b9c44b77',
+    '69d26bbaf7187c66c32ebe9fc30f44f70f85efecd8316a738bf608e8932c65b9',
   'tiny alone mcp-abap://guide/tool/DeleteAdobeForm':
     '3f74df3da9be5c9766c2010abbef9c354a0236cb249c7187f8e2ebd6c4f7b5e0',
   'tiny alone mcp-abap://guide/tool/CreateProgram':
@@ -2025,7 +2028,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-ro library mcp-abap://guide/tools/ddic':
     'ee7130f6f59e5818aaaaff326204680b857c29a4ba506c0a7d37abb4f16e5e24',
   'tiny-ro library mcp-abap://guide/tools/texts':
-    'bea1992d18dc52b113f9a24b1680ad49e339f519721b59b19e22f628534579e1',
+    'eeaee4dddb61daf8ac1b14ef0b4b23d1c6d6afc24a9589551c37cd01547ef7da',
   'tiny-ro library mcp-abap://guide/tools/rap':
     '2ea875575259e4cf36b574409c38d741adaa08c85f081c818cbd0c7d3f82be9d',
   'tiny-ro library mcp-abap://guide/tools/package':
@@ -2443,7 +2446,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-ro alone mcp-abap://guide/tools/ddic':
     'ee7130f6f59e5818aaaaff326204680b857c29a4ba506c0a7d37abb4f16e5e24',
   'tiny-ro alone mcp-abap://guide/tools/texts':
-    'bea1992d18dc52b113f9a24b1680ad49e339f519721b59b19e22f628534579e1',
+    'eeaee4dddb61daf8ac1b14ef0b4b23d1c6d6afc24a9589551c37cd01547ef7da',
   'tiny-ro alone mcp-abap://guide/tools/rap':
     '2ea875575259e4cf36b574409c38d741adaa08c85f081c818cbd0c7d3f82be9d',
   'tiny-ro alone mcp-abap://guide/tools/package':
@@ -2861,7 +2864,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http library mcp-abap://guide/tools/ddic':
     'df2cdc1f835dd81b270e7ee25e943ba26a7811506fa796fcb7044cb2bc370419',
   'tiny-http library mcp-abap://guide/tools/texts':
-    'e99e65c1b70c21f5a96c0b4d8dcd84817219f928017665bbe8495e27ac1979ec',
+    '7a736bef99e18523c2d4a823c59d4e2e490866b8e8f81b0aafeeabb4358bac8f',
   'tiny-http library mcp-abap://guide/tools/rap':
     'd0c9eafa3a31dcf10612400a4502563df8b37099b13d62660c955c852b9ead72',
   'tiny-http library mcp-abap://guide/tools/package':
@@ -3263,7 +3266,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http library mcp-abap://guide/tool/CreateAdobeForm':
     '4da7ab7242a0bbec3aef74117a40e15efada92f211fad22f3442a39ea29e9554',
   'tiny-http library mcp-abap://guide/tool/UpdateAdobeForm':
-    '0c67008f27ca6e7f0c2e2f75caf7f4eb234dbf451890ad4e8e7ced37b9c44b77',
+    '69d26bbaf7187c66c32ebe9fc30f44f70f85efecd8316a738bf608e8932c65b9',
   'tiny-http library mcp-abap://guide/tool/DeleteAdobeForm':
     '3f74df3da9be5c9766c2010abbef9c354a0236cb249c7187f8e2ebd6c4f7b5e0',
   'tiny-http library mcp-abap://guide/tool/CreateProgram':
@@ -3537,7 +3540,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http alone mcp-abap://guide/tools/ddic':
     'df2cdc1f835dd81b270e7ee25e943ba26a7811506fa796fcb7044cb2bc370419',
   'tiny-http alone mcp-abap://guide/tools/texts':
-    'e99e65c1b70c21f5a96c0b4d8dcd84817219f928017665bbe8495e27ac1979ec',
+    '7a736bef99e18523c2d4a823c59d4e2e490866b8e8f81b0aafeeabb4358bac8f',
   'tiny-http alone mcp-abap://guide/tools/rap':
     'd0c9eafa3a31dcf10612400a4502563df8b37099b13d62660c955c852b9ead72',
   'tiny-http alone mcp-abap://guide/tools/package':
@@ -3939,7 +3942,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http alone mcp-abap://guide/tool/CreateAdobeForm':
     '4da7ab7242a0bbec3aef74117a40e15efada92f211fad22f3442a39ea29e9554',
   'tiny-http alone mcp-abap://guide/tool/UpdateAdobeForm':
-    '0c67008f27ca6e7f0c2e2f75caf7f4eb234dbf451890ad4e8e7ced37b9c44b77',
+    '69d26bbaf7187c66c32ebe9fc30f44f70f85efecd8316a738bf608e8932c65b9',
   'tiny-http alone mcp-abap://guide/tool/DeleteAdobeForm':
     '3f74df3da9be5c9766c2010abbef9c354a0236cb249c7187f8e2ebd6c4f7b5e0',
   'tiny-http alone mcp-abap://guide/tool/CreateProgram':
@@ -4213,7 +4216,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http-ro library mcp-abap://guide/tools/ddic':
     'ee7130f6f59e5818aaaaff326204680b857c29a4ba506c0a7d37abb4f16e5e24',
   'tiny-http-ro library mcp-abap://guide/tools/texts':
-    'bea1992d18dc52b113f9a24b1680ad49e339f519721b59b19e22f628534579e1',
+    'eeaee4dddb61daf8ac1b14ef0b4b23d1c6d6afc24a9589551c37cd01547ef7da',
   'tiny-http-ro library mcp-abap://guide/tools/rap':
     '2ea875575259e4cf36b574409c38d741adaa08c85f081c818cbd0c7d3f82be9d',
   'tiny-http-ro library mcp-abap://guide/tools/package':
@@ -4631,7 +4634,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http-ro alone mcp-abap://guide/tools/ddic':
     'ee7130f6f59e5818aaaaff326204680b857c29a4ba506c0a7d37abb4f16e5e24',
   'tiny-http-ro alone mcp-abap://guide/tools/texts':
-    'bea1992d18dc52b113f9a24b1680ad49e339f519721b59b19e22f628534579e1',
+    'eeaee4dddb61daf8ac1b14ef0b4b23d1c6d6afc24a9589551c37cd01547ef7da',
   'tiny-http-ro alone mcp-abap://guide/tools/rap':
     '2ea875575259e4cf36b574409c38d741adaa08c85f081c818cbd0c7d3f82be9d',
   'tiny-http-ro alone mcp-abap://guide/tools/package':

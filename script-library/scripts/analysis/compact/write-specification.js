@@ -1,8 +1,10 @@
 /**
  * @script write-specification
  * @description Collects in one run the facts a specification of an object, packages or a
- * transport is written from: answers what it is, what it consists of and uses, the tables of
- * its code facts and what is not known; stores the corpus, both graphs, the tables and the
+ * transport is written from, or one question about them is answered with: answers what it is, what
+ * it consists of and uses, the tables of its code facts (inputs, database tables, messages,
+ * authorization checks, calls, and what it puts out — lists, ALV, files, forms, mail — each
+ * with its place and the calls that lead to it) and what is not known; stores the corpus, both graphs, the tables and the
  * record of its runs in session resources.
  * @input {
  *   "type": "object",
@@ -26,7 +28,7 @@
  *     },
  *     "depth": {
  *       "type": "integer",
- *       "description": "With root only: at most this many hops of references from the root, as corpus takes it. Default 0: the root with its includes alone, not the development around it. Give 1 to read what the root calls as well, more for further hops."
+ *       "description": "With root only: at most this many hops of references from the root, as corpus takes it. Default 0: the root with its includes alone, not the development around it. Give 1 to read what the root calls as well, more for further hops: what a program puts out, reads or checks inside the function modules, classes and programs it calls is found from 1 on."
  *     },
  *     "packages": {
  *       "type": "array",

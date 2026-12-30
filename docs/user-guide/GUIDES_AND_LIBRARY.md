@@ -768,7 +768,21 @@ outline no unit holds. A row of a line the development modified in a standard ob
   `badi` where the code proves the name (the declaration of the handle, a literal `EXIT_NAME`), else null
   and a gap; `handle`, `method`, `filters`, `interface` of a classic BAdI, `number` of a customer function;
 - `outputs` — lists, ALV, files, forms, mail, IDocs, logs, print, by their statement or by a known
-  function module or class of SAP; a list is one row per unit, `lines` naming each `WRITE`;
+  function module or class of SAP, an object by the class its variable is declared with; a list is
+  one row per unit, `lines` naming each `WRITE`;
+  - `field_catalog` of an ALV: what its field catalog is made from, each `{ structure, by, include,
+    line }` — by the function module that makes it out of a structure or the statement that adds
+    columns (`structure: null`; `structure_from`, the variable that holds the name), followed through
+    forms, methods, function modules and shared variables; empty where the code read does not tell;
+  - `through`, where the corpus was read from a root: the calls that lead from the root to the output,
+    one way of them, each `<include> <line>: <what it calls>`; empty for the root's own code outside
+    procedures, `null` where no call read leads to it. A step ending `, by …` is no call in the code:
+    a form named in a text, an event of the system, or a module of a screen, whose flow logic is not
+    read;
+  - `part_of`: the output whose own function module holds this one.
+  The outputs the root leads to come first. The calls that were not followed — a target held in a
+  variable, code the corpus does not hold, a reference of an unknown class — are counted first in
+  `evidence` and at the head of the table, and named in the gap `outputs_not_followed`;
 - `flow` — the events in the order a report runs through them, `calls` what each calls by itself;
 - `conditions` — each `IF`, `ELSEIF`, `CASE` and `CHECK`: where a business rule may be;
 - `screens` — each `CALL SCREEN`, `SET SCREEN` and `LEAVE TO SCREEN`, and the PBO and PAI modules.
@@ -1020,8 +1034,10 @@ takes it: `root` for a report, class, function group or function module, `packag
 runs `explain-development`, then `code-facts` on the corpus index it answered, and answers both.
 
 With `root`, `depth` defaults to 0: the object with its includes, not the development around it. Give
-`depth: 1` to read what the root calls as well, more for further hops; `depth` applies with `root`
-only. `packages` and `transport` read as `explain-development` reads them.
+`depth: 1` to read what the root calls as well, more for further hops: what a report puts out, reads
+or checks inside the function modules, classes and programs it calls is found from 1 on. So one start
+with `root` and `depth: 1` answers where a report shows a list or an ALV: the table `outputs` (see
+`code-facts`), its URI in `resources`. `depth` applies with `root` only. `packages` and `transport` read as `explain-development` reads them.
 
 It answers:
 

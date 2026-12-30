@@ -69,7 +69,9 @@ flow through the code, or to find what reaches a unit.
 
 Answers: what a specification is written from — the inputs, the database tables and their fields, the
 messages, the authorization checks, the calls outside, the outputs, the events, the conditions and
-the screens of the code — as finished tables, each row with its include, its line and the statement.
+the screens of the code — as finished tables, each row with its include, its line and the statement,
+an output with the calls that lead to it from the corpus's root and, an ALV, the structure of its
+field catalog.
 Use it in place of reading the code for these facts: the code it reads from the corpus's resources.
 
 ## excerpt
@@ -114,7 +116,9 @@ object —, then the graph where a script needs it whole, and use `excerpt` on t
 Use it to write a specification of an existing development. Give one scope, as `explain-development`
 takes it: `root` for a report, class, function group or function module, `packages` (with
 `transports` optionally) for a development, or `transport` for the objects of one request. The script
-runs `explain-development`, then `code-facts` on the corpus index it answered, and answers both.
+runs `explain-development`, then `code-facts` on the corpus index it answered, and answers both. It
+also answers one question about an object in one run, as where a report puts something out: with
+`root`, give `depth: 1` or more to take in what it calls.
 
 ## read-sapscript-form
 

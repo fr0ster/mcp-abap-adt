@@ -410,11 +410,11 @@ List the users of an object or one of its parts, or assess what a change would a
 
 #### `analysis-write-specification-script`
 
-Collect the facts for a specification of a report, class, function group, package or transport. One run of the library script write-specification.js.
+Collect the facts of an object, package or transport for a specification: data, checks, messages, outputs. One run of the library script write-specification.js.
 
 - `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
 - `root`: With root: the object to specify, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module), read whole with its includes; how far beyond is depth.
-- `depth`: With root only: at most this many hops of references from the root, as corpus takes it. Default 0: the root with its includes alone, not the development around it. Give 1 to read what the root calls as well, more for further hops.
+- `depth`: With root only: at most this many hops of references from the root, as corpus takes it. Default 0: the root with its includes alone, not the development around it. Give 1 to read what the root calls as well, more for further hops: what a program puts out, reads or checks inside the function modules, classes and programs it calls is found from 1 on.
 - `packages`: The development's packages, each with its subpackages.
 - `transports`: With packages: the development's transport requests, to take in the standard sources it modifies.
 - `transport`: One transport request whose objects to specify, instead of a root or packages.
@@ -540,7 +540,7 @@ Builds the dependency graph of a corpus: which object uses which; stores it in a
 
 #### `analysis-code-facts`
 
-Extracts the facts a specification is written from out of a corpus's code — the inputs (selection screen fields with their texts, parameters of function modules and public methods, files read), the database tables with their access, the fields named of them with description, data element, type and key, the messages with their texts, the authorization checks, the external calls (RFC, SUBMIT, transactions, update task), every call of a function module, the calls into enhancements (BAdIs, customer functions), the outputs (lists, ALV, files, forms, mail, IDocs), the events in their order with what each calls, the conditions and the screens — and builds one finished table of each: object, unit, include, line number and the statement as written. The script itself collects all the data: it reads every unit of the corpus from this session's resources and takes each statement apart, and reads from SAP the text elements, the message classes and the fields of the tables the rows need, each once; the index of the corpus is all it needs, and the tables are ready to write from; stores them in session resources, one per table, returns their URIs.
+Extracts the facts a specification is written from out of a corpus's code — the inputs (selection screen fields with their texts, parameters of function modules and public methods, files read), the database tables with their access, the fields named of them with description, data element, type and key, the messages with their texts, the authorization checks, the external calls (RFC, SUBMIT, transactions, update task), every call of a function module, the calls into enhancements (BAdIs, customer functions), the outputs (lists, ALV with its field catalog's structure, files, forms, mail, IDocs, each with the calls that lead to it from the root), the events in their order with what each calls, the conditions and the screens — and builds one finished table of each: object, unit, include, line number and the statement as written. The script itself collects all the data: it reads every unit of the corpus from this session's resources and takes each statement apart, and reads from SAP the text elements, the message classes and the fields of the tables the rows need, each once; the index of the corpus is all it needs, and the tables are ready to write from; stores them in session resources, one per table, returns their URIs.
 
 - `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
 - `index` (required): The URI of the corpus index the corpus script answered (index_uri).

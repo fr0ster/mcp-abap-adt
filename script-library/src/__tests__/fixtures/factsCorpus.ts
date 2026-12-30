@@ -25,6 +25,8 @@ export interface Unit {
   readonly text: readonly string[];
   /** Absent: the whole text from line 1 of the main program. */
   readonly segments?: readonly JsonObject[];
+  /** Of a source code plug-in: the places it stands in. */
+  readonly hooks?: readonly JsonObject[];
 }
 
 export interface Entry {
@@ -43,6 +45,7 @@ function seeded(
   server: FixtureServer,
   corpus: readonly Entry[],
   gaps: JsonValue,
+  scope: JsonObject | undefined,
 ): string {
   const put = (uri: string, text: string): string => {
     server.resources.set(uri, {
@@ -76,6 +79,7 @@ function seeded(
         name: unit.part,
         complete: true,
         segments: [...segments],
+        ...(unit.hooks === undefined ? {} : { hooks: [...unit.hooks] }),
       };
     });
     return {
@@ -98,7 +102,12 @@ function seeded(
   });
   return put(
     'mcp-abap://resource/index',
-    JSON.stringify({ corpus: 'DEVC ZCF', objects, gaps }),
+    JSON.stringify({
+      corpus: 'DEVC ZCF',
+      ...(scope === undefined ? {} : { scope }),
+      objects,
+      gaps,
+    }),
   );
 }
 
@@ -139,8 +148,10 @@ export async function factsOf(
   corpus: readonly Entry[],
   gaps: JsonValue = [],
   server: FixtureServer = new FixtureServer(),
+  /** The scope the corpus was read by, as its index states it. */
+  scope?: JsonObject,
 ): Promise<Facts> {
-  const index = seeded(server, corpus, gaps);
+  const index = seeded(server, corpus, gaps, scope);
   const answer = (await runScript(codeOf(set), { index }, server)) as Row;
   const stored = (uri: JsonValue | undefined): Row => {
     const text = server.resources.get(String(uri))?.text;

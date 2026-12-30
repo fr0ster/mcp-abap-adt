@@ -6461,7 +6461,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
       {
         name: 'analysis-write-specification-script',
         description:
-          'Collect the facts for a specification of a report, class, function group, package or transport. One run of the library script write-specification.js.',
+          'Collect the facts of an object, package or transport for a specification: data, checks, messages, outputs. One run of the library script write-specification.js.',
         lead: 'The use case "Collect the facts of a specification", for ',
         group: 'analysis',
         subgroup: 'scripts',
@@ -13460,7 +13460,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
       {
         name: 'analysis-write-specification-script',
         description:
-          'Collect the facts for a specification of a report, class, function group, package or transport. One run of the library script write-specification.js.',
+          'Collect the facts of an object, package or transport for a specification: data, checks, messages, outputs. One run of the library script write-specification.js.',
         lead: 'The use case "Collect the facts of a specification", for ',
         group: 'analysis',
         subgroup: 'scripts',

@@ -43,7 +43,7 @@ export const SCRIPT_PAGES: readonly Page[] = [
     name: 'write-specification',
     title: 'Collect the facts of a specification',
     summary:
-      'Collect the facts for a specification of a report, class, function group, package or transport.',
+      'Collect the facts of an object, package or transport for a specification: data, checks, messages, outputs.',
     requires: [],
     steps: [],
   },

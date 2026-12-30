@@ -26,6 +26,10 @@
   "GetTransaction",
   "ListATCResults",
   "GetATCResult",
+  "GetATCCustomizing",
+  "ListCheckVariants",
+  "GetATCChecks",
+  "GetCheckVariant",
   "GetAbapKeywordDocumentation",
   "GetWhereUsed",
   "GetInactiveObjects",
@@ -218,6 +222,26 @@
   "GetATCResult": {
    "description": "85fa78d3438e6c261c44344f3a6662d4dcac07381603c9dfa7a8d834cdad741c",
    "inputSchema": "109e32b2436f10774bfac7b20076669940654b817faacfd44a343459cbe56170",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "GetATCCustomizing": {
+   "description": "71fa965af26a6ed9dee18f527e6b538d6e39b229a617f30bd5a7d5c9c211c76f",
+   "inputSchema": "fb7ce7b31f38c34b466607be321fa87bc3e3b5582ad6d361fc1bf3ecfe00130d",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "ListCheckVariants": {
+   "description": "7b84af010fea7c5e78f842aacea695b8111de724d4b8da6e86b7cee5866279ee",
+   "inputSchema": "9e61ac6f82c3a6bdcfbbec78065eb278e283b22960678989cdf16cd5ee7673aa",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "GetATCChecks": {
+   "description": "eda7d981ad865bd2dd98c6bdbc22be79b0d9dba6d321a6afea7f56cc2e4262f4",
+   "inputSchema": "d2c9a5ee6c87a440d8a700015d18dc12fb5aa6ca9df5b145881be8f79dc77f4b",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "GetCheckVariant": {
+   "description": "ddbf00fa32bdf81107b1246402f44182e572f4243adbccdc3bd19020b1abfb88",
+   "inputSchema": "524c74c88b5cde33e04e1c3feea3c713dfd8a8bf7f3f986452843cf33c094ee9",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "GetAbapKeywordDocumentation": {

@@ -9,10 +9,14 @@
 
 import type * as z from 'zod';
 import { TOOL_DEFINITION as GetAdobeForm } from '../../handlers/adobe_form/readonly/handleGetAdobeForm.js';
+import { TOOL_DEFINITION as GetATCChecks } from '../../handlers/atc/high/handleGetATCChecks.js';
+import { TOOL_DEFINITION as GetATCCustomizing } from '../../handlers/atc/high/handleGetATCCustomizing.js';
 import { TOOL_DEFINITION as GetATCFindings } from '../../handlers/atc/high/handleGetATCFindings.js';
 import { TOOL_DEFINITION as GetATCResult } from '../../handlers/atc/high/handleGetATCResult.js';
 import { TOOL_DEFINITION as GetATCRunStatus } from '../../handlers/atc/high/handleGetATCRunStatus.js';
+import { TOOL_DEFINITION as GetCheckVariant } from '../../handlers/atc/high/handleGetCheckVariant.js';
 import { TOOL_DEFINITION as ListATCResults } from '../../handlers/atc/high/handleListATCResults.js';
+import { TOOL_DEFINITION as ListCheckVariants } from '../../handlers/atc/high/handleListCheckVariants.js';
 import { TOOL_DEFINITION as RunATC } from '../../handlers/atc/high/handleRunATC.js';
 import { TOOL_DEFINITION as GetBehaviorDefinition } from '../../handlers/behavior_definition/high/handleGetBehaviorDefinition.js';
 import { TOOL_DEFINITION as GetBehaviorImplementation } from '../../handlers/behavior_implementation/high/handleGetBehaviorImplementation.js';
@@ -167,6 +171,10 @@ export const READ_DEFINITIONS = {
   RunATC,
   ListATCResults,
   GetATCResult,
+  GetATCCustomizing,
+  ListCheckVariants,
+  GetATCChecks,
+  GetCheckVariant,
   GetUnitTestStatus,
   GetCdsUnitTestStatus,
   RuntimeListProfilerTraceFiles,

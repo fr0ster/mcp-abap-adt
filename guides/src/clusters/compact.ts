@@ -548,6 +548,15 @@ export const COMPACT_CLUSTERS: FamilyClusters = {
       name: 'stored-atc-results',
       members: ['HandlerTest.atc_results', 'HandlerTest.atc_result'],
     },
+    // What a run can check: the system's variant, the variants, the checks.
+    {
+      name: 'atc-setup',
+      members: [
+        'HandlerTest.atc_customizing',
+        'HandlerTest.atc_variants',
+        'HandlerTest.atc_checks',
+      ],
+    },
     {
       name: 'run-unit-tests',
       members: [
@@ -746,6 +755,8 @@ export const COMPACT_CLUSTERS: FamilyClusters = {
     'HandlerRead.APPLICATION_LOG',
     // Program variants: decoded values, nothing else reads them.
     'HandlerRead.PROGRAM_VARIANT',
+    // ATC check variants with their checks, on premise.
+    'HandlerRead.CHECK_VARIANT',
     // Creating.
     'HandlerWrite.create.CLASS',
     'HandlerWrite.create.INTERFACE',

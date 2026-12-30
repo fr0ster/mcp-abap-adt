@@ -78,6 +78,7 @@ describe('the capability map over the recorded discoveries', () => {
     assert.deepEqual(
       states(recorded('system-description-basis-740')),
       all('unknown', {
+        'atc/customizing': 'served',
         'atc/runs': 'served',
         debugger: 'served',
         'docu/abap/langu': 'served',
@@ -86,6 +87,8 @@ describe('the capability map over the recorded discoveries', () => {
         'runtime/traces/abaptraces': 'served',
         // Listed workspaces without the collection.
         'activation/runs': 'not-served',
+        'atc/checkvariants': 'not-served',
+        'atc/variants': 'not-served',
         'oo/classrun': 'not-served',
         'programs/programrun': 'not-served',
       }),

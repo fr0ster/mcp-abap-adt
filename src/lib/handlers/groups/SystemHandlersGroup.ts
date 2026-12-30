@@ -1,4 +1,12 @@
 import {
+  TOOL_DEFINITION as GetATCChecks_Tool,
+  handleGetATCChecks,
+} from '../../../handlers/atc/high/handleGetATCChecks';
+import {
+  TOOL_DEFINITION as GetATCCustomizing_Tool,
+  handleGetATCCustomizing,
+} from '../../../handlers/atc/high/handleGetATCCustomizing';
+import {
   TOOL_DEFINITION as GetATCFindings_Tool,
   handleGetATCFindings,
 } from '../../../handlers/atc/high/handleGetATCFindings';
@@ -11,9 +19,17 @@ import {
   handleGetATCRunStatus,
 } from '../../../handlers/atc/high/handleGetATCRunStatus';
 import {
+  TOOL_DEFINITION as GetCheckVariant_Tool,
+  handleGetCheckVariant,
+} from '../../../handlers/atc/high/handleGetCheckVariant';
+import {
   handleListATCResults,
   TOOL_DEFINITION as ListATCResults_Tool,
 } from '../../../handlers/atc/high/handleListATCResults';
+import {
+  handleListCheckVariants,
+  TOOL_DEFINITION as ListCheckVariants_Tool,
+} from '../../../handlers/atc/high/handleListCheckVariants';
 import {
   handleRunATC,
   TOOL_DEFINITION as RunATC_Tool,
@@ -190,6 +206,11 @@ export class SystemHandlersGroup extends BaseHandlerGroup {
       defineTool(GetATCFindings_Tool, handleGetATCFindings),
       defineTool(ListATCResults_Tool, handleListATCResults),
       defineTool(GetATCResult_Tool, handleGetATCResult),
+      // The check variants and checks a run's settings name.
+      defineTool(GetATCCustomizing_Tool, handleGetATCCustomizing),
+      defineTool(ListCheckVariants_Tool, handleListCheckVariants),
+      defineTool(GetATCChecks_Tool, handleGetATCChecks),
+      defineTool(GetCheckVariant_Tool, handleGetCheckVariant),
       defineTool(
         RuntimeAnalyzeProfilerTrace_Tool,
         handleRuntimeAnalyzeProfilerTrace,

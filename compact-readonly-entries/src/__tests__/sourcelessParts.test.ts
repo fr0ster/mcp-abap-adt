@@ -29,6 +29,7 @@ describe('SOURCELESS', () => {
         'ENHANCEMENT_SPOT',
         'MESSAGE_CLASS',
         'MESSAGE_CLASS_MESSAGE',
+        'CHECK_VARIANT',
         'TRANSACTION',
       ],
     );

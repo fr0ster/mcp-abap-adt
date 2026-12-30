@@ -309,6 +309,24 @@
       "cloud": "src/__tests__/integration/coverage/guideTools.live.test.ts"
     }
   },
+  "GetATCChecks": {
+    "unit": "src/__tests__/unit/pins/checkVariants.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/checkVariants.live.test.ts",
+      "cloud": {
+        "reason": "not measured on ABAP Cloud: the cloud system is not available until January 2027; whether it serves the ATC setup reads is measured there first"
+      }
+    }
+  },
+  "GetATCCustomizing": {
+    "unit": "src/__tests__/unit/pins/checkVariants.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/checkVariants.live.test.ts",
+      "cloud": {
+        "reason": "not measured on ABAP Cloud: the cloud system is not available until January 2027; whether it serves the ATC setup reads is measured there first"
+      }
+    }
+  },
   "GetAbapGitErrorLog": {
     "unit": "src/__tests__/unit/pins/abapGit.pins.test.ts",
     "live": {
@@ -450,6 +468,12 @@
     "live": {
       "onprem": "src/__tests__/integration/coverage/unitTests.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/unitTests.live.test.ts"
+    }
+  },
+  "GetCheckVariant": {
+    "unit": "src/__tests__/unit/pins/checkVariants.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/checkVariants.live.test.ts"
     }
   },
   "GetClass#metadata": {
@@ -1675,6 +1699,12 @@
       "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
     }
   },
+  "HandlerRead#CHECK_VARIANT#metadata": {
+    "unit": "src/__tests__/unit/pins/checkVariants.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/checkVariants.live.test.ts"
+    }
+  },
   "HandlerRead#CLASS#draft": {
     "unit": "src/__tests__/unit/pins/draft.pins.test.ts",
     "live": {
@@ -2390,6 +2420,24 @@
       "cloud": "src/__tests__/integration/coverage/leftoverSessions.live.test.ts"
     }
   },
+  "HandlerTest#atc_checks": {
+    "unit": "src/__tests__/unit/pins/checkVariants.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/checkVariants.live.test.ts",
+      "cloud": {
+        "reason": "not measured on ABAP Cloud: the cloud system is not available until January 2027; whether it serves the ATC setup reads is measured there first"
+      }
+    }
+  },
+  "HandlerTest#atc_customizing": {
+    "unit": "src/__tests__/unit/pins/checkVariants.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/checkVariants.live.test.ts",
+      "cloud": {
+        "reason": "not measured on ABAP Cloud: the cloud system is not available until January 2027; whether it serves the ATC setup reads is measured there first"
+      }
+    }
+  },
   "HandlerTest#atc_findings": {
     "unit": "src/__tests__/unit/pins/handlerSearch.pins.test.ts",
     "live": {
@@ -2416,6 +2464,15 @@
     "live": {
       "onprem": "src/__tests__/integration/coverage/atc.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/atc.live.test.ts"
+    }
+  },
+  "HandlerTest#atc_variants": {
+    "unit": "src/__tests__/unit/pins/checkVariants.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/checkVariants.live.test.ts",
+      "cloud": {
+        "reason": "not measured on ABAP Cloud: the cloud system is not available until January 2027; whether it serves the ATC setup reads is measured there first"
+      }
     }
   },
   "HandlerTest#cds_result": {
@@ -2856,6 +2913,15 @@
     "live": {
       "onprem": "src/__tests__/integration/coverage/backgroundRuns.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/backgroundRuns.live.test.ts"
+    }
+  },
+  "ListCheckVariants": {
+    "unit": "src/__tests__/unit/pins/checkVariants.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/checkVariants.live.test.ts",
+      "cloud": {
+        "reason": "not measured on ABAP Cloud: the cloud system is not available until January 2027; whether it serves the ATC setup reads is measured there first"
+      }
     }
   },
   "ListClassMethods": {

@@ -79,6 +79,7 @@ const OBJECT_ROOTS = [
   '/sap/bc/adt/acm/dcl/sources/',
   '/sap/bc/adt/textelements/',
   '/sap/bc/adt/formobjects/',
+  '/sap/bc/adt/atc/checkvariants/',
 ];
 
 /**
@@ -96,6 +97,9 @@ const NOT_A_READ = [
   '/mainprograms',
   // The stored ATC results: check results, not an object's source.
   '/atc/results',
+  // The ATC check catalogue and a check's defaults, under the check
+  // variants' address: no variant is read.
+  '/checkvariants/formtemplate',
   // A structure's element info: the resolved field list, an address with no
   // version of its own (adt-clients' getStructureElementInfo sends none).
   '/ddic/elementinfo',
@@ -131,6 +135,9 @@ const NO_OBJECT_READ: Readonly<Record<string, string>> = {
   GetMainPrograms: "lists an include's main programs (no version to state)",
   GetDdicFields: 'reads the element info (no version to state)',
   ListATCResults: 'lists the stored ATC results',
+  GetATCCustomizing: 'reads the ATC customizing (no version to state)',
+  ListCheckVariants: 'lists the check variants',
+  GetATCChecks: 'reads the ATC check catalogue (no version to state)',
   AddTransportObject: 'works on transport requests',
   CheckBehaviorDefinition: 'runs a syntax check',
   CheckClass: 'runs a syntax check',

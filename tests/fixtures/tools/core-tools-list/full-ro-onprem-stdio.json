@@ -111,6 +111,10 @@
   "GetATCFindings",
   "ListATCResults",
   "GetATCResult",
+  "GetATCCustomizing",
+  "ListCheckVariants",
+  "GetATCChecks",
+  "GetCheckVariant",
   "RuntimeAnalyzeProfilerTrace",
   "RuntimeListFeeds",
   "GetAbapKeywordDocumentation",
@@ -765,6 +769,26 @@
   "GetATCResult": {
    "description": "85fa78d3438e6c261c44344f3a6662d4dcac07381603c9dfa7a8d834cdad741c",
    "inputSchema": "d13cac65b168316e0bbee82317064f028a2f04fd49ac8c27896052e7e1e02339",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "GetATCCustomizing": {
+   "description": "71fa965af26a6ed9dee18f527e6b538d6e39b229a617f30bd5a7d5c9c211c76f",
+   "inputSchema": "e5f040fbe38d9a6d3c9ff1c52b9a073409d664d31a5fe00860ab67e44ac760f2",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "ListCheckVariants": {
+   "description": "7b84af010fea7c5e78f842aacea695b8111de724d4b8da6e86b7cee5866279ee",
+   "inputSchema": "96eeba4f74f06ac7c9c504252364c79090bf9eec80737b4a4146b9477caf5684",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "GetATCChecks": {
+   "description": "eda7d981ad865bd2dd98c6bdbc22be79b0d9dba6d321a6afea7f56cc2e4262f4",
+   "inputSchema": "b811f4b1d41f7ea6ac0f937eebb15d91dac2bcf66e94831b42568fca9008e4bc",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "GetCheckVariant": {
+   "description": "ddbf00fa32bdf81107b1246402f44182e572f4243adbccdc3bd19020b1abfb88",
+   "inputSchema": "fb4fe558a9d73b940223f67f6f32341046251b719b2570bb0b3450a22746e23f",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "RuntimeAnalyzeProfilerTrace": {

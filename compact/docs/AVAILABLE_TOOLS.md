@@ -215,13 +215,13 @@ per request.
 
 **Half:** `@mcp-abap-adt/compact-readonly-entries`
 
-**Description:** [read-only] Checks the syntax of a repository object, reads the status of an ABAP Unit test run by its id, reads the result of an ABAP Unit test run by its id, reads the status of a CDS unit test run by its id, reads the result of a CDS unit test run by its id, reads the status of an ATC run, reads an ATC run's findings, reads the stored ATC results, reads one stored ATC result with its findings. Read a result only after its run has finished. The findings carry SAP's long texts where the worklist the result is loaded into holds them (SAP keeps that worklist seven days); otherwise the answer says first that the texts are short, and why. A finding can already be fixed. Place a finding by its message and statement: its position can be that of a later run (seen on another release). Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives. An ATC run's status is read in the call, on the instance's connection.
+**Description:** [read-only] Checks the syntax of a repository object, reads the status of an ABAP Unit test run by its id, reads the result of an ABAP Unit test run by its id, reads the status of a CDS unit test run by its id, reads the result of a CDS unit test run by its id, reads the status of an ATC run, reads an ATC run's findings, reads the stored ATC results, reads one stored ATC result with its findings, reads the system's ATC customizing with the check variant a run uses by default, lists the ATC check variants by a name pattern, reads the ATC checks a check variant can hold, the named ones with their parameters. Read a result only after its run has finished. The findings carry SAP's long texts where the worklist the result is loaded into holds them (SAP keeps that worklist seven days); otherwise the answer says first that the texts are short, and why. A finding can already be fixed. Place a finding by its message and statement: its position can be that of a later run (seen on another release). Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives. An ATC run's status is read in the call, on the instance's connection.
 
 **Available in:** cloud, onprem
 
 **Parameters:**
 
-- `action` (required) — The check or test run: syntax (check the syntax of an object), unit_status (the status of an ABAP Unit run), unit_result (the result of an ABAP Unit run), cds_status (the status of a CDS unit test run), cds_result (the result of a CDS unit test run), atc_status (the status of an ATC run), atc_findings (the findings of an ATC run), atc_results (the stored ATC results), atc_result (one stored ATC result).
+- `action` (required) — The check or test run: syntax (check the syntax of an object), unit_status (the status of an ABAP Unit run), unit_result (the result of an ABAP Unit run), cds_status (the status of a CDS unit test run), cds_result (the result of a CDS unit test run), atc_status (the status of an ATC run), atc_findings (the findings of an ATC run), atc_results (the stored ATC results), atc_result (one stored ATC result), atc_customizing (the ATC customizing), atc_variants (the ATC check variants), atc_checks (the ATC checks).
 - `source_code` — syntax: Source to check instead of the saved one; nothing is saved. A type whose check reads only the saved source refuses it.
 - `with_long_polling` — unit_status, cds_status: Use long polling while waiting for completion.
 - `with_navigation_uris` — unit_result, cds_result: Include ADT navigation URIs in the result payload.
@@ -234,12 +234,15 @@ per request.
 - `display_id` — atc_result: required. The display ID of a stored ATC result.
 - `from` — atc_result: The first finding of the stored ATC result to answer, from 1. With from or count, only that range, the total first; without both, every finding.
 - `count` — atc_result: How many findings to answer from from; without it, to the last.
+- `name` — atc_variants: required. Check variant name, or a pattern with *; * alone names every variant.
+- `check_names` — atc_checks: Checks to read with their parameters; absent, every check without parameters.
 - `object_type` — syntax: required. The object's type.
 - `object_name` — syntax: required. The exact name of the object.
 - `parent_name` — syntax: The name of the object that holds it: the function group of a function module or include, the message class of a message, the program of a variant, the owner of text elements.
 - `version` — syntax: Of a program or a function group it selects the main program's version only: your other inactive parts are always checked too. "active" (default) activated, "inactive" saved, not activated.
 - `run_id` — unit_status, unit_result, cds_status, cds_result, atc_status: required. The id the run action answered.
-- `detail` — unit_result, cds_result, atc_findings, atc_results, atc_result: "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `max_results` — atc_variants: The most results to answer.
+- `detail` — unit_result, cds_result, atc_findings, atc_results, atc_result, atc_variants, atc_checks: "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
 - `background` — atc_findings, atc_results, atc_result: Default false: the result comes in the call, however long it takes. true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; HandlerScript run_get answers its result once, run_discard cancels the background run while it runs. Over Streamable HTTP, true needs the state_handle of a long session.
 
 ### HandlerFeed

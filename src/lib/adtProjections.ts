@@ -1220,6 +1220,7 @@ export const COMPACT_READ_ROUTES = {
   CLASS_TEXT_ELEMENTS: { api: 'textElements', operation: 'read' },
   MESSAGE_CLASS: { api: 'messageClass', operation: 'readMetadata' },
   MESSAGE_CLASS_MESSAGE: { api: 'messageClassMessage', operation: 'read' },
+  CHECK_VARIANT: { api: 'checkVariant', operation: 'readMetadata' },
 } as const satisfies Readonly<Partial<Record<CompactObjectType, AdtNeed>>>;
 
 const READ_ONPREM = [
@@ -1258,6 +1259,7 @@ const READ_ONPREM = [
   'ENHANCEMENT_SPOT',
   'MESSAGE_CLASS',
   'MESSAGE_CLASS_MESSAGE',
+  'CHECK_VARIANT',
 ] as const;
 
 /**
@@ -1291,10 +1293,10 @@ export const COMPACT_READ = projected<
   ServedName<'cloud', typeof COMPACT_READ_ROUTES> | LongTextRead | TableRead
 >()({
   onprem: [...READ_ONPREM, ...LONG_TEXT_READS, ...TABLE_READS],
-  // Adobe forms are served on premise only (the cloud's table lists no
-  // `SFPF/5F`).
+  // Adobe forms and check variants are served on premise only (the cloud's
+  // table lists no `SFPF/5F` and no `CHKV/TYP`).
   cloud: [...READ_ONPREM, ...LONG_TEXT_READS, ...TABLE_READS].filter(
-    (member) => member !== 'ADOBE_FORM',
+    (member) => member !== 'ADOBE_FORM' && member !== 'CHECK_VARIANT',
   ),
 });
 

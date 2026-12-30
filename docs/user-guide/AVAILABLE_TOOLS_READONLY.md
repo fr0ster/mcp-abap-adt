@@ -5,7 +5,7 @@ Generated from the tool definitions the server builds (not from docs).
 Exactly the tools `mcp-abap-adt --set ro` serves, with the parameters they take there — taken from `fullReadOnlyToolSet`, the set itself; the profile `full` shows the model all of them, `tiny` its scripts. `mcp-abap-adt-http --set ro` serves them without `ListLeftoverSessions` and `LogoffLeftoverSession`, which are stdio's only, with what its [Streamable HTTP section](#streamable-http-binaries) adds. Nothing here creates, changes, activates, deletes or transports a development object; the class, program and unit-test runs, profiling and the debugger are here, and what a program writes when it runs is the program's, under the SAP user's authorizations. The leftover-session logoff only tells SAP to end a session, and SAP frees its locks. No resume tool; the background-run tools serve the long tools called with `background: true`; without it a long tool answers its result in the call. The read envelopes are served here (`CreateReadEnvelope`, `ExecuteReadEnvelope`, `DiscardReadEnvelope`, `ListReadEnvelopes`, [BATCH_MODE.md](BATCH_MODE.md#envelopes-in-the-core-binaries)); compact batch mode (`HandlerBatch`) is the compact binaries'. `mcp-abap-adt --set rw` serves these and more: [all tools](AVAILABLE_TOOLS.md).
 
 - Level: Read-Only
-- Total tools: 205
+- Total tools: 209
 
 ## Structured answers
 
@@ -40,6 +40,10 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
     - [GetATCFindings](#getatcfindings-read-only-atc)
     - [ListATCResults](#listatcresults-read-only-atc)
     - [GetATCResult](#getatcresult-read-only-atc)
+    - [GetATCCustomizing](#getatccustomizing-read-only-atc)
+    - [ListCheckVariants](#listcheckvariants-read-only-atc)
+    - [GetATCChecks](#getatcchecks-read-only-atc)
+    - [GetCheckVariant](#getcheckvariant-read-only-atc)
   - [Background Run](#read-only-background-run)
     - [GetBackgroundRun](#getbackgroundrun-read-only-background-run)
     - [ListBackgroundRuns](#listbackgroundruns-read-only-background-run)
@@ -457,6 +461,58 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 - `display_id` (string, required) - Display ID of a stored ATC result.
 - `envelope_handle` (string, optional) - Open read envelope handle.
 - `from` (integer, optional) - First finding to answer, from 1. With from or count, only that range, the total first. Without both, every finding.
+
+---
+
+<a id="getatccustomizing-read-only-atc"></a>
+#### GetATCCustomizing (Read-Only / Atc)
+**Description:** [read-only] Reads the system's ATC customizing: the check variant a run uses by default, and the reasons and validities an exemption may name. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
+
+**Source:** `src/handlers/atc/high/handleGetATCCustomizing.ts`
+
+**Parameters:**
+- `envelope_handle` (string, optional) - Open read envelope handle.
+
+---
+
+<a id="listcheckvariants-read-only-atc"></a>
+#### ListCheckVariants (Read-Only / Atc)
+**Description:** [read-only] Lists the ATC check variants whose name matches a pattern, repository and classic (Code Inspector) ones alike. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
+
+**Source:** `src/handlers/atc/high/handleListCheckVariants.ts`
+
+**Parameters:**
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `envelope_handle` (string, optional) - Open read envelope handle.
+- `max_results` (integer, optional) - How many variants SAP answers at most; absent: every one.
+- `name` (string, required) - Name, or a pattern with *; * alone names every variant.
+
+---
+
+<a id="getatcchecks-read-only-atc"></a>
+#### GetATCChecks (Read-Only / Atc)
+**Description:** [read-only] Reads the ATC checks a check variant can hold: all of them by category, or the named ones with their class (CLAS), parameters and default values. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
+
+**Source:** `src/handlers/atc/high/handleGetATCChecks.ts`
+
+**Parameters:**
+- `check_names` (array, optional) - Checks to read with their parameters; absent: every check, without parameters.
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `envelope_handle` (string, optional) - Open read envelope handle.
+
+---
+
+<a id="getcheckvariant-read-only-atc"></a>
+#### GetCheckVariant (Read-Only / Atc)
+**Description:** [read-only] Reads an ATC check variant, repository or classic (Code Inspector): its checks and their parameter values; what of them stays unread comes first. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
+
+**Source:** `src/handlers/atc/high/handleGetCheckVariant.ts`
+
+**Parameters:**
+- `check_variant_name` (string, required) - Check variant name.
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `envelope_handle` (string, optional) - Open read envelope handle.
+- `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
 
 ---
 

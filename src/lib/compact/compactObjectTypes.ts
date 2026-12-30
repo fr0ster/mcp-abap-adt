@@ -43,6 +43,7 @@ export type CompactObjectType =
   | 'LONG_TEXT'
   | 'APPLICATION_LOG'
   | 'PROGRAM_VARIANT'
+  | 'CHECK_VARIANT'
   // HandlerRead's (spec SC15, C4): a transaction code, and two kinds read
   // through their history parts only.
   | 'TRANSACTION'
@@ -94,6 +95,7 @@ export const COMPACT_OBJECT_TYPES: CompactObjectType[] = [
   'LONG_TEXT',
   'APPLICATION_LOG',
   'PROGRAM_VARIANT',
+  'CHECK_VARIANT',
   'TRANSACTION',
   'TRANSFORMATION',
   'ACCESS_CONTROL',

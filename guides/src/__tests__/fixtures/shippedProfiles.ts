@@ -19,7 +19,9 @@
  * outline and elements, TYPE_GROUP activation, step_jump_to_line, the CDS
  * test reads. Analysis gains the single-message read of a message class in
  * both families (2026-12-29): GetMessageClassMessage and HandlerRead
- * MESSAGE_CLASS_MESSAGE.
+ * MESSAGE_CLASS_MESSAGE. Analysis and development gain the ATC setup reads
+ * (2026-12-30): the customizing, the check variants, the checks and one
+ * check variant.
  */
 export interface RecordedProfile {
   readonly allow: readonly string[];
@@ -55,11 +57,14 @@ export const SHIPPED_PROFILES: Readonly<
         'DescribeByList',
         'DiscardReadEnvelope',
         'ExecuteReadEnvelope',
+        'GetATCChecks',
+        'GetATCCustomizing',
         'GetATCResult',
         'GetAbapKeywordDocumentation',
         'GetAdobeForm',
         'GetApplicationLog',
         'GetBehaviorDefinition',
+        'GetCheckVariant',
         'GetClass',
         'GetDataElement',
         'GetDdicFields',
@@ -107,6 +112,7 @@ export const SHIPPED_PROFILES: Readonly<
         'GetTypeGroup',
         'GetWhereUsed',
         'ListATCResults',
+        'ListCheckVariants',
         'ListReadEnvelopes',
         'ListTransports',
         'ReadTransportActionLog',
@@ -192,6 +198,8 @@ export const SHIPPED_PROFILES: Readonly<
         'DescribeByList',
         'DiscardReadEnvelope',
         'ExecuteReadEnvelope',
+        'GetATCChecks',
+        'GetATCCustomizing',
         'GetATCFindings',
         'GetATCResult',
         'GetATCRunStatus',
@@ -202,6 +210,7 @@ export const SHIPPED_PROFILES: Readonly<
         'GetCdsUnitTest',
         'GetCdsUnitTestResult',
         'GetCdsUnitTestStatus',
+        'GetCheckVariant',
         'GetClass',
         'GetDataElement',
         'GetDdicFields',
@@ -249,6 +258,7 @@ export const SHIPPED_PROFILES: Readonly<
         'GetUnitTestResult',
         'GetWhereUsed',
         'ListATCResults',
+        'ListCheckVariants',
         'ListReadEnvelopes',
         'ListServiceBindingTypes',
         'ListTransports',
@@ -423,6 +433,7 @@ export const SHIPPED_PROFILES: Readonly<
         'HandlerRead.APPLICATION_LOG',
         'HandlerRead.BEHAVIOR_DEFINITION',
         'HandlerRead.BEHAVIOR_IMPLEMENTATION.draft',
+        'HandlerRead.CHECK_VARIANT',
         'HandlerRead.CLASS',
         'HandlerRead.CLASS_TEXT_ELEMENTS',
         'HandlerRead.DATA_ELEMENT',
@@ -486,8 +497,11 @@ export const SHIPPED_PROFILES: Readonly<
         'HandlerSearch.structures',
         'HandlerSearch.transports',
         'HandlerSearch.where_used',
+        'HandlerTest.atc_checks',
+        'HandlerTest.atc_customizing',
         'HandlerTest.atc_result',
         'HandlerTest.atc_results',
+        'HandlerTest.atc_variants',
         'HandlerTest.syntax',
         'HandlerScript.run_get',
         'HandlerScript.run_list',
@@ -538,6 +552,7 @@ export const SHIPPED_PROFILES: Readonly<
         'HandlerRead.ADOBE_FORM',
         'HandlerRead.BEHAVIOR_DEFINITION',
         'HandlerRead.BEHAVIOR_IMPLEMENTATION',
+        'HandlerRead.CHECK_VARIANT',
         'HandlerRead.CLASS',
         'HandlerRead.CLASS_TEXT_ELEMENTS',
         'HandlerRead.DATA_ELEMENT',
@@ -585,10 +600,13 @@ export const SHIPPED_PROFILES: Readonly<
         'HandlerSearch.structures',
         'HandlerSearch.transports',
         'HandlerSearch.where_used',
+        'HandlerTest.atc_checks',
+        'HandlerTest.atc_customizing',
         'HandlerTest.atc_findings',
         'HandlerTest.atc_result',
         'HandlerTest.atc_results',
         'HandlerTest.atc_status',
+        'HandlerTest.atc_variants',
         'HandlerTest.cds_result',
         'HandlerTest.cds_status',
         'HandlerTest.syntax',

@@ -97,6 +97,7 @@ export const OBJECT_TYPES: Readonly<Record<string, string>> = {
   LONG_TEXT: 'text',
   APPLICATION_LOG: 'log',
   PROGRAM_VARIANT: 'program',
+  CHECK_VARIANT: 'check-variant',
   BEHAVIOR_DEFINITION: 'rap',
   BEHAVIOR_IMPLEMENTATION: 'rap',
   SERVICE_DEFINITION: 'rap',
@@ -133,6 +134,9 @@ export const TEST_ACTIONS: Readonly<Record<string, string>> = {
   atc_findings: 'check',
   atc_results: 'check',
   atc_result: 'check',
+  atc_customizing: 'check',
+  atc_variants: 'check',
+  atc_checks: 'check',
 };
 
 /** `HandlerWrite`'s actions and what each does. */

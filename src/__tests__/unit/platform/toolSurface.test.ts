@@ -752,6 +752,10 @@ describe('the MCP tool surface', () => {
   // a layout, each checked against what SAP kept) and ActivateAdobeForm,
   // in the high group; their rows were added to the fixture, nothing else
   // moved.
+  // 26.6.0: the ATC setup reads arrived (GetATCCustomizing,
+  // ListCheckVariants, GetATCChecks and, on premise only, GetCheckVariant),
+  // in the system group; their rows were added to the fixture, nothing else
+  // moved.
   it('adds tools only deliberately', () => {
     const arrived = [...read(current).keys()].filter(
       (tool) => !read(frozen).has(tool),

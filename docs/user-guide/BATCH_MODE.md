@@ -730,7 +730,7 @@ from the module's metadata, read first.
 
 <!-- batch-handlers:start -->
 
-124 entries, rendered from `tools/batch-handlers.json`. A tool that is not listed is refused in batch mode. A set serves an entry when it serves the tool.
+132 entries, rendered from `tools/batch-handlers.json`. A tool that is not listed is refused in batch mode. A set serves an entry when it serves the tool.
 
 ### Compact sets (`mcp-abap-adt-compact`, `-compact-http`; with `--set ro` the reads)
 
@@ -749,6 +749,7 @@ from the module's metadata, read first.
 | `HandlerRead` | when object_type is RUNTIME_PROFILE | traces: GET /sap/bc/adt/runtime/traces/abaptraces; hitlist, statements, db_accesses: GET …/runtime/traces/abaptraces/{id}/hitlist, /statements or /dbAccesses (mode analyze: summarised locally) |
 | `HandlerRead` | when part is versions and object_type is any value but FUNCTION_MODULE, ENHANCEMENT_IMPLEMENTATION | one request: GET the object's version feed; function modules and enhancements can need dependent requests |
 | `HandlerRead` | when part is one of version_source, version_diff and object_type is any value but DOMAIN, DATA_ELEMENT, TABLE_TYPE | one request for source or two independent requests for diff: GET each content URI given |
+| `HandlerRead` | when part is metadata (absent reads as metadata for CHECK_VARIANT) and object_type is CHECK_VARIANT | a check variant: GET /sap/bc/adt/atc/checkvariants/{name}?version=…; when SAP answers that nothing is there POST /sap/bc/adt/datapreview/freestyle, the classic variant's tables; each step in a later envelope |
 | `HandlerRead` | when part is outline | outline: GET …/objectstructure, after the metadata read its URL is built from where the object needs one (a class needs none: one request, measured 2026-12-29); each step in a later envelope |
 | `HandlerRead` | when part is elements | elements: GET …/objectstructure, then GET of the source (or its ranges) the elements named in it are read from; each step in a later envelope |
 | `HandlerRead` | when part is enhancements | enhancements: GET …/source/main/enhancements/elements, then the reads its answer names (includes, implementations); each step in a later envelope |
@@ -773,6 +774,9 @@ from the module's metadata, read first.
 | `HandlerTest` | when action is atc_findings | atc_findings: GET /sap/bc/adt/atc/worklists/{id}?includeExemptedFindings=false, then for a finding SAP placed in a class method GET /sap/bc/adt/oo/classes/{name}/objectstructure once per class (#496); each step in a later envelope |
 | `HandlerTest` | when action is atc_results | atc_results: GET /sap/bc/adt/atc/results?createdBy={user}[&centralResult=true][&ageMin=N][&ageMax=N] |
 | `HandlerTest` | when action is atc_result | atc_result: GET /sap/bc/adt/atc/results/{displayId}; with findings, POST /sap/bc/adt/atc/worklists, PUT /sap/bc/adt/atc/result/worklist/{worklistId}/{displayId}, GET /sap/bc/adt/atc/worklists/{worklistId}, and when its findings are not the result's GET /sap/bc/adt/atc/worklists/{worklistId}/{objectSetName} (the set of kind ALL) (#497); then for a finding SAP placed in a class method GET /sap/bc/adt/oo/classes/{name}/objectstructure once per class (#496); each step in a later envelope |
+| `HandlerTest` | when action is atc_customizing | atc_customizing: GET /sap/bc/adt/atc/customizing |
+| `HandlerTest` | when action is atc_variants | atc_variants: GET /sap/bc/adt/atc/variants?name={name}[&maxItemCount=N] |
+| `HandlerTest` | when action is atc_checks | atc_checks: GET /sap/bc/adt/atc/checkvariants/formtemplate; with check_names then GET /sap/bc/adt/atc/checkvariants/formtemplate?test={check} for each named check that has parameters; each step in a later envelope |
 | `HandlerTransport` | when action is create_request | create_request: POST /sap/bc/adt/cts/transportrequests, then GET of the request by the number its answer names (its first task), then, for a task type other than the default, PUT /sap/bc/adt/cts/transportrequests/{task} with that type; each step in a later envelope |
 | `HandlerTransport` | when action is create_task | create_task: POST /sap/bc/adt/cts/transportrequests/{number}/tasks, then, for a task type other than the default, PUT /sap/bc/adt/cts/transportrequests/{task} of the task its answer names, with that type; each step in a later envelope |
 | `HandlerTransport` | when action is one of add_object, remove_object | PUT /sap/bc/adt/cts/transportrequests/{number} with the one object added or removed |
@@ -810,10 +814,13 @@ from the module's metadata, read first.
 | Tool | Recorded | Sends |
 |---|---|---|
 | `GetAdtTypes` | every call | one request: GET the object type list |
+| `GetATCChecks` | every call | GET /sap/bc/adt/atc/checkvariants/formtemplate; with check_names then GET /sap/bc/adt/atc/checkvariants/formtemplate?test={check} for each named check that has parameters; each step in a later envelope |
+| `GetATCCustomizing` | every call | one request: GET /sap/bc/adt/atc/customizing |
 | `GetATCFindings` | every call | one request: GET /sap/bc/adt/atc/worklists/{id} |
 | `GetATCResult` | every call | GET /sap/bc/adt/atc/results/{displayId}; with findings, POST /sap/bc/adt/atc/worklists, PUT /sap/bc/adt/atc/result/worklist/{worklistId}/{displayId}, GET /sap/bc/adt/atc/worklists/{worklistId}, and when its findings are not the result's GET /sap/bc/adt/atc/worklists/{worklistId}/{objectSetName} (the set of kind ALL) (#497); then for a finding SAP placed in a class method GET /sap/bc/adt/oo/classes/{name}/objectstructure once per class (#496); each step in a later envelope |
 | `GetBehaviorDefinition` | every call | one request: GET the behavior definition's source, or with part metadata its metadata document, at the version asked |
 | `GetBehaviorImplementation` | every call | one request: GET the behavior pool's source, or with part metadata its metadata document, at the version asked |
+| `GetCheckVariant` | every call | GET /sap/bc/adt/atc/checkvariants/{name}?version=…; when SAP answers that nothing is there POST /sap/bc/adt/datapreview/freestyle, the classic variant's tables; each step in a later envelope |
 | `GetClass` | every call | one request: GET the class source, or with part metadata its metadata document, at the version asked |
 | `GetDataElement` | every call | one request: GET the data element's metadata document at the version asked |
 | `GetDdicFields` | every call | one request: GET the object's element info |
@@ -856,6 +863,7 @@ from the module's metadata, read first.
 | `GetTransaction` | every call | one request: GET the transaction's object properties |
 | `GetWhereUsed` | when objects is absent and enable_only_types is absent and disable_types is absent | one object: of a function module GET of its metadata (naming its group) first, with enable_all_types POST of the scope read first; then POST /sap/bc/adt/repository/informationsystem/usageReferences built from that answer; each step in a later envelope |
 | `ListATCResults` | every call | one request: GET /sap/bc/adt/atc/results?createdBy=… with the filters given |
+| `ListCheckVariants` | every call | one request: GET /sap/bc/adt/atc/variants?name={name}[&maxItemCount=N] |
 | `ListServiceBindingTypes` | every call | one request: GET /sap/bc/adt/businessservices/bindings/bindingtypes |
 | `RuntimeAnalyzeProfilerTrace` | every call | one request: GET the trace's view asked, summarised locally |
 | `RuntimeGetDumpById` | every call | one request: GET /sap/bc/adt/runtime/dump/{id} in the view asked |

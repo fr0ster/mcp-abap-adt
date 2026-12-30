@@ -189,6 +189,26 @@
         "schema": "7656457889e3e99e96245c83f6930e7d7f3eb7a23b0115deab12afe993f8151c"
       },
       {
+        "name": "GetATCCustomizing",
+        "description": "[read-only] Reads the system's ATC customizing: the check variant a run uses by default, and the reasons and validities an exemption may name. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "schema": "e5f040fbe38d9a6d3c9ff1c52b9a073409d664d31a5fe00860ab67e44ac760f2"
+      },
+      {
+        "name": "ListCheckVariants",
+        "description": "[read-only] Lists the ATC check variants whose name matches a pattern, repository and classic (Code Inspector) ones alike. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "schema": "96eeba4f74f06ac7c9c504252364c79090bf9eec80737b4a4146b9477caf5684"
+      },
+      {
+        "name": "GetATCChecks",
+        "description": "[read-only] Reads the ATC checks a check variant can hold: all of them by category, or the named ones with their class (CLAS), parameters and default values. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "schema": "b811f4b1d41f7ea6ac0f937eebb15d91dac2bcf66e94831b42568fca9008e4bc"
+      },
+      {
+        "name": "GetCheckVariant",
+        "description": "[read-only] Reads an ATC check variant, repository or classic (Code Inspector): its checks and their parameter values; what of them stays unread comes first. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "schema": "fb4fe558a9d73b940223f67f6f32341046251b719b2570bb0b3450a22746e23f"
+      },
+      {
         "name": "RuntimeAnalyzeProfilerTrace",
         "description": "[read-only] Analyzes one view of an ABAP profiler trace, its hit list, its statements or its database accesses, ranked by time. Runs on an ABAP session of its own and answers its result in the call. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
         "schema": "b2afd7bc6bdc7a51180a9e0379f30dd9c9c0c0150d4f61fc5be02c00580f5115"
@@ -1925,7 +1945,7 @@
       {
         "name": "HandlerRead",
         "description": "[read-only] Reads a repository object of the type object_type names, or the part of it asked, reads the active enhancement bindings of a repository object, reads whether a repository object holds an unactivated change, and whose, reads the outline of a source object, or chosen elements of it, reads an object's historical versions, one of them, or the difference of two, reads a repository object's tree, lists the ABAP profiler traces recorded in the system, reads or analyzes a view of a profiler trace. Runs on an ABAP session of its own and answers its result in the call.",
-        "schema": "6b6ab71490cdc5c0662446988a2b5a6e6336fcb82652452b67353f276ea691a3"
+        "schema": "cc1bc2991582c84fb7d0a1bfcbe39080ca97aeb07ea1d954149e52124baa9231"
       },
       {
         "name": "HandlerSearch",
@@ -1934,8 +1954,8 @@
       },
       {
         "name": "HandlerTest",
-        "description": "[read-only] Checks the syntax of a repository object, reads the status of an ABAP Unit test run by its id, reads the result of an ABAP Unit test run by its id, reads the status of a CDS unit test run by its id, reads the result of a CDS unit test run by its id, reads the status of an ATC run, reads an ATC run's findings, reads the stored ATC results, reads one stored ATC result with its findings. Read a result only after its run has finished. The findings carry SAP's long texts where the worklist the result is loaded into holds them (SAP keeps that worklist seven days); otherwise the answer says first that the texts are short, and why. A finding can already be fixed. Place a finding by its message and statement: its position can be that of a later run (seen on another release). Runs on an ABAP session of its own and answers its result in the call. An ATC run's status is read in the call, on the instance's connection.",
-        "schema": "d6da21ce2ee0e1f0205fd4b07dad60d34aa16fbfca7818a509745e389964143e"
+        "description": "[read-only] Checks the syntax of a repository object, reads the status of an ABAP Unit test run by its id, reads the result of an ABAP Unit test run by its id, reads the status of a CDS unit test run by its id, reads the result of a CDS unit test run by its id, reads the status of an ATC run, reads an ATC run's findings, reads the stored ATC results, reads one stored ATC result with its findings, reads the system's ATC customizing with the check variant a run uses by default, lists the ATC check variants by a name pattern, reads the ATC checks a check variant can hold, the named ones with their parameters. Read a result only after its run has finished. The findings carry SAP's long texts where the worklist the result is loaded into holds them (SAP keeps that worklist seven days); otherwise the answer says first that the texts are short, and why. A finding can already be fixed. Place a finding by its message and statement: its position can be that of a later run (seen on another release). Runs on an ABAP session of its own and answers its result in the call. An ATC run's status is read in the call, on the instance's connection.",
+        "schema": "8b6431d0f9f7a51b298545d60b88c613bf4c3521a4d2f87160e3e1e4df51ad0e"
       },
       {
         "name": "HandlerFeed",
@@ -1990,7 +2010,7 @@
       {
         "name": "HandlerHelp",
         "description": "[read-only] Finds the tools this server serves by task, object or a few words of the task, with each tool's purpose and tool hint, and a script-only tool's call, finds the guidance for a multi-step task — tool hints, workarounds and ready library scripts this server offers — from words of the task, reads one guide page this server offers: a tool hint, a workaround, a library catalog, a script-only tool's schema or the user's own guide.",
-        "schema": "c7227fd017615c8b63ff64de37572dbd6c64bc2ed26cbe8dca239b6b5b67a083"
+        "schema": "5111a7d675eb273629df2214b8c13cbc86f63b28a8b3417f9cebab0baedf657b"
       }
     ],
     "resources": [

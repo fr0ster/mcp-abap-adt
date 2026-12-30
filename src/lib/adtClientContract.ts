@@ -86,6 +86,8 @@ import type {
   IBehaviorDefinitionResults,
   IBehaviorImplementationConfig,
   ICdsTestDoubleCheckable,
+  ICheckVariantConfig,
+  ICheckVariantResults,
   IClassConfig,
   IClassResults,
   IDataElementConfig,
@@ -850,6 +852,18 @@ export type TypeGroupApi<
       ReturnType<R['deletion']>,
       'typeGroupName'
     >
+  >;
+
+/**
+ * What the server calls on `getCheckVariant()`'s answer (`CHKV/TYP`), served
+ * on premise only: the variant's document, holding its checks. A read names
+ * its version.
+ */
+export type CheckVariantApi<R extends ICheckVariantResults> =
+  StatedMetadataReadable<
+    ICheckVariantConfig,
+    ReturnType<R['metadata']>,
+    'checkVariantName'
   >;
 
 /**
@@ -2146,6 +2160,15 @@ export type IServerAdtClient<V extends AdtVariant = AdtModernVariant> =
       'adobeForm',
       {
         getAdobeForm<R extends IAdobeFormResults>(results: R): AdobeFormApi<R>;
+      }
+    > &
+    ServedOn<
+      V,
+      'checkVariant',
+      {
+        getCheckVariant<R extends ICheckVariantResults>(
+          results: R,
+        ): CheckVariantApi<R>;
       }
     > &
     ServedOn<

@@ -1135,6 +1135,60 @@
     ]
   },
   {
+    "tool": "HandlerTest",
+    "set": "compact",
+    "handler": "compact-readonly-entries/src/handlers/handleHandlerTest.ts#handleHandlerTest",
+    "sends": "atc_customizing: GET /sap/bc/adt/atc/customizing",
+    "when": [
+      {
+        "argument": "action",
+        "equals": ["atc_customizing"]
+      }
+    ]
+  },
+  {
+    "tool": "HandlerTest",
+    "set": "compact",
+    "handler": "compact-readonly-entries/src/handlers/handleHandlerTest.ts#handleHandlerTest",
+    "sends": "atc_variants: GET /sap/bc/adt/atc/variants?name={name}[&maxItemCount=N]",
+    "when": [
+      {
+        "argument": "action",
+        "equals": ["atc_variants"]
+      }
+    ]
+  },
+  {
+    "tool": "HandlerTest",
+    "set": "compact",
+    "handler": "compact-readonly-entries/src/handlers/handleHandlerTest.ts#handleHandlerTest",
+    "chain": true,
+    "sends": "atc_checks: GET /sap/bc/adt/atc/checkvariants/formtemplate; with check_names then GET /sap/bc/adt/atc/checkvariants/formtemplate?test={check} for each named check that has parameters; each step in a later envelope",
+    "when": [
+      {
+        "argument": "action",
+        "equals": ["atc_checks"]
+      }
+    ]
+  },
+  {
+    "tool": "HandlerRead",
+    "set": "compact",
+    "handler": "compact-readonly-entries/src/handlers/handleHandlerRead.ts#handleHandlerRead",
+    "chain": true,
+    "sends": "a check variant: GET /sap/bc/adt/atc/checkvariants/{name}?version=…; when SAP answers that nothing is there POST /sap/bc/adt/datapreview/freestyle, the classic variant's tables; each step in a later envelope",
+    "when": [
+      {
+        "argument": "part",
+        "equals": ["metadata"]
+      },
+      {
+        "argument": "object_type",
+        "equals": ["CHECK_VARIANT"]
+      }
+    ]
+  },
+  {
     "tool": "HandlerRead",
     "set": "compact",
     "handler": "compact-readonly-entries/src/handlers/handleHandlerRead.ts#handleHandlerRead",
@@ -1696,6 +1750,32 @@
     "set": "core",
     "handler": "src/handlers/atc/high/handleListATCResults.ts#handleListATCResults",
     "sends": "one request: GET /sap/bc/adt/atc/results?createdBy=… with the filters given"
+  },
+  {
+    "tool": "GetATCCustomizing",
+    "set": "core",
+    "handler": "src/handlers/atc/high/handleGetATCCustomizing.ts#handleGetATCCustomizing",
+    "sends": "one request: GET /sap/bc/adt/atc/customizing"
+  },
+  {
+    "tool": "ListCheckVariants",
+    "set": "core",
+    "handler": "src/handlers/atc/high/handleListCheckVariants.ts#handleListCheckVariants",
+    "sends": "one request: GET /sap/bc/adt/atc/variants?name={name}[&maxItemCount=N]"
+  },
+  {
+    "tool": "GetATCChecks",
+    "set": "core",
+    "handler": "src/handlers/atc/high/handleGetATCChecks.ts#handleGetATCChecks",
+    "chain": true,
+    "sends": "GET /sap/bc/adt/atc/checkvariants/formtemplate; with check_names then GET /sap/bc/adt/atc/checkvariants/formtemplate?test={check} for each named check that has parameters; each step in a later envelope"
+  },
+  {
+    "tool": "GetCheckVariant",
+    "set": "core",
+    "handler": "src/handlers/atc/high/handleGetCheckVariant.ts#handleGetCheckVariant",
+    "chain": true,
+    "sends": "GET /sap/bc/adt/atc/checkvariants/{name}?version=…; when SAP answers that nothing is there POST /sap/bc/adt/datapreview/freestyle, the classic variant's tables; each step in a later envelope"
   },
   {
     "tool": "RuntimeGetDumpById",

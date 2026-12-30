@@ -185,6 +185,8 @@ const COMPACT_ROUTES: Readonly<Record<string, readonly Route[]>> = {
     ['atc_findings', 'GetATCFindings'],
     ['atc_results', 'ListATCResults'],
     ['atc_result', 'GetATCResult'],
+    ['atc_variants', 'ListCheckVariants'],
+    ['atc_checks', 'GetATCChecks'],
   ].map(([action = '', target = '']) => ({
     target,
     prefix: [on('action', action)],

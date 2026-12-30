@@ -990,6 +990,9 @@ export const FIELD_TEXTS = {
       atc_findings: 'atc_findings (the findings of an ATC run)',
       atc_results: 'atc_results (the stored ATC results)',
       atc_result: 'atc_result (one stored ATC result)',
+      atc_customizing: 'atc_customizing (the ATC customizing)',
+      atc_variants: 'atc_variants (the ATC check variants)',
+      atc_checks: 'atc_checks (the ATC checks)',
     },
     pairs: {
       syntax: 'checks the syntax of a repository object',
@@ -1001,6 +1004,11 @@ export const FIELD_TEXTS = {
       atc_findings: "reads an ATC run's findings",
       atc_results: 'reads the stored ATC results',
       atc_result: 'reads one stored ATC result with its findings',
+      atc_customizing:
+        "reads the system's ATC customizing with the check variant a run uses by default",
+      atc_variants: 'lists the ATC check variants by a name pattern',
+      atc_checks:
+        'reads the ATC checks a check variant can hold, the named ones with their parameters',
     },
     version_of_main:
       "Of a program or a function group it selects the main program's version only: your other inactive parts are always checked too.",
@@ -1018,6 +1026,9 @@ export const FIELD_TEXTS = {
     display_id: 'The display ID of a stored ATC result.',
     from: 'The first finding of the stored ATC result to answer, from 1. With from or count, only that range, the total first; without both, every finding.',
     count: 'How many findings to answer from from; without it, to the last.',
+    name: 'Check variant name, or a pattern with *; * alone names every variant.',
+    check_names:
+      'Checks to read with their parameters; absent, every check without parameters.',
   },
 };
 

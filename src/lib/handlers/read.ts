@@ -17,10 +17,14 @@
 import '../instance.js';
 
 export { handleGetAdobeForm } from '../../handlers/adobe_form/readonly/handleGetAdobeForm.js';
+export { handleGetATCChecks } from '../../handlers/atc/high/handleGetATCChecks.js';
+export { handleGetATCCustomizing } from '../../handlers/atc/high/handleGetATCCustomizing.js';
 export { handleGetATCFindings } from '../../handlers/atc/high/handleGetATCFindings.js';
 export { handleGetATCResult } from '../../handlers/atc/high/handleGetATCResult.js';
 export { handleGetATCRunStatus } from '../../handlers/atc/high/handleGetATCRunStatus.js';
+export { handleGetCheckVariant } from '../../handlers/atc/high/handleGetCheckVariant.js';
 export { handleListATCResults } from '../../handlers/atc/high/handleListATCResults.js';
+export { handleListCheckVariants } from '../../handlers/atc/high/handleListCheckVariants.js';
 export { handleRunATC } from '../../handlers/atc/high/handleRunATC.js';
 export { handleGetBehaviorDefinition } from '../../handlers/behavior_definition/high/handleGetBehaviorDefinition.js';
 export { handleGetBehaviorImplementation } from '../../handlers/behavior_implementation/high/handleGetBehaviorImplementation.js';

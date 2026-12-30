@@ -16,6 +16,7 @@ export const SOURCELESS: ReadonlySet<CompactObjectType> =
     'ENHANCEMENT_SPOT',
     'MESSAGE_CLASS',
     'MESSAGE_CLASS_MESSAGE',
+    'CHECK_VARIANT',
     // A transaction code's properties (HandlerRead, from HandlerRepository).
     'TRANSACTION',
   ]);

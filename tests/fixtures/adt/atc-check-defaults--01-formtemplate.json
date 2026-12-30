@@ -1,0 +1,25 @@
+{
+  "case": "atc-check-defaults",
+  "step": 1,
+  "stepTag": "formtemplate",
+  "request": {
+    "method": "GET",
+    "url": "/sap/bc/adt/atc/checkvariants/formtemplate?test=CI_ANALYZE_WHERE",
+    "params": null,
+    "effectiveUrl": "/sap/bc/adt/atc/checkvariants/formtemplate?test=CI_ANALYZE_WHERE",
+    "headers": {
+      "Accept": "application/json"
+    },
+    "body": null,
+    "headersNote": "Caller-supplied headers only. The body was taken by a direct call on premise, BASIS 816, 2026-12-29. Not taken by the capture script."
+  },
+  "response": {
+    "status": 200,
+    "statusText": "OK",
+    "headersNote": "The response headers were not recorded. The content-type shown is the one SAP answered.",
+    "headers": {
+      "content-type": "text/plain; charset=utf-8"
+    },
+    "bodyFile": "atc-check-defaults--01-formtemplate.body.json"
+  }
+}

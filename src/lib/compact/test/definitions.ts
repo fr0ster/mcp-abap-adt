@@ -2,8 +2,9 @@
  * `HandlerTest` (compact regroup, spec §7, §12; the run split of
  * 2026-12-27): the checks and the reads of the test runs, one tool by
  * `action` — the syntax check of one object, the status and result of an
- * ABAP Unit run and of a CDS unit test run, and the status, findings and
- * stored results of an ATC run. Every action is a read, so the tool is
+ * ABAP Unit run and of a CDS unit test run, the status, findings and
+ * stored results of an ATC run, and the ATC setup a run takes its checks
+ * from: the customizing, the check variants, the checks. Every action is a read, so the tool is
  * read-only; the runs themselves are HandlerRun's (`runGroup.ts`), which
  * takes the ATC item form from here ({@link atcItemsField}).
  *
@@ -36,6 +37,7 @@ import {
   CLASS_INCLUDES,
   type SharedValue,
   sharedBackground,
+  sharedCount,
   sharedEnum,
   sharedString,
   sharedVersion,
@@ -54,6 +56,9 @@ export const TEST_ACTIONS = [
   'atc_findings',
   'atc_results',
   'atc_result',
+  'atc_customizing',
+  'atc_variants',
+  'atc_checks',
 ] as const;
 
 /** The reads: every action of {@link TEST_ACTIONS}. */
@@ -219,6 +224,13 @@ const FIELDS_IN_CALL = {
     takes: ['display_id', 'from', 'count', 'detail'],
     needs: ['display_id'],
   },
+  // Read whole at every level, so no detail.
+  atc_customizing: { takes: [], needs: [] },
+  atc_variants: {
+    takes: ['name', 'max_results', 'detail'],
+    needs: ['name'],
+  },
+  atc_checks: { takes: ['check_names', 'detail'], needs: [] },
 } as const;
 
 /**
@@ -252,6 +264,8 @@ export function testContract(_kind: TestKind) {
       display_id: { schema: z.string(), text: TEXTS.display_id },
       from: { schema: z.number().int().min(1), text: TEXTS.from },
       count: { schema: z.number().int().min(1), text: TEXTS.count },
+      name: { schema: z.string(), text: TEXTS.name },
+      check_names: { schema: z.array(z.string()), text: TEXTS.check_names },
     },
     shared: {
       object_type: sharedEnum('object_type', syntaxTypesOn('onprem')),
@@ -259,6 +273,7 @@ export function testContract(_kind: TestKind) {
       parent_name: PARENT_NAME,
       version: sharedVersion(SYNTAX_VERSIONS, TEXTS.version_of_main),
       run_id: sharedString('run_id'),
+      max_results: sharedCount('max_results'),
       detail: sharedEnum('detail'),
       background: sharedBackground({ read: TEST_LONG_READS }),
     },
@@ -402,6 +417,9 @@ export interface HandlerTestArgs {
   readonly display_id?: string | undefined;
   readonly from?: number | undefined;
   readonly count?: number | undefined;
+  readonly name?: string | undefined;
+  readonly max_results?: number | undefined;
+  readonly check_names?: readonly string[] | undefined;
 }
 
 /**

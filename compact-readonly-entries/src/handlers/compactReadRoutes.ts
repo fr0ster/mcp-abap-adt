@@ -29,6 +29,7 @@ import {
   handleGetBehaviorDefinition,
   handleGetBehaviorImplementation,
   handleGetCdsUnitTestResultOnce,
+  handleGetCheckVariant,
   handleGetClass,
   handleGetDataElement,
   handleGetDdl,
@@ -281,6 +282,7 @@ const route = {
     D.GetMessageClassMessage,
     handleGetMessageClassMessage,
   ),
+  CHECK_VARIANT: defineTool(D.GetCheckVariant, handleGetCheckVariant),
   TABLE_SETTINGS: defineTool(D.GetTableSettings, handleGetTableSettings),
   // The text elements of the object the read names by its own argument:
   // GetTextElements' read of every part the kind has.
@@ -413,6 +415,7 @@ export const compactSourceEntries = {
   METADATA_EXTENSION: route.METADATA_EXTENSION,
   MESSAGE_CLASS: route.MESSAGE_CLASS,
   MESSAGE_CLASS_MESSAGE: route.MESSAGE_CLASS_MESSAGE,
+  CHECK_VARIANT: route.CHECK_VARIANT,
   TABLE_SETTINGS: route.TABLE_SETTINGS,
   PROGRAM_TEXT_ELEMENTS: route.PROGRAM_TEXT_ELEMENTS,
   FUNCTION_GROUP_TEXT_ELEMENTS: route.FUNCTION_GROUP_TEXT_ELEMENTS,
@@ -458,6 +461,7 @@ export const compactSourceRoutes = {
   METADATA_EXTENSION: route.METADATA_EXTENSION.call,
   MESSAGE_CLASS: route.MESSAGE_CLASS.call,
   MESSAGE_CLASS_MESSAGE: route.MESSAGE_CLASS_MESSAGE.call,
+  CHECK_VARIANT: route.CHECK_VARIANT.call,
   TABLE_SETTINGS: route.TABLE_SETTINGS.call,
   PROGRAM_TEXT_ELEMENTS: route.PROGRAM_TEXT_ELEMENTS.call,
   FUNCTION_GROUP_TEXT_ELEMENTS: route.FUNCTION_GROUP_TEXT_ELEMENTS.call,
@@ -527,6 +531,7 @@ export const compactReadRouterMap: ReadonlyRouterMap = frozenRouterMap({
   MESSAGE_CLASS_MESSAGE: {
     get: compactSourceEntries.MESSAGE_CLASS_MESSAGE.call,
   },
+  CHECK_VARIANT: { get: compactSourceEntries.CHECK_VARIANT.call },
   // No CRUD: a profiler run and a dump are read through their own tools.
   RUNTIME_PROFILE: {},
   RUNTIME_DUMP: {},

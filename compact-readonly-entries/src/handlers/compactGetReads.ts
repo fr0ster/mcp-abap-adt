@@ -127,7 +127,8 @@ type OwnName =
   | 'behavior_definition_name'
   | 'behavior_implementation_name'
   | 'metadata_extension_name'
-  | 'message_class_name';
+  | 'message_class_name'
+  | 'check_variant_name';
 
 /** The names a read takes beside `object_name`: its type's own, the holder's, a text's, a log's. */
 export type GetNames = {
@@ -644,6 +645,7 @@ const NAME_ARGUMENT: Readonly<
   CLASS_TEXT_ELEMENTS: 'class_name',
   MESSAGE_CLASS: 'message_class_name',
   MESSAGE_CLASS_MESSAGE: 'message_class_name',
+  CHECK_VARIANT: 'check_variant_name',
 };
 
 /**

@@ -78,7 +78,7 @@ export const VARIANT_VALUE_REFUSAL_WORDS: Readonly<
 };
 
 /** Whether a select-option's fields, padding left out, are sign C 1, option C 2, then low and high of one type and length. */
-function isSelectOption(object: ClusterObject): boolean {
+export function isSelectOption(object: ClusterObject): boolean {
   const fields = object.fields.filter((field) => !field.padding);
   const [sign, option, low, high] = fields;
   return (

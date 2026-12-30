@@ -106,6 +106,7 @@ const READ_TOKENS: Tokens<ReadMember> = {
   APPLICATION_LOG:
     'APPLICATION_LOG(log_object* or object_name*; or log_subobject, log_external_id, log_program, log_transaction, log_user, log_date_from, log_date_to; one at least)',
   PROGRAM_VARIANT: 'PROGRAM_VARIANT(parent_name*, object_name)',
+  CHECK_VARIANT: 'CHECK_VARIANT(object_name*)',
 };
 
 /** The types HandlerRead gained (26.6.0), with the arguments each takes. */

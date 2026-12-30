@@ -12,7 +12,7 @@
  "digests": {
   "HandlerRead": {
    "description": "7f7f2724a70f9cfc1eb711f9a3795dea05e8721e1dce79c2f1488e95b329b738",
-   "inputSchema": "f484fd667026b94726f7b4d5072b823e83b8ecf530b79091b6956eefce2d71d2",
+   "inputSchema": "8ccc5e980abe2ffc7a228836af23c3c3a1e1514edc9926676f0c8c4eed5535c0",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "HandlerSearch": {
@@ -21,8 +21,8 @@
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "HandlerTest": {
-   "description": "516a120f65b8ee02d9ae11448a28094d23014b85b2c65cf7345f5804ddb4fc7a",
-   "inputSchema": "309e9104f6d29d0793553d42c183100e0af5285779891ac1e23aade5373ef2c1",
+   "description": "506de4c3c0c5aed01fe4d1e880a5e878e8361df289a1c481c5cd67b269e987fe",
+   "inputSchema": "efbf7f52035b3a560ba6dbe0ccf47355609df99d926b625f6587e1239a23f30c",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "HandlerScript": {
@@ -47,7 +47,7 @@
   },
   "HandlerHelp": {
    "description": "681b89ce9b51f7744c568aba61a8d9c74025f0bdbc4c06e073ecd29e7f3dec26",
-   "inputSchema": "1548b44d944b61c26ce1d92e0dd16a07cdddcefe1aaf875799c89aeee51d87b1",
+   "inputSchema": "88c7ed47f76f704b45f58ec73a3984a97eb64663890cbf911b85b8ff97a5aa38",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   }
  }

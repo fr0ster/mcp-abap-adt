@@ -262,8 +262,9 @@ const ADDED_READS = ['HandlerSearch', 'HandlerRead', 'HandlerRun'];
  * SAPscript texts, `GetApplicationLog`, the application logs, and
  * `GetProgramVariant`, the program variants — no data
  * tools (owner, 2026-12-24) —, and a CDS unit test run's state and result
- * by its run id (owner, 2026-12-26), so every set serves them beside core's
- * reads. The comparison expects it wherever the record lists them
+ * by its run id (owner, 2026-12-26), and the ATC setup: its customizing,
+ * its check variants and its checks (2026-12-30), so every set serves them
+ * beside core's reads. The comparison expects it wherever the record lists them
  * (`GetInclude` among them).
  */
 const ADDED_CORE_READS = [
@@ -273,14 +274,19 @@ const ADDED_CORE_READS = [
   'GetCdsUnitTest',
   'GetCdsUnitTestStatus',
   'GetCdsUnitTestResult',
+  'GetATCCustomizing',
+  'ListCheckVariants',
+  'GetATCChecks',
 ];
 
 /**
  * The core reads added on purpose since the record on premise only:
- * `GetAdobeForm`, the Adobe forms (2026-12-25) — the cloud's type table
- * does not list the type, and a legacy system serves no Adobe form read.
+ * `GetAdobeForm`, the Adobe forms (2026-12-25), which the cloud's type table
+ * does not list and a legacy system serves no read of; and
+ * `GetCheckVariant`, an ATC check variant (2026-12-30), measured on premise
+ * only.
  */
-const ADDED_ONPREM_CORE_READS = ['GetAdobeForm'];
+const ADDED_ONPREM_CORE_READS = ['GetAdobeForm', 'GetCheckVariant'];
 
 /**
  * The core writes added on purpose since the record on premise only: the

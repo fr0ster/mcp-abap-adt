@@ -157,7 +157,9 @@ describe('the coverage ledger guard', () => {
     // GetCdsUnitTest, GetCdsUnitTestStatus and GetCdsUnitTestResult (owner,
     // 2026-12-26): three more.
     // GetAbapGitBranchInfo removed (owner, 2026-12-28): one fewer.
-    assert.equal(new Set(served.map((tool) => tool.name)).size, 352);
+    // GetATCCustomizing, ListCheckVariants, GetATCChecks and
+    // GetCheckVariant (2026-12-30): four more.
+    assert.equal(new Set(served.map((tool) => tool.name)).size, 356);
     assertEquals(of(findings, 'served-mismatch'), []);
   });
 
@@ -223,6 +225,18 @@ describe('the coverage ledger guard', () => {
           'on the onprem system named by abapgit.check_repo_fault_system, whose abapGit cannot answer it: ZCL_ABAPGIT_RES_REPO_CHECKS ends in SYNTAX_ERROR (no value for the mandatory IV_SERVICE at L53, measured 2026-11-22); there the live case asserts that refusal whole, 500 with no T100 key, and on any other system it must answer — the ledger cannot name a system, so this row stands for every onprem run',
       },
       {
+        key: 'GetATCChecks',
+        kind: 'cloud',
+        reason:
+          'not measured on ABAP Cloud: the cloud system is not available until January 2027; whether it serves the ATC setup reads is measured there first',
+      },
+      {
+        key: 'GetATCCustomizing',
+        kind: 'cloud',
+        reason:
+          'not measured on ABAP Cloud: the cloud system is not available until January 2027; whether it serves the ATC setup reads is measured there first',
+      },
+      {
         key: 'GetApplicationLog',
         kind: 'cloud',
         reason:
@@ -283,6 +297,24 @@ describe('the coverage ledger guard', () => {
           'not measured on ABAP Cloud: the cloud system is not available until January 2027; whether its SQL read serves STXH and STXL is measured there first',
       },
       {
+        key: 'HandlerTest#atc_checks',
+        kind: 'cloud',
+        reason:
+          'not measured on ABAP Cloud: the cloud system is not available until January 2027; whether it serves the ATC setup reads is measured there first',
+      },
+      {
+        key: 'HandlerTest#atc_customizing',
+        kind: 'cloud',
+        reason:
+          'not measured on ABAP Cloud: the cloud system is not available until January 2027; whether it serves the ATC setup reads is measured there first',
+      },
+      {
+        key: 'HandlerTest#atc_variants',
+        kind: 'cloud',
+        reason:
+          'not measured on ABAP Cloud: the cloud system is not available until January 2027; whether it serves the ATC setup reads is measured there first',
+      },
+      {
         key: 'HandlerTransport#add_object',
         kind: 'cloud',
         reason:
@@ -299,6 +331,12 @@ describe('the coverage ledger guard', () => {
         kind: 'cloud',
         reason:
           "the cloud trial has only ZLOCAL packages; SAP records no local object on a request (TRINT_APPEND_TO_COMM_ARRAYS: 'Local object is edited without a request')",
+      },
+      {
+        key: 'ListCheckVariants',
+        kind: 'cloud',
+        reason:
+          'not measured on ABAP Cloud: the cloud system is not available until January 2027; whether it serves the ATC setup reads is measured there first',
       },
       {
         key: 'RunScripts',

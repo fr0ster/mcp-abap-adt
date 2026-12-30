@@ -5,7 +5,7 @@ Generated from the tool definitions the server builds (not from docs).
 The high-level tools of `mcp-abap-adt` and `-http`, served with `--set rw`.
 
 - Level: High-Level
-- Total tools: 212
+- Total tools: 216
 
 ## Structured answers
 
@@ -36,10 +36,14 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
     - [DeleteAdobeForm](#deleteadobeform-high-level-adobe-form)
     - [UpdateAdobeForm](#updateadobeform-high-level-adobe-form)
   - [Atc](#high-level-atc)
+    - [GetATCChecks](#getatcchecks-high-level-atc)
+    - [GetATCCustomizing](#getatccustomizing-high-level-atc)
     - [GetATCFindings](#getatcfindings-high-level-atc)
     - [GetATCResult](#getatcresult-high-level-atc)
     - [GetATCRunStatus](#getatcrunstatus-high-level-atc)
+    - [GetCheckVariant](#getcheckvariant-high-level-atc)
     - [ListATCResults](#listatcresults-high-level-atc)
+    - [ListCheckVariants](#listcheckvariants-high-level-atc)
     - [RunATC](#runatc-high-level-atc)
   - [Behavior Definition](#high-level-behavior-definition)
     - [ActivateBehaviorDefinition](#activatebehaviordefinition-high-level-behavior-definition)
@@ -447,6 +451,30 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 <a id="high-level-atc"></a>
 ### High-Level / Atc
 
+<a id="getatcchecks-high-level-atc"></a>
+#### GetATCChecks (High-Level / Atc)
+**Description:** [read-only] Reads the ATC checks a check variant can hold: all of them by category, or the named ones with their class (CLAS), parameters and default values. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
+
+**Source:** `src/handlers/atc/high/handleGetATCChecks.ts`
+
+**Parameters:**
+- `check_names` (array, optional) - Checks to read with their parameters; absent: every check, without parameters.
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `envelope_handle` (string, optional) - Open read envelope handle.
+
+---
+
+<a id="getatccustomizing-high-level-atc"></a>
+#### GetATCCustomizing (High-Level / Atc)
+**Description:** [read-only] Reads the system's ATC customizing: the check variant a run uses by default, and the reasons and validities an exemption may name. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
+
+**Source:** `src/handlers/atc/high/handleGetATCCustomizing.ts`
+
+**Parameters:**
+- `envelope_handle` (string, optional) - Open read envelope handle.
+
+---
+
 <a id="getatcfindings-high-level-atc"></a>
 #### GetATCFindings (High-Level / Atc)
 **Description:** [read-only] Reads the findings of an ATC run by its worklist, whether the run was waited for or goes on in the background. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
@@ -488,6 +516,20 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 ---
 
+<a id="getcheckvariant-high-level-atc"></a>
+#### GetCheckVariant (High-Level / Atc)
+**Description:** [read-only] Reads an ATC check variant, repository or classic (Code Inspector): its checks and their parameter values; what of them stays unread comes first. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
+
+**Source:** `src/handlers/atc/high/handleGetCheckVariant.ts`
+
+**Parameters:**
+- `check_variant_name` (string, required) - Check variant name.
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `envelope_handle` (string, optional) - Open read envelope handle.
+- `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
+
+---
+
 <a id="listatcresults-high-level-atc"></a>
 #### ListATCResults (High-Level / Atc)
 **Description:** [read-only] Lists the ATC results the system holds for a user or for every user, newest first, within an age range in days. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
@@ -502,6 +544,20 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 - `created_by` (string, required) - Whose results: a user name, or * for every user.
 - `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
 - `envelope_handle` (string, optional) - Open read envelope handle.
+
+---
+
+<a id="listcheckvariants-high-level-atc"></a>
+#### ListCheckVariants (High-Level / Atc)
+**Description:** [read-only] Lists the ATC check variants whose name matches a pattern, repository and classic (Code Inspector) ones alike. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
+
+**Source:** `src/handlers/atc/high/handleListCheckVariants.ts`
+
+**Parameters:**
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `envelope_handle` (string, optional) - Open read envelope handle.
+- `max_results` (integer, optional) - How many variants SAP answers at most; absent: every one.
+- `name` (string, required) - Name, or a pattern with *; * alone names every variant.
 
 ---
 

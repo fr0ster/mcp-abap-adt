@@ -13,6 +13,10 @@ const ATC = [
   'GetATCFindings',
   'ListATCResults',
   'GetATCResult',
+  'GetATCCustomizing',
+  'ListCheckVariants',
+  'GetCheckVariant',
+  'GetATCChecks',
 ] as const;
 
 const SOURCE_PARTS = [

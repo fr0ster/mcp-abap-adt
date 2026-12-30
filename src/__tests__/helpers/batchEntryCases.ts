@@ -86,6 +86,17 @@ const INACTIVE_OBJECTS =
 const OBJECT_STRUCTURE =
   '<?xml version="1.0" encoding="utf-8"?><projectexplorer:objectstructure xmlns:projectexplorer="http://www.sap.com/adt/projectexplorer"/>';
 /** A node level with objects and child nodes: a reader that walked them would send more. */
+/** The check catalogue, one read: the defaults are asked only of a check with parameters. */
+const ATC_CHECKS_CORPUS: Readonly<Record<string, string>> = {
+  'GET /sap/bc/adt/atc/checkvariants/formtemplate':
+    'atc-check-catalogue--01-formtemplate',
+};
+/** A repository check variant ADT serves. */
+const CHECK_VARIANT_CORPUS: Readonly<Record<string, string>> = {
+  'GET /sap/bc/adt/atc/checkvariants/sap_cp_readiness':
+    'atc-check-variant-repository--01-checkvariants-sap_cp_readiness',
+};
+
 const NODE_LEVEL = corpusBody(
   'read-package-contents-structure--01-nodestructure',
 );
@@ -293,6 +304,28 @@ const FULL: BatchEntryCase[] = [
     tool: 'GetATCResult',
     args: { display_id: ATC_RESULT_ID },
     corpus: ATC_RESULT_CORPUS,
+  },
+  {
+    tool: 'GetATCCustomizing',
+    args: {},
+    body: corpusBody('atc-customizing--01-customizing'),
+  },
+  {
+    tool: 'ListCheckVariants',
+    args: { name: 'SAP_CP*' },
+    body: corpusBody('atc-check-variants-list--01-variants'),
+  },
+  {
+    chained: true,
+    tool: 'GetATCChecks',
+    args: { check_names: ['SYCM_USAGE_OF_APIS'], detail: 'full' },
+    corpus: ATC_CHECKS_CORPUS,
+  },
+  {
+    chained: true,
+    tool: 'GetCheckVariant',
+    args: { check_variant_name: 'SAP_CP_READINESS' },
+    corpus: CHECK_VARIANT_CORPUS,
   },
   { tool: 'RuntimeListProfilerTraceFiles', args: {} },
   ...['hitlist', 'statements', 'db_accesses'].map((view) => ({
@@ -609,6 +642,36 @@ const COMPACT: BatchEntryCase[] = [
     tool: 'HandlerTest',
     args: { action: 'atc_result', display_id: ATC_RESULT_ID },
     corpus: ATC_RESULT_CORPUS,
+  },
+  {
+    tool: 'HandlerTest',
+    args: { action: 'atc_customizing' },
+    body: corpusBody('atc-customizing--01-customizing'),
+  },
+  {
+    tool: 'HandlerTest',
+    args: { action: 'atc_variants', name: 'SAP_CP*' },
+    body: corpusBody('atc-check-variants-list--01-variants'),
+  },
+  {
+    chained: true,
+    tool: 'HandlerTest',
+    args: {
+      action: 'atc_checks',
+      check_names: ['SYCM_USAGE_OF_APIS'],
+      detail: 'full',
+    },
+    corpus: ATC_CHECKS_CORPUS,
+  },
+  {
+    chained: true,
+    tool: 'HandlerRead',
+    args: {
+      object_type: 'CHECK_VARIANT',
+      object_name: 'SAP_CP_READINESS',
+      part: 'metadata',
+    },
+    corpus: CHECK_VARIANT_CORPUS,
   },
   {
     tool: 'HandlerGetData',

@@ -1547,6 +1547,51 @@
     ],
     "semantic": "Discard the kept result of a finished background run."
   },
+  "GetATCChecks": {
+    "keywords": [
+      "ATC checks",
+      "check catalogue",
+      "check parameters",
+      "default values",
+      "check class",
+      "Code Inspector",
+      "test cockpit"
+    ],
+    "semantic": "Show which checks ABAP Test Cockpit (ATC) offers, and a check's class, parameters and default values."
+  },
+  "GetATCCustomizing": {
+    "keywords": [
+      "ATC customizing",
+      "ATC settings",
+      "system check variant",
+      "default variant",
+      "exemption reasons",
+      "test cockpit"
+    ],
+    "semantic": "Show the system's ABAP Test Cockpit (ATC) settings: its check variant and what an exemption may name."
+  },
+  "GetCheckVariant": {
+    "keywords": [
+      "check variant",
+      "ATC variant",
+      "Code Inspector variant",
+      "checks",
+      "check parameters",
+      "CHKV",
+      "SCI"
+    ],
+    "semantic": "Show what an ABAP Test Cockpit (ATC) check variant checks: its checks and their parameter values."
+  },
+  "ListCheckVariants": {
+    "keywords": [
+      "check variants",
+      "ATC variants",
+      "Code Inspector variants",
+      "find a variant",
+      "test cockpit"
+    ],
+    "semantic": "Find ABAP Test Cockpit (ATC) check variants by a name pattern."
+  },
   "GetATCFindings": {
     "keywords": [
       "ATC findings",
@@ -3253,7 +3298,13 @@
       "ABAP Test Cockpit",
       "ATC run status",
       "ATC findings",
-      "ATC results"
+      "ATC results",
+      "ATC customizing",
+      "ATC settings",
+      "ATC check variants",
+      "Code Inspector variants",
+      "ATC checks",
+      "check catalogue"
     ],
     "members": {
       "syntax": [
@@ -3270,7 +3321,10 @@
       "atc_status": ["ABAP Test Cockpit", "ATC run status"],
       "atc_findings": ["ATC findings"],
       "atc_results": ["ATC results"],
-      "atc_result": ["ATC results"]
+      "atc_result": ["ATC results"],
+      "atc_customizing": ["ATC customizing", "ATC settings"],
+      "atc_variants": ["ATC check variants", "Code Inspector variants"],
+      "atc_checks": ["ATC checks", "check catalogue"]
     },
     "semantic": {
       "before": "Checks and test results by action: ",
@@ -3291,6 +3345,10 @@
         {
           "members": ["atc_findings", "atc_results", "atc_result"],
           "text": "read ATC findings and results"
+        },
+        {
+          "members": ["atc_customizing", "atc_variants", "atc_checks"],
+          "text": "read the ATC settings, check variants and checks"
         }
       ],
       "join": "and",
@@ -5464,6 +5522,8 @@
       "program variant",
       "selection variant",
       "VARI",
+      "ATC check variant",
+      "Code Inspector variant",
       "application log",
       "SLG1",
       "log messages",
@@ -5617,6 +5677,7 @@
       "LONG_TEXT": ["long text", "document text", "STXH", "STXL"],
       "APPLICATION_LOG": ["application log", "SLG1", "BALHDR", "log messages"],
       "PROGRAM_VARIANT": ["program variant", "selection variant", "VARI"],
+      "CHECK_VARIANT": ["ATC check variant", "Code Inspector variant"],
       "TRANSACTION": ["transaction code properties"],
       "RUNTIME_PROFILE": [
         "profiler traces",

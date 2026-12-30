@@ -295,6 +295,7 @@ type ReadTakenField =
   | 'variant_name'
   | 'variant_language'
   | 'variant_values'
+  | 'check_variant_name'
   | 'type_group_name'
   | 'adobe_form_name'
   | 'domain_name'
@@ -403,6 +404,7 @@ export const COMPACT_READ_TAKES = takesOf<ReadTakenField, ReadMember>()({
     TABLE_SETTINGS: ['table_name', 'version'],
     MESSAGE_CLASS: ['message_class_name'],
     MESSAGE_CLASS_MESSAGE: ['message_class_name', 'msgno'],
+    CHECK_VARIANT: ['check_variant_name', 'version'],
     PROGRAM_TEXT_ELEMENTS: ['program_name', 'version', 'parts'],
     FUNCTION_GROUP_TEXT_ELEMENTS: ['function_group_name', 'version', 'parts'],
     CLASS_TEXT_ELEMENTS: ['class_name', 'version', 'parts'],

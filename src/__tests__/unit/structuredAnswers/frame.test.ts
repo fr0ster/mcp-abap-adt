@@ -395,6 +395,27 @@ describe('structured answer frame', () => {
       structuredContent,
     );
   });
+
+  it('the structured answer holds every number: one without a structured answer as its text says it', () => {
+    const structured = { number: 1, content, structuredContent };
+    const textOnly = { number: 2, content };
+    const failed = { number: 3, content, isError: true as const };
+    const none = {
+      number: 4,
+      error: 'no_answer' as const,
+      message: 'no answer with that number',
+    };
+    const mixed = batchAnswersAnswer([textOnly, structured, failed, none]);
+    assert.deepEqual(mixed.structuredContent, {
+      answers: [textOnly, { number: 1, structuredContent }, failed, none],
+    });
+    // Nothing structured among them: the text alone, as before.
+    assert.equal(
+      batchAnswersAnswer([textOnly, failed]).structuredContent,
+      undefined,
+    );
+    assert.equal(batchAnswersAnswer([textOnly]).structuredContent, undefined);
+  });
 });
 
 describe('deferred results over MCP', () => {

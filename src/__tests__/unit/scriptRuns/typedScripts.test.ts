@@ -82,6 +82,8 @@ describe('a typed script on the server', () => {
         resources.map((each: { description?: string }) => each.description),
         [SIGNATURE],
       );
+      // One name, one script: the old one goes first.
+      await client.call('DiscardResource', { uri: written.payload.uri });
       const described = await client.call('WriteScript', {
         script: TYPED,
         description: 'my copy',
@@ -90,6 +92,7 @@ describe('a typed script on the server', () => {
         uri: described.payload.uri,
       });
       assert.equal(read.payload.description, SIGNATURE);
+      await client.call('DiscardResource', { uri: described.payload.uri });
       const viaResource = await client.call('WriteResource', {
         kind: 'script',
         text: TYPED,

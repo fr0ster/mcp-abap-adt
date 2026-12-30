@@ -32,7 +32,7 @@ The model has three ways in, and needs no tool list to use them.
   the words of the task: those holding the most of them first, at most five unless `limit` says more
   (the answer says how many more matched), each with its URI, what it does in one sentence (its
   `@purpose`) and its args, generated from the typed headers (see the script library below). A
-  script's name or URI alone answers that script whole (every one of that name, the user's own too): what it does and returns, how it works and
+  script's name or URI alone answers that script whole (every one of that name, the user's own too; [none of them runs](SCRIPT_RUNS.md#scripts-of-one-name) until the user deletes or renames one): what it does and returns, how it works and
   each arg in words. The descriptions of the run tools (`RunScript`, `RunScripts`;
   `HandlerScript` `run` on the compact binaries) name it and hold no list: a client
   may cut a long description, and the scripts after the cut stay unknown to the model.

@@ -181,7 +181,8 @@ export interface IResourceStore extends SessionScopedStore {
   /**
    * The scripts the script finder looks through for the caller, each with
    * its text: those `list` holds and any more the caller may read and run
-   * that `list` leaves out (an operator's files). Asked at each search. One
+   * that `list` leaves out (an operator's files). Asked at each search, and
+   * for the names scripts share at each save and each run by URI. One
    * place that cannot be read hides no other: `unread` says so. Absent: the
    * finder reads the scripts `list` names.
    */

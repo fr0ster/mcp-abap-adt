@@ -234,12 +234,13 @@ describe("the finder and the user's own scripts", () => {
     });
 
     it(`${family}: each word of a header finds it: the purpose, an arg, its description, another tag, the output`, async () => {
-      await writeFile(join(folder, 'collect-info.js'), COLLECT_INFO);
       const one = await session(
         family,
         standaloneResourceStore({ scriptDirectory: folder }),
       );
       const saved = await one.save(COLLECT_INFO);
+      // The operator's copy, put there later: both have the name now.
+      await writeFile(join(folder, 'collect-info.js'), COLLECT_INFO);
       for (const word of [
         'groundwork',
         'landmark',
@@ -252,6 +253,7 @@ describe("the finder and the user's own scripts", () => {
           group: 'own',
           does: 'Gathers the groundwork of an investigation.',
           args: COLLECT_INFO_WHOLE.args,
+          shared_name: 'collect-info',
         };
         assert.deepEqual(
           await one.find(word),
@@ -305,13 +307,14 @@ describe("the finder and the user's own scripts", () => {
 
     it(`${family}: scripts of one name are all answered, the shipped one with the user's`, async () => {
       const corpus = COLLECT_INFO.replace('collect-info', 'corpus');
+      const store = standaloneResourceStore({
+        directory: join(root, 'global'),
+        scriptDirectory: folder,
+      });
+      // Saved while the library was off, the file put there later.
+      const saved = await (await session(family, store)).save(corpus);
       await writeFile(join(folder, 'corpus.js'), corpus);
-      const one = await session(
-        family,
-        standaloneResourceStore({ scriptDirectory: folder }),
-        true,
-      );
-      const saved = await one.save(corpus);
+      const one = await session(family, store, true);
       const same = await one.find('corpus');
       assert.deepEqual(uris(same), [
         'mcp-abap://library/analysis/corpus.js',

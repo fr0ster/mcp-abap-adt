@@ -17,7 +17,8 @@
  * The own scripts — saved ones and the operator's files — are asked of the
  * store at each call, under the call's session key, and searched by their
  * whole header (`ownScripts.ts`); nothing of them is kept. Scripts of one
- * name are all answered where it is asked.
+ * name are all answered where it is asked, each marked, and the note says
+ * that they cannot be run until the user decides (`scriptConflicts.ts`).
  */
 import * as z from 'zod';
 import { ServerRefusal, serverRefusalOf } from '../auth/serverRefusal.js';
@@ -33,8 +34,11 @@ import type { JsonObject } from '../json.js';
 import {
   type Candidate,
   type FoundScript,
+  isAskedAlone,
+  OWN_GROUP,
   OWN_SCRIPTS_PARTLY_UNREAD_WORDS,
   ownCandidate,
+  scriptNames,
 } from './ownScripts.js';
 import type { ResourceTools } from './port.js';
 import { matchesQuery, wordsOf } from './providers.js';
@@ -44,6 +48,13 @@ import {
   runCallText,
   runToolOf,
 } from './providerView.js';
+import {
+  type NamedScript,
+  ownPlace,
+  type SharedNames,
+  sharedNames,
+  sharedNameWords,
+} from './scriptConflicts.js';
 import { startsRuns } from './scriptStart.js';
 
 export const FIND_SCRIPT = 'FindScript';
@@ -249,6 +260,12 @@ export function findScript(
                 .describe(
                   'Each arg in words, by name: only where one script is asked by its name.',
                 ),
+              shared_name: z
+                .string()
+                .optional()
+                .describe(
+                  'The name another script has too: neither can be run by its URI; note says which they are and what to do.',
+                ),
             }),
           )
           .describe(
@@ -271,7 +288,7 @@ export function findScript(
           .string()
           .optional()
           .describe(
-            "Where there is no script, none has all the words asked, more matched than are answered, or the user's own could not be read; and how to read one whole.",
+            "Where there is no script, none has all the words asked, more matched than are answered, the user's own could not be read, or scripts share a name; and how to read one whole.",
           ),
       }),
     },
@@ -288,7 +305,7 @@ export function findScript(
             ...(here === undefined ? {} : { here }),
           },
           uri: uri.toLowerCase(),
-          names: [uri.toLowerCase()],
+          names: scriptNames(uri, header),
           header,
           words: `${header.description}\n${script.purpose ?? ''}`.toLowerCase(),
         };
@@ -297,6 +314,7 @@ export function findScript(
         ? await ownScripts(context.resources)
         : { scripts: [], unread: false };
       const all = [...shipped, ...(kept?.scripts ?? [])];
+      const shared = sharedNames(all.map(namedScript));
       const unread =
         kept === undefined
           ? [OWN_SCRIPTS_UNREAD_WORDS]
@@ -308,26 +326,23 @@ export function findScript(
       const cap = limit ?? FIND_SCRIPT_LIMIT;
       // A script's name or URI alone finds the scripts of that name alone, whole.
       const named = all.filter(
-        ({ names }) =>
-          name !== '' &&
-          names.some(
-            (each) =>
-              each === name ||
-              each.endsWith(`/${name}.js`) ||
-              (name.endsWith('.js') && each.endsWith(`/${name}`)),
-          ),
+        (candidate) => name !== '' && isAskedAlone(candidate, name),
       );
       if (named.length > 0) {
         const more = Math.max(named.length - cap, 0);
+        const answered = named.slice(0, cap);
         const notes = [
           ...(more > 0
             ? [moreScriptsWords(more, named.length, view.setKind)]
             : []),
+          ...sharedNotes(answered, shared, view.setKind),
           ...unread,
         ];
         return answer({
           run: runCallText(view.setKind, '{ script_uri: <uri>, args: { … } }'),
-          scripts: named.slice(0, cap).map(wholeScript),
+          scripts: answered.map((each) =>
+            marked(each, wholeScript(each), shared),
+          ),
           ...(more > 0 ? { more } : {}),
           ...(notes.length === 0 ? {} : { note: notes.join(' ') }),
         });
@@ -350,6 +365,11 @@ export function findScript(
         ...(more > 0
           ? [moreScriptsWords(more, ranked.length, view.setKind)]
           : []),
+        ...sharedNotes(
+          shown.map(({ candidate }) => candidate),
+          shared,
+          view.setKind,
+        ),
         ...unread,
         ...(shown.length === 0 ? [] : [inFullWords(view.setKind)]),
       ];
@@ -362,13 +382,48 @@ export function findScript(
       }
       return answer({
         run: runCallText(view.setKind, '{ script_uri: <uri>, args: { … } }'),
-        scripts: shown.map(({ candidate }) => candidate.entry),
+        scripts: shown.map(({ candidate }) =>
+          marked(candidate, candidate.entry, shared),
+        ),
         ...(words.length === 0 && all.length > 0 ? { groups } : {}),
         ...(more > 0 ? { more } : {}),
         ...(notes.length === 0 ? {} : { note: notes.join(' ') }),
       });
     },
   );
+}
+
+/** `candidate` by its names. */
+function namedScript({ entry, names }: Candidate): NamedScript {
+  const { uri, group } = entry;
+  return {
+    uri,
+    names,
+    place: group === OWN_GROUP ? ownPlace(uri) : 'library',
+  };
+}
+
+/** `entry`, with the names of `candidate` other scripts have too. */
+function marked(
+  { names }: Candidate,
+  entry: FoundScript,
+  shared: SharedNames,
+): FoundScript {
+  const taken = names.filter((name) => shared.has(name));
+  return taken.length === 0
+    ? entry
+    : { ...entry, shared_name: taken.join(', ') };
+}
+
+/** What the note says of the names `answered` share; nothing where they share none. */
+function sharedNotes(
+  answered: readonly Candidate[],
+  shared: SharedNames,
+  setKind: ProviderSetKind,
+): readonly string[] {
+  const names = new Set(answered.flatMap((each) => each.names));
+  const told = new Map([...shared].filter(([name]) => names.has(name)));
+  return told.size === 0 ? [] : [sharedNameWords(told, setKind)];
 }
 
 /**

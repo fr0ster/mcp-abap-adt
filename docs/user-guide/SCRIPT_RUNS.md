@@ -193,11 +193,14 @@ Set `MCP_SCRIPT_DIR` (also `--script-dir`, YAML `resources.script-dir`) to a dir
 `mcp-abap://scripts/analyze.js`. Encode spaces as `%20` in the URI.
 The server reads the file on each access. These files are shared with authenticated
 callers allowed to use `ReadResource`; `FindScript` answers their names and headers.
+Give each file a name of its own, one no shipped script has either: scripts that share a name are
+[not run](#scripts-of-one-name).
 
 When the user chooses to keep a working script, save it with `WriteScript({ script })` or
 `WriteResource` with `kind: script`. Use its URI and new `args` for later runs. Build on that code
-when the user asks for related work, and save an improved copy under a new URI if the user chooses
-to keep it.
+when the user asks for related work. If the user chooses to keep an improved copy of a script with a typed
+header (`@script`), save it under another name, or discard the old one and then save: a script is not
+saved under [a name another one has](#scripts-of-one-name). Every save gets a new URI.
 To run saved source, pass either URI to `RunScript({ script_uri: uri })` or
 `HandlerScript({ action: 'run', runs: [{ script_uri: uri }] })`. Use `{ script: "..." }` for inline source.
 Both forms use the same runner and tool policy, and both take `args`
@@ -280,6 +283,7 @@ Refused, with nothing kept:
 | `script_run_limit` | 16 runs of this long session are executing — from the start until the run ends; kept answers count nothing: `16 runs are executing in this session; wait for one to end or stop one` |
 | `long_session_required` | over Streamable HTTP without a long session's `state_handle`: `open a long session first (SessionOpen, or HandlerSession with action open) and pass its state_handle` |
 | `state_unavailable` | the long session ended while the run was starting |
+| `script_name_conflict` | `script_uri` names a script whose name another script you reach has too ([scripts of one name](#scripts-of-one-name)); the words name every one of them |
 | the shutdown refusal | the server's shutdown has begun |
 
 ### `RunScripts`
@@ -313,7 +317,8 @@ them. Each bound is also apart from `parallelCalls`, the tool calls in flight in
 
 **What happens**
 
-1. Every script is resolved first (`script_uri` read). If one cannot be read, the call is refused whole and
+1. Every script is resolved first (`script_uri` read). If one cannot be read, or shares its name with another
+   script (`script_name_conflict`), the call is refused whole and
    nothing starts: the refusal names the item's index, counted from 0 (`runs[0]` is the first item), and keeps `RunScript`'s reason for that URI.
 2. The call runs up to its bound at once; the rest wait in the call's own queue and start, in input order, as
    the call's scripts end. The call waits only for its own scripts and has no time limit: a script that never
@@ -700,7 +705,8 @@ What the server does with it:
   type, an object or array one by its name (no `{ … } —` without `@output`) —, and nothing else: the header is the one source of the interface, so a
   `description` argument given with a typed script is ignored. A script without a typed header
   keeps the `description` it was given. `ListResources` shows that line. A typed header that cannot be read
-  refuses the write, `script_header_invalid`, naming each problem.
+  refuses the write, `script_header_invalid`, naming each problem. A name another script has refuses it too,
+  `script_name_conflict` ([scripts of one name](#scripts-of-one-name)).
 - **`RunScript` and `RunScripts`** (compact `HandlerScript` `run`), a script's own
   `RunScript` included, check the run's `args` against `@input` before anything starts, the
   script given inline or by `script_uri`. Args that break it are refused `script_args_invalid`,
@@ -723,7 +729,8 @@ answered in the group `own`, after the shipped ones where they match equally wel
 - **By name.** The name alone answers the script whole: what it does and returns, how it works and each
   arg in words. The name is the header's `@script`, so a saved script needs no URI to be found; for a
   file its file name does too, with or without `.js`. Scripts of one name are all answered, a shipped one
-  with yours: choose by `uri` and `group`.
+  with yours, each marked with `shared_name`, and `note` says what to do: none of them runs until the
+  user decides ([scripts of one name](#scripts-of-one-name)).
 - **By words.** The words of a task are looked for in your script's name, its URI and its whole header:
   `@description`, `@purpose` (one sentence on what it does, answered as `does` in a list; optional), the
   names and descriptions in `@input` and `@output`, and every other tag.
@@ -751,6 +758,41 @@ So a prompt can name your script and nothing else. With `collect-info.js` in `MC
 
 The model calls `FindScript({ query: 'collect-info' })`, reads the arg `package` in the answer, and runs
 `RunScript({ script_uri: 'mcp-abap://scripts/collect-info.js', args: { package: … } })`.
+
+### Scripts of one name
+
+New in 26.6.0. Two scripts of one name are a mistake that only the user can put right, so the server does
+not choose between them. A script's names are its header's `@script` and, for a file of `MCP_SCRIPT_DIR` or a
+shipped script, its file name without `.js`; case does not matter. A saved script without a typed header
+has no name. What counts is what you reach: the shipped scripts this server serves, your session's scripts,
+the global ones and the files of `MCP_SCRIPT_DIR`, never another session's.
+
+- **A save is refused** (`WriteScript`, `WriteResource` with `kind: script`; compact `HandlerResource`
+  `write`) when another script has its `@script` name: `script_name_conflict`, nothing stored. Discard the
+  old one and save again, or save under another `@script` name.
+- **A run by `script_uri` is refused**, `script_name_conflict`, before anything starts and before a SAP
+  session is opened, for each script that shares a name: by `RunScript`, `RunScripts` (the whole call, naming
+  the item), compact `run`, with `wait: false`, and by a script's own start. This happens with two files of
+  `MCP_SCRIPT_DIR`, a file added while the server runs, and copies an earlier version saved under one name.
+  Every other script runs, and so does a script given inline.
+- **Both refusals say** the name, every script that has it with where it lives, and how each can be deleted
+  or renamed; the model asks the user which. A saved script is deleted by `DiscardResource` (`HandlerResource`
+  `discard`). A file of `MCP_SCRIPT_DIR` is deleted or renamed on the server's machine: no tool writes
+  there. A shipped script cannot be changed, so the other one is.
+- The names are read at each save and each run, from every script you reach. A place that cannot be read
+  refuses neither: a save's `note` then says that the name was not checked against the scripts there.
+
+An inline script renames a saved one without its text passing through the model
+(`RunScript({ script, args: { uri, from: 'collect', to: 'collect-more' } })`):
+
+```js
+const data = (answer) => JSON.parse(answer.content[0].text);
+const { text } = data(await mcp.call('ReadResource', { uri: args.uri }));
+const script = text.replace('@script ' + args.from, '@script ' + args.to);
+const { uri } = data(await mcp.call('WriteScript', { script }));
+await mcp.call('DiscardResource', { uri: args.uri });
+return uri;
+```
 
 ### Which tools a script may call
 

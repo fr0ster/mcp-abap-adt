@@ -2066,10 +2066,17 @@ describe('the prompts that have own work written', () => {
           `profile: "${profile}"\nguides: ["${guide}"]`,
         );
 
-      // A script and a guide: the copy first, then the old one goes.
+      // A script that keeps its name: the old one goes first.
       const script = await stored(by, 'script', example('script'));
-      await stored(by, 'script', `${example('script')}// changed\n`);
+      const changed = `${example('script')}// changed\n`;
+      const early = await by.call('WriteResource', {
+        kind: 'script',
+        text: changed,
+      });
+      assert.ok(early.text.includes('script_name_conflict'), early.text);
       await discarded(script);
+      await stored(by, 'script', changed);
+      // A guide: the copy first, then the old one goes.
       const guide = await stored(by, 'guide', example('guide'));
       const profile = await stored(by, 'profile', example('profile'));
       const prompt = await stored(by, 'prompt', naming('class-review', guide));

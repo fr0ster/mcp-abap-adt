@@ -41,6 +41,7 @@ export type ServerRefusalCode =
   | 'script_nesting_depth'
   | 'script_args_invalid'
   | 'script_header_invalid'
+  | 'script_name_conflict'
   | 'script_run_not_available'
   | 'script_run_discard_failed'
   | 'system_lookup_failed'
@@ -614,6 +615,7 @@ type WordedCode =
   | 'script_nesting_depth'
   | 'script_args_invalid'
   | 'script_header_invalid'
+  | 'script_name_conflict'
   | 'resource_too_large'
   | 'resource_kind_not_kept'
   | 'resource_content_invalid'
@@ -767,6 +769,7 @@ export class ServerRefusal extends Error {
    * `script_nesting_depth` in `scriptNestingDepthWords`;
    * `script_args_invalid` in `scriptArgsRefusalWords`;
    * `script_header_invalid` in `scriptHeaderRefusalWords`;
+   * `script_name_conflict` in `sharedNameWords`;
    * `resource_too_large` in `resourceTooLargeWords`;
    * `resource_kind_not_kept` in `resourceKindNotKeptWords`;
    * `resource_content_invalid` in `resourceContentRefusalWords`;
@@ -821,6 +824,7 @@ export class ServerRefusal extends Error {
               code === 'script_nesting_depth' ||
               code === 'script_args_invalid' ||
               code === 'script_header_invalid' ||
+              code === 'script_name_conflict' ||
               code === 'resource_too_large' ||
               code === 'resource_kind_not_kept' ||
               code === 'resource_content_invalid' ||

@@ -5,6 +5,7 @@ import {
   resourceTooLargeWords,
   ServerRefusal,
 } from '../auth/serverRefusal.js';
+import type { LibraryScriptInterface } from '../description/librarySection.js';
 import { throwIfRequestAborted } from '../requestSignal.js';
 import type { LiveSessionKeys, SessionKey } from '../state/sessionKeys.js';
 import {
@@ -36,7 +37,8 @@ import {
   type ProviderEntry,
   type ResourceProvider,
 } from './providers.js';
-import type { ProviderView } from './providerView.js';
+import type { ProviderSetKind, ProviderView } from './providerView.js';
+import { checkNameFree } from './scriptConflicts.js';
 
 /** The scope a provider's resource is listed and read with. */
 export const PROVIDER_SCOPE = 'provider';
@@ -54,6 +56,12 @@ export interface ReadResourceRecord extends ListedResource {
   readonly text: string;
 }
 
+/** A resource just written. */
+export interface WrittenResource extends ResourceReference {
+  /** A script whose name could not be checked against every other: some could not be read. */
+  readonly nameUnchecked?: boolean | undefined;
+}
+
 /**
  * The resource operations a tool or a script's own call reaches: bound to
  * one session key and the live-key registry, never a bare store (spec
@@ -61,13 +69,17 @@ export interface ReadResourceRecord extends ListedResource {
  */
 export interface ResourceTools {
   read(uri: string): Promise<ReadResourceRecord>;
-  write(input: ResourceInput): Promise<ResourceReference>;
+  write(input: ResourceInput): Promise<WrittenResource>;
   /** The resources the caller reaches whose URI or description holds every word of `query`. */
   list(query?: string): Promise<readonly ListedResource[]>;
   /** The providers' resources alone, the store not asked. */
   listProvided(): readonly ListedResource[];
   /** The user's own scripts the caller reaches, with their texts, for the script finder: the store's, no provider's. */
   ownScripts(): Promise<FindableScripts>;
+  /** The scripts the providers serve to be run by their URI, each with its header. */
+  libraryScripts(): readonly LibraryScriptInterface[];
+  /** The family of the server's tools: how its words name them. */
+  readonly setKind: ProviderSetKind;
   /** The URI discarded. */
   discard(uri: string): Promise<string>;
 }
@@ -81,6 +93,8 @@ interface ResourceToolsCommon {
    */
   readonly key: SessionKey | undefined;
   readonly signal?: AbortSignal | undefined;
+  /** The family of the server's tools; absent: core. */
+  readonly setKind?: ProviderSetKind | undefined;
 }
 
 /** The store and its live-key port, in either mode; or none, providers only. */
@@ -212,7 +226,8 @@ async function isShared(store: IResourceStore, uri: string): Promise<boolean> {
  * write of a kind the store does not offer (`kinds`) is refused
  * `resource_kind_not_kept`, the store not asked; one of a guide, a
  * profile or a prompt with a fault `resource_content_invalid`, nothing
- * written. A discard of a guide or a profile that a stored prompt in reach
+ * written; a script whose name another one in reach has
+ * `script_name_conflict`, nothing written. A discard of a guide or a profile that a stored prompt in reach
  * names is `resource_in_use`. A
  * store's own failure is `resource_store_unavailable`; a write larger than
  * the store's bound `resource_too_large`; a write the store refused for its
@@ -273,6 +288,29 @@ export function resourceTools(options: ResourceToolsOptions): ResourceTools {
       : providers.flatMap((provider) => provider.list(view).map(listedEntryOf));
   }
 
+  /** What the names of scripts are told by. */
+  const names: Pick<
+    ResourceTools,
+    'libraryScripts' | 'ownScripts' | 'setKind'
+  > = {
+    setKind: own.setKind ?? 'core',
+    libraryScripts: () =>
+      view === undefined
+        ? []
+        : providers.flatMap(
+            (provider) => provider.scriptInterfaces?.(view) ?? [],
+          ),
+    async ownScripts() {
+      if (store === undefined) return { scripts: [], unread: false };
+      const found = await operation(
+        (key) =>
+          store.store.findableScripts?.(key) ?? listedScripts(store.store, key),
+      );
+      if (signal !== undefined) throwIfRequestAborted(signal);
+      return found;
+    },
+  };
+
   return {
     async read(uri) {
       const provider = providerOf(uri);
@@ -299,6 +337,10 @@ export function resourceTools(options: ResourceToolsOptions): ResourceTools {
         throw new ServerRefusal('resource_store_unavailable');
       }
       if (key === undefined) throw new ServerRefusal('long_session_required');
+      const nameUnchecked =
+        input.kind === 'script' &&
+        store.kinds.includes('script') &&
+        (await checkNameFree(names, input.text));
       // Inside the operation: a session that ended is told so first.
       const written = await operation(async () => {
         if (!store.kinds.includes(input.kind)) {
@@ -349,7 +391,7 @@ export function resourceTools(options: ResourceToolsOptions): ResourceTools {
           resourceTooLargeWords(written.maxMegabytes),
         );
       }
-      return written;
+      return nameUnchecked ? { ...written, nameUnchecked } : written;
     },
     async list(query) {
       const stored: readonly ListedResource[] =
@@ -362,15 +404,7 @@ export function resourceTools(options: ResourceToolsOptions): ResourceTools {
       );
     },
     listProvided: provided,
-    async ownScripts() {
-      if (store === undefined) return { scripts: [], unread: false };
-      const found = await operation(
-        (key) =>
-          store.store.findableScripts?.(key) ?? listedScripts(store.store, key),
-      );
-      if (signal !== undefined) throwIfRequestAborted(signal);
-      return found;
-    },
+    ...names,
     async discard(uri) {
       if (providerOf(uri) !== undefined || store === undefined) {
         throw new ServerRefusal('resource_not_available');

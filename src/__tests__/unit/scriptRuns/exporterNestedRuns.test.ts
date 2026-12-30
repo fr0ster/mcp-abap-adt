@@ -27,7 +27,10 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { MemoryResourceStore } from '../../../../server-runtime/src/resourceStore';
 import { parseDeniedEntry } from '../../../lib/access/deniedActions';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
-import { scriptNestingDepthWords } from '../../../lib/auth/serverRefusal';
+import {
+  scriptNestingDepthWords,
+  serverRefusalOf,
+} from '../../../lib/auth/serverRefusal';
 import { noopLogger } from '../../../lib/handlerLogger';
 import {
   HandlerExporter,
@@ -544,6 +547,44 @@ describe("a sub-run's saved script on the exporter's own paths", () => {
         );
         top.done();
         assert.equal((await call).isError, false, path);
+      } finally {
+        await on.close();
+      }
+    });
+
+    it(`${path}: scripts of one name are run neither by the model nor by a script, and none is saved under a taken one`, async () => {
+      const s = withStore();
+      const on = await channel(path, s, recording().tools);
+      const script = `/**
+ * @script twice
+ * @description Answers one.
+ * @input {"type": "object"}
+ */
+return 1;`;
+      const refused = async (answer: Promise<{ text: string }>) => {
+        const text = await answer.then(
+          (each) => each.text,
+          (error: unknown) =>
+            JSON.stringify({ error: serverRefusalOf(error)?.code }),
+        );
+        assert.equal(JSON.parse(text).error, 'script_name_conflict', text);
+      };
+      try {
+        const call = on.tool('RunScript', { script: 'top' });
+        const top = await running(s, 0);
+        const saved = await scriptCall(top, 1, 'WriteScript', { script });
+        const { uri } = JSON.parse(saved.text);
+        await refused(on.tool('WriteScript', { script }));
+        // A copy as a server of an earlier version kept it.
+        await s.owner.resources?.write(on.key(), {
+          kind: 'script',
+          text: script,
+        });
+        await refused(scriptCall(top, 2, 'RunScript', { script_uri: uri }));
+        await refused(on.tool('RunScript', { script_uri: uri }));
+        assert.equal(s.runner.children.length, 1, path);
+        top.done();
+        await call;
       } finally {
         await on.close();
       }

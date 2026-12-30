@@ -319,7 +319,8 @@ goes where the server chooses.
 A name stays taken as long as the old document is stored, and a guide or a profile is not discarded while a stored prompt
 you can see needs it: the answer is `resource_in_use` and names the prompt. So the order matters.
 
-**A prompt**, or a profile no prompt names: discard the old one, then write the changed one.
+**A prompt**, a script that keeps its `@script` name, or a profile no prompt names: discard the old one, then write the
+changed one.
 
 **A guide, or a profile that gets a new name**, where prompts name it:
 

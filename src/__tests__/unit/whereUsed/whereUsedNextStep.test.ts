@@ -85,6 +85,8 @@ function resourcesListing(uris: readonly string[]): ResourceTools {
     list: unused,
     listProvided: () => listed,
     ownScripts: unused,
+    libraryScripts: () => [],
+    setKind: 'core',
     discard: unused,
   };
 }

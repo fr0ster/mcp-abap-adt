@@ -71,6 +71,7 @@ import {
 } from '../../../lib/toolSet';
 import { adtStandIn } from '../../helpers/adtStandIn';
 import { assertMatchObject, assertNoProperty } from '../../helpers/assertions';
+import { CALL_EXTRA, type CallExtra } from '../../helpers/callExtra';
 import { declaredRequired, jsonAt, listedJson } from '../../helpers/listedJson';
 import { repositoryRoot } from '../../helpers/repoRoot';
 import { stateSystemKind } from '../../helpers/systemKind';
@@ -210,13 +211,19 @@ describe('a group registered on its own (no server instance, no strategy)', () =
     const group = new RuntimeRunHandlersGroup(placeholder);
     const tools = new Map<
       string,
-      (args: unknown) => Promise<{ isError?: boolean; content: unknown[] }>
+      (
+        args: unknown,
+        extra: CallExtra,
+      ) => Promise<{ isError?: boolean; content: unknown[] }>
     >();
     const fake = {
       registerTool: (
         name: string,
         _config: unknown,
-        callback: (args: unknown) => Promise<{
+        callback: (
+          args: unknown,
+          extra: CallExtra,
+        ) => Promise<{
           isError?: boolean;
           content: unknown[];
         }>,
@@ -227,7 +234,7 @@ describe('a group registered on its own (no server instance, no strategy)', () =
     group.registerHandlers(fake);
     const run = tools.get('RuntimeRunClass');
     if (run === undefined) throw new Error('not registered');
-    const answer = await run(RUN);
+    const answer = await run(RUN, CALL_EXTRA);
     assert.equal(answer.isError, true);
     assert.ok(
       JSON.stringify(answer.content).includes(

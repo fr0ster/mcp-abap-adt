@@ -30,6 +30,7 @@
 
 import { isLatched } from '../activeTools';
 import type { JsonObject } from '../json';
+import { inRunPhase } from '../wireTrace';
 import type { CallScope } from './callRuns';
 import type { ScriptRunAnswer } from './contract';
 import { detachedContext, type ScriptRunSnapshot } from './dispatcher';
@@ -330,9 +331,13 @@ export async function startScriptRun(
     ).context;
   }
   started.attach(context);
+  // The startup's wire lines (the run's connection, its owner check, its
+  // RFC) name the run, its phase and the call that started it.
+  const startPhase = <T>(fn: () => T): T =>
+    inRunPhase(started.startedBy, started.handle, 'start', fn);
   let connection: Awaited<ReturnType<typeof context.connect>>;
   try {
-    connection = await started.step(context.connect());
+    connection = await started.step(startPhase(() => context.connect()));
   } catch (error) {
     if (started.stopping) return ended();
     return fail(
@@ -344,7 +349,7 @@ export async function startScriptRun(
   if (started.stopping) return ended();
   let same: boolean;
   try {
-    same = await started.step(context.sameUser(connection));
+    same = await started.step(startPhase(() => context.sameUser(connection)));
   } catch {
     // Fail closed: the user could not be read.
     if (started.stopping) return ended();
@@ -356,9 +361,12 @@ export async function startScriptRun(
   // 3'. The run's RFC, from its own connection: what `mcp.rfc` tells and
   // where `mcp.rfcCall` goes. A script whose typed header declares `@rfc`
   // modules the run cannot call is refused here, no script code run.
-  const rfc = new RunRfc(
-    (context.rfcOpener ?? rfcOpenerOf)(connection),
-    port.rfcModules,
+  const rfc = startPhase(
+    () =>
+      new RunRfc(
+        (context.rfcOpener ?? rfcOpenerOf)(connection),
+        port.rfcModules,
+      ),
   );
   started.attachRfc(rfc);
   const rfcMissing = rfcStartRefusal(input.script, rfc.status());

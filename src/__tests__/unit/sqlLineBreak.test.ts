@@ -37,6 +37,7 @@ import {
 } from '../../lib/config';
 import { HandlerExporter } from '../../lib/handlers/HandlerExporter';
 import type { HandlerContext } from '../../lib/handlers/interfaces';
+import { CALL_EXTRA, type CallExtra } from '../helpers/callExtra';
 import { fakeClientOf, okResponse, reading } from '../helpers/fakeClient';
 import { TestMcpServer } from '../helpers/TestMcpServer';
 
@@ -307,15 +308,18 @@ describe("TestMcpServer: the embedder's option reaches every call's context", ()
   });
   type Registered = Record<
     string,
-    { handler: (args: unknown) => Promise<unknown> }
+    { handler: (args: unknown, extra: CallExtra) => Promise<unknown> }
   >;
   const callGetSqlQuery = (server: TestMcpServer) =>
     (
       server as unknown as { _registeredTools: Registered }
-    )._registeredTools.GetSqlQuery.handler({
-      sql_query: 'SELECT * FROM T',
-      row_number: 5,
-    });
+    )._registeredTools.GetSqlQuery.handler(
+      {
+        sql_query: 'SELECT * FROM T',
+        row_number: 5,
+      },
+      CALL_EXTRA,
+    );
 
   it('stated: passed as lineBreak', async () => {
     await callGetSqlQuery(

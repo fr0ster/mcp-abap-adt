@@ -39,7 +39,11 @@ const create = mock.method(
   createConnectionModule,
   'createConnection',
   // A connection's request member: the factory decodes its bodies.
+  // Its transport too: the factory numbers each request it sends (`try`)
+  // when a wire log is on.
   (_spec: createConnectionModule.ConnectionSpec) => ({
+    transport: { send: async () => ({ status: 200, data: '', headers: {} }) },
+    getSessionId: () => null,
     makeAdtRequest: async () => ({ status: 200, data: '', headers: {} }),
   }),
 );
@@ -154,9 +158,9 @@ describe('the RFC wire logs only when asked', () => {
   /**
    * **The option alone is not the switch.** `RfcTransport` writes only when it
    * has a logger too, and the server's own path builds its connection with
-   * none — `BaseMcpServer` passes `undefined`. So asking for the wire has to
-   * bring a logger with it, or the documented switch does nothing exactly
-   * where it is needed. A caller's own logger is never replaced.
+   * a silent one. So asking for the wire has to bring stderr with it, or the
+   * documented switch does nothing exactly where it is needed. A caller's
+   * own logger still gets every line.
    */
   it('brings a logger when the caller has none and the wire was asked for', () => {
     process.env.DEBUG_RFC_WIRE = 'true';
@@ -209,11 +213,37 @@ describe('the RFC wire logs only when asked', () => {
     assert.deepStrictEqual(out, []);
   });
 
-  it("never replaces the caller's own logger", () => {
+  /**
+   * **A caller's logger still gets every line, and stderr gets them too.**
+   * The server's own logger is silent (`DEBUG_AUTH_LOG` unset) or a no-op:
+   * handing it on as the wire's logger printed nothing. The wire's lines go
+   * to stderr with their prefix (`rfcWireLineIds.test.ts`) and on to the
+   * caller's logger as they came.
+   */
+  it("hands every line to the caller's own logger, and to stderr beside", (t) => {
     process.env.DEBUG_RFC_WIRE = 'true';
-    const mine = { debug() {}, info() {}, warn() {}, error() {} };
+    const told: string[] = [];
+    const mine = {
+      debug: (m: string) => told.push(m),
+      info() {},
+      warn() {},
+      error() {},
+    };
     createAbapConnection(rfcConfig as never, credential, mine as never);
-    assert.equal(loggerFromLastCall(), mine);
+    const supplied = loggerFromLastCall() as { debug: (m: string) => void };
+    const err: string[] = [];
+    const stderr = t.mock.method(process.stderr, 'write', (chunk: unknown) => {
+      err.push(String(chunk));
+      return true;
+    });
+    try {
+      supplied.debug('RFC HEADERS: []');
+    } finally {
+      stderr.mock.restore();
+    }
+    assert.deepStrictEqual(told, ['RFC HEADERS: []']);
+    assert.ok(err.join('').startsWith('[WIRE '), err.join(''));
+    assert.ok(err.join('').includes('RFC HEADERS: []'));
   });
 
   it('says nothing about the ceiling when it was not set', () => {

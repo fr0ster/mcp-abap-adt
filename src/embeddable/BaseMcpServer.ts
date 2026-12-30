@@ -427,9 +427,11 @@ import {
   statedCodeRuns,
   statedSystemKind,
 } from '../lib/systemKind.js';
+import { child } from '../lib/thrownValue.js';
 import { plainToolAnswer, type ToolResultLike } from '../lib/toolResult.js';
 import { defaultProfileRules, readOnlyToolNames } from '../lib/toolSet.js';
 import { return_error } from '../lib/utils.js';
+import { inToolCall, outsideCalls } from '../lib/wireTrace.js';
 import {
   type CallAnswer,
   type CallSite,
@@ -1937,7 +1939,8 @@ export abstract class BaseMcpServer extends McpServer {
     if (this.keepAliveTimer !== undefined || this.keepAliveTicking) return;
     this.keepAliveTimer = setTimeout(() => {
       this.keepAliveTimer = undefined;
-      void this.keepAliveTick();
+      // A tick is no call's, though a call's logon armed it (`wireTrace.ts`).
+      void outsideCalls(() => this.keepAliveTick());
     }, this.keepAliveMs);
     this.keepAliveTimer.unref(); // never keeps the process alive
   }
@@ -3783,14 +3786,19 @@ export abstract class BaseMcpServer extends McpServer {
                     .describe(this.stateHandleWords),
                 },
               },
-              (args, { signal }) =>
-                this.useProfileCall(args.name, args.state_handle, signal),
+              // The call's JSON-RPC id names its wire lines (`wireTrace.ts`).
+              (args, { signal, requestId }) =>
+                inToolCall(requestId, () =>
+                  this.useProfileCall(args.name, args.state_handle, signal),
+                ),
             )
           : this.registerTool(
               USE_PROFILE,
               { description, inputSchema: { name } },
-              (args, { signal }) =>
-                this.useProfileCall(args.name, undefined, signal),
+              (args, { signal, requestId }) =>
+                inToolCall(requestId, () =>
+                  this.useProfileCall(args.name, undefined, signal),
+                ),
             );
     // The prompt paired with it: listed only where UseProfile is.
     const prompt = this.promptsServed
@@ -6059,73 +6067,81 @@ export abstract class BaseMcpServer extends McpServer {
         callback: RegisteredToolCallback,
       ): RegisteredToolCallback =>
       (...callbackArgs) => {
-        return this.trackCall(name, async (signal) => {
-          // The SDK passes `extra` last: `(args, extra)` or `(extra)`. The
-          // callback sees the call's own signal there — the session's end —
-          // never the SDK's, which a client's cancel aborts.
-          const last = callbackArgs[callbackArgs.length - 1];
-          const args =
-            typeof last === 'object' && last !== null
-              ? [...callbackArgs.slice(0, -1), { ...last, signal }]
-              : callbackArgs;
-          let leaveFlow: (() => void) | undefined;
-          let inUse: IAbapConnection | undefined;
-          try {
-            throwIfRequestAborted(signal);
-            // Every call takes its turn, whatever its name or arguments: a
-            // callback can reach the instance's connection, and nothing in
-            // its name proves it works on a connection of its own.
-            leaveFlow = await this.enterMainFlow(signal);
-            // A registry's own tool is not served while a batch is open: it
-            // is no batch tool, and nothing proves it records.
-            if (this.recordedCalls.batchOpenFor(name)) {
-              throw new ServerRefusal(
-                'batch_not_recordable',
-                batchNotServedWords(name),
+        const tracked = () =>
+          this.trackCall(name, async (signal) => {
+            // The SDK passes `extra` last: `(args, extra)` or `(extra)`. The
+            // callback sees the call's own signal there — the session's end —
+            // never the SDK's, which a client's cancel aborts.
+            const last = callbackArgs[callbackArgs.length - 1];
+            const args =
+              typeof last === 'object' && last !== null
+                ? [...callbackArgs.slice(0, -1), { ...last, signal }]
+                : callbackArgs;
+            let leaveFlow: (() => void) | undefined;
+            let inUse: IAbapConnection | undefined;
+            try {
+              throwIfRequestAborted(signal);
+              // Every call takes its turn, whatever its name or arguments: a
+              // callback can reach the instance's connection, and nothing in
+              // its name proves it works on a connection of its own.
+              leaveFlow = await this.enterMainFlow(signal);
+              // A registry's own tool is not served while a batch is open: it
+              // is no batch tool, and nothing proves it records.
+              if (this.recordedCalls.batchOpenFor(name)) {
+                throw new ServerRefusal(
+                  'batch_not_recordable',
+                  batchNotServedWords(name),
+                );
+              }
+              const run = () =>
+                runWithRequestSignal(signal, async () => {
+                  // Its turn came after the session ended: it never runs.
+                  throwIfRequestAborted(signal);
+                  return callback(...args);
+                });
+              // No connection source: nothing of the instance's to reach, so
+              // nothing to look up; a send from within takes its turn's
+              // connection itself (and finds none).
+              if (this.connectionContext === null) {
+                return await this.inHeldTurn(run);
+              }
+              // Taken inside the turn, so no session the call ahead lost is
+              // handed on. Its system information is asked before the callback
+              // runs, as before a handler group's tool: a failure is this
+              // call's answer, the callback does not run, and the next call
+              // asks again.
+              const connection = await this.getConnection(signal);
+              inUse = connection;
+              const { system } = await this.systemBeforeTool(
+                connection,
+                true,
+                signal,
+                (taken) => {
+                  inUse = taken;
+                },
               );
+              return await this.inHeldFlow(true, connection, () =>
+                withDestinationSystemContext(
+                  this.statedContextOf(connection),
+                  () => withKnownSystemContext(system, () => run()),
+                ),
+              );
+            } catch (error) {
+              const read = readGuarded((t) => this.readFailure(t), error);
+              if (read !== undefined) return answerRead(read);
+              throw error;
+            } finally {
+              if (inUse !== undefined) this.connectionReleased(inUse);
+              leaveFlow?.();
             }
-            const run = () =>
-              runWithRequestSignal(signal, async () => {
-                // Its turn came after the session ended: it never runs.
-                throwIfRequestAborted(signal);
-                return callback(...args);
-              });
-            // No connection source: nothing of the instance's to reach, so
-            // nothing to look up; a send from within takes its turn's
-            // connection itself (and finds none).
-            if (this.connectionContext === null) {
-              return await this.inHeldTurn(run);
-            }
-            // Taken inside the turn, so no session the call ahead lost is
-            // handed on. Its system information is asked before the callback
-            // runs, as before a handler group's tool: a failure is this
-            // call's answer, the callback does not run, and the next call
-            // asks again.
-            const connection = await this.getConnection(signal);
-            inUse = connection;
-            const { system } = await this.systemBeforeTool(
-              connection,
-              true,
-              signal,
-              (taken) => {
-                inUse = taken;
-              },
-            );
-            return await this.inHeldFlow(true, connection, () =>
-              withDestinationSystemContext(
-                this.statedContextOf(connection),
-                () => withKnownSystemContext(system, () => run()),
-              ),
-            );
-          } catch (error) {
-            const read = readGuarded((t) => this.readFailure(t), error);
-            if (read !== undefined) return answerRead(read);
-            throw error;
-          } finally {
-            if (inUse !== undefined) this.connectionReleased(inUse);
-            leaveFlow?.();
-          }
-        });
+          });
+        // Its wire lines name the call (`wireTrace.ts`), as a handler
+        // group's tool's do: the SDK's `extra`, last, holds its JSON-RPC id
+        // (untyped here, so read and checked).
+        const rpc = child(callbackArgs[callbackArgs.length - 1], 'requestId');
+        return typeof rpc === 'string' || typeof rpc === 'number'
+          ? inToolCall(rpc, tracked)
+          : tracked();
       };
     const wrapLast = (
       registerArgs: readonly RegistrationArg[],

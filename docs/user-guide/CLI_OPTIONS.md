@@ -747,17 +747,33 @@ is stated.
 
 ### Debug
 
-- `DEBUG_CONNECTORS` - Enable connector debug logging (true|false)
+- `DEBUG_CONNECTORS` - Enable connector debug logging (true|false): the
+  connection's own lines on stderr, `[CONN <prefix>] …`, with the prefix of the
+  wire lines below; a body in a line's meta no longer than the wire's limit
+  (no body and no size without the wire log, or at a limit of `0`). It turns on no other switch. A
+  script's `mcp.rfcCall` writes its call and its answer as `[CONN <prefix>]`,
+  without the JSON
+- `DEBUG_HTTP_WIRE` - Every HTTP exchange on stderr (true|1), each line
+  prefixed `[WIRE conn=<id> x=<n> try=<k>|- rid=<id>|- call=<n>|- rpc=<id>|- run=<handle>|- run_call=<n>|- run_phase=…|-]`
+  naming its connection, its exchange and the wire request under way in it,
+  and the tool call (its number in the process and its JSON-RPC id) or script
+  run that made it; bodies clipped at `DEBUG_HTTP_BODY_CHARS` (default 2000);
+  one record per line, line breaks escaped. The form:
+  [Debugging](../development/tests/DEBUGGING.md#debug_http_wiretrue)
 - `DEBUG_CONNECTION_MANAGER` - Enable connection manager debug logging (true|false)
 - `HANDLER_LOG_SILENT` - Disable all handler logs (true|false)
 - `DEBUG_RFC_WIRE` - Put the RFC request headers and both bodies on the debug
   channel (true|1). **RFC only**, off by default, and the only way to see a
   payload that was mis-serialised before it reached `SADT_REST_RFC_ENDPOINT`.
-  Setting it is enough: where nothing else configured a logger, asking for the
-  wire brings one at `debug`, **writing to stderr** — stdout carries JSON-RPC
-  in stdio transport and must stay clean. A logger the caller already supplied
-  is used as it is and never redirected, so a caller who supplies one that
-  writes to stdout is responsible for that choice.
+  Setting it is enough: every line goes to **stderr** — stdout carries JSON-RPC
+  in stdio transport and must stay clean — as `[WIRE <prefix>] …`, with the
+  prefix `DEBUG_HTTP_WIRE` uses (connection, exchange, tool call, script run).
+  A script's `mcp.rfcCall` is logged too, as an exchange of its own:
+  `RFC CALL <module> (<n> chars) <parameters>` and `RFC ANSWER <module> ok
+  (<n> chars) <outputs>` (or `failed <reason>`), the JSON clipped at
+  `DEBUG_RFC_BODY_CHARS`.
+  A logger the caller supplied still gets every line as well, so a caller who
+  supplies one that writes to stdout is responsible for that choice.
   Credential header values are replaced with `[redacted]` by
   `@mcp-abap-adt/connection`, so the output is safe to paste into an issue —
   but bodies are clipped, not redacted, so treat a body carrying a secret

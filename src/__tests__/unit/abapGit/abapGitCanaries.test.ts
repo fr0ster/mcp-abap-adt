@@ -300,7 +300,7 @@ describe('canaries over HTTP: the server wire log, the answer, the error', () =>
       // line has no status to name (`threw ?`).
       const requestLines = wire
         .split('\n')
-        .filter((line) => /^\[WIRE \d+\] [A-Z]+ \//.test(line));
+        .filter((line) => /^\[WIRE [^\]]*\] [A-Z]+ \//.test(line));
       assert.ok(requestLines.length > 0, wire);
       for (const line of requestLines) {
         assert.equal(line.includes('?'), false, line);

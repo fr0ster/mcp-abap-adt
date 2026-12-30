@@ -49,6 +49,10 @@ import {
   assertMatchObject,
   rejectionOf,
 } from '../../../src/__tests__/helpers/assertions';
+import {
+  CALL_EXTRA,
+  type CallExtra,
+} from '../../../src/__tests__/helpers/callExtra';
 import { setSystemContext } from '../../../src/__tests__/helpers/processSystemContext';
 import type { HandlerContext } from '../../../src/handlers/interfaces';
 import { longToolInTheCall } from '../../../src/lib/backgroundRuns/tools';
@@ -1297,14 +1301,16 @@ class ReportingGroup extends BaseHandlerGroup {
 describe('BaseHandlerGroup.registerToolOnServer', () => {
   it('fills values from the group context connection', async () => {
     const group = new ReportingGroup(withRules({ connection: cloudConn() }));
-    let callback: ((args: unknown) => Promise<unknown>) | undefined;
+    let callback:
+      | ((args: unknown, extra: CallExtra) => Promise<unknown>)
+      | undefined;
     const server = {
       registerTool: (_n: string, _c: unknown, cb: typeof callback) => {
         callback = cb;
       },
     } as unknown as McpServer;
     group.registerHandlers(server);
-    await callback?.({});
+    await callback?.({}, CALL_EXTRA);
     assertMatchObject(group.observed, {
       responsible: 'CB_USER',
       masterSystem: 'CLD',
@@ -1315,13 +1321,18 @@ describe('BaseHandlerGroup.registerToolOnServer', () => {
 describe('BaseMcpServer.registerHandlers', () => {
   type Registered = Record<
     string,
-    { handler: (args: unknown) => Promise<{ content: { text: string }[] }> }
+    {
+      handler: (
+        args: unknown,
+        extra: CallExtra,
+      ) => Promise<{ content: { text: string }[] }>;
+    }
   >;
 
   function callTool(server: TestMcpServer, name: string) {
     const tools = (server as unknown as { _registeredTools: Registered })
       ._registeredTools;
-    return tools[name].handler({});
+    return tools[name].handler({}, CALL_EXTRA);
   }
 
   function textOf(result: { content: { text: string }[] }) {

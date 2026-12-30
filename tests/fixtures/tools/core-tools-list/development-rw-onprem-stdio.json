@@ -396,7 +396,7 @@
   },
   "ActivateObjects": {
    "description": "923678ab876a20707bb9e7416f6c06aa6e6ba036904c0bbc71fc6327950d9b5d",
-   "inputSchema": "a4655384ece6d3ede66759fa74674525292080fb78080e50ceac26f9d972fda5",
+   "inputSchema": "8438fed77fe3e24df0d671547d90e9acf696fedbd83494240975d6475bc12612",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
   "CreatePackage": {

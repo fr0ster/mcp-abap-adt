@@ -960,6 +960,8 @@ The types SAP lists for a class's parts are accepted too, with the class as pare
 
 A part must be in SAP's list of inactive objects. One that is not is refused with `error: "not_in_worklist"`, and
 `listed` holds what SAP lists for that class; no activation is sent, for the other objects of the call either.
+SAP activates what is named, with one exception (measured on premise): when nothing but methods of the class would stay
+inactive, it activates the whole class, all its inactive methods with it.
 
 **Answer.** Every call that activates reads the list once after its last activation (one more
 `GET /sap/bc/adt/activation/inactiveobjects`), refused or not, and answers:

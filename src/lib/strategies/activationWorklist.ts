@@ -18,6 +18,7 @@
 
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type {
+  AdtTypeCode,
   IAdtError,
   IAdtListedReference,
   IAdtResponse,
@@ -29,36 +30,24 @@ import {
   listedObjects,
   stillInactiveAmong,
 } from '../readings';
+import {
+  CLASS_PART_TYPES,
+  type ClassPartType,
+  ELEMENT_TYPES,
+} from '../sourceParts/elementTypes';
 
 /** The inactive list's read: the answer as it came (`wireItself`). */
 export type InactiveListRead = () => Promise<
   IAdtResponse<IAdtWireResponse, IAdtError>
 >;
 
-/**
- * The types SAP lists for a class's parts, which no name addresses: each is
- * activated by the reference SAP lists for it (measured on premise,
- * 2026-12-30). Every other type of an activation is addressed by its name.
- */
-export const ACTIVATION_PART_TYPES = [
-  'CLAS/OCN/definitions',
-  'CLAS/OCN/implementations',
-  'CLAS/OCN/macros',
-  'CLAS/OCN/testclasses',
-  'CLAS/OSU',
-  'CLAS/OSO',
-  'CLAS/OSI',
-  'CLAS/OM/public',
-  'CLAS/OM/protected',
-  'CLAS/OM/private',
-] as const;
-
-export type ActivationPartType = (typeof ACTIVATION_PART_TYPES)[number];
+/** The type of a class's method, which the list extends by its visibility. */
+const METHOD = ELEMENT_TYPES.classMethod;
 
 /** The part type `text` names, in either case. */
-export function partTypeOf(text: string): ActivationPartType | undefined {
+export function partTypeOf(text: string): ClassPartType | undefined {
   const upper = asciiUpper(text);
-  return ACTIVATION_PART_TYPES.find((type) => asciiUpper(type) === upper);
+  return CLASS_PART_TYPES.find((type) => asciiUpper(type) === upper);
 }
 
 /** An entry of the list as the consumer sees it. */
@@ -80,9 +69,6 @@ function nameAddressed(uri: string): string {
     return segment.toUpperCase();
   }
 }
-
-/** What the type of a class's method starts with. */
-const METHOD = 'CLAS/OM';
 
 /**
  * An entry by its type, name and parent. SAP names a method by its class,
@@ -183,7 +169,7 @@ const LISTED_WITH_PARTS: ReadonlySet<string> = new Set([
   'CLAS/OC',
   'FUGR/F',
   'PROG/P',
-]);
+] satisfies AdtTypeCode[]);
 
 /** What an entry of an object with parts does not say, beside `still_inactive`. */
 export const OWN_ENTRY_WORDS =
@@ -200,7 +186,7 @@ export function holdsOwnEntry(entries: readonly InactiveEntry[]): boolean {
 
 /** A part the caller asks to activate. */
 export interface ActivationPart {
-  readonly type: ActivationPartType;
+  readonly type: ClassPartType;
   readonly name: string;
   readonly parentName: string;
 }
@@ -215,7 +201,7 @@ export type PartsListed =
       readonly listed: InactiveEntry[];
     };
 
-/** The code a type starts with: `CLAS` of `CLAS/OM/public`. */
+/** The main type a type starts with: `CLAS` of `CLAS/OC`. */
 function familyOf(type: string): string {
   return type.split('/')[0] ?? type;
 }

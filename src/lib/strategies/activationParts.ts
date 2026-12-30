@@ -5,7 +5,10 @@
  * activation, gives the reference that is sent.
  */
 
-import type { IAdtListedReference } from '@mcp-abap-adt/interfaces-adt';
+import type {
+  AdtTypeCode,
+  IAdtListedReference,
+} from '@mcp-abap-adt/interfaces-adt';
 import {
   type AnswerContext,
   answerFailure,
@@ -14,9 +17,9 @@ import {
 } from '../answer';
 import { failureAnswerFromPayload } from '../auth/answerFailure';
 import type { HandlerContext } from '../handlers/interfaces';
+import { CLASS_PART_TYPES, ELEMENT_TYPES } from '../sourceParts/elementTypes';
 import { inactiveListOn } from './activationJudged';
 import {
-  ACTIVATION_PART_TYPES,
   type ActivationPart,
   NO_INACTIVE_LIST,
   partsListed,
@@ -31,13 +34,23 @@ interface Named {
   readonly parentName?: string;
 }
 
-/** What the types of a class's parts are, for `objects[].type`. */
-export const PARTS_SENTENCE = `A part of a class alone, with parentName the class: ${ACTIVATION_PART_TYPES.join(', ')}; name is the class, or for CLAS/OM the method. SAP must list the part as inactive.`;
+/**
+ * What the types of a class's parts are, for `objects[].type`, and what SAP
+ * does beyond the named: with nothing but methods left inactive in the class
+ * it activates the class (measured on premise, 2026-12-30).
+ */
+export const PARTS_SENTENCE = `A part of a class, with parentName the class: ${CLASS_PART_TYPES.join(', ')}; name is the class, or for ${ELEMENT_TYPES.classMethod} the method. SAP must list the part as inactive; if only methods would stay inactive, SAP activates the whole class.`;
 
 /** The refusal of an object whose type needs its parent named. */
 export function parentRequired(name: string, type: string): string {
   return `objects[].parentName is required for ${name} (${type}): the name of the object it belongs to; nothing was sent`;
 }
+
+/** The code SAP lists a class's text elements under. */
+const LISTED_TEXTS = 'PROG/PX' satisfies AdtTypeCode;
+
+/** The code a class's text elements are activated by. */
+const CLASS_TEXTS = 'CLAS/OCX' satisfies AdtTypeCode;
 
 /**
  * A class's text elements as SAP's list of inactive objects names them —
@@ -48,9 +61,9 @@ export function parentRequired(name: string, type: string): string {
 function classTexts(obj: Named): Named | undefined {
   const { type, name, parentName } = obj;
   return parentName !== undefined &&
-    type.toUpperCase() === 'PROG/PX' &&
+    type.toUpperCase() === LISTED_TEXTS &&
     name === `${parentName.toUpperCase().padEnd(30, '=')}CP`
-    ? { type: 'CLAS/OCX', name: parentName.toUpperCase() }
+    ? { type: CLASS_TEXTS, name: parentName.toUpperCase() }
     : undefined;
 }
 

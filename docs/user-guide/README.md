@@ -251,8 +251,11 @@ while any part of it is inactive, so alone it does not say the object's own sour
 Send the rows back as `objects` of `ActivateObjects` (`parent` as `parentName`; compact `HandlerWrite` `activate`:
 `object_adt_type`, `object_name`, `parent_name`). A class's include, section or method is activated this way, by the
 type SAP lists (`CLAS/OCN/testclasses`, `CLAS/OSU`, `CLAS/OM/public`, …) with the class as parent; one that is not in
-the list is refused with `not_in_worklist`, naming in `listed` what SAP lists for the class. SAP may activate more of the
-class than named: where only methods would have stayed inactive, it activated them too (measured on premise).
+the list is refused with `not_in_worklist`, naming in `listed` what SAP lists for the class.
+
+SAP activates what is named. Exception, for a class: when nothing but methods of the class would stay inactive, SAP
+activates the whole class, so all its inactive methods with it. While an unnamed include or section is inactive, only
+the named parts are activated (measured on premise).
 
 ### Text elements
 

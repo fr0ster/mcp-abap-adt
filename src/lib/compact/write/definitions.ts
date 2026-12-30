@@ -40,8 +40,8 @@ import {
   unlockUnderLock,
 } from '../../description/notes';
 import { listedValues } from '../../handlers/listedValues';
+import { CLASS_PART_TYPES } from '../../sourceParts/elementTypes';
 import { editField } from '../../sourceParts/schema';
-import { ACTIVATION_PART_TYPES } from '../../strategies/activationWorklist';
 import { hintOfActions } from '../actionFacts';
 import type { CompactObjectType } from '../compactObjectTypes';
 import { WRITE_TOOL_FIELDS } from '../compactSchemas';
@@ -244,9 +244,7 @@ const CLASS_CODE = 'CLAS/OC' satisfies AdtTypeCode;
  * them: a part is activated wherever its class may be.
  */
 function withClassParts(codes: readonly string[]): readonly string[] {
-  return codes.includes(CLASS_CODE)
-    ? [...codes, ...ACTIVATION_PART_TYPES]
-    : codes;
+  return codes.includes(CLASS_CODE) ? [...codes, ...CLASS_PART_TYPES] : codes;
 }
 
 /**

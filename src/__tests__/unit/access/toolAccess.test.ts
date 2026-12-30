@@ -47,7 +47,7 @@ import {
   scriptEligible,
 } from '../../../lib/scriptRuns/eligibility';
 import { isScriptRunTool } from '../../../lib/scriptRuns/tools';
-import { ACTIVATION_PART_TYPES } from '../../../lib/strategies/activationWorklist';
+import { CLASS_PART_TYPES } from '../../../lib/sourceParts/elementTypes';
 import { declareSystemKind } from '../../../lib/systemKind';
 import { fullToolSet } from '../../../lib/toolSet';
 import {
@@ -301,7 +301,7 @@ describe('a compact call that names no value, under a profile', () => {
     for (const value of ['CLASS', 'BEHAVIOR_IMPLEMENTATION']) {
       assert.deepEqual(
         codesListed([`HandlerWrite.activate.${value}`], 'onprem'),
-        new Set(['CLAS/OC', ...ACTIVATION_PART_TYPES]),
+        new Set(['CLAS/OC', ...CLASS_PART_TYPES]),
         value,
       );
     }
@@ -316,7 +316,7 @@ describe('a compact call that names no value, under a profile', () => {
         // A class's parts go with the class (#500).
         new Set([
           ...values.map((value) => COMPACT_ACTIVATE_ROUTES[value]),
-          ...ACTIVATION_PART_TYPES,
+          ...CLASS_PART_TYPES,
         ]),
       );
     }

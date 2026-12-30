@@ -405,7 +405,7 @@ const TAKES = {
   read: { parts: ['elements'] },
   unit_name: { parts: ['elements'] },
   occurrence: { parts: ['elements'] },
-  program_include: { parts: ['elements'], types: ['PROGRAM'] },
+  program_include: { parts: ['elements'], types: ['PROGRAM', 'INCLUDE'] },
   local_class: { parts: ['elements'], types: ['CLASS'] },
   list: { parts: ['elements'] },
   content_uri: { parts: ['version_source'] },

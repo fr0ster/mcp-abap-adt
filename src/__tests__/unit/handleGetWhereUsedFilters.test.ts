@@ -26,6 +26,7 @@ import {
   TOOL_DEFINITION,
 } from '../../handlers/system/readonly/handleGetWhereUsed';
 import { DEFAULT_ADT_HEADERS } from '../../lib/adtHeaders/defaultPairs';
+import { WHERE_USED_CODES } from '../../lib/adtProjections';
 import * as clients from '../../lib/clients';
 import { okResponse, reading, whereUsedAnswer } from '../helpers/fakeClient';
 import { jsonAt, listedJson } from '../helpers/listedJson';
@@ -90,6 +91,18 @@ describe('GetWhereUsed type-filter params', () => {
     assert.equal(jsonAt(schema, 'enable_only_types', '[]').type, 'string');
     assert.equal(jsonAt(schema, 'disable_types').type, 'array');
     assert.equal(jsonAt(schema, 'disable_types', '[]').type, 'string');
+  });
+
+  it("names no type code in the text of enable_only_types: the refusal names the scope's own", () => {
+    const text = String(
+      jsonAt(listedJson(TOOL_DEFINITION.inputSchema), 'enable_only_types')
+        .description,
+    );
+    assert.match(text, /where-used scope/);
+    assert.deepEqual(
+      WHERE_USED_CODES.onprem.filter((code) => text.includes(code)),
+      [],
+    );
   });
 
   it('forwards in-scope enable_only_types/disable_types to getWhereUsed, scoped', async () => {

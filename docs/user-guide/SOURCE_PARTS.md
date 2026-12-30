@@ -79,8 +79,8 @@ name answers `not_found`: `GetClassDefinition`, `GetMethodSignature`,
 interface method's `GetMethodSignature`, `IF~M`, reads its declaration from
 the interface); `GetProgramMain` (the main source as
 SAP holds it, its `INCLUDE` statements unexpanded); `GetEventBody` (with
-`occurrence`, and `include` for a name in several includes), `GetFormBody` (a function
-group's form too, by the name of one of the group's includes);
+`occurrence`, and `include` for a name in several includes) and `GetFormBody` (a function
+group's event or form too, by the name of one of the group's includes);
 `GetFunctionModuleSignature` (the `FUNCTION` statement with its parameters,
 and any interface comment after it), `GetFunctionModuleBody`. A unit read takes `start_line` and
 `end_line` in the include's numbering — the lines the list gave — inside the
@@ -92,7 +92,7 @@ On compact, `HandlerRead` part `elements` serves the same: `read` (`CLASS_DEFINI
 `FORM_BODY`, `FUNCTION_MODULE_SIGNATURE`, `FUNCTION_MODULE_BODY`) with
 `unit_name` (an event also with `occurrence` and `program_include`), and `list`
 (`METHODS`, `EVENTS`, `FORMS`), each answering what its core tool answers. An include is
-named as `INCLUDE` or as `PROGRAM` for `FORMS`, `EVENTS` and `FORM_BODY`.
+named as `INCLUDE` or as `PROGRAM` for `FORMS`, `EVENTS`, `FORM_BODY` and `EVENT_BODY`.
 With `read`, `start_line` and `end_line` are include lines; with `targets`
 they count from the element.
 

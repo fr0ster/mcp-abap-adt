@@ -47,7 +47,7 @@ export const PARTIAL_READS = {
   METHOD_DEFINITION: { types: ['CLASS'], name: 'required' },
   METHOD_BODY: { types: ['CLASS'], name: 'required' },
   MAIN_PROGRAM: { types: ['PROGRAM'], name: 'none' },
-  EVENT_BODY: { types: ['PROGRAM'], name: 'required' },
+  EVENT_BODY: { types: ['PROGRAM', 'INCLUDE'], name: 'required' },
   FORM_BODY: { types: ['PROGRAM', 'INCLUDE'], name: 'required' },
   FUNCTION_MODULE_SIGNATURE: {
     types: ['FUNCTION_MODULE', 'FUNCTION_GROUP'],

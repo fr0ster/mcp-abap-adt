@@ -216,7 +216,7 @@
       {
         "name": "GetWhereUsed",
         "description": "[read-only] Reads where an ABAP class (CLAS), function module (FUGR), table (TABL) or other repository object is used: every object that uses, calls or references it. Runs on an ABAP session of its own and answers its result in the call. When objects is absent and enable_only_types is absent and disable_types is absent, with envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
-        "schema": "dfbdd3daa673bd93db6990269f0f64067ea9bc1600a6cebd0e14cf910c67d3e3"
+        "schema": "5c589bed38fd265df96d84d8fe11360a200b95ec4f1a68dbc45e23a88e09c62b"
       },
       {
         "name": "GetObjectInfo",
@@ -1925,7 +1925,7 @@
       {
         "name": "HandlerRead",
         "description": "[read-only] Reads a repository object of the type object_type names, or the part of it asked, reads the active enhancement bindings of a repository object, reads whether a repository object holds an unactivated change, and whose, reads the outline of a source object, or chosen elements of it, reads an object's historical versions, one of them, or the difference of two, reads a repository object's tree, lists the ABAP profiler traces recorded in the system, reads or analyzes a view of a profiler trace. Runs on an ABAP session of its own and answers its result in the call.",
-        "schema": "c6897f1502bcd9d65c069c7c3498426df223c7c138fe30d41abcdcbccf9a5172"
+        "schema": "d5eeb501f8b0284703d391cf110d56693645925f58239278a822dd577a35174e"
       },
       {
         "name": "HandlerSearch",

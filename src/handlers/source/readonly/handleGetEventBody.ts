@@ -9,6 +9,7 @@ import { requiredText } from '../../../lib/handlers/argumentRules';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { READ_VERSION_FIELD } from '../../../lib/handlers/readVersion';
 import { ELEMENT_TYPES } from '../../../lib/sourceParts/elementTypes';
+import { eventTypeOf } from '../../../lib/sourceParts/includeUnits';
 import { PART_DETAIL_SHAPE } from '../../../lib/sourceParts/schema';
 import { detailOf } from '../../../lib/strategies/detail';
 import { GetSourcePartSchema } from '../../../lib/structuredAnswers';
@@ -64,6 +65,7 @@ export async function handleGetEventBody(context: HandlerContext, args: Args) {
       occurrence: args.occurrence,
       include: args.include,
     },
+    typedBy: eventTypeOf,
     range: includeRange(args),
   });
 }

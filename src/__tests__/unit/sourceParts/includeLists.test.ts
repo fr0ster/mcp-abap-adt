@@ -1,6 +1,6 @@
 /**
  * The form and event lists of an include (`ListProgramForms`,
- * `ListProgramEvents`, compact `HandlerRead` `list`) and the read of a form
+ * `ListProgramEvents`, compact `HandlerRead` `list`) and the read of a unit
  * they name. SAP answers the outline
  * asked for an include with its main program's, or its function group's: the
  * list keeps the include's own units and reads its source alone, never the
@@ -12,6 +12,7 @@ import { describe, it } from 'node:test';
 import type { ToolArgs } from '../../../lib/handlers/interfaces';
 import { servedEntries } from '../../helpers/servedEntries';
 import {
+  E01,
   F01,
   fixture,
   groupEvents,
@@ -167,57 +168,120 @@ describe('the lists of an include', () => {
   });
 });
 
-/** The form a list names, read by the include that list was asked for. */
-describe("a form of a function group, by its include's name", () => {
-  const line = (text: string) => text.split('\n')[0] ?? '';
+/** A unit a list names, read by the include that list was asked for. */
+for (const unit of [
+  {
+    kind: 'form',
+    tool: 'GetFormBody',
+    argument: 'form_name',
+    read: 'FORM_BODY',
+    group: { include: 'lzfgf01', name: 'fg_form', source: F01 },
+    program: { name: 'inc_form', header: /^# PROG\/PU INC_FORM / },
+    header: /^# FUGR\/PU FG_FORM /,
+    type: 'FUGR/PU',
+  },
+  {
+    kind: 'event',
+    tool: 'GetEventBody',
+    argument: 'event_name',
+    read: 'EVENT_BODY',
+    group: { include: 'lzfge01', name: 'GET PERNR', source: E01 },
+    program: { name: 'GET PERNR', header: /^# PROG\/PE GET PERNR / },
+    header: /^# FUGR\/PE GET PERNR /,
+    type: 'FUGR/PE',
+  },
+] as const)
+  describe(`a ${unit.kind} of a function group, by its include's name`, () => {
+    const line = (text: string) => text.split('\n')[0] ?? '';
 
+    for (const [family, read] of [
+      [
+        unit.tool,
+        (name: string, wanted: string) =>
+          call(unit.tool, { program_name: name, [unit.argument]: wanted }),
+      ],
+      ...(['INCLUDE', 'PROGRAM'] as const).map(
+        (type) =>
+          [
+            `HandlerRead ${unit.read} of a ${type}`,
+            (name: string, wanted: string) =>
+              call('HandlerRead', {
+                object_type: type,
+                object_name: name,
+                part: 'elements',
+                read: unit.read,
+                unit_name: wanted,
+              }),
+          ] as const,
+      ),
+    ] as const) {
+      it(`${family}: the group's ${unit.kind}, the outline and its include read once`, async () => {
+        const { include, name, source } = unit.group;
+        const { answer, connection } = await read(include, name);
+        const text = answer.content?.[0]?.text ?? '';
+        assert.notEqual(answer.isError, true, text);
+        assert.match(line(text), unit.header);
+        assert.ok(line(text).includes(source), line(text));
+        assert.deepEqual(
+          connection.lines().map((each) => each.split('?')[0]),
+          [
+            `GET /sap/bc/adt/programs/programs/${include}/objectstructure`,
+            `GET ${source}`,
+          ],
+        );
+      });
+
+      it(`${family}: a program's ${unit.kind} as before, an unknown one not_found`, async () => {
+        const own = await read('zprog_i01', unit.program.name);
+        assert.match(
+          line(own.answer.content?.[0]?.text ?? ''),
+          unit.program.header,
+        );
+        const none = await read(unit.group.include, 'nowhere');
+        assert.equal(none.answer.isError, true);
+        const refusal = JSON.parse(none.answer.content?.[0]?.text ?? '');
+        assert.equal(refusal.code, 'not_found');
+        assert.equal(refusal.target.address.type, unit.type);
+      });
+    }
+  });
+
+/** What the event list gives beside the name: the include and the block's number. */
+describe('an event of a function group, by its include and occurrence', () => {
+  const asked = { include: E01, occurrence: 1 };
   for (const [family, read] of [
     [
-      'GetFormBody',
-      (name: string, form: string) =>
-        call('GetFormBody', { program_name: name, form_name: form }),
+      'GetEventBody',
+      (given: { include: string; occurrence: number }) =>
+        call('GetEventBody', {
+          program_name: 'lzfge01',
+          event_name: 'GET PERNR',
+          ...given,
+        }),
     ],
-    ...(['INCLUDE', 'PROGRAM'] as const).map(
-      (type) =>
-        [
-          `HandlerRead FORM_BODY of a ${type}`,
-          (name: string, form: string) =>
-            call('HandlerRead', {
-              object_type: type,
-              object_name: name,
-              part: 'elements',
-              read: 'FORM_BODY',
-              unit_name: form,
-            }),
-        ] as const,
-    ),
-  ] as const) {
-    it(`${family}: the group's form, the outline and its include read once`, async () => {
-      const { answer, connection } = await read('lzfgf01', 'fg_form');
+    [
+      'HandlerRead EVENT_BODY',
+      (given: { include: string; occurrence: number }) =>
+        call('HandlerRead', {
+          object_type: 'INCLUDE',
+          object_name: 'lzfge01',
+          part: 'elements',
+          read: 'EVENT_BODY',
+          unit_name: 'GET PERNR',
+          program_include: given.include,
+          occurrence: given.occurrence,
+        }),
+    ],
+  ] as const)
+    it(`${family}: the block they name, no other`, async () => {
+      const { answer } = await read(asked);
       const text = answer.content?.[0]?.text ?? '';
       assert.notEqual(answer.isError, true, text);
-      assert.match(line(text), /^# FUGR\/PU FG_FORM /);
-      assert.ok(line(text).includes(F01), line(text));
-      assert.deepEqual(
-        connection.lines().map((each) => each.split('?')[0]),
-        [
-          'GET /sap/bc/adt/programs/programs/lzfgf01/objectstructure',
-          `GET ${F01}`,
-        ],
-      );
+      assert.match(text, /^# FUGR\/PE GET PERNR /);
+      for (const other of [
+        { ...asked, include: F01 },
+        { ...asked, occurrence: 2 },
+      ])
+        assert.equal((await read(other)).answer.isError, true);
     });
-
-    it(`${family}: a program's form as before, an unknown one not_found`, async () => {
-      const own = await read('zprog_i01', 'inc_form');
-      assert.match(
-        line(own.answer.content?.[0]?.text ?? ''),
-        /^# PROG\/PU INC_FORM /,
-      );
-      const none = await read('lzfgf01', 'nowhere');
-      assert.equal(none.answer.isError, true);
-      const refusal = JSON.parse(none.answer.content?.[0]?.text ?? '');
-      assert.equal(refusal.code, 'not_found');
-      assert.equal(refusal.target.address.type, 'FUGR/PU');
-    });
-  }
 });

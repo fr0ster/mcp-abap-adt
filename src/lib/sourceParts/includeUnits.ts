@@ -41,6 +41,13 @@ export function formTypeOf(outline: SourceOutline): ElementType {
     : ELEMENT_TYPES.programForm;
 }
 
+/** The type an event has in the outline, told as {@link formTypeOf} tells a form's. */
+export function eventTypeOf(outline: SourceOutline): ElementType {
+  return outline.tree.root?.type === FUNCTION_GROUP
+    ? ELEMENT_TYPES.functionGroupEvent
+    : ELEMENT_TYPES.programEvent;
+}
+
 /** The refusal of a list of an include the outline SAP answers does not hold. */
 type NotListed = Extract<LibRefusal, { code: 'include_not_listed' }>;
 

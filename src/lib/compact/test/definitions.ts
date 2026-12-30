@@ -223,15 +223,17 @@ const FIELDS_IN_CALL = {
  * `HandlerTest`'s contract (spec §12) on `kind`: its actions, what each
  * takes and requires, and its fields — `object_type` the syntax check's
  * types, `object_name`, `parent_name` (a function module's group),
- * `version` the subset the check takes, `run_id` (SC11), `detail` and
- * `background` the shared ones; the reads' fields its own. The contract is
- * the same on every kind: `kind` is kept for the callers that state one.
+ * `version` the syntax check's own (its text states the program and function
+ * group rules), `run_id` (SC11), `detail` and `background` the shared ones;
+ * the reads' fields its own. The contract is the same on every kind: `kind`
+ * is kept for the callers that state one.
  */
 export function testContract(_kind: TestKind) {
   return groupContract({
     tool: HANDLER_TEST,
     actions: TEST_ACTIONS,
     own: {
+      version: { schema: z.enum(SYNTAX_VERSIONS), text: TEXTS.version },
       source_code: { schema: z.string(), text: TEXTS.source_code },
       with_long_polling: {
         schema: z.boolean(),
@@ -253,7 +255,6 @@ export function testContract(_kind: TestKind) {
       object_type: sharedEnum('object_type', syntaxTypesOn('onprem')),
       object_name: OBJECT_NAME,
       parent_name: PARENT_NAME,
-      version: sharedEnum('version', SYNTAX_VERSIONS),
       run_id: sharedString('run_id'),
       detail: sharedEnum('detail'),
       background: sharedBackground({ read: TEST_LONG_READS }),

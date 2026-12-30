@@ -390,7 +390,7 @@
   },
   "CheckProgram": {
    "description": "2b881fda0fd640239c92478df9419b54eab2b0fb75e3e0d86fffdd73ce290f45",
-   "inputSchema": "b53ceaa276c445f372bda89e10b9c482ef69966d5a8f07bde4b14ab6081d662e",
+   "inputSchema": "27840d7eb8fb5b75b6492a053a47100d3d858488cb6cc14af9c42cf7091c439b",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "CheckStructure": {

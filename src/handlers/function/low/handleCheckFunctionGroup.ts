@@ -6,9 +6,11 @@ import { DETAIL_SHAPE } from '../../../lib/strategies/detail';
  * Uses AdtClient.getFunctionGroup().check from @mcp-abap-adt/adt-clients 19.
  *
  * The shipped `check(config, status, options)` reads `status === 'active' ?
- * 'active' : 'inactive'`, so the handler names the version itself: active
- * unless `version` is `inactive` (#181). Verified against
- * `AdtFunctionGroup.js`.
+ * 'active' : 'inactive'`, so the handler names the version itself (#181). A
+ * function group is always checked in its active version: SAP takes the
+ * caller's inactive function modules and includes into that check, but not an
+ * inactive main program of the group, so both values check active (#498).
+ * Verified against `AdtFunctionGroup.js`.
  */
 
 import { functionGroupDocuments } from '@mcp-abap-adt/adt-clients';
@@ -18,6 +20,7 @@ import { createAdtClient } from '../../../lib/clients';
 import { checkTool } from '../../../lib/description';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { analyseCheckTool } from '../../../lib/strategies/checkRun';
+import type { CheckedVersion } from '../../../lib/strategies/checkVersion';
 import { detailOf } from '../../../lib/strategies/detail';
 import { project, terseCheck } from '../../../lib/strategies/projections';
 import { resultsFor } from '../../../lib/strategies/resultSets';
@@ -36,7 +39,7 @@ export const TOOL_DEFINITION = {
       .enum(['active', 'inactive'])
       .optional()
       .describe(
-        'Which version to check — it goes into the checkrun body as chkrun:version, as ADT sends it. Without `version` the active version is checked; pass `inactive` for the unsaved one right after a write.',
+        'Both values check the active version with your inactive function modules and includes. An inactive main program of the group is not checked.',
       ),
     ...DETAIL_SHAPE,
   }),
@@ -57,21 +60,22 @@ export async function handleCheckFunctionGroup(
 
   const functionGroupName = function_group_name.toUpperCase();
   const detail = detailOf(args);
+  const checkedVersion: CheckedVersion = 'active';
 
   return answer(
-    { tool: 'CheckFunctionGroupLow', detail },
+    {
+      tool: 'CheckFunctionGroupLow',
+      detail,
+      beside: () => ({ version: checkedVersion }),
+    },
     () =>
       withAdtHeaders(context, 'functionGroup.check', (headers) =>
         createAdtClient(connection, logger)
           .getFunctionGroup(resultsFor(functionGroupDocuments))
-          .check(
-            { functionGroupName },
-            args.version === 'inactive' ? 'inactive' : 'active',
-            {
-              headers,
-              analyse: analyseCheckTool,
-            },
-          ),
+          .check({ functionGroupName }, checkedVersion, {
+            headers,
+            analyse: analyseCheckTool,
+          }),
       ),
     project(detail, terseCheck),
   );

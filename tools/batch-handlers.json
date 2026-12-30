@@ -780,7 +780,48 @@
       },
       {
         "argument": "object_type",
-        "notEquals": ["FUNCTION_MODULE"]
+        "notEquals": ["FUNCTION_MODULE", "PROGRAM"]
+      }
+    ]
+  },
+  {
+    "tool": "HandlerTest",
+    "set": "compact",
+    "handler": "compact-readonly-entries/src/handlers/handleHandlerTest.ts#handleHandlerTest",
+    "sends": "syntax of a program on its active version: POST /sap/bc/adt/checkruns?reporters=abapCheckRun",
+    "when": [
+      {
+        "argument": "action",
+        "equals": ["syntax"]
+      },
+      {
+        "argument": "object_type",
+        "equals": ["PROGRAM"]
+      },
+      {
+        "argument": "version",
+        "notEquals": ["inactive"]
+      }
+    ]
+  },
+  {
+    "tool": "HandlerTest",
+    "set": "compact",
+    "handler": "compact-readonly-entries/src/handlers/handleHandlerTest.ts#handleHandlerTest",
+    "chain": true,
+    "sends": "syntax of a program with version inactive: GET of its metadata at version=inactive (it names adtcore:version), then POST /sap/bc/adt/checkruns?reporters=abapCheckRun for the version it names; each step in a later envelope",
+    "when": [
+      {
+        "argument": "action",
+        "equals": ["syntax"]
+      },
+      {
+        "argument": "object_type",
+        "equals": ["PROGRAM"]
+      },
+      {
+        "argument": "version",
+        "equals": ["inactive"]
       }
     ]
   },

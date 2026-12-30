@@ -509,7 +509,7 @@
   },
   "CheckFunctionGroup": {
    "description": "0d257955b7cdeae3e78b0919100d25f03ef4df91f061f02327ce18bfe3e36c30",
-   "inputSchema": "49fd00acd42e8cb0d84f13c7dfa01a89a89e6464b339d9e0fd64165c6b2eda83",
+   "inputSchema": "1c4b3842c16964f228aef4cb865b923609ea8746e69bbd1ce7d0f79dfc2abfa3",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "CheckFunctionModule": {
@@ -529,7 +529,7 @@
   },
   "CheckProgram": {
    "description": "2b881fda0fd640239c92478df9419b54eab2b0fb75e3e0d86fffdd73ce290f45",
-   "inputSchema": "a5db5b44209c3b7aa09616fdfce54aa05aa1340af2b1ed832cb1494d7fe0fea8",
+   "inputSchema": "665b240200b7af1b6fe5b262611875957738e5dde2803e206199f6004ef74c28",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "CheckStructure": {

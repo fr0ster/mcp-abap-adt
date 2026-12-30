@@ -280,6 +280,7 @@ describe('CheckObjectLow', () => {
     assert.deepStrictEqual(JSON.parse(result.content[0].text), {
       ran: true,
       status_text: 'Object ZBP_MCP_SHR_I_ROOT has been checked',
+      version: 'active',
     });
   });
 

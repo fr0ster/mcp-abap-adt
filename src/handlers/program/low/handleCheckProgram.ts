@@ -7,7 +7,10 @@ import { DETAIL_SHAPE } from '../../../lib/strategies/detail';
  *
  * The shipped `check(config, status, options)` reads `status === 'active' ?
  * 'active' : 'inactive'`, so the handler names the version itself: active
- * unless `version` is `inactive` (#181). `checkProgram(connection,
+ * unless `version` is `inactive` (#181). A program has an inactive version
+ * only when its metadata says so, so an inactive check reads the metadata once
+ * and checks the inactive version when it exists, else the active one with the
+ * caller's inactive includes (#498). `checkProgram(connection,
  * config.programName, version, config.source, contentType)` also reads a
  * fourth argument for an unsaved source; this tool has no `source_code`
  * parameter, so nothing is forwarded there. Verified against `AdtProgram.js`.
@@ -20,6 +23,10 @@ import { createAdtClient } from '../../../lib/clients';
 import { checkTool } from '../../../lib/description';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { analyseCheckTool } from '../../../lib/strategies/checkRun';
+import {
+  type CheckedVersion,
+  withProgramVersionOn,
+} from '../../../lib/strategies/checkVersion';
 import { detailOf } from '../../../lib/strategies/detail';
 import { project, terseCheck } from '../../../lib/strategies/projections';
 import { resultsFor } from '../../../lib/strategies/resultSets';
@@ -38,7 +45,7 @@ export const TOOL_DEFINITION = {
       .enum(['active', 'inactive'])
       .optional()
       .describe(
-        'Which version to check — it goes into the checkrun body as chkrun:version, as ADT sends it. Without `version` the active version is checked; pass `inactive` for the unsaved one right after a write.',
+        'Pass `inactive` right after a write: it checks the inactive version, or the active version with your inactive includes when the program has no inactive version.',
       ),
     ...DETAIL_SHAPE,
   }),
@@ -59,22 +66,30 @@ export async function handleCheckProgram(
 
   const programName = program_name.toUpperCase();
   const detail = detailOf(args);
+  const requested: CheckedVersion =
+    args.version === 'inactive' ? 'inactive' : 'active';
+  const client = createAdtClient(connection, logger);
+  let checkedVersion: CheckedVersion | undefined;
 
   return answer(
-    { tool: 'CheckProgramLow', detail },
+    {
+      tool: 'CheckProgramLow',
+      detail,
+      beside: () =>
+        checkedVersion === undefined ? undefined : { version: checkedVersion },
+    },
     () =>
-      withAdtHeaders(context, 'program.check', (headers) =>
-        createAdtClient(connection, logger)
-          .getProgram(resultsFor(programDocuments))
-          .check(
-            { programName },
-            args.version === 'inactive' ? 'inactive' : 'active',
-            {
+      withProgramVersionOn(client, programName, requested, (version) => {
+        checkedVersion = version;
+        return withAdtHeaders(context, 'program.check', (headers) =>
+          client
+            .getProgram(resultsFor(programDocuments))
+            .check({ programName }, version, {
               headers,
               analyse: analyseCheckTool,
-            },
-          ),
-      ),
+            }),
+        );
+      }),
     project(detail, terseCheck),
   );
 }

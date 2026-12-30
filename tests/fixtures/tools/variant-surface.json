@@ -961,6 +961,7 @@
         ],
         "HandlerTest": [
           "action",
+          "version",
           "source_code",
           "with_long_polling",
           "with_navigation_uris",
@@ -974,7 +975,6 @@
           "object_type",
           "object_name",
           "parent_name",
-          "version",
           "run_id",
           "detail",
           "background"
@@ -1164,6 +1164,7 @@
         ],
         "HandlerTest": [
           "action",
+          "version",
           "source_code",
           "with_long_polling",
           "with_navigation_uris",
@@ -1177,7 +1178,6 @@
           "object_type",
           "object_name",
           "parent_name",
-          "version",
           "run_id",
           "detail",
           "background"
@@ -2095,6 +2095,7 @@
         ],
         "HandlerTest": [
           "action",
+          "version",
           "source_code",
           "with_long_polling",
           "with_navigation_uris",
@@ -2108,7 +2109,6 @@
           "object_type",
           "object_name",
           "parent_name",
-          "version",
           "run_id",
           "detail",
           "background"
@@ -2296,6 +2296,7 @@
         ],
         "HandlerTest": [
           "action",
+          "version",
           "source_code",
           "with_long_polling",
           "with_navigation_uris",
@@ -2309,7 +2310,6 @@
           "object_type",
           "object_name",
           "parent_name",
-          "version",
           "run_id",
           "detail",
           "background"

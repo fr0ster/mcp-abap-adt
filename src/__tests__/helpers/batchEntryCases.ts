@@ -1609,6 +1609,16 @@ export const CHAIN_CASES: readonly BatchEntryCase[] = [
   },
   {
     chained: true,
+    tool: 'HandlerTest',
+    args: {
+      action: 'syntax',
+      object_type: 'PROGRAM',
+      object_name: 'PROG_A',
+      version: 'inactive',
+    },
+  },
+  {
+    chained: true,
     tool: 'HandlerWrite',
     args: {
       action: 'create',

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it, mock } from 'node:test';
 import { format } from 'node:util';
+import { handleHandlerTest } from '../../../compact-readonly-entries/src/handlers/handleHandlerTest';
 import { handleCheckBehaviorDefinition as bdefHigh } from '../../handlers/behavior_definition/high/handleCheckBehaviorDefinition';
 import { handleCheckBehaviorDefinition as bdefLow } from '../../handlers/behavior_definition/low/handleCheckBehaviorDefinition';
 import { handleCheckClass as clasHigh } from '../../handlers/class/high/handleCheckClass';
@@ -31,7 +32,12 @@ import { handleCheckTable as tablLow } from '../../handlers/table/low/handleChec
 import * as clients from '../../lib/clients';
 import { parseStructure } from '../../lib/strategies/reading';
 import { corpusBody } from '../helpers/adtCorpus';
-import { fakeClientOf, okResponse, reading } from '../helpers/fakeClient';
+import {
+  fakeClientOf,
+  okResponse,
+  reading,
+  refusedResponse,
+} from '../helpers/fakeClient';
 import { readsModuleIn } from '../helpers/functionModuleMetadata';
 import { stateSystemKind } from '../helpers/systemKind';
 
@@ -44,6 +50,13 @@ mock.method(clients, 'createAdtClient', () => fakeClient);
  * the active one. adt-clients reads `status === 'active' ? 'active' :
  * 'inactive'`, so a missing status checked the inactive version, and a sound
  * object with no inactive version reported syntax errors that were not there.
+ *
+ * #498: a program has an inactive version only when its metadata says so, so
+ * `version: 'inactive'` reads the program's metadata once and checks the
+ * inactive version only when `adtcore:version="inactive"` is on the root
+ * `program:abapProgram`; a function group is always checked in its active
+ * version, whatever `version` asks. Every answer names the version actually
+ * checked in `version`.
  */
 
 const DOCUMENT = corpusBody('check-ddlx-active-version--01-checkrun');
@@ -52,21 +65,45 @@ let fakeClient: any;
 
 const context = { connection: {} as any, logger: undefined };
 
-const asking = (asked: unknown[]) => {
+/** A program's metadata document, active unless `inactive` says otherwise. */
+const programMetadata = (inactive: boolean) =>
+  `<program:abapProgram xmlns:program="http://www.sap.com/adt/programs/programs" xmlns:adtcore="http://www.sap.com/adt/core" adtcore:name="ZP"${inactive ? ' adtcore:version="inactive"' : ''}/>`;
+
+const documentReader = (document: string) => async () =>
+  okResponse(reading(parseStructure(document), document, 200));
+
+/** Records the version each check names; the metadata read is replaceable. */
+const asking = (
+  asked: unknown[],
+  readMetadata: (...args: never[]) => unknown = readsModuleIn('ZG', 'ZFM'),
+) => {
   const check = async (_config: unknown, version: unknown) => {
     asked.push(version);
     return okResponse(reading(parseStructure(DOCUMENT), DOCUMENT, 200));
   };
   // A function module's metadata names the group the cases give (#2).
-  return fakeClientOf({ check, readMetadata: readsModuleIn('ZG', 'ZFM') });
+  return fakeClientOf({ check, readMetadata });
 };
+
+/** Counts metadata reads, answering `readMetadata`. */
+const countingMetadata = (answer: () => unknown) => {
+  let reads = 0;
+  const readMetadata = async () => {
+    reads += 1;
+    return answer();
+  };
+  return {
+    readMetadata,
+    get reads() {
+      return reads;
+    },
+  };
+};
+
+const payloadOf = (result: any) => JSON.parse(result.content[0].text);
 
 type Handler = (context: any, args: any) => Promise<any>;
 const cases: Array<[string, Handler, Record<string, unknown>]> = [
-  ['CheckProgramLow', progLow, { program_name: 'ZP' }],
-  ['CheckProgram', progHigh, { program_name: 'ZP' }],
-  ['CheckFunctionGroupLow', fugrLow, { function_group_name: 'ZG' }],
-  ['CheckFunctionGroup', fugrHigh, { function_group_name: 'ZG' }],
   ['CheckInterfaceLow', intfLow, { interface_name: 'ZIF' }],
   ['CheckInterface', intfHigh, { interface_name: 'ZIF' }],
   ['CheckBehaviorDefinitionLow', bdefLow, { name: 'ZB' }],
@@ -115,6 +152,146 @@ for (const [_name, handler, base] of cases) {
     });
   });
 }
+
+const PROGRAM_CASES: Array<[string, Handler, Record<string, unknown>]> = [
+  ['CheckProgramLow', progLow, { program_name: 'ZP' }],
+  ['CheckProgram', progHigh, { program_name: 'ZP' }],
+  [
+    'CheckObjectLow (program)',
+    objectLow,
+    { object_type: 'program', object_name: 'ZP' },
+  ],
+];
+
+for (const [_name, handler, base] of PROGRAM_CASES) {
+  describe(format('%s (#498)', _name), () => {
+    it('checks active without reading metadata when version is omitted', async () => {
+      const asked: unknown[] = [];
+      const metadata = countingMetadata(documentReader(programMetadata(false)));
+      fakeClient = asking(asked, metadata.readMetadata as any);
+      const result = await handler(context, base);
+      assert.deepStrictEqual(asked, ['active']);
+      assert.equal(metadata.reads, 0);
+      assert.equal(payloadOf(result).version, 'active');
+    });
+
+    it('checks active with inactive includes when the program has no inactive version', async () => {
+      const asked: unknown[] = [];
+      const metadata = countingMetadata(documentReader(programMetadata(false)));
+      fakeClient = asking(asked, metadata.readMetadata as any);
+      const result = await handler(context, { ...base, version: 'inactive' });
+      assert.deepStrictEqual(asked, ['active']);
+      assert.equal(metadata.reads, 1);
+      assert.equal(payloadOf(result).version, 'active');
+    });
+
+    it('checks inactive when the metadata names an inactive version', async () => {
+      const asked: unknown[] = [];
+      const metadata = countingMetadata(documentReader(programMetadata(true)));
+      fakeClient = asking(asked, metadata.readMetadata as any);
+      const result = await handler(context, { ...base, version: 'inactive' });
+      assert.deepStrictEqual(asked, ['inactive']);
+      assert.equal(metadata.reads, 1);
+      assert.equal(payloadOf(result).version, 'inactive');
+    });
+
+    it('answers the failed metadata read with its step and sends no check', async () => {
+      const asked: unknown[] = [];
+      const metadata = countingMetadata(() => refusedResponse('denied'));
+      fakeClient = asking(asked, metadata.readMetadata as any);
+      const result = await handler(context, { ...base, version: 'inactive' });
+      assert.deepStrictEqual(asked, []);
+      assert.equal(result.isError, true);
+      const payload = payloadOf(result);
+      assert.equal(payload.step, 'read program metadata');
+      assert.equal(Object.hasOwn(payload, 'version'), false);
+    });
+  });
+}
+
+const FUNCTION_GROUP_CASES: Array<[string, Handler, Record<string, unknown>]> =
+  [
+    ['CheckFunctionGroupLow', fugrLow, { function_group_name: 'ZG' }],
+    ['CheckFunctionGroup', fugrHigh, { function_group_name: 'ZG' }],
+    [
+      'CheckObjectLow (function_group)',
+      objectLow,
+      { object_type: 'function_group', object_name: 'ZG' },
+    ],
+  ];
+
+for (const [_name, handler, base] of FUNCTION_GROUP_CASES) {
+  describe(format('%s (#498)', _name), () => {
+    for (const version of [undefined, 'active', 'inactive'] as const) {
+      it(
+        format(
+          'checks active and answers version active for version %s',
+          version,
+        ),
+        async () => {
+          const asked: unknown[] = [];
+          const metadata = countingMetadata(
+            documentReader(programMetadata(false)),
+          );
+          fakeClient = asking(asked, metadata.readMetadata as any);
+          const result = await handler(context, {
+            ...base,
+            ...(version === undefined ? {} : { version }),
+          });
+          assert.deepStrictEqual(asked, ['active']);
+          assert.equal(metadata.reads, 0);
+          assert.equal(payloadOf(result).version, 'active');
+        },
+      );
+    }
+  });
+}
+
+describe('HandlerTest syntax (#498)', () => {
+  it('checks a program inactive only when its metadata names an inactive version', async () => {
+    const asked: unknown[] = [];
+    const metadata = countingMetadata(documentReader(programMetadata(true)));
+    fakeClient = asking(asked, metadata.readMetadata as any);
+    const result = await handleHandlerTest(context as any, {
+      action: 'syntax',
+      object_type: 'PROGRAM',
+      object_name: 'ZP',
+      version: 'inactive',
+    });
+    assert.deepStrictEqual(asked, ['inactive']);
+    assert.equal(metadata.reads, 1);
+    assert.equal(payloadOf(result).version, 'inactive');
+  });
+
+  it('checks a program active when its metadata has no inactive version', async () => {
+    const asked: unknown[] = [];
+    const metadata = countingMetadata(documentReader(programMetadata(false)));
+    fakeClient = asking(asked, metadata.readMetadata as any);
+    const result = await handleHandlerTest(context as any, {
+      action: 'syntax',
+      object_type: 'PROGRAM',
+      object_name: 'ZP',
+      version: 'inactive',
+    });
+    assert.deepStrictEqual(asked, ['active']);
+    assert.equal(payloadOf(result).version, 'active');
+  });
+
+  it('checks a function group active whatever version asks', async () => {
+    const asked: unknown[] = [];
+    const metadata = countingMetadata(documentReader(programMetadata(false)));
+    fakeClient = asking(asked, metadata.readMetadata as any);
+    const result = await handleHandlerTest(context as any, {
+      action: 'syntax',
+      object_type: 'FUNCTION_GROUP',
+      object_name: 'ZG',
+      version: 'inactive',
+    });
+    assert.deepStrictEqual(asked, ['active']);
+    assert.equal(metadata.reads, 0);
+    assert.equal(payloadOf(result).version, 'active');
+  });
+});
 
 describe('CheckPackage', () => {
   for (const [_n, handler] of [

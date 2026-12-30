@@ -222,6 +222,7 @@ per request.
 **Parameters:**
 
 - `action` (required) — The check or test run: syntax (check the syntax of an object), unit_status (the status of an ABAP Unit run), unit_result (the result of an ABAP Unit run), cds_status (the status of a CDS unit test run), cds_result (the result of a CDS unit test run), atc_status (the status of an ATC run), atc_findings (the findings of an ATC run), atc_results (the stored ATC results), atc_result (one stored ATC result).
+- `version` — syntax: Version to check: "active" (default) or "inactive". For a program, "inactive" checks the inactive version, or the active version with your inactive includes when the program has no inactive version. For a function group, both values check the active version with your inactive function modules and includes; an inactive main program of the group is not checked.
 - `source_code` — syntax: Source to check instead of the saved one; nothing is saved. A type whose check reads only the saved source refuses it.
 - `with_long_polling` — unit_status, cds_status: Use long polling while waiting for completion.
 - `with_navigation_uris` — unit_result, cds_result: Include ADT navigation URIs in the result payload.
@@ -235,7 +236,6 @@ per request.
 - `object_type` — syntax: required. The object's type.
 - `object_name` — syntax: required. The exact name of the object.
 - `parent_name` — syntax: The name of the object that holds it: the function group of a function module or include, the message class of a message, the program of a variant, the owner of text elements.
-- `version` — syntax: "active" (default) activated, "inactive" saved, not activated.
 - `run_id` — unit_status, unit_result, cds_status, cds_result, atc_status: required. The id the run action answered.
 - `detail` — unit_result, cds_result, atc_findings, atc_results, atc_result: "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
 - `background` — atc_findings, atc_results, atc_result: Default false: the result comes in the call, however long it takes. true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; HandlerScript run_get answers its result once, run_discard cancels the background run while it runs. Over Streamable HTTP, true needs the state_handle of a long session.

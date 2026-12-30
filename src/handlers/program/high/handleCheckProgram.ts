@@ -36,7 +36,7 @@ export const TOOL_DEFINITION = {
       .enum(['active', 'inactive'])
       .optional()
       .describe(
-        'Which version to check — it goes into the checkrun body as chkrun:version, as ADT sends it. Without `version` the active version is checked; pass `inactive` for the unsaved one right after a write.',
+        'Pass `inactive` right after a write: it checks the inactive version, or the active version with your inactive includes when the program has no inactive version.',
       ),
   }),
 } as const;

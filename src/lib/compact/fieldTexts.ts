@@ -1002,6 +1002,8 @@ export const FIELD_TEXTS = {
       atc_results: 'reads the stored ATC results',
       atc_result: 'reads one stored ATC result with its findings',
     },
+    version:
+      'Version to check: "active" (default) or "inactive". For a program, "inactive" checks the inactive version, or the active version with your inactive includes when the program has no inactive version. For a function group, both values check the active version with your inactive function modules and includes; an inactive main program of the group is not checked.',
     source_code:
       'Source to check instead of the saved one; nothing is saved. A type whose check reads only the saved source refuses it.',
     with_long_polling: 'Use long polling while waiting for completion.',

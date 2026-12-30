@@ -721,7 +721,7 @@ from the module's metadata, read first.
 
 <!-- batch-handlers:start -->
 
-124 entries, rendered from `tools/batch-handlers.json`. A tool that is not listed is refused in batch mode. A set serves an entry when it serves the tool.
+126 entries, rendered from `tools/batch-handlers.json`. A tool that is not listed is refused in batch mode. A set serves an entry when it serves the tool.
 
 ### Compact sets (`mcp-abap-adt-compact`, `-compact-http`; with `--set ro` the reads)
 
@@ -758,7 +758,9 @@ from the module's metadata, read first.
 | `HandlerTest` | when action is cds_status | cds_status: GET /sap/bc/adt/abapunit/runs/{id}?withLongPolling=true |
 | `HandlerTest` | when action is unit_result and run_id is given | unit_result: GET /sap/bc/adt/abapunit/results/{run_id}[?withNavigationUris=false] |
 | `HandlerTest` | when action is cds_result and run_id is given | cds_result: GET /sap/bc/adt/abapunit/results/{run_id}[?withNavigationUris=false] |
-| `HandlerTest` | when action is syntax and object_type is any value but FUNCTION_MODULE | syntax: POST /sap/bc/adt/checkruns?reporters=abapCheckRun for the one object (/checkruns for a package) |
+| `HandlerTest` | when action is syntax and object_type is any value but FUNCTION_MODULE, PROGRAM | syntax: POST /sap/bc/adt/checkruns?reporters=abapCheckRun for the one object (/checkruns for a package) |
+| `HandlerTest` | when action is syntax and object_type is PROGRAM and version is any value but inactive | syntax of a program on its active version: POST /sap/bc/adt/checkruns?reporters=abapCheckRun |
+| `HandlerTest` | when action is syntax and object_type is PROGRAM and version is inactive | syntax of a program with version inactive: GET of its metadata at version=inactive (it names adtcore:version), then POST /sap/bc/adt/checkruns?reporters=abapCheckRun for the version it names; each step in a later envelope |
 | `HandlerTest` | when action is syntax and object_type is FUNCTION_MODULE | syntax of a function module: GET of its metadata (naming its group), then POST /sap/bc/adt/checkruns?reporters=abapCheckRun built from it; each step in a later envelope |
 | `HandlerTest` | when action is atc_status | atc_status: GET /sap/bc/adt/atc/runs/{id} |
 | `HandlerTest` | when action is atc_findings | atc_findings: GET /sap/bc/adt/atc/worklists/{id}?includeExemptedFindings=false, then for a finding SAP placed in a class method GET /sap/bc/adt/oo/classes/{name}/objectstructure once per class (#496); each step in a later envelope |

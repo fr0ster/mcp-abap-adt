@@ -1726,7 +1726,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 **Parameters:**
 - `function_group_name` (string, required) - Function group name.
-- `version` (string, optional, one of: `active`, `inactive`) - Which version to check — it goes into the checkrun body as chkrun:version, as ADT sends it. Without `version` the active version is checked; pass `inactive` for the unsaved one right after a write.
+- `version` (string, optional, one of: `active`, `inactive`) - Both values check the active version with your inactive function modules and includes. An inactive main program of the group is not checked.
 
 ---
 
@@ -2060,7 +2060,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 **Parameters:**
 - `program_name` (string, required) - Program name.
-- `version` (string, optional, one of: `active`, `inactive`) - Which version to check — it goes into the checkrun body as chkrun:version, as ADT sends it. Without `version` the active version is checked; pass `inactive` for the unsaved one right after a write.
+- `version` (string, optional, one of: `active`, `inactive`) - Pass `inactive` right after a write: it checks the inactive version, or the active version with your inactive includes when the program has no inactive version.
 
 ---
 
@@ -3459,4 +3459,4 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 ---
 
-*Last updated: 2026-12-29*
+*Last updated: 2026-12-30*

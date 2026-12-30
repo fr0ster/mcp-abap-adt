@@ -212,7 +212,8 @@ export type ExceptionGroup =
   | 'HandlerAbapGit'
   | 'HandlerTransport'
   | 'HandlerSearch'
-  | 'HandlerDebug';
+  | 'HandlerDebug'
+  | 'HandlerTest';
 
 /**
  * The listed exceptions (spec §12.2, SC2, SC5, SC9, SC1): each group, the
@@ -244,6 +245,13 @@ export const SHARED_EXCEPTIONS = {
   // The data preview's SELECT: one meaning inside the group (SC13), not a search.
   HandlerDebug: {
     query: 'get_data_preview: a SELECT over the AMDP table variable',
+  },
+  // The syntax check's version is not the shared read version: for a program
+  // it may check the active version with inactive includes, and a function
+  // group is always checked active (#498).
+  HandlerTest: {
+    version:
+      'syntax: the version checked, which may differ from the one asked for a program or a function group',
   },
 } as const satisfies {
   readonly [G in ExceptionGroup]: { readonly [field: string]: string };

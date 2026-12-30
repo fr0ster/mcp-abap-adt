@@ -44,6 +44,10 @@ import { createAdtClient, variantOf } from '../../../lib/clients';
 import { checkTool } from '../../../lib/description';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { analyseCheckTool } from '../../../lib/strategies/checkRun';
+import {
+  type CheckedVersion,
+  withProgramVersionOn,
+} from '../../../lib/strategies/checkVersion';
 import { detailOf } from '../../../lib/strategies/detail';
 import {
   inCheckedGroupOn,
@@ -89,7 +93,9 @@ export const TOOL_DEFINITION = {
     version: z
       .enum(['active', 'inactive'])
       .optional()
-      .describe("Version to check: 'active' or 'inactive' (default active)"),
+      .describe(
+        "Version to check: 'active' or 'inactive' (default active). For a program, 'inactive' checks the inactive version, or the active version with your inactive includes when the program has no inactive version. For a function group, both values check the active version with your inactive function modules and includes; an inactive main program of the group is not checked.",
+      ),
     ...DETAIL_SHAPE,
   }),
 } as const;
@@ -152,6 +158,7 @@ export async function checkObject(
 
   const checkVersion =
     version.toLowerCase() === 'inactive' ? 'inactive' : 'active';
+  let checkedVersion: CheckedVersion | undefined;
 
   if (source_code !== undefined && !SOURCE_TYPES.includes(objectType)) {
     return return_error(
@@ -180,10 +187,16 @@ export async function checkObject(
   const client = createAdtClient(connection, logger);
 
   return answer(
-    { tool: 'CheckObjectLow', detail },
+    {
+      tool: 'CheckObjectLow',
+      detail,
+      beside: () =>
+        checkedVersion === undefined ? undefined : { version: checkedVersion },
+    },
     () => {
       switch (objectType) {
         case 'class':
+          checkedVersion = checkVersion;
           return withAdtHeaders(context, 'class.check', (headers) =>
             client
               .getClass(resultsFor(classDocuments))
@@ -194,15 +207,24 @@ export async function checkObject(
               ),
           );
         case 'program':
-          return withAdtHeaders(context, 'program.check', (headers) =>
-            client
-              .getProgram(resultsFor(programDocuments))
-              .check({ programName: objectName }, checkVersion, {
-                headers,
-                analyse: analyseCheckTool,
-              }),
+          return withProgramVersionOn(
+            client,
+            objectName,
+            checkVersion,
+            (version) => {
+              checkedVersion = version;
+              return withAdtHeaders(context, 'program.check', (headers) =>
+                client
+                  .getProgram(resultsFor(programDocuments))
+                  .check({ programName: objectName }, version, {
+                    headers,
+                    analyse: analyseCheckTool,
+                  }),
+              );
+            },
           );
         case 'interface':
+          checkedVersion = checkVersion;
           return withAdtHeaders(context, 'interface.check', (headers) =>
             client
               .getInterface(resultsFor(interfaceDocuments))
@@ -212,15 +234,18 @@ export async function checkObject(
               }),
           );
         case 'function_group':
+          // A function group is always checked active (#498).
+          checkedVersion = 'active';
           return withAdtHeaders(context, 'functionGroup.check', (headers) =>
             client
               .getFunctionGroup(resultsFor(functionGroupDocuments))
-              .check({ functionGroupName: objectName }, checkVersion, {
+              .check({ functionGroupName: objectName }, 'active', {
                 headers,
                 analyse: analyseCheckTool,
               }),
           );
         case 'table':
+          checkedVersion = checkVersion;
           return withAdtHeaders(context, 'table.check', (headers) =>
             client
               .getTable(resultsFor(tableDocuments))
@@ -230,6 +255,7 @@ export async function checkObject(
               }),
           );
         case 'table_type':
+          checkedVersion = checkVersion;
           return withAdtHeaders(context, 'tableType.check', (headers) =>
             client
               .getTableType(resultsFor(tableTypeDocuments))
@@ -239,6 +265,7 @@ export async function checkObject(
               }),
           );
         case 'structure':
+          checkedVersion = checkVersion;
           return withAdtHeaders(context, 'structure.check', (headers) =>
             client
               .getStructure(resultsFor(structureDocuments))
@@ -249,6 +276,7 @@ export async function checkObject(
               ),
           );
         case 'ddl':
+          checkedVersion = checkVersion;
           return withAdtHeaders(context, 'ddl.check', (headers) =>
             client
               .getDdl(resultsFor(ddlDocuments))
@@ -259,6 +287,7 @@ export async function checkObject(
               ),
           );
         case 'domain':
+          checkedVersion = checkVersion;
           return withAdtHeaders(context, 'domain.check', (headers) =>
             client
               .getDomain(resultsFor(domainDocuments))
@@ -268,6 +297,7 @@ export async function checkObject(
               }),
           );
         case 'data_element':
+          checkedVersion = checkVersion;
           return withAdtHeaders(context, 'dataElement.check', (headers) =>
             client
               .getDataElement(resultsFor(dataElementDocuments))
@@ -277,6 +307,7 @@ export async function checkObject(
               }),
           );
         case 'behavior_definition':
+          checkedVersion = checkVersion;
           return withAdtHeaders(
             context,
             'behaviorDefinition.check',
@@ -289,6 +320,7 @@ export async function checkObject(
                 }),
           );
         case 'metadata_extension':
+          checkedVersion = checkVersion;
           return withAdtHeaders(context, 'metadataExtension.check', (headers) =>
             client
               .getMetadataExtension(resultsFor(metadataExtensionDocuments))
@@ -304,22 +336,28 @@ export async function checkObject(
             client,
             functionGroupName,
             functionModuleName,
-            () =>
-              withAdtHeaders(context, 'functionModule.check', (headers) =>
-                client
-                  .getFunctionModule(resultsFor(functionModuleDocuments))
-                  .check(
-                    {
-                      functionGroupName,
-                      functionModuleName,
-                    },
-                    checkVersion,
-                    { headers, analyse: analyseCheckTool },
-                  ),
-              ),
+            () => {
+              checkedVersion = checkVersion;
+              return withAdtHeaders(
+                context,
+                'functionModule.check',
+                (headers) =>
+                  client
+                    .getFunctionModule(resultsFor(functionModuleDocuments))
+                    .check(
+                      {
+                        functionGroupName,
+                        functionModuleName,
+                      },
+                      checkVersion,
+                      { headers, analyse: analyseCheckTool },
+                    ),
+              );
+            },
           );
         case 'package':
           // A package check runs on the active version, like every check.
+          checkedVersion = 'active';
           return withAdtHeaders(context, 'package.check', (headers) =>
             client
               .getPackage(resultsFor(packageDocuments))

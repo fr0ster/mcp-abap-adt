@@ -23,6 +23,7 @@ import { inactiveListOn } from './activationJudged';
 import {
   type ActivationPart,
   NO_INACTIVE_LIST,
+  noteClasses,
   partsListed,
   partTypeOf,
 } from './activationWorklist';
@@ -101,18 +102,36 @@ export function separateParts(sent: readonly Named[]):
  * (owner, 2026-12-30). Everything else goes where the system's capability
  * map sends a group (`activationRouteOf`).
  */
-export function partsOfOneClass(group: {
+export function partsOfOneClass(group: NamedGroup): boolean {
+  return (
+    group.references.every(({ type }) => type === CLASS_TEXTS) &&
+    classesOfParts(group).size === 1
+  );
+}
+
+/** What a group activation names: objects, and parts no name addresses. */
+interface NamedGroup {
   readonly references: readonly Named[];
   readonly parts?: readonly ActivationPart[];
-}): boolean {
-  const classes = new Set(
-    (group.parts ?? []).map((part) => asciiUpper(part.parentName)),
-  );
-  for (const { type, name } of group.references) {
-    if (type !== CLASS_TEXTS) return false;
-    classes.add(asciiUpper(name));
-  }
-  return classes.size === 1;
+}
+
+/** The classes whose parts, text elements included, `group` names. */
+function classesOfParts(group: NamedGroup): Set<string> {
+  return new Set([
+    ...(group.parts ?? []).map((part) => asciiUpper(part.parentName)),
+    ...group.references
+      .filter(({ type }) => type === CLASS_TEXTS)
+      .map(({ name }) => asciiUpper(name)),
+  ]);
+}
+
+/**
+ * Notes the classes whose parts `group` names, so the call's answer says all
+ * SAP's list still holds for them (owner, 2026-12-30). The activation's own
+ * verdict is judged by what the request names, as before.
+ */
+export function noteClassesOfParts(group: NamedGroup): void {
+  noteClasses([...classesOfParts(group)]);
 }
 
 /** The code of the refusal: SAP's list of inactive objects holds no such part. */

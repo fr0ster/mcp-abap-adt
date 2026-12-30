@@ -983,8 +983,9 @@ inactive, it activates the whole class, all its inactive methods with it.
 
 | Field | When | What |
 |---|---|---|
-| `still_inactive` | something of the call's objects is still inactive | rows `{ type, name, parent }`; before `{ name, type, uri, parent_uri }`, and only on some refusals |
+| `still_inactive` | something of the call's objects, or of a class whose parts it named, is still inactive | rows `{ type, name, parent }`; before `{ name, type, uri, parent_uri }`, and only on some refusals |
 | `note` | a row is an object with parts of its own (a class, a group, a program) | SAP keeps that row while any of its parts is inactive: it does not say the object's own source is |
+| `note` | a row is a part of the class the call did not name | it is named for information, no failure of the activation: `activated` and `isError` speak of what was named |
 | `worklist_unread` | the list was not read | SAP's answer to the read; what is still inactive is not known |
 
 A successful activation can carry `still_inactive`: a program activated alone leaves its changed text elements

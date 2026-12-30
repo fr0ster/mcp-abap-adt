@@ -248,6 +248,11 @@ objects is still inactive comes in `still_inactive`, each by `type`, `name` and 
 is `worklist_unread`. Nothing more is activated by itself. A row of a class, a group or a program stays in SAP's list
 while any part of it is inactive, so alone it does not say the object's own source is (`note`).
 
+After an activation of parts of a class, `still_inactive` names everything SAP still lists for that class: its other
+methods, includes, sections and text elements, and its own entry, named in the call or not. A part you did not name is
+no failure of the activation (`note` says so); a named part SAP could not activate makes the answer an error with SAP's
+message.
+
 Send the rows back as `objects` of `ActivateObjects` (`parent` as `parentName`; compact `HandlerWrite` `activate`:
 `object_adt_type`, `object_name`, `parent_name`). A class's include, section or method is activated this way, by the
 type SAP lists (`CLAS/OCN/testclasses`, `CLAS/OSU`, `CLAS/OM/public`, …) with the class as parent; one that is not in

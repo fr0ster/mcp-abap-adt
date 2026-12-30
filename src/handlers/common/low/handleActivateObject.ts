@@ -129,6 +129,7 @@ import {
 } from '../../../lib/strategies/activationJudged';
 import {
   listedParts,
+  noteClassesOfParts,
   PARTS_SENTENCE,
   parentRequired,
   partsOfOneClass,
@@ -432,6 +433,7 @@ function startGroupActivation(
   preaudit: boolean,
 ) {
   const { connection, logger } = context;
+  noteClassesOfParts(group);
   return withAdtHeaders(context, 'utils.activateObjectsGroup', (headers) =>
     group.variant === 'onprem'
       ? createOnPremAdtClient(connection, logger)
@@ -464,6 +466,7 @@ function activateSynchronously(
   preaudit: boolean,
 ) {
   const { connection, logger } = context;
+  noteClassesOfParts(group);
   return withAdtHeaders(context, 'utils.activateObjects', (headers) =>
     judgedActivation(context, activatedUris(group, listed), (analyse) =>
       group.variant === 'onprem'

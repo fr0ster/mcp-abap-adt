@@ -36,10 +36,8 @@ import { analyseException } from './readings';
 import type { SourcePosition } from './sourceHref';
 import {
   activationsLeft,
-  holdsOwnEntry,
   inactiveEntry,
   type NotedActivations,
-  OWN_ENTRY_WORDS,
   withActivationsNoted,
 } from './strategies/activationWorklist';
 import type { AnswerDetail } from './strategies/projections';
@@ -711,7 +709,8 @@ const READ_WORKLIST = 'read inactive objects';
 /**
  * `ctx` with what the call's activations left inactive beside its answer:
  * `still_inactive` where SAP's list still holds something of the objects
- * they named, with `note` where an entry is that of an object with parts;
+ * they named, or of the class whose parts they named, with `note` where an
+ * entry is that of an object with parts or a part nobody named;
  * `worklist_unread`, the read's failure, where the list was not read. Neither
  * where nothing is left, or the call activated nothing.
  */
@@ -726,7 +725,7 @@ async function besideActivations(
     if (left.entries.length === 0) return ctx;
     said = {
       still_inactive: [...left.entries],
-      ...(holdsOwnEntry(left.entries) ? { note: OWN_ENTRY_WORDS } : {}),
+      ...(left.note !== undefined ? { note: left.note } : {}),
     };
   } else {
     said = {
@@ -754,7 +753,7 @@ export async function answer<T, R>(
   call: () => Promise<IAdtResponse<T, IAdtError>>,
   project: (value: T) => R,
 ): Promise<McpResult> {
-  const activations: NotedActivations = { named: [] };
+  const activations: NotedActivations = { named: [], classes: [] };
   let ctx = asked;
   let response: IAdtResponse<T, IAdtError>;
   try {

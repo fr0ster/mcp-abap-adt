@@ -324,7 +324,8 @@ BEHAVIOR_DEFINITION or METADATA_EXTENSION (by `object_type` or its ADT code) is 
 `POST /sap/bc/adt/activation`, answering the verdict, then the one read of the list of inactive
 objects, which says what of the object is still inactive (`still_inactive`). One or several parts of
 one class alone (`CLAS/OM/public`, `CLAS/OCN/testclasses`, …), its text elements (`CLASS_TEXT_ELEMENTS`,
-`CLAS/OCX`) among them, are that same request and answer, on every system. Every other call — several
+`CLAS/OCX`) among them, are that same request and answer, on every system; `still_inactive` then names
+all that is still inactive of the class. Every other call — several
 objects, parts of several classes, a part beside another object — is the one
 `POST /sap/bc/adt/activation/runs`, answering `{ run_id, note }`: the run was accepted and has no verdict
 yet, so the list is not read after it (`note` says so). An answer without a run id is a failure with

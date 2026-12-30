@@ -10,6 +10,9 @@
  *   `POST /sap/bc/adt/activation` (`activateObjects`) — SAP_BASIS 751 with a
  *   partial discovery, and 7.40.
  *
+ * Parts of one class alone take the synchronous one on every system, before
+ * this is asked (`partsOfOneClass`, `activationParts.ts`).
+ *
  * One route per call: a refusal on it is the call's answer, and no other
  * route is tried. `ActivateObjectLow`'s group path, the unit-test writer's
  * function-group activation and the admin shared setup decide by it.

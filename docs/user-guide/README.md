@@ -253,6 +253,10 @@ Send the rows back as `objects` of `ActivateObjects` (`parent` as `parentName`; 
 type SAP lists (`CLAS/OCN/testclasses`, `CLAS/OSU`, `CLAS/OM/public`, …) with the class as parent; one that is not in
 the list is refused with `not_in_worklist`, naming in `listed` what SAP lists for the class.
 
+Parts of one class alone, its text elements among them, are activated in one synchronous request: the answer is the
+verdict with SAP's messages, in compact too. Several objects, parts of several classes, or a part beside another object
+are an activation run where the system serves one; compact then answers its `run_id`.
+
 SAP activates what is named. Exception, for a class: when nothing but methods of the class would stay inactive, SAP
 activates the whole class, so all its inactive methods with it. While an unnamed include or section is inactive, only
 the named parts are activated (measured on premise).

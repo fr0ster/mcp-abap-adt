@@ -402,15 +402,22 @@
     "requests": [
       {
         "method": "POST",
-        "url": "/sap/bc/adt/activation/runs?method=activate&preauditRequested=true",
+        "url": "/sap/bc/adt/activation?method=activate&preauditRequested=true",
         "data": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><adtcore:objectReferences xmlns:adtcore=\"http://www.sap.com/adt/core\">\n  <adtcore:objectReference adtcore:uri=\"/sap/bc/adt/textelements/classes/obj_a\" adtcore:type=\"CLAS/OCX\" adtcore:name=\"OBJ_A\"/>\n</adtcore:objectReferences>",
         "headers": {
           "Accept": "application/xml",
           "Content-Type": "application/xml"
         }
+      },
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/activation/inactiveobjects",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.inactivectsobjects.v1+xml, application/xml;q=0.8"
+        }
       }
     ],
-    "ended": "error answer: {\"message\":\"SAP answered the activation run start without a run id: no Location header carried one, so the run cannot be read.\",\"origin\":\"refusal\",\"step\":\"start activation run\"}"
+    "ended": "answered"
   },
   "onprem HandlerTest CLASS": {
     "requests": [
@@ -9338,15 +9345,22 @@
     "requests": [
       {
         "method": "POST",
-        "url": "/sap/bc/adt/activation/runs?method=activate&preauditRequested=true",
+        "url": "/sap/bc/adt/activation?method=activate&preauditRequested=true",
         "data": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><adtcore:objectReferences xmlns:adtcore=\"http://www.sap.com/adt/core\">\n  <adtcore:objectReference adtcore:uri=\"/sap/bc/adt/textelements/classes/obj_a\" adtcore:type=\"CLAS/OCX\" adtcore:name=\"OBJ_A\"/>\n</adtcore:objectReferences>",
         "headers": {
           "Accept": "application/xml",
           "Content-Type": "application/xml"
         }
+      },
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/activation/inactiveobjects",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.inactivectsobjects.v1+xml, application/xml;q=0.8"
+        }
       }
     ],
-    "ended": "error answer: {\"message\":\"SAP answered the activation run start without a run id: no Location header carried one, so the run cannot be read.\",\"origin\":\"refusal\",\"step\":\"start activation run\"}"
+    "ended": "answered"
   },
   "cloud HandlerTest CLASS": {
     "requests": [

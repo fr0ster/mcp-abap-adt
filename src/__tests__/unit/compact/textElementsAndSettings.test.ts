@@ -123,10 +123,12 @@ function system(variant: 'onprem' | 'cloud') {
   return { connection, requests };
 }
 
-/** The references the group activation sent: `type uri` of each. */
+/** The references the activation sent, either endpoint's: `type uri` of each. */
 function sentReferences(requests: readonly IAbapRequestOptions[]): string[] {
-  const post = requests.find((r) =>
-    r.url.startsWith('/sap/bc/adt/activation/runs?'),
+  const post = requests.find(
+    (r) =>
+      r.url.startsWith('/sap/bc/adt/activation/runs?') ||
+      r.url.startsWith('/sap/bc/adt/activation?'),
   );
   const body = String(post?.data ?? '');
   return [

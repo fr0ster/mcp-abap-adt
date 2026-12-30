@@ -1,7 +1,8 @@
 /**
  * HandlerActivate's text elements members, pinned on each variant on
- * `recordingConnection`: a group activation of the one reference, the run
- * answered finished with an activated checklist.
+ * `recordingConnection`: a program's and a function group's in an activation
+ * run of the one reference, answered finished with an activated checklist; a
+ * class's by the synchronous `/activation`, then the list of inactive objects.
  */
 
 import { describe } from 'node:test';
@@ -76,16 +77,25 @@ describe('onprem', () => {
         object_type: 'CLASS_TEXT_ELEMENTS',
         object_name: 'ZCL_MCP_PIN_TC',
       },
-      answers: runAnswers(),
+      answers: [{ status: 200, data: ACTIVATED }],
       expected: [
         {
           method: 'POST',
-          url: '/sap/bc/adt/activation/runs?method=activate&preauditRequested=true',
+          url: '/sap/bc/adt/activation?method=activate&preauditRequested=true',
           headers: {
             Accept: 'application/xml',
             'Content-Type': 'application/xml',
           },
           body: '<?xml version="1.0" encoding="UTF-8"?><adtcore:objectReferences xmlns:adtcore="http://www.sap.com/adt/core">\n  <adtcore:objectReference adtcore:uri="/sap/bc/adt/textelements/classes/zcl_mcp_pin_tc" adtcore:type="CLAS/OCX" adtcore:name="ZCL_MCP_PIN_TC"/>\n</adtcore:objectReferences>',
+        },
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/activation/inactiveobjects',
+          headers: {
+            Accept:
+              'application/vnd.sap.adt.inactivectsobjects.v1+xml, application/xml;q=0.8',
+          },
+          body: undefined,
         },
       ],
     },
@@ -139,16 +149,25 @@ describe('cloud', () => {
         object_type: 'CLASS_TEXT_ELEMENTS',
         object_name: 'ZCL_MCP_PIN_TC',
       },
-      answers: runAnswers(),
+      answers: [{ status: 200, data: ACTIVATED }],
       expected: [
         {
           method: 'POST',
-          url: '/sap/bc/adt/activation/runs?method=activate&preauditRequested=true',
+          url: '/sap/bc/adt/activation?method=activate&preauditRequested=true',
           headers: {
             Accept: 'application/xml',
             'Content-Type': 'application/xml',
           },
           body: '<?xml version="1.0" encoding="UTF-8"?><adtcore:objectReferences xmlns:adtcore="http://www.sap.com/adt/core">\n  <adtcore:objectReference adtcore:uri="/sap/bc/adt/textelements/classes/zcl_mcp_pin_tc" adtcore:type="CLAS/OCX" adtcore:name="ZCL_MCP_PIN_TC"/>\n</adtcore:objectReferences>',
+        },
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/activation/inactiveobjects',
+          headers: {
+            Accept:
+              'application/vnd.sap.adt.inactivectsobjects.v1+xml, application/xml;q=0.8',
+          },
+          body: undefined,
         },
       ],
     },

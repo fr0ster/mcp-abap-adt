@@ -994,4 +994,10 @@ something to say, and the text as before when there is not.
 
 A call that starts a run and does not wait for it answers `{ run_id, note }`, was `{ run_id }`: the list was not read.
 
+Parts of one class alone, its text elements among them, are activated by the synchronous `POST /sap/bc/adt/activation`,
+no run started. Compact `HandlerWrite` `activate` of a class's text elements (`CLASS_TEXT_ELEMENTS`, `CLAS/OCX`)
+therefore answers the verdict (`activated`, and `still_inactive` or `messages` when there is something to say), was
+`{ run_id }`: read the answer, and no `activation_status` or `activation_results` after it. `ActivateObjects` of them
+answers at `detail: medium` and `full` what one object's activation answers, without `run_id` and `run_status`.
+
 In batch mode an activation of one object is two requests, the list's read in a later envelope.

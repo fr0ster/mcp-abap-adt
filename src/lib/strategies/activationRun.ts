@@ -22,9 +22,11 @@
  * a RAP root and child with their behaviour definitions and pool class, an
  * interface and the class implementing it, a metadata extension over a view —
  * cannot be activated one at a time in any order: each one needs the others
- * active. Only an activation run sees them together. So the answer to "it did
- * not activate" cannot be "activate them separately"; it has to be read out of
- * the run.
+ * active. A request naming them all lets SAP see them together: this run, or
+ * the synchronous `POST /activation`, which takes the same list
+ * (`activationEndpoint.ts` says which is sent). So the answer to "it did not
+ * activate" cannot be "activate them separately"; it has to be read out of the
+ * run.
  */
 
 import type {

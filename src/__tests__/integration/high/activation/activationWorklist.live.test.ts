@@ -4,8 +4,9 @@
  *
  * - A class: two chosen methods activated, the third and the macros not; a
  *   part that is not in SAP's list refused, naming what SAP lists for the
- *   class; those rows sent back activate the rest. Compact starts its run by
- *   the same names.
+ *   class; those rows sent back activate the rest. Compact answers the same
+ *   for the same names, its verdict in the answer; so does a method beside the
+ *   class's text elements.
  * - A part with an error: SAP's message, the part still inactive.
  * - A function group named alone leaves its parts inactive; with them, none.
  * - A program activated alone leaves its text elements inactive; named
@@ -166,24 +167,62 @@ liveSuite(['onprem'], 'What an activation leaves inactive (#500)', () => {
     await changeClass('i', 'string');
   });
 
-  it('compact: the same part starts its run, which says the list was not read', async () => {
-    const started = await prepared('HandlerWrite', {
-      action: 'activate',
-      object_adt_type: FIRST.type,
-      object_name: FIRST.name,
-      parent_name: CLASS,
+  it('compact: chosen parts, an error in one, and a method beside the text elements', async () => {
+    /** Compact's activation of `parts`. */
+    const compact = (parts: (typeof FIRST)[]) =>
+      livePrepare('HandlerWrite', {
+        action: 'activate',
+        objects: parts.map(({ type, name, parentName }) => ({
+          object_adt_type: type,
+          object_name: name,
+          parent_name: parentName,
+        })),
+      });
+    await changeClass('d', 'd');
+    await prepared('UpdateLocalMacros', {
+      class_name: CLASS,
+      macros_code: 'DEFINE mcp_other.\nEND-OF-DEFINITION.\n',
     });
-    const run_id = member(payloadOf(started), 'run_id');
-    assert.equal(typeof run_id, 'string', started.text);
-    assert.equal(typeof member(payloadOf(started), 'note'), 'string');
-    await prepared('HandlerWrite', {
-      action: 'activation_status',
-      run_id,
-      with_long_polling: true,
+    const parts = succeeded('two methods', await compact([FIRST, SECOND]));
+    assert.equal(member(payloadOf(parts), 'activated'), true, parts.text);
+    assert.equal(member(payloadOf(parts), 'run_id'), undefined, parts.text);
+    assert.deepStrictEqual(rows(parts, 'still_inactive'), [], parts.text);
+
+    await changeClass(NO_TYPE, 'd');
+    const refused = await compact([FIRST]);
+    assert.equal(refused.isError, true, refused.text);
+    assert.ok(refused.text.toLowerCase().includes(NO_TYPE), refused.text);
+    assert.deepStrictEqual(
+      shown(rows(refused, 'still_inactive')),
+      [`CLAS/OM/public FIRST ${CLASS}`],
+      refused.text,
+    );
+
+    await changeClass('i', 'd');
+    await prepared('UpdateTextElements', {
+      object_kind: 'class',
+      object_name: CLASS,
+      symbols: [{ key: '001', text: 'First', max_length: 10 }],
+      activate: false,
     });
-    const refused = await livePrepare('ActivateObjects', { objects: [FIRST] });
-    assert.equal(member(payloadOf(refused), 'error'), 'not_in_worklist');
-    assert.deepStrictEqual(rows(refused, 'listed'), [], refused.text);
+    const texts = {
+      type: 'PROG/PX',
+      name: `${CLASS.padEnd(30, '=')}CP`,
+      parentName: CLASS,
+    };
+    const both = await activates([FIRST, texts]);
+    assert.deepStrictEqual(both.left, [], both.text);
+    // The macros and the third method were not named: still in SAP's list.
+    const again = await livePrepare('ActivateObjects', { objects: [FIRST] });
+    assert.deepStrictEqual(
+      shown(rows(again, 'listed')),
+      [
+        `CLAS/OC ${CLASS} -`,
+        `CLAS/OCN/macros ${CLASS} ${CLASS}`,
+        `CLAS/OM/public THIRD ${CLASS}`,
+      ],
+      again.text,
+    );
   });
 
   it('a function group: alone it leaves its parts, whole nothing', async () => {

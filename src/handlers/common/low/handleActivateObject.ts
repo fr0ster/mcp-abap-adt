@@ -131,6 +131,7 @@ import {
   listedParts,
   PARTS_SENTENCE,
   parentRequired,
+  partsOfOneClass,
   separateParts,
   startedActivationAnswer,
 } from '../../../lib/strategies/activationParts';
@@ -449,10 +450,10 @@ function startGroupActivation(
 }
 
 /**
- * A group activation on a system whose capability map does not read
- * `activation/runs` served (SAP_BASIS 751 and 7.40, or a system it knows
- * nothing of): the one synchronous
- * `POST /sap/bc/adt/activation` of the same references (`activateObjects`),
+ * A group activation of parts of one class (`partsOfOneClass`), or on a
+ * system whose capability map does not read `activation/runs` served
+ * (SAP_BASIS 751 and 7.40, or a system it knows nothing of): the one
+ * synchronous `POST /sap/bc/adt/activation` of the same references (`activateObjects`),
  * judged by `analyseActivation` — the answer is in its body, as a single
  * object's is.
  */
@@ -785,7 +786,8 @@ export async function handleActivateObject(
     return activateSingle(context, plan.single, detail, preaudit, tool);
 
   // Group activation: multiple objects, or a single object of a type this
-  // dispatcher does not map to a family client. The endpoint is the system's
+  // dispatcher does not map to a family client. Parts of one class go to the
+  // synchronous `POST /activation`; else the endpoint is the system's
   // capability map's (its logon's discovery): `activation/runs` served, the
   // run; else (SAP_BASIS 751 and 7.40, or a system it knows nothing of) the
   // one synchronous `POST /activation`, whose document says what happened.
@@ -813,9 +815,13 @@ export async function handleActivateObject(
         plan.group.references,
       );
       if (refused !== undefined) return refused;
-      // Which endpoint: the system's capability map (its logon's
-      // discovery); no discovery is read here.
-      if (activationRouteOf(context) === 'classic') {
+      // Which endpoint: parts of one class alone, the synchronous one; else
+      // the system's capability map (its logon's discovery); no discovery is
+      // read here.
+      if (
+        partsOfOneClass(plan.group) ||
+        activationRouteOf(context) === 'classic'
+      ) {
         const done = await activateSynchronously(
           context,
           plan.group,
@@ -1046,8 +1052,9 @@ export const RUN_START_WITHOUT_ID =
  * ADT request per tool call).
  *
  * One object of a type the per-object activation maps is that activation —
- * the same request and answer as `handleActivateObject`. Every other call is
- * the one `POST /activation/runs`, answered `{ run_id }`: the run was
+ * the same request and answer as `handleActivateObject`; parts of one class
+ * are the one `POST /activation`, with its verdict. Every other call is the
+ * one `POST /activation/runs`, answered `{ run_id }`: the run was
  * accepted and has no verdict yet. Its status and its messages are separate
  * reads by that id (`handleGetActivationStatus`,
  * `handleGetActivationResults`); waiting between them is the caller's.
@@ -1078,8 +1085,10 @@ export async function handleActivateObjectOnce(
 
 /**
  * An activation decided at its tool's boundary ({@link ActivationPlan}), in
- * one request: one object through its own API's `activate()`, answered with
- * its verdict; a group as one `POST /activation/runs`, answered `{ run_id }`.
+ * one request: one object through its own API's `activate()`, or parts of one
+ * class as one `POST /activation` (`partsOfOneClass`), answered with the
+ * verdict; any other group as one `POST /activation/runs`, answered
+ * `{ run_id }`.
  */
 export async function activatePlanOnce(
   context: HandlerContext,
@@ -1098,6 +1107,13 @@ export async function activatePlanOnce(
   const asked: AnswerContext = { tool: 'HandlerWrite', detail: 'terse' };
   const parts = await listedParts(context, plan.group.parts, asked);
   if ('answered' in parts) return parts.answered;
+  if (partsOfOneClass(plan.group)) {
+    return answer(
+      asked,
+      () => activateSynchronously(context, plan.group, parts.listed, preaudit),
+      projectActivation('terse'),
+    );
+  }
   return answer(
     asked,
     async () => {

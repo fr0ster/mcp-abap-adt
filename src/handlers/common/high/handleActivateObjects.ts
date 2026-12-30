@@ -4,8 +4,9 @@ import * as z from 'zod';
  *
  * Activates one or multiple objects in a single call, through
  * `handleActivateObject`: one object of a type with a family is that family's
- * activate; any other call is a group activation, on the endpoint the
- * system's discovery offers (the activation runs, else `/activation`).
+ * activate; any other call is a group activation, parts of one class alone on
+ * `/activation`, the rest on the endpoint the system's discovery offers (the
+ * activation runs, else `/activation`).
  */
 
 import type { ProjectionVariant } from '../../../lib/adtProjections';

@@ -958,6 +958,7 @@ const WRITES: BatchEntryCase[] = [
     'BEHAVIOR_DEFINITION',
     'METADATA_EXTENSION',
     'BEHAVIOR_IMPLEMENTATION',
+    'CLASS_TEXT_ELEMENTS',
   ].map((object_type) => ({
     chained: true as const,
     tool: 'HandlerWrite',
@@ -980,7 +981,6 @@ const WRITES: BatchEntryCase[] = [
     'TABLE_TYPE',
     'PROGRAM_TEXT_ELEMENTS',
     'FUNCTION_GROUP_TEXT_ELEMENTS',
-    'CLASS_TEXT_ELEMENTS',
   ].map((object_type) => ({
     tool: 'HandlerWrite',
     args: { action: 'activate', object_type, object_name: 'OBJ_A' },

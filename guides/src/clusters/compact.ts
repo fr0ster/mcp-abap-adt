@@ -835,7 +835,7 @@ export const COMPACT_CLUSTERS: FamilyClusters = {
     'HandlerDebug.terminate_debuggee',
   ],
 
-  // An activation answers a run id where SAP runs it as a group.
+  // An activation answers a run id where it is started as a run.
   runs: [
     {
       starts: 'HandlerWrite.activate',

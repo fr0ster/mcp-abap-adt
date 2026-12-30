@@ -644,7 +644,7 @@
     "set": "compact",
     "handler": "compact-modify/src/handlers/handleHandlerWrite.ts#handleHandlerWrite",
     "chain": true,
-    "sends": "POST /sap/bc/adt/activation?method=activate&preauditRequested=true for the one object (a type the per-object activation maps), then GET /sap/bc/adt/activation/inactiveobjects; each step in a later envelope",
+    "sends": "POST /sap/bc/adt/activation?method=activate&preauditRequested=true for the one object (a type the per-object activation maps, or a class's text elements), then GET /sap/bc/adt/activation/inactiveobjects; each step in a later envelope",
     "when": [
       {
         "argument": "action",
@@ -672,7 +672,8 @@
           "FUNCTION_GROUP",
           "BEHAVIOR_DEFINITION",
           "METADATA_EXTENSION",
-          "BEHAVIOR_IMPLEMENTATION"
+          "BEHAVIOR_IMPLEMENTATION",
+          "CLASS_TEXT_ELEMENTS"
         ]
       }
     ]
@@ -682,7 +683,7 @@
     "set": "compact",
     "handler": "compact-modify/src/handlers/handleHandlerWrite.ts#handleHandlerWrite",
     "chain": true,
-    "sends": "POST /sap/bc/adt/activation/runs?method=activate&preauditRequested=… for the objects listed, answering { run_id } (one object of a type the per-object activation maps: POST /sap/bc/adt/activation?method=activate, then GET /sap/bc/adt/activation/inactiveobjects); a part of a class among them: GET /sap/bc/adt/activation/inactiveobjects first; each step in a later envelope",
+    "sends": "POST /sap/bc/adt/activation/runs?method=activate&preauditRequested=… for the objects listed, answering { run_id } (one object of a type the per-object activation maps, or parts of one class alone, its text elements among them: POST /sap/bc/adt/activation?method=activate, then GET /sap/bc/adt/activation/inactiveobjects); a part of a class among them: GET /sap/bc/adt/activation/inactiveobjects first; each step in a later envelope",
     "when": [
       {
         "argument": "action",
@@ -710,7 +711,7 @@
     "set": "compact",
     "handler": "compact-modify/src/handlers/handleHandlerWrite.ts#handleHandlerWrite",
     "chain": true,
-    "sends": "POST /sap/bc/adt/activation/runs?method=activate&preauditRequested=… for the one object, answering { run_id } (a code the per-object activation maps: POST /sap/bc/adt/activation?method=activate, then GET /sap/bc/adt/activation/inactiveobjects); a part of a class: GET /sap/bc/adt/activation/inactiveobjects first; each step in a later envelope",
+    "sends": "POST /sap/bc/adt/activation/runs?method=activate&preauditRequested=… for the one object, answering { run_id } (a code the per-object activation maps, or a part or the text elements of a class: POST /sap/bc/adt/activation?method=activate, then GET /sap/bc/adt/activation/inactiveobjects); a part of a class: GET /sap/bc/adt/activation/inactiveobjects first; each step in a later envelope",
     "when": [
       {
         "argument": "action",
@@ -765,8 +766,7 @@
           "ADOBE_FORM",
           "TABLE_TYPE",
           "PROGRAM_TEXT_ELEMENTS",
-          "FUNCTION_GROUP_TEXT_ELEMENTS",
-          "CLASS_TEXT_ELEMENTS"
+          "FUNCTION_GROUP_TEXT_ELEMENTS"
         ]
       }
     ]

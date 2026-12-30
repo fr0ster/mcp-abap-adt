@@ -17,6 +17,7 @@ import {
 } from '../answer';
 import { failureAnswerFromPayload } from '../auth/answerFailure';
 import type { HandlerContext } from '../handlers/interfaces';
+import { asciiUpper } from '../plainText';
 import { CLASS_PART_TYPES, ELEMENT_TYPES } from '../sourceParts/elementTypes';
 import { inactiveListOn } from './activationJudged';
 import {
@@ -91,6 +92,27 @@ export function separateParts(sent: readonly Named[]):
     }
   }
   return { objects, parts };
+}
+
+/**
+ * Whether all an activation names are parts of one class (its includes,
+ * sections and methods, its text elements): such an activation is the one
+ * synchronous `POST /sap/bc/adt/activation`, whose answer is the verdict
+ * (owner, 2026-12-30). Everything else goes where the system's capability
+ * map sends a group (`activationRouteOf`).
+ */
+export function partsOfOneClass(group: {
+  readonly references: readonly Named[];
+  readonly parts?: readonly ActivationPart[];
+}): boolean {
+  const classes = new Set(
+    (group.parts ?? []).map((part) => asciiUpper(part.parentName)),
+  );
+  for (const { type, name } of group.references) {
+    if (type !== CLASS_TEXTS) return false;
+    classes.add(asciiUpper(name));
+  }
+  return classes.size === 1;
 }
 
 /** The code of the refusal: SAP's list of inactive objects holds no such part. */

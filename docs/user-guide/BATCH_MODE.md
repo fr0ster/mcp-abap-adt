@@ -218,8 +218,9 @@ tools:
 5. read back, check — `HandlerRead` (one part per call: `source`, `metadata`), `HandlerTest`
    `action: syntax`.
 6. activate — `HandlerWrite` `activate`: one object of a type the per-object activation maps answers its
-   verdict; a list (`objects[]`), an `object_adt_type`, PACKAGE, SERVICE_DEFINITION and
-   SERVICE_BINDING start an activation run and answer `{ run_id, note }`;
+   verdict, and so do parts of one class alone, its text elements among them; any other list
+   (`objects[]`) or `object_adt_type`, PACKAGE, SERVICE_DEFINITION and SERVICE_BINDING start an
+   activation run and answer `{ run_id, note }`;
 7. the run's state — `HandlerWrite` `action: activation_status` with that `run_id` (`running` while
    the run goes on; `finished`, `error` or `failed` once it ended): with `with_long_polling: true`
    one read that SAP holds until the run ends and that answers its final status, without it a read
@@ -321,10 +322,15 @@ Compact `HandlerWrite` `activate` waits for no run, in batch mode and outside it
 CLASS, PROGRAM, INTERFACE, FUNCTION_GROUP, TABLE, STRUCTURE, DDL, DOMAIN, DATA_ELEMENT,
 BEHAVIOR_DEFINITION or METADATA_EXTENSION (by `object_type` or its ADT code) is the per-object
 `POST /sap/bc/adt/activation`, answering the verdict, then the one read of the list of inactive
-objects, which says what of the object is still inactive (`still_inactive`). Every other call is the one
+objects, which says what of the object is still inactive (`still_inactive`). One or several parts of
+one class alone (`CLAS/OM/public`, `CLAS/OCN/testclasses`, …), its text elements (`CLASS_TEXT_ELEMENTS`,
+`CLAS/OCX`) among them, are that same request and answer, on every system. Every other call — several
+objects, parts of several classes, a part beside another object — is the one
 `POST /sap/bc/adt/activation/runs`, answering `{ run_id, note }`: the run was accepted and has no verdict
-yet, so the list is not read after it (`note` says so). Where a part of a class is among the objects
-(`CLAS/OM/public`, `CLAS/OCN/testclasses`, …), the list is read first, for the reference SAP lists it by (an answer without a run id is a failure with `step: start activation run`). `HandlerWrite` reads it by that id, one request per action: `activation_status`
+yet, so the list is not read after it (`note` says so). An answer without a run id is a failure with
+`step: start activation run`. Where a part of a class is among the objects of either request, the list
+is read first, for the reference SAP lists it by. `HandlerWrite` reads the run by its id, one request
+per action: `activation_status`
 (`GET /sap/bc/adt/activation/runs/{run_id}`, answered `{ run_id, part, status, document }`) and
 `activation_results` (`GET /sap/bc/adt/activation/results/{run_id}`, answered
 `{ run_id, part, messages, document }`), each with SAP's document as it came. `activation_status`
@@ -785,10 +791,10 @@ from the module's metadata, read first.
 | `HandlerWrite` | when action is delete and lock_handle is given and object_type is TYPE_GROUP | DELETE /sap/bc/adt/ddic/typegroups/{name}?lockHandle=…[&corrNr=…], the type group under the lock_handle given |
 | `HandlerWrite` | when action is delete and lock_handle is given and object_type is ADOBE_FORM | DELETE /sap/bc/adt/formobjects/sfpf5f/{name}?lockHandle=…[&corrNr=…], the Adobe form under the lock_handle given |
 | `HandlerWrite` | when action is update and lock_handle is given and object_type is ADOBE_FORM and part is metadata | PUT /sap/bc/adt/formobjects/sfpf5f/{name}?lockHandle=…[&corrNr=…], the Adobe form's metadata document as given (its layout and data provider are a write and its read-back each) |
-| `HandlerWrite` | when action is activate and objects is absent and object_adt_type is absent and object_type is one of DOMAIN, DATA_ELEMENT, TABLE, STRUCTURE, DDL, CLASS, PROGRAM, INTERFACE, FUNCTION_GROUP, BEHAVIOR_DEFINITION, METADATA_EXTENSION, BEHAVIOR_IMPLEMENTATION | POST /sap/bc/adt/activation?method=activate&preauditRequested=true for the one object (a type the per-object activation maps), then GET /sap/bc/adt/activation/inactiveobjects; each step in a later envelope |
-| `HandlerWrite` | when action is activate and objects is given and the object_adt_type of every objects item is any value but FUGR/FF, function, functionmodule, function_module, func | POST /sap/bc/adt/activation/runs?method=activate&preauditRequested=… for the objects listed, answering { run_id } (one object of a type the per-object activation maps: POST /sap/bc/adt/activation?method=activate, then GET /sap/bc/adt/activation/inactiveobjects); a part of a class among them: GET /sap/bc/adt/activation/inactiveobjects first; each step in a later envelope |
-| `HandlerWrite` | when action is activate and objects is absent and object_adt_type is given and object_adt_type is any value but FUGR/FF, function, functionmodule, function_module, func | POST /sap/bc/adt/activation/runs?method=activate&preauditRequested=… for the one object, answering { run_id } (a code the per-object activation maps: POST /sap/bc/adt/activation?method=activate, then GET /sap/bc/adt/activation/inactiveobjects); a part of a class: GET /sap/bc/adt/activation/inactiveobjects first; each step in a later envelope |
-| `HandlerWrite` | when action is activate and objects is absent and object_adt_type is absent and object_type is one of PACKAGE, SERVICE_DEFINITION, SERVICE_BINDING, INCLUDE, TYPE_GROUP, ADOBE_FORM, TABLE_TYPE, PROGRAM_TEXT_ELEMENTS, FUNCTION_GROUP_TEXT_ELEMENTS, CLASS_TEXT_ELEMENTS | POST /sap/bc/adt/activation/runs?method=activate&preauditRequested=true for the one object, answering { run_id } (PROGRAM_TEXT_ELEMENTS on premise only) |
+| `HandlerWrite` | when action is activate and objects is absent and object_adt_type is absent and object_type is one of DOMAIN, DATA_ELEMENT, TABLE, STRUCTURE, DDL, CLASS, PROGRAM, INTERFACE, FUNCTION_GROUP, BEHAVIOR_DEFINITION, METADATA_EXTENSION, BEHAVIOR_IMPLEMENTATION, CLASS_TEXT_ELEMENTS | POST /sap/bc/adt/activation?method=activate&preauditRequested=true for the one object (a type the per-object activation maps, or a class's text elements), then GET /sap/bc/adt/activation/inactiveobjects; each step in a later envelope |
+| `HandlerWrite` | when action is activate and objects is given and the object_adt_type of every objects item is any value but FUGR/FF, function, functionmodule, function_module, func | POST /sap/bc/adt/activation/runs?method=activate&preauditRequested=… for the objects listed, answering { run_id } (one object of a type the per-object activation maps, or parts of one class alone, its text elements among them: POST /sap/bc/adt/activation?method=activate, then GET /sap/bc/adt/activation/inactiveobjects); a part of a class among them: GET /sap/bc/adt/activation/inactiveobjects first; each step in a later envelope |
+| `HandlerWrite` | when action is activate and objects is absent and object_adt_type is given and object_adt_type is any value but FUGR/FF, function, functionmodule, function_module, func | POST /sap/bc/adt/activation/runs?method=activate&preauditRequested=… for the one object, answering { run_id } (a code the per-object activation maps, or a part or the text elements of a class: POST /sap/bc/adt/activation?method=activate, then GET /sap/bc/adt/activation/inactiveobjects); a part of a class: GET /sap/bc/adt/activation/inactiveobjects first; each step in a later envelope |
+| `HandlerWrite` | when action is activate and objects is absent and object_adt_type is absent and object_type is one of PACKAGE, SERVICE_DEFINITION, SERVICE_BINDING, INCLUDE, TYPE_GROUP, ADOBE_FORM, TABLE_TYPE, PROGRAM_TEXT_ELEMENTS, FUNCTION_GROUP_TEXT_ELEMENTS | POST /sap/bc/adt/activation/runs?method=activate&preauditRequested=true for the one object, answering { run_id } (PROGRAM_TEXT_ELEMENTS on premise only) |
 | `HandlerWrite` | when action is delete_check and object_type is any value but FUNCTION_MODULE | POST /sap/bc/adt/deletion/check for the one object |
 | `HandlerWrite` | when action is validate | POST the type's validation endpoint (…/validation?objname=…, /cts/transportchecks for a service binding) |
 | `HandlerWrite` | when action is activation_status and run_id is given | GET /sap/bc/adt/activation/runs/{run_id}; with with_long_polling true, GET /sap/bc/adt/activation/runs/{run_id}?withLongPolling=true, which SAP holds until the run ends |

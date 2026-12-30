@@ -4,6 +4,9 @@
  * - a class's include, section or method is activated by the reference SAP
  *   lists for it, found by its type, name and parent; one the list does not
  *   hold is refused with nothing sent;
+ * - parts of one class alone go to the synchronous `/activation`, core and
+ *   compact alike, whatever the system serves; everything else keeps its
+ *   endpoint;
  * - after every activation the list is read once, and the answer names what
  *   of the activated objects it still holds — never a uri. A read that
  *   failed is said, never taken for an empty list;
@@ -81,6 +84,11 @@ const METHOD_ROW: Row = {
   name: METHOD_NAME,
   uri: `${CLASS_URI}/source/main#type=CLAS%2FOM;name=GET_VALUE`,
   parentUri: CLASS_URI,
+};
+const METHOD = {
+  type: 'CLAS/OM/public',
+  name: 'GET_VALUE',
+  parentName: 'ZCL_X',
 };
 const PROGRAM_ROW: Row = { type: 'PROG/P', name: 'ZPROG_X', uri: PROGRAM_URI };
 const PROGRAM_TEXTS_ROW: Row = {
@@ -195,6 +203,14 @@ const posts = ({ requests }: Stand): IAbapRequestOptions[] =>
         r.url.startsWith('/sap/bc/adt/activation/runs?')),
   );
 
+/** The endpoint each activation request went to. */
+const endpoints = (stand: Stand): string[] =>
+  posts(stand).map(({ url }) =>
+    url.startsWith('/sap/bc/adt/activation/runs?')
+      ? '/activation/runs'
+      : '/activation',
+  );
+
 before(() => {
   setSystemContext({ masterSystem: 'SID', responsible: 'SAPUSER01' });
 });
@@ -207,7 +223,7 @@ describe("ActivateObjects of a class's parts", () => {
   ];
 
   for (const runs of [true, false]) {
-    it(`sends the references SAP lists for them, ${runs ? 'in a run' : 'on /activation'}`, async () => {
+    it(`sends the references SAP lists for them to /activation${runs ? ', runs served too' : ''}`, async () => {
       const stand = system([
         listOf(CLASS_ROW, MACROS_ROW, METHOD_ROW, OTHER_ROW),
         listOf(OTHER_ROW),
@@ -217,6 +233,7 @@ describe("ActivateObjects of a class's parts", () => {
       });
       const [post, more] = posts(stand);
       assert.equal(more, undefined, 'one activation');
+      assert.deepEqual(endpoints(stand), ['/activation']);
       const body = String(post?.data);
       assert.ok(body.includes(`adtcore:uri="${METHOD_ROW.uri}"`), body);
       assert.ok(body.includes(`adtcore:name="${METHOD_NAME}"`), body);
@@ -305,15 +322,109 @@ describe("ActivateObjects of a class's parts", () => {
   it('HandlerWrite answers a run id and says the list was not read after it', async () => {
     const stand = system([listOf(CLASS_ROW, METHOD_ROW)]);
     const result = await handleActivateObjectOnce(contextOf(stand), {
-      objects: [
-        { type: 'CLAS/OM/public', name: 'GET_VALUE', parentName: 'ZCL_X' },
-      ],
+      objects: [METHOD, { type: 'PROG/P', name: 'ZPROG_X' }],
     });
     assert.deepEqual(payloadOf(result), {
       run_id: RUN_ID,
       note: RUN_NOT_ENDED_WORDS,
     });
     assert.equal(reads(stand), 1, 'the one before');
+  });
+});
+
+describe('the endpoint of an activation of class parts', () => {
+  const MACROS = {
+    type: 'CLAS/OCN/macros',
+    name: 'ZCL_X',
+    parentName: 'zcl_x',
+  };
+  const TEXTS = { type: 'CLAS/OCX', name: 'ZCL_X' };
+  const LISTED_TEXTS = {
+    type: 'PROG/PX',
+    name: `${'ZCL_X'.padEnd(30, '=')}CP`,
+    parentName: 'ZCL_X',
+  };
+  const Y_MACROS_ROW: Row = {
+    type: 'CLAS/OCN/macros',
+    name: 'ZCL_Y',
+    uri: '/sap/bc/adt/oo/classes/zcl_y/includes/macros',
+    parentUri: '/sap/bc/adt/oo/classes/zcl_y',
+  };
+  const Y_MACROS = { ...MACROS, name: 'ZCL_Y', parentName: 'ZCL_Y' };
+  const LISTED = listOf(CLASS_ROW, MACROS_ROW, METHOD_ROW, Y_MACROS_ROW);
+  const servers = {
+    core: handleActivateObjects,
+    compact: handleActivateObjectOnce,
+  };
+
+  for (const [server, activate] of Object.entries(servers)) {
+    for (const [what, objects] of Object.entries({
+      'one part': [METHOD],
+      'several parts': [METHOD, MACROS],
+      'a part and the text elements': [METHOD, TEXTS],
+      'a part and the text elements as listed': [LISTED_TEXTS, MACROS],
+      'the text elements alone': [TEXTS],
+    })) {
+      it(`${server}: ${what} of one class: /activation, its verdict answered`, async () => {
+        const stand = system([LISTED, listOf(OTHER_ROW)]);
+        const result = await activate(contextOf(stand), { objects });
+        assert.deepEqual(endpoints(stand), ['/activation']);
+        const payload = payloadOf(result);
+        assert.equal(payload.activated, true);
+        assert.equal('run_id' in payload, false);
+        assert.equal('note' in payload, false);
+      });
+    }
+
+    for (const [what, objects] of Object.entries({
+      'parts of two classes': [METHOD, Y_MACROS],
+      'a part and the text elements of another class': [
+        METHOD,
+        { type: 'CLAS/OCX', name: 'ZCL_Y' },
+      ],
+      'a part and its class': [METHOD, { type: 'CLAS/OC', name: 'ZCL_X' }],
+      'a part and a program': [METHOD, { type: 'PROG/P', name: 'ZPROG_X' }],
+      'two objects': [
+        { type: 'CLAS/OC', name: 'ZCL_X' },
+        { type: 'PROG/P', name: 'ZPROG_X' },
+      ],
+    })) {
+      it(`${server}: ${what}: /activation/runs`, async () => {
+        const stand = system([LISTED, listOf(OTHER_ROW)]);
+        await activate(contextOf(stand), { objects });
+        assert.deepEqual(endpoints(stand), ['/activation/runs']);
+      });
+    }
+  }
+
+  it('compact names the part still inactive', async () => {
+    const stand = system([listOf(METHOD_ROW, MACROS_ROW)]);
+    const result = await handleActivateObjectOnce(contextOf(stand), {
+      objects: [METHOD],
+    });
+    assert.deepEqual(payloadOf(result).still_inactive, [
+      { type: 'CLAS/OM/public', name: 'GET_VALUE', parent: 'ZCL_X' },
+    ]);
+    assert.equal(reads(stand), 2, 'one before, one after');
+  });
+
+  it('compact says a list it could not read after it', async () => {
+    const stand = system([listOf(METHOD_ROW), { refused: 500 }]);
+    const result = await handleActivateObjectOnce(contextOf(stand), {
+      objects: [METHOD],
+    });
+    const payload = payloadOf(result);
+    assert.equal(payload.activated, true);
+    assert.ok('worklist_unread' in payload);
+  });
+
+  it("compact answers SAP's error in a part as a failure", async () => {
+    const stand = system([listOf(METHOD_ROW)], REFUSED);
+    const result = await handleActivateObjectOnce(contextOf(stand), {
+      objects: [METHOD],
+    });
+    assert.equal(isError(result), true);
+    assert.ok(JSON.stringify(result).includes('LV_X'));
   });
 });
 

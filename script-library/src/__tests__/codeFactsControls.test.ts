@@ -15,6 +15,7 @@ import {
   nearAndFar,
   STOCK,
   selfMade,
+  withIdleCode,
   withOwnGrid,
 } from './fixtures/outputsCorpus';
 
@@ -224,4 +225,74 @@ describe('code-facts.js: the outputs by their distance from the root', () => {
       ]);
     },
   );
+});
+
+describe('code-facts.js: unread modules called from code the root does not reach', () => {
+  const ofIdle = async (
+    set: 'core' | 'compact',
+    used: readonly string[],
+    idle: readonly string[],
+    scope: { root?: typeof STOCK } = { root: STOCK },
+  ) => {
+    const { answer, gaps, table } = await factsOf(
+      set,
+      withIdleCode(used, idle),
+      [],
+      undefined,
+      scope,
+    );
+    return {
+      evidence: String(answer.evidence),
+      head: String(table('outputs').not_followed),
+      named: gaps
+        .filter((each) => each.code === 'outputs_not_followed')
+        .flatMap((each) => each.not_in_the_corpus),
+    };
+  };
+  const IDLE = /further function modules?, unread/u;
+
+  inBoth('are counted, each once, and not named', async (set) => {
+    const { evidence, head, named } = await ofIdle(
+      set,
+      ['GUI_DOWNLOAD', 'Z_BOTH'],
+      [
+        'Z_BOTH',
+        'Z_IDLE',
+        'Z_IDLE',
+        'Z_OTHER',
+        'OPEN_FORM',
+        'LVC_FIELDCATALOG_MERGE',
+      ],
+    );
+    const words =
+      '2 further function modules, unread, are called only from code no call read from the root leads to';
+    assert.ok(evidence.includes(words), evidence);
+    assert.ok(head.includes(words), head);
+    assert.deepEqual(named, [{ calls: 'function Z_BOTH', at: ['ZSTOCK 22'] }]);
+  });
+
+  inBoth('are said where nothing else is unread', async (set) => {
+    const { evidence, head, named } = await ofIdle(
+      set,
+      ['GUI_DOWNLOAD'],
+      ['Z_IDLE'],
+    );
+    const words =
+      '1 further function module, unread, is called only from code no call read from the root leads to';
+    assert.ok(evidence.startsWith(`Partial: ${words}`), evidence);
+    assert.equal(head, words);
+    assert.deepEqual(named, []);
+  });
+
+  inBoth('none gives no words', async (set) => {
+    const reached = await ofIdle(set, ['GUI_DOWNLOAD', 'Z_BOTH'], ['Z_BOTH']);
+    assert.doesNotMatch(reached.evidence, IDLE);
+    assert.doesNotMatch(reached.head, IDLE);
+    // Without a root, all code is followed.
+    const rootless = await ofIdle(set, ['GUI_DOWNLOAD'], ['Z_IDLE'], {});
+    assert.doesNotMatch(rootless.evidence, IDLE);
+    assert.deepEqual(rootless.named, [
+      { calls: 'function Z_IDLE', at: ['ZSTOCK 3'] },
+    ]);
+  });
 });

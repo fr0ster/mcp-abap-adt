@@ -793,7 +793,9 @@ outline no unit holds. A row of a line the development modified in a standard ob
   The outputs the root leads to come first, the fewest steps before the others: the program's own
   before those of the services it calls. `evidence` counts them by steps. The calls that were not followed — a target held in a
   variable, code the corpus does not hold, a reference of an unknown class — are counted first in
-  `evidence` and at the head of the table, and named in the gap `outputs_not_followed`;
+  `evidence` and at the head of the table, and named in the gap `outputs_not_followed`. Function
+  modules the corpus does not hold that are called only from code the root does not reach are counted
+  there too, not named;
 - `flow` — the events in the order a report runs through them, `calls` what each calls by itself;
 - `conditions` — each `IF`, `ELSEIF`, `CASE` and `CHECK`: where a business rule may be;
 - `screens` — each `CALL SCREEN`, `SET SCREEN` and `LEAVE TO SCREEN`, and the PBO and PAI modules.

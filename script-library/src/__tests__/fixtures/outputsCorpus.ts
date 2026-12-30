@@ -409,3 +409,29 @@ export const selfMade: readonly Entry[] = [
     ],
   },
 ];
+
+/**
+ * A report, a form nothing calls, and the modules they call that the corpus
+ * does not hold: `idle` those of the form, `used` those of the report.
+ */
+export const withIdleCode = (
+  used: readonly string[],
+  idle: readonly string[],
+): readonly Entry[] => {
+  const called = (names: readonly string[]) =>
+    names.map((name) => `  CALL FUNCTION '${name}'.`);
+  return [
+    root([
+      unit('declarations', 'ZSTOCK', program, 1, ['REPORT zstock.']),
+      unit('form', 'IDLE', program, 2, [
+        'FORM idle.',
+        ...called(idle),
+        'ENDFORM.',
+      ]),
+      unit('event', 'START-OF-SELECTION', program, 20, [
+        'START-OF-SELECTION.',
+        ...called(used),
+      ]),
+    ]),
+  ];
+};

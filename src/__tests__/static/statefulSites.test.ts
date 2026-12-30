@@ -225,6 +225,7 @@ describe('every stateful site is listed with its window', () => {
       [
         'src/embeddable/BaseMcpServer.ts BaseMcpServer.pingInTurn',
         'src/lib/debugger/ports.ts openStateful',
+        'src/handlers/lock_object/lockObjectApi.ts inLockObjectSession',
       ],
     );
   });

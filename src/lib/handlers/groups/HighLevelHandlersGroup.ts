@@ -309,6 +309,22 @@ import {
   handleActivateInterface,
 } from '../../../handlers/interface/low/handleActivateInterface';
 import {
+  TOOL_DEFINITION as CreateLockObject_Tool,
+  handleCreateLockObject,
+} from '../../../handlers/lock_object/high/handleCreateLockObject';
+import {
+  TOOL_DEFINITION as DeleteLockObject_Tool,
+  handleDeleteLockObject,
+} from '../../../handlers/lock_object/high/handleDeleteLockObject';
+import {
+  TOOL_DEFINITION as GetLockObject_Tool,
+  handleGetLockObject,
+} from '../../../handlers/lock_object/high/handleGetLockObject';
+import {
+  handleUpdateLockObject,
+  TOOL_DEFINITION as UpdateLockObject_Tool,
+} from '../../../handlers/lock_object/high/handleUpdateLockObject';
+import {
   TOOL_DEFINITION as CreateMessageClass_Tool,
   handleCreateMessageClass,
 } from '../../../handlers/message_class/high/handleCreateMessageClass';
@@ -857,6 +873,10 @@ export class HighLevelHandlersGroup extends BaseHandlerGroup {
       defineTool(CheckTableType_Tool, handleCheckTableType),
       defineTool(UpdateDomainHigh_Tool, handleUpdateDomainHigh),
       defineTool(DeleteDomain_Tool, handleDeleteDomain),
+      defineTool(CreateLockObject_Tool, handleCreateLockObject),
+      defineTool(GetLockObject_Tool, handleGetLockObject),
+      defineTool(UpdateLockObject_Tool, handleUpdateLockObject),
+      defineTool(DeleteLockObject_Tool, handleDeleteLockObject),
       defineTool(GetMessageClass_Tool, handleGetMessageClass),
       defineTool(CreateMessageClass_Tool, handleCreateMessageClass),
       defineTool(UpdateMessageClass_Tool, handleUpdateMessageClass),

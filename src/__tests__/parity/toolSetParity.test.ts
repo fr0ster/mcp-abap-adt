@@ -983,7 +983,9 @@ for (const transportName of [
         // ListResources and DiscardResource (26.5.1): two more.
         // WriteScript (26.5.8): one more.
         // RunScripts: one more.
-        assert.equal(full.tools.length, onStdio || onHttp ? 305 : 303);
+        // CreateLockObject, GetLockObject, UpdateLockObject and
+        // DeleteLockObject (on premise): four more.
+        assert.equal(full.tools.length, onStdio || onHttp ? 309 : 307);
         {
           const actual = full.tools;
           for (const expected of [
@@ -1016,7 +1018,8 @@ for (const transportName of [
         // ListResources and DiscardResource (26.5.1): two more.
         // WriteScript (26.5.8): one more.
         // RunScripts: one more.
-        assert.equal(fullRo.tools.length, onStdio ? 148 : onHttp ? 149 : 147);
+        // GetLockObject (on premise): one more.
+        assert.equal(fullRo.tools.length, onStdio ? 149 : onHttp ? 150 : 148);
         for (const name of [
           'GetBackgroundRun',
           'ListBackgroundRuns',

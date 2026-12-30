@@ -152,6 +152,10 @@ import {
   handleGetInterface,
 } from '../../../handlers/interface/high/handleGetInterface';
 import {
+  TOOL_DEFINITION as GetLockObject_Tool,
+  handleGetLockObject,
+} from '../../../handlers/lock_object/high/handleGetLockObject';
+import {
   TOOL_DEFINITION as GetMessageClass_Tool,
   handleGetMessageClass,
 } from '../../../handlers/message_class/high/handleGetMessageClass';
@@ -353,6 +357,7 @@ export class ReadOnlyHandlersGroup extends BaseHandlerGroup {
       defineTool(GetDataElement_Tool, handleGetDataElement),
       defineTool(GetDdl_Tool, handleGetDdl),
       defineTool(GetDomain_Tool, handleGetDomain),
+      defineTool(GetLockObject_Tool, handleGetLockObject),
       defineTool(GetTableSettings_Tool, handleGetTableSettings),
       defineTool(GetTableType_Tool, handleGetTableType),
       defineTool(GetTextElements_Tool, handleGetTextElements),

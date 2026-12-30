@@ -68,6 +68,10 @@ const ALLOWED: ReadonlyMap<string, string> = new Map([
     'The ABAP keyword `INCLUDE TYPE` (a structure include in a type definition), compared with the word after `INCLUDE`, not an object type; it is also a search name (`TYPE/DG`), which this literal does not mean.',
   ],
   [
+    'src/handlers/lock_object/lockObjectApi.ts:ENQU/DL',
+    'The ADT type of a DDIC lock object as SAP answers its metadata (`adtcore:type`); the interfaces-adt ADT type tables do not list ENQU/DL yet, and the lock object tools are on premise only.',
+  ],
+  [
     'src/lib/clients.ts:HTTP/SSE',
     'The two HTTP transports named together, not a type code.',
   ],

@@ -5,7 +5,7 @@ Generated from the tool definitions the server builds (not from docs).
 The high-level tools of `mcp-abap-adt`, `-http` and `-sse`.
 
 - Level: High-Level
-- Total tools: 206
+- Total tools: 210
 
 ## Structured answers
 
@@ -159,6 +159,11 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
     - [DeleteInterface](#deleteinterface-high-level-interface)
     - [GetInterface](#getinterface-high-level-interface)
     - [UpdateInterface](#updateinterface-high-level-interface)
+  - [Lock Object](#high-level-lock-object)
+    - [CreateLockObject](#createlockobject-high-level-lock-object)
+    - [DeleteLockObject](#deletelockobject-high-level-lock-object)
+    - [GetLockObject](#getlockobject-high-level-lock-object)
+    - [UpdateLockObject](#updatelockobject-high-level-lock-object)
   - [Message Class](#high-level-message-class)
     - [CreateMessageClass](#createmessageclass-high-level-message-class)
     - [CreateMessageClassMessage](#createmessageclassmessage-high-level-message-class)
@@ -2138,6 +2143,70 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 ---
 
+<a id="high-level-lock-object"></a>
+### High-Level / Lock Object
+
+<a id="createlockobject-high-level-lock-object"></a>
+#### CreateLockObject (High-Level / Lock Object)
+**Description:** Creates an ABAP DDIC lock object (ENQU/DL), with its primary table (TABL), lock mode, RFC flag and lock parameters, activating it when asked, recorded in the transport given.
+
+**Source:** `src/handlers/lock_object/high/handleCreateLockObject.ts`
+
+**Parameters:**
+- `activate` (boolean, optional (default: true)) - Activate the lock object after creation. Default: true.
+- `allow_rfc` (boolean, optional (default: false)) - Allow RFC lock modules. Default: false.
+- `description` (string, optional) - Lock object description. If not provided, lock_object_name is used.
+- `lock_mode` (string, optional (default: E)) - Lock mode, usually E (exclusive) or S (shared).
+- `lock_object_name` (string, required) - Lock object name.
+- `lock_parameters` (array, required) - Lock key field names. At least one is required.
+- `package_name` (string, required) - Package name.
+- `primary_table_name` (string, required) - Primary table name.
+- `transport_request` (string, optional) - Transport request number, not a task. Required for transportable packages.
+
+---
+
+<a id="deletelockobject-high-level-lock-object"></a>
+#### DeleteLockObject (High-Level / Lock Object)
+**Description:** Deletes an ABAP DDIC lock object (ENQU/DL), recorded in the transport given.
+
+**Source:** `src/handlers/lock_object/high/handleDeleteLockObject.ts`
+
+**Parameters:**
+- `lock_object_name` (string, required) - Lock object name.
+- `transport_request` (string, optional) - Transport request number, not a task. Required for transportable objects.
+
+---
+
+<a id="getlockobject-high-level-lock-object"></a>
+#### GetLockObject (High-Level / Lock Object)
+**Description:** [read-only] Reads an ABAP DDIC lock object (ENQU/DL): its primary table (TABL), lock mode, RFC flag and lock parameters, at the version asked for.
+
+**Source:** `src/handlers/lock_object/high/handleGetLockObject.ts`
+
+**Parameters:**
+- `lock_object_name` (string, required) - Lock object name.
+- `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - Version to read. Default: active.
+
+---
+
+<a id="updatelockobject-high-level-lock-object"></a>
+#### UpdateLockObject (High-Level / Lock Object)
+**Description:** Updates an ABAP DDIC lock object (ENQU/DL), changing its description, primary table (TABL), lock mode, RFC flag or lock parameters, activating it when asked, recorded in the transport given.
+
+**Source:** `src/handlers/lock_object/high/handleUpdateLockObject.ts`
+
+**Parameters:**
+- `activate` (boolean, optional (default: true)) - Activate the lock object after the update. Default: true.
+- `allow_rfc` (boolean, optional) - Allow RFC lock modules.
+- `description` (string, optional) - New description.
+- `lock_mode` (string, optional) - New lock mode, usually E (exclusive) or S (shared).
+- `lock_object_name` (string, required) - Lock object name.
+- `lock_parameters` (array, optional) - New lock key field names.
+- `primary_table_name` (string, optional) - New primary table name.
+- `transport_request` (string, optional) - Transport request number, not a task.
+
+---
+
 <a id="high-level-message-class"></a>
 ### High-Level / Message Class
 
@@ -3684,4 +3753,4 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 On `mcp-abap-adt-http` (Streamable HTTP) every tool declares one more, optional argument, `state_handle` (string): "The state_handle SessionOpen (compact HandlerSession open) answered: the call runs inside that long session, on the server instance that holds its state. Without it the call runs on a new instance, and a call that would create state (a lock, a batch, a debug session, a read envelope, a resource, a run) is refused." A tool whose own schema declares `state_handle` (the debugger tools) keeps its own declaration, required where it is required. No stdio or SSE binary declares it; the parameters listed per tool on this page are the stdio ones, without it.
 
-*Last updated: 2026-12-13*
+*Last updated: 2026-12-30*

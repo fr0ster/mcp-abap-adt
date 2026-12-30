@@ -735,6 +735,22 @@
     ],
     "semantic": "Create a new ABAP interface, in a package and recorded on a transport request."
   },
+  "CreateLockObject": {
+    "keywords": [
+      "create",
+      "new",
+      "generate",
+      "make",
+      "lock object",
+      "ENQU",
+      "lockobject",
+      "table lock",
+      "primary table",
+      "lock parameters",
+      "DDIC"
+    ],
+    "semantic": "Create a new ABAP DDIC lock object (ENQU/DL) with a primary table, lock mode and lock parameters, recorded on a transport request."
+  },
   "CreateMessageClass": {
     "keywords": [
       "create",
@@ -1292,6 +1308,17 @@
       "class"
     ],
     "semantic": "Clear the implementations include of a global class, so it holds no local helper classes or types."
+  },
+  "DeleteLockObject": {
+    "keywords": [
+      "delete",
+      "remove",
+      "drop",
+      "lock object",
+      "ENQU",
+      "lockobject"
+    ],
+    "semantic": "Delete an ABAP DDIC lock object, optionally recording the deletion on a transport request."
   },
   "DeleteMessageClass": {
     "keywords": [
@@ -2163,6 +2190,23 @@
       "class"
     ],
     "semantic": "Read the local helper classes and types that a global class declares in its implementations include."
+  },
+  "GetLockObject": {
+    "keywords": [
+      "read",
+      "show",
+      "display",
+      "get",
+      "view",
+      "open",
+      "metadata",
+      "definition",
+      "lock object",
+      "ENQU",
+      "lockobject",
+      "lock parameters"
+    ],
+    "semantic": "Show an ABAP DDIC lock object definition: primary table, lock mode and lock parameters."
   },
   "GetMessageClass": {
     "keywords": [
@@ -4733,6 +4777,20 @@
       "class"
     ],
     "semantic": "Write the local helper classes and types that a global class declares in its implementations include."
+  },
+  "UpdateLockObject": {
+    "keywords": [
+      "update",
+      "change",
+      "modify",
+      "edit",
+      "lock object",
+      "ENQU",
+      "lockobject",
+      "lock parameters",
+      "primary table"
+    ],
+    "semantic": "Update an existing ABAP DDIC lock object: description, primary table, lock mode or lock parameters."
   },
   "UpdateMessageClass": {
     "keywords": [

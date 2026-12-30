@@ -2137,17 +2137,21 @@ const lacks = (code, target, name, message, place) => {
   lacking.get(key).named_at.push(placeIn(place));
 };
 
+/** Why the list `name` of an answer was not read; undefined where it was: only what a read list leaves out is missing. */
+const unreadOf = ({ read, failed }, name) => failed ?? (Array.isArray(read[name]) ? undefined : `the answer holds no ${name}`);
+
 for (const { made, part, key, literal, line } of textRows) {
   const answer = textsOf.get(made.object);
+  const unread = answer === undefined ? undefined : unreadOf(answer, part);
   const target = `text elements of ${made.object}`;
   let text = literal;
   if (answer === undefined) lacks('texts_unread', target, undefined, 'text elements are read of a program, a function group and a class: those this code names are not known', made);
-  else if (answer.failed !== undefined) lacks('texts_unread', target, undefined, `they are not read: ${answer.failed}`, made);
+  else if (unread !== undefined) lacks('texts_unread', target, undefined, `they are not read: ${unread}`, made);
   else if (part === 'symbols') {
-    text = answer.read.symbols?.find((each) => each.key.toUpperCase() === key)?.text ?? literal;
+    text = answer.read.symbols.find((each) => each.key.toUpperCase() === key)?.text ?? literal;
     if (text === undefined) lacks('text_missing', target, `TEXT-${key}`, `the object has no text symbol ${key}`, made);
   } else {
-    const entry = answer.read.selections?.find((each) => each.name.toUpperCase() === key);
+    const entry = answer.read.selections.find((each) => each.name.toUpperCase() === key);
     if (entry?.ddic_reference) made.text_from = 'dictionary';
     if (entry !== undefined && entry.text !== '') text = entry.text;
     else if (made.no_display !== true) lacks('text_missing', target, key, entry === undefined ? `the object has no selection text for ${key}: the screen shows the name itself` : `SAP gives no text for ${key}${entry.ddic_reference ? ', whose text is the dictionary\'s' : ''}`, made);
@@ -2162,48 +2166,18 @@ for (const { made, part, key, literal, line } of textRows) {
   }
 }
 
-/** The attributes of the elements `name` of `xml`, by their names without a prefix. */
-function attributesOf(xml, name) {
-  const local = (full) => full.slice(full.indexOf(':') + 1);
-  const found = [];
-  for (let at = xml.indexOf('<'); at !== -1; at = xml.indexOf('<', at + 1)) {
-    let to = at + 1;
-    const until = (ends) => {
-      const from = to;
-      while (to < xml.length && !ends.includes(xml[to])) to += 1;
-      return xml.slice(from, to);
-    };
-    if (local(until(' \t\r\n/>')) !== name || xml[at + 1] === '/') continue;
-    const attributes = {};
-    while (to < xml.length && xml[to] !== '>') {
-      if (' \t\r\n/'.includes(xml[to])) {
-        to += 1;
-        continue;
-      }
-      const attribute = local(until('=>').trim());
-      if (xml[to] !== '=') break;
-      to += 1;
-      until('"\'>');
-      const quote = xml[to];
-      to += 1;
-      attributes[attribute] = unescaped(until(quote));
-      to += 1;
-    }
-    found.push(attributes);
-  }
-  return found;
-}
-
-/** The texts of each message class read, by number. */
-const messageTexts = new Map(
-  [...messagesOf].flatMap(([of, { read }]) => (read === undefined ? [] : [[of, new Map(attributesOf(String(read.metadata ?? ''), 'messages').map((each) => [each.msgno, each.msgtext]))]])),
-);
 for (const made of numbered) {
   const target = `message class ${made.class}`;
-  const { failed } = messagesOf.get(made.class);
-  made.text = messageTexts.get(made.class)?.get(made.number) ?? null;
-  if (failed !== undefined) lacks('texts_unread', target, undefined, `its messages are not read: ${failed}`, made);
-  else if (made.text === null) lacks('text_missing', target, made.number, `the class has no message ${made.number}`, made);
+  const answer = messagesOf.get(made.class);
+  const unread = unreadOf(answer, 'messages');
+  made.text = null;
+  if (unread !== undefined) {
+    lacks('texts_unread', target, undefined, `its messages are not read: ${unread}`, made);
+    continue;
+  }
+  const found = answer.read.messages.find((each) => each.msgno === made.number);
+  if (found === undefined) lacks('text_missing', target, made.number, `the class has no message ${made.number}`, made);
+  else made.text = found.msgtext;
 }
 
 /** A table's field `name` as the dictionary has it: { at (its place there), … }, undefined where it has none or was not read. */

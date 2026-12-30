@@ -1311,7 +1311,7 @@ const readsSource = (name: string, args: JsonValue): boolean =>
   (name === 'HandlerGet' && text(args, 'object_type') === 'INCLUDE');
 
 /** The served entry `name`'s answer to `args` over `connection`, as a script receives it. */
-async function handled(
+export async function handled(
   name: string,
   args: JsonValue,
   connection: IAbapConnection,

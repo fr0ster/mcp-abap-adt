@@ -14,7 +14,13 @@ import type {
   JsonValue,
   McpResult,
 } from '../../../script-runs/src/runner/wire';
-import { FixtureServer } from './fixtures/analysisCorpus';
+import {
+  type Answer,
+  PartsConnection,
+  type Traced,
+} from '../../../src/__tests__/helpers/sourcePartsWorld';
+import { declareSystemKind } from '../../../src/lib/systemKind';
+import { FixtureServer, handled } from './fixtures/analysisCorpus';
 import {
   type Entry,
   factsOf,
@@ -40,7 +46,7 @@ const ok = (data: JsonValue): McpResult => ({
 interface World {
   /** By `program ZCF_MAIN`: its text elements. */
   readonly texts?: { readonly [object: string]: JsonObject };
-  /** By class: its messages, number and text as the XML has it. */
+  /** By class: its messages, number and text as the XML has it; read by the served tool. */
   readonly messages?: {
     readonly [name: string]: readonly (readonly [string, string])[];
   };
@@ -56,12 +62,42 @@ const TEXT_OBJECTS: { readonly [type: string]: readonly [string, string] } = {
   CLASS_TEXT_ELEMENTS: ['class', 'class_name'],
 };
 
+const MESSAGE_CLASSES = '/sap/bc/adt/messageclass/';
+
+/** SAP's answer to the read of a message class: its document, or 404 for one `world` has not. */
+function messageClassAnswer(world: World, { method, url }: Traced): Answer {
+  const path = url.split('?')[0] ?? '';
+  if (method !== 'GET' || !path.startsWith(MESSAGE_CLASSES)) {
+    throw new Error(`no answer for ${method} ${url}`);
+  }
+  const name = path.slice(MESSAGE_CLASSES.length).toUpperCase();
+  const found = world.messages?.[name];
+  if (found === undefined) {
+    return {
+      status: 404,
+      headers: { 'content-type': 'application/xml' },
+      data: `<exc:exception xmlns:exc="http://www.sap.com/abapxml/types/communicationframework"><namespace id="com.sap.adt"/><type id="ExceptionResourceNotFound"/><message lang="EN">Message class ${name} does not exist</message><localizedMessage lang="EN">Message class ${name} does not exist</localizedMessage><properties/></exc:exception>`,
+    };
+  }
+  return {
+    status: 200,
+    headers: { 'content-type': 'application/xml' },
+    data: `<?xml version="1.0"?><mc:messageClass xmlns:mc="http://www.sap.com/adt/MessageClass" xmlns:adtcore="http://www.sap.com/adt/core" adtcore:name="${name}">${found.map(([no, text]) => `<mc:messages mc:msgno="${no}" mc:msgtext="${text}" mc:documented="false"><atom:link xmlns:atom="http://www.w3.org/2005/Atom" href="messages/${no}"/></mc:messages>`).join('')}</mc:messageClass>`,
+  };
+}
+
 /** SAP with the texts and tables of `world`, each read kept in `asked`, what it has not refused. */
 class SapServer extends FixtureServer {
   readonly asked: string[] = [];
+  /** What the served message class read asks: SAP with the classes of `world`. */
+  private readonly sap: PartsConnection;
 
   constructor(private readonly world: World) {
     super();
+    this.sap = new PartsConnection((request) =>
+      messageClassAnswer(world, request),
+    );
+    declareSystemKind(this.sap, 'onprem');
   }
 
   override async answer(name: string, args: JsonValue): Promise<McpResult> {
@@ -84,13 +120,7 @@ class SapServer extends FixtureServer {
     if (type === 'GetMessageClass' || type === 'MESSAGE_CLASS') {
       const of = String(given.message_class_name);
       this.asked.push(`messages ${of}`);
-      const found = this.world.messages?.[of];
-      return found === undefined
-        ? sapRefusal(`Message class ${of} does not exist`)
-        : ok({
-            success: true,
-            metadata: `<?xml version="1.0"?><mc:messageClass xmlns:mc="http://www.sap.com/adt/MessageClass" adtcore:name="${of}">${found.map(([no, text]) => `<mc:messages mc:msgno="${no}" mc:msgtext="${text}" mc:documented="false"><atom:link href="messages/${no}"/></mc:messages>`).join('')}</mc:messageClass>`,
-          });
+      return handled(name, args, this.sap);
     }
     if (
       type === 'GetDdicFields' ||
@@ -437,7 +467,55 @@ describe('code-facts.js: the texts', () => {
   );
 });
 
+/** A server whose reads of texts answer without the lists the script reads. */
+class ListlessServer extends SapServer {
+  override async answer(name: string, args: JsonValue): Promise<McpResult> {
+    const type = String((args as JsonObject).object_type ?? name);
+    return [
+      'GetTextElements',
+      'PROGRAM_TEXT_ELEMENTS',
+      'GetMessageClass',
+      'MESSAGE_CLASS',
+    ].includes(type)
+      ? ok({ success: true })
+      : super.answer(name, args);
+  }
+}
+
 describe('code-facts.js: the texts of the messages', () => {
+  inBoth(
+    'an answer without the list of texts is not read: nothing in it is called missing',
+    async (set) => {
+      const { rows, sapGaps } = await factsOf(
+        set,
+        program(
+          'REPORT zcf_main MESSAGE-ID zc.',
+          'PARAMETERS p_a TYPE i.',
+          'MESSAGE e001 WITH TEXT-001.',
+          'MESSAGE e002.',
+        ),
+        [],
+        new ListlessServer({}),
+      );
+      assert.deepEqual(pick(rows('messages'), 'line', 'text'), [
+        { line: 3, text: null },
+        { line: 4, text: null },
+      ]);
+      assert.deepEqual(pick(sapGaps, 'code', 'target', 'message'), [
+        {
+          code: 'texts_unread',
+          target: 'text elements of PROG ZCF_MAIN',
+          message: 'they are not read: the answer holds no selections',
+        },
+        {
+          code: 'texts_unread',
+          target: 'message class ZC',
+          message: 'its messages are not read: the answer holds no messages',
+        },
+      ]);
+    },
+  );
+
   inBoth(
     'a message has the text of its class, the program’s where it names none; a variable stays dynamic',
     async (set) => {

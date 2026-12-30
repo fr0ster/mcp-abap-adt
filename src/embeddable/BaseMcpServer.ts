@@ -69,7 +69,7 @@ import {
   useProfileDescription,
   useProfileNotes,
 } from '../lib/access/profileSwitch.js';
-import type { ToolAccess } from '../lib/access/toolAccess.js';
+import type { Caller, ToolAccess } from '../lib/access/toolAccess.js';
 import {
   isLatched,
   registerActiveTool,
@@ -2568,8 +2568,12 @@ export abstract class BaseMcpServer extends McpServer {
    * The `SearchSource` strategies and the envelope bound this server was
    * given, for every context it builds: a field per one given, none for one
    * absent (the handler's default — for the bound, none — then answers).
+   * With them, the tools `caller` is served, as the resource providers see
+   * them: an answer names a route only where its reader has it.
    */
-  private searchStrategies(): Pick<
+  private searchStrategies(
+    caller: Caller = 'model',
+  ): Pick<
     HandlerContext,
     | 'sapAnswerStrategy'
     | 'lineMatchStrategy'
@@ -2577,8 +2581,14 @@ export abstract class BaseMcpServer extends McpServer {
     | 'partsPerEnvelope'
     | 'requestsInFlight'
     | 'sqlLineBreak'
+    | 'servedTools'
   > {
     return {
+      servedTools: () => {
+        const view = this.providerView();
+        const tools = caller === 'model' ? view.modelTools : view.scriptTools;
+        return new Map([...tools].filter(([name]) => view.may(caller, name)));
+      },
       ...(this.sourcePartsAnalyzer !== undefined && {
         codeAnalyzer: this.sourcePartsAnalyzer,
       }),
@@ -5563,7 +5573,7 @@ export abstract class BaseMcpServer extends McpServer {
           endpoints,
           servedOn: () => this.abapGitServedBy(systemKey),
         },
-        searchStrategies: this.searchStrategies(),
+        searchStrategies: this.searchStrategies('script'),
         system,
         ...(systemId === undefined || systemId === '' ? {} : { systemId }),
         statedContext: this.statedContextOf(connection),

@@ -18,6 +18,7 @@
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import * as z from 'zod';
 import {
   handleGetWhereUsed,
   READ_CALLERS_URI,
@@ -30,12 +31,28 @@ import type {
   ListedResource,
   ResourceTools,
 } from '../../../lib/resources/port';
+import { type ViewTool, viewToolOf } from '../../../lib/resources/providerView';
 import { declareSystemKind } from '../../../lib/systemKind';
 import { corpusBody } from '../../helpers/adtCorpus';
-import { recordingConnection } from '../../helpers/recordingConnection';
+import { CALL_EXTRA, type CallExtra } from '../../helpers/callExtra';
+import {
+  type RecordedRequest,
+  recordingConnection,
+} from '../../helpers/recordingConnection';
+import { TestMcpServer } from '../../helpers/TestMcpServer';
 
 /** SAP's answer for a customer exit: no row, its words a fixture's. */
 const NO_USAGE = `<?xml version="1.0" encoding="utf-8"?><usagereferences:usageReferenceResult numberOfResults="0" resultDescription="Where-Used List is not supported for Function Module." xmlns:usagereferences="http://www.sap.com/adt/ris/usageReferences"><usagereferences:referencedObjects/></usagereferences:usageReferenceResult>`;
+
+/**
+ * SAP's answer for a function module of a customer-exit function group, as
+ * measured on premise, 2026-12-30 (a module of each of six such groups alike):
+ * it types the object FUGS/FF where another module's list says FUGR/FF.
+ */
+const NO_LIST = `<?xml version="1.0" encoding="utf-8"?><usagereferences:usageReferenceResult numberOfResults="0" resultDescription="Any words." referencedObjectIdentifier="" xmlns:usagereferences="http://www.sap.com/adt/ris/usageReferences"><usagereferences:scope><usagereferences:objectIdentifier displayName="XM06 - EXIT_SAPMM06E_012 (Function Module)" globalType="FUGS/FF"/><usagereferences:grade definitions="false" elements="false" indirectReferences="false"/></usagereferences:scope><usagereferences:referencedObjects/></usagereferences:usageReferenceResult>`;
+
+/** The same answer for a module of any other group: a true 0. */
+const TRUE_ZERO = NO_LIST.replace('FUGS/FF', 'FUGR/FF');
 
 /** The function module's metadata, read for its group before the list. */
 const MODULE = corpusBody('where-used-wdyn-same-names--01-function-module');
@@ -76,6 +93,7 @@ async function called(
   args: Record<string, unknown>,
   documents: readonly string[],
   uris: readonly string[],
+  served?: readonly ViewTool[],
 ) {
   const connection = recordingConnection(documents.map((data) => ({ data })));
   declareSystemKind(connection, 'onprem');
@@ -85,6 +103,11 @@ async function called(
       logger: undefined,
       batchAvailability: noBatch(),
       resources: resourcesListing(uris),
+      ...(served === undefined
+        ? {}
+        : {
+            servedTools: () => new Map(served.map((tool) => [tool.name, tool])),
+          }),
     },
     args,
   );
@@ -174,6 +197,182 @@ describe('GetWhereUsed: a function module with no usage names read-callers.js', 
     );
     assert.equal(other.result.isError, false, textOf(other.result));
     assert.equal(JSON.parse(textOf(other.result)).next, undefined);
+  });
+});
+
+/** A tool as a server registers it, with `fields`. */
+const tool = (name: string, fields: z.ZodRawShape): ViewTool =>
+  viewToolOf(name, '', z.object(fields), {});
+
+/** What each caller is served, by what it can read the callers with. */
+const RUNS_CORE = tool('RunScript', { uri: z.string() });
+const RUNS_COMPACT = tool('HandlerScript', { action: z.enum(['run', 'get']) });
+const KEEPS_RUNS_COMPACT = tool('HandlerScript', {
+  action: z.enum(['run_get', 'run_list']),
+});
+const SQL_CORE = tool('GetSqlQuery', { sql_query: z.string() });
+const SQL_COMPACT = tool('HandlerGetData', { sql_query: z.string() });
+const TABLES_COMPACT = tool('HandlerGetData', { object_name: z.string() });
+
+/** The statement that reads the module's callers. */
+const CALLERS_SQL = `"SELECT include FROM cross WHERE type = 'F' AND name = 'BAPI_USER_GET_DETAIL'"`;
+
+describe('GetWhereUsed: SAP keeps no where-used list for the object (typed FUGS)', () => {
+  const asked = { object_name: MODULE_NAME, object_type: 'FUGR/FF' };
+
+  it('terse: the first line says it is no answer about its users', async () => {
+    const { result } = await called(
+      asked,
+      [MODULE, NO_LIST],
+      [READ_CALLERS_URI],
+      [RUNS_CORE],
+    );
+    const [first] = textOf(result).split('\n');
+    assert.ok(first?.startsWith('# not_answered '), textOf(result));
+    assert.ok(textOf(result).includes(MODULE_NEXT), textOf(result));
+  });
+
+  it('medium and full: not_answered is the first field, in the structured query too', async () => {
+    for (const detail of ['medium', 'full'] as const) {
+      const { result } = await called(
+        { ...asked, detail },
+        [MODULE, NO_LIST],
+        [READ_CALLERS_URI],
+        [RUNS_CORE],
+      );
+      const answer: Record<string, unknown> = JSON.parse(textOf(result));
+      assert.equal(Object.keys(answer)[0], 'not_answered', textOf(result));
+      assert.ok(String(answer.next).endsWith(MODULE_NEXT), textOf(result));
+      if (detail === 'full') {
+        const structured: {
+          answer: { data: { queries: Array<Record<string, unknown>> } };
+        } = JSON.parse(JSON.stringify(result.structuredContent));
+        const [query] = structured.answer.data.queries;
+        assert.equal(Object.keys(query ?? {})[0], 'not_answered');
+      }
+    }
+  });
+
+  it('several objects, and in_object: said there too, before the count', async () => {
+    const several = await called(
+      { objects: [asked] },
+      [MODULE, NO_LIST],
+      [READ_CALLERS_URI],
+      [RUNS_CORE],
+    );
+    const one = await called(
+      {
+        ...asked,
+        in_object: { object_type: 'PROG/P', object_name: 'ZPROG' },
+      },
+      [MODULE, NO_LIST],
+      [READ_CALLERS_URI],
+      [RUNS_CORE],
+    );
+    for (const { result } of [several, one]) {
+      const text = textOf(result);
+      assert.ok(text.includes('# not_answered '), text);
+      assert.ok(text.indexOf('# not_answered ') < text.indexOf('# total '));
+      assert.ok(text.includes(MODULE_NEXT), text);
+    }
+  });
+
+  it('the route is one the caller is served: the script, else the SQL read, else none', async () => {
+    const cases: ReadonlyArray<
+      readonly [readonly string[], readonly ViewTool[], string | undefined]
+    > = [
+      [[READ_CALLERS_URI], [RUNS_CORE, SQL_CORE], MODULE_NEXT],
+      [[READ_CALLERS_URI], [RUNS_COMPACT], MODULE_NEXT],
+      [
+        [READ_CALLERS_URI],
+        [KEEPS_RUNS_COMPACT, SQL_COMPACT],
+        `HandlerGetData with sql_query ${CALLERS_SQL}`,
+      ],
+      [[], [RUNS_CORE, SQL_CORE], `GetSqlQuery with sql_query ${CALLERS_SQL}`],
+      [[READ_CALLERS_URI], [KEEPS_RUNS_COMPACT, TABLES_COMPACT], undefined],
+      [[], [], undefined],
+    ];
+    for (const [uris, served, route] of cases) {
+      const { result } = await called(
+        { ...asked, detail: 'medium' },
+        [MODULE, NO_LIST],
+        uris,
+        served,
+      );
+      const answer: { next?: string; not_answered?: string } = JSON.parse(
+        textOf(result),
+      );
+      assert.notEqual(answer.not_answered, undefined, textOf(result));
+      if (route === undefined) assert.equal(answer.next, undefined);
+      else assert.ok(answer.next?.endsWith(route), textOf(result));
+    }
+  });
+
+  it('a function group SAP types so: said, with no route', async () => {
+    const { result } = await called(
+      { object_name: 'XM06', object_type: 'FUGR/F', detail: 'medium' },
+      [NO_LIST.replace('FUGS/FF', 'FUGS/I')],
+      [READ_CALLERS_URI],
+      [RUNS_CORE],
+    );
+    const answer: Record<string, unknown> = JSON.parse(textOf(result));
+    assert.equal(Object.keys(answer)[0], 'not_answered', textOf(result));
+    assert.equal(answer.next, undefined);
+  });
+
+  it('a true 0 stays 0, whatever the words SAP sends', async () => {
+    const { result } = await called(
+      { ...asked, detail: 'medium' },
+      [MODULE, TRUE_ZERO],
+      [],
+      [],
+    );
+    const answer: Record<string, unknown> = JSON.parse(textOf(result));
+    assert.equal(answer.total_references, 0);
+    assert.equal(answer.not_answered, undefined);
+  });
+});
+
+describe('GetWhereUsed on a server: the route follows the tools it serves the model', () => {
+  type Registered = Record<
+    string,
+    { handler: (args: unknown, extra: CallExtra) => Promise<unknown> }
+  >;
+  /** The answer of a server exposing `exposition`, SAP keeping no list for the module. */
+  const answeredBy = async (exposition: ('system' | 'data')[]) => {
+    const connection = () => {
+      const opened = recordingConnection(
+        Array.from({ length: 4 }, () => (request: RecordedRequest) => ({
+          data: request.url.includes('usageReferences') ? NO_LIST : MODULE,
+        })),
+      );
+      declareSystemKind(opened, 'onprem');
+      return opened;
+    };
+    const server = new TestMcpServer({
+      connection: connection(),
+      freshConnection: async () => connection(),
+      systemType: 'onprem',
+      exposition,
+    });
+    const tools = (server as unknown as { _registeredTools: Registered })
+      ._registeredTools;
+    const result = (await tools.GetWhereUsed?.handler(
+      { object_name: MODULE_NAME, object_type: 'FUGR/FF', detail: 'medium' },
+      CALL_EXTRA,
+    )) as { content: Array<{ text?: string }> };
+    const answer: { not_answered?: string; next?: string } = JSON.parse(
+      textOf(result),
+    );
+    return answer;
+  };
+
+  it('with the data tools the SQL read is named, without them it is not', async () => {
+    const withData = await answeredBy(['system', 'data']);
+    assert.ok(withData.next?.includes('GetSqlQuery with sql_query'));
+    const without = await answeredBy(['system']);
+    assert.notEqual(without.not_answered, undefined);
+    assert.equal(without.next, undefined);
   });
 });
 

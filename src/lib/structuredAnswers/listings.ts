@@ -133,6 +133,12 @@ export const WhereUsedRecord = z.object({
     .describe("SAP's error for this reference's own snippet read."),
 });
 export const WhereUsedQuery = z.object({
+  not_answered: z
+    .string()
+    .optional()
+    .describe(
+      'Where SAP keeps no where-used list for the object: the count is then no answer about its users.',
+    ),
   target: Parent,
   container: z.enum(['program', 'function_group']).optional(),
   in_object: Parent.optional(),
@@ -143,7 +149,7 @@ export const WhereUsedQuery = z.object({
     .string()
     .optional()
     .describe(
-      'Where a function module has no usage listed: the library script that reads its callers, with its args.',
+      'Where a function module has no usage listed: what reads its callers, with its args.',
     ),
   enable_all_types: z.boolean().optional(),
   enable_only_types: z.array(z.string()).optional(),

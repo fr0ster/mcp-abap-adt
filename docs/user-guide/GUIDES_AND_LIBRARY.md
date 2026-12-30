@@ -1666,7 +1666,8 @@ that include it — from SAP's cross-reference index (`CROSS`, type `F` for a mo
 message; the programs from `D010INC`). Use it where the where-used list answers a module empty:
 for a customer exit (`EXIT_<program>_<number>`) SAP answers that its where-used list is unsupported
 (measured on premise: `EXIT_SAPMM06E_012`), while the index holds its two calls; `GetWhereUsed`
-names this script in its `next` there, where it is listed. For where one message is sent,
+says so first (`not_answered`) and names this script in its `next`, where the caller can run it,
+else the SQL read of the index, where that is served. For where one message is sent,
 `GetWhereUsed` reads SAP's where-used list of that message (`MSAG/NN`, `<class>|<number>`); this
 script is the second route, from the index.
 

@@ -278,6 +278,38 @@ describe("ActivateObjects of a class's parts", () => {
     assert.equal(posts(stand).length, 0, 'nothing is activated');
   });
 
+  it('shows all the list holds for the class, and nothing of its namesakes', async () => {
+    const pool = `${'ZCL_X'.padEnd(30, '=')}CP`;
+    const program = '/sap/bc/adt/programs/programs/zcl_x';
+    const texts = '/sap/bc/adt/textelements';
+    const row = (
+      type: string,
+      name: string,
+      uri: string,
+      parentUri = '',
+    ): Row =>
+      parentUri === '' ? { type, name, uri } : { type, name, uri, parentUri };
+    const stand = system([
+      listOf(
+        CLASS_ROW,
+        MACROS_ROW,
+        row('PROG/PX', pool, `${texts}/classes/zcl_x`, CLASS_URI),
+        // A program of the same name, and its text elements.
+        row('PROG/P', 'ZCL_X', program),
+        row('PROG/PX', 'ZCL_X', `${texts}/programs/zcl_x`, program),
+        OTHER_ROW,
+      ),
+    ]);
+    const result = await handleActivateObjects(contextOf(stand), {
+      objects: [METHOD],
+    });
+    assert.deepEqual(payloadOf(result).listed, [
+      { type: 'CLAS/OC', name: 'ZCL_X' },
+      { type: 'CLAS/OCN/macros', name: 'ZCL_X', parent: 'ZCL_X' },
+      { type: 'PROG/PX', name: pool, parent: 'ZCL_X' },
+    ]);
+  });
+
   for (const [what, list] of [
     ['SAP refuses', { refused: 500 }],
     ['no answer reaches', 'throws'],

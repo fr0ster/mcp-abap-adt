@@ -17,6 +17,7 @@
  */
 
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { buildObjectUri } from '@mcp-abap-adt/adt-clients';
 import type {
   AdtTypeCode,
   IAdtError,
@@ -40,6 +41,9 @@ import {
 export type InactiveListRead = () => Promise<
   IAdtResponse<IAdtWireResponse, IAdtError>
 >;
+
+/** The code of a class, which its parts are listed under. */
+const CLASS_CODE = 'CLAS/OC' satisfies AdtTypeCode;
 
 /** The type of a class's method, which the list extends by its visibility. */
 const METHOD = ELEMENT_TYPES.classMethod;
@@ -197,14 +201,12 @@ export type PartsListed =
   | {
       /** The parts the list does not hold. */
       readonly missing: readonly ActivationPart[];
-      /** What it holds for the objects those parts belong to. */
+      /**
+       * What it holds for the classes those parts belong to: each class's own
+       * entry and every entry SAP lists under it, its text elements included.
+       */
       readonly listed: InactiveEntry[];
     };
-
-/** The main type a type starts with: `CLAS` of `CLAS/OC`. */
-function familyOf(type: string): string {
-  return type.split('/')[0] ?? type;
-}
 
 /**
  * SAP's reference of each part, from the list it answered; `null` when the
@@ -237,15 +239,10 @@ export function partsListed(
     }
   }
   if (missing.length === 0) return { references };
-  const listed = seen
-    .map(({ entry }) => entry)
-    .filter((entry) =>
-      missing.some(
-        (part) =>
-          (entry.parent ?? asciiUpper(entry.name)) ===
-            asciiUpper(part.parentName) &&
-          familyOf(entry.type) === familyOf(part.type),
-      ),
-    );
+  // By the class's own address: an object of another type may bear its name.
+  const classes = missing.map((part) =>
+    buildObjectUri(part.parentName, CLASS_CODE),
+  );
+  const listed = (stillInactiveAmong(classes, wire) ?? []).map(inactiveEntry);
   return { missing, listed };
 }

@@ -619,7 +619,8 @@
     "tool": "HandlerWrite",
     "set": "compact",
     "handler": "compact-modify/src/handlers/handleHandlerWrite.ts#handleHandlerWrite",
-    "sends": "PUT /sap/bc/adt/formobjects/sfpf5f/{name}?lockHandle=…[&corrNr=…], the Adobe form's metadata document as given (its layout and data provider are a write and its read-back each)",
+    "chain": true,
+    "sends": "GET the repository search of the form's name, which tells a classic form (refused, nothing written), then PUT /sap/bc/adt/formobjects/sfpf5f/{name}?lockHandle=…[&corrNr=…], the Adobe form's metadata document as given; each step in a later envelope (its layout and data provider are a write and its read-back each)",
     "when": [
       {
         "argument": "action",

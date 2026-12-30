@@ -76,6 +76,12 @@ function sapOf(c: ChainCase): (inner: InnerRequest) => PartAnswer {
   };
 }
 
+/** The instance's locks: the one a lock of the case answers, and the one it names. */
+const heldFor = (c: ChainCase) =>
+  typeof c.args.lock_handle === 'string'
+    ? holding(LOCK_HANDLE_OF_XML, c.args.lock_handle)
+    : holding(LOCK_HANDLE_OF_XML);
+
 /** The answer as a tool answers it: its content and whether it failed. */
 const asAnswer = (answer: Answer | { content?: unknown; isError?: boolean }) =>
   answer.isError === true
@@ -87,7 +93,7 @@ async function outside(c: ChainCase) {
   const s = await batchStand({
     tools: [c.tool],
     part: sapOf(c),
-    heldLocks: holding(LOCK_HANDLE_OF_XML),
+    heldLocks: heldFor(c),
     freshConnections: true,
   });
   const answer = await s.call(c.tool, c.args);
@@ -105,7 +111,7 @@ async function inBatch(c: ChainCase) {
   const s = await batchStand({
     tools: [c.tool],
     part: sapOf(c),
-    heldLocks: holding(LOCK_HANDLE_OF_XML),
+    heldLocks: heldFor(c),
     freshConnections: true,
   });
   s.begin();
@@ -131,7 +137,7 @@ async function inEnvelope(c: ChainCase) {
   const s = await batchStand({
     tools: [c.tool],
     part: sapOf(c),
-    heldLocks: holding(LOCK_HANDLE_OF_XML),
+    heldLocks: heldFor(c),
     freshConnections: true,
     envelopes: new InstanceEnvelopes({ keepRawParts: false }),
   });

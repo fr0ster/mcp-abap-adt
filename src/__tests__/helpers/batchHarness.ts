@@ -30,6 +30,7 @@ import type {
   HandlerContext,
   HandlerEntry,
 } from '../../lib/handlers/interfaces';
+import { newFormFound } from './adobeFormSearch';
 import { corpusBody } from './adtCorpus';
 import type { BatchEntryCase } from './batchEntryCases';
 import { holdingLockOf } from './heldLocks';
@@ -137,6 +138,9 @@ export function countingConnection(
     // A started activation run's status: ended, as SAP answers a long poll
     // once the run is over — a group activation reads its run until then.
     if (method === 'GET' && url.startsWith(ACTIVATION_RUNS)) return RUN_ENDED;
+    // The kind an Adobe form's write asks for first: a form ADT writes.
+    const form = newFormFound(url);
+    if (form !== undefined) return form;
     const lower = url.toLowerCase();
     if (
       method !== 'GET' ||

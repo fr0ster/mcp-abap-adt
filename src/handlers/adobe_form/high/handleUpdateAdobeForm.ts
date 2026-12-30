@@ -4,18 +4,20 @@ import { DETAIL_SHAPE } from '../../../lib/strategies/detail';
  * UpdateAdobeForm Handler - an existing Adobe form's data provider and/or
  * layout (`SFPF/5F`), on premise
  *
- * Through `withLock`, one lock window held for every write and released on
- * every path out, in the one order SAP keeps them (measured on premise,
- * 2026-12-25; `adobeFormWindow.ts`): the metadata written back as read when
- * the form has no inactive version (it opens one), the layout upload, the
- * source naming the data provider — then unlock, then activate when asked.
- * A data provider alone uploads the layout the form holds (a source write
- * alone leaves the form unactivatable, measured). Each write is checked
- * against what SAP kept: the data provider SAP echoes, the layout read back
- * byte for byte; what SAP did not keep is the call's failure, naming it. The
- * form's description is not changed. The client is the on-premise one, so a
- * connection declared otherwise is refused `variant_not_served` before
- * anything is sent.
+ * First the repository search tells the form's kind (`adobeFormKind.ts`): a
+ * classic form (transaction SFP) is refused before the lock, as a write
+ * through ADT would damage it. Then, through `withLock`, one lock window held
+ * for every write and released on every path out, in the one order SAP keeps
+ * them (measured on premise, 2026-12-25; `adobeFormWindow.ts`): the metadata
+ * written back as read when the form has no inactive version (it opens one),
+ * the layout upload, the source naming the data provider — then unlock, then
+ * activate when asked. A data provider alone uploads the layout the form
+ * holds (a source write alone leaves the form unactivatable, measured). Each
+ * write is checked against what SAP kept: the data provider SAP echoes, the
+ * layout read back byte for byte; what SAP did not keep is the call's
+ * failure, naming it. The form's description is not changed. The client is
+ * the on-premise one, so a connection declared otherwise is refused
+ * `variant_not_served` before anything is sent.
  */
 
 import { buildObjectUri } from '@mcp-abap-adt/adt-clients';
@@ -34,6 +36,7 @@ import type { StepResponse } from '../../../lib/strategies/stepResponse';
 import { carryCleanup, withLock } from '../../../lib/strategies/withLock';
 import { return_error } from '../../../lib/utils';
 import type { XmlNode } from '../../../lib/xml/node';
+import { adtWritableForm } from '../adobeFormKind';
 import {
   type AdobeFormWindowReading,
   adobeFormWriter,
@@ -51,7 +54,9 @@ export const TOOL_DEFINITION = {
   inputSchema: z.object({
     adobe_form_name: z
       .string()
-      .describe('Adobe form name. The form must already exist.'),
+      .describe(
+        'Adobe form name. The form must already exist; a classic form (transaction SFP) is refused.',
+      ),
     data_provider: z
       .string()
       .optional()
@@ -109,6 +114,8 @@ export async function handleUpdateAdobeForm(
     async (): Promise<
       StepResponse<AdobeFormWindowReading | AdtReading<XmlNode | null>>
     > => {
+      const kind = await adtWritableForm(context, adobeFormName);
+      if (!kind.ok) return kind;
       const form = adobeFormWriter(connection, logger);
       const written = await withLock(
         () => form.lock({ adobeFormName }, { analyse: analyseLock }),

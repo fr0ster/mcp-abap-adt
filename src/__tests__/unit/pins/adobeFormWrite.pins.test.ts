@@ -8,6 +8,7 @@
  */
 import assert from 'node:assert/strict';
 import type { McpResult } from '../../../lib/answer';
+import { newFormHit } from '../../helpers/adobeFormSearch';
 import { pinCases } from '../../helpers/pinCases';
 
 const FORM_SOURCE =
@@ -34,6 +35,17 @@ const UPLOADED = {
   status: 200,
   data: '<?xml version="1.0" encoding="utf-8"?><actions:actionResult status="OK" xmlns:actions="http://www.sap.com/adt/actions"><actions:message><actions:shortText>The file is uploaded successfully</actions:shortText></actions:message></actions:actionResult>',
 };
+
+/** The search that tells the form's kind, asked before every update. */
+const KIND_SEARCH = {
+  method: 'GET',
+  url: '/sap/bc/adt/repository/informationsystem/search?operation=quickSearch&query=ZPIN&objectType=SFPF',
+  headers: { Accept: 'application/xml' },
+  body: undefined,
+};
+
+/** Its answer: a form ADT writes. */
+const NEW_FORM = { status: 200, data: newFormHit('ZPIN') };
 
 /** The answer's text. */
 const textOf = (answer: McpResult): string => answer.content[0]?.text ?? '';
@@ -68,6 +80,7 @@ pinCases([
     stand: 'recording',
     args: { adobe_form_name: 'ZPIN', layout: XDP },
     answers: [
+      NEW_FORM,
       undefined,
       { status: 200, data: INACTIVE_METADATA },
       { status: 200, data: FORM_SOURCE },
@@ -76,6 +89,7 @@ pinCases([
     ],
     ran: (answer) => assert.equal(answer.isError, false, textOf(answer)),
     expected: [
+      KIND_SEARCH,
       {
         method: 'POST',
         url: '/sap/bc/adt/formobjects/sfpf5f/zpin?_action=LOCK&accessMode=MODIFY',
@@ -288,7 +302,9 @@ pinCases([
       lock_handle: HANDLE,
     },
     ran: (answer) => assert.equal(answer.isError, false, textOf(answer)),
+    answers: [NEW_FORM],
     expected: [
+      KIND_SEARCH,
       {
         method: 'PUT',
         url: '/sap/bc/adt/formobjects/sfpf5f/zpin?lockHandle=B92E65858E83454C783181344F429D4BFD8E395D',
@@ -312,9 +328,15 @@ pinCases([
       layout: XDP,
       lock_handle: HANDLE,
     },
-    answers: [{ status: 200, data: FORM_SOURCE }, UPLOADED, downloaded(XDP)],
+    answers: [
+      NEW_FORM,
+      { status: 200, data: FORM_SOURCE },
+      UPLOADED,
+      downloaded(XDP),
+    ],
     ran: (answer) => assert.equal(answer.isError, false, textOf(answer)),
     expected: [
+      KIND_SEARCH,
       {
         method: 'GET',
         url: '/sap/bc/adt/formobjects/sfpf5f/zpin/source/main?version=inactive',
@@ -359,9 +381,10 @@ pinCases([
       data_provider: 'zpin_sd2',
       lock_handle: HANDLE,
     },
-    answers: [SOURCE_WITH_ETAG, undefined, SOURCE_NAMING_NEW],
+    answers: [NEW_FORM, SOURCE_WITH_ETAG, undefined, SOURCE_NAMING_NEW],
     ran: (answer) => assert.equal(answer.isError, false, textOf(answer)),
     expected: [
+      KIND_SEARCH,
       {
         method: 'GET',
         url: '/sap/bc/adt/formobjects/sfpf5f/zpin/source/main?version=inactive',

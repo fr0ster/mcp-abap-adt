@@ -3128,7 +3128,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 **Parameters:**
 - `activate` (boolean, optional) - Activate the form after the writes. Default: false.
-- `adobe_form_name` (string, required) - Adobe form name. The form must already exist.
+- `adobe_form_name` (string, required) - Adobe form name. The form must already exist; a classic form (transaction SFP) is refused.
 - `data_provider` (string, optional) - The service definition the form reads its data from (its leading entity supports #OUTPUT_FORM_DATA_PROVIDER). At least one of data_provider and layout.
 - `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
 - `layout` (string, optional) - The layout, a whole XDP document (UTF-8), replacing the form's. At least one of data_provider and layout.

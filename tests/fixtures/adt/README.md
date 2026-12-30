@@ -148,6 +148,13 @@ test's connection, the request `searchObjects` (adt-clients) sends.
 
 | Case | What provoked it | What came back |
 |---|---|---|
+| `search-adobe-form-new` | `GET /sap/bc/adt/repository/informationsystem/search?operation=quickSearch&query={name}&objectType=SFPF`, Accept `application/xml`, an inactive form of the run's own created through ADT, on premise, 2026-12-30 | 200, one `adtcore:objectReference`, its `uri` under `/sap/bc/adt/formobjects/sfpf5f/` |
+| `search-adobe-form-classic` | the same search of an inactive form of the run's own copied in transaction SFP | 200, one reference, its `uri` under `/sap/bc/adt/vit/wb/object_type/sfpf5f/`: the one answer that tells a classic form from a new one |
+
+The bodies are the answers byte for byte; they name no user. The sidecars keep part of the response headers.
+
+| Case | What provoked it | What came back |
+|---|---|---|
 | `activation-preaudit-still-inactive-751` | `POST /sap/bc/adt/activation?method=activate&preauditRequested=true`, one class reference, SAP_BASIS 751 (fr0ster/mcp-abap-adt#351, 2026-11-09) | 200, `ioc:inactiveObjects` of eight entries, two of them held here, no message; nothing activated |
 | `activation-sync-activated-751` | the same reference with `preauditRequested=false`, the same system | 200, an empty body; activated |
 | `activation-runs-absent-751` | `POST /sap/bc/adt/activation/runs?…`, the same system | 404: the system's discovery lists no `/activation/runs` |

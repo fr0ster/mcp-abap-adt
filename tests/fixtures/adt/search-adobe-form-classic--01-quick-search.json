@@ -1,0 +1,29 @@
+{
+  "case": "search-adobe-form-classic",
+  "step": 1,
+  "stepTag": "quick-search",
+  "capturedAt": "2026-12-30",
+  "request": {
+    "method": "GET",
+    "url": "/sap/bc/adt/repository/informationsystem/search?operation=quickSearch&query=ZMCP_SFP_M_F0D6&objectType=SFPF",
+    "params": null,
+    "effectiveUrl": "/sap/bc/adt/repository/informationsystem/search?operation=quickSearch&query=ZMCP_SFP_M_F0D6&objectType=SFPF",
+    "headers": {
+      "Accept": "application/xml"
+    },
+    "headersNote": "Caller-supplied headers only. The connection adds the session headers, CSRF and Authorization below this point."
+  },
+  "response": {
+    "status": 200,
+    "statusText": "OK",
+    "headers": {
+      "content-length": "355",
+      "content-type": "application/xml; charset=utf-8",
+      "sap-authenticated": "true",
+      "sap-cache-control": "+0",
+      "sap-isc-uagent": "0",
+      "sap-server": "true"
+    },
+    "bodyFile": "search-adobe-form-classic--01-quick-search.body.xml"
+  }
+}

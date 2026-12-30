@@ -33,6 +33,7 @@ import {
 } from '@mcp-abap-adt/lib/compact-shared';
 import type { HandlerContext, ToolArgs } from '@mcp-abap-adt/lib/handlers';
 import { HeldLocks } from '@mcp-abap-adt/lib/state';
+import { newFormFound } from '../../../src/__tests__/helpers/adobeFormSearch';
 import { moduleMetadataDocument } from '../../../src/__tests__/helpers/functionModuleMetadata';
 import {
   callLock,
@@ -98,7 +99,7 @@ function recording(mode: Mode) {
           ? LOCK_SUCCESS_XML
           : String(options.url) === MODULE_METADATA
             ? moduleMetadataDocument('Z_FM_A', 'ZFG_A')
-            : '',
+            : (newFormFound(String(options.url)) ?? ''),
       };
     },
   };
@@ -250,7 +251,8 @@ const PUBLICATIONS: Array<[string, Record<string, unknown>]> = [
 const TYPES = [...DOCUMENTS, ...SOURCES, ...PUBLICATIONS];
 
 /**
- * An Adobe form: one part under the lock, its metadata document one PUT;
+ * An Adobe form: one part under the lock, its metadata document one PUT
+ * after the search that tells the form's kind;
  * its layout and data provider are a write and its read-back each, held in
  * `src/__tests__/unit/adobeForm/adobeFormCompact.test.ts`.
  */
@@ -419,7 +421,7 @@ describe('HandlerWrite update is one write under lock_handle', () => {
   for (const [objectType, fields] of FORMS) {
     it(
       format(
-        '%s part metadata: one PUT of source_code byte for byte under the given lock_handle, no read',
+        '%s part metadata: the kind search, then one PUT of source_code byte for byte under the given lock_handle',
         objectType,
       ),
       async () => {
@@ -432,8 +434,10 @@ describe('HandlerWrite update is one write under lock_handle', () => {
           update(objectType, underLock(fields)),
         );
         assert.equal(held.sent.length, 1);
-        assert.deepStrictEqual(answered.sent, held.sent);
-        const [write] = held.sent;
+        assert.equal(answered.sent.length, 2);
+        const [search, write] = answered.sent;
+        assert.deepStrictEqual(search, held.sent[0]);
+        assert.ok(newFormFound(search.url) !== undefined, search.url);
         assert.equal(write.method, 'PUT');
         assert.ok(
           write.url.startsWith('/sap/bc/adt/formobjects/sfpf5f/zaf_a?'),

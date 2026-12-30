@@ -420,10 +420,6 @@ const SOURCE_WRITES: Array<[string, Record<string, unknown>]> = [
   ['INCLUDE', { object_name: 'INCL_A', source_code: 'source text' }],
   ['TYPE_GROUP', { object_name: 'TG_A', source_code: 'source text' }],
   [
-    'ADOBE_FORM',
-    { object_name: 'AF_A', part: 'metadata', source_code: DOCUMENT },
-  ],
-  [
     'INCLUDE',
     { object_name: 'INCL_A', part: 'metadata', source_code: DOCUMENT },
   ],
@@ -1650,6 +1646,27 @@ export const CHAIN_CASES: readonly BatchEntryCase[] = [
       msgtext: 'A new message',
     },
   },
+  // An Adobe form's metadata, once the search told the form's kind: a form
+  // ADT writes, then a classic one (refused, nothing written).
+  ...[
+    ['ZMCP_SFP_M_BF09', 'search-adobe-form-new--01-quick-search'],
+    ['ZMCP_SFP_M_F0D6', 'search-adobe-form-classic--01-quick-search'],
+  ].map(([object_name, exchange]) => ({
+    chained: true as const,
+    tool: 'HandlerWrite',
+    args: {
+      action: 'update',
+      object_type: 'ADOBE_FORM',
+      object_name,
+      part: 'metadata',
+      source_code: DOCUMENT,
+      lock_handle: LOCK_HANDLE,
+      transport_request: TRANSPORT,
+    },
+    corpus: {
+      'GET /sap/bc/adt/repository/informationsystem/search': exchange,
+    },
+  })),
 ];
 
 export const SAMPLE_CALLS: readonly BatchEntryCase[] = [

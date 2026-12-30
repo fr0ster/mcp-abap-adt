@@ -21,6 +21,11 @@ import { COMPACT_ACTIVATE } from '../../../lib/adtProjections';
 import { COMPACT_CREATE_TAKES } from '../../../lib/compact/compactSchemas';
 import { defineTool, schemaOn } from '../../../lib/handlers';
 import { declareSystemKind } from '../../../lib/systemKind';
+import {
+  isKindSearch,
+  KIND_SEARCH,
+  newFormHit,
+} from '../../helpers/adobeFormSearch';
 import { callWrite } from '../../helpers/handlerWriteCalls';
 import { holding } from '../../helpers/heldLocks';
 import {
@@ -79,6 +84,7 @@ function system(): RecordingConnection {
   let layout = XDP;
   const route = (request: RecordedRequest) => {
     const { method, url } = request;
+    if (isKindSearch(url)) return { data: newFormHit('ZF1') };
     if (method === 'GET' && url.startsWith(`${FORM}/source/main`))
       return { data: sourceNaming(provider), headers: { etag: ETAG } };
     if (method === 'GET' && url.startsWith(`${FORM}?`))
@@ -294,7 +300,7 @@ describe('HandlerWrite update ADOBE_FORM: one part under the caller’s lock', (
       lock_handle: HANDLE,
     });
     assert.notEqual(result.isError, true, text(result));
-    assert.deepStrictEqual(sent(connection), [`PUT ${FORM}`]);
+    assert.deepStrictEqual(sent(connection), [KIND_SEARCH, `PUT ${FORM}`]);
     const body = connection.requests.at(-1)?.data;
     // adt-clients sends the document as its UTF-8 bytes.
     assert.equal(
@@ -315,6 +321,7 @@ describe('HandlerWrite update ADOBE_FORM: one part under the caller’s lock', (
     });
     assert.notEqual(result.isError, true, text(result));
     assert.deepStrictEqual(sent(connection), [
+      KIND_SEARCH,
       `GET ${FORM}/source/main inactive`,
       'POST upload inactive',
       'POST download inactive',
@@ -332,6 +339,7 @@ describe('HandlerWrite update ADOBE_FORM: one part under the caller’s lock', (
     });
     assert.notEqual(result.isError, true, text(result));
     assert.deepStrictEqual(sent(connection), [
+      KIND_SEARCH,
       `GET ${FORM}/source/main inactive`,
       `PUT ${FORM}/source/main`,
       `GET ${FORM}/source/main inactive`,

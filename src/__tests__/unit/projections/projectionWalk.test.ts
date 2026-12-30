@@ -92,6 +92,7 @@ import type {
 } from '../../../lib/handlers/interfaces';
 import { resetSystemContextCache } from '../../../lib/systemContext';
 import { declareSystemKind } from '../../../lib/systemKind';
+import { newFormFound } from '../../helpers/adobeFormSearch';
 import {
   callActivate,
   callLock,
@@ -823,7 +824,12 @@ describe('every projected value reaches a served path', () => {
     it(format('%s on %s: %s', key, variant, value), async () => {
       const route = step.route;
       process.env.SAP_SYSTEM_TYPE = variant;
-      const connection = recordingConnection();
+      // An Adobe form's update asks the form's kind first: one ADT writes.
+      const connection = recordingConnection(
+        key === 'HandlerUpdate.object_type' && value === 'ADOBE_FORM'
+          ? [(request) => ({ data: newFormFound(request.url) })]
+          : [],
+      );
       declareSystemKind(connection, variant);
       // The instance locked what the walk writes under.
       const context: HandlerContext = {

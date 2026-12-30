@@ -20,6 +20,11 @@ import { writeAdobeFormPart } from '../../../handlers/adobe_form/low/adobeFormPa
 import { handleActivateAdobeForm } from '../../../handlers/adobe_form/low/handleActivateAdobeForm';
 import { declareSystemKind } from '../../../lib/systemKind';
 import {
+  isKindSearch,
+  KIND_SEARCH,
+  newFormHit,
+} from '../../helpers/adobeFormSearch';
+import {
   INACTIVE_LIST_URL,
   NOTHING_INACTIVE,
 } from '../../helpers/inactiveList';
@@ -140,6 +145,7 @@ function system(state: FormState): RecordingConnection {
     if (url.includes('_action=LOCK') || url.includes('_action=UNLOCK')) {
       return {};
     }
+    if (isKindSearch(url)) return { data: newFormHit('ZF1') };
     if (method === 'GET' && url.startsWith(`${FORM}/source/main`)) {
       return {
         data: sourceNaming(state.provider),
@@ -252,6 +258,7 @@ describe('UpdateAdobeForm', () => {
     });
     assert.equal(result.isError, false, text(result));
     assert.deepStrictEqual(sent(connection), [
+      KIND_SEARCH,
       'LOCK',
       `GET ${FORM} inactive`,
       `PUT ${FORM}`,
@@ -285,6 +292,7 @@ describe('UpdateAdobeForm', () => {
     });
     assert.equal(result.isError, false, text(result));
     assert.deepStrictEqual(sent(connection), [
+      KIND_SEARCH,
       'LOCK',
       `GET ${FORM} inactive`,
       `GET ${FORM}/source/main inactive`,
@@ -311,6 +319,7 @@ describe('UpdateAdobeForm', () => {
     });
     assert.equal(result.isError, false, text(result));
     assert.deepStrictEqual(sent(connection), [
+      KIND_SEARCH,
       'LOCK',
       `GET ${FORM} inactive`,
       `PUT ${FORM}`,
@@ -351,6 +360,7 @@ describe('UpdateAdobeForm', () => {
     });
     assert.equal(result.isError, false, text(result));
     assert.deepStrictEqual(sent(connection), [
+      KIND_SEARCH,
       'LOCK',
       `GET ${FORM} inactive`,
       `GET ${FORM}/source/main active`,
@@ -387,6 +397,7 @@ describe('UpdateAdobeForm', () => {
     });
     assert.equal(result.isError, false, text(result));
     assert.deepStrictEqual(sent(connection), [
+      KIND_SEARCH,
       'LOCK',
       `GET ${FORM} inactive`,
       `GET ${FORM}/source/main inactive`,
@@ -422,6 +433,7 @@ describe('UpdateAdobeForm', () => {
     });
     assert.equal(result.isError, false, text(result));
     assert.deepStrictEqual(sent(connection), [
+      KIND_SEARCH,
       'LOCK',
       `GET ${FORM} inactive`,
       `GET ${FORM}/source/main inactive`,
@@ -728,8 +740,8 @@ describe("the part writer under the caller's lock", () => {
       lockHandle: handle,
     });
     assert.equal(written.ok, true);
-    assert.deepStrictEqual(sent(connection), [`PUT ${FORM}`]);
-    assert.ok(connection.requests[0]?.url.includes(`lockHandle=${handle}`));
+    assert.deepStrictEqual(sent(connection), [KIND_SEARCH, `PUT ${FORM}`]);
+    assert.ok(connection.requests.at(-1)?.url.includes(`lockHandle=${handle}`));
   });
 
   it('layout: the upload read back; a layout SAP did not keep fails naming it', async () => {
@@ -753,6 +765,7 @@ describe("the part writer under the caller's lock", () => {
       );
     }
     assert.deepStrictEqual(sent(connection), [
+      KIND_SEARCH,
       `GET ${FORM}/source/main inactive`,
       'POST upload inactive',
       'POST download inactive',
@@ -774,6 +787,7 @@ describe("the part writer under the caller's lock", () => {
     });
     assert.equal(written.ok, true);
     assert.deepStrictEqual(sent(connection), [
+      KIND_SEARCH,
       `GET ${FORM}/source/main inactive`,
       `PUT ${FORM}/source/main`,
       `GET ${FORM}/source/main inactive`,
@@ -818,6 +832,7 @@ describe("the part writer under the caller's lock", () => {
       );
     }
     assert.deepStrictEqual(sent(connection), [
+      KIND_SEARCH,
       `GET ${FORM}/source/main inactive`,
       `PUT ${FORM}/source/main`,
       `GET ${FORM}/source/main inactive`,

@@ -15,6 +15,9 @@
  * - `source`: the data provider, set in the inactive source read under the
  *   write's ETag guard; the call fails when the source read back does not
  *   name it (`writeDataProvider`).
+ *
+ * Before the write, one repository search tells the form's kind: a classic
+ * form (transaction SFP) is refused, nothing written (`adobeFormKind.ts`).
  */
 
 import { withAdtHeaders } from '../../../lib/adtHeaders/withAdtHeaders';
@@ -22,6 +25,7 @@ import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { analyseException } from '../../../lib/readings';
 import { atStep } from '../../../lib/strategies/step';
 import type { StepResponse } from '../../../lib/strategies/stepResponse';
+import { adtWritableForm } from '../adobeFormKind';
 import {
   type AdobeFormWindowReading,
   type AdobeFormWriter,
@@ -57,7 +61,10 @@ export type AdobeFormPartWrite = AdobeFormLockedWrite &
       }
   );
 
-/** The write of `write.part` under `write.lockHandle`, checked as above. */
+/**
+ * The write of `write.part` under `write.lockHandle`, checked as above, once
+ * the form is known to be one ADT writes (`adtWritableForm`).
+ */
 export async function writeAdobeFormPart(
   context: HandlerContext,
   write: AdobeFormPartWrite,
@@ -67,6 +74,8 @@ export async function writeAdobeFormPart(
     adobeFormName: write.adobeFormName.toUpperCase(),
     transportRequest: write.transportRequest,
   };
+  const kind = await adtWritableForm(context, target.adobeFormName);
+  if (!kind.ok) return kind;
   switch (write.part) {
     case 'metadata':
       return atStep('write metadata', () =>

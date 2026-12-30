@@ -49,6 +49,11 @@ import {
   inCheckedGroupOn,
   withModuleGroup,
 } from '../../../lib/strategies/functionModuleGroup';
+import {
+  namesNoVersion,
+  PARTS_VERSION_TEXT,
+  terseCheckOf,
+} from '../../../lib/strategies/partsCheck';
 import { project, terseCheck } from '../../../lib/strategies/projections';
 import { resultsFor } from '../../../lib/strategies/resultSets';
 import { return_error } from '../../../lib/utils';
@@ -90,7 +95,7 @@ export const TOOL_DEFINITION = {
       .enum(['active', 'inactive'])
       .optional()
       .describe(
-        "Version to check: 'active' or 'inactive' (default active). Of a program or a function group it selects the main program's version only: your other inactive parts are always checked too.",
+        `Version to check: 'active' or 'inactive' (default active). Of a program or a function group: ${PARTS_VERSION_TEXT}`,
       ),
     ...DETAIL_SHAPE,
   }),
@@ -139,12 +144,8 @@ export async function checkObject(
     args.object_type === 'function_module' && Boolean(args.object_name),
   );
   if (!grouped.ok) return answerFailure(grouped.getError());
-  const {
-    object_name,
-    object_type,
-    version = 'active',
-    source_code,
-  } = grouped.getResult().value;
+  const { object_name, object_type, version, source_code } =
+    grouped.getResult().value;
 
   if (!object_name || !object_type) {
     return return_error(new Error('object_name and object_type are required'));
@@ -153,7 +154,7 @@ export async function checkObject(
   const objectType = object_type;
 
   const checkVersion =
-    version.toLowerCase() === 'inactive' ? 'inactive' : 'active';
+    version?.toLowerCase() === 'inactive' ? 'inactive' : 'active';
 
   if (source_code !== undefined && !SOURCE_TYPES.includes(objectType)) {
     return return_error(
@@ -196,8 +197,8 @@ export async function checkObject(
               ),
           );
         case 'program':
-          // `inactive` names no version (#498): see `CheckProgramLow`.
-          return checkVersion === 'inactive'
+          // Names no version unless `active` is asked for (#498).
+          return namesNoVersion(version)
             ? withAdtHeaders(context, 'program.checkWorkingArea', (headers) =>
                 client
                   .getProgram(resultsFor(programDocuments))
@@ -224,8 +225,8 @@ export async function checkObject(
               }),
           );
         case 'function_group':
-          // `inactive` names no version (#498): see `CheckProgramLow`.
-          return checkVersion === 'inactive'
+          // Names no version unless `active` is asked for (#498).
+          return namesNoVersion(version)
             ? withAdtHeaders(
                 context,
                 'functionGroup.checkWorkingArea',
@@ -355,6 +356,11 @@ export async function checkObject(
           );
       }
     },
-    project(detail, terseCheck),
+    project(
+      detail,
+      objectType === 'program' || objectType === 'function_group'
+        ? terseCheckOf(version)
+        : terseCheck,
+    ),
   );
 }

@@ -1512,7 +1512,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 **Parameters:**
 - `function_group_name` (string, required) - Function group name.
-- `version` (string, optional, one of: `active`, `inactive`) - Which version of the main program to check: "active" (default), or "inactive" where it has one. Your other inactive parts are always checked too.
+- `version` (string, optional, one of: `active`, `inactive`) - Omitted or "inactive": each part as you have it, a part without an inactive version checked as active. "active": the active main program, your other inactive parts checked too.
 
 ---
 
@@ -1803,7 +1803,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 **Parameters:**
 - `program_name` (string, required) - Program name.
-- `version` (string, optional, one of: `active`, `inactive`) - Which version of the main program to check: "active" (default), or "inactive" where it has one. Your other inactive parts are always checked too.
+- `version` (string, optional, one of: `active`, `inactive`) - Omitted or "inactive": each part as you have it, a part without an inactive version checked as active. "active": the active main program, your other inactive parts checked too.
 
 ---
 
@@ -4617,7 +4617,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 **Parameters:**
 - `function_group_name` (string, required) - Function group name.
-- `version` (string, optional, one of: `active`, `inactive`) - Which version of the main program to check: "active" (default), or "inactive" where it has one. Your other inactive parts are always checked too.
+- `version` (string, optional, one of: `active`, `inactive`) - Omitted or "inactive": each part as you have it, a part without an inactive version checked as active. "active": the active main program, your other inactive parts checked too.
 
 ---
 
@@ -5277,7 +5277,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 **Parameters:**
 - `program_name` (string, required) - Program name.
-- `version` (string, optional, one of: `active`, `inactive`) - Which version of the main program to check: "active" (default), or "inactive" where it has one. Your other inactive parts are always checked too.
+- `version` (string, optional, one of: `active`, `inactive`) - Omitted or "inactive": each part as you have it, a part without an inactive version checked as active. "active": the active main program, your other inactive parts checked too.
 
 ---
 

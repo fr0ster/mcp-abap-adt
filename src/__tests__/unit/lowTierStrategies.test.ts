@@ -687,14 +687,13 @@ describe('table', () => {
 });
 
 describe('program', () => {
-  it("CheckProgramLow passes status 'active' to the check member when version is omitted", async () => {
+  it('CheckProgramLow checks what the caller sees, no version named, when version is omitted', async () => {
     await handleCheckProgram(context as any, { program_name: 'Z_X' });
-    const call = callTo('check');
+    const call = callTo('checkWorkingArea');
     assert.equal(call?.factory, 'getProgram');
     assert.equal(call?.carriedAnalyse, true);
     assert.equal(call?.analyse, analyseCheckTool);
     assert.deepStrictEqual(call?.args[0], { programName: 'Z_X' });
-    assert.equal(call?.args[1], 'active');
   });
 
   it('UpdateProgramLow passes source via options, not config — the shipped AdtProgram.update() only reads it there', async () => {
@@ -798,22 +797,21 @@ describe('program', () => {
       await sessionContext.run(jwtStore, () =>
         handleCheckProgram(typedContext, { program_name: 'Z_X' }),
       );
-      assert.notEqual(callTo('check'), undefined);
+      assert.notEqual(callTo('checkWorkingArea'), undefined);
     });
   });
 });
 
 describe('function (function group)', () => {
-  it("CheckFunctionGroupLow passes status 'active' to the check member when version is omitted", async () => {
+  it('CheckFunctionGroupLow checks what the caller sees, no version named, when version is omitted', async () => {
     await handleCheckFunctionGroup(context as any, {
       function_group_name: 'ZFG_X',
     });
-    const call = callTo('check');
+    const call = callTo('checkWorkingArea');
     assert.equal(call?.factory, 'getFunctionGroup');
     assert.equal(call?.carriedAnalyse, true);
     assert.equal(call?.analyse, analyseCheckTool);
     assert.deepStrictEqual(call?.args[0], { functionGroupName: 'ZFG_X' });
-    assert.equal(call?.args[1], 'active');
   });
 
   it('ActivateFunctionGroupLow reads a real corpus document (generic activation-verdict fixture) through terseActivation', async () => {

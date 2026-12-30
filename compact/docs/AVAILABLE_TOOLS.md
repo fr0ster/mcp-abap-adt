@@ -239,7 +239,7 @@ per request.
 - `object_type` — syntax: required. The object's type.
 - `object_name` — syntax: required. The exact name of the object.
 - `parent_name` — syntax: The name of the object that holds it: the function group of a function module or include, the message class of a message, the program of a variant, the owner of text elements.
-- `version` — syntax: Of a program or a function group it selects the main program's version only: your other inactive parts are always checked too. "active" (default) activated, "inactive" saved, not activated.
+- `version` — syntax: Of a program or a function group, omitted or "inactive" is each part as you have it, a part without an inactive version checked as active; "active" is the active main program, your other inactive parts checked too. Of any other type: "active" (default) activated, "inactive" saved, not activated.
 - `run_id` — unit_status, unit_result, cds_status, cds_result, atc_status: required. The id the run action answered.
 - `max_results` — atc_variants: The most results to answer.
 - `detail` — unit_result, cds_result, atc_findings, atc_results, atc_result, atc_variants, atc_checks: "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.

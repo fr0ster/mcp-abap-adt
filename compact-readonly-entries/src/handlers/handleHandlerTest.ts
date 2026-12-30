@@ -110,7 +110,7 @@ async function syntaxCheck(context: HandlerContext, args: HandlerTestArgs) {
     object_name:
       args.parent_name === undefined ? name : `${args.parent_name}|${name}`,
     object_type: COMPACT_CHECK_KINDS[member],
-    version: args.version ?? 'active',
+    version: args.version,
     source_code: args.source_code,
   });
 }

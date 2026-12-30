@@ -1,6 +1,6 @@
 # Migrating to 26.6.0
 
-Eleven changes in 26.6.0 can break what you have. The first one touches every installation:
+Twelve changes in 26.6.0 can break what you have. The first one touches every installation:
 
 - **What a start serves is chosen by two parameters**, `--set` and `--profile`, and a start without them serves less
   than before. `--set rw --profile full` gives every former tool back: see
@@ -27,6 +27,9 @@ Eleven changes in 26.6.0 can break what you have. The first one touches every in
   outline's elements of type `PROG/I`. See [The includes of a program](#the-includes-of-a-program-removed-tools).
 - **An activation takes no `uri` and answers none in `still_inactive`**, and every activating call reads SAP's list of
   inactive objects once more. See [Activation and what stays inactive](#activation-and-what-stays-inactive-changed).
+- **The syntax check of a program or a function group without `version` no longer names the active version**: it checks
+  each part as you have it. See
+  [The syntax check](#the-syntax-check-of-a-program-or-a-function-group-changed).
 
 The release also adds the MCP 2026-07-28 era. If an access list or a profile of yours names a
 compact transport tool, see [Compact transport writes](#compact-transport-writes-under-one-name), and if one names
@@ -953,13 +956,21 @@ With it, the main type `MSAG` stands for two where-used codes, and is refused na
 A class named with a number after a slash (`<class>/<number>`, `MSAG/N`) is a class's name to SAP, which answers an
 empty list: name the message as `MSAG/NN`.
 
-## The inactive check of a program or a function group (changed)
+## The syntax check of a program or a function group (changed)
 
-`CheckProgram`, `CheckFunctionGroup`, `CheckObjectLow` and compact `HandlerTest` `syntax` with
-`version: "inactive"` check each part inactive where you have it so and active otherwise. A sound
-program or group with nothing inactive now answers no error; before, SAP answered "The
-REPORT/PROGRAM statement is missing, or the program type is INCLUDE.". Remove any code that ignored
-that error or repeated the check with `active`.
+`CheckProgram`, `CheckFunctionGroup`, `CheckObjectLow` and compact `HandlerTest` `syntax` check each
+part inactive where you have it so and active otherwise, both without `version` and with
+`version: "inactive"`.
+
+| Call | Before | Now |
+|---|---|---|
+| without `version` | the active main program | each part as you have it: an error in the main program's inactive source is reported |
+| `version: "inactive"` | a sound object with nothing inactive answered "The REPORT/PROGRAM statement is missing, or the program type is INCLUDE." | each part as you have it: no error |
+| `version: "active"` | the active main program | the same |
+
+Pass `version: "active"` where you relied on the default to check the active main program. Remove any
+code that ignored the error above or repeated the check with `active`. An answer of a check that named
+no version carries `version_chosen_by: "SAP"`. Every other object type keeps `active` as its default.
 
 ## Activation and what stays inactive (changed)
 

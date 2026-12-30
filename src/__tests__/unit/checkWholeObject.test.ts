@@ -5,10 +5,11 @@
  * empty text ("The REPORT/PROGRAM statement is missing…") on a sound object
  * (measured on premise, 2026-12-30).
  *
- * On the wire, `HandlerTest` syntax: `inactive` is one check run that names
- * no version, in and out of batch mode, with no metadata read before it;
- * `active` and no `version` name the active one; another type is as before.
- * The answer names no version, and SAP's refusal reaches the model.
+ * On the wire, `HandlerTest` syntax: `inactive` and no `version` are one
+ * check run that names no version, in and out of batch mode, with no metadata
+ * read before it; `active` names the active one; another type is as before.
+ * The answer names no version: it says that SAP chose it where none was sent.
+ * SAP's refusal reaches the model.
  */
 
 import assert from 'node:assert/strict';
@@ -83,10 +84,11 @@ describe('the check of an object made of several (#498)', () => {
   for (const [type, version, named] of [
     ['PROGRAM', 'inactive', 'no version'],
     ['PROGRAM', 'active', 'active'],
-    ['PROGRAM', undefined, 'active'],
+    ['PROGRAM', undefined, 'no version'],
     ['FUNCTION_GROUP', 'inactive', 'no version'],
     ['FUNCTION_GROUP', 'active', 'active'],
-    ['FUNCTION_GROUP', undefined, 'active'],
+    ['FUNCTION_GROUP', undefined, 'no version'],
+    ['CLASS', undefined, 'active'],
     ['CLASS', 'inactive', 'inactive'],
     ['CLASS', 'active', 'active'],
   ] as const) {
@@ -98,7 +100,10 @@ describe('the check of an object made of several (#498)', () => {
           { sent, answered: Object.keys(payloadOf(answer)) },
           {
             sent: [`POST ${CHECKRUNS} ${named}`],
-            answered: ['ran', 'status_text'],
+            answered:
+              named === 'no version'
+                ? ['ran', 'status_text', 'version_chosen_by']
+                : ['ran', 'status_text'],
           },
         );
       },
@@ -106,10 +111,11 @@ describe('the check of an object made of several (#498)', () => {
   }
 
   for (const type of ['PROGRAM', 'FUNCTION_GROUP']) {
-    it(format('%s inactive in batch mode: one part', type), async () => {
+    it(format('%s in batch mode: one part each', type), async () => {
       const s = await batchStand({ tools: ['HandlerTest'], part: checked });
       s.begin();
       await s.call('HandlerTest', syntax(type, 'inactive'));
+      await s.call('HandlerTest', syntax(type, undefined));
       await s.end();
       const envelopes = s.built.flatMap((b) =>
         b.envelopes.map((e) =>
@@ -117,7 +123,8 @@ describe('the check of an object made of several (#498)', () => {
         ),
       );
       await s.close();
-      assert.deepStrictEqual(envelopes, [[`POST ${CHECKRUNS} no version`]]);
+      const part = `POST ${CHECKRUNS} no version`;
+      assert.deepStrictEqual(envelopes, [[part, part]]);
     });
 
     it(format("%s inactive refused: SAP's refusal", type), async () => {

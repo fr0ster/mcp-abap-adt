@@ -392,7 +392,7 @@ export function handlerTestToolDefinition(actions: readonly string[]) {
   };
 }
 
-/** The ADT state the syntax check reads: active unless stated. */
+/** The ADT state the syntax check is asked for. */
 export type SyntaxVersion = (typeof SYNTAX_VERSIONS)[number];
 
 /** `HandlerTest`'s arguments, each field as its schema types it, given or absent. */

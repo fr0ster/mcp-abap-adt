@@ -21,6 +21,7 @@ import { checkTool } from '../../../lib/description';
  */
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { normalizeCheckResponse } from '../../../lib/normalizeCheckResponse';
+import { PARTS_VERSION_TEXT } from '../../../lib/strategies/partsCheck';
 import { handleCheckFunctionGroup as handleCheckFunctionGroupLow } from '../low/handleCheckFunctionGroup';
 
 export const TOOL_DEFINITION = {
@@ -35,9 +36,7 @@ export const TOOL_DEFINITION = {
     version: z
       .enum(['active', 'inactive'])
       .optional()
-      .describe(
-        'Which version of the main program to check: "active" (default), or "inactive" where it has one. Your other inactive parts are always checked too.',
-      ),
+      .describe(PARTS_VERSION_TEXT),
   }),
 } as const;
 

@@ -1151,7 +1151,7 @@
       {
         "name": "CheckFunctionGroup",
         "description": "[read-only] Checks the syntax of an ABAP function group (FUGR).",
-        "schema": "65adb0bf8c69247a8d576ff615af11b9082fef133df84c8f783132d2f275ab82"
+        "schema": "4a70eb6d4a8fbbfbc15703a63c91f26a539f49093b592015cda09cb2e3874d0a"
       },
       {
         "name": "CheckFunctionModule",
@@ -1176,7 +1176,7 @@
       {
         "name": "CheckProgram",
         "description": "[read-only] Checks the syntax of an ABAP program (PROG) or report.",
-        "schema": "5355d0182b3c800c42b514f17c09910324c35aa62b65fbd6afdc9539738802b7"
+        "schema": "58a76adbcf04a17f46a995876af3a07f51c1230137743eabea9113381d44429f"
       },
       {
         "name": "CheckStructure",
@@ -1970,7 +1970,7 @@
       {
         "name": "HandlerTest",
         "description": "[read-only] Checks the syntax of a repository object, reads the status of an ABAP Unit test run by its id, reads the result of an ABAP Unit test run by its id, reads the status of a CDS unit test run by its id, reads the result of a CDS unit test run by its id, reads the status of an ATC run, reads an ATC run's findings, reads the stored ATC results, reads one stored ATC result with its findings, reads the system's ATC customizing with the check variant a run uses by default, lists the ATC check variants by a name pattern, reads the ATC checks a check variant can hold, the named ones with their parameters. Read a result only after its run has finished. The findings carry SAP's long texts where the worklist the result is loaded into holds them (SAP keeps that worklist seven days); otherwise the answer says first that the texts are short, and why. A finding can already be fixed. Place a finding by its message and statement: its position can be that of a later run (seen on another release). Runs on an ABAP session of its own and answers its result in the call. An ATC run's status is read in the call, on the instance's connection.",
-        "schema": "8b6431d0f9f7a51b298545d60b88c613bf4c3521a4d2f87160e3e1e4df51ad0e"
+        "schema": "f46ac15acb77247f181c81cfaf7045e7a5018a27397226699383043777a5f72c"
       },
       {
         "name": "HandlerFeed",

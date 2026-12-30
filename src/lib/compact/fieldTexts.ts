@@ -1022,7 +1022,7 @@ export const FIELD_TEXTS = {
         'reads the ATC checks a check variant can hold, the named ones with their parameters',
     },
     version_of_main:
-      "Of a program or a function group it selects the main program's version only: your other inactive parts are always checked too.",
+      'Of a program or a function group, omitted or "inactive" is each part as you have it, a part without an inactive version checked as active; "active" is the active main program, your other inactive parts checked too. Of any other type:',
     source_code:
       'Source to check instead of the saved one; nothing is saved. A type whose check reads only the saved source refuses it.',
     with_long_polling: 'Use long polling while waiting for completion.',

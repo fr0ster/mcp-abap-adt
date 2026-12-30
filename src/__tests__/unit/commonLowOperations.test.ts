@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it, mock } from 'node:test';
-import { format } from 'node:util';
 import { handleActivateObject as handleActivateObjectOf } from '../../handlers/common/low/handleActivateObject';
 import { handleCheckObject } from '../../handlers/common/low/handleCheckObject';
 import { handleLockObject } from '../../handlers/common/low/handleLockObject';
@@ -300,35 +299,35 @@ describe('CheckObjectLow', () => {
     assert.equal(call?.args[1], 'inactive');
   });
 
-  // Pinned, not merely asserted in passing: this is the one place this
-  // migration knowingly changed CheckObject's default behaviour rather than
-  // preserved it. `checkFunctionGroup`/behavior_definition's `check()` in
-  // adt-clients 18 mapped an absent status to `inactive`; this handler never
-  // forwarded a version for these two branches at all (0577d89e), so a
-  // caller who omitted `version` — the ordinary case, right after editing
-  // and saving — was checked against the version they just wrote. This
-  // handler's default is `'active'` (the schema's documented default, and
-  // what the other nine branches already do), so that same omitted-version
-  // call now checks the ACTIVE version, which for a freshly-created,
-  // not-yet-activated object may not exist yet. Kept deliberately (see the
-  // task report), but it must stay pinned here rather than merely declared.
-  for (const objectType of ['function_group', 'behavior_definition'] as const) {
-    it(
-      format(
-        "defaults %s's check to the active version when the caller omits it",
-        objectType,
-      ),
-      async () => {
-        fakeClient = seen.client;
-        await handleCheckObject(context as any, {
-          object_type: objectType,
-          object_name: 'zx',
-        });
-        const call = seen.calls.filter((c) => c.member === 'check').at(-1);
-        assert.equal(call?.args[1], 'active');
+  // Pinned: adt-clients maps an absent status to `inactive`, so the handler
+  // names the default itself, `active` as the schema says. A function group
+  // is several parts: without `version` its check names none (#498).
+  it("defaults behavior_definition's check to the active version when the caller omits it", async () => {
+    fakeClient = seen.client;
+    await handleCheckObject(context as any, {
+      object_type: 'behavior_definition',
+      object_name: 'zx',
+    });
+    const call = seen.calls.filter((c) => c.member === 'check').at(-1);
+    assert.equal(call?.args[1], 'active');
+  });
+
+  it("names no version of function_group's check when the caller omits it", async () => {
+    fakeClient = seen.client;
+    await handleCheckObject(context as any, {
+      object_type: 'function_group',
+      object_name: 'zx',
+    });
+    const call = seen.calls.at(-1);
+    assert.deepStrictEqual(
+      { factory: call?.factory, member: call?.member, config: call?.args[0] },
+      {
+        factory: 'getFunctionGroup',
+        member: 'checkWorkingArea',
+        config: { functionGroupName: 'ZX' },
       },
     );
-  }
+  });
 
   it('behavior_definition and metadata_extension reach their own factory', async () => {
     fakeClient = seen.client;

@@ -452,7 +452,7 @@
       {
         "method": "POST",
         "url": "/sap/bc/adt/checkruns?reporters=abapCheckRun",
-        "data": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<chkrun:checkObjectList xmlns:chkrun=\"http://www.sap.com/adt/checkrun\" xmlns:adtcore=\"http://www.sap.com/adt/core\">\n  <chkrun:checkObject adtcore:uri=\"/sap/bc/adt/programs/programs/obj_a\" chkrun:version=\"active\"/>\n</chkrun:checkObjectList>",
+        "data": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<chkrun:checkObjectList xmlns:chkrun=\"http://www.sap.com/adt/checkrun\" xmlns:adtcore=\"http://www.sap.com/adt/core\">\n  <chkrun:checkObject adtcore:uri=\"/sap/bc/adt/programs/programs/obj_a\"/>\n</chkrun:checkObjectList>",
         "headers": {
           "Accept": "application/vnd.sap.adt.checkmessages+xml",
           "Content-Type": "application/vnd.sap.adt.checkobjects+xml"
@@ -480,7 +480,7 @@
       {
         "method": "POST",
         "url": "/sap/bc/adt/checkruns?reporters=abapCheckRun",
-        "data": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<chkrun:checkObjectList xmlns:chkrun=\"http://www.sap.com/adt/checkrun\" xmlns:adtcore=\"http://www.sap.com/adt/core\">\n  <chkrun:checkObject adtcore:uri=\"/sap/bc/adt/functions/groups/obj_a\" chkrun:version=\"active\"/>\n</chkrun:checkObjectList>",
+        "data": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<chkrun:checkObjectList xmlns:chkrun=\"http://www.sap.com/adt/checkrun\" xmlns:adtcore=\"http://www.sap.com/adt/core\">\n  <chkrun:checkObject adtcore:uri=\"/sap/bc/adt/functions/groups/obj_a\"/>\n</chkrun:checkObjectList>",
         "headers": {
           "Accept": "application/vnd.sap.adt.checkmessages+xml",
           "Content-Type": "application/vnd.sap.adt.checkobjects+xml"
@@ -9527,7 +9527,7 @@
       {
         "method": "POST",
         "url": "/sap/bc/adt/checkruns?reporters=abapCheckRun",
-        "data": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<chkrun:checkObjectList xmlns:chkrun=\"http://www.sap.com/adt/checkrun\" xmlns:adtcore=\"http://www.sap.com/adt/core\">\n  <chkrun:checkObject adtcore:uri=\"/sap/bc/adt/programs/programs/obj_a\" chkrun:version=\"active\"/>\n</chkrun:checkObjectList>",
+        "data": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<chkrun:checkObjectList xmlns:chkrun=\"http://www.sap.com/adt/checkrun\" xmlns:adtcore=\"http://www.sap.com/adt/core\">\n  <chkrun:checkObject adtcore:uri=\"/sap/bc/adt/programs/programs/obj_a\"/>\n</chkrun:checkObjectList>",
         "headers": {
           "Accept": "application/vnd.sap.adt.checkmessages+xml",
           "Content-Type": "application/vnd.sap.adt.checkobjects+xml"
@@ -9555,7 +9555,7 @@
       {
         "method": "POST",
         "url": "/sap/bc/adt/checkruns?reporters=abapCheckRun",
-        "data": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<chkrun:checkObjectList xmlns:chkrun=\"http://www.sap.com/adt/checkrun\" xmlns:adtcore=\"http://www.sap.com/adt/core\">\n  <chkrun:checkObject adtcore:uri=\"/sap/bc/adt/functions/groups/obj_a\" chkrun:version=\"active\"/>\n</chkrun:checkObjectList>",
+        "data": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<chkrun:checkObjectList xmlns:chkrun=\"http://www.sap.com/adt/checkrun\" xmlns:adtcore=\"http://www.sap.com/adt/core\">\n  <chkrun:checkObject adtcore:uri=\"/sap/bc/adt/functions/groups/obj_a\"/>\n</chkrun:checkObjectList>",
         "headers": {
           "Accept": "application/vnd.sap.adt.checkmessages+xml",
           "Content-Type": "application/vnd.sap.adt.checkobjects+xml"

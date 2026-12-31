@@ -1,12 +1,9 @@
 /**
  * `HandlerRead`, live, read only: `list`, `source` and `diff`
  * beside `GetObjectVersions`, `GetObjectVersionSource` and
- * `GetObjectVersionDiff`, the answers the same — and the addresses SAP gives
- * in a version list read exactly as they came. Both tools admit a content
- * address by the kind's collection before it is sent
- * (`checkVersionContentKind`), so every address a list gave is checked to be
- * admitted (nothing is sent for that), and the newest and the oldest are
- * read. A refusal of one names the address.
+ * `GetObjectVersionDiff`, the answers the same: a version is named by the
+ * object and its number in the list, and no list shows its address. The
+ * newest and the oldest version are read.
  *
  * - **Both systems:** the shared class, CDS view and function module; a
  *   program (the shared one on premise, SAP's on the cloud, which has no
@@ -23,9 +20,8 @@
  */
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
-import { checkVersionContentKind } from '../../../handlers/common/readonly/resolveVersionedObject';
 import type { VersionSourceKind } from '../../../lib/adtProjections';
-import { connectedSystemPath } from '../../../lib/connectedSystemPath';
+import { READ_TYPES, versionKindOf } from '../../../lib/compact/readGroup';
 import { getTestCase } from '../helpers/configHelpers';
 import {
   type LiveAnswer,
@@ -36,74 +32,77 @@ import {
 import { skipRunningTest } from '../helpers/runningTest';
 import { member, onPremise, payloadOf, succeeded } from './ownObjects';
 
-/** The content addresses a version list (one object's, detail full) gave, newest first. */
-function addressesOf(listed: unknown): string[] {
+/** The version numbers a version list (one object's, detail full) gave, newest first. */
+function idsOf(listed: unknown): string[] {
   const versions = member(listed, 'versions');
   assert.ok(Array.isArray(versions), JSON.stringify(listed));
   return versions.map((version) => {
-    const uri = member(version, 'contentUri');
-    if (typeof uri !== 'string' || uri === '') {
-      throw new Error(`no contentUri: ${JSON.stringify(version)}`);
+    const id = member(version, 'versionId');
+    if (typeof id !== 'string' || id === '') {
+      throw new Error(`no versionId: ${JSON.stringify(version)}`);
     }
-    return uri;
+    return id;
   });
 }
 
-/** The newest and the oldest of `addresses`. */
-function ends(addresses: readonly string[]): { from: string; to: string } {
-  const to = addresses[0];
-  const from = addresses.at(-1);
+/** The newest and the oldest of `ids`. */
+function ends(ids: readonly string[]): { from: string; to: string } {
+  const to = ids[0];
+  const from = ids.at(-1);
   if (to === undefined || from === undefined) throw new Error('no versions');
   return { from, to };
 }
 
-/** Every address SAP gave is admitted as the kind's content address; a refused one is named. */
-function admitted(kind: VersionSourceKind, addresses: readonly string[]): void {
+/** The type `HandlerRead` names the objects of `kind` by. */
+function readTypeOf(kind: VersionSourceKind): string {
   const variant = onPremise() ? 'onprem' : 'cloud';
-  const refused = addresses.filter((address) => {
-    try {
-      const parsed = connectedSystemPath(address, 'content_uri');
-      checkVersionContentKind(parsed, variant, kind, 'content_uri');
-      return false;
-    } catch {
-      return true;
-    }
-  });
-  assert.deepEqual(refused, [], `addresses SAP gave for ${kind}, refused`);
+  const type = READ_TYPES[variant].find((each) => versionKindOf(each) === kind);
+  if (type === undefined) throw new Error(`HandlerRead reads no ${kind}`);
+  return type;
 }
 
-/** Both succeeded with the same text; `addresses` are named when they did not. */
+/** Both succeeded with the same text; `ids` are named when they did not. */
 function same(
   action: string,
   compact: LiveAnswer,
   core: LiveAnswer,
-  ...addresses: string[]
+  ...ids: string[]
 ): void {
-  const step = [action, ...addresses].join(' ');
+  const step = [action, ...ids].join(' ');
   succeeded(`${step} on core`, core);
   succeeded(`HandlerRead ${step}`, compact);
   assert.equal(compact.text, core.text, step);
 }
 
-/** The versions at `addresses` read on compact as on core: the newest, and the oldest compared with it. */
+/** The versions `ids` of the object read on compact as on core: the newest, and the oldest compared with it. */
 async function readsWhatWasListed(
   object_type: VersionSourceKind,
-  addresses: readonly string[],
+  object_name: string,
+  ids: readonly string[],
 ): Promise<void> {
-  admitted(object_type, addresses);
-  const { from, to } = ends(addresses);
-  const source = { object_type, content_uri: to };
+  const { from, to } = ends(ids);
+  const source = { object_type, object_name, version_id: to };
   const read = await livePrepare('HandlerRead', {
     part: 'version_source',
     ...source,
+    object_type: readTypeOf(object_type),
   });
   same('source', read, await livePrepare('GetObjectVersionSource', source), to);
   const text = member(payloadOf(read), 'source');
   assert.ok(typeof text === 'string' && text !== '', `${to}: ${read.text}`);
-  const two = { object_type, content_uri_from: from, content_uri_to: to };
+  const two = {
+    object_type,
+    object_name,
+    version_id_from: from,
+    version_id_to: to,
+  };
   same(
     'diff',
-    await livePrepare('HandlerRead', { part: 'version_diff', ...two }),
+    await livePrepare('HandlerRead', {
+      part: 'version_diff',
+      ...two,
+      object_type: readTypeOf(object_type),
+    }),
     await livePrepare('GetObjectVersionDiff', two),
     from,
     to,
@@ -119,9 +118,11 @@ async function roundTrip(
   const listed = await livePrepare('HandlerRead', {
     part: 'versions',
     ...asked,
+    object_type: readTypeOf(object_type),
   });
   same('list', listed, await livePrepare('GetObjectVersions', asked));
-  await readsWhatWasListed(object_type, addressesOf(payloadOf(listed)));
+  assert.ok(!listed.text.includes('/sap/bc/adt'), listed.text);
+  await readsWhatWasListed(object_type, object_name, idsOf(payloadOf(listed)));
 }
 
 /** What a search is asked, and which of its hits a case takes. */
@@ -167,7 +168,7 @@ async function withHistory(
         detail: 'full',
       }),
     );
-    if (addressesOf(payloadOf(listed)).length > 0) return object_name;
+    if (idsOf(payloadOf(listed)).length > 0) return object_name;
   }
   return undefined;
 }
@@ -213,24 +214,25 @@ liveSuite(['onprem', 'cloud'], 'HandlerRead answers as core', () => {
       'GetObjectVersions full',
       await livePrepare('GetObjectVersions', { ...asked, detail: 'full' }),
     );
-    const addresses = addressesOf(payloadOf(full));
-    admitted('class', addresses);
-    // The terse list names every address as it is.
-    for (const address of addresses) {
-      assert.ok(terse.text.includes(address), `${address}: ${terse.text}`);
+    const ids = idsOf(payloadOf(full));
+    // The terse list names every version by its number.
+    for (const id of ids) {
+      assert.ok(terse.text.includes(id), `${id}: ${terse.text}`);
     }
-    const { from, to } = ends(addresses);
+    const { from, to } = ends(ids);
     const read = await liveCall('HandlerRead', {
       part: 'version_source',
       object_type: 'CLASS',
-      content_uri: to,
+      object_name: 'ZCL_MCP_SHARED_CLS',
+      version_id: to,
     });
     same(
       'source',
       read,
       await livePrepare('GetObjectVersionSource', {
         object_type: 'class',
-        content_uri: to,
+        object_name: 'ZCL_MCP_SHARED_CLS',
+        version_id: to,
       }),
       to,
     );
@@ -241,16 +243,18 @@ liveSuite(['onprem', 'cloud'], 'HandlerRead answers as core', () => {
     const compared = await liveCall('HandlerRead', {
       part: 'version_diff',
       object_type: 'CLASS',
-      content_uri_from: from,
-      content_uri_to: to,
+      object_name: 'ZCL_MCP_SHARED_CLS',
+      version_id_from: from,
+      version_id_to: to,
     });
     same(
       'diff',
       compared,
       await livePrepare('GetObjectVersionDiff', {
         object_type: 'class',
-        content_uri_from: from,
-        content_uri_to: to,
+        object_name: 'ZCL_MCP_SHARED_CLS',
+        version_id_from: from,
+        version_id_to: to,
       }),
       from,
       to,
@@ -342,13 +346,18 @@ liveSuite(['onprem'], 'HandlerRead answers as core, on premise', () => {
     const listed = await livePrepare('HandlerRead', {
       part: 'versions',
       ...asked,
+      object_type: readTypeOf('enhancement'),
     });
     same('list', listed, await livePrepare('GetObjectVersions', asked));
     const parts = payloadOf(listed);
     assert.ok(Array.isArray(parts) && parts.length === 2, listed.text);
     for (const part of parts) {
       assert.equal(member(part, 'object_type'), 'include', listed.text);
-      await readsWhatWasListed('include', addressesOf(part));
+      await readsWhatWasListed(
+        'include',
+        String(member(part, 'object_name')),
+        idsOf(part),
+      );
     }
   });
 });

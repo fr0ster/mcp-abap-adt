@@ -16,6 +16,7 @@ import type { HandlerContext } from '../../../handlers/interfaces';
 import { recordingConnection } from '../../helpers/recordingConnection';
 import { servedEntries } from '../../helpers/servedEntries';
 import { stateSystemKind } from '../../helpers/systemKind';
+import { versionFeedOf } from '../../helpers/versionFeed';
 
 stateSystemKind('onprem');
 
@@ -40,17 +41,23 @@ function exceptionDocument(
   );
 }
 
-/** A connection whose every version request SAP answers `status` with `data`, thrown as the HTTP connection throws it. */
-function refusing(status: number, data: string) {
+/**
+ * A connection whose requests ending in `refused` SAP answers `status` with
+ * `data`, thrown as the HTTP connection throws it; a version list before a
+ * refused content answers one version.
+ */
+function refusing(refused: string, status: number, data: string) {
   const base = recordingConnection();
   return {
     ...base,
     async makeAdtRequest<T = unknown, D = unknown>(
       options: IAbapRequestOptions,
     ): Promise<IAdtWireResponse<T, D>> {
-      if (!options.url.includes('/versions')) {
+      if (!options.url.endsWith(refused)) {
         return {
-          data: '',
+          data: options.url.endsWith('/versions')
+            ? versionFeedOf(options.url, ['00099'])
+            : '',
           status: 200,
           statusText: 'OK',
           headers: {},
@@ -68,7 +75,6 @@ function refusing(status: number, data: string) {
 }
 
 const NAME = 'ZZNOTHERE_INCLUDE_X';
-const CONTENT = `/sap/bc/adt/programs/includes/${NAME.toLowerCase()}/source/main/versions/19700101071123/00099/content`;
 
 /** Each family's list call and source call. */
 const FAMILIES = [
@@ -77,7 +83,7 @@ const FAMILIES = [
     list: ['GetObjectVersions', { object_type: 'include', object_name: NAME }],
     source: [
       'GetObjectVersionSource',
-      { object_type: 'include', content_uri: CONTENT },
+      { object_type: 'include', object_name: NAME, version_id: '99' },
     ],
   },
   {
@@ -88,7 +94,12 @@ const FAMILIES = [
     ],
     source: [
       'HandlerRead',
-      { part: 'version_source', object_type: 'INCLUDE', content_uri: CONTENT },
+      {
+        part: 'version_source',
+        object_type: 'INCLUDE',
+        object_name: NAME,
+        version_id: '99',
+      },
     ],
   },
 ] as const;
@@ -174,7 +185,7 @@ const CASES = [
     ),
     code: undefined,
     starts: (what: string) =>
-      `The timestamp in this ${what} address is other than the one in the current version list of REPS LSVRSU01 (SAP: WB_VERSIONING 006, HTTP 400): read the version list again`,
+      `The version list of REPS LSVRSU01 changed while its ${what} was read (SAP: WB_VERSIONING 006, HTTP 400): make the call again`,
   },
   {
     what: 'WB_VERSIONING 007 (400): the outdated timestamp',
@@ -187,7 +198,7 @@ const CASES = [
     ),
     code: undefined,
     starts: (what: string) =>
-      `The timestamp in this ${what} address is other than the one in the current version list of REPS LSVRSU01 (SAP: WB_VERSIONING 007, HTTP 400)`,
+      `The version list of REPS LSVRSU01 changed while its ${what} was read (SAP: WB_VERSIONING 007, HTTP 400)`,
   },
   {
     what: 'SADT_RESOURCE 002 for a Version: the version is absent',
@@ -256,15 +267,15 @@ const CASES = [
 ];
 
 for (const { family, list, source } of FAMILIES) {
-  for (const [read, call] of [
-    ['version history', list],
-    ['version source', source],
+  for (const [read, call, refused] of [
+    ['version history', list, '/versions'],
+    ['version source', source, '/content'],
   ] as const) {
     describe(`${family} ${read}: the failure read by its cause`, () => {
       for (const one of CASES) {
         it(one.what, async () => {
           const answered = await payload(call, {
-            connection: refusing(one.status, one.data),
+            connection: refusing(refused, one.status, one.data),
           });
           assert.equal(answered.code, one.code, answered.message);
           assert.ok(

@@ -386,12 +386,18 @@ pinCases([
     stand: 'recording',
     args: {
       object_type: 'check_variant',
-      content_uri:
-        '/sap/bc/adt/atc/checkvariants/zpin/versions/20260101000000/00001/content',
+      object_name: 'ZPIN',
+      version_id: '00001',
     },
-    answers: [OLD],
+    answers: [FEED, OLD],
     ran: succeeded,
     expected: [
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/atc/checkvariants/zpin/versions',
+        headers: { Accept: 'application/atom+xml;type=feed' },
+        body: undefined,
+      },
       {
         method: 'GET',
         url: '/sap/bc/adt/atc/checkvariants/zpin/versions/20260101000000/00001/content',
@@ -406,14 +412,19 @@ pinCases([
     stand: 'recording',
     args: {
       object_type: 'check_variant',
-      content_uri_from:
-        '/sap/bc/adt/atc/checkvariants/zpin/versions/20260101000000/00001/content',
-      content_uri_to:
-        '/sap/bc/adt/atc/checkvariants/zpin/versions/20260102000000/00002/content',
+      object_name: 'ZPIN',
+      version_id_from: '00001',
+      version_id_to: '00002',
     },
-    answers: [OLD, NEW],
+    answers: [FEED, OLD, NEW],
     ran: succeeded,
     expected: [
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/atc/checkvariants/zpin/versions',
+        headers: { Accept: 'application/atom+xml;type=feed' },
+        body: undefined,
+      },
       {
         method: 'GET',
         url: '/sap/bc/adt/atc/checkvariants/zpin/versions/20260101000000/00001/content',
@@ -455,12 +466,18 @@ pinCases([
     args: {
       part: 'version_source',
       object_type: 'CHECK_VARIANT',
-      content_uri:
-        '/sap/bc/adt/atc/checkvariants/zpin/versions/20260101000000/00001/content',
+      object_name: 'ZPIN',
+      version_id: '00001',
     },
-    answers: [OLD],
+    answers: [FEED, OLD],
     ran: succeeded,
     expected: [
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/atc/checkvariants/zpin/versions',
+        headers: { Accept: 'application/atom+xml;type=feed' },
+        body: undefined,
+      },
       {
         method: 'GET',
         url: '/sap/bc/adt/atc/checkvariants/zpin/versions/20260101000000/00001/content',
@@ -476,14 +493,19 @@ pinCases([
     args: {
       part: 'version_diff',
       object_type: 'CHECK_VARIANT',
-      content_uri_from:
-        '/sap/bc/adt/atc/checkvariants/zpin/versions/20260101000000/00001/content',
-      content_uri_to:
-        '/sap/bc/adt/atc/checkvariants/zpin/versions/20260102000000/00002/content',
+      object_name: 'ZPIN',
+      version_id_from: '00001',
+      version_id_to: '00002',
     },
-    answers: [OLD, NEW],
+    answers: [FEED, OLD, NEW],
     ran: succeeded,
     expected: [
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/atc/checkvariants/zpin/versions',
+        headers: { Accept: 'application/atom+xml;type=feed' },
+        body: undefined,
+      },
       {
         method: 'GET',
         url: '/sap/bc/adt/atc/checkvariants/zpin/versions/20260101000000/00001/content',

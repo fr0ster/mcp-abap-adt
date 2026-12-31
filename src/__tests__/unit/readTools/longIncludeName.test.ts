@@ -188,7 +188,7 @@ const FAMILIES = [
       ...extra,
     }),
     list: `GetObjectVersions (object_type include, object_name ${LONG})`,
-    source: 'GetObjectVersionSource (object_type include, content_uri)',
+    source: `GetObjectVersionSource (object_type include, object_name ${LONG}, version_id)`,
     foreign: 'HandlerRead',
   },
   {
@@ -200,8 +200,7 @@ const FAMILIES = [
       ...extra,
     }),
     list: `HandlerRead (object_type INCLUDE, object_name ${LONG}, part versions)`,
-    source:
-      'HandlerRead (object_type INCLUDE, part version_source, content_uri)',
+    source: `HandlerRead (object_type INCLUDE, object_name ${LONG}, part version_source, version_id)`,
     foreign: 'GetObjectVersion',
   },
 ] as const;

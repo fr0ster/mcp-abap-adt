@@ -32,20 +32,17 @@ import {
   transformationDocuments,
   typeGroupDocuments,
 } from '@mcp-abap-adt/adt-clients';
-import {
-  ADT_TYPES_CLOUD,
-  ADT_TYPES_ONPREM,
-  type AdtObjectIdentity,
-  type IAdtError,
-  type IAdtResponse,
-  type IAdtVersionable,
-  type IAdtVersionListable,
-  type IAnalyse,
+import type {
+  AdtObjectIdentity,
+  IAdtError,
+  IAdtResponse,
+  IAdtVersionable,
+  IAdtVersionListable,
+  IAnalyse,
 } from '@mcp-abap-adt/interfaces-adt';
 import type { IServerAdtClient } from '../../../lib/adtClientContract';
 import {
-  type ProjectionVariant,
-  VERSION_SOURCE_ROUTES,
+  type TableMainOf,
   VERSIONED_KINDS,
   type VersionedKind,
   type VersionListKind,
@@ -53,14 +50,16 @@ import {
 } from '../../../lib/adtProjections';
 import { ServerRefusal } from '../../../lib/auth/serverRefusal';
 import type { ServerAdtClient } from '../../../lib/clients';
-import { withLfLineEnds } from '../../../lib/handlers/sourceRange';
+import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import type { IObjectVersion } from '../../../lib/readings';
+import { libraryScriptServed } from '../../../lib/resources/libraryScript';
 import { inCheckedGroupOn } from '../../../lib/strategies/functionModuleGroup';
 import {
   resultsFor,
   type VersionFeed,
 } from '../../../lib/strategies/resultSets';
-import { carryingFailure } from '../../../lib/strategies/step';
+import { atStep, carryingFailure } from '../../../lib/strategies/step';
+import type { StepResponse } from '../../../lib/strategies/stepResponse';
 import { analyseVersionStatus } from './versionRefusal';
 
 /**
@@ -290,97 +289,95 @@ export function resolveVersionedObject(
   }
 }
 
+/** A kind whose version list SAP serves and whose versions' content it refuses. */
+export type ListOnlyKind = Exclude<VersionedKind, VersionSourceKind>;
+
 /** The object a list-only kind names, with its article. */
-const LIST_ONLY_OBJECT: Readonly<Record<VersionListKind, string>> = {
+const LIST_ONLY_OBJECT: Readonly<Record<ListOnlyKind, string>> = {
   domain: 'a domain',
   data_element: 'a data element',
+  table_type: 'a table type',
 };
 
-/** Each kind's collection, where the variant's table has the kind. */
-const VERSION_ADDRESS_TABLES: Readonly<
-  Record<
-    ProjectionVariant,
-    Partial<
-      Record<
-        (typeof VERSION_SOURCE_ROUTES)[VersionSourceKind]['api'],
-        { readonly collection: string | null }
-      >
-    >
-  >
-> = {
-  onprem: ADT_TYPES_ONPREM,
-  cloud: ADT_TYPES_CLOUD,
+/** The library script that reads the versions' content SAP refuses through ADT. */
+export const READ_VERSION_HISTORY_URI =
+  'mcp-abap://library/workaround/read-version-history.js';
+
+/** The type each kind the script reads is given to it by: the main type of the kind's code. */
+const SCRIPT_TYPES: {
+  readonly domain: TableMainOf<'DOMA/DD'>;
+  readonly data_element: TableMainOf<'DTEL/DE'>;
+} = {
+  domain: 'DOMA',
+  data_element: 'DTEL',
 };
 
-function repositoryName(segment: string | undefined): boolean {
-  if (!segment) return false;
-  const parts = segment.split('/');
-  return (
-    parts.length === 1 ||
-    (parts.length === 3 && parts[0] === '' && Boolean(parts[1] && parts[2]))
-  );
+/** The words naming the script and its call, where the caller can run it. */
+function scriptWords(
+  context: HandlerContext,
+  kind: ListOnlyKind,
+  name: string,
+): string | undefined {
+  if (
+    kind === 'table_type' ||
+    !libraryScriptServed(context, READ_VERSION_HISTORY_URI)
+  ) {
+    return undefined;
+  }
+  return `the script ${READ_VERSION_HISTORY_URI} reads it, args { name: '${name.toUpperCase()}', type: '${SCRIPT_TYPES[kind]}', version: <version id> }`;
 }
 
-/** The content address below the repository collection of the selected kind. */
-export function checkVersionContentKind(
-  address: URL,
-  variant: ProjectionVariant,
-  kind: VersionSourceKind,
-  argument: string,
-): void {
-  const collection =
-    VERSION_ADDRESS_TABLES[variant][VERSION_SOURCE_ROUTES[kind].api]
-      ?.collection;
-  const message = `${argument} must be a content address from the version history for ${kind}.`;
-  if (
-    !collection ||
-    !address.pathname.startsWith(`${collection}/`) ||
-    address.href.includes('?') ||
-    address.href.includes('#')
-  ) {
-    throw new Error(message);
-  }
-  const relative = address.pathname
-    .slice(collection.length + 1)
-    .split('/')
-    .map(decodeURIComponent);
-  if (kind === 'enhancement' && relative.shift() !== PLUGIN_SUBTYPE) {
-    throw new Error(message);
-  }
-  if (!repositoryName(relative.shift())) throw new Error(message);
-  if (
-    kind === 'function_module' &&
-    (relative.shift() !== 'fmodules' || !repositoryName(relative.shift()))
-  ) {
-    throw new Error(message);
-  }
-  const versions = relative.indexOf('versions');
-  if (
-    versions === -1 ||
-    !relative.slice(versions + 1).some((segment) => segment.length > 0) ||
-    (kind === 'function_group' &&
-      relative.some((segment) =>
-        segment.toLowerCase().split('/').includes('fmodules'),
-      ))
-  ) {
-    throw new Error(message);
-  }
+/** Whether SAP serves the version list of `kind` alone. */
+export function isListOnly(kind: VersionedKind): kind is ListOnlyKind {
+  return Object.hasOwn(LIST_ONLY_OBJECT, kind);
+}
+
+/**
+ * What a version list of a list-only kind says of its versions' content: SAP
+ * refuses it, and the script that reads it, where the caller can run it.
+ */
+export function listOnlyNote(
+  context: HandlerContext,
+  kind: ListOnlyKind,
+  name: string,
+): string {
+  return `SAP refuses the content of the versions of ${LIST_ONLY_OBJECT[kind]} through ADT: ${scriptWords(context, kind, name) ?? 'there is no version source to read or compare'}.`;
 }
 
 /**
  * What GetObjectVersionSource and GetObjectVersionDiff answer for a kind
  * whose version list alone ADT serves: SAP refuses a version's content
  * (403 `ExceptionActionNotSupported`, measured on premise 2026-12-14), so
- * nothing is sent; the guide names the version reads ADT does not serve.
+ * nothing is sent; the script that reads it is named where the caller can
+ * run it, and the guide names the version reads ADT does not serve.
  */
-export function versionContentRefused(kind: VersionListKind): string {
-  return `SAP serves the version list of ${LIST_ONLY_OBJECT[kind]} and refuses its versions' content through ADT: there is no version source to read or compare. The version reads ADT does not serve: guide workaround/version-history.`;
+export function versionContentRefused(
+  context: HandlerContext,
+  kind: VersionListKind,
+  name: string,
+): string {
+  const script = scriptWords(context, kind, name);
+  return `SAP serves the version list of ${LIST_ONLY_OBJECT[kind]} and refuses its versions' content through ADT: ${script ?? 'there is no version source to read or compare'}. The version reads ADT does not serve: guide workaround/version-history.`;
 }
+
+/** A version as an answer shows it: without its content's address. */
+export type ShownVersion = Omit<IObjectVersion, 'contentUri'>;
+
+/** `version` without its content's address, which no caller needs. */
+export function shownVersion({
+  contentUri: _contentUri,
+  ...version
+}: IObjectVersion): ShownVersion {
+  return version;
+}
+
+/** The step a version list's failure arose at. */
+const LIST_STEP = 'read versions';
 
 /**
  * Unwrap a failed version answer into the throw the version tools catch.
  *
- * `getVersions`/`getVersionSource` answer `IAdtResponse`; the tools serialised
+ * `getVersions` answers `IAdtResponse`; the tools serialised
  * that envelope as it was, and a response object serialises as `{"ok":true}` —
  * every version listing answered that and nothing else (on premise, 2026-09-26).
  */
@@ -400,24 +397,19 @@ function thrown(error: IAdtError, step: string): Error {
  * SAP's own causes (an absent object or version, an outdated timestamp) are
  * named by `analyseVersionStatus` (`versionRefusal.ts`).
  */
+export const listVersions: (
+  resolved: ResolvedVersionList,
+) => Promise<StepResponse<VersionFeed>> = atStep(
+  LIST_STEP,
+  (resolved: ResolvedVersionList) =>
+    resolved.getVersions({ analyse: analyseVersionStatus('version history') }),
+);
+
+/** `listVersions`, its failure thrown for the tools that work by throws. */
 export async function readVersions(
   resolved: ResolvedVersionList,
 ): Promise<VersionFeed> {
-  const answered = await resolved.getVersions({
-    analyse: analyseVersionStatus('version history'),
-  });
-  if (!answered.ok) throw thrown(answered.getError(), 'read versions');
+  const answered = await listVersions(resolved);
+  if (!answered.ok) throw thrown(answered.getError(), LIST_STEP);
   return answered.getResult().value;
-}
-
-/** One version's source, as the text it came as but for its CRLF line ends, answered as LF (`withLfLineEnds`). */
-export async function readVersionSource(
-  resolved: ResolvedVersionedObject,
-  contentUri: string,
-): Promise<string> {
-  const answered = await resolved.getVersionSource(contentUri, {
-    analyse: analyseVersionStatus('version source'),
-  });
-  if (!answered.ok) throw thrown(answered.getError(), 'read version source');
-  return withLfLineEnds(answered.getResult().value);
 }

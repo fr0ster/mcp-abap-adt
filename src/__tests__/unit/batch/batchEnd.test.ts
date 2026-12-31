@@ -362,7 +362,7 @@ describe('BatchEnd', () => {
     await s.close();
   });
 
-  it("an envelope answered 500: BatchEnd answers SAP's outer answer as it came, every number the same", async () => {
+  it("an envelope answered 500: BatchEnd answers SAP's outer answer, its HTML page as text, every number the same", async () => {
     const outer = () =>
       statusError(
         500,
@@ -394,7 +394,7 @@ describe('BatchEnd', () => {
       step: 'execute',
       status: 500,
       messages: summary.messages,
-      raw_body: '<html>dump placeholder</html>',
+      raw_body: 'dump placeholder',
     });
     for (const entry of await s.answers([1, 2])) {
       assert.deepStrictEqual(asAnswer(entry), answer);

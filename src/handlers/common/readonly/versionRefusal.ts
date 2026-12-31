@@ -21,8 +21,8 @@
  * Read so: `WB_VERSIONING 001` `OBJECT_NOT_FOUND`, the object named; `005`
  * ("The object type &1 is not supported") `UNSUPPORTED_OPERATION`, the type
  * named; `008` ("Permission denied to read Version of Object &1 &2") a
- * refused authorization; `006` / `007` (the list outdated) the address's
- * timestamp, the list to read again; another `WB_VERSIONING` key SAP's words
+ * refused authorization; `006` / `007` (the list outdated) a list changed
+ * since it was read, the call to make again; another `WB_VERSIONING` key SAP's words
  * with the key; `SADT_RESOURCE 002` for resource `Version`
  * `OBJECT_NOT_FOUND`, the version named; a `404` whose body is plain text
  * `UNSUPPORTED_OPERATION`, no ADT resource matching the address, SAP's text
@@ -96,7 +96,7 @@ export const analyseVersionStatus = (what: string): IAnalyse<IAdtError> => {
         case '007':
           return {
             ...read,
-            message: `The timestamp in this ${what} address is other than the one in the current version list of ${object} (${cause}): read the version list again and use the address it gives`,
+            message: `The version list of ${object} changed while its ${what} was read (${cause}): make the call again`,
           };
       }
       if (status !== 404) return verdict;

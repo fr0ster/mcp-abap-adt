@@ -229,10 +229,6 @@ const NO_OBJECT_READ: Readonly<Record<string, string>> = {
     'reads the version list, or a listed version by its own address',
   GetDdlVersionSource:
     'reads the version list, or a listed version by its own address',
-  GetFunctionModuleVersionDiff:
-    'reads the version list, or a listed version by its own address',
-  GetFunctionModuleVersionSource:
-    'reads the version list, or a listed version by its own address',
   GetInactiveObjects: 'lists the inactive objects',
   GetInterfaceVersionDiff:
     'reads the version list, or a listed version by its own address',
@@ -372,8 +368,8 @@ const SAMPLES: Readonly<Record<string, Sample>> = {
     args: {
       action: 'source',
       object_type: 'class',
-      content_uri:
-        '/sap/bc/adt/oo/classes/zcl_mcp_pin_ver/includes/main/versions/20260101000000/00001/content',
+      object_name: 'ZCL_MCP_PIN_VER',
+      version_id: '00001',
     },
   },
   // A method by the outline's ref: no outline, its include's source read.

@@ -193,12 +193,12 @@
   },
   "GetObjectVersionSource": {
    "description": "8c4f6c16557a523a161bbf39bfc29a2b832c7c103c4e5727b2d0e1f939c8007e",
-   "inputSchema": "144753372282e902331216caa7f99ecea39310919fa75ae0e3b13efb8017832a",
+   "inputSchema": "2f1cc6b7fe32253c0809931b00e291f50be57b6116aa39b877d5b195c54d72e0",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "GetObjectVersionDiff": {
    "description": "436c6bd4586d5e8b9ff30a2fede33b9f4d0f50ea65044dfcec84a9d6243e765c",
-   "inputSchema": "1d8e2ec99c0180c7fb3ec79f138ca416777ee110e872f5adb7613fb13402dcb0",
+   "inputSchema": "60f659261a51a4abc7c5a8bfb8d6acf97ae06b68ef61d146e3fe73835a84b53c",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "GetBehaviorDefinition": {

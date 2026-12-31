@@ -5,8 +5,9 @@
  *   entry's requests are transport requests, and `GetObjectsByType` alone
  *   reads a node structure;
  * - a second node structure in one envelope is refused, the first recorded;
- * - the independent requests of one call (`GetObjectVersionDiff`) share its
- *   number and go in the one envelope;
+ * - the requests of one call (`GetObjectVersionDiff`) share its
+ *   number: the version list in one envelope, the two contents, which need
+ *   its answer, together in the next;
  * - with a background strategy, a listed long read given a handle and no
  *   `background` is recorded in the main flow, no run created, while without
  *   a handle `background: true` runs it in the background; `background: true`
@@ -26,6 +27,7 @@ import { fullToolSet } from '../../../lib/toolSet';
 import { corpusBody } from '../../helpers/adtCorpus';
 import type { InnerRequest, PartAnswer } from '../../helpers/batchEnvelope';
 import { batchStand, payloadOf } from '../../helpers/batchStand';
+import { versionFeedOf } from '../../helpers/versionFeed';
 
 process.env.SAP_SYSTEM_TYPE = 'onprem';
 
@@ -148,27 +150,33 @@ describe('group B reads in an envelope', () => {
     await s.close();
   });
 
-  it("GetObjectVersionDiff's two independent requests share its number and go in the one envelope", async () => {
+  it("GetObjectVersionDiff's requests share its number: the list in one envelope, the two contents together in the next", async () => {
     const s = await batchStand({
       tools: ['GetObjectVersionDiff'],
-      part: sap('REPORT a.'),
+      part: (inner) =>
+        sap(
+          inner.url.endsWith('/versions')
+            ? versionFeedOf(inner.url, ['00001', '00002'])
+            : 'REPORT a.',
+        )(inner),
       envelopes: new InstanceEnvelopes({ keepRawParts: false }),
     });
     const handle = payloadOf(await s.call('CreateReadEnvelope'))
       .envelope_handle as string;
     const recorded = await s.call('GetObjectVersionDiff', {
       object_type: 'class',
-      content_uri_from:
-        '/sap/bc/adt/oo/classes/clas_a/includes/main/versions/00001/content',
-      content_uri_to:
-        '/sap/bc/adt/oo/classes/clas_a/includes/main/versions/00002/content',
+      object_name: 'CLAS_A',
+      version_id_from: '00001',
+      version_id_to: '00002',
       envelope_handle: handle,
     });
     assert.equal(payloadOf(recorded).number, 1);
     await s.call('ExecuteReadEnvelope', { envelope_handle: handle });
     const envelopes = s.built.flatMap((b) => b.envelopes);
-    assert.equal(envelopes.length, 1);
-    assert.equal(envelopes[0]?.parts.length, 2);
+    assert.deepStrictEqual(
+      envelopes.map(({ parts }) => parts.length),
+      [1, 2],
+    );
     await s.close();
   });
 

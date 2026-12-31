@@ -68,3 +68,20 @@ export function whyNoEnhancementVersions(name: string, type: string): string {
   }
   return `${upper} (${type}) has no version history through ADT: only a source code plugin (ENHO/XHH) has one. Read its version list with the function module SVRS_GET_VERSION_DIRECTORY_46 (object type ENHO or ENHS) from a helper class (${GUIDE}).`;
 }
+
+/**
+ * What to tell a caller who asked for a version's content of an enhancement
+ * that is no source code plugin: on premise a class enhancement's versions
+ * are those of its two includes; else as `whyNoEnhancementVersions`.
+ */
+export function whyNoPluginVersion(
+  name: string,
+  type: string,
+  variant: 'onprem' | 'cloud',
+): string {
+  if (!isClassEnhancement(type) || variant === 'cloud') {
+    return whyNoEnhancementVersions(name, type);
+  }
+  const { declarations, implementations } = classEnhancementIncludes(name);
+  return `${name.toUpperCase()} is a class enhancement (${type}): its versions are those of its program includes ${declarations} (declarations and hooks) and ${implementations} (method bodies), each read as an include by its name.`;
+}

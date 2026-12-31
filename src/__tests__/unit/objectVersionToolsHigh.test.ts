@@ -2,7 +2,7 @@
  * Unit tests (#30): per-object HIGH-LEVEL version tools.
  *  - Get<Display>Versions dispatches to the right client accessor per type and
  *    forwards the natural name param as the resolver config;
- *  - Get<Display>VersionSource forwards content_uri to getVersionSource;
+ *  - Get<Display>VersionSource reads the content of the number asked by its list entry;
  *  - the factory registers all 31 expected tool names (10 versioned types ×
  *    {Versions, VersionSource, VersionDiff}, and the table type's Versions
  *    alone: SAP refuses its version source) with the per-type available_in
@@ -113,7 +113,7 @@ describe('per-object high-level version tools (#30)', () => {
     assert.equal(data.success, true);
     assert.equal(data.object_type, 'class');
     assert.equal(data.object_name, 'ZCL_MY_CLASS');
-    assert.deepStrictEqual(data.versions, versions);
+    assert.deepStrictEqual(data.versions, [{ versionId: '00001' }]);
   });
 
   it('GetFunctionModuleVersions threads function_group_name through', async () => {
@@ -148,14 +148,26 @@ describe('per-object high-level version tools (#30)', () => {
     assert.equal(mockFmGetVersions.mock.callCount(), 0);
   });
 
-  it('GetTableVersionSource forwards content_uri to getVersionSource', async () => {
+  it('GetTableVersionSource reads the content by the address its list entry gives', async () => {
+    mockTableGetVersions.mock.mockImplementation(async () =>
+      okResponse({
+        document: '<feed/>',
+        versions: [
+          {
+            versionId: '00001',
+            contentUri:
+              '/sap/bc/adt/ddic/tables/zmy_table/source/main/versions/20260101000000/00001/content',
+          },
+        ],
+      }),
+    );
     mockTableGetVersionSource.mock.mockImplementation(async () =>
       okResponse('DEFINE TABLE zmy_table.'),
     );
 
     const result = await tool('GetTableVersionSource').handler(ctx, {
-      content_uri:
-        '/sap/bc/adt/ddic/tables/zmy_table/source/main/versions/20260101000000/00001/content',
+      table_name: 'zmy_table',
+      version_id: '00001',
     });
 
     assert.equal(result.isError, false);

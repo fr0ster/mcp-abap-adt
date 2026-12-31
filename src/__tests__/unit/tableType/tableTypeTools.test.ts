@@ -1365,7 +1365,8 @@ describe('the table-type version tools', () => {
         { connection, logger: undefined },
         {
           object_type: 'table_type',
-          content_uri: `${TTYP}/ztt_x/versions/0001`,
+          object_name: 'ZTT_X',
+          version_id: '00001',
         },
       ),
       'Invalid arguments for tool GetObjectVersionSource: ',

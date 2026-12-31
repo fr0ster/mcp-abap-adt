@@ -35,12 +35,6 @@ const USAGES = {
   data: '<?xml version="1.0" encoding="utf-8"?><usagereferences:usageReferenceResult numberOfResults="1" resultDescription="Where-Used List: ZPIN (Type Group)" referencedObjectIdentifier="" xmlns:usagereferences="http://www.sap.com/adt/ris/usageReferences"><usagereferences:referencedObjects><usagereferences:referencedObject uri="/sap/bc/adt/programs/programs/zpin_user" isResult="true" canHaveChildren="false" usageInformation="gradeDirect,includeProductive"><usagereferences:adtObject adtcore:responsible="PIN_USER" adtcore:name="ZPIN_USER" adtcore:type="PROG/P" xmlns:adtcore="http://www.sap.com/adt/core"/></usagereferences:referencedObject></usagereferences:referencedObjects></usagereferences:usageReferenceResult>',
 };
 
-/** The two versions' content URIs, as the feed names them. */
-const VER1 =
-  '/sap/bc/adt/ddic/typegroups/zpin/source/main/versions/20260101000000/00001/content';
-const VER2 =
-  '/sap/bc/adt/ddic/typegroups/zpin/source/main/versions/20260102000000/00002/content';
-
 /** The answer's text. */
 const textOf = (answer: McpResult): string => answer.content[0]?.text ?? '';
 
@@ -64,10 +58,11 @@ const answersMetadata = (answer: McpResult): void =>
 const answersAdmissible = (answer: McpResult): void =>
   assert.equal(fieldOf(answer, 'admissible'), true, textOf(answer));
 
-/** The two versions of the feed, each by its content URI. */
+/** The two versions of the feed, each by its number, and no address. */
 const answersVersions = (answer: McpResult): void => {
-  assert.ok(textOf(answer).includes(VER1), textOf(answer));
-  assert.ok(textOf(answer).includes(VER2), textOf(answer));
+  assert.ok(textOf(answer).includes('00001'), textOf(answer));
+  assert.ok(textOf(answer).includes('00002'), textOf(answer));
+  assert.ok(!textOf(answer).includes('/sap/bc/adt'), textOf(answer));
 };
 
 /** One version's source. */
@@ -250,12 +245,20 @@ pinCases([
     variant: 'onprem',
     stand: 'recording',
     args: {
-      content_uri:
-        '/sap/bc/adt/ddic/typegroups/zpin/source/main/versions/20260101000000/00001/content',
+      type_group_name: 'ZPIN',
+      version_id: '00001',
     },
-    answers: [SOURCE],
+    answers: [FEED, SOURCE],
     ran: answersVersionSource,
     expected: [
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/ddic/typegroups/ZPIN/source/main/versions',
+        headers: {
+          Accept: 'application/atom+xml;type=feed',
+        },
+        body: undefined,
+      },
       {
         method: 'GET',
         url: '/sap/bc/adt/ddic/typegroups/zpin/source/main/versions/20260101000000/00001/content',
@@ -272,12 +275,20 @@ pinCases([
     stand: 'recording',
     args: {
       object_type: 'type_group',
-      content_uri:
-        '/sap/bc/adt/ddic/typegroups/zpin/source/main/versions/20260101000000/00001/content',
+      object_name: 'ZPIN',
+      version_id: '00001',
     },
-    answers: [SOURCE],
+    answers: [FEED, SOURCE],
     ran: answersVersionSource,
     expected: [
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/ddic/typegroups/ZPIN/source/main/versions',
+        headers: {
+          Accept: 'application/atom+xml;type=feed',
+        },
+        body: undefined,
+      },
       {
         method: 'GET',
         url: '/sap/bc/adt/ddic/typegroups/zpin/source/main/versions/20260101000000/00001/content',
@@ -293,14 +304,21 @@ pinCases([
     variant: 'onprem',
     stand: 'recording',
     args: {
-      content_uri_from:
-        '/sap/bc/adt/ddic/typegroups/zpin/source/main/versions/20260101000000/00001/content',
-      content_uri_to:
-        '/sap/bc/adt/ddic/typegroups/zpin/source/main/versions/20260102000000/00002/content',
+      type_group_name: 'ZPIN',
+      version_id_from: '00001',
+      version_id_to: '00002',
     },
-    answers: [SOURCE, SOURCE_NEW],
+    answers: [FEED, SOURCE, SOURCE_NEW],
     ran: answersDiff,
     expected: [
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/ddic/typegroups/ZPIN/source/main/versions',
+        headers: {
+          Accept: 'application/atom+xml;type=feed',
+        },
+        body: undefined,
+      },
       {
         method: 'GET',
         url: '/sap/bc/adt/ddic/typegroups/zpin/source/main/versions/20260101000000/00001/content',
@@ -325,14 +343,21 @@ pinCases([
     stand: 'recording',
     args: {
       object_type: 'type_group',
-      content_uri_from:
-        '/sap/bc/adt/ddic/typegroups/zpin/source/main/versions/20260101000000/00001/content',
-      content_uri_to:
-        '/sap/bc/adt/ddic/typegroups/zpin/source/main/versions/20260102000000/00002/content',
+      object_name: 'ZPIN',
+      version_id_from: '00001',
+      version_id_to: '00002',
     },
-    answers: [SOURCE, SOURCE_NEW],
+    answers: [FEED, SOURCE, SOURCE_NEW],
     ran: answersDiff,
     expected: [
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/ddic/typegroups/ZPIN/source/main/versions',
+        headers: {
+          Accept: 'application/atom+xml;type=feed',
+        },
+        body: undefined,
+      },
       {
         method: 'GET',
         url: '/sap/bc/adt/ddic/typegroups/zpin/source/main/versions/20260101000000/00001/content',
@@ -505,12 +530,20 @@ pinCases([
     variant: 'cloud',
     stand: 'recording',
     args: {
-      content_uri:
-        '/sap/bc/adt/ddic/typegroups/zpin/source/main/versions/20260101000000/00001/content',
+      type_group_name: 'ZPIN',
+      version_id: '00001',
     },
-    answers: [SOURCE],
+    answers: [FEED, SOURCE],
     ran: answersVersionSource,
     expected: [
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/ddic/typegroups/ZPIN/source/main/versions',
+        headers: {
+          Accept: 'application/atom+xml;type=feed',
+        },
+        body: undefined,
+      },
       {
         method: 'GET',
         url: '/sap/bc/adt/ddic/typegroups/zpin/source/main/versions/20260101000000/00001/content',
@@ -527,12 +560,20 @@ pinCases([
     stand: 'recording',
     args: {
       object_type: 'type_group',
-      content_uri:
-        '/sap/bc/adt/ddic/typegroups/zpin/source/main/versions/20260101000000/00001/content',
+      object_name: 'ZPIN',
+      version_id: '00001',
     },
-    answers: [SOURCE],
+    answers: [FEED, SOURCE],
     ran: answersVersionSource,
     expected: [
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/ddic/typegroups/ZPIN/source/main/versions',
+        headers: {
+          Accept: 'application/atom+xml;type=feed',
+        },
+        body: undefined,
+      },
       {
         method: 'GET',
         url: '/sap/bc/adt/ddic/typegroups/zpin/source/main/versions/20260101000000/00001/content',
@@ -548,14 +589,21 @@ pinCases([
     variant: 'cloud',
     stand: 'recording',
     args: {
-      content_uri_from:
-        '/sap/bc/adt/ddic/typegroups/zpin/source/main/versions/20260101000000/00001/content',
-      content_uri_to:
-        '/sap/bc/adt/ddic/typegroups/zpin/source/main/versions/20260102000000/00002/content',
+      type_group_name: 'ZPIN',
+      version_id_from: '00001',
+      version_id_to: '00002',
     },
-    answers: [SOURCE, SOURCE_NEW],
+    answers: [FEED, SOURCE, SOURCE_NEW],
     ran: answersDiff,
     expected: [
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/ddic/typegroups/ZPIN/source/main/versions',
+        headers: {
+          Accept: 'application/atom+xml;type=feed',
+        },
+        body: undefined,
+      },
       {
         method: 'GET',
         url: '/sap/bc/adt/ddic/typegroups/zpin/source/main/versions/20260101000000/00001/content',
@@ -580,14 +628,21 @@ pinCases([
     stand: 'recording',
     args: {
       object_type: 'type_group',
-      content_uri_from:
-        '/sap/bc/adt/ddic/typegroups/zpin/source/main/versions/20260101000000/00001/content',
-      content_uri_to:
-        '/sap/bc/adt/ddic/typegroups/zpin/source/main/versions/20260102000000/00002/content',
+      object_name: 'ZPIN',
+      version_id_from: '00001',
+      version_id_to: '00002',
     },
-    answers: [SOURCE, SOURCE_NEW],
+    answers: [FEED, SOURCE, SOURCE_NEW],
     ran: answersDiff,
     expected: [
+      {
+        method: 'GET',
+        url: '/sap/bc/adt/ddic/typegroups/ZPIN/source/main/versions',
+        headers: {
+          Accept: 'application/atom+xml;type=feed',
+        },
+        body: undefined,
+      },
       {
         method: 'GET',
         url: '/sap/bc/adt/ddic/typegroups/zpin/source/main/versions/20260101000000/00001/content',

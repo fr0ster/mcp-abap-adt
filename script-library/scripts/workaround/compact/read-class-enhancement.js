@@ -337,7 +337,7 @@ function readOutput(output) {
  */
 const ADT = {
   versions: (include) => ['HandlerRead', { object_type: 'INCLUDE', object_name: include, part: 'versions', detail: 'full' }],
-  content: (uri) => ['HandlerRead', { object_type: 'INCLUDE', part: 'version_source', content_uri: uri, detail: 'terse' }],
+  content: (include, id) => ['HandlerRead', { object_type: 'INCLUDE', object_name: include, part: 'version_source', version_id: id, detail: 'terse' }],
 };
 
 /** The code of the version history's answer for an include that is not on the system. */
@@ -356,7 +356,7 @@ async function sourceByAdt(include) {
   if (!Array.isArray(listed)) throw new Error(`${include}: ${tool} listed no versions`);
   const active = listed.find((version) => Number(version.versionId) === 0);
   if (active === undefined) return undefined;
-  const content = await call(...ADT.content(active.contentUri));
+  const content = await call(...ADT.content(include, active.versionId));
   if (typeof content.source !== 'string') throw new Error(`${include}: ${tool} gave no source of the active version`);
   took('adt');
   return content.source.split('\n').map((line) => line.trimEnd());

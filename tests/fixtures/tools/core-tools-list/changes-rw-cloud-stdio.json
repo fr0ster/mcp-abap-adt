@@ -81,12 +81,12 @@
   },
   "GetObjectVersionSource": {
    "description": "8c4f6c16557a523a161bbf39bfc29a2b832c7c103c4e5727b2d0e1f939c8007e",
-   "inputSchema": "d73db0390f6208bf2b639adf493274960e23a0972db108eb02013e8c2f017fb0",
+   "inputSchema": "94beaf55fc410683c127c73de21b5f0e8329a1b8750210ed0da759205400cd8a",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "GetObjectVersionDiff": {
    "description": "436c6bd4586d5e8b9ff30a2fede33b9f4d0f50ea65044dfcec84a9d6243e765c",
-   "inputSchema": "6072d26a63a3c15120e183b2a793bd28a0316ba1c88c92f5f97c7eda5cf73cf0",
+   "inputSchema": "40547e40fd31f70e9573a5ed329bc1e262f1db25ab87b663fd1c2a787727405f",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "GetDdicFields": {

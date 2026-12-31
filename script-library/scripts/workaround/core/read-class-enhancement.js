@@ -341,7 +341,7 @@ function readOutput(output) {
  */
 const ADT = {
   versions: (include) => ['GetObjectVersions', { object_type: 'include', object_name: include, detail: 'full' }],
-  content: (uri) => ['GetObjectVersionSource', { object_type: 'include', content_uri: uri, detail: 'medium' }],
+  content: (include, id) => ['GetObjectVersionSource', { object_type: 'include', object_name: include, version_id: id }],
 };
 
 /** The code of the version history's answer for an include that is not on the system. */
@@ -360,7 +360,7 @@ async function sourceByAdt(include) {
   if (!Array.isArray(listed)) throw new Error(`${include}: ${tool} listed no versions`);
   const active = listed.find((version) => Number(version.versionId) === 0);
   if (active === undefined) return undefined;
-  const content = await call(...ADT.content(active.contentUri));
+  const content = await call(...ADT.content(include, active.versionId));
   if (typeof content.source !== 'string') throw new Error(`${include}: ${tool} gave no source of the active version`);
   took('adt');
   return content.source.split('\n').map((line) => line.trimEnd());

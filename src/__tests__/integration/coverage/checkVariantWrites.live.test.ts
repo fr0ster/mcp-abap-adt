@@ -88,14 +88,14 @@ async function variantRead(name: string): Promise<unknown> {
   return payloadOf(succeeded('GetCheckVariant', answer));
 }
 
-/** The newest and the oldest version a listing answered, by address. */
+/** The newest and the oldest version a listing answered, by number. */
 function ends(listed: LiveAnswer): { to: string; from: string } {
   const versions = member(payloadOf(listed), 'versions');
   assert.ok(Array.isArray(versions) && versions.length > 0, listed.text);
   console.log(`[check variants] ${versions.length} version(s)`);
   return {
-    to: String(member(versions[0], 'contentUri')),
-    from: String(member(versions[versions.length - 1], 'contentUri')),
+    to: String(member(versions[0], 'versionId')),
+    from: String(member(versions[versions.length - 1], 'versionId')),
   };
 }
 
@@ -216,13 +216,15 @@ liveSuite(['onprem'], 'A check variant of the run, written', () => {
     const { to, from } = ends(succeeded('GetObjectVersions', versions));
     const read = await liveCall('GetObjectVersionSource', {
       object_type: 'check_variant',
-      content_uri: to,
+      object_name: CORE,
+      version_id: to,
     });
     holdsCheck(succeeded('GetObjectVersionSource', read), PATTERN);
     const diff = await liveCall('GetObjectVersionDiff', {
       object_type: 'check_variant',
-      content_uri_from: from,
-      content_uri_to: to,
+      object_name: CORE,
+      version_id_from: from,
+      version_id_to: to,
     });
     succeeded('GetObjectVersionDiff', diff);
 
@@ -346,14 +348,16 @@ liveSuite(['onprem'], 'A check variant of the run, written', () => {
     const read = await liveCall('HandlerRead', {
       part: 'version_source',
       object_type: 'CHECK_VARIANT',
-      content_uri: to,
+      object_name: COMPACT,
+      version_id: to,
     });
     holdsCheck(succeeded('version_source', read), PATTERN);
     const diff = await liveCall('HandlerRead', {
       part: 'version_diff',
       object_type: 'CHECK_VARIANT',
-      content_uri_from: from,
-      content_uri_to: to,
+      object_name: COMPACT,
+      version_id_from: from,
+      version_id_to: to,
     });
     succeeded('version_diff', diff);
 

@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased] - 2026-12-31
+## [Unreleased] - 2027-01-01
 
 ### Added
 
@@ -436,6 +436,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **A version is named by its object and its number, not by an SAP address** (2027-01-01, owner, `@mcp-abap-adt/lib`, `@mcp-abap-adt/guides`, `@mcp-abap-adt/script-library`), core and compact: `GetObjectVersionSource`, `GetObjectVersionDiff`, `Get<Type>VersionSource`, `Get<Type>VersionDiff` and the `HandlerRead` parts `version_source`, `version_diff` take the object's name with `version_id` (`version_id_from`, `version_id_to`), the number as the version list answers it, in place of `content_uri` (`content_uri_from`, `content_uri_to`); a number the list does not hold is answered with the numbers it holds; no answer but `detail: "raw"` shows a version's address; the version list of a domain, a data element or a table type says that SAP refuses their content.
 - **Smaller answers: the excerpts, the collected facts, an HTML error page** (2026-12-31, bench), core and compact:
   - `analysis/excerpt.js` names the include once, on a line `## <include>` wherever it changes, and then writes `<line>: <text>`, in its data and with `format: 'lines'`: the form the corpus stores code in. The name stood on every line, 15% of the answers measured.
   - `analysis/collect-facts.js`: `next` no longer repeats the resources `resources` lists, but the one to read first; `counts` no longer repeats the rows by table, which are in `tables`.

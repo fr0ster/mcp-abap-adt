@@ -2,7 +2,7 @@
  * The generated per-type version tools (`objectVersionTools.ts`), live, on
  * both systems: for each versioned type, `Get<Type>Versions` lists the
  * version history of an object, `Get<Type>VersionSource` reads the source
- * of a version it lists, and `Get<Type>VersionDiff` compares two of them
+ * of a version it lists, by its number, and `Get<Type>VersionDiff` compares two of them
  * (the oldest and the newest; one version compared with itself where the
  * history holds one). The table type has its version list alone.
  *
@@ -39,18 +39,19 @@ import {
 const SUFFIX = randomBytes(2).toString('hex').toUpperCase();
 const TABLE_TYPE = `ZMCP_VT_${SUFFIX}`;
 
-/** The versions a list answered: each one's contentUri. */
-function contentUris(answer: LiveAnswer): string[] {
+/** The versions a list answered: each one's number, and no address. */
+function versionIds(answer: LiveAnswer): string[] {
   const versions = member(payloadOf(answer), 'versions');
   if (!Array.isArray(versions) || versions.length === 0) {
     throw new Error(`no versions: ${answer.text}`);
   }
+  assert.ok(!answer.text.includes('/sap/bc/adt'), answer.text);
   return versions.map((version) => {
-    const uri = member(version, 'contentUri');
-    if (typeof uri !== 'string' || uri === '') {
-      throw new Error(`a version without contentUri: ${answer.text}`);
+    const id = member(version, 'versionId');
+    if (typeof id !== 'string' || id === '') {
+      throw new Error(`a version without versionId: ${answer.text}`);
     }
-    return uri;
+    return id;
   });
 }
 
@@ -64,9 +65,9 @@ function sourceOf(answer: LiveAnswer): string {
 }
 
 /** The oldest and the newest version: the last and the first listed. */
-function ends(uris: readonly string[]): { from: string; to: string } {
-  const to = uris[0];
-  const from = uris.at(-1);
+function ends(ids: readonly string[]): { from: string; to: string } {
+  const to = ids[0];
+  const from = ids.at(-1);
   if (to === undefined || from === undefined) throw new Error('no versions');
   return { from, to };
 }
@@ -74,8 +75,8 @@ function ends(uris: readonly string[]): { from: string; to: string } {
 /** A diff answered its two versions and whether they are identical. */
 function expectDiff(answer: LiveAnswer, from: string, to: string): void {
   const payload = payloadOf(answer);
-  assert.equal(member(payload, 'content_uri_from'), from);
-  assert.equal(member(payload, 'content_uri_to'), to);
+  assert.equal(member(payload, 'version_id_from'), from);
+  assert.equal(member(payload, 'version_id_to'), to);
   assert.equal(typeof member(payload, 'identical'), 'boolean');
   if (from === to) assert.equal(member(payload, 'identical'), true);
 }
@@ -93,17 +94,21 @@ liveSuite(['onprem', 'cloud'], 'The per-type version tools', () => {
     const listed = await liveCall('GetClassVersions', {
       class_name: 'ZCL_MCP_SHARED_CLS',
     });
-    const uris = contentUris(succeeded('GetClassVersions', listed));
-    const { from, to } = ends(uris);
-    const read = await liveCall('GetClassVersionSource', { content_uri: to });
+    const ids = versionIds(succeeded('GetClassVersions', listed));
+    const { from, to } = ends(ids);
+    const read = await liveCall('GetClassVersionSource', {
+      class_name: 'ZCL_MCP_SHARED_CLS',
+      version_id: to,
+    });
     assert.ok(
       sourceOf(succeeded('GetClassVersionSource', read))
         .toLowerCase()
         .includes('class zcl_mcp_shared_cls'),
     );
     const diff = await liveCall('GetClassVersionDiff', {
-      content_uri_from: from,
-      content_uri_to: to,
+      class_name: 'ZCL_MCP_SHARED_CLS',
+      version_id_from: from,
+      version_id_to: to,
     });
     expectDiff(succeeded('GetClassVersionDiff', diff), from, to);
   });
@@ -113,10 +118,11 @@ liveSuite(['onprem', 'cloud'], 'The per-type version tools', () => {
       interface_name: 'ZIF_MCP_SHARED',
     });
     const { from, to } = ends(
-      contentUris(succeeded('GetInterfaceVersions', listed)),
+      versionIds(succeeded('GetInterfaceVersions', listed)),
     );
     const read = await liveCall('GetInterfaceVersionSource', {
-      content_uri: to,
+      interface_name: 'ZIF_MCP_SHARED',
+      version_id: to,
     });
     assert.ok(
       sourceOf(succeeded('GetInterfaceVersionSource', read))
@@ -124,8 +130,9 @@ liveSuite(['onprem', 'cloud'], 'The per-type version tools', () => {
         .includes('interface zif_mcp_shared'),
     );
     const diff = await liveCall('GetInterfaceVersionDiff', {
-      content_uri_from: from,
-      content_uri_to: to,
+      interface_name: 'ZIF_MCP_SHARED',
+      version_id_from: from,
+      version_id_to: to,
     });
     expectDiff(succeeded('GetInterfaceVersionDiff', diff), from, to);
   });
@@ -136,10 +143,12 @@ liveSuite(['onprem', 'cloud'], 'The per-type version tools', () => {
       function_group_name: 'ZMCP_SHR_FGRP',
     });
     const { from, to } = ends(
-      contentUris(succeeded('GetFunctionModuleVersions', listed)),
+      versionIds(succeeded('GetFunctionModuleVersions', listed)),
     );
     const read = await liveCall('GetFunctionModuleVersionSource', {
-      content_uri: to,
+      function_module_name: 'Z_MCP_SHR_FM',
+      function_group_name: 'ZMCP_SHR_FGRP',
+      version_id: to,
     });
     assert.ok(
       sourceOf(succeeded('GetFunctionModuleVersionSource', read))
@@ -147,8 +156,10 @@ liveSuite(['onprem', 'cloud'], 'The per-type version tools', () => {
         .includes('function z_mcp_shr_fm'),
     );
     const diff = await liveCall('GetFunctionModuleVersionDiff', {
-      content_uri_from: from,
-      content_uri_to: to,
+      function_module_name: 'Z_MCP_SHR_FM',
+      function_group_name: 'ZMCP_SHR_FGRP',
+      version_id_from: from,
+      version_id_to: to,
     });
     expectDiff(succeeded('GetFunctionModuleVersionDiff', diff), from, to);
   });
@@ -158,17 +169,21 @@ liveSuite(['onprem', 'cloud'], 'The per-type version tools', () => {
       table_name: 'ZMCP_SHR_RTABL',
     });
     const { from, to } = ends(
-      contentUris(succeeded('GetTableVersions', listed)),
+      versionIds(succeeded('GetTableVersions', listed)),
     );
-    const read = await liveCall('GetTableVersionSource', { content_uri: to });
+    const read = await liveCall('GetTableVersionSource', {
+      table_name: 'ZMCP_SHR_RTABL',
+      version_id: to,
+    });
     assert.ok(
       sourceOf(succeeded('GetTableVersionSource', read))
         .toLowerCase()
         .includes('define table zmcp_shr_rtabl'),
     );
     const diff = await liveCall('GetTableVersionDiff', {
-      content_uri_from: from,
-      content_uri_to: to,
+      table_name: 'ZMCP_SHR_RTABL',
+      version_id_from: from,
+      version_id_to: to,
     });
     expectDiff(succeeded('GetTableVersionDiff', diff), from, to);
   });
@@ -178,10 +193,11 @@ liveSuite(['onprem', 'cloud'], 'The per-type version tools', () => {
       structure_name: 'ZMCP_SHR_STRUCT',
     });
     const { from, to } = ends(
-      contentUris(succeeded('GetStructureVersions', listed)),
+      versionIds(succeeded('GetStructureVersions', listed)),
     );
     const read = await liveCall('GetStructureVersionSource', {
-      content_uri: to,
+      structure_name: 'ZMCP_SHR_STRUCT',
+      version_id: to,
     });
     assert.ok(
       sourceOf(succeeded('GetStructureVersionSource', read))
@@ -189,8 +205,9 @@ liveSuite(['onprem', 'cloud'], 'The per-type version tools', () => {
         .includes('define structure zmcp_shr_struct'),
     );
     const diff = await liveCall('GetStructureVersionDiff', {
-      content_uri_from: from,
-      content_uri_to: to,
+      structure_name: 'ZMCP_SHR_STRUCT',
+      version_id_from: from,
+      version_id_to: to,
     });
     expectDiff(succeeded('GetStructureVersionDiff', diff), from, to);
   });
@@ -199,16 +216,20 @@ liveSuite(['onprem', 'cloud'], 'The per-type version tools', () => {
     const listed = await liveCall('GetDdlVersions', {
       ddl_name: 'ZMCP_SHR_I_ROOT',
     });
-    const { from, to } = ends(contentUris(succeeded('GetDdlVersions', listed)));
-    const read = await liveCall('GetDdlVersionSource', { content_uri: to });
+    const { from, to } = ends(versionIds(succeeded('GetDdlVersions', listed)));
+    const read = await liveCall('GetDdlVersionSource', {
+      ddl_name: 'ZMCP_SHR_I_ROOT',
+      version_id: to,
+    });
     assert.ok(
       sourceOf(succeeded('GetDdlVersionSource', read))
         .toLowerCase()
         .includes('zmcp_shr_i_root'),
     );
     const diff = await liveCall('GetDdlVersionDiff', {
-      content_uri_from: from,
-      content_uri_to: to,
+      ddl_name: 'ZMCP_SHR_I_ROOT',
+      version_id_from: from,
+      version_id_to: to,
     });
     expectDiff(succeeded('GetDdlVersionDiff', diff), from, to);
   });
@@ -218,10 +239,11 @@ liveSuite(['onprem', 'cloud'], 'The per-type version tools', () => {
       behavior_definition_name: 'ZMCP_SHR_I_ROOT',
     });
     const { from, to } = ends(
-      contentUris(succeeded('GetBehaviorDefinitionVersions', listed)),
+      versionIds(succeeded('GetBehaviorDefinitionVersions', listed)),
     );
     const read = await liveCall('GetBehaviorDefinitionVersionSource', {
-      content_uri: to,
+      behavior_definition_name: 'ZMCP_SHR_I_ROOT',
+      version_id: to,
     });
     assert.ok(
       sourceOf(succeeded('GetBehaviorDefinitionVersionSource', read))
@@ -229,8 +251,9 @@ liveSuite(['onprem', 'cloud'], 'The per-type version tools', () => {
         .includes('zmcp_shr_i_root'),
     );
     const diff = await liveCall('GetBehaviorDefinitionVersionDiff', {
-      content_uri_from: from,
-      content_uri_to: to,
+      behavior_definition_name: 'ZMCP_SHR_I_ROOT',
+      version_id_from: from,
+      version_id_to: to,
     });
     expectDiff(succeeded('GetBehaviorDefinitionVersionDiff', diff), from, to);
   });
@@ -240,10 +263,11 @@ liveSuite(['onprem', 'cloud'], 'The per-type version tools', () => {
       metadata_extension_name: 'ZC_MCP_SHR_DDLX',
     });
     const { from, to } = ends(
-      contentUris(succeeded('GetMetadataExtensionVersions', listed)),
+      versionIds(succeeded('GetMetadataExtensionVersions', listed)),
     );
     const read = await liveCall('GetMetadataExtensionVersionSource', {
-      content_uri: to,
+      metadata_extension_name: 'ZC_MCP_SHR_DDLX',
+      version_id: to,
     });
     assert.ok(
       sourceOf(succeeded('GetMetadataExtensionVersionSource', read))
@@ -251,8 +275,9 @@ liveSuite(['onprem', 'cloud'], 'The per-type version tools', () => {
         .includes('annotate entity zmcp_shr_c_root'),
     );
     const diff = await liveCall('GetMetadataExtensionVersionDiff', {
-      content_uri_from: from,
-      content_uri_to: to,
+      metadata_extension_name: 'ZC_MCP_SHR_DDLX',
+      version_id_from: from,
+      version_id_to: to,
     });
     expectDiff(succeeded('GetMetadataExtensionVersionDiff', diff), from, to);
   });
@@ -263,15 +288,17 @@ liveSuite(['onprem', 'cloud'], 'The per-type version tools', () => {
       program_name: program,
     });
     const { from, to } = ends(
-      contentUris(succeeded('GetProgramVersions', listed)),
+      versionIds(succeeded('GetProgramVersions', listed)),
     );
     const read = await liveCall('GetProgramVersionSource', {
-      content_uri: to,
+      program_name: program,
+      version_id: to,
     });
     assert.ok(sourceOf(succeeded('GetProgramVersionSource', read)).length > 0);
     const diff = await liveCall('GetProgramVersionDiff', {
-      content_uri_from: from,
-      content_uri_to: to,
+      program_name: program,
+      version_id_from: from,
+      version_id_to: to,
     });
     expectDiff(succeeded('GetProgramVersionDiff', diff), from, to);
   });
@@ -302,7 +329,7 @@ liveSuite(['onprem', 'cloud'], 'The per-type version tools', () => {
     const listed = await liveCall('GetTableTypeVersions', {
       table_type_name: TABLE_TYPE,
     });
-    contentUris(succeeded('GetTableTypeVersions', listed));
+    versionIds(succeeded('GetTableTypeVersions', listed));
     assert.equal(member(payloadOf(listed), 'object_name'), TABLE_TYPE);
   });
 });

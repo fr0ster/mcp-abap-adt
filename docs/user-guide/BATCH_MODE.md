@@ -748,7 +748,7 @@ from the module's metadata, read first.
 | `HandlerRead` | when the call reads a table's or a structure's components | one request: GET the object's element info (as the full set's GetDdicFields) |
 | `HandlerRead` | when object_type is RUNTIME_PROFILE | traces: GET /sap/bc/adt/runtime/traces/abaptraces; hitlist, statements, db_accesses: GET …/runtime/traces/abaptraces/{id}/hitlist, /statements or /dbAccesses (mode analyze: summarised locally) |
 | `HandlerRead` | when part is versions and object_type is any value but FUNCTION_MODULE, ENHANCEMENT_IMPLEMENTATION | one request: GET the object's version feed; function modules and enhancements can need dependent requests |
-| `HandlerRead` | when part is one of version_source, version_diff and object_type is any value but DOMAIN, DATA_ELEMENT, TABLE_TYPE | one request for source or two independent requests for diff: GET each content URI given |
+| `HandlerRead` | when part is one of version_source, version_diff and object_type is any value but DOMAIN, DATA_ELEMENT, TABLE_TYPE | GET of the object's version feed (a function module's metadata before it), then, in a later envelope, GET of the version named, or of the two compared, sent together |
 | `HandlerRead` | when part is metadata (absent reads as metadata for CHECK_VARIANT) and object_type is CHECK_VARIANT | a check variant: GET /sap/bc/adt/atc/checkvariants/{name}?version=…; when SAP answers that nothing is there POST /sap/bc/adt/datapreview/freestyle, the classic variant's tables; each step in a later envelope |
 | `HandlerRead` | when part is outline | outline: GET …/objectstructure, after the metadata read its URL is built from where the object needs one (a class needs none: one request, measured 2026-12-29); each step in a later envelope |
 | `HandlerRead` | when part is elements | elements: GET …/objectstructure, then GET of the source (or its ranges) the elements named in it are read from; each step in a later envelope |
@@ -849,10 +849,10 @@ from the module's metadata, read first.
 | `GetObjectOutline` | when view is given | a view (kinds, parts): GET …/objectstructure, then GET of the source (or its ranges) the elements named in it are read from; each step in a later envelope |
 | `GetObjectsByType` | every call | one request: POST /sap/bc/adt/repository/nodestructure for the one node asked; at most one per envelope |
 | `GetObjectStructure` | every call | one request: GET /sap/bc/adt/repository/objectstructure for the object |
-| `GetObjectVersionDiff` | when object_type is any value but domain, data_element | two independent requests under one number: GET each of the two content_uri given, compared locally |
+| `GetObjectVersionDiff` | when object_type is any value but domain, data_element | GET of the object's version feed (a function module's metadata before it), then GET of the two versions named, sent together in a later envelope, compared locally |
 | `GetObjectVersions` | when object_type is any value but function_module, enhancement | one request: GET the object's version feed |
 | `GetObjectVersions` | when object_type is one of function_module, enhancement | versions of a function module: GET of its metadata (naming its group), then GET of the version feed built from it; of an enhancement implementation, GET of its version feed and the reads its answer names; each step in a later envelope |
-| `GetObjectVersionSource` | when object_type is any value but domain, data_element | one request: GET the content_uri given |
+| `GetObjectVersionSource` | when object_type is any value but domain, data_element | GET of the object's version feed (a function module's metadata before it), then GET of the version named, in a later envelope |
 | `GetPackage` | every call | one request: GET the package's metadata document at the version asked |
 | `GetProgram` | every call | one request: GET the program's source, or with part metadata its metadata document, at the version asked |
 | `GetServiceBinding` | every call | one request: GET the active service binding, or with part metadata its metadata document |

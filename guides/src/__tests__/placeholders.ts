@@ -6,7 +6,6 @@ import type { JsonObject } from '../../../script-runs/src/runner/wire';
 import { REPO_KEY } from '../../../src/__tests__/helpers/abapGitSap';
 import type { JsonObject as Example } from '../useCases/types';
 
-const VERSIONS = '/sap/bc/adt/oo/classes/zcl_demo/includes/main/versions';
 const STATE = 'Zm9vYmFyYmF6cXV4Zm9vYmFyYmF6cXV4';
 const DUMP =
   '20261220101500demohost_DEV_00                      DEVELOPER   100        7';
@@ -20,23 +19,12 @@ const METADATA =
 /** A value of its kind for every placeholder the calls hold, as an answer before it gives one. */
 export const VALUES: ReadonlyMap<string, string> = new Map([
   ['<check from the list of checks>', 'CL_DEMO_CHECK'],
-  ['<content_uri from the list>', `${VERSIONS}/20261219101500/00001/content`],
-  [
-    '<content_uri of the newer version>',
-    `${VERSIONS}/20261220101500/00002/content`,
-  ],
-  [
-    '<content_uri of the older version>',
-    `${VERSIONS}/20261219101500/00001/content`,
-  ],
-  [
-    '<newer content_uri from the list>',
-    `${VERSIONS}/20261220101500/00002/content`,
-  ],
-  [
-    '<older content_uri from the list>',
-    `${VERSIONS}/20261219101500/00001/content`,
-  ],
+  ['<version_id from the list>', '00001'],
+  ['<version_id of the newer version>', '00000'],
+  ['<version_id of the older version>', '00001'],
+  ['<newer version_id from the list>', '00000'],
+  ['<older version_id from the list>', '00001'],
+  ['<include from the list>', 'ZDEMO_CLASS_ENH===============EIMP'],
   ['<debuggee_id>', '080027A1B2C31EEF8C9D0E1F2A3B4C5D'],
   ['<debuggee_id of the break event>', '080027A1B2C31EEF8C9D0E1F2A3B4C5D'],
   ['<link from the list>', '/sap/bc/adt/gw/errorlog/Backend%20Error/0A1B2C3D'],

@@ -1,10 +1,10 @@
 /**
  * Unit tests (#30): version-diff tools.
- *  - generic GetObjectVersionDiff fetches BOTH content_uris via getVersionSource
+ *  - generic GetObjectVersionDiff reads the list once and BOTH contents via getVersionSource
  *    and returns a unified diff with changed lines + identical:false when the
  *    sources differ, identical:true when equal;
  *  - per-object GetClassVersionDiff is registered in the HighLevel group with the
- *    right available_in and forwards both content_uris;
+ *    right available_in and reads both versions;
  *  - an unknown object_type returns an error.
  * SAP-free via a mocked AdtClient.
  */
@@ -43,6 +43,23 @@ mock.method(clients, 'adtClientOf', () => ({
 
 const ctx = { connection: {}, logger: undefined } as any;
 
+/** The list of the class's two versions. */
+const LISTED = {
+  document: '<feed/>',
+  versions: [
+    {
+      versionId: '00002',
+      contentUri:
+        '/sap/bc/adt/oo/classes/zcl_x/includes/main/versions/20260102000000/00002/content',
+    },
+    {
+      versionId: '00001',
+      contentUri:
+        '/sap/bc/adt/oo/classes/zcl_x/includes/main/versions/20260101000000/00001/content',
+    },
+  ],
+};
+
 function payload(result: any) {
   const text =
     (result.content.find((c: any) => c.type === 'text') as any)?.text || '';
@@ -60,26 +77,28 @@ function tool(name: string) {
 beforeEach(() => {
   mockClassGetVersionSource = mock.fn<(...args: any[]) => any>();
   mockGetClass = mock.fn<(...args: any[]) => any>(() => ({
+    getVersions: async () => okResponse(LISTED),
     getVersionSource: mockClassGetVersionSource,
   }));
 });
 
 describe('version diff tools (#30)', () => {
-  it('takes a connected-system path for a named version read', async () => {
+  it('takes a version number, never an address', async () => {
     const source = await tool('GetClassVersionSource').handler(ctx, {
-      content_uri: '//example.invalid/version',
+      class_name: 'ZCL_X',
+      version_id: '//example.invalid/version',
     });
     const diff = await tool('GetClassVersionDiff').handler(ctx, {
-      content_uri_from:
-        '/sap/bc/adt/oo/classes/zcl_x/includes/main/versions/20260101000000/00001/content',
-      content_uri_to: 'https://example.invalid/version',
+      class_name: 'ZCL_X',
+      version_id_from: '00001',
+      version_id_to: 'https://example.invalid/version',
     });
     assert.equal(source.isError, true);
     assert.equal(diff.isError, true);
     assert.equal(mockClassGetVersionSource.mock.callCount(), 0);
   });
 
-  it('generic GetObjectVersionDiff fetches both uris and reports differences', async () => {
+  it('generic GetObjectVersionDiff reads both versions and reports differences', async () => {
     // Two calls, each answered once, by the call index they are for.
     const first = mockClassGetVersionSource.mock.callCount();
     mockClassGetVersionSource.mock.mockImplementationOnce(
@@ -93,10 +112,9 @@ describe('version diff tools (#30)', () => {
 
     const result = await handleGetObjectVersionDiff(ctx, {
       object_type: 'class',
-      content_uri_from:
-        '/sap/bc/adt/oo/classes/zcl_x/includes/main/versions/20260101000000/00001/content',
-      content_uri_to:
-        '/sap/bc/adt/oo/classes/zcl_x/includes/main/versions/20260102000000/00002/content',
+      object_name: 'ZCL_X',
+      version_id_from: '00001',
+      version_id_to: '00002',
     });
 
     assert.equal(result.isError, false);
@@ -137,10 +155,9 @@ describe('version diff tools (#30)', () => {
 
     const result = await handleGetObjectVersionDiff(ctx, {
       object_type: 'class',
-      content_uri_from:
-        '/sap/bc/adt/oo/classes/zcl_x/includes/main/versions/20260101000000/00001/content',
-      content_uri_to:
-        '/sap/bc/adt/oo/classes/zcl_x/includes/main/versions/20260102000000/00002/content',
+      object_name: 'ZCL_X',
+      version_id_from: '00001',
+      version_id_to: '00002',
     });
 
     assert.equal(result.isError, false);
@@ -154,10 +171,9 @@ describe('version diff tools (#30)', () => {
         ctx,
         {
           object_type: 'nonsense',
-          content_uri_from:
-            '/sap/bc/adt/oo/classes/zcl_x/includes/main/versions/20260101000000/00001/content',
-          content_uri_to:
-            '/sap/bc/adt/oo/classes/zcl_x/includes/main/versions/20260102000000/00002/content',
+          object_name: 'ZCL_X',
+          version_id_from: '00001',
+          version_id_to: '00002',
         },
       ),
       'Invalid arguments for tool GetObjectVersionDiff: ',
@@ -166,7 +182,7 @@ describe('version diff tools (#30)', () => {
     assert.equal(mockClassGetVersionSource.mock.callCount(), 0);
   });
 
-  it('per-object GetClassVersionDiff forwards both content_uris', async () => {
+  it('per-object GetClassVersionDiff reads both versions by their list entries', async () => {
     // Two calls, each answered once, by the call index they are for.
     const first = mockClassGetVersionSource.mock.callCount();
     mockClassGetVersionSource.mock.mockImplementationOnce(
@@ -179,10 +195,9 @@ describe('version diff tools (#30)', () => {
     );
 
     const result = await tool('GetClassVersionDiff').handler(ctx, {
-      content_uri_from:
-        '/sap/bc/adt/oo/classes/zcl_x/includes/main/versions/20260101000000/00001/content',
-      content_uri_to:
-        '/sap/bc/adt/oo/classes/zcl_x/includes/main/versions/20260102000000/00002/content',
+      class_name: 'ZCL_X',
+      version_id_from: '00001',
+      version_id_to: '00002',
     });
 
     assert.equal(result.isError, false);
@@ -211,10 +226,10 @@ describe('version diff tools (#30)', () => {
     assert.equal(data.object_type, 'class');
   });
 
-  it('GetClassVersionDiff errors without both content_uris', async () => {
+  it('GetClassVersionDiff errors without both version numbers', async () => {
     const result = await tool('GetClassVersionDiff').handler(ctx, {
-      content_uri_from:
-        '/sap/bc/adt/oo/classes/zcl_x/includes/main/versions/20260101000000/00001/content',
+      class_name: 'ZCL_X',
+      version_id_from: '00001',
     });
     assert.equal(result.isError, true);
     assert.equal(mockClassGetVersionSource.mock.callCount(), 0);
@@ -222,14 +237,9 @@ describe('version diff tools (#30)', () => {
 
   // adt-clients 19: "no version resource for this type" is a failure IN THE
   // ANSWER (`ok: false`, `code: AdtObjectErrorCodes.UNSUPPORTED_OPERATION`),
-  // not a throw — see `IAdtVersionable.getVersionSource`'s own doc. The
-  // generic handler reads both `getVersionSource` answers directly (via
-  // `pair()`), so a refusal reaches `answer()` as the real `IAdtResponse` it
-  // already is, and `failurePayload` carries the code alongside the message
-  // — richer than the hand-written "not supported" sentence this handler
-  // used to build, and richer than the `client_threw` shape a throw would
-  // produce (see `handleGetObjectVersionDiff.ts`'s own comment on why
-  // `unwrapVersionSource`/`buildVersionDiff` are no longer used here).
+  // not a throw — see `IAdtVersionable.getVersionSource`'s own doc. Both
+  // tools hand it to `answer()` as the `IAdtResponse` it is, so
+  // `failurePayload` carries the code alongside the message.
   it('generic GetObjectVersionDiff surfaces UNSUPPORTED_OPERATION as a refusal, code included', async () => {
     mockClassGetVersionSource.mock.mockImplementation(async () =>
       refusedResponse('version diff not available', {
@@ -239,10 +249,9 @@ describe('version diff tools (#30)', () => {
 
     const result = await handleGetObjectVersionDiff(ctx, {
       object_type: 'class',
-      content_uri_from:
-        '/sap/bc/adt/oo/classes/zcl_x/includes/main/versions/20260101000000/00001/content',
-      content_uri_to:
-        '/sap/bc/adt/oo/classes/zcl_x/includes/main/versions/20260102000000/00002/content',
+      object_name: 'ZCL_X',
+      version_id_from: '00001',
+      version_id_to: '00002',
     });
 
     assert.equal(result.isError, true);
@@ -256,9 +265,6 @@ describe('version diff tools (#30)', () => {
   });
 
   it('per-object GetClassVersionDiff answers the error of the read as it is, with its step', async () => {
-    // `objectVersionTools.ts` (untouched by this task) still catches
-    // `buildVersionDiff`'s throw and reads `.code` off it directly — a plain
-    // reject here exercises exactly that path, same as before this migration.
     mockClassGetVersionSource.mock.mockImplementation(async () =>
       refusedResponse('version diff not available', {
         code: AdtObjectErrorCodes.UNSUPPORTED_OPERATION,
@@ -266,10 +272,9 @@ describe('version diff tools (#30)', () => {
     );
 
     const result = await tool('GetClassVersionDiff').handler(ctx, {
-      content_uri_from:
-        '/sap/bc/adt/oo/classes/zcl_x/includes/main/versions/20260101000000/00001/content',
-      content_uri_to:
-        '/sap/bc/adt/oo/classes/zcl_x/includes/main/versions/20260102000000/00002/content',
+      class_name: 'ZCL_X',
+      version_id_from: '00001',
+      version_id_to: '00002',
     });
 
     assert.equal(result.isError, true);

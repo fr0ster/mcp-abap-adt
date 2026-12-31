@@ -493,15 +493,16 @@ describe('TableType High-Level Handlers Integration', () => {
           object_name: TABLE_TYPE,
         }),
       );
-      // Terse, the default: a TSV row per version, its content_uri last.
-      const [, header, firstRow] = versions.text.split('\n');
+      // Terse, the default: a TSV row per version, under the object and the note that SAP refuses their content.
+      const [, note, header, firstRow] = versions.text.split('\n');
+      assert.ok(note?.startsWith('# note SAP refuses'), versions.text);
       assert.equal(
         header,
-        'versionId\tauthor\tupdatedAt\ttransport\tcontent_uri',
+        'versionId\tauthor\tupdatedAt\ttransport',
         versions.text,
       );
-      const contentUri: unknown = firstRow?.split('\t')[4];
-      if (typeof contentUri === 'string') {
+      const versionId: unknown = firstRow?.split('\t')[0];
+      if (typeof versionId === 'string') {
         // The model's call, through the tool's entry: its schema refuses
         // table_type before the handler, and that refusal is the answer.
         record(
@@ -509,7 +510,8 @@ describe('TableType High-Level Handlers Integration', () => {
           await defineTool(GetObjectVersionSource, handleGetObjectVersionSource)
             .call(context, {
               object_type: 'table_type',
-              content_uri: contentUri,
+              object_name: TABLE_TYPE,
+              version_id: versionId,
             })
             .then(answerOf, (refused: unknown) => ({
               isError: true,
@@ -518,7 +520,7 @@ describe('TableType High-Level Handlers Integration', () => {
         );
       } else {
         logger?.info(
-          `[answer] GetObjectVersionSource ${TABLE_TYPE}: no version carries a content URI`,
+          `[answer] GetObjectVersionSource ${TABLE_TYPE}: the list holds no version`,
         );
       }
 

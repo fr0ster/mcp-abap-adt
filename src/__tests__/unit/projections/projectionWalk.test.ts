@@ -385,30 +385,6 @@ const stated = (
   return memberTokens(tool, variant);
 };
 
-const versionContent = (kind: string, variant: ProjectionVariant) => {
-  const route = Object.entries(VERSIONED_ROUTES).find(
-    ([name]) => name === kind,
-  );
-  if (route === undefined) throw new Error(`${kind} has no route`);
-  const collection = collectionOfApi(variant, route[1].api);
-  const parent =
-    kind === 'function_module'
-      ? '/zgroup/fmodules'
-      : kind === 'enhancement'
-        ? '/enhoxhh'
-        : '';
-  const source = {
-    class: '/includes/main',
-    ddl: '',
-    access_control: '',
-    service_binding: '',
-  };
-  const suffix =
-    Object.entries(source).find(([name]) => kind === name)?.[1] ??
-    '/source/main';
-  return `${collection}${parent}/zobj_a${suffix}/versions/20260101000000/00001/content`;
-};
-
 /** A read through the free-style data preview: no object collection to name. */
 const PREVIEW_ROUTE: Route = {
   collection: () => '/sap/bc/adt/datapreview/freestyle',
@@ -714,10 +690,12 @@ const WALKS: Readonly<Record<string, Walk>> = {
       onprem: [...VERSION_SOURCE_KINDS.onprem, ...VERSION_LIST_KINDS.onprem],
       cloud: [...VERSION_SOURCE_KINDS.cloud, ...VERSION_LIST_KINDS.cloud],
     },
-    send: (context, value, variant) =>
+    send: (context, value) =>
       handleGetObjectVersionSource(context, {
         object_type: value,
-        content_uri: versionContent(value, variant),
+        object_name: 'ZOBJ_A',
+        function_group_name: 'ZFG_A',
+        version_id: '00001',
       }),
     routes: routesOf(VERSIONED_ROUTES),
     unsent: VERSION_LIST_KINDS,
@@ -727,11 +705,13 @@ const WALKS: Readonly<Record<string, Walk>> = {
       onprem: [...VERSION_SOURCE_KINDS.onprem, ...VERSION_LIST_KINDS.onprem],
       cloud: [...VERSION_SOURCE_KINDS.cloud, ...VERSION_LIST_KINDS.cloud],
     },
-    send: (context, value, variant) =>
+    send: (context, value) =>
       handleGetObjectVersionDiff(context, {
         object_type: value,
-        content_uri_from: versionContent(value, variant),
-        content_uri_to: versionContent(value, variant),
+        object_name: 'ZOBJ_A',
+        function_group_name: 'ZFG_A',
+        version_id_from: '00001',
+        version_id_to: '00002',
       }),
     routes: routesOf(VERSIONED_ROUTES),
     unsent: VERSION_LIST_KINDS,

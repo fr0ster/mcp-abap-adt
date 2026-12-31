@@ -314,7 +314,25 @@ describe('the MCP tool surface', () => {
         'high/UpdateBehaviorDefinition': ['lock_handle'],
         'high/UpdateMetadataExtension': ['lock_handle'],
       };
-      const removed = REMOVED[tool] ?? [];
+      // **26.6.0, decided by the owner (2027-01-01).** A version is named by
+      // its object and its number in the object's version list, not by the
+      // address SAP gives it: the `content_uri` arguments go, `version_id`
+      // ones come in their place, beside the arguments the type's version
+      // list names its object by.
+      const byAddress = had.filter((p) => p.startsWith('content_uri'));
+      const listOf = tool
+        .replace('VersionSource', 'Versions')
+        .replace('VersionDiff', 'Versions');
+      const byNumber =
+        byAddress.length === 0
+          ? []
+          : [
+              ...parameters(now.get(listOf) ?? '(none)').filter(
+                (p) => p !== 'detail' && !had.includes(p),
+              ),
+              ...byAddress.map((p) => p.replace('content_uri', 'version_id')),
+            ];
+      const removed = [...(REMOVED[tool] ?? []), ...byAddress];
       assert.deepStrictEqual(
         {
           tool,
@@ -587,14 +605,17 @@ describe('the MCP tool surface', () => {
         {
           tool,
           added: [
-            ...(listed !== undefined
-              ? [...listed.added, ...(EXTRA_ALLOWED_ADDITIONS[tool] ?? [])]
-              : MAY_GAIN_VERSION.has(tool)
-                ? ['version']
-                : relaxed !== undefined
-                  ? (EXTRA_ALLOWED_ADDITIONS[tool] ?? [])
-                  : (EXTRA_ALLOWED_ADDITIONS[tool] ??
-                    (tightened !== undefined ? [] : ['detail']))),
+            ...byNumber,
+            ...(byNumber.length > 0
+              ? []
+              : listed !== undefined
+                ? [...listed.added, ...(EXTRA_ALLOWED_ADDITIONS[tool] ?? [])]
+                : MAY_GAIN_VERSION.has(tool)
+                  ? ['version']
+                  : relaxed !== undefined
+                    ? (EXTRA_ALLOWED_ADDITIONS[tool] ?? [])
+                    : (EXTRA_ALLOWED_ADDITIONS[tool] ??
+                      (tightened !== undefined ? [] : ['detail']))),
           ].sort(),
         },
       );

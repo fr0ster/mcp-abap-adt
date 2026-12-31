@@ -8,11 +8,11 @@
  * tools, so the read-only sets read them too.
  *
  *   Get<Display>Versions       — version history of that object.
- *   Get<Display>VersionSource  — source of one version, by its opaque content_uri.
+ *   Get<Display>VersionSource  — source of one version, by its number.
+ *   Get<Display>VersionDiff    — two versions compared, by their numbers.
  *
- * Both delegate to the SAME resolveVersionedObject dispatch + IAdtObject methods
- * (getVersions / getVersionSource) used by the generic ReadOnly handlers, so the
- * wire behaviour is identical. The generic GetObjectVersions/GetObjectVersionSource
+ * All delegate to the SAME reads the generic ReadOnly handlers use
+ * (resolveVersionedObject, versionContent), so the wire behaviour is identical. The generic GetObjectVersions/GetObjectVersionSource
  * (ReadOnly group) stay beside these per-type equivalents.
  */
 
@@ -22,8 +22,7 @@ import type {
   VersionSourceKind,
 } from '../../../lib/adtProjections';
 import { answerFailure, type McpResult } from '../../../lib/answer';
-import { adtClientOf, variantOf } from '../../../lib/clients';
-import { connectedSystemPath } from '../../../lib/connectedSystemPath';
+import { adtClientOf } from '../../../lib/clients';
 import {
   toolDescription,
   versionHistoryReader,
@@ -39,15 +38,22 @@ import { moduleGroupOf } from '../../../lib/strategies/functionModuleGroup';
 import { asError } from '../../../lib/thrownValue';
 import { return_error, return_response } from '../../../lib/utils';
 import {
-  buildVersionDiff,
+  answerVersionDiff,
   versionDiffParts,
 } from '../readonly/handleGetObjectVersionDiff';
+import { answerVersionSource } from '../readonly/handleGetObjectVersionSource';
 import {
-  checkVersionContentKind,
-  readVersionSource,
+  isListOnly,
+  listOnlyNote,
   readVersions,
   resolveVersionedObject,
+  shownVersion,
 } from '../readonly/resolveVersionedObject';
+import {
+  VERSION_ID_FIELD,
+  VERSION_IDS_SHAPE,
+  type VersionedName,
+} from '../readonly/versionContent';
 
 /**
  * A version tool's handler: the arguments as its schema parses them — the
@@ -208,17 +214,7 @@ function buildVersionsTool(
   row: VersionedTypeRow<VersionedKind>,
 ): ObjectVersionToolEntry {
   const isFm = row.object_type === 'function_module';
-  const named = {
-    [row.nameParam]: z.string().describe(`${row.label} name.`),
-  };
-  const inputSchema = z.object(
-    isFm
-      ? {
-          ...named,
-          function_group_name: FUNCTION_GROUP_FIELD,
-        }
-      : named,
-  );
+  const inputSchema = z.object(nameShape(row));
 
   const toolDefinition: ToolDefinition = {
     name: `Get${row.display}Versions`,
@@ -262,7 +258,10 @@ function buildVersionsTool(
             success: true,
             object_type: row.object_type,
             object_name: String(name).toUpperCase(),
-            versions,
+            ...(isListOnly(row.object_type)
+              ? { note: listOnlyNote(context, row.object_type, String(name)) }
+              : {}),
+            versions: versions.map(shownVersion),
           }),
         });
       } catch (error) {
@@ -276,6 +275,34 @@ function buildVersionsTool(
   return { toolDefinition, handler };
 }
 
+/** The arguments naming the object of `row`: its own name, and a function module's group. */
+function nameShape(row: VersionedTypeRow<VersionedKind>) {
+  return {
+    [row.nameParam]: z.string().describe(`${row.label} name.`),
+    ...(row.object_type === 'function_module'
+      ? { function_group_name: FUNCTION_GROUP_FIELD }
+      : {}),
+  };
+}
+
+/** The object of `row` the arguments name; `undefined` where they name none. */
+function namedBy(
+  row: VersionedTypeRow<VersionSourceKind>,
+  args: ToolArgs,
+): VersionedName | undefined {
+  const name = args?.[row.nameParam];
+  if (!name) return undefined;
+  const group =
+    row.object_type === 'function_module'
+      ? args?.function_group_name
+      : undefined;
+  return {
+    object_type: row.object_type,
+    object_name: String(name),
+    ...(group ? { function_group_name: String(group) } : {}),
+  };
+}
+
 function buildVersionSourceTool(
   row: VersionedTypeRow<VersionSourceKind>,
 ): ObjectVersionToolEntry {
@@ -284,48 +311,25 @@ function buildVersionSourceTool(
     ...(row.available_in ? { available_in: row.available_in } : {}),
     description: toolDescription(versionSourceReader(objectOf(row))),
     inputSchema: z.object({
-      content_uri: z
-        .string()
-        .describe(
-          `Opaque content_uri of a version, from the ${row.label}'s version history.`,
-        ),
+      ...nameShape(row),
+      version_id: VERSION_ID_FIELD,
     }),
   };
 
   const handler: RawHandler = async (context, args) => {
-    const { connection, logger } = context;
-    try {
-      const content_uri = args?.content_uri;
-      if (!content_uri) {
-        return return_error(new Error('content_uri is required'));
-      }
-      checkVersionContentKind(
-        connectedSystemPath(String(content_uri), 'content_uri'),
-        variantOf(connection),
-        row.object_type,
-        'content_uri',
+    const named = namedBy(row, args);
+    const version_id = args?.version_id;
+    if (named === undefined || !version_id) {
+      return return_error(
+        new Error(`${row.nameParam} and version_id are required`),
       );
-      const client = adtClientOf(connection, logger);
-      // content_uri carries the full object identity; a placeholder name is only
-      // needed to obtain the right IAdtObject instance.
-      const resolved = resolveVersionedObject(
-        client,
-        row.object_type,
-        'X',
-        'X',
-      );
-
-      try {
-        const source = await readVersionSource(resolved, String(content_uri));
-        return return_response({
-          data: JSON.stringify({ success: true, content_uri, source }),
-        });
-      } catch (error) {
-        return return_error(asError(error));
-      }
-    } catch (error) {
-      return return_error(error);
     }
+    return answerVersionSource(
+      toolDefinition.name,
+      context,
+      named,
+      String(version_id),
+    );
   };
 
   return { toolDefinition, handler };
@@ -339,75 +343,29 @@ function buildVersionDiffTool(
     ...(row.available_in ? { available_in: row.available_in } : {}),
     description: toolDescription(versionDiffParts(`the same ${row.label}`)),
     inputSchema: z.object({
-      content_uri_from: z
-        .string()
-        .describe(
-          `Opaque content_uri of the OLD/base version, from the ${row.label}'s version history.`,
-        ),
-      content_uri_to: z
-        .string()
-        .describe(
-          `Opaque content_uri of the NEW/compare version, from the ${row.label}'s version history.`,
-        ),
+      ...nameShape(row),
+      ...VERSION_IDS_SHAPE,
     }),
   };
 
   const handler: RawHandler = async (context, args) => {
-    const { connection, logger } = context;
-    try {
-      const content_uri_from = args?.content_uri_from;
-      const content_uri_to = args?.content_uri_to;
-      if (!content_uri_from || !content_uri_to) {
-        return return_error(
-          new Error('content_uri_from and content_uri_to are required'),
-        );
-      }
-      const variant = variantOf(connection);
-      checkVersionContentKind(
-        connectedSystemPath(String(content_uri_from), 'content_uri_from'),
-        variant,
-        row.object_type,
-        'content_uri_from',
+    const named = namedBy(row, args);
+    const version_id_from = args?.version_id_from;
+    const version_id_to = args?.version_id_to;
+    if (named === undefined || !version_id_from || !version_id_to) {
+      return return_error(
+        new Error(
+          `${row.nameParam}, version_id_from and version_id_to are required`,
+        ),
       );
-      checkVersionContentKind(
-        connectedSystemPath(String(content_uri_to), 'content_uri_to'),
-        variant,
-        row.object_type,
-        'content_uri_to',
-      );
-      const client = adtClientOf(connection, logger);
-      // content_uri carries the full object identity; a placeholder name is only
-      // needed to obtain the right IAdtObject instance.
-      const resolved = resolveVersionedObject(
-        client,
-        row.object_type,
-        'X',
-        'X',
-      );
-
-      try {
-        const { diff, identical, notes } = await buildVersionDiff(
-          resolved,
-          String(content_uri_from),
-          String(content_uri_to),
-        );
-        return return_response({
-          data: JSON.stringify({
-            success: true,
-            object_type: row.object_type,
-            content_uri_from,
-            content_uri_to,
-            identical,
-            diff,
-            ...(notes ? { notes } : {}),
-          }),
-        });
-      } catch (error) {
-        return return_error(asError(error));
-      }
-    } catch (error) {
-      return return_error(error);
     }
+    return answerVersionDiff(
+      toolDefinition.name,
+      context,
+      named,
+      String(version_id_from),
+      String(version_id_to),
+    );
   };
 
   return { toolDefinition, handler };

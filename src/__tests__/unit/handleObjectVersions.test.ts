@@ -2,7 +2,7 @@
  * Unit tests (#30): GetObjectVersions + GetObjectVersionSource.
  *  - GetObjectVersions dispatches to the right client accessor per object_type
  *    and returns the version list;
- *  - GetObjectVersionSource forwards content_uri to getVersionSource;
+ *  - GetObjectVersionSource reads the list and then the content of the number asked;
  *  - an unknown object_type returns an error.
  * SAP-free via a mocked AdtClient.
  */
@@ -40,6 +40,18 @@ mock.method(clients, 'adtClientOf', () => ({
 }));
 
 const ctx = { connection: {}, logger: undefined } as any;
+
+/** A version list of one version. */
+const LISTED = {
+  document: '<feed/>',
+  versions: [
+    {
+      versionId: '00001',
+      contentUri:
+        '/sap/bc/adt/oo/classes/zcl_x/includes/main/versions/20260101000000/00001/content',
+    },
+  ],
+};
 
 function payload(result: any) {
   const text =
@@ -105,7 +117,15 @@ describe('GetObjectVersions / GetObjectVersionSource (#30)', () => {
     assert.equal(data.success, true);
     assert.equal(data.object_type, 'class');
     assert.equal(data.object_name, 'ZCL_MY_CLASS');
-    assert.deepStrictEqual(data.versions, versions);
+    // The address of a version's content is the server's own.
+    assert.deepStrictEqual(data.versions, [
+      {
+        versionId: '00001',
+        author: 'DEV',
+        updatedAt: '2026-01-01T00:00:00Z',
+        title: 'Version List',
+      },
+    ]);
   });
 
   it('passes through transportRequest/transportDescription per version (adt-clients 7.2.0)', async () => {
@@ -148,7 +168,7 @@ describe('GetObjectVersions / GetObjectVersionSource (#30)', () => {
     assert.equal(result.content[0]?.text, '<atom:feed>RAW</atom:feed>');
   });
 
-  it('terse, by default: a TSV row per version, its content_uri the next read', async () => {
+  it('terse, by default: a TSV row per version, its number the next read', async () => {
     mockClassGetVersions.mock.mockImplementation(async () =>
       okResponse({
         document: '<feed/>',
@@ -172,8 +192,8 @@ describe('GetObjectVersions / GetObjectVersionSource (#30)', () => {
       (result.content[0] as { text: string }).text,
       [
         '# object class ZCL_MY_CLASS',
-        'versionId\tauthor\tupdatedAt\ttransport\tcontent_uri',
-        '00002\tDEV\t2026-06-30T00:00:00Z\tDS4K901917\t/sap/bc/adt/x;version=00002',
+        'versionId\tauthor\tupdatedAt\ttransport',
+        '00002\tDEV\t2026-06-30T00:00:00Z\tDS4K901917',
       ].join('\n'),
     );
   });
@@ -204,15 +224,18 @@ describe('GetObjectVersions / GetObjectVersionSource (#30)', () => {
     assert.deepStrictEqual(payload(result).versions, []);
   });
 
-  it('forwards content_uri to getVersionSource', async () => {
+  it('reads the content by the address its list entry gives', async () => {
+    mockClassGetVersions.mock.mockImplementation(async () =>
+      okResponse(LISTED),
+    );
     mockClassGetVersionSource.mock.mockImplementation(async () =>
       okResponse('CLASS zcl_x DEFINITION.'),
     );
 
     const result = await handleGetObjectVersionSource(ctx, {
       object_type: 'class',
-      content_uri:
-        '/sap/bc/adt/oo/classes/zcl_x/includes/main/versions/20260101000000/00001/content',
+      object_name: 'zcl_x',
+      version_id: '00001',
     });
 
     assert.equal(result.isError, false);
@@ -233,13 +256,16 @@ describe('GetObjectVersions / GetObjectVersionSource (#30)', () => {
   });
 
   it("answers a version's CRLF line ends as LF", async () => {
+    mockClassGetVersions.mock.mockImplementation(async () =>
+      okResponse(LISTED),
+    );
     mockClassGetVersionSource.mock.mockImplementation(async () =>
       okResponse('CLASS zcl_x DEFINITION.\r\n  PUBLIC.\r\nENDCLASS.'),
     );
     const result = await handleGetObjectVersionSource(ctx, {
       object_type: 'class',
-      content_uri:
-        '/sap/bc/adt/oo/classes/zcl_x/includes/main/versions/20260101000000/00001/content',
+      object_name: 'zcl_x',
+      version_id: '00001',
     });
     assert.equal(result.isError, false);
     assert.equal(

@@ -431,8 +431,10 @@
         ],
         "GetObjectVersionDiff": [
           "object_type",
-          "content_uri_from",
-          "content_uri_to",
+          "object_name",
+          "function_group_name",
+          "version_id_from",
+          "version_id_to",
           "envelope_handle"
         ],
         "GetObjectVersions": [
@@ -444,7 +446,9 @@
         ],
         "GetObjectVersionSource": [
           "object_type",
-          "content_uri",
+          "object_name",
+          "function_group_name",
+          "version_id",
           "envelope_handle"
         ],
         "GetWhereUsed": [
@@ -762,8 +766,10 @@
       "properties": {
         "GetObjectVersionDiff": [
           "object_type",
-          "content_uri_from",
-          "content_uri_to",
+          "object_name",
+          "function_group_name",
+          "version_id_from",
+          "version_id_to",
           "envelope_handle"
         ],
         "GetObjectVersions": [
@@ -775,7 +781,9 @@
         ],
         "GetObjectVersionSource": [
           "object_type",
-          "content_uri",
+          "object_name",
+          "function_group_name",
+          "version_id",
           "envelope_handle"
         ],
         "GetWhereUsed": [
@@ -940,9 +948,9 @@
           "program_include",
           "local_class",
           "list",
-          "content_uri",
-          "content_uri_from",
-          "content_uri_to"
+          "version_id",
+          "version_id_from",
+          "version_id_to"
         ],
         "HandlerRun": [
           "action",
@@ -1149,9 +1157,9 @@
           "program_include",
           "local_class",
           "list",
-          "content_uri",
-          "content_uri_from",
-          "content_uri_to"
+          "version_id",
+          "version_id_from",
+          "version_id_to"
         ],
         "HandlerRun": [
           "action",
@@ -1604,8 +1612,10 @@
         ],
         "GetObjectVersionDiff": [
           "object_type",
-          "content_uri_from",
-          "content_uri_to",
+          "object_name",
+          "function_group_name",
+          "version_id_from",
+          "version_id_to",
           "envelope_handle"
         ],
         "GetObjectVersions": [
@@ -1617,7 +1627,9 @@
         ],
         "GetObjectVersionSource": [
           "object_type",
-          "content_uri",
+          "object_name",
+          "function_group_name",
+          "version_id",
           "envelope_handle"
         ],
         "GetWhereUsed": [
@@ -1916,8 +1928,10 @@
       "properties": {
         "GetObjectVersionDiff": [
           "object_type",
-          "content_uri_from",
-          "content_uri_to",
+          "object_name",
+          "function_group_name",
+          "version_id_from",
+          "version_id_to",
           "envelope_handle"
         ],
         "GetObjectVersions": [
@@ -1929,7 +1943,9 @@
         ],
         "GetObjectVersionSource": [
           "object_type",
-          "content_uri",
+          "object_name",
+          "function_group_name",
+          "version_id",
           "envelope_handle"
         ],
         "GetWhereUsed": [
@@ -2091,9 +2107,9 @@
           "program_include",
           "local_class",
           "list",
-          "content_uri",
-          "content_uri_from",
-          "content_uri_to"
+          "version_id",
+          "version_id_from",
+          "version_id_to"
         ],
         "HandlerRun": [
           "action",
@@ -2297,9 +2313,9 @@
           "program_include",
           "local_class",
           "list",
-          "content_uri",
-          "content_uri_from",
-          "content_uri_to"
+          "version_id",
+          "version_id_from",
+          "version_id_to"
         ],
         "HandlerRun": [
           "action",

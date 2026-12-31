@@ -13,6 +13,7 @@ import assert from 'node:assert/strict';
 import { beforeEach, describe, it, mock } from 'node:test';
 import { isDeepStrictEqual } from 'node:util';
 import { classEnhancementIncludes } from '../../../handlers/common/readonly/enhancementVersions';
+import { handleGetObjectVersionDiff } from '../../../handlers/common/readonly/handleGetObjectVersionDiff';
 import { handleGetObjectVersionSource } from '../../../handlers/common/readonly/handleGetObjectVersionSource';
 import { handleGetObjectVersions } from '../../../handlers/common/readonly/handleGetObjectVersions';
 import * as availability from '../../../handlers/enhancement/readonly/enhancementAvailability';
@@ -145,19 +146,32 @@ describe('the version tools read the kinds added on 2026-12-14', () => {
       const data = JSON.parse(text(result));
       assert.equal(data.object_type, kind);
       assert.equal(data.object_name, 'ZXSLT_A');
-      assert.deepStrictEqual(data.versions, FEED.versions);
+      assert.deepStrictEqual(data.versions, [
+        {
+          versionId: '00000',
+          author: 'DEV',
+          updatedAt: '2026-01-01T00:00:00Z',
+        },
+      ]);
       // A read that works asks no search.
       assert.equal(typeOf.mock.callCount(), 0);
     });
 
-    it(`${kind}: the version source by its content_uri`, async () => {
+    it(`${kind}: the version source by its number, read at the address its entry gives`, async () => {
       getVersionSource.mock.mockImplementation(async () =>
         okResponse('SOURCE'),
       );
       const contentUri = `/sap/bc/adt/${base}/versions/19700101000000/00000/content`;
+      getVersions.mock.mockImplementation(async () =>
+        okResponse({
+          document: '<feed/>',
+          versions: [{ versionId: '00000', contentUri }],
+        }),
+      );
       const result = await handleGetObjectVersionSource(ctx, {
         object_type: kind,
-        content_uri: contentUri,
+        object_name: 'zxslt_a',
+        version_id: '0',
       });
       assert.equal(result.isError, false, text(result));
       assert.equal(getVersionSource.mock.calls[0]?.arguments[0], contentUri);
@@ -263,6 +277,31 @@ describe('the version tools read the kinds added on 2026-12-14', () => {
         said,
         `<feed of ${JSON.stringify({ includeName: E })}/>\n\n<feed of ${JSON.stringify({ includeName: EIMP })}/>`,
       );
+    });
+
+    it('its content is asked of an include: a source and a diff by its own name say so', async () => {
+      const named = {
+        object_type: 'enhancement',
+        object_name: 'zenh_cls',
+      } as const;
+      for (const result of [
+        await handleGetObjectVersionSource(ctx, { ...named, version_id: '1' }),
+        await handleGetObjectVersionDiff(ctx, {
+          ...named,
+          version_id_from: '1',
+          version_id_to: '2',
+        }),
+      ]) {
+        assert.equal(result.isError, true);
+        const said = text(result);
+        assert.ok(
+          said.includes(
+            `its versions are those of its program includes ${E} (declarations and hooks) and ${EIMP} (method bodies), each read as an include by its name`,
+          ),
+          said,
+        );
+      }
+      assert.equal(getVersionSource.mock.callCount(), 0);
     });
 
     it('a failed include read is the answer', async () => {

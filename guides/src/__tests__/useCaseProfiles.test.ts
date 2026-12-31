@@ -327,8 +327,7 @@ describe('the shipped use cases', () => {
 
   /**
    * What only an answer of this server or of SAP gives: a lock it holds, a
-   * part's place and hash, a version's address in its own object. A call
-   * that needs one may be refused before a request is sent.
+   * part's place and hash. A call that needs one may be refused before a request is sent.
    */
   const answeredOnly = (args: UseCaseCall['args']): boolean => {
     let found = false;
@@ -336,8 +335,7 @@ describe('the shipped use cases', () => {
       found ||=
         text.startsWith('<lock_handle') ||
         text.startsWith('<ref ') ||
-        text.startsWith('<source_hash ') ||
-        text.startsWith('<content_uri ');
+        text.startsWith('<source_hash ');
       return text;
     });
     return found;
@@ -345,8 +343,8 @@ describe('the shipped use cases', () => {
 
   /** The tools of those calls, per family: no other call goes unsent, and these say why in `answeredOnly`. */
   const UNSENT = {
-    core: ['GetObjectVersionSource', 'GetSourcePart', 'UpdateSourcePart'],
-    compact: ['HandlerRead', 'HandlerWrite'],
+    core: ['GetSourcePart', 'UpdateSourcePart'],
+    compact: ['HandlerWrite'],
   } as const;
 
   for (const { name } of FAMILIES) {

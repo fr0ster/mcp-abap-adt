@@ -1018,7 +1018,8 @@
     "tool": "HandlerRead",
     "set": "compact",
     "handler": "compact-readonly-entries/src/handlers/handleHandlerRead.ts#handleHandlerRead",
-    "sends": "one request for source or two independent requests for diff: GET each content URI given",
+    "chain": true,
+    "sends": "GET of the object's version feed (a function module's metadata before it), then, in a later envelope, GET of the version named, or of the two compared, sent together",
     "when": [
       {
         "argument": "part",
@@ -1623,7 +1624,8 @@
     "tool": "GetObjectVersionSource",
     "set": "core",
     "handler": "src/handlers/common/readonly/handleGetObjectVersionSource.ts#handleGetObjectVersionSource",
-    "sends": "one request: GET the content_uri given",
+    "chain": true,
+    "sends": "GET of the object's version feed (a function module's metadata before it), then GET of the version named, in a later envelope",
     "when": [
       {
         "argument": "object_type",
@@ -1635,7 +1637,8 @@
     "tool": "GetObjectVersionDiff",
     "set": "core",
     "handler": "src/handlers/common/readonly/handleGetObjectVersionDiff.ts#handleGetObjectVersionDiff",
-    "sends": "two independent requests under one number: GET each of the two content_uri given, compared locally",
+    "chain": true,
+    "sends": "GET of the object's version feed (a function module's metadata before it), then GET of the two versions named, sent together in a later envelope, compared locally",
     "when": [
       {
         "argument": "object_type",

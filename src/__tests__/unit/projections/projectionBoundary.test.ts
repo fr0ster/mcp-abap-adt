@@ -269,8 +269,8 @@ const CASES: readonly Case[] = VARIANTS.flatMap((variant) => [
         context,
         {
           object_type: value,
-          content_uri:
-            '/sap/bc/adt/oo/classes/za/includes/main/versions/20260101000000/00001/content',
+          object_name: 'ZA',
+          version_id: '00001',
         },
       ),
     {
@@ -287,10 +287,9 @@ const CASES: readonly Case[] = VARIANTS.flatMap((variant) => [
         context,
         {
           object_type: value,
-          content_uri_from:
-            '/sap/bc/adt/oo/classes/za/includes/main/versions/20260101000000/00001/content',
-          content_uri_to:
-            '/sap/bc/adt/oo/classes/za/includes/main/versions/20260102000000/00002/content',
+          object_name: 'ZA',
+          version_id_from: '00001',
+          version_id_to: '00002',
         },
       ),
     {

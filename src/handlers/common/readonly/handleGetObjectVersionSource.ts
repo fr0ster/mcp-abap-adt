@@ -2,9 +2,9 @@ import * as z from 'zod';
 /**
  * GetObjectVersionSource Handler - read-only fetch of one version's source.
  *
- * Takes an opaque content_uri from a GetObjectVersions entry plus the
- * object_type (needed to obtain an IAdtObject instance) and calls
- * getVersionSource(content_uri). Closes #30.
+ * Takes the object as GetObjectVersions does and the version's number: the
+ * object's version list is read, then the content of the entry of that
+ * number (`versionContent.ts`). Closes #30.
  */
 
 import {
@@ -13,23 +13,21 @@ import {
   VERSION_SOURCE_KINDS,
 } from '../../../lib/adtProjections';
 import { acceptedOf } from '../../../lib/adtTypeCode';
-import { adtClientOf, variantOf } from '../../../lib/clients';
-import { connectedSystemPath } from '../../../lib/connectedSystemPath';
+import { answer } from '../../../lib/answer';
+import { variantOf } from '../../../lib/clients';
 import { toolDescription, versionSourceReader } from '../../../lib/description';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
-import { asError } from '../../../lib/thrownValue';
-import {
-  type AxiosResponse,
-  return_error,
-  return_response,
-} from '../../../lib/utils';
+import { withLfLineEnds } from '../../../lib/handlers/sourceRange';
+import { return_error } from '../../../lib/utils';
 import { byVariant } from '../../../lib/variantDefinition';
+import { VERSIONED_NAME_SHAPE } from './handleGetObjectVersions';
+import { versionContentRefused } from './resolveVersionedObject';
 import {
-  checkVersionContentKind,
-  readVersionSource,
-  resolveVersionedObject,
-  versionContentRefused,
-} from './resolveVersionedObject';
+  readVersion,
+  VERSION_ID_FIELD,
+  type VersionContent,
+  type VersionedName,
+} from './versionContent';
 
 export const TOOL_DEFINITION = {
   name: 'GetObjectVersionSource',
@@ -44,43 +42,65 @@ export const TOOL_DEFINITION = {
   })),
 } as const;
 
+/** The `object_type` of the tools that read a version's content, on `variant`. */
+export function versionContentTypeField(variant: ProjectionVariant) {
+  return z
+    .enum([...VERSION_SOURCE_KINDS[variant], ...VERSION_LIST_KINDS[variant]])
+    .describe(
+      variant === 'onprem'
+        ? "Object type (the same value the version history was read with). A domain or a data element: SAP refuses its versions' content, and the answer says where to read more."
+        : 'Object type (the same value the version history was read with).',
+    );
+}
+
 /** GetObjectVersionSource's input on `variant`. */
 function objectVersionSourceSchema(variant: ProjectionVariant) {
   return z.object({
-    object_type: z
-      .enum([...VERSION_SOURCE_KINDS[variant], ...VERSION_LIST_KINDS[variant]])
-      .describe(
-        variant === 'onprem'
-          ? "Object type (the same value the version history was read with). A domain or a data element: SAP refuses its versions' content, and the answer says where to read more."
-          : 'Object type (the same value the version history was read with).',
-      ),
-    content_uri: z
-      .string()
-      .describe(
-        "Content address from the object's version history on the connected system.",
-      ),
+    object_type: versionContentTypeField(variant),
+    ...VERSIONED_NAME_SHAPE,
+    version_id: VERSION_ID_FIELD,
   });
 }
 
 type GetObjectVersionSourceArgs = z.output<typeof TOOL_DEFINITION.inputSchema>;
 
+/** The version `version_id` of `named`, answered by `tool`. */
+export function answerVersionSource(
+  tool: string,
+  context: HandlerContext,
+  named: VersionedName,
+  version_id: string,
+) {
+  return answer(
+    { tool, detail: 'terse' },
+    () => readVersion(context, named, version_id),
+    (version: VersionContent) => ({
+      success: true,
+      object_type: named.object_type,
+      object_name: named.object_name.toUpperCase(),
+      version_id: version.version_id,
+      source: withLfLineEnds(version.source),
+    }),
+  );
+}
+
 export async function handleGetObjectVersionSource(
   context: HandlerContext,
   args: GetObjectVersionSourceArgs,
 ) {
-  const { connection, logger } = context;
+  const { object_name, function_group_name, version_id } = args;
+  if (!args.object_type || !object_name || !version_id) {
+    return return_error(
+      new Error('object_type, object_name and version_id are required'),
+    );
+  }
   try {
-    const { content_uri } = args;
-    if (!args.object_type || !content_uri) {
-      return return_error(
-        new Error('object_type and content_uri are required'),
-      );
-    }
-    const address = connectedSystemPath(content_uri, 'content_uri');
-    const variant = variantOf(connection);
+    const variant = variantOf(context.connection);
     const listOnly = acceptedOf(args.object_type, VERSION_LIST_KINDS[variant]);
     if (listOnly !== undefined) {
-      return return_error(new Error(versionContentRefused(listOnly)));
+      return return_error(
+        new Error(versionContentRefused(context, listOnly, object_name)),
+      );
     }
     const object_type = acceptedOf(
       args.object_type,
@@ -93,21 +113,12 @@ export async function handleGetObjectVersionSource(
         ),
       );
     }
-
-    checkVersionContentKind(address, variant, object_type, 'content_uri');
-    const client = adtClientOf(connection, logger);
-    // content_uri carries the full object identity; a placeholder name is only
-    // needed to obtain the right IAdtObject instance.
-    const resolved = resolveVersionedObject(client, object_type, 'X', 'X');
-
-    try {
-      const source = await readVersionSource(resolved, content_uri);
-      return return_response({
-        data: JSON.stringify({ success: true, content_uri, source }),
-      });
-    } catch (error) {
-      return return_error(asError(error));
-    }
+    return await answerVersionSource(
+      TOOL_DEFINITION.name,
+      context,
+      { object_type, object_name, function_group_name },
+      version_id,
+    );
   } catch (error) {
     return return_error(error);
   }

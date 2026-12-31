@@ -909,7 +909,7 @@ describe('the core entries', () => {
           object_type,
           object_name: 'OBJ_A',
           function_group_name: 'FUGR_A',
-          content_uri: 'URI',
+          version_id: '00001',
         },
         'http',
         'core',

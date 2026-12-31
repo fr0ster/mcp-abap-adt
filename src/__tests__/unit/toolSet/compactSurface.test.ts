@@ -151,7 +151,15 @@ describe('the compact tool surface', () => {
   const REMOVED: Readonly<Record<string, readonly string[]>> = {
     // 26.6.0, the owner: HandlerRead reads no PACKAGE contents; a package's
     // objects are HandlerSearch's package_tree (flat), which takes both.
-    HandlerRead: ['package_names', 'include_descriptions'],
+    // 26.6.0, the owner (2027-01-01): a version is named by its object and
+    // its number (`version_id…`), not by the address SAP gives it.
+    HandlerRead: [
+      'package_names',
+      'include_descriptions',
+      'content_uri',
+      'content_uri_from',
+      'content_uri_to',
+    ],
   };
 
   /** The parameters that became required by decision, by tool. */

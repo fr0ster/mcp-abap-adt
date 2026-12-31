@@ -63,7 +63,10 @@ const VERSION_NAMES: Partial<Record<VersionSourceKind, string>> = {
 
 const versionList = z.object({
   object_type: z.string(),
-  versions: z.array(z.object({ contentUri: z.string() })),
+  object_name: z.string(),
+  versions: z.array(
+    z.object({ versionId: z.string(), contentUri: z.never().optional() }),
+  ),
 });
 
 const historicalContent = (feedUrl: string) =>
@@ -153,34 +156,38 @@ async function readListedVersions(
   sourceTool: string,
   diffTool: string,
   args: ToolArgs,
-  [older, newer]: readonly [string, string],
+  /** What answers the reads before a version's content: the list, a module's metadata before it. */
+  listing: readonly (string | RecordingAnswer)[],
 ) {
-  const source = contextOf(variant, ['BEFORE']);
+  /** The addresses the feed gives, the last read of `listing`. */
+  const addresses = (requests: readonly { url: string }[]) =>
+    historicalContent(requests[listing.length - 1]?.url ?? '');
+  const source = contextOf(variant, [...listing, 'BEFORE']);
   const read = await toolOf(source, sourceTool).call(source, {
     ...args,
     ...(sourceTool === 'HandlerVersionHistory' ? { action: 'source' } : {}),
-    content_uri: older,
+    version_id: '1',
   });
   assert.equal(read.isError, false, read.content?.[0]?.text);
   assert.match(read.content?.[0]?.text ?? '', /BEFORE/);
   assert.deepEqual(
-    source.connection.requests.map(({ url }) => url),
-    [older],
+    source.connection.requests.slice(listing.length).map(({ url }) => url),
+    [addresses(source.connection.requests)[0]],
   );
 
-  const diff = contextOf(variant, ['BEFORE', 'AFTER']);
+  const diff = contextOf(variant, [...listing, 'BEFORE', 'AFTER']);
   const compared = await toolOf(diff, diffTool).call(diff, {
     ...args,
     ...(diffTool === 'HandlerVersionHistory' ? { action: 'diff' } : {}),
-    content_uri_from: older,
-    content_uri_to: newer,
+    version_id_from: '00001',
+    version_id_to: '00002',
   });
   assert.equal(compared.isError, false, compared.content?.[0]?.text);
   assert.match(compared.content?.[0]?.text ?? '', /-BEFORE/);
   assert.match(compared.content?.[0]?.text ?? '', /\+AFTER/);
   assert.deepEqual(
-    diff.connection.requests.map(({ url }) => url),
-    [older, newer],
+    diff.connection.requests.slice(listing.length).map(({ url }) => url),
+    [...addresses(diff.connection.requests)],
   );
 }
 
@@ -199,7 +206,8 @@ describe('Compact version reads, and HandlerSearch beside them', () => {
         {
           action: 'source',
           object_type: 'enhancement',
-          content_uri: from,
+          object_name: 'ZDEMO',
+          version_id: '00001',
         },
       ],
       [
@@ -207,8 +215,9 @@ describe('Compact version reads, and HandlerSearch beside them', () => {
         {
           action: 'diff',
           object_type: 'enhancement',
-          content_uri_from: from,
-          content_uri_to: to,
+          object_name: 'ZDEMO',
+          version_id_from: '00001',
+          version_id_to: '00002',
         },
       ],
     ] as const;
@@ -231,43 +240,57 @@ describe('Compact version reads, and HandlerSearch beside them', () => {
     }
   });
 
-  it('accepts only connected-system paths for version content', async () => {
-    const context = contextOf('onprem');
-    const source = entryOf(context, 'GetObjectVersionSource');
-    const diff = entryOf(context, 'GetObjectVersionDiff');
-    const compact = historyOf(context);
+  it('takes no address for version content, as its own argument or as a number', async () => {
+    const source = entryOf(contextOf('onprem'), 'GetObjectVersionSource');
+    const diff = entryOf(contextOf('onprem'), 'GetObjectVersionDiff');
+    const compact = historyOf(contextOf('onprem'));
+    const named = { object_type: 'enhancement', object_name: 'ZDEMO' };
     for (const address of [
       'https://example.invalid/version',
       '//example.invalid/version',
       'version',
       '/version\\main',
-      '/version\n',
-      '/version%00',
+      from,
     ]) {
-      const args = { object_type: 'enhancement', content_uri: address };
-      for (const result of [
-        await source.call(context, args),
-        await compact.call(context, { action: 'source', ...args }),
-        await diff.call(context, {
-          object_type: 'enhancement',
-          content_uri_from: from,
-          content_uri_to: address,
+      const sent = contextOf('onprem');
+      for (const refused of [
+        source.call(sent, { ...named, content_uri: address }),
+        compact.call(sent, {
+          action: 'source',
+          ...named,
+          content_uri: address,
         }),
       ]) {
+        await assert.rejects(refused, /version_id|content_uri/);
+      }
+      assert.deepEqual(sent.connection.requests, []);
+      for (const read of [
+        (on: HandlerContext) =>
+          source.call(on, { ...named, version_id: address }),
+        (on: HandlerContext) =>
+          compact.call(on, { action: 'source', ...named, version_id: address }),
+        (on: HandlerContext) =>
+          diff.call(on, {
+            ...named,
+            version_id_from: '00001',
+            version_id_to: address,
+          }),
+      ]) {
+        const context = contextOf('onprem', [requestedFeed]);
+        const result = await read(context);
         assert.equal(result.isError, true);
-        assert.match(
-          result.content?.[0]?.text ?? '',
-          /path on the connected system/i,
+        assert.match(result.content?.[0]?.text ?? '', /it holds 00001, 00002/);
+        // The list alone: the address is nowhere sent.
+        assert.deepEqual(
+          context.connection.requests.map(({ url }) => url),
+          [versionPath.slice(0, -1)],
         );
       }
-      assert.deepEqual(context.connection.requests, []);
     }
   });
 
-  it('requires version content from the named repository kind', async () => {
-    const context = contextOf('onprem');
-    const source = entryOf(context, 'GetObjectVersionSource');
-    const diff = entryOf(context, 'GetObjectVersionDiff');
+  it('reads version content of the repository kind an access rule allows, and of no other', async () => {
+    const context = contextOf('onprem', [requestedFeed, 'BEFORE']);
     const [group] = withoutDenied(
       [new CompactReadOnlyHandlersGroup(context)],
       [],
@@ -282,80 +305,51 @@ describe('Compact version reads, and HandlerSearch beside them', () => {
       ?.getHandlers()
       .find(({ toolDefinition }) => toolDefinition.name === 'HandlerRead');
     assert.ok(read);
-    const compact = {
-      call: (on: HandlerContext, args: ToolArgs) => read.call(on, asRead(args)),
-    };
-    const program =
-      '/sap/bc/adt/programs/programs/zpin/source/main/versions/20260101000000/00001/content';
-    for (const content_uri of [
-      from,
-      '/sap/bc/adt/programs/programs/zpin/source/main',
-      '/sap/bc/adt/programs/programs/zpin/source/main/versions',
-    ]) {
-      const args = { object_type: 'program', content_uri };
-      for (const result of [
-        await source.call(context, args),
-        await compact.call(context, { action: 'source', ...args }),
-        await diff.call(context, {
-          object_type: 'program',
-          content_uri_from: content_uri,
-          content_uri_to: program,
-        }),
-      ]) {
-        assert.equal(result.isError, true);
-        assert.match(
-          result.content?.[0]?.text ?? '',
-          /version history for program/,
-        );
-      }
-      assert.deepEqual(context.connection.requests, []);
-    }
+    const args = { action: 'source', object_name: 'ZPIN', version_id: '1' };
+    await assert.rejects(
+      read.call(context, asRead({ ...args, object_type: 'enhancement' })),
+    );
+    assert.equal(context.connection.requests.length, 0);
+    const answered = await read.call(
+      context,
+      asRead({ ...args, object_type: 'program' }),
+    );
+    assert.equal(answered.isError, false, answered.content?.[0]?.text);
+    const feedUrl = '/sap/bc/adt/programs/programs/zpin/source/main/versions';
+    assert.deepEqual(
+      context.connection.requests.map(({ url }) => url),
+      [feedUrl, historicalContent(feedUrl)[0]],
+    );
   });
 
-  it('checks the version address within the selected repository collection', async () => {
-    const context = contextOf('onprem');
-    const history = historyOf(context);
-    const cases = [
-      [
-        'function_group',
-        '/sap/bc/adt/functions/groups/zpin/fmodules/zmod/source/main/versions/one',
-      ],
-      [
-        'function_group',
-        '/sap/bc/adt/functions/groups/zpin/fmodules%2Fzmod/versions/one',
-        '/sap/bc/adt/functions/groups/zpin/FMODULES/zmod/source/main/versions/one',
-        '/sap/bc/adt/functions/groups/zpin/versions/fmodules/zmod/source/main/versions/one',
-      ],
-      [
-        'program',
-        '/sap/bc/adt/programs/programs/zpin/units%2F.%2Fmain/versions/one',
-      ],
-      [
-        'program',
-        '/sap/bc/adt/programs/programs/%2F..%2FZPIN/source/main/versions/one',
-      ],
-      ['program', '/sap/bc/adt/programs/programs/zpin/versions/'],
-      ['program', '/sap/bc/adt/programs/programs/zpin/versions/one?'],
-      ['program', '/sap/bc/adt/programs/programs/zpin/versions/one#'],
-      ['program', '/sap/bc/adt/programs/programs/zpin/versions/one?field=true'],
-      ['program', '/sap/bc/adt/programs/programs/zpin/versions/one#source'],
-      ['program', '/sap/bc/adt/programs/programs/%2FZPIN/versions/one'],
-    ] as const;
-    for (const [object_type, content_uri] of cases) {
-      const result = await history.call(context, {
+  it('a name stays one segment of the selected repository collection', async () => {
+    for (const object_name of [
+      'zpin/fmodules/zmod',
+      '../zpin',
+      'zpin/units/./main',
+      'zpin?field=true',
+      'zpin#source',
+      '%2fzpin',
+    ]) {
+      const context = contextOf('onprem', [requestedFeed, 'BEFORE']);
+      const result = await historyOf(context).call(context, {
         action: 'source',
-        object_type,
-        content_uri,
+        object_type: 'program',
+        object_name,
+        version_id: '1',
       });
-      assert.equal(result.isError, true, content_uri);
-      assert.match(result.content?.[0]?.text ?? '', /content_uri/);
-      assert.deepEqual(context.connection.requests, []);
+      assert.equal(result.isError, false, result.content?.[0]?.text);
+      const feedUrl = `/sap/bc/adt/programs/programs/${encodeURIComponent(object_name)}/source/main/versions`;
+      assert.deepEqual(
+        context.connection.requests.map(({ url }) => url),
+        [feedUrl, historicalContent(feedUrl)[0]],
+      );
     }
   });
 
   for (const variant of VARIANTS) {
     for (const object_type of VERSION_SOURCE_KINDS[variant]) {
-      it(`${variant} ${object_type} version links read and compare`, async () => {
+      it(`${variant} ${object_type} versions read and compare by number`, async () => {
         const object_name = VERSION_NAMES[object_type] ?? 'ZPIN';
         const module = object_type === 'function_module';
         const group = module ? { function_group_name: 'ZMCP_SHR_FGRP' } : {};
@@ -380,7 +374,7 @@ describe('Compact version reads, and HandlerSearch beside them', () => {
             { object_type, object_name, detail: 'full', ...group },
             'GetObjectVersionSource',
             'GetObjectVersionDiff',
-            { object_type },
+            { object_type, object_name, ...group },
           ],
           [
             'HandlerVersionHistory',
@@ -393,7 +387,7 @@ describe('Compact version reads, and HandlerSearch beside them', () => {
             },
             'HandlerVersionHistory',
             'HandlerVersionHistory',
-            { object_type },
+            { object_type, object_name, ...group },
           ],
           ...(named === undefined
             ? []
@@ -403,7 +397,7 @@ describe('Compact version reads, and HandlerSearch beside them', () => {
                   { [named.nameParam]: object_name, ...group },
                   `Get${named.display}VersionSource`,
                   `Get${named.display}VersionDiff`,
-                  {},
+                  { [named.nameParam]: object_name, ...group },
                 ],
               ] as const)),
         ];
@@ -428,17 +422,20 @@ describe('Compact version reads, and HandlerSearch beside them', () => {
             assert.ok(feedRequest.url.endsWith('/z%23old/versions'));
           if (object_type === 'include')
             assert.ok(feedRequest.url.includes('/%3Cicon%3E/'));
-          const expected = historicalContent(feedRequest.url);
           const { versions } = versionList.parse(
             JSON.parse(listed.content?.[0]?.text ?? ''),
           );
-          const [older, newer] = versions.map(({ contentUri }) => contentUri);
-          assert.deepEqual([older, newer], expected);
-          assert.ok(older && newer);
-          await readListedVersions(variant, sourceTool, diffTool, readArgs, [
-            older,
-            newer,
-          ]);
+          assert.deepEqual(
+            versions.map(({ versionId }) => versionId),
+            ['00001', '00002'],
+          );
+          await readListedVersions(
+            variant,
+            sourceTool,
+            diffTool,
+            readArgs,
+            bodies,
+          );
         }
       });
     }
@@ -471,8 +468,8 @@ describe('Compact version reads, and HandlerSearch beside them', () => {
           assert.deepEqual(
             versionList
               .parse(JSON.parse(listed.content?.[0]?.text ?? ''))
-              .versions.map(({ contentUri }) => contentUri),
-            historicalContent(request.url),
+              .versions.map(({ versionId }) => versionId),
+            ['00001', '00002'],
           );
         }
       });
@@ -482,17 +479,18 @@ describe('Compact version reads, and HandlerSearch beside them', () => {
       [
         'source',
         'GetObjectVersionSource',
-        { content_uri: from },
-        ['DATA old TYPE i.'],
+        { object_name: 'ZDEMO', version_id: '1' },
+        [feed, 'DATA old TYPE i.'],
       ],
       [
         'diff',
         'GetObjectVersionDiff',
         {
-          content_uri_from: from,
-          content_uri_to: to,
+          object_name: 'ZDEMO',
+          version_id_from: '1',
+          version_id_to: '2',
         },
-        ['DATA old TYPE i.', 'DATA new TYPE i.'],
+        [feed, 'DATA old TYPE i.', 'DATA new TYPE i.'],
       ],
     ] as const) {
       it(`${variant} version ${action} answers the same content as ${name}`, async () => {
@@ -579,30 +577,27 @@ describe('Compact version reads, and HandlerSearch beside them', () => {
               .parse(JSON.parse(actual.content?.[0]?.text ?? ''));
             assert.deepEqual(
               lists.map(({ versions }) =>
-                versions.map(({ contentUri }) => contentUri),
+                versions.map(({ versionId }) => versionId),
               ),
-              compact.connection.requests
-                .slice(2)
-                .map(({ url }) => historicalContent(url)),
+              [
+                ['00001', '00002'],
+                ['00001', '00002'],
+              ],
             );
-            for (const { object_type, versions } of lists) {
-              const [older, newer] = versions.map(
-                ({ contentUri }) => contentUri,
-              );
-              assert.ok(older && newer);
+            for (const { object_type, object_name } of lists) {
               await readListedVersions(
                 variant,
                 'GetObjectVersionSource',
                 'GetObjectVersionDiff',
-                { object_type },
-                [older, newer],
+                { object_type, object_name },
+                [requestedFeed],
               );
               await readListedVersions(
                 variant,
                 'HandlerVersionHistory',
                 'HandlerVersionHistory',
-                { object_type },
-                [older, newer],
+                { object_type, object_name },
+                [requestedFeed],
               );
             }
           }
@@ -620,8 +615,9 @@ describe('Compact version reads, and HandlerSearch beside them', () => {
     const compact = contextOf('onprem');
     const version = historyOf(compact);
     for (const object_type of ['domain', 'data_element']) {
-      const source = { object_type, content_uri: from };
-      const diff = { object_type, content_uri_from: from, content_uri_to: to };
+      const named = { object_type, object_name: 'ZDEMO' };
+      const source = { ...named, version_id: '1' };
+      const diff = { ...named, version_id_from: '1', version_id_to: '2' };
       assert.deepEqual(
         await version.call(compact, { action: 'source', ...source }),
         await entryOf(core, 'GetObjectVersionSource').call(core, source),
@@ -670,7 +666,8 @@ describe('Compact version reads, and HandlerSearch beside them', () => {
       entry.call(context, {
         action: 'source',
         object_type: 'table_type',
-        content_uri: from,
+        object_name: 'ZDEMO',
+        version_id: '1',
       }),
     );
     await assert.rejects(

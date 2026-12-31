@@ -19,6 +19,7 @@ import {
   settingsDocument,
 } from '../unit/tableSettings/settingsStandIn';
 import { corpusBody } from './adtCorpus';
+import { versionFeedOf } from './versionFeed';
 
 export interface BatchEntryCase {
   tool: string;
@@ -33,6 +34,8 @@ export interface BatchEntryCase {
   chained?: true;
   /** For a chained call: `METHOD path` (lower case, no query) → the corpus exchange SAP answers it with. */
   corpus?: Readonly<Record<string, string>>;
+  /** For a chained call: `METHOD path` (lower case, no query) → the document SAP answers it with, where the corpus holds none. */
+  documents?: Readonly<Record<string, string>>;
   /** For a chained call: the user the request states it is logged on as, where the call reads whose the object is. */
   login?: string;
 }
@@ -68,20 +71,28 @@ const CORPUS_MODULE = {
   function_group_name: 'ZMCP_SHR_FGRP',
 };
 const TRANSPORT = 'XXXK900001';
-const VERSION_PATHS = {
-  Class: 'oo/classes/zcl_a/includes/main',
-  Program: 'programs/programs/prog_a/source/main',
-  Interface: 'oo/interfaces/intf_a/source/main',
-  FunctionModule: 'functions/groups/z_mcp_fgrp/fmodules/z_mcp_fm/source/main',
-  Table: 'ddic/tables/tab_a/source/main',
-  Structure: 'ddic/structures/stru_a/source/main',
-  Ddl: 'ddic/ddl/sources/ddl_a',
-  BehaviorDefinition: 'bo/behaviordefinitions/bdef_a/source/main',
-  MetadataExtension: 'ddic/ddlx/sources/ddlx_a/source/main',
+/** The arguments naming the object of each per-type version tool. */
+const VERSION_NAMES: Readonly<Record<string, Record<string, string>>> = {
+  Class: { class_name: 'ZCL_A' },
+  Program: { program_name: 'PROG_A' },
+  Interface: { interface_name: 'INTF_A' },
+  FunctionModule: CORPUS_MODULE,
+  Table: { table_name: 'TAB_A' },
+  Structure: { structure_name: 'STRU_A' },
+  Ddl: { ddl_name: 'DDL_A' },
+  BehaviorDefinition: { behavior_definition_name: 'BDEF_A' },
+  MetadataExtension: { metadata_extension_name: 'DDLX_A' },
 };
-const versionUri = (resource: string, revision = '1') =>
-  `/sap/bc/adt/${resource}/versions/0000${revision}`;
-const VERSION_URI = versionUri(VERSION_PATHS.Class);
+/** SAP's side of an object of two versions: its feed at `resource`, and each version's content. */
+const versionsAt = (resource: string): Readonly<Record<string, string>> => {
+  const feed = `/sap/bc/adt/${resource}/versions`;
+  return {
+    [`GET ${feed}`]: versionFeedOf(feed, ['00001', '00002']),
+    [`GET ${feed}/20260101000000/00001/content`]: '* one',
+    [`GET ${feed}/20260101000000/00002/content`]: '* two',
+  };
+};
+const CLASS_VERSIONS = versionsAt('oo/classes/zcl_a/includes/main');
 
 const INACTIVE_OBJECTS =
   '<?xml version="1.0" encoding="utf-8"?><ioc:inactiveObjects xmlns:ioc="http://www.sap.com/abapxml/inactiveCtsObjects"/>';
@@ -258,8 +269,10 @@ const FULL: BatchEntryCase[] = [
     },
   },
   {
+    chained: true,
     tool: 'GetObjectVersionSource',
-    args: { object_type: 'class', content_uri: VERSION_URI },
+    args: { object_type: 'class', object_name: 'ZCL_A', version_id: '1' },
+    documents: CLASS_VERSIONS,
   },
   { tool: 'GetClassVersions', args: { class_name: 'CLAS_A' } },
   { tool: 'GetProgramVersions', args: { program_name: 'PROG_A' } },
@@ -276,9 +289,9 @@ const FULL: BatchEntryCase[] = [
     args: { metadata_extension_name: 'DDLX_A' },
   },
   { tool: 'GetTableTypeVersions', args: { table_type_name: 'TTYP_A' } },
-  ...Object.entries(VERSION_PATHS).map(([kind, path]) => ({
+  ...Object.entries(VERSION_NAMES).map(([kind, named]) => ({
     tool: `Get${kind}VersionSource`,
-    args: { content_uri: versionUri(path) },
+    args: { ...named, version_id: '1' },
   })),
   { tool: 'SearchObject', args: { object_name: 'Z*' } },
   { tool: 'SearchObject', args: { object_name: 'Z*', object_type: 'CLAS' } },
@@ -595,20 +608,26 @@ const COMPACT: BatchEntryCase[] = [
   },
   {
     tool: 'HandlerRead',
+    chained: true,
     args: {
       part: 'version_source',
       object_type: 'ENHANCEMENT_IMPLEMENTATION',
-      content_uri: versionUri('enhancements/enhoxhh/zexample/source/main'),
+      object_name: 'ZEXAMPLE',
+      version_id: '00001',
     },
+    documents: versionsAt('enhancements/enhoxhh/zexample/source/main'),
   },
   {
     tool: 'HandlerRead',
+    chained: true,
     args: {
       part: 'version_diff',
       object_type: 'CLASS',
-      content_uri_from: VERSION_URI,
-      content_uri_to: versionUri(VERSION_PATHS.Class, '2'),
+      object_name: 'ZCL_A',
+      version_id_from: '1',
+      version_id_to: '2',
     },
+    documents: CLASS_VERSIONS,
   },
   // HandlerSearch: each action whose full tool sends independent requests.
   {
@@ -1411,19 +1430,19 @@ const WRITES: BatchEntryCase[] = [
 /** Two requests sent together, neither needing the other's answer. */
 const TOGETHER: BatchEntryCase[] = [
   {
+    chained: true,
     tool: 'GetObjectVersionDiff',
     args: {
       object_type: 'class',
-      content_uri_from: VERSION_URI,
-      content_uri_to: versionUri(VERSION_PATHS.Class, '2'),
+      object_name: 'ZCL_A',
+      version_id_from: '1',
+      version_id_to: '2',
     },
+    documents: CLASS_VERSIONS,
   },
-  ...Object.entries(VERSION_PATHS).map(([kind, path]) => ({
+  ...Object.entries(VERSION_NAMES).map(([kind, named]) => ({
     tool: `Get${kind}VersionDiff`,
-    args: {
-      content_uri_from: versionUri(path),
-      content_uri_to: versionUri(path, '2'),
-    },
+    args: { ...named, version_id_from: '1', version_id_to: '2' },
   })),
   ...[
     'CLASS',

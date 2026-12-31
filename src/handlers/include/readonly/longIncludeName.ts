@@ -69,7 +69,7 @@ export interface VersionTools {
   /** The call that lists the include's versions, with its arguments. */
   readonly list: (includeName: string) => string;
   /** The call that reads one version's content, with its arguments. */
-  readonly source: string;
+  readonly source: (includeName: string) => string;
   /** The call that reads a method's implementation in class `className`. */
   readonly classMethod: (className: string) => string;
   /** The call that finds includes by a name pattern. */
@@ -80,7 +80,8 @@ export interface VersionTools {
 export const CORE_VERSION_TOOLS: VersionTools = {
   list: (includeName) =>
     `GetObjectVersions (object_type include, object_name ${includeName})`,
-  source: 'GetObjectVersionSource (object_type include, content_uri)',
+  source: (includeName) =>
+    `GetObjectVersionSource (object_type include, object_name ${includeName}, version_id)`,
   classMethod: (className) =>
     `GetSourcePart (object_type CLAS/OC, object_name ${className}, targets [{ address: { type: ${ELEMENT_TYPES.classMethod}, name: <the method>, side: implementation } }])`,
   search: 'SearchObject (object_name <pattern>, object_type PROG/I)',
@@ -90,7 +91,8 @@ export const CORE_VERSION_TOOLS: VersionTools = {
 export const COMPACT_VERSION_TOOLS: VersionTools = {
   list: (includeName) =>
     `HandlerRead (object_type INCLUDE, object_name ${includeName}, part versions)`,
-  source: 'HandlerRead (object_type INCLUDE, part version_source, content_uri)',
+  source: (includeName) =>
+    `HandlerRead (object_type INCLUDE, object_name ${includeName}, part version_source, version_id)`,
   classMethod: (className) =>
     `HandlerRead (object_type CLASS, object_name ${className}, part elements, targets [{ address: { type: ${ELEMENT_TYPES.classMethod}, name: <the method>, side: implementation } }])`,
   search:
@@ -212,7 +214,7 @@ function refusalWords(includeName: string): string {
 /** The ways to such an include's source, the version tools of `tools`' family. */
 function waysWords(includeName: string, tools: VersionTools): string {
   return (
-    `Its source is read: by its version history, ${tools.list(includeName)} and then ${tools.source} of the version wanted; ` +
+    `Its source is read: by its version history, ${tools.list(includeName)} and then ${tools.source(includeName)} of the version wanted; ` +
     `over RFC by the function module ${INCLUDE_READ_MODULE} (PROGRAM_NAME ${includeName}), from a script where mcp.rfc lists it; ` +
     "and for a class enhancement's include (…E, …EIMP, …EMnnn) by the library script read-class-enhancement."
   );

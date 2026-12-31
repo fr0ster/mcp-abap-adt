@@ -503,7 +503,7 @@ does not see it and cannot call it. No call checks a deny list.
   write (`UpdateClass` with `activate: true`).
 - An entry that names nothing among the core or the compact tools stops the start ([A mistake in an action list](#a-mistake-in-an-action-list)).
   One that only this launch does not serve is named in the start line.
-- **Repository and version reads.** Use `HandlerSearch.structures` to select a repository action. Use `HandlerRead.CLASS.versions` to select the version list of one type, or `HandlerRead.CLASS` for every part of it. The listed arguments follow the parts and types left. `version_source` and `version_diff` take content addresses from that type's version history.
+- **Repository and version reads.** Use `HandlerSearch.structures` to select a repository action. Use `HandlerRead.CLASS.versions` to select the version list of one type, or `HandlerRead.CLASS` for every part of it. The listed arguments follow the parts and types left. `version_source` and `version_diff` take the object's name and version numbers from its version list.
 - **HandlerSearch is narrowed by `action`** (`HandlerSearch.where_used`, `HandlerSearch.transports`):
   a denied action leaves the `action` enum, the description, and every argument only denied
   actions take; an argument another action left takes too stays, in that action's words.

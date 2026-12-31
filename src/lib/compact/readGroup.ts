@@ -408,9 +408,9 @@ const TAKES = {
   program_include: { parts: ['elements'], types: ['PROGRAM', 'INCLUDE'] },
   local_class: { parts: ['elements'], types: ['CLASS'] },
   list: { parts: ['elements'] },
-  content_uri: { parts: ['version_source'] },
-  content_uri_from: { parts: ['version_diff'] },
-  content_uri_to: { parts: ['version_diff'] },
+  version_id: { parts: ['version_source'] },
+  version_id_from: { parts: ['version_diff'] },
+  version_id_to: { parts: ['version_diff'] },
 } as const satisfies Readonly<Record<string, Takes>>;
 
 /** A field HandlerRead declares. */
@@ -428,8 +428,8 @@ export const READ_PART_NEEDS = {
   outline: ['object_name'],
   elements: ['object_name'],
   versions: ['object_name'],
-  version_source: ['content_uri'],
-  version_diff: ['content_uri_from', 'content_uri_to'],
+  version_source: ['object_name', 'version_id'],
+  version_diff: ['object_name', 'version_id_from', 'version_id_to'],
 } as const satisfies Readonly<Partial<Record<ReadPart, readonly ReadField[]>>>;
 
 /** A `version` HandlerRead's enum admits, typed as one: its schema's type is the shared field's, a string. */
@@ -782,18 +782,18 @@ export function readFieldsFor(left: ReadLeft) {
       .describe(
         `${prefix('list')}${elements.lists.length === 0 ? P.list_none : `${P.list_lead} ${elements.lists.map((list) => `${list} of a ${listOf(list, elements.kept)}`).join('; ')}.`}`,
       ),
-    content_uri: z
+    version_id: z
       .string()
       .optional()
-      .describe(`${prefix('content_uri')}${T.content_uri}`),
-    content_uri_from: z
+      .describe(`${prefix('version_id')}${T.version_id}`),
+    version_id_from: z
       .string()
       .optional()
-      .describe(`${prefix('content_uri_from')}${T.content_uri_from}`),
-    content_uri_to: z
+      .describe(`${prefix('version_id_from')}${T.version_id_from}`),
+    version_id_to: z
       .string()
       .optional()
-      .describe(`${prefix('content_uri_to')}${T.content_uri_to}`),
+      .describe(`${prefix('version_id_to')}${T.version_id_to}`),
   } as const satisfies { readonly [K in ReadField]: z.ZodType };
 }
 

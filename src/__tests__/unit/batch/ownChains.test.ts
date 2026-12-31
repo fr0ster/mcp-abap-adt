@@ -52,7 +52,7 @@ process.env.SAP_SYSTEM_TYPE = 'onprem';
 
 type ChainCase = BatchEntryCase;
 
-/** SAP for one case: a lock its handle, a listed path its exchange, any other `200` empty. */
+/** SAP for one case: a lock its handle, a listed path its exchange or document, any other `200` empty. */
 function sapOf(c: ChainCase): (inner: InnerRequest) => PartAnswer {
   return (inner) => {
     if (inner.url.includes('_action=LOCK')) {
@@ -66,7 +66,15 @@ function sapOf(c: ChainCase): (inner: InnerRequest) => PartAnswer {
     const path = inner.url.split('?')[0] ?? '';
     const exchange =
       c.corpus?.[`${inner.method.toUpperCase()} ${path.toLowerCase()}`];
-    if (exchange === undefined) return { status: 200, statusText: 'OK' };
+    if (exchange === undefined) {
+      const body =
+        c.documents?.[`${inner.method.toUpperCase()} ${path.toLowerCase()}`];
+      return {
+        status: 200,
+        statusText: 'OK',
+        ...(body === undefined ? {} : { body }),
+      };
+    }
     const sidecar = corpusSidecar(exchange);
     return {
       status: Number(sidecar.response.status),

@@ -774,16 +774,20 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 **Source:** `src/handlers/common/readonly/handleGetObjectVersionSource.ts`
 
 **Parameters:**
-- `content_uri` (string, required) - Content address from the object's version history on the connected system.
 - `envelope_handle` (string, optional) - Open read envelope handle.
+- `function_group_name` (string, optional) - Owning function group name. Required when object_type is function_module.
+- `object_name` (string, required) - Object name.
 - `object_type` (string, required, one of: `class`, `program`, `interface`, `function_module`, `table`, `structure`, `ddl`, `behavior_definition`, `metadata_extension`, `type_group`, `transformation`, `access_control`, `service_definition`, `enhancement`, `include`, `function_group`, `service_binding`, `check_variant`, `domain`, `data_element`) - Object type (the same value the version history was read with). A domain or a data element: SAP refuses its versions' content, and the answer says where to read more.
+- `version_id` (string, required) - Version number from the object's version history, leading zeros optional.
 
 **On ABAP Cloud (`cloud`):** [read-only] Reads an older version of the source code of an ABAP class (CLAS), program (PROG), function module (FUGR), CDS view (DDLS), enhancement or other versioned object from its version history. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.
 
 **Parameters (`cloud`):**
-- `content_uri` (string, required) - Content address from the object's version history on the connected system.
 - `envelope_handle` (string, optional) - Open read envelope handle.
+- `function_group_name` (string, optional) - Owning function group name. Required when object_type is function_module.
+- `object_name` (string, required) - Object name.
 - `object_type` (string, required, one of: `class`, `program`, `interface`, `function_module`, `table`, `structure`, `ddl`, `behavior_definition`, `metadata_extension`, `type_group`, `transformation`, `access_control`, `service_definition`, `enhancement`) - Object type (the same value the version history was read with).
+- `version_id` (string, required) - Version number from the object's version history, leading zeros optional.
 
 ---
 
@@ -794,18 +798,22 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 **Source:** `src/handlers/common/readonly/handleGetObjectVersionDiff.ts`
 
 **Parameters:**
-- `content_uri_from` (string, required) - Content address of the OLD/base version from the object's version history on the connected system.
-- `content_uri_to` (string, required) - Content address of the NEW/compare version from the object's version history on the connected system.
 - `envelope_handle` (string, optional) - Open read envelope handle.
+- `function_group_name` (string, optional) - Owning function group name. Required when object_type is function_module.
+- `object_name` (string, required) - Object name.
 - `object_type` (string, required, one of: `class`, `program`, `interface`, `function_module`, `table`, `structure`, `ddl`, `behavior_definition`, `metadata_extension`, `type_group`, `transformation`, `access_control`, `service_definition`, `enhancement`, `include`, `function_group`, `service_binding`, `check_variant`, `domain`, `data_element`) - Object type (the same value the version history was read with). A domain or a data element: SAP refuses its versions' content, and the answer says where to read more.
+- `version_id_from` (string, required) - Number of the old version from the object's version history, leading zeros optional.
+- `version_id_to` (string, required) - Number of the new version from the object's version history, leading zeros optional.
 
 **On ABAP Cloud (`cloud`):** [read-only] Reads two versions of a class (CLAS), program (PROG), CDS view (DDLS) or other source object from its version history and compares them. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.
 
 **Parameters (`cloud`):**
-- `content_uri_from` (string, required) - Content address of the OLD/base version from the object's version history on the connected system.
-- `content_uri_to` (string, required) - Content address of the NEW/compare version from the object's version history on the connected system.
 - `envelope_handle` (string, optional) - Open read envelope handle.
+- `function_group_name` (string, optional) - Owning function group name. Required when object_type is function_module.
+- `object_name` (string, required) - Object name.
 - `object_type` (string, required, one of: `class`, `program`, `interface`, `function_module`, `table`, `structure`, `ddl`, `behavior_definition`, `metadata_extension`, `type_group`, `transformation`, `access_control`, `service_definition`, `enhancement`) - Object type (the same value the version history was read with).
+- `version_id_from` (string, required) - Number of the old version from the object's version history, leading zeros optional.
+- `version_id_to` (string, required) - Number of the new version from the object's version history, leading zeros optional.
 
 ---
 
@@ -827,7 +835,8 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 **Source:** `src/handlers/common/high/objectVersionTools.ts`
 
 **Parameters:**
-- `content_uri` (string, required) - Opaque content_uri of a version, from the ABAP class's version history.
+- `class_name` (string, required) - ABAP class name.
+- `version_id` (string, required) - Version number from the object's version history, leading zeros optional.
 
 ---
 
@@ -838,8 +847,9 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 **Source:** `src/handlers/common/high/objectVersionTools.ts`
 
 **Parameters:**
-- `content_uri_from` (string, required) - Opaque content_uri of the OLD/base version, from the ABAP class's version history.
-- `content_uri_to` (string, required) - Opaque content_uri of the NEW/compare version, from the ABAP class's version history.
+- `class_name` (string, required) - ABAP class name.
+- `version_id_from` (string, required) - Number of the old version from the object's version history, leading zeros optional.
+- `version_id_to` (string, required) - Number of the new version from the object's version history, leading zeros optional.
 
 ---
 
@@ -861,7 +871,8 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 **Source:** `src/handlers/common/high/objectVersionTools.ts`
 
 **Parameters:**
-- `content_uri` (string, required) - Opaque content_uri of a version, from the ABAP program's version history.
+- `program_name` (string, required) - ABAP program name.
+- `version_id` (string, required) - Version number from the object's version history, leading zeros optional.
 
 ---
 
@@ -872,8 +883,9 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 **Source:** `src/handlers/common/high/objectVersionTools.ts`
 
 **Parameters:**
-- `content_uri_from` (string, required) - Opaque content_uri of the OLD/base version, from the ABAP program's version history.
-- `content_uri_to` (string, required) - Opaque content_uri of the NEW/compare version, from the ABAP program's version history.
+- `program_name` (string, required) - ABAP program name.
+- `version_id_from` (string, required) - Number of the old version from the object's version history, leading zeros optional.
+- `version_id_to` (string, required) - Number of the new version from the object's version history, leading zeros optional.
 
 ---
 
@@ -895,7 +907,8 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 **Source:** `src/handlers/common/high/objectVersionTools.ts`
 
 **Parameters:**
-- `content_uri` (string, required) - Opaque content_uri of a version, from the ABAP interface's version history.
+- `interface_name` (string, required) - ABAP interface name.
+- `version_id` (string, required) - Version number from the object's version history, leading zeros optional.
 
 ---
 
@@ -906,8 +919,9 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 **Source:** `src/handlers/common/high/objectVersionTools.ts`
 
 **Parameters:**
-- `content_uri_from` (string, required) - Opaque content_uri of the OLD/base version, from the ABAP interface's version history.
-- `content_uri_to` (string, required) - Opaque content_uri of the NEW/compare version, from the ABAP interface's version history.
+- `interface_name` (string, required) - ABAP interface name.
+- `version_id_from` (string, required) - Number of the old version from the object's version history, leading zeros optional.
+- `version_id_to` (string, required) - Number of the new version from the object's version history, leading zeros optional.
 
 ---
 
@@ -930,7 +944,9 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 **Source:** `src/handlers/common/high/objectVersionTools.ts`
 
 **Parameters:**
-- `content_uri` (string, required) - Opaque content_uri of a version, from the ABAP function module's version history.
+- `function_group_name` (string, optional) - Owning function group name. Optional: without it, the group the repository search names is read.
+- `function_module_name` (string, required) - ABAP function module name.
+- `version_id` (string, required) - Version number from the object's version history, leading zeros optional.
 
 ---
 
@@ -941,8 +957,10 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 **Source:** `src/handlers/common/high/objectVersionTools.ts`
 
 **Parameters:**
-- `content_uri_from` (string, required) - Opaque content_uri of the OLD/base version, from the ABAP function module's version history.
-- `content_uri_to` (string, required) - Opaque content_uri of the NEW/compare version, from the ABAP function module's version history.
+- `function_group_name` (string, optional) - Owning function group name. Optional: without it, the group the repository search names is read.
+- `function_module_name` (string, required) - ABAP function module name.
+- `version_id_from` (string, required) - Number of the old version from the object's version history, leading zeros optional.
+- `version_id_to` (string, required) - Number of the new version from the object's version history, leading zeros optional.
 
 ---
 
@@ -964,7 +982,8 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 **Source:** `src/handlers/common/high/objectVersionTools.ts`
 
 **Parameters:**
-- `content_uri` (string, required) - Opaque content_uri of a version, from the ABAP table's version history.
+- `table_name` (string, required) - ABAP table name.
+- `version_id` (string, required) - Version number from the object's version history, leading zeros optional.
 
 ---
 
@@ -975,8 +994,9 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 **Source:** `src/handlers/common/high/objectVersionTools.ts`
 
 **Parameters:**
-- `content_uri_from` (string, required) - Opaque content_uri of the OLD/base version, from the ABAP table's version history.
-- `content_uri_to` (string, required) - Opaque content_uri of the NEW/compare version, from the ABAP table's version history.
+- `table_name` (string, required) - ABAP table name.
+- `version_id_from` (string, required) - Number of the old version from the object's version history, leading zeros optional.
+- `version_id_to` (string, required) - Number of the new version from the object's version history, leading zeros optional.
 
 ---
 
@@ -998,7 +1018,8 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 **Source:** `src/handlers/common/high/objectVersionTools.ts`
 
 **Parameters:**
-- `content_uri` (string, required) - Opaque content_uri of a version, from the ABAP structure's version history.
+- `structure_name` (string, required) - ABAP structure name.
+- `version_id` (string, required) - Version number from the object's version history, leading zeros optional.
 
 ---
 
@@ -1009,8 +1030,9 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 **Source:** `src/handlers/common/high/objectVersionTools.ts`
 
 **Parameters:**
-- `content_uri_from` (string, required) - Opaque content_uri of the OLD/base version, from the ABAP structure's version history.
-- `content_uri_to` (string, required) - Opaque content_uri of the NEW/compare version, from the ABAP structure's version history.
+- `structure_name` (string, required) - ABAP structure name.
+- `version_id_from` (string, required) - Number of the old version from the object's version history, leading zeros optional.
+- `version_id_to` (string, required) - Number of the new version from the object's version history, leading zeros optional.
 
 ---
 
@@ -1032,7 +1054,8 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 **Source:** `src/handlers/common/high/objectVersionTools.ts`
 
 **Parameters:**
-- `content_uri` (string, required) - Opaque content_uri of a version, from the CDS view's version history.
+- `ddl_name` (string, required) - CDS view name.
+- `version_id` (string, required) - Version number from the object's version history, leading zeros optional.
 
 ---
 
@@ -1043,8 +1066,9 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 **Source:** `src/handlers/common/high/objectVersionTools.ts`
 
 **Parameters:**
-- `content_uri_from` (string, required) - Opaque content_uri of the OLD/base version, from the CDS view's version history.
-- `content_uri_to` (string, required) - Opaque content_uri of the NEW/compare version, from the CDS view's version history.
+- `ddl_name` (string, required) - CDS view name.
+- `version_id_from` (string, required) - Number of the old version from the object's version history, leading zeros optional.
+- `version_id_to` (string, required) - Number of the new version from the object's version history, leading zeros optional.
 
 ---
 
@@ -1066,7 +1090,8 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 **Source:** `src/handlers/common/high/objectVersionTools.ts`
 
 **Parameters:**
-- `content_uri` (string, required) - Opaque content_uri of a version, from the RAP behavior definition's version history.
+- `behavior_definition_name` (string, required) - RAP behavior definition name.
+- `version_id` (string, required) - Version number from the object's version history, leading zeros optional.
 
 ---
 
@@ -1077,8 +1102,9 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 **Source:** `src/handlers/common/high/objectVersionTools.ts`
 
 **Parameters:**
-- `content_uri_from` (string, required) - Opaque content_uri of the OLD/base version, from the RAP behavior definition's version history.
-- `content_uri_to` (string, required) - Opaque content_uri of the NEW/compare version, from the RAP behavior definition's version history.
+- `behavior_definition_name` (string, required) - RAP behavior definition name.
+- `version_id_from` (string, required) - Number of the old version from the object's version history, leading zeros optional.
+- `version_id_to` (string, required) - Number of the new version from the object's version history, leading zeros optional.
 
 ---
 
@@ -1100,7 +1126,8 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 **Source:** `src/handlers/common/high/objectVersionTools.ts`
 
 **Parameters:**
-- `content_uri` (string, required) - Opaque content_uri of a version, from the CDS metadata extension's version history.
+- `metadata_extension_name` (string, required) - CDS metadata extension name.
+- `version_id` (string, required) - Version number from the object's version history, leading zeros optional.
 
 ---
 
@@ -1111,8 +1138,9 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 **Source:** `src/handlers/common/high/objectVersionTools.ts`
 
 **Parameters:**
-- `content_uri_from` (string, required) - Opaque content_uri of the OLD/base version, from the CDS metadata extension's version history.
-- `content_uri_to` (string, required) - Opaque content_uri of the NEW/compare version, from the CDS metadata extension's version history.
+- `metadata_extension_name` (string, required) - CDS metadata extension name.
+- `version_id_from` (string, required) - Number of the old version from the object's version history, leading zeros optional.
+- `version_id_to` (string, required) - Number of the new version from the object's version history, leading zeros optional.
 
 ---
 
@@ -1134,7 +1162,8 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 **Source:** `src/handlers/common/high/objectVersionTools.ts`
 
 **Parameters:**
-- `content_uri` (string, required) - Opaque content_uri of a version, from the ABAP type group's version history.
+- `type_group_name` (string, required) - ABAP type group name.
+- `version_id` (string, required) - Version number from the object's version history, leading zeros optional.
 
 ---
 
@@ -1145,8 +1174,9 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 **Source:** `src/handlers/common/high/objectVersionTools.ts`
 
 **Parameters:**
-- `content_uri_from` (string, required) - Opaque content_uri of the OLD/base version, from the ABAP type group's version history.
-- `content_uri_to` (string, required) - Opaque content_uri of the NEW/compare version, from the ABAP type group's version history.
+- `type_group_name` (string, required) - ABAP type group name.
+- `version_id_from` (string, required) - Number of the old version from the object's version history, leading zeros optional.
+- `version_id_to` (string, required) - Number of the new version from the object's version history, leading zeros optional.
 
 ---
 

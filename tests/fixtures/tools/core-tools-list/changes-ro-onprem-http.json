@@ -83,12 +83,12 @@
   },
   "GetObjectVersionSource": {
    "description": "ee8dea2df8c18a2ed31c9e29affea23ca0161cd4f6bb3b2b30e72a084642b894",
-   "inputSchema": "7d1298b26ec986a141f14948e95c012558631af21d61abd1a7afdb8a5e4ae5a1",
+   "inputSchema": "035ad9d96794dc41e1216d728cc954b7e72e242b415f5854cc0d71582267aef3",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "GetObjectVersionDiff": {
    "description": "5733d5196d68a4e962147d1b6637907c59fc9b408fd9ed95010ac64207a64b9b",
-   "inputSchema": "60690ac6a3f10fc58dcf97139113682df623dca27511ae3bca2108351e97b3dc",
+   "inputSchema": "990402a6aa683180a309eb95abe9936c509e53f6d0d9c569cb8373f2aa950ff0",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "GetClass": {

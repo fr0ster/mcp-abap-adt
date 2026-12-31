@@ -10,15 +10,18 @@ import type { ToolArgs } from '../../../lib/handlers/interfaces';
 import { declareSystemKind } from '../../../lib/systemKind';
 import { recordingConnection } from '../../helpers/recordingConnection';
 import { servedEntries } from '../../helpers/servedEntries';
+import { versionFeedOf } from '../../helpers/versionFeed';
 
-const VERSION = '/sap/bc/adt/programs/includes/zinc/source/main/versions/1';
-
-/** What one HandlerRead call sent and answered, over a connection answering every request alike. */
+/** What one HandlerRead call sent and answered, over a connection answering an include's one version, every other read alike. */
 async function read(args: ToolArgs) {
   const entry = servedEntries('onprem').get('HandlerRead');
   assert.ok(entry !== undefined);
   const connection = recordingConnection(
-    Array.from({ length: 6 }, () => ({ data: 'REPORT zinc.' })),
+    Array.from({ length: 6 }, () => ({ url }: { url: string }) => ({
+      data: url.endsWith('/versions')
+        ? versionFeedOf(url, ['00001'])
+        : 'REPORT zinc.',
+    })),
   );
   declareSystemKind(connection, 'onprem');
   const answer = await entry.call({ connection }, args);
@@ -39,10 +42,7 @@ describe("HandlerRead: an include's holder", () => {
     ['size', { ...INCLUDE, part: 'size' }],
     ['metadata', { ...INCLUDE, part: 'metadata' }],
     ['versions', { ...INCLUDE, part: 'versions' }],
-    [
-      'version_source',
-      { object_type: 'INCLUDE', part: 'version_source', content_uri: VERSION },
-    ],
+    ['version_source', { ...INCLUDE, part: 'version_source', version_id: '1' }],
   ] as const) {
     it(`${name}: the same requests and answer with parent_name as without`, async () => {
       const alone = await read(args);
@@ -74,18 +74,18 @@ describe('HandlerRead: detail beside a read that has one answer', () => {
     [
       'version_source',
       {
-        object_type: 'INCLUDE',
+        ...INCLUDE,
         part: 'version_source',
-        content_uri: VERSION,
+        version_id: '1',
       },
     ],
     [
       'version_diff',
       {
-        object_type: 'INCLUDE',
+        ...INCLUDE,
         part: 'version_diff',
-        content_uri_from: VERSION,
-        content_uri_to: VERSION,
+        version_id_from: '1',
+        version_id_to: '1',
       },
     ],
   ] as const) {

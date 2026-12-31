@@ -299,7 +299,8 @@ export const CODE_USE_CASES: readonly UseCase[] = [
         tool: 'GetObjectVersionSource',
         args: {
           object_type: 'include',
-          content_uri: '<content_uri from the list>',
+          object_name: '<include from the list>',
+          version_id: '<version_id from the list>',
         },
         when: 'a class enhancement',
         system: 'onprem',
@@ -630,8 +631,9 @@ export const CODE_USE_CASES: readonly UseCase[] = [
         tool: 'HandlerRead',
         args: {
           object_type: 'INCLUDE',
+          object_name: '<include from the list>',
           part: 'version_source',
-          content_uri: '<content_uri from the list>',
+          version_id: '<version_id from the list>',
         },
         when: 'a class enhancement',
         system: 'onprem',
@@ -1329,7 +1331,8 @@ export const CODE_USE_CASES: readonly UseCase[] = [
         tool: 'GetObjectVersionSource',
         args: {
           object_type: 'include',
-          content_uri: '<content_uri from the list>',
+          object_name: '<include from the list>',
+          version_id: '<version_id from the list>',
         },
         when: 'a class enhancement',
         system: 'onprem',
@@ -1457,8 +1460,9 @@ export const CODE_USE_CASES: readonly UseCase[] = [
         tool: 'HandlerRead',
         args: {
           object_type: 'INCLUDE',
+          object_name: '<include from the list>',
           part: 'version_source',
-          content_uri: '<content_uri from the list>',
+          version_id: '<version_id from the list>',
         },
         when: 'a class enhancement',
         system: 'onprem',
@@ -1614,7 +1618,8 @@ export const CODE_USE_CASES: readonly UseCase[] = [
         tool: 'GetObjectVersionSource',
         args: {
           object_type: 'access_control',
-          content_uri: '<content_uri from the list>',
+          object_name: 'ZDEMO_ACCESS',
+          version_id: '<version_id from the list>',
         },
         profile: 'changes',
       },

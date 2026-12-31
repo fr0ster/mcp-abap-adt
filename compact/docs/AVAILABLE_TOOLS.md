@@ -84,9 +84,9 @@ per request.
 - `program_include` — elements: With an event read: the include list names the event under, for a name found in several includes. An include by its name inside the program or function group; the object's own source when omitted.
 - `local_class` — elements: With a method read: the local or test class the method belongs to, as list names it; omit for the class's own methods.
 - `list` — elements: Unit names with their include and first and last line: METHODS of a CLASS; EVENTS of a PROGRAM or its include; FORMS of a PROGRAM or its include.
-- `content_uri` — version_source: Content address from the object's version history on the connected system.
-- `content_uri_from` — version_diff: Content address of the old version from the object's version history on the connected system.
-- `content_uri_to` — version_diff: Content address of the new version from the object's version history on the connected system.
+- `version_id` — version_source: Version number from the object's version history, leading zeros optional.
+- `version_id_from` — version_diff: Number of the old version from the object's version history, leading zeros optional.
+- `version_id_to` — version_diff: Number of the new version from the object's version history, leading zeros optional.
 
 **On ABAP Cloud (`cloud`):** [read-only] Reads a repository object of the type object_type names, or the part of it asked, reads the active enhancement bindings of a repository object, reads whether a repository object holds an unactivated change, and whose, reads the outline of a source object, or chosen elements of it, reads an object's historical versions, one of them, or the difference of two, reads a repository object's tree, lists the ABAP profiler traces recorded in the system, reads or analyzes a view of a profiler trace. Runs on an ABAP session of its own; its result comes in the call. With background true the call gives a run_handle at once, and the result is read later under it.
 
@@ -145,9 +145,9 @@ per request.
 - `program_include` — elements: With an event read: the include list names the event under, for a name found in several includes. An include by its name inside the program or function group; the object's own source when omitted.
 - `local_class` — elements: With a method read: the local or test class the method belongs to, as list names it; omit for the class's own methods.
 - `list` — elements: Unit names with their include and first and last line: METHODS of a CLASS; EVENTS of a PROGRAM or its include; FORMS of a PROGRAM or its include.
-- `content_uri` — version_source: Content address from the object's version history on the connected system.
-- `content_uri_from` — version_diff: Content address of the old version from the object's version history on the connected system.
-- `content_uri_to` — version_diff: Content address of the new version from the object's version history on the connected system.
+- `version_id` — version_source: Version number from the object's version history, leading zeros optional.
+- `version_id_from` — version_diff: Number of the old version from the object's version history, leading zeros optional.
+- `version_id_to` — version_diff: Number of the new version from the object's version history, leading zeros optional.
 
 ### HandlerSearch
 

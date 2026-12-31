@@ -6,8 +6,8 @@
  * on-premise table alone lists their versions) — each on an object the
  * configuration names (`object_versions_read`, case `read_version_kinds`).
  * A data element and a domain (adt-clients 49.3.0), on premise: their
- * versions listed, and a version's source and a diff refused naming the
- * guide (SAP refuses the content);
+ * versions listed, the list saying that SAP refuses their content, and a
+ * version's source and a diff refused naming the guide;
  * a kind whose name is not set is skipped, naming the parameter. Each lists
  * its versions, reads the newest and compares the oldest with it.
  *
@@ -36,25 +36,26 @@ function nameOf(param: string): string | undefined {
 const notSet = (param: string): string =>
   `object_versions_read.test_cases[name=read_version_kinds].params.${param} is not set`;
 
-/** The versions a list answered (detail full): each one's contentUri, newest first. */
-function contentUris(answer: LiveAnswer): string[] {
+/** The versions a list answered (detail full): each one's number, and no address, newest first. */
+function versionIds(answer: LiveAnswer): string[] {
   const versions = member(payloadOf(answer), 'versions');
   if (!Array.isArray(versions) || versions.length === 0) {
     throw new Error(`no versions: ${answer.text}`);
   }
+  assert.ok(!answer.text.includes('/sap/bc/adt'), answer.text);
   return versions.map((version) => {
-    const uri = member(version, 'contentUri');
-    if (typeof uri !== 'string' || uri === '') {
-      throw new Error(`a version without contentUri: ${answer.text}`);
+    const id = member(version, 'versionId');
+    if (typeof id !== 'string' || id === '') {
+      throw new Error(`a version without versionId: ${answer.text}`);
     }
-    return uri;
+    return id;
   });
 }
 
 /** The newest and the oldest of a listing's versions. */
 function newestAndOldest(answer: LiveAnswer): { to: string; from: string } {
-  const uris = contentUris(answer);
-  return { to: uris[0] ?? '', from: uris[uris.length - 1] ?? '' };
+  const ids = versionIds(answer);
+  return { to: ids[0] ?? '', from: ids[ids.length - 1] ?? '' };
 }
 
 /** The source a version read answered: present and not empty. */
@@ -80,13 +81,15 @@ liveSuite(['onprem', 'cloud'], 'The version kinds added on 2026-12-14', () => {
     );
     const read = await liveCall('GetObjectVersionSource', {
       object_type: 'transformation',
-      content_uri: to,
+      object_name: name,
+      version_id: to,
     });
     readSome('GetObjectVersionSource transformation', read);
     const diff = await liveCall('GetObjectVersionDiff', {
       object_type: 'transformation',
-      content_uri_from: from,
-      content_uri_to: to,
+      object_name: name,
+      version_id_from: from,
+      version_id_to: to,
     });
     succeeded('GetObjectVersionDiff transformation', diff);
   });
@@ -107,13 +110,15 @@ liveSuite(['onprem', 'cloud'], 'The version kinds added on 2026-12-14', () => {
     );
     const read = await liveCall('GetObjectVersionSource', {
       object_type: 'access_control',
-      content_uri: to,
+      object_name: name,
+      version_id: to,
     });
     readSome('GetObjectVersionSource access_control', read);
     const diff = await liveCall('GetObjectVersionDiff', {
       object_type: 'access_control',
-      content_uri_from: from,
-      content_uri_to: to,
+      object_name: name,
+      version_id_from: from,
+      version_id_to: to,
     });
     succeeded('GetObjectVersionDiff access_control', diff);
   });
@@ -134,13 +139,15 @@ liveSuite(['onprem', 'cloud'], 'The version kinds added on 2026-12-14', () => {
     );
     const read = await liveCall('GetObjectVersionSource', {
       object_type: 'service_definition',
-      content_uri: to,
+      object_name: name,
+      version_id: to,
     });
     readSome('GetObjectVersionSource service_definition', read);
     const diff = await liveCall('GetObjectVersionDiff', {
       object_type: 'service_definition',
-      content_uri_from: from,
-      content_uri_to: to,
+      object_name: name,
+      version_id_from: from,
+      version_id_to: to,
     });
     succeeded('GetObjectVersionDiff service_definition', diff);
   });
@@ -161,13 +168,15 @@ liveSuite(['onprem', 'cloud'], 'The version kinds added on 2026-12-14', () => {
     );
     const read = await liveCall('GetObjectVersionSource', {
       object_type: 'enhancement',
-      content_uri: to,
+      object_name: name,
+      version_id: to,
     });
     readSome('GetObjectVersionSource enhancement', read);
     const diff = await liveCall('GetObjectVersionDiff', {
       object_type: 'enhancement',
-      content_uri_from: from,
-      content_uri_to: to,
+      object_name: name,
+      version_id_from: from,
+      version_id_to: to,
     });
     succeeded('GetObjectVersionDiff enhancement', diff);
   });
@@ -220,13 +229,15 @@ liveSuite(
       );
       const read = await liveCall('GetObjectVersionSource', {
         object_type: 'include',
-        content_uri: to,
+        object_name: name,
+        version_id: to,
       });
       readSome('GetObjectVersionSource include', read);
       const diff = await liveCall('GetObjectVersionDiff', {
         object_type: 'include',
-        content_uri_from: from,
-        content_uri_to: to,
+        object_name: name,
+        version_id_from: from,
+        version_id_to: to,
       });
       succeeded('GetObjectVersionDiff include', diff);
     });
@@ -247,13 +258,15 @@ liveSuite(
       );
       const read = await liveCall('GetObjectVersionSource', {
         object_type: 'function_group',
-        content_uri: to,
+        object_name: name,
+        version_id: to,
       });
       readSome('GetObjectVersionSource function_group', read);
       const diff = await liveCall('GetObjectVersionDiff', {
         object_type: 'function_group',
-        content_uri_from: from,
-        content_uri_to: to,
+        object_name: name,
+        version_id_from: from,
+        version_id_to: to,
       });
       succeeded('GetObjectVersionDiff function_group', diff);
     });
@@ -274,13 +287,15 @@ liveSuite(
       );
       const read = await liveCall('GetObjectVersionSource', {
         object_type: 'service_binding',
-        content_uri: to,
+        object_name: name,
+        version_id: to,
       });
       readSome('GetObjectVersionSource service_binding', read);
       const diff = await liveCall('GetObjectVersionDiff', {
         object_type: 'service_binding',
-        content_uri_from: from,
-        content_uri_to: to,
+        object_name: name,
+        version_id_from: from,
+        version_id_to: to,
       });
       succeeded('GetObjectVersionDiff service_binding', diff);
     });
@@ -299,15 +314,23 @@ liveSuite(
       const { to, from } = newestAndOldest(
         succeeded('GetObjectVersions data_element', listed),
       );
+      assert.ok(
+        String(member(payloadOf(listed), 'note')).startsWith(
+          'SAP refuses the content of the versions of a data element through ADT',
+        ),
+        listed.text,
+      );
       const read = await liveCall('GetObjectVersionSource', {
         object_type: 'data_element',
-        content_uri: to,
+        object_name: name,
+        version_id: to,
       });
       refusesContent(read, 'a data element');
       const diff = await liveCall('GetObjectVersionDiff', {
         object_type: 'data_element',
-        content_uri_from: from,
-        content_uri_to: to,
+        object_name: name,
+        version_id_from: from,
+        version_id_to: to,
       });
       refusesContent(diff, 'a data element');
     });
@@ -326,15 +349,23 @@ liveSuite(
       const { to, from } = newestAndOldest(
         succeeded('GetObjectVersions domain', listed),
       );
+      assert.ok(
+        String(member(payloadOf(listed), 'note')).startsWith(
+          'SAP refuses the content of the versions of a domain through ADT',
+        ),
+        listed.text,
+      );
       const read = await liveCall('GetObjectVersionSource', {
         object_type: 'domain',
-        content_uri: to,
+        object_name: name,
+        version_id: to,
       });
       refusesContent(read, 'a domain');
       const diff = await liveCall('GetObjectVersionDiff', {
         object_type: 'domain',
-        content_uri_from: from,
-        content_uri_to: to,
+        object_name: name,
+        version_id_from: from,
+        version_id_to: to,
       });
       refusesContent(diff, 'a domain');
     });
@@ -365,7 +396,7 @@ liveSuite(
         ],
       );
       // Each part labelled, and the newest version of each read as an include.
-      const uris = parts.map((part) => {
+      const ids = parts.map((part) => {
         const label = member(part, 'part');
         assert.ok(
           typeof label === 'string' &&
@@ -374,18 +405,20 @@ liveSuite(
         );
         const versions = member(part, 'versions');
         assert.ok(Array.isArray(versions) && versions.length > 0, listed.text);
-        const uri = member(versions[0], 'contentUri');
-        assert.ok(typeof uri === 'string' && uri !== '', listed.text);
-        return uri;
+        const id = member(versions[0], 'versionId');
+        assert.ok(typeof id === 'string' && id !== '', listed.text);
+        return id;
       });
       const readDeclarations = await liveCall('GetObjectVersionSource', {
         object_type: 'include',
-        content_uri: uris[0] ?? '',
+        object_name: declarations,
+        version_id: ids[0] ?? '',
       });
       readSome('GetObjectVersionSource declarations include', readDeclarations);
       const readBodies = await liveCall('GetObjectVersionSource', {
         object_type: 'include',
-        content_uri: uris[1] ?? '',
+        object_name: implementations,
+        version_id: ids[1] ?? '',
       });
       readSome('GetObjectVersionSource method bodies include', readBodies);
     });

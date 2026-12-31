@@ -693,12 +693,12 @@ export const FIELD_TEXTS = {
       'First line to read, from 1. With targets counted from the element (1 its first line); with read the include line, as list gives it; for the source, its line. Without it, from the first line.',
     end_line:
       'Last line to read, included, in the numbering start_line uses. Without it, to the last line.',
-    content_uri:
-      "Content address from the object's version history on the connected system.",
-    content_uri_from:
-      "Content address of the old version from the object's version history on the connected system.",
-    content_uri_to:
-      "Content address of the new version from the object's version history on the connected system.",
+    version_id:
+      "Version number from the object's version history, leading zeros optional.",
+    version_id_from:
+      "Number of the old version from the object's version history, leading zeros optional.",
+    version_id_to:
+      "Number of the new version from the object's version history, leading zeros optional.",
     parts_lead: 'The text elements parts to read',
   },
   HandlerFeed: {

@@ -7,8 +7,8 @@ import { groupedModuleName } from '../../../lib/strategies/functionModuleGroup';
  * GetObjectVersions Handler - read-only version history of an ABAP object.
  *
  * Dispatches on object_type to the matching adt-clients IAdtObject and calls
- * getVersions(config). Returns the IObjectVersion[] (each entry carries its
- * opaque contentUri, to be passed to GetObjectVersionSource). Closes #30.
+ * getVersions(config). Answers the versions, each with its number
+ * (`versionId`), which GetObjectVersionSource names it by. Closes #30.
  */
 
 import {
@@ -37,7 +37,6 @@ import {
   writeListing,
 } from '../../../lib/detail';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
-import type { IObjectVersion } from '../../../lib/readings';
 import { DETAIL_SHAPE, levelOf } from '../../../lib/strategies/detail';
 import { asError } from '../../../lib/thrownValue';
 import { return_error, return_response } from '../../../lib/utils';
@@ -48,10 +47,17 @@ import {
   failedEnhancementType,
   whyNoEnhancementVersions,
 } from './enhancementVersions';
-import { readVersions, resolveVersionedObject } from './resolveVersionedObject';
+import {
+  isListOnly,
+  listOnlyNote,
+  readVersions,
+  resolveVersionedObject,
+  type ShownVersion,
+  shownVersion,
+} from './resolveVersionedObject';
 
 /** The lists the version listing writes: what its description states. */
-export const VERSIONS_LISTS: RowSchemas<{ versions: IObjectVersion[] }> = {
+export const VERSIONS_LISTS: RowSchemas<{ versions: ShownVersion[] }> = {
   versions: about(
     'for each version',
     rows('versions', {
@@ -59,27 +65,22 @@ export const VERSIONS_LISTS: RowSchemas<{ versions: IObjectVersion[] }> = {
         {
           name: 'versionId',
           means: 'its ID',
-          cell: (version: IObjectVersion) => version.versionId,
+          cell: (version: ShownVersion) => version.versionId,
         },
         {
           name: 'author',
           means: 'its author',
-          cell: (version: IObjectVersion) => version.author ?? '',
+          cell: (version: ShownVersion) => version.author ?? '',
         },
         {
           name: 'updatedAt',
           means: 'when it was saved',
-          cell: (version: IObjectVersion) => version.updatedAt ?? '',
+          cell: (version: ShownVersion) => version.updatedAt ?? '',
         },
         {
           name: 'transport',
           means: 'the transport that produced it',
-          cell: (version: IObjectVersion) => version.transportRequest ?? '',
-        },
-        {
-          name: 'content_uri',
-          means: 'the URI of its source',
-          cell: (version: IObjectVersion) => version.contentUri,
+          cell: (version: ShownVersion) => version.transportRequest ?? '',
         },
       ],
       header: 'always',
@@ -94,12 +95,27 @@ export const VERSIONS_HEADS = [
     'part',
     'for a class enhancement, which of its two includes the list is of',
   ),
+  headShape(
+    'note',
+    "for a type whose versions' content SAP refuses, that it does and what reads it",
+  ),
 ];
 
 /** What the listing writes besides the reading: its heads and its lists. */
 export const VERSIONS_DECLARATION = {
   heads: VERSIONS_HEADS,
   lists: VERSIONS_LISTS,
+};
+
+/** The arguments naming the object whose versions are read. */
+export const VERSIONED_NAME_SHAPE = {
+  object_name: z.string().describe('Object name.'),
+  function_group_name: z
+    .string()
+    .optional()
+    .describe(
+      'Owning function group name. Required when object_type is function_module.',
+    ),
 };
 
 export const TOOL_DEFINITION = {
@@ -127,13 +143,7 @@ function objectVersionsSchema(variant: ProjectionVariant) {
           ? "Object type. An enhancement is read as a source code plugin; for a class enhancement the version lists of its two includes are answered, each version's source read as an include."
           : 'Object type. An enhancement is read as a source code plugin.',
       ),
-    object_name: z.string().describe('Object name.'),
-    function_group_name: z
-      .string()
-      .optional()
-      .describe(
-        'Owning function group name. Required when object_type is function_module.',
-      ),
+    ...VERSIONED_NAME_SHAPE,
     ...DETAIL_SHAPE,
   });
 }
@@ -144,7 +154,9 @@ interface VersionsRead {
   object_name: string;
   /** A class enhancement's include: what of the enhancement it holds. */
   part?: string;
-  versions: IObjectVersion[];
+  /** What the list says of its versions' content, where SAP refuses it. */
+  note?: string;
+  versions: ShownVersion[];
   /** The feed as ADT sent it (`detail: 'raw'`). */
   document: string;
 }
@@ -153,9 +165,9 @@ interface VersionsRead {
  * What GetObjectVersions answers at each `detail`, selected before the read
  * (`src/lib/detail`), over adt-strategies' typed reading of the version feed
  * (`objectVersions`): terse a TSV row per version — versionId, author,
- * updatedAt, transport, content_uri (what GetObjectVersionSource reads) —
- * under the object; medium every field of each version; full the answer
- * before `detail`; raw the feed as ADT sent it. A class enhancement's two
+ * updatedAt, transport — under the object; medium every field of each
+ * version but the address of its content; full the same beside `success`;
+ * raw the feed as ADT sent it. A class enhancement's two
  * includes are answered in order, each labelled with its part: the terse
  * listings one after the other, the JSON answers as an array, the raw feeds
  * separated by a blank line.
@@ -170,6 +182,9 @@ const VERSION_ANSWERS: ListAnswerTable<VersionsRead, string> = {
         ...(read.part === undefined
           ? []
           : [{ head: 'part' as const, value: read.part }]),
+        ...(read.note === undefined
+          ? []
+          : [{ head: 'note' as const, value: read.note }]),
       ],
       reading: read,
     }),
@@ -180,9 +195,10 @@ const VERSION_ANSWERS: ListAnswerTable<VersionsRead, string> = {
           object_type: read.object_type,
           object_name: read.object_name,
           ...(read.part === undefined ? {} : { part: read.part }),
+          ...(read.note === undefined ? {} : { note: read.note }),
         },
         read,
-        { versions: entries('versions', (version: IObjectVersion) => version) },
+        { versions: entries('versions', (version: ShownVersion) => version) },
       ),
     ),
   full: ({ document: _document, ...read }) =>
@@ -218,7 +234,7 @@ async function classEnhancementVersions(
       object_type: 'include',
       object_name: include,
       part: `${holds} of the class enhancement ${upper} (${type})`,
-      versions,
+      versions: versions.map(shownVersion),
       document,
     });
   }
@@ -291,7 +307,10 @@ export async function handleGetObjectVersions(
         data: shown({
           object_type,
           object_name: object_name.toUpperCase(),
-          versions,
+          ...(isListOnly(object_type)
+            ? { note: listOnlyNote(context, object_type, object_name) }
+            : {}),
+          versions: versions.map(shownVersion),
           document,
         }),
       });

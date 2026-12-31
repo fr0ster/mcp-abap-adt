@@ -512,8 +512,6 @@ describe('compact HandlerRead outline: its view rules, refused by the schema, no
 });
 
 describe('compact HandlerRead history parts: refused by the schema, nothing sent', () => {
-  const LINK =
-    '/sap/bc/adt/oo/classes/zcl/source/main/versions/1/00001/content';
   for (const [name, args, words] of [
     [
       'a version list naming no object',
@@ -526,31 +524,46 @@ describe('compact HandlerRead history parts: refused by the schema, nothing sent
       'object_name is required for versions',
     ],
     [
-      'a version source without its link',
-      { object_type: 'CLASS', part: 'version_source' },
-      'content_uri is required for version_source',
+      'a version source naming no object',
+      { object_type: 'CLASS', part: 'version_source', version_id: '1' },
+      'object_name is required for version_source',
     ],
     [
-      'a version source with a blank link',
-      { object_type: 'CLASS', part: 'version_source', content_uri: '' },
-      'content_uri is required for version_source',
+      'a version diff naming no object',
+      {
+        object_type: 'CLASS',
+        part: 'version_diff',
+        version_id_from: '1',
+        version_id_to: '2',
+      },
+      'object_name is required for version_diff',
     ],
     [
-      'a version diff without its old link',
-      { object_type: 'CLASS', part: 'version_diff', content_uri_to: LINK },
-      'content_uri_from is required for version_diff',
+      'a version source without its number',
+      { ...CLASS, part: 'version_source' },
+      'version_id is required for version_source',
     ],
     [
-      'a version diff without its new link',
-      { object_type: 'CLASS', part: 'version_diff', content_uri_from: LINK },
-      'content_uri_to is required for version_diff',
+      'a version source with a blank number',
+      { ...CLASS, part: 'version_source', version_id: '' },
+      'version_id is required for version_source',
+    ],
+    [
+      'a version diff without its old number',
+      { ...CLASS, part: 'version_diff', version_id_to: '00001' },
+      'version_id_from is required for version_diff',
+    ],
+    [
+      'a version diff without its new number',
+      { ...CLASS, part: 'version_diff', version_id_from: '00001' },
+      'version_id_to is required for version_diff',
     ],
     [
       'a version source at detail raw',
       {
-        object_type: 'CLASS',
+        ...CLASS,
         part: 'version_source',
-        content_uri: LINK,
+        version_id: '00001',
         detail: 'raw',
       },
       'part version_source has no raw answer; it is the same at every other detail at detail',
@@ -558,10 +571,10 @@ describe('compact HandlerRead history parts: refused by the schema, nothing sent
     [
       'a version diff at detail raw',
       {
-        object_type: 'CLASS',
+        ...CLASS,
         part: 'version_diff',
-        content_uri_from: LINK,
-        content_uri_to: LINK,
+        version_id_from: '00001',
+        version_id_to: '00001',
         detail: 'raw',
       },
       'part version_diff has no raw answer; it is the same at every other detail at detail',

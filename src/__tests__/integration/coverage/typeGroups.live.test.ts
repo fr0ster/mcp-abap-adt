@@ -61,18 +61,19 @@ function deliveredName(): string | undefined {
 const NOT_SET =
   'type_group_read.test_cases[name=read_delivered_type_group].params.type_group_name is not set';
 
-/** The versions a list answered: each one's contentUri. */
-function contentUris(answer: LiveAnswer): string[] {
+/** The versions a list answered: each one's number, and no address. */
+function versionIds(answer: LiveAnswer): string[] {
   const versions = member(payloadOf(answer), 'versions');
   if (!Array.isArray(versions) || versions.length === 0) {
     throw new Error(`no versions: ${answer.text}`);
   }
+  assert.ok(!answer.text.includes('/sap/bc/adt'), answer.text);
   return versions.map((version) => {
-    const uri = member(version, 'contentUri');
-    if (typeof uri !== 'string' || uri === '') {
-      throw new Error(`a version without contentUri: ${answer.text}`);
+    const id = member(version, 'versionId');
+    if (typeof id !== 'string' || id === '') {
+      throw new Error(`a version without versionId: ${answer.text}`);
     }
-    return uri;
+    return id;
   });
 }
 
@@ -136,16 +137,18 @@ liveSuite(['onprem', 'cloud'], 'A delivered type group, read', () => {
     const listed = await liveCall('GetTypeGroupVersions', {
       type_group_name: name,
     });
-    const uris = contentUris(succeeded('GetTypeGroupVersions', listed));
-    const to = uris[0] ?? '';
-    const from = uris[uris.length - 1] ?? '';
+    const ids = versionIds(succeeded('GetTypeGroupVersions', listed));
+    const to = ids[0] ?? '';
+    const from = ids[ids.length - 1] ?? '';
     const read = await liveCall('GetTypeGroupVersionSource', {
-      content_uri: to,
+      type_group_name: name,
+      version_id: to,
     });
     succeeded('GetTypeGroupVersionSource', read);
     const diff = await liveCall('GetTypeGroupVersionDiff', {
-      content_uri_from: from,
-      content_uri_to: to,
+      type_group_name: name,
+      version_id_from: from,
+      version_id_to: to,
     });
     succeeded('GetTypeGroupVersionDiff', diff);
     const objectVersions = await liveCall('GetObjectVersions', {
@@ -155,13 +158,15 @@ liveSuite(['onprem', 'cloud'], 'A delivered type group, read', () => {
     succeeded('GetObjectVersions type_group', objectVersions);
     const objectSource = await liveCall('GetObjectVersionSource', {
       object_type: 'type_group',
-      content_uri: to,
+      object_name: name,
+      version_id: to,
     });
     succeeded('GetObjectVersionSource type_group', objectSource);
     const objectDiff = await liveCall('GetObjectVersionDiff', {
       object_type: 'type_group',
-      content_uri_from: from,
-      content_uri_to: to,
+      object_name: name,
+      version_id_from: from,
+      version_id_to: to,
     });
     succeeded('GetObjectVersionDiff type_group', objectDiff);
   });

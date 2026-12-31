@@ -1881,11 +1881,11 @@
   },
   "onprem HandlerRead DOMAIN part=version_source": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri is required for version_source"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id is required for version_source"
   },
   "onprem HandlerRead DOMAIN part=version_diff": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri_from is required for version_diff\ncontent_uri_to is required for version_diff"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id_from is required for version_diff\nversion_id_to is required for version_diff"
   },
   "onprem HandlerRead DOMAIN part=traces": {
     "requests": [],
@@ -1999,11 +1999,11 @@
   },
   "onprem HandlerRead DATA_ELEMENT part=version_source": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri is required for version_source"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id is required for version_source"
   },
   "onprem HandlerRead DATA_ELEMENT part=version_diff": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri_from is required for version_diff\ncontent_uri_to is required for version_diff"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id_from is required for version_diff\nversion_id_to is required for version_diff"
   },
   "onprem HandlerRead DATA_ELEMENT part=traces": {
     "requests": [],
@@ -2141,11 +2141,11 @@
   },
   "onprem HandlerRead TABLE part=version_source": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri is required for version_source"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id is required for version_source"
   },
   "onprem HandlerRead TABLE part=version_diff": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri_from is required for version_diff\ncontent_uri_to is required for version_diff"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id_from is required for version_diff\nversion_id_to is required for version_diff"
   },
   "onprem HandlerRead TABLE part=traces": {
     "requests": [],
@@ -2283,11 +2283,11 @@
   },
   "onprem HandlerRead STRUCTURE part=version_source": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri is required for version_source"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id is required for version_source"
   },
   "onprem HandlerRead STRUCTURE part=version_diff": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri_from is required for version_diff\ncontent_uri_to is required for version_diff"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id_from is required for version_diff\nversion_id_to is required for version_diff"
   },
   "onprem HandlerRead STRUCTURE part=traces": {
     "requests": [],
@@ -2535,11 +2535,11 @@
   },
   "onprem HandlerRead DDL part=version_source": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri is required for version_source"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id is required for version_source"
   },
   "onprem HandlerRead DDL part=version_diff": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri_from is required for version_diff\ncontent_uri_to is required for version_diff"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id_from is required for version_diff\nversion_id_to is required for version_diff"
   },
   "onprem HandlerRead DDL part=traces": {
     "requests": [],
@@ -2669,11 +2669,11 @@
   },
   "onprem HandlerRead SERVICE_DEFINITION part=version_source": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri is required for version_source"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id is required for version_source"
   },
   "onprem HandlerRead SERVICE_DEFINITION part=version_diff": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri_from is required for version_diff\ncontent_uri_to is required for version_diff"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id_from is required for version_diff\nversion_id_to is required for version_diff"
   },
   "onprem HandlerRead SERVICE_DEFINITION part=traces": {
     "requests": [],
@@ -2800,11 +2800,11 @@
   },
   "onprem HandlerRead SERVICE_BINDING part=version_source": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri is required for version_source"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id is required for version_source"
   },
   "onprem HandlerRead SERVICE_BINDING part=version_diff": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri_from is required for version_diff\ncontent_uri_to is required for version_diff"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id_from is required for version_diff\nversion_id_to is required for version_diff"
   },
   "onprem HandlerRead SERVICE_BINDING part=traces": {
     "requests": [],
@@ -3013,11 +3013,11 @@
   },
   "onprem HandlerRead CLASS part=version_source": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri is required for version_source"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id is required for version_source"
   },
   "onprem HandlerRead CLASS part=version_diff": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri_from is required for version_diff\ncontent_uri_to is required for version_diff"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id_from is required for version_diff\nversion_id_to is required for version_diff"
   },
   "onprem HandlerRead CLASS part=traces": {
     "requests": [],
@@ -3163,11 +3163,11 @@
   },
   "onprem HandlerRead PROGRAM part=version_source": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri is required for version_source"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id is required for version_source"
   },
   "onprem HandlerRead PROGRAM part=version_diff": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri_from is required for version_diff\ncontent_uri_to is required for version_diff"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id_from is required for version_diff\nversion_id_to is required for version_diff"
   },
   "onprem HandlerRead PROGRAM part=traces": {
     "requests": [],
@@ -3321,11 +3321,11 @@
   },
   "onprem HandlerRead INCLUDE part=version_source": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri is required for version_source"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id is required for version_source"
   },
   "onprem HandlerRead INCLUDE part=version_diff": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri_from is required for version_diff\ncontent_uri_to is required for version_diff"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id_from is required for version_diff\nversion_id_to is required for version_diff"
   },
   "onprem HandlerRead INCLUDE part=traces": {
     "requests": [],
@@ -3425,11 +3425,11 @@
   },
   "onprem HandlerRead TYPE_GROUP part=version_source": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri is required for version_source"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id is required for version_source"
   },
   "onprem HandlerRead TYPE_GROUP part=version_diff": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri_from is required for version_diff\ncontent_uri_to is required for version_diff"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id_from is required for version_diff\nversion_id_to is required for version_diff"
   },
   "onprem HandlerRead TYPE_GROUP part=traces": {
     "requests": [],
@@ -3697,11 +3697,11 @@
   },
   "onprem HandlerRead INTERFACE part=version_source": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri is required for version_source"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id is required for version_source"
   },
   "onprem HandlerRead INTERFACE part=version_diff": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri_from is required for version_diff\ncontent_uri_to is required for version_diff"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id_from is required for version_diff\nversion_id_to is required for version_diff"
   },
   "onprem HandlerRead INTERFACE part=traces": {
     "requests": [],
@@ -3847,11 +3847,11 @@
   },
   "onprem HandlerRead FUNCTION_GROUP part=version_source": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri is required for version_source"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id is required for version_source"
   },
   "onprem HandlerRead FUNCTION_GROUP part=version_diff": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri_from is required for version_diff\ncontent_uri_to is required for version_diff"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id_from is required for version_diff\nversion_id_to is required for version_diff"
   },
   "onprem HandlerRead FUNCTION_GROUP part=traces": {
     "requests": [],
@@ -4002,11 +4002,11 @@
   },
   "onprem HandlerRead FUNCTION_MODULE part=version_source": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri is required for version_source"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id is required for version_source"
   },
   "onprem HandlerRead FUNCTION_MODULE part=version_diff": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri_from is required for version_diff\ncontent_uri_to is required for version_diff"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id_from is required for version_diff\nversion_id_to is required for version_diff"
   },
   "onprem HandlerRead FUNCTION_MODULE part=traces": {
     "requests": [],
@@ -4136,11 +4136,11 @@
   },
   "onprem HandlerRead BEHAVIOR_DEFINITION part=version_source": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri is required for version_source"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id is required for version_source"
   },
   "onprem HandlerRead BEHAVIOR_DEFINITION part=version_diff": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri_from is required for version_diff\ncontent_uri_to is required for version_diff"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id_from is required for version_diff\nversion_id_to is required for version_diff"
   },
   "onprem HandlerRead BEHAVIOR_DEFINITION part=traces": {
     "requests": [],
@@ -4459,11 +4459,11 @@
   },
   "onprem HandlerRead METADATA_EXTENSION part=version_source": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri is required for version_source"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id is required for version_source"
   },
   "onprem HandlerRead METADATA_EXTENSION part=version_diff": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri_from is required for version_diff\ncontent_uri_to is required for version_diff"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id_from is required for version_diff\nversion_id_to is required for version_diff"
   },
   "onprem HandlerRead METADATA_EXTENSION part=traces": {
     "requests": [],
@@ -5047,11 +5047,11 @@
   },
   "onprem HandlerRead ENHANCEMENT_IMPLEMENTATION part=version_source": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri is required for version_source"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id is required for version_source"
   },
   "onprem HandlerRead ENHANCEMENT_IMPLEMENTATION part=version_diff": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri_from is required for version_diff\ncontent_uri_to is required for version_diff"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id_from is required for version_diff\nversion_id_to is required for version_diff"
   },
   "onprem HandlerRead ENHANCEMENT_IMPLEMENTATION part=traces": {
     "requests": [],
@@ -5407,11 +5407,11 @@
   },
   "onprem HandlerRead CHECK_VARIANT part=version_source": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri is required for version_source"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id is required for version_source"
   },
   "onprem HandlerRead CHECK_VARIANT part=version_diff": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri_from is required for version_diff\ncontent_uri_to is required for version_diff"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id_from is required for version_diff\nversion_id_to is required for version_diff"
   },
   "onprem HandlerRead CHECK_VARIANT part=traces": {
     "requests": [],
@@ -6123,11 +6123,11 @@
   },
   "onprem HandlerRead TRANSFORMATION part=version_source": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri is required for version_source"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id is required for version_source"
   },
   "onprem HandlerRead TRANSFORMATION part=version_diff": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri_from is required for version_diff\ncontent_uri_to is required for version_diff"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id_from is required for version_diff\nversion_id_to is required for version_diff"
   },
   "onprem HandlerRead TRANSFORMATION part=traces": {
     "requests": [],
@@ -6211,11 +6211,11 @@
   },
   "onprem HandlerRead ACCESS_CONTROL part=version_source": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri is required for version_source"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id is required for version_source"
   },
   "onprem HandlerRead ACCESS_CONTROL part=version_diff": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri_from is required for version_diff\ncontent_uri_to is required for version_diff"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id_from is required for version_diff\nversion_id_to is required for version_diff"
   },
   "onprem HandlerRead ACCESS_CONTROL part=traces": {
     "requests": [],
@@ -11069,11 +11069,11 @@
   },
   "cloud HandlerRead TABLE part=version_source": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri is required for version_source"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id is required for version_source"
   },
   "cloud HandlerRead TABLE part=version_diff": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri_from is required for version_diff\ncontent_uri_to is required for version_diff"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id_from is required for version_diff\nversion_id_to is required for version_diff"
   },
   "cloud HandlerRead TABLE part=traces": {
     "requests": [],
@@ -11203,11 +11203,11 @@
   },
   "cloud HandlerRead STRUCTURE part=version_source": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri is required for version_source"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id is required for version_source"
   },
   "cloud HandlerRead STRUCTURE part=version_diff": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri_from is required for version_diff\ncontent_uri_to is required for version_diff"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id_from is required for version_diff\nversion_id_to is required for version_diff"
   },
   "cloud HandlerRead STRUCTURE part=traces": {
     "requests": [],
@@ -11439,11 +11439,11 @@
   },
   "cloud HandlerRead DDL part=version_source": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri is required for version_source"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id is required for version_source"
   },
   "cloud HandlerRead DDL part=version_diff": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri_from is required for version_diff\ncontent_uri_to is required for version_diff"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id_from is required for version_diff\nversion_id_to is required for version_diff"
   },
   "cloud HandlerRead DDL part=traces": {
     "requests": [],
@@ -11565,11 +11565,11 @@
   },
   "cloud HandlerRead SERVICE_DEFINITION part=version_source": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri is required for version_source"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id is required for version_source"
   },
   "cloud HandlerRead SERVICE_DEFINITION part=version_diff": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri_from is required for version_diff\ncontent_uri_to is required for version_diff"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id_from is required for version_diff\nversion_id_to is required for version_diff"
   },
   "cloud HandlerRead SERVICE_DEFINITION part=traces": {
     "requests": [],
@@ -11885,11 +11885,11 @@
   },
   "cloud HandlerRead CLASS part=version_source": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri is required for version_source"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id is required for version_source"
   },
   "cloud HandlerRead CLASS part=version_diff": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri_from is required for version_diff\ncontent_uri_to is required for version_diff"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id_from is required for version_diff\nversion_id_to is required for version_diff"
   },
   "cloud HandlerRead CLASS part=traces": {
     "requests": [],
@@ -12005,11 +12005,11 @@
   },
   "cloud HandlerRead PROGRAM part=version_source": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri is required for version_source"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id is required for version_source"
   },
   "cloud HandlerRead PROGRAM part=version_diff": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri_from is required for version_diff\ncontent_uri_to is required for version_diff"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id_from is required for version_diff\nversion_id_to is required for version_diff"
   },
   "cloud HandlerRead PROGRAM part=traces": {
     "requests": [],
@@ -12221,11 +12221,11 @@
   },
   "cloud HandlerRead TYPE_GROUP part=version_source": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri is required for version_source"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id is required for version_source"
   },
   "cloud HandlerRead TYPE_GROUP part=version_diff": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri_from is required for version_diff\ncontent_uri_to is required for version_diff"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id_from is required for version_diff\nversion_id_to is required for version_diff"
   },
   "cloud HandlerRead TYPE_GROUP part=traces": {
     "requests": [],
@@ -12355,11 +12355,11 @@
   },
   "cloud HandlerRead INTERFACE part=version_source": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri is required for version_source"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id is required for version_source"
   },
   "cloud HandlerRead INTERFACE part=version_diff": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri_from is required for version_diff\ncontent_uri_to is required for version_diff"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id_from is required for version_diff\nversion_id_to is required for version_diff"
   },
   "cloud HandlerRead INTERFACE part=traces": {
     "requests": [],
@@ -12636,11 +12636,11 @@
   },
   "cloud HandlerRead FUNCTION_MODULE part=version_source": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri is required for version_source"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id is required for version_source"
   },
   "cloud HandlerRead FUNCTION_MODULE part=version_diff": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri_from is required for version_diff\ncontent_uri_to is required for version_diff"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id_from is required for version_diff\nversion_id_to is required for version_diff"
   },
   "cloud HandlerRead FUNCTION_MODULE part=traces": {
     "requests": [],
@@ -12762,11 +12762,11 @@
   },
   "cloud HandlerRead BEHAVIOR_DEFINITION part=version_source": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri is required for version_source"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id is required for version_source"
   },
   "cloud HandlerRead BEHAVIOR_DEFINITION part=version_diff": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri_from is required for version_diff\ncontent_uri_to is required for version_diff"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id_from is required for version_diff\nversion_id_to is required for version_diff"
   },
   "cloud HandlerRead BEHAVIOR_DEFINITION part=traces": {
     "requests": [],
@@ -13069,11 +13069,11 @@
   },
   "cloud HandlerRead METADATA_EXTENSION part=version_source": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri is required for version_source"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id is required for version_source"
   },
   "cloud HandlerRead METADATA_EXTENSION part=version_diff": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri_from is required for version_diff\ncontent_uri_to is required for version_diff"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id_from is required for version_diff\nversion_id_to is required for version_diff"
   },
   "cloud HandlerRead METADATA_EXTENSION part=traces": {
     "requests": [],
@@ -13609,11 +13609,11 @@
   },
   "cloud HandlerRead ENHANCEMENT_IMPLEMENTATION part=version_source": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri is required for version_source"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id is required for version_source"
   },
   "cloud HandlerRead ENHANCEMENT_IMPLEMENTATION part=version_diff": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri_from is required for version_diff\ncontent_uri_to is required for version_diff"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id_from is required for version_diff\nversion_id_to is required for version_diff"
   },
   "cloud HandlerRead ENHANCEMENT_IMPLEMENTATION part=traces": {
     "requests": [],
@@ -14501,11 +14501,11 @@
   },
   "cloud HandlerRead TRANSFORMATION part=version_source": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri is required for version_source"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id is required for version_source"
   },
   "cloud HandlerRead TRANSFORMATION part=version_diff": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri_from is required for version_diff\ncontent_uri_to is required for version_diff"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id_from is required for version_diff\nversion_id_to is required for version_diff"
   },
   "cloud HandlerRead TRANSFORMATION part=traces": {
     "requests": [],
@@ -14581,11 +14581,11 @@
   },
   "cloud HandlerRead ACCESS_CONTROL part=version_source": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri is required for version_source"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id is required for version_source"
   },
   "cloud HandlerRead ACCESS_CONTROL part=version_diff": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: content_uri_from is required for version_diff\ncontent_uri_to is required for version_diff"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerRead: version_id_from is required for version_diff\nversion_id_to is required for version_diff"
   },
   "cloud HandlerRead ACCESS_CONTROL part=traces": {
     "requests": [],

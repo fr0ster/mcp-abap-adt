@@ -327,8 +327,9 @@ const CORE_CHANGES: readonly UseCaseCall[] = [
     tool: 'GetObjectVersionDiff',
     args: {
       object_type: 'class',
-      content_uri_from: '<content_uri of the older version>',
-      content_uri_to: '<content_uri of the newer version>',
+      object_name: 'ZCL_DEMO',
+      version_id_from: '<version_id of the older version>',
+      version_id_to: '<version_id of the newer version>',
     },
     profile: 'changes',
   },
@@ -336,7 +337,8 @@ const CORE_CHANGES: readonly UseCaseCall[] = [
     tool: 'GetObjectVersionSource',
     args: {
       object_type: 'class',
-      content_uri: '<content_uri from the list>',
+      object_name: 'ZCL_DEMO',
+      version_id: '<version_id from the list>',
     },
     profile: 'changes',
   },
@@ -888,7 +890,8 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
         tool: 'GetObjectVersionSource',
         args: {
           object_type: 'access_control',
-          content_uri: '<content_uri from the list>',
+          object_name: 'ZDEMO_ACCESS',
+          version_id: '<version_id from the list>',
         },
         profile: 'changes',
       },

@@ -52,28 +52,36 @@ includes are the elements of type `PROG/I` in its `HandlerRead` outline
 | `HandlerRead` part | Core tool | What to supply |
 | --- | --- | --- |
 | `versions` | `GetObjectVersions` | `object_type`, `object_name`, optional `detail`. A function module names its function group in `parent_name`. |
-| `version_source` | `GetObjectVersionSource` | `object_type`, `object_name` and the `content_uri` from the list. |
-| `version_diff` | `GetObjectVersionDiff` | `object_type`, `object_name`, `content_uri_from` for the base, and `content_uri_to` for the comparison. |
+| `version_source` | `GetObjectVersionSource` | `object_type`, `object_name` and the `version_id` from the list. |
+| `version_diff` | `GetObjectVersionDiff` | `object_type`, `object_name`, `version_id_from` for the base, and `version_id_to` for the comparison. |
 
-For source and diff, use content addresses from the named kind’s version
-history on the connected system. The single-level reads answer the same at every
-`detail` but `raw`, which they refuse.
+`version_id` is the version's number as the list answers it (`00017`; `17`
+names the same version); `00000` is the active version. A source or a diff
+reads the version list first and then the content of the versions named, so
+a number the list does not hold is answered with the numbers it holds, and no
+content is read. No answer but `detail: "raw"` shows a version's SAP address.
+The single-level reads answer the same at every `detail` but `raw`, which they
+refuse. The core tools per type (`Get<Type>VersionSource`,
+`Get<Type>VersionDiff`) take the type's own name argument and the same numbers.
 
 For example, list the historical versions of an enhancement with
-`{"action":"list","object_type":"enhancement","object_name":"ZDEMO"}`.
-For a source code plugin, use `enhancement` with the content URI. Where
-class-enhancement history is served through its two program includes, use
-`include` with the corresponding content URI. A table type supports
-listing. Where domain and data-element lists are available, the content
-actions explain how to read beyond the list.
+`{"part":"versions","object_type":"ENHANCEMENT_IMPLEMENTATION","object_name":"ZDEMO"}`,
+and read one with
+`{"part":"version_source","object_type":"ENHANCEMENT_IMPLEMENTATION","object_name":"ZDEMO","version_id":"00001"}`.
+The list of a class enhancement is that of its two program includes, each
+labelled: read a version of one as an `INCLUDE` by the include's name.
+
+SAP refuses the content of the versions of a domain, a data element and a table
+type: their list says so, and for a domain and a data element it names the
+library script that reads the content, where the server serves it.
 
 A failed version list or version source names SAP's cause, in both families: an object
 absent from the system (`WB_VERSIONING 001`, `ADT_OBJECT_NOT_FOUND`), a
-version number its list does not hold (`SADT_RESOURCE 002`,
+version SAP no longer holds (`SADT_RESOURCE 002`,
 `ADT_OBJECT_NOT_FOUND`), a type outside SAP's version management
 (`WB_VERSIONING 005`), a refused authorization (`WB_VERSIONING 008`), a
-content address whose timestamp is older than the current list
-(`WB_VERSIONING 006`/`007`, HTTP 400: read the list again), and an address
+version list that changed while the version was read
+(`WB_VERSIONING 006`/`007`, HTTP 400: make the call again), and an address
 no ADT resource matches (`ADT_UNSUPPORTED_OPERATION`, SAP's text quoted).
 Any other 404 or 406 is the version read this system leaves out.
 

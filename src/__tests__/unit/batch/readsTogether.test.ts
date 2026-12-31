@@ -7,45 +7,31 @@
 
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
-import { format } from 'node:util';
 import { AuthProviderFailure, authError } from '@mcp-abap-adt/auth-errors';
+import type {
+  IAbapConnection,
+  IAbapRequestOptions,
+  IAdtWireResponse,
+} from '@mcp-abap-adt/interfaces-adt-connection';
 import { failureOf } from '../../../lib/auth/failures';
-import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import * as sequenceModule from '../../../lib/strategies/sequence';
 import { both, pair } from '../../../lib/strategies/sequence';
 import { resetSystemContextCache } from '../../../lib/systemContext';
+import { declareSystemKind } from '../../../lib/systemKind';
 import { rejectionOf } from '../../helpers/assertions';
-import type { BatchEntryCase } from '../../helpers/batchEntryCases';
-import { runCase, servedTools } from '../../helpers/batchHarness';
-import { silentLogger } from '../../helpers/lowToCompact';
 import { setSystemContext } from '../../helpers/processSystemContext';
+import { servedEntries } from '../../helpers/servedEntries';
+import { toolAnswer } from '../../helpers/toolAnswer';
+import { versionedSystem } from '../../helpers/versionFeed';
 
 // The process declares its system type, as every launcher requires: the ADT
 // client is the declared variant's (`variantOf`), never a default.
 process.env.SAP_SYSTEM_TYPE = 'onprem';
 
-const VERSION_FROM =
-  '/sap/bc/adt/oo/classes/zcl_a/includes/main/versions/00001';
-const VERSION_TO = '/sap/bc/adt/oo/classes/zcl_a/includes/main/versions/00002';
-
-const TOGETHER: BatchEntryCase[] = [
-  {
-    tool: 'GetObjectVersionDiff',
-    args: {
-      object_type: 'class',
-      content_uri_from: VERSION_FROM,
-      content_uri_to: VERSION_TO,
-    },
-  },
-];
+/** How SAP answers a version's content: a document, a `404`, or never. */
+type Contents = 'document' | 'not-found' | 'pending';
 
 describe('reads whose two requests go out together', () => {
-  const context = {
-    connection: undefined,
-    logger: silentLogger,
-  } as unknown as HandlerContext;
-  const tools = servedTools(context);
-
   beforeEach(() =>
     setSystemContext({
       masterSystem: 'SYSTEM_PLACEHOLDER',
@@ -66,29 +52,68 @@ describe('reads whose two requests go out together', () => {
         pair(first, () => second()),
     );
 
-  for (const [_tool, c] of TOGETHER.map((c) => [c.tool, c] as const)) {
-    it(
-      format(
-        '%s: answers as with pair(), and sends both requests before any answer',
-        _tool,
-      ),
-      async () => {
-        const held = await runCase(tools, context, c, 'pending');
-        const documented = await runCase(tools, context, c, 'document');
-        const refused = await runCase(tools, context, c, 'not-found');
-        asPair();
-        const heldBefore = await runCase(tools, context, c, 'pending');
-        const documentedBefore = await runCase(tools, context, c, 'document');
-        const refusedBefore = await runCase(tools, context, c, 'not-found');
-
-        assert.equal(held.sent.length, 2);
-        assert.equal(heldBefore.sent.length, 1);
-        assert.deepStrictEqual(documented.answer, documentedBefore.answer);
-        assert.deepStrictEqual(documented.sent, documentedBefore.sent);
-        assert.deepStrictEqual(refused.answer, refusedBefore.answer);
+  /** A class's two versions compared, its list answered, their contents as `contents` says: what was sent, and the answer once there is one. */
+  async function diffOf(contents: Contents) {
+    const recording = versionedSystem('onprem');
+    const connection: IAbapConnection = {
+      ...recording,
+      async makeAdtRequest(
+        options: IAbapRequestOptions,
+      ): Promise<IAdtWireResponse> {
+        const answered = recording.makeAdtRequest(options);
+        if (!options.url.endsWith('/content') || contents === 'document') {
+          return answered;
+        }
+        if (contents === 'pending') return new Promise<never>(() => {});
+        throw Object.assign(new Error('Request failed with status code 404'), {
+          response: { status: 404, statusText: 'Not Found', data: '' },
+        });
       },
-    );
+    };
+    declareSystemKind(connection, 'onprem');
+    const entry = servedEntries('onprem').get('GetObjectVersionDiff');
+    assert.ok(entry !== undefined);
+    const call = entry
+      .call(
+        { connection },
+        {
+          object_type: 'class',
+          object_name: 'ZCL_A',
+          version_id_from: '3',
+          version_id_to: '17',
+        },
+      )
+      .then(toolAnswer);
+    const sent = () => recording.requests.map(({ url }) => url);
+    if (contents === 'pending') {
+      call.catch(() => undefined);
+      for (let i = 0; i < 20; i += 1) {
+        await new Promise<void>((r) => setImmediate(r));
+      }
+      return { sent: sent() };
+    }
+    const answer = await call;
+    return { sent: sent(), answer };
   }
+
+  it('GetObjectVersionDiff: answers as with pair(), and sends both contents before either answers', async () => {
+    const held = await diffOf('pending');
+    const documented = await diffOf('document');
+    const refused = await diffOf('not-found');
+    asPair();
+    const heldBefore = await diffOf('pending');
+    const documentedBefore = await diffOf('document');
+    const refusedBefore = await diffOf('not-found');
+
+    // The version list, then the contents.
+    assert.equal(held.sent.length, 3);
+    assert.equal(heldBefore.sent.length, 2);
+    assert.equal(documented.answer?.isError, false);
+    assert.equal(refused.answer?.isError, true);
+    assert.deepStrictEqual(documented.answer, documentedBefore.answer);
+    assert.deepStrictEqual(documented.sent, documentedBefore.sent);
+    assert.deepStrictEqual(refused.answer, refusedBefore.answer);
+  });
 });
 
 describe('both()', () => {

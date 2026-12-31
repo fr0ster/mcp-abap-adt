@@ -8695,7 +8695,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/workaround/read-class-enhancement.js',
       signature:
         'read-class-enhancement(enhancement?: string, class?: string; give enhancement, or class) → { summary: { unread, class: string, found_by: "sql"|"where-used"|"class", enhancements, absent, note: string, routes, class_name: string, deleted: boolean, delete_failed: string, incomplete, includes: integer }, data } — Reads the code of class enhancements — every include of each: E, EIMP and each EMnnn — by enhancement or by the class they enhance; returns { summary, data }, the includes the data.',
-      bytes: 29326,
+      bytes: 29344,
       block:
         '## read-class-enhancement\n\nReads the code of class enhancements, every include of each, by enhancement or by the class they enhance.\n\nAnswers: the code of a class enhancement (an enhancement implementation of a class: its pre-,\npost- and overwrite methods, its added attributes and methods), by its name or by the class. Use it\nwhen an analysis needs that code; `development` and `corpus` list such an enhancement as the gap\n`enhancement_unread`.\n\n- Args: enhancement?: string (with enhancement), class?: string (with class); give enhancement, or class',
       run: {
@@ -12610,7 +12610,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/workaround/read-class-enhancement.js',
       signature:
         'read-class-enhancement(enhancement?: string, class?: string; give enhancement, or class) → { summary: { unread, class: string, found_by: "sql"|"where-used"|"class", enhancements, absent, note: string, routes, class_name: string, deleted: boolean, delete_failed: string, incomplete, includes: integer }, data } — Reads the code of class enhancements — every include of each: E, EIMP and each EMnnn — by enhancement or by the class they enhance; returns { summary, data }, the includes the data.',
-      bytes: 30097,
+      bytes: 30133,
       block:
         '## read-class-enhancement\n\nReads the code of class enhancements, every include of each, by enhancement or by the class they enhance.\n\nAnswers: the code of a class enhancement (an enhancement implementation of a class: its pre-,\npost- and overwrite methods, its added attributes and methods), by its name or by the class. Use it\nwhen an analysis needs that code; `development` and `corpus` list such an enhancement as the gap\n`enhancement_unread`.\n\n- Args: enhancement?: string (with enhancement), class?: string (with class); give enhancement, or class',
       run: {

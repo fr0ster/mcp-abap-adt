@@ -96,12 +96,12 @@
       {
         "name": "GetObjectVersionSource",
         "description": "[read-only] Reads an older version of the source code of an ABAP class (CLAS), program (PROG), function module (FUGR), CDS view (DDLS), enhancement or other versioned object from its version history. When object_type is any value but domain, data_element, with envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
-        "schema": "f902746db0c5f406aebd42d716c5bc9d636acc0ebbced5137337a93dac643722"
+        "schema": "f70e236da291c7f03d100b848031d3296b6b55eb8b9db66c71213744298a098f"
       },
       {
         "name": "GetObjectVersionDiff",
         "description": "[read-only] Reads two versions of a class (CLAS), program (PROG), CDS view (DDLS) or other source object from its version history and compares them. When object_type is any value but domain, data_element, with envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
-        "schema": "5b6f18a68ba8047d7810abeb9daf09bafc0329518601dcc14c4838ca3c6f9dd7"
+        "schema": "7a48cf69a666d54fcde7da953972ba26d62dffb0bdd3cba895052f51d3af788c"
       },
       {
         "name": "ListFunctionGroupIncludes",
@@ -1201,12 +1201,12 @@
       {
         "name": "GetClassVersionSource",
         "description": "[read-only] Reads an older version of the source code of an ABAP class (CLAS) from its version history.",
-        "schema": "6afaacbe1e372b8e438f6cf2d6a7a7b2c1e2e0e5bdd1b3eaf5a00a27e57759cc"
+        "schema": "31c7ca01d7410771b56b573092bd7d0d520182aa5b3a7193b456a509600a595b"
       },
       {
         "name": "GetClassVersionDiff",
         "description": "[read-only] Reads two versions of the same ABAP class (CLAS) from its version history and compares them.",
-        "schema": "0de56816182a497e3a766e4e7f4bb1277454b58891c1731476f22ec4a7b11712"
+        "schema": "4ec9420755643ef79b688db1a7e8c68f6b75c77fd29f582f705fb153e14e4fbd"
       },
       {
         "name": "GetProgramVersions",
@@ -1216,12 +1216,12 @@
       {
         "name": "GetProgramVersionSource",
         "description": "[read-only] Reads an older version of the source code of an ABAP program (PROG), on ABAP Cloud one of SAP's standard programs from its version history.",
-        "schema": "d0edc3b54ca03bdc6214a38777e007d1538e1a41c54024932895c5e43ec3ebea"
+        "schema": "f9e92bc32a6a2c77f68763975678f0f10a059e8d453241e23d512e0be91e2555"
       },
       {
         "name": "GetProgramVersionDiff",
         "description": "[read-only] Reads two versions of the same ABAP program (PROG) from its version history and compares them.",
-        "schema": "bbdc27d23287507abc81daed666c6c2f36d15dfa492d243c28daf608032adbe1"
+        "schema": "7e79cf84a94dea29ec4df307d32530d84a885891af6fc416b7166b8c978e3563"
       },
       {
         "name": "GetInterfaceVersions",
@@ -1231,12 +1231,12 @@
       {
         "name": "GetInterfaceVersionSource",
         "description": "[read-only] Reads an older version of the source code of an ABAP interface (INTF) from its version history.",
-        "schema": "8aa798e38f6c8674161c2ab65f61b33811865d045fce8cdc490c05a6dd9de8f1"
+        "schema": "5518da86f0ebc7f3d8ee84e1e56cf8c795945f88fe76ebb960135cfb32362d65"
       },
       {
         "name": "GetInterfaceVersionDiff",
         "description": "[read-only] Reads two versions of the same ABAP interface (INTF) from its version history and compares them.",
-        "schema": "dbd78484f24752a6632743eadb499b16a5a5a42677f917311dbe534b26d639fa"
+        "schema": "2a516e9acd56f6fa0bf8d8379dbeaaefbc91d9424aac74a06631d1d43c512685"
       },
       {
         "name": "GetFunctionModuleVersions",
@@ -1246,12 +1246,12 @@
       {
         "name": "GetFunctionModuleVersionSource",
         "description": "[read-only] Reads an older version of the source code of an ABAP function module (FUGR) from its version history.",
-        "schema": "f147dc9e78b1885f7b6ccdd4ed5b41844558f5867dac7b132343afe5d030e896"
+        "schema": "e8fe664d23eb8fb58abf8b4ca890783157fbbbf3aa6d3653d0750ff1aaf1eaec"
       },
       {
         "name": "GetFunctionModuleVersionDiff",
         "description": "[read-only] Reads two versions of the same ABAP function module (FUGR) from its version history and compares them.",
-        "schema": "50ac936a4793f6df51ee969e3f49e68aedb800303d877be00f43f618429545a2"
+        "schema": "b014d2bb1faffd98b9d71107567572be6632e25e4427026a17079fc1f341e736"
       },
       {
         "name": "GetTableVersions",
@@ -1261,12 +1261,12 @@
       {
         "name": "GetTableVersionSource",
         "description": "[read-only] Reads an older version of the source code of an ABAP table (TABL) from its version history.",
-        "schema": "a6be9d330aab9c3d2761dde1f05ffee66d886f86d055783e750aa8c042bdcd2c"
+        "schema": "bc622ffa79c62c34aeb24fe9c2d46ca8f6148d98d9d23e38d65e9cd097032897"
       },
       {
         "name": "GetTableVersionDiff",
         "description": "[read-only] Reads two versions of the same ABAP table (TABL) from its version history and compares them.",
-        "schema": "a9fa8ae6259675f203429e79c039429a1478ff8bb9e7ce4d3cb4ad23cd724cfc"
+        "schema": "7a2c58d50ecbf35b8d8e14ff80ae552b8f23577da10d22f3314a4d44dd5bbd00"
       },
       {
         "name": "GetStructureVersions",
@@ -1276,12 +1276,12 @@
       {
         "name": "GetStructureVersionSource",
         "description": "[read-only] Reads an older version of the source code of an ABAP structure (TABL) from its version history.",
-        "schema": "43206148acf3795f737bc8c83366407726fb8465f809d02bceab1e40af8aeec2"
+        "schema": "b0a29f7b70cf8270dca32a60c5c922a0c0457f378fc54b727de64fa8a9b85271"
       },
       {
         "name": "GetStructureVersionDiff",
         "description": "[read-only] Reads two versions of the same ABAP structure (TABL) from its version history and compares them.",
-        "schema": "72df8fdf47ddb430c7686e3ae2e1eef1a040b69045284f90d0cab52729621043"
+        "schema": "675425d63c70187a193edb70746be8e249c39e622cc796112098e16e18b4fdbc"
       },
       {
         "name": "GetDdlVersions",
@@ -1291,12 +1291,12 @@
       {
         "name": "GetDdlVersionSource",
         "description": "[read-only] Reads an older version of the source code of a CDS view (DDLS) from its version history.",
-        "schema": "5cc90b0bc29c41958b8ab69daa88a3a62b11e31d140c5626791952dcdc94651d"
+        "schema": "642ab123a92cafe5136ec1b1b247d0fd66120b7539842893a085dbd20499282a"
       },
       {
         "name": "GetDdlVersionDiff",
         "description": "[read-only] Reads two versions of the same CDS view (DDLS) from its version history and compares them.",
-        "schema": "d452c95de3c0472b49a85e4bab3a6c65fed6b2a131a977d5b2524b2c6b343b2c"
+        "schema": "fbdd35b926ba1694462f207f4ecaa00cca31ccb520f2584a82d24dae97572536"
       },
       {
         "name": "GetBehaviorDefinitionVersions",
@@ -1306,12 +1306,12 @@
       {
         "name": "GetBehaviorDefinitionVersionSource",
         "description": "[read-only] Reads an older version of the source code of a RAP behavior definition (BDEF) from its version history.",
-        "schema": "31d62add5284c2b34697be7fd8fcc4b9a1f66fa2e2bd028cdce825d550ca4eef"
+        "schema": "5cddc3b41f6b24fe0bd24eaa069fd3d44f6f31ddb0cbe04e77ac83921c661411"
       },
       {
         "name": "GetBehaviorDefinitionVersionDiff",
         "description": "[read-only] Reads two versions of the same RAP behavior definition (BDEF) from its version history and compares them.",
-        "schema": "f76b9373e56352bc6843b6e3c118af62ecf0502c40c87f446af0dce0aab18059"
+        "schema": "896b4db52636c2339934aacf3e3abf426bac423a503221cb39111ddc2ed074c7"
       },
       {
         "name": "GetMetadataExtensionVersions",
@@ -1321,12 +1321,12 @@
       {
         "name": "GetMetadataExtensionVersionSource",
         "description": "[read-only] Reads an older version of the source code of a CDS metadata extension (DDLX) from its version history.",
-        "schema": "4bac9f07fc86e634bbeea21ac7240fe49b371432afdfb42b186303bde446087f"
+        "schema": "6fa4c7df8bfa3c80432af7771d79f369a555bc82c729af62ca622e6e688a9980"
       },
       {
         "name": "GetMetadataExtensionVersionDiff",
         "description": "[read-only] Reads two versions of the same CDS metadata extension (DDLX) from its version history and compares them.",
-        "schema": "1f90374f3b64a043444049c246ff75cd3b47b37347c413b2a1bca10ab0c2bd47"
+        "schema": "19e4ab588978db34089a3895baa682a135f6c6ab48b5c1bd0aa0c7d2e15cfb5b"
       },
       {
         "name": "GetTypeGroupVersions",
@@ -1336,12 +1336,12 @@
       {
         "name": "GetTypeGroupVersionSource",
         "description": "[read-only] Reads an older version of the source code of an ABAP type group from its version history.",
-        "schema": "709dc3784f303fc8f63025bf652e9f79cf1d4fac0717d8db3314f868ca9ab405"
+        "schema": "e48a35cb6f34ffff5268a70e92deb8719b6e2e84576fb47e2039179292354f37"
       },
       {
         "name": "GetTypeGroupVersionDiff",
         "description": "[read-only] Reads two versions of the same ABAP type group from its version history and compares them.",
-        "schema": "7b63f470df7b5624ba66b351e244f492cb22dc7a4a90dcdbd8791d5b90a68478"
+        "schema": "74f899849e44f2e66dc09c40127b4d3c328da523d390af4e6d9f61a9ce8dde54"
       },
       {
         "name": "GetTableTypeVersions",
@@ -1980,7 +1980,7 @@
       {
         "name": "HandlerRead",
         "description": "[read-only] Reads a repository object of the type object_type names, or the part of it asked, reads the active enhancement bindings of a repository object, reads whether a repository object holds an unactivated change, and whose, reads the outline of a source object, or chosen elements of it, reads an object's historical versions, one of them, or the difference of two, reads a repository object's tree, lists the ABAP profiler traces recorded in the system, reads or analyzes a view of a profiler trace. Runs on an ABAP session of its own and answers its result in the call.",
-        "schema": "fdf75a580e19528e19170bcafa25c8d6e474b92405b07fc429b93bfebd35fd8d"
+        "schema": "4f169a6916e6d6d7fb7f3b476cbc668be9dbe83a88cd96fda38c6df6ac1ce1d3"
       },
       {
         "name": "HandlerSearch",

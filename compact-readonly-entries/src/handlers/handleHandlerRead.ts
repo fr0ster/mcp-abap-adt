@@ -213,9 +213,9 @@ const SCOPED_FIELDS: readonly (keyof ReadGiven)[] = [
   'program_include',
   'local_class',
   'list',
-  'content_uri',
-  'content_uri_from',
-  'content_uri_to',
+  'version_id',
+  'version_id_from',
+  'version_id_to',
   'mode',
   'top',
   'with_system_events',
@@ -445,12 +445,11 @@ function partialArgs(given: ReadGiven, type: string, part: ElementPart): Plan {
 
 /**
  * The version read of a call's history part: the arguments its core read
- * takes. A version list names a holder only for a function module (its
+ * takes. A version read names a holder only for a function module (its
  * group); an include's holder changes nothing of its versions.
  */
 function versionArgs(given: ReadGiven, type: string, part: HistoryPart): Plan {
   if (
-    part === 'versions' &&
     type !== 'FUNCTION_MODULE' &&
     type !== 'INCLUDE' &&
     given.parent_name !== undefined
@@ -462,19 +461,15 @@ function versionArgs(given: ReadGiven, type: string, part: HistoryPart): Plan {
     part,
     args: {
       object_type: versionKindOf(type),
-      ...(part === 'versions'
-        ? {
-            object_name: given.object_name,
-            ...(given.parent_name === undefined || type === 'INCLUDE'
-              ? {}
-              : { function_group_name: given.parent_name }),
-          }
-        : {}),
-      ...(part === 'version_source' ? { content_uri: given.content_uri } : {}),
+      object_name: given.object_name,
+      ...(given.parent_name === undefined || type === 'INCLUDE'
+        ? {}
+        : { function_group_name: given.parent_name }),
+      ...(part === 'version_source' ? { version_id: given.version_id } : {}),
       ...(part === 'version_diff'
         ? {
-            content_uri_from: given.content_uri_from,
-            content_uri_to: given.content_uri_to,
+            version_id_from: given.version_id_from,
+            version_id_to: given.version_id_to,
           }
         : {}),
       ...(given.detail === undefined || part !== 'versions'
@@ -512,12 +507,9 @@ function planOf(variant: Variant, given: ReadGiven): Plan {
     );
   }
   // One name: the function module alone, every part (its group is parent_name).
-  // A version read by its link names no object; every other read names it.
   if (
     type === 'FUNCTION_MODULE' &&
     given.objects === undefined &&
-    given.content_uri === undefined &&
-    given.content_uri_from === undefined &&
     (given.object_name === undefined || given.object_name.trim() === '')
   ) {
     return refused(fieldLed('object_name is required for FUNCTION_MODULE'));

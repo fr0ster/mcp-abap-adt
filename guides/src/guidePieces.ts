@@ -12148,7 +12148,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           ],
           search: [
             {
-              text: 'List the versions first (part `versions`). Use the content URIs from the list to read or compare versions (parts `version_source`, `version_diff`).',
+              text: 'List the versions first (part `versions`). Use the version numbers from the list to read or compare versions (parts `version_source`, `version_diff`).',
               fieldValues: [
                 {
                   field: 'part',
@@ -12219,20 +12219,22 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             ],
           },
           {
-            text: "{ object_type: 'CLASS', part: 'version_source', content_uri: '<content_uri>' }",
+            text: "{ object_type: 'CLASS', object_name: 'ZCL_DEMO', part: 'version_source', version_id: '<version_id>' }",
             arguments: [
               { name: 'object_type', value: 'CLASS' },
+              { name: 'object_name', value: 'ZCL_DEMO' },
               { name: 'part', value: 'version_source' },
-              { name: 'content_uri', value: '<content_uri>' },
+              { name: 'version_id', value: '<version_id>' },
             ],
           },
           {
-            text: "{ object_type: 'CLASS', part: 'version_diff', content_uri_from: '<base content_uri>', content_uri_to: '<comparison content_uri>' }",
+            text: "{ object_type: 'CLASS', object_name: 'ZCL_DEMO', part: 'version_diff', version_id_from: '<base version_id>', version_id_to: '<comparison version_id>' }",
             arguments: [
               { name: 'object_type', value: 'CLASS' },
+              { name: 'object_name', value: 'ZCL_DEMO' },
               { name: 'part', value: 'version_diff' },
-              { name: 'content_uri_from', value: '<base content_uri>' },
-              { name: 'content_uri_to', value: '<comparison content_uri>' },
+              { name: 'version_id_from', value: '<base version_id>' },
+              { name: 'version_id_to', value: '<comparison version_id>' },
             ],
           },
           {

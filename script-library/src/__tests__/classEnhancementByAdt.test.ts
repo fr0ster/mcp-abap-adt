@@ -34,12 +34,13 @@ interface System {
 function serverOf(system: System): StepServer {
   return new StepServer((step, args) => {
     const name = String(args.object_name ?? '');
-    if (typeof args.content_uri === 'string') {
+    if (typeof args.version_id === 'string') {
       // The compact read of a version's source takes this detail alone.
       if (args.part === 'version_source' && args.detail !== 'terse') {
         return refused({ error: 'part version_source takes detail terse' });
       }
-      const lines = system.sources[args.content_uri.slice('/of/'.length)];
+      assert.equal(args.version_id, '00000');
+      const lines = system.sources[name];
       return answered({ source: (lines ?? []).join('\n') });
     }
     if (step === 'GetSqlQuery') {
@@ -73,10 +74,7 @@ function serverOf(system: System): StepServer {
     return system.sources[name] === undefined
       ? refused({ code: 'ADT_OBJECT_NOT_FOUND', status: 404 })
       : answered({
-          versions: [
-            { versionId: '00002', contentUri: '/of/older' },
-            { versionId: '00000', contentUri: `/of/${name}` },
-          ],
+          versions: [{ versionId: '00002' }, { versionId: '00000' }],
         });
   });
 }

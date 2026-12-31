@@ -349,7 +349,7 @@ export const TOOL_ADVICE: Readonly<Record<string, Advice>> = {
     text: 'An update replaces the whole source: for a change to one method or range, `part` `edits` sends only the changed part. Unlock also after a failed update: a held lock blocks the object for others until the session ends. Give related objects to one activation: they are activated together, in the order their dependencies need.',
   },
   'search:HandlerRead': {
-    text: 'List the versions first (part `versions`). Use the content URIs from the list to read or compare versions (parts `version_source`, `version_diff`).',
+    text: 'List the versions first (part `versions`). Use the version numbers from the list to read or compare versions (parts `version_source`, `version_diff`).',
     fieldValues: [
       { field: 'part', values: ['versions', 'version_source', 'version_diff'] },
     ],

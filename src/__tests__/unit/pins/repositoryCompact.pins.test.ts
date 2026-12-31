@@ -333,10 +333,17 @@ describe('onprem', () => {
       args: {
         part: 'version_source',
         object_type: 'CLASS',
-        content_uri: `${CLASS_FEED}/20260101000000/00001/content`,
+        object_name: 'ZPIN',
+        version_id: '00001',
       },
-      answers: [OLD],
+      answers: [FEED, OLD],
       expected: [
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/oo/classes/zpin/includes/main/versions',
+          headers: { Accept: 'application/atom+xml;type=feed' },
+          body: undefined,
+        },
         {
           method: 'GET',
           url: '/sap/bc/adt/oo/classes/zpin/includes/main/versions/20260101000000/00001/content',
@@ -352,11 +359,18 @@ describe('onprem', () => {
       args: {
         part: 'version_diff',
         object_type: 'CLASS',
-        content_uri_from: `${CLASS_FEED}/20260101000000/00001/content`,
-        content_uri_to: `${CLASS_FEED}/20260102000000/00002/content`,
+        object_name: 'ZPIN',
+        version_id_from: '00001',
+        version_id_to: '00002',
       },
-      answers: [OLD, NEW],
+      answers: [FEED, OLD, NEW],
       expected: [
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/oo/classes/zpin/includes/main/versions',
+          headers: { Accept: 'application/atom+xml;type=feed' },
+          body: undefined,
+        },
         {
           method: 'GET',
           url: '/sap/bc/adt/oo/classes/zpin/includes/main/versions/20260101000000/00001/content',
@@ -779,10 +793,17 @@ describe('cloud', () => {
       args: {
         part: 'version_source',
         object_type: 'CLASS',
-        content_uri: `${CLASS_FEED}/20260101000000/00001/content`,
+        object_name: 'ZPIN',
+        version_id: '00001',
       },
-      answers: [OLD],
+      answers: [FEED, OLD],
       expected: [
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/oo/classes/zpin/includes/main/versions',
+          headers: { Accept: 'application/atom+xml;type=feed' },
+          body: undefined,
+        },
         {
           method: 'GET',
           url: '/sap/bc/adt/oo/classes/zpin/includes/main/versions/20260101000000/00001/content',
@@ -798,11 +819,18 @@ describe('cloud', () => {
       args: {
         part: 'version_diff',
         object_type: 'CLASS',
-        content_uri_from: `${CLASS_FEED}/20260101000000/00001/content`,
-        content_uri_to: `${CLASS_FEED}/20260102000000/00002/content`,
+        object_name: 'ZPIN',
+        version_id_from: '00001',
+        version_id_to: '00002',
       },
-      answers: [OLD, NEW],
+      answers: [FEED, OLD, NEW],
       expected: [
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/oo/classes/zpin/includes/main/versions',
+          headers: { Accept: 'application/atom+xml;type=feed' },
+          body: undefined,
+        },
         {
           method: 'GET',
           url: '/sap/bc/adt/oo/classes/zpin/includes/main/versions/20260101000000/00001/content',

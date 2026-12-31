@@ -274,15 +274,17 @@ export const CHANGES_USE_CASES: readonly UseCase[] = [
         tool: 'GetObjectVersionDiff',
         args: {
           object_type: 'class',
-          content_uri_from: '<older content_uri from the list>',
-          content_uri_to: '<newer content_uri from the list>',
+          object_name: 'ZCL_DEMO',
+          version_id_from: '<older version_id from the list>',
+          version_id_to: '<newer version_id from the list>',
         },
       },
       {
         tool: 'GetObjectVersionSource',
         args: {
           object_type: 'class',
-          content_uri: '<content_uri from the list>',
+          object_name: 'ZCL_DEMO',
+          version_id: '<version_id from the list>',
         },
       },
       {

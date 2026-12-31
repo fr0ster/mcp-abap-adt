@@ -908,7 +908,7 @@ script of your own that calls the tool.
 | `HandlerGet` part `node_structure` | not served | — |
 | `HandlerGet` `PACKAGE` part `contents` (`package_names`, `include_descriptions`) | `HandlerSearch` `action: "package_tree"`, `flat: true` | `HandlerSearch.package_tree` |
 | `HandlerGetPartial` (outline, granular reads) | `part: "outline"` (`outline_view`, `element_types`, …) or `part: "elements"` (`targets`, `read`, `list`; `name` is `unit_name`, `include` is `program_include`, `view` is `outline_view`, `parent` is `element_parent`) | `HandlerRead.<TYPE>.outline`, `HandlerRead.<TYPE>.elements` |
-| `HandlerVersionHistory` with `action: "list"` / `"source"` / `"diff"` and a kind (`class`, `enhancement`, …) | `part: "versions"` / `"version_source"` / `"version_diff"`, `object_type` the type (`CLASS`, `ENHANCEMENT_IMPLEMENTATION`, …) | `HandlerRead.<TYPE>.versions` (and the two others) |
+| `HandlerVersionHistory` with `action: "list"` / `"source"` / `"diff"` and a kind (`class`, `enhancement`, …) | `part: "versions"` / `"version_source"` / `"version_diff"`, `object_type` the type (`CLASS`, `ENHANCEMENT_IMPLEMENTATION`, …), a version named by `object_name` and `version_id` (`version_id_from`, `version_id_to`) in place of `content_uri` | `HandlerRead.<TYPE>.versions` (and the two others) |
 | `HandlerRepository` with `action: "transaction"` and `transaction_name` | `object_type: "TRANSACTION"`, `object_name` | `HandlerRead.TRANSACTION` |
 
 `TRANSFORMATION` and `ACCESS_CONTROL` are read through their versions alone; with no part named they list them. An

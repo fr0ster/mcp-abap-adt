@@ -157,10 +157,9 @@ describe('readonlySingleCall handlers answer through the adapter and surface a r
       handleGetObjectVersionDiff,
       {
         object_type: 'class',
-        content_uri_from:
-          '/sap/bc/adt/oo/classes/zcl_a/includes/main/versions/20260101000000/00001/content',
-        content_uri_to:
-          '/sap/bc/adt/oo/classes/zcl_a/includes/main/versions/20260102000000/00002/content',
+        object_name: 'ZCL_A',
+        version_id_from: '00001',
+        version_id_to: '00002',
       },
     ],
   ]) {
@@ -422,28 +421,39 @@ describe('readonlySingleCall handlers call the member the brief names, with the 
     ]);
   });
 
-  it('GetObjectVersionDiff calls getVersionSource once per content_uri, both uris', async () => {
-    const seen = recordAnalyse();
-    fakeClient = seen.client;
+  it('GetObjectVersionDiff calls getVersions once, then getVersionSource once per version, by its list entry', async () => {
+    const calls: Array<[string, unknown]> = [];
+    const address = (id: string) =>
+      `/sap/bc/adt/oo/classes/zcl_a/includes/main/versions/20260101000000/${id}/content`;
+    fakeClient = {
+      getClass: () => ({
+        getVersions: async (config: unknown) => {
+          calls.push(['getVersions', config]);
+          return okResponse({
+            document: '',
+            versions: ['00002', '00001'].map((versionId) => ({
+              versionId,
+              contentUri: address(versionId),
+            })),
+          });
+        },
+        getVersionSource: async (uri: unknown) => {
+          calls.push(['getVersionSource', uri]);
+          return okResponse('');
+        },
+      }),
+    };
     await handleGetObjectVersionDiff(context as any, {
       object_type: 'class',
-      content_uri_from:
-        '/sap/bc/adt/oo/classes/zcl_a/includes/main/versions/20260101000000/00001/content',
-      content_uri_to:
-        '/sap/bc/adt/oo/classes/zcl_a/includes/main/versions/20260102000000/00002/content',
+      object_name: 'ZCL_A',
+      version_id_from: '00001',
+      version_id_to: '00002',
     });
-    const calls = seen.calls.filter((c) => c.member === 'getVersionSource');
-    assert.deepStrictEqual(
-      calls.map((c) => c.args),
-      [
-        [
-          '/sap/bc/adt/oo/classes/zcl_a/includes/main/versions/20260101000000/00001/content',
-        ],
-        [
-          '/sap/bc/adt/oo/classes/zcl_a/includes/main/versions/20260102000000/00002/content',
-        ],
-      ],
-    );
+    assert.deepStrictEqual(calls, [
+      ['getVersions', { className: 'ZCL_A' }],
+      ['getVersionSource', address('00001')],
+      ['getVersionSource', address('00002')],
+    ]);
   });
 });
 

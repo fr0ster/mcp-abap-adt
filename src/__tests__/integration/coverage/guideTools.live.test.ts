@@ -22,6 +22,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { compactToolSet } from '../../../../compact/src/launcher';
 import { launcherResourceProviders } from '../../../../server-runtime/src/resourceProviders';
+import { pinScriptRunner } from '../../helpers/pinServer';
 import { liveCall, liveSuite, throughServer } from '../helpers/live';
 import { member, payloadOf, succeeded } from './ownObjects';
 
@@ -37,7 +38,10 @@ function matchesOf(payload: unknown): unknown[] {
 
 liveSuite(['onprem', 'cloud'], 'The guide tools', () => {
   describe('through a server with the launcher providers', () => {
-    throughServer({ resourceProviders: launcherResourceProviders({}) });
+    throughServer({
+      resourceProviders: launcherResourceProviders({}),
+      scriptRunner: pinScriptRunner,
+    });
 
     it('FindGuide finds the run-sequence workaround by "run sequence"', async () => {
       const answered = await liveCall('FindGuide', { query: 'run sequence' });
@@ -70,7 +74,7 @@ liveSuite(['onprem', 'cloud'], 'The guide tools', () => {
     });
 
     it('FindScript lists the ready scripts', async () => {
-      const answered = await liveCall('FindScript', {});
+      const answered = await liveCall('FindScript', { limit: 100 });
       const answer = succeeded('FindScript', answered);
       const scripts = member(payloadOf(answer), 'scripts');
       assert.ok(Array.isArray(scripts), answer.text);
@@ -88,6 +92,7 @@ liveSuite(['onprem', 'cloud'], 'The guide tools', () => {
   describe('through a compact server with the launcher providers', () => {
     throughServer({
       resourceProviders: launcherResourceProviders({}),
+      scriptRunner: pinScriptRunner,
       toolSets: [compactToolSet],
       toolSetKind: 'compact',
     });

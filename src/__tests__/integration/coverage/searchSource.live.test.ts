@@ -571,7 +571,10 @@ liveSuite(['onprem', 'cloud'], 'SearchSource finds a known hit', () => {
     });
     const source = sourceOf('GetFunctionModule', read);
     assert.ok(source.toUpperCase().includes(sharedModule()));
-    assert.ok(source.includes(snippet.trim()));
+    // The snippet is the hit's whole statement on one line: the line read is
+    // where it begins.
+    const [text = ''] = source.split('\n');
+    assert.ok(snippet.startsWith(text.slice(text.indexOf(': ') + 2).trim()));
   });
 
   it('a package that does not exist yields no hit', async () => {

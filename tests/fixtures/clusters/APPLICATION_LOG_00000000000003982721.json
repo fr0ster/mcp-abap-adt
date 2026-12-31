@@ -1,0 +1,41 @@
+{
+  "note": "One application log of one block that never expires (BALHDR-ALDATE_DEL 9999-12-31): the messages and their texts in E as BAPI_APPLICATIONLOG_GETDETAIL gave them (on premise, 2026-12-31; its messages have no variables).",
+  "lognumber": "00000000000003982721",
+  "expected": [
+    {
+      "MSGNUMBER": "000001",
+      "TYPE": "S",
+      "ID": "ZMK_MSG_CLS",
+      "NUMBER": "000",
+      "V1": "",
+      "V2": "",
+      "V3": "",
+      "V4": ""
+    },
+    {
+      "MSGNUMBER": "000002",
+      "TYPE": "S",
+      "ID": "ZMK_MSG_CLS",
+      "NUMBER": "001",
+      "V1": "",
+      "V2": "",
+      "V3": "",
+      "V4": ""
+    },
+    {
+      "MSGNUMBER": "000003",
+      "TYPE": "S",
+      "ID": "ZMK_MSG_CLS",
+      "NUMBER": "002",
+      "V1": "",
+      "V2": "",
+      "V3": "",
+      "V4": ""
+    }
+  ],
+  "texts_E": {
+    "000001": "INITIALIZATION Started.",
+    "000002": "Data received.",
+    "000003": "Printing ALV."
+  }
+}

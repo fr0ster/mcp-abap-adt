@@ -1,9 +1,9 @@
 /**
  * `GetApplicationLog`, live, on premise, read only: each committed
- * `BALDAT` fixture (`tests/fixtures/clusters`) names a log — one block with
- * a context, three blocks with short and long variables — and holds the
+ * fixture (`tests/fixtures/clusters`) names a log the system never deletes —
+ * one block, three blocks with short and long variables — and holds the
  * messages and their texts in E that `BAPI_APPLICATIONLOG_GETDETAIL` gave
- * for it (on premise, 2026-12-24). The tool reads the log by its number
+ * for it (on premise, 2026-12-24 and 2026-12-31). The tool reads the log by its number
  * from `BALHDR` and `BALDAT`, decodes it here and fills the texts from
  * `T100`; its messages must be those, message for message, text for text.
  *
@@ -85,12 +85,12 @@ function readsAsBapi(name: string, raw: Parameters<typeof succeeded>[1]) {
 }
 
 liveSuite(['onprem'], 'application logs read from their tables', () => {
-  it('a log of one block with a context is read as the BAPI gave it', async () => {
+  it('a log of one block is read as the BAPI gave it', async () => {
     const raw = await liveCall('GetApplicationLog', {
-      log_number: '00000000000013235115',
+      log_number: '00000000000003982721',
       language: 'E',
     });
-    readsAsBapi('BALDAT_00000000000013235115.json', raw);
+    readsAsBapi('APPLICATION_LOG_00000000000003982721.json', raw);
   });
 
   it('a log of three blocks, short and long variables, is read as the BAPI gave it', async () => {
@@ -105,15 +105,15 @@ liveSuite(['onprem'], 'application logs read from their tables', () => {
     const raw = await liveCall('HandlerRead', {
       part: 'source',
       object_type: 'APPLICATION_LOG',
-      object_name: '00000000000013235115',
+      object_name: '00000000000003982721',
       log_language: 'E',
     });
-    readsAsBapi('BALDAT_00000000000013235115.json', raw);
+    readsAsBapi('APPLICATION_LOG_00000000000003982721.json', raw);
   });
 
   it('messages false answers the header alone', async () => {
     const raw = await liveCall('GetApplicationLog', {
-      log_number: '00000000000013235115',
+      log_number: '00000000000003982721',
       messages: false,
     });
     const answer = succeeded('GetApplicationLog headers', raw);

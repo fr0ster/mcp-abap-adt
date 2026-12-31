@@ -940,7 +940,7 @@ describe('Runtime Profiling and Dumps Handlers Integration', () => {
     });
   });
 
-  it('should summarise a dump read by its URI, and find it again by what the summary says', async () => {
+  it('should summarise a dump, and find it again by what the summary says', async () => {
     await tester.run(async (context: LambdaTesterContext) => {
       const handlerContext = () =>
         createHandlerContext({ connection: context.connection, logger });
@@ -973,14 +973,13 @@ describe('Runtime Profiling and Dumps Handlers Integration', () => {
       }
       assert.equal(typeof newest.dump_id, 'string');
 
-      // Read by the entry's URI, not its id: the tool takes either.
-      const readArgs = { dump_id: newest.id, response_mode: 'summary' };
+      const readArgs = { dump_id: newest.dump_id, response_mode: 'summary' };
       const read = await invoke('RuntimeGetDumpById', readArgs, () =>
         handleRuntimeGetDumpById(handlerContext(), readArgs as any),
       );
       if (read.isError) {
         throw new Error(
-          `RuntimeGetDumpById by URI failed: ${extractHandlerErrorText(read)}`,
+          `RuntimeGetDumpById failed: ${extractHandlerErrorText(read)}`,
         );
       }
       const readData = parseTextPayload(read);

@@ -401,12 +401,11 @@ Explain a report, class, function module, CDS or RAP object, or document the obj
 
 #### `analysis-examine-change-script`
 
-List the users of an object or one of its parts, or assess what a change would affect. One run of the library script examine-change.js.
+List the users of an object or one of its parts, or assess what a change would affect. One run of the library script impact-analysis.js.
 
 - `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
-- `root`: With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read.
+- `root` (required): The object to change, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read.
 - `depth`: At most this many hops of users (1: the direct users only); absent, the walk goes on inside the development until no new user is found (a standard first target has no development of its own unless packages, namespace or development say otherwise: its direct users are shown and not followed).
-- `targets`: With targets: the targets, each { type, name }: type CLAS, INTF, PROG, or FUNC for a function module (its name GROUP|FM, or the group found by a search).
 
 #### `analysis-write-specification-script`
 
@@ -498,9 +497,9 @@ Reads ABAP code unit by unit — from a root object, a package, a transport, a l
 - `subpackages`: With package: read its subpackages' objects too (default false).
 - `name`: The corpus's name, which starts the description of its index, candidates and graphs (default <TYPE> <root> and what it reaches, TRANSPORT <request>, DEVC <package>, or the first object).
 
-#### `analysis-impact`
+#### `analysis-where-used`
 
-Finds every object that uses the given one — a class (CLAS), interface (INTF), program (PROG), include (INCL), function module (FUNC) or group (FUGR), table (TABL/DT), structure (TABL/DS), table type (TTYP), data element (DTEL), domain (DOMA), CDS view (DDLS) or dictionary view (VIEW/DV) — and builds the finished table of the uses: object, type, package, for an include its main program as SAP's list names it, line number, the line of code and the lines that complete its statement. The script itself collects all the data — SAP's where-used list, the active source of each user, the lines that name the object — and builds the table from it: the object's type and name are all it needs, and the table is ready to report. Inside a development also who uses the users (the reverse dependency graph, the impact of a change); stores the result in session resources, returns their URIs. The users of one object with the line of each use are also the where-used list's alone: at detail full, then the users' object identifiers, two calls and no run; the script is for many objects, a corpus, a development's closure, or uses whose statements are wanted whole.
+Finds every object that uses the given one — a class (CLAS), interface (INTF), program (PROG), include (INCL), function module (FUNC) or group (FUGR), table (TABL/DT), structure (TABL/DS), table type (TTYP), data element (DTEL), domain (DOMA), CDS view (DDLS) or dictionary view (VIEW/DV) — and builds the finished table of the uses: object, type, package, for an include its main program as SAP's list names it, line number, the line of code and the lines that complete its statement. The script itself collects all the data — SAP's where-used list, the active source of each user, the lines that name the object — and builds the table from it: the object's type and name are all it needs, and the table is ready to report. Inside a development also who uses the users (the reverse dependency graph); stores the result in session resources, returns their URIs. The users of one object with the line of each use are also the where-used list's alone: at detail full, then the users' object identifiers, two calls and no run; the script is for many objects, a corpus, a development's closure, or uses whose statements are wanted whole.
 
 - `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
 - `index`: With index: the URI of a corpus index (index_uri): the classes, interfaces and programs of its development, and the function modules of its development's function groups, are the targets (with what its development changes); a standard object it read only to explain them — called, or an outline one step outside — stays out (its users belong elsewhere), as does one another development alone modified. A group's modules are its outline's, those whose source went unread too. Give this or targets.
@@ -633,7 +632,7 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `analysis-write-specification-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analysis-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-where-used` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -674,7 +673,7 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `analysis-write-specification-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analysis-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-where-used` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -742,7 +741,7 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `analysis-write-specification-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analysis-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-where-used` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -792,7 +791,7 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `analysis-write-specification-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analysis-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-where-used` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -828,7 +827,7 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `analysis-write-specification-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analysis-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-where-used` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -902,7 +901,7 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `workaround-version-history-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `workaround-class-enhancement-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analysis-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-where-used` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -976,7 +975,7 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `workaround-version-history-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `workaround-class-enhancement-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analysis-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-where-used` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -1034,7 +1033,7 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `analysis-write-specification-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analysis-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-where-used` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -1074,7 +1073,7 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `analysis-write-specification-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analysis-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-where-used` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -1129,7 +1128,7 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `analysis-write-specification-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analysis-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-where-used` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -1173,7 +1172,7 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `analysis-write-specification-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analysis-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-where-used` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -1208,7 +1207,7 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `analysis-write-specification-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analysis-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-where-used` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -1270,7 +1269,7 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `analysis-write-specification-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analysis-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-where-used` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -1310,7 +1309,7 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `analysis-write-specification-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analysis-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-where-used` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -1370,7 +1369,7 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `analysis-write-specification-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analysis-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-where-used` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -1419,7 +1418,7 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `analysis-write-specification-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analysis-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-where-used` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -1454,7 +1453,7 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `analysis-write-specification-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analysis-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-where-used` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`

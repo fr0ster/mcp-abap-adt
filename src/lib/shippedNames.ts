@@ -61,7 +61,7 @@ export const SHIPPED_PROMPT_NAMES: readonly string[] = [
   'workaround-version-history-script',
   'workaround-class-enhancement-script',
   'analysis-corpus',
-  'analysis-impact',
+  'analysis-where-used',
   'analysis-development',
   'analysis-call-graph',
   'analysis-dependency-graph',

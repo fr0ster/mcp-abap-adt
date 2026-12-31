@@ -110,12 +110,12 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           ],
           required: ['summary', 'data'],
           description:
-            "{ summary, data }. data: { calls }: each unit that calls others, { unit, calls: [<unit>, …] }; the place of each call and the unresolved ones are in the graph. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The URIs of the graph and of its overview, and counts; not_stored where the store refused the graph whole for its bound of one resource (graph_not_stored, its words): graph_uri is then absent and the overview and the slices hold the graph, each object's part. The overview is small: each object of the corpus with its units, calls and callers counted and the URI of its slice, gaps the number of its parts not read; unread, the objects it calls that the corpus could not read, each with its slice and its gaps; and outside_uri, the objects it calls outside the corpus, each with its slice (`<corpus> / call graph of <TYPE> <OBJECT>`: JSON { object, units, calls, called_by, unread?, gaps? }, its calls and the calls to it, unresolved ones and those to an unread target marked, gaps what was not read of it and of what it calls) — read it first, then one slice. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units, gaps }, whole: each edge { from, to, kind, sites } with the line, the include and the line there of each call, in_development true on one in lines the development modified in a standard object, a node with implementation null for an inherited method whose class is not in the corpus, and gaps what the corpus could not read, as its index lists it: a target named there is a node with unread true, not one outside; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready. A slice also holds nodes, its units as the graph records them (implementation, searched_to and the other members of a node); every object with a unit has its slice, one whose units call nothing and have zero callers too. Who calls X is one read of X's slice. A slice the store refuses whole is stored in pieces (as impact's record in pieces). A node is a unit, { id, object_type, object_name, level, part, uri, in_corpus, complete }, its id the unit's description up to the colon (CLAS ZCL_X / method RUN); a target outside the corpus is a node with in_corpus false and an empty URI; one the corpus failed to read, an object or a unit its gaps name, has unread true too. Each site is { line, include, include_line }: the line of the unit, the include it is in and the line there; an unresolved call carries the same. A site in lines the development modified in a standard object has in_development true, as its edge, while the node of the unit that holds it stays outside.",
+            "{ summary, data }. data: { calls }: each unit that calls others, { unit, calls: [<unit>, …] }; the place of each call and the unresolved ones are in the graph. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The URIs of the graph and of its overview, and counts; not_stored where the store refused the graph whole for its bound of one resource (graph_not_stored, its words): graph_uri is then absent and the overview and the slices hold the graph, each object's part. The overview is small: each object of the corpus with its units, calls and callers counted and the URI of its slice, gaps the number of its parts not read; unread, the objects it calls that the corpus could not read, each with its slice and its gaps; and outside_uri, the objects it calls outside the corpus, each with its slice (`<corpus> / call graph of <TYPE> <OBJECT>`: JSON { object, units, calls, called_by, unread?, gaps? }, its calls and the calls to it, unresolved ones and those to an unread target marked, gaps what was not read of it and of what it calls) — read it first, then one slice. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units, gaps }, whole: each edge { from, to, kind, sites } with the line, the include and the line there of each call, in_development true on one in lines the development modified in a standard object, a node with implementation null for an inherited method whose class is not in the corpus, and gaps what the corpus could not read, as its index lists it: a target named there is a node with unread true, not one outside; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready. A slice also holds nodes, its units as the graph records them (implementation, searched_to and the other members of a node); every object with a unit has its slice, one whose units call nothing and have zero callers too. Who calls X is one read of X's slice. A slice the store refuses whole is stored in pieces (as where-used's record in pieces). A node is a unit, { id, object_type, object_name, level, part, uri, in_corpus, complete }, its id the unit's description up to the colon (CLAS ZCL_X / method RUN); a target outside the corpus is a node with in_corpus false and an empty URI; one the corpus failed to read, an object or a unit its gaps name, has unread true too. Each site is { line, include, include_line }: the line of the unit, the include it is in and the line there; an unresolved call carries the same. A site in lines the development modified in a standard object has in_development true, as its edge, while the node of the unit that holds it stays outside.",
         },
         outputSource: {
           type: 'object',
           description:
-            "{ summary, data }. data: { calls }: each unit that calls others, { unit, calls: [<unit>, …] }; the place of each call and the unresolved ones are in the graph. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The URIs of the graph and of its overview, and counts; not_stored where the store refused the graph whole for its bound of one resource (graph_not_stored, its words): graph_uri is then absent and the overview and the slices hold the graph, each object's part. The overview is small: each object of the corpus with its units, calls and callers counted and the URI of its slice, gaps the number of its parts not read; unread, the objects it calls that the corpus could not read, each with its slice and its gaps; and outside_uri, the objects it calls outside the corpus, each with its slice (`<corpus> / call graph of <TYPE> <OBJECT>`: JSON { object, units, calls, called_by, unread?, gaps? }, its calls and the calls to it, unresolved ones and those to an unread target marked, gaps what was not read of it and of what it calls) — read it first, then one slice. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units, gaps }, whole: each edge { from, to, kind, sites } with the line, the include and the line there of each call, in_development true on one in lines the development modified in a standard object, a node with implementation null for an inherited method whose class is not in the corpus, and gaps what the corpus could not read, as its index lists it: a target named there is a node with unread true, not one outside; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready. A slice also holds nodes, its units as the graph records them (implementation, searched_to and the other members of a node); every object with a unit has its slice, one whose units call nothing and have zero callers too. Who calls X is one read of X's slice. A slice the store refuses whole is stored in pieces (as impact's record in pieces). A node is a unit, { id, object_type, object_name, level, part, uri, in_corpus, complete }, its id the unit's description up to the colon (CLAS ZCL_X / method RUN); a target outside the corpus is a node with in_corpus false and an empty URI; one the corpus failed to read, an object or a unit its gaps name, has unread true too. Each site is { line, include, include_line }: the line of the unit, the include it is in and the line there; an unresolved call carries the same. A site in lines the development modified in a standard object has in_development true, as its edge, while the node of the unit that holds it stays outside.",
+            "{ summary, data }. data: { calls }: each unit that calls others, { unit, calls: [<unit>, …] }; the place of each call and the unresolved ones are in the graph. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The URIs of the graph and of its overview, and counts; not_stored where the store refused the graph whole for its bound of one resource (graph_not_stored, its words): graph_uri is then absent and the overview and the slices hold the graph, each object's part. The overview is small: each object of the corpus with its units, calls and callers counted and the URI of its slice, gaps the number of its parts not read; unread, the objects it calls that the corpus could not read, each with its slice and its gaps; and outside_uri, the objects it calls outside the corpus, each with its slice (`<corpus> / call graph of <TYPE> <OBJECT>`: JSON { object, units, calls, called_by, unread?, gaps? }, its calls and the calls to it, unresolved ones and those to an unread target marked, gaps what was not read of it and of what it calls) — read it first, then one slice. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units, gaps }, whole: each edge { from, to, kind, sites } with the line, the include and the line there of each call, in_development true on one in lines the development modified in a standard object, a node with implementation null for an inherited method whose class is not in the corpus, and gaps what the corpus could not read, as its index lists it: a target named there is a node with unread true, not one outside; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready. A slice also holds nodes, its units as the graph records them (implementation, searched_to and the other members of a node); every object with a unit has its slice, one whose units call nothing and have zero callers too. Who calls X is one read of X's slice. A slice the store refuses whole is stored in pieces (as where-used's record in pieces). A node is a unit, { id, object_type, object_name, level, part, uri, in_corpus, complete }, its id the unit's description up to the colon (CLAS ZCL_X / method RUN); a target outside the corpus is a node with in_corpus false and an empty URI; one the corpus failed to read, an object or a unit its gaps name, has unread true too. Each site is { line, include, include_line }: the line of the unit, the include it is in and the line there; an unresolved call carries the same. A site in lines the development modified in a standard object has in_development true, as its edge, while the node of the unit that holds it stays outside.",
           properties: {
             summary: {
               type: 'object',
@@ -182,7 +182,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/analysis/call-graph.js',
       signature:
         'call-graph(index: string, development?: string) → { summary: { unread, graph_uri: string, overview_uri: string, not_stored, nodes: integer, edges: integer, unresolved: integer, gaps: integer, routes, resources, next }, data: { calls } } — Builds the call graph of a corpus: which unit calls which; stores it in session resources and returns the URIs of the graph and its overview, with counts.',
-      bytes: 49617,
+      bytes: 49621,
       block:
         '## call-graph\n\nBuilds the call graph of a corpus: which method, event block, FORM and function module calls which.\n\nAnswers: which unit calls which — method, event block, FORM, function module. Use it to follow a\nflow through the code, or to find what reaches a unit.\n\n- Args: index: string, development?: string',
       run: {
@@ -1157,12 +1157,12 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           ],
           required: ['summary', 'data'],
           description:
-            "{ summary, data }. data: { objects }, the overview's: each object with its role, its URI and what it holds. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The URIs of the corpus index, of its overview and of the dynamic-call candidates, and counts (written: the resources the index lists). The overview is small: each object by role (root, logical database, own, function group / class / interface / program called or outside, modification, enhancement) with the URI of its own resource — its outline and units, each unit with the URI of its full code (each line behind its number in its include, `196: code`, after a line `## <INCLUDE>`), and how many readable elements of other kinds it has, which are no units — and the includes its units are read from; read it first, then one object's resource. The index is the whole record: each object with its package, hop from the root and units, modifications of a standard object (the development's: its blocks, each with the units that hold it), with root also the development and by_depth (objects and units read at each hop). resources lists the three with a line saying what each holds, and next the steps that read on — the overview and the root's resource to read, excerpt, the graphs and impact with their arguments ready. What it read, object by object and hop by hop, is in the overview and the index. It writes: <TYPE> <OBJECT> / <level> <PART>: full code for each unit, level one of method, event, form, module, function, declarations, enhancement (a method of a local class is <CLASS>=><METHOD>; a repeated event block <EVENT> (<n>)), the unit's lines as SAP holds them, each behind its number in its include, a line ## <INCLUDE> before the first line of each include (a class's local part as <CLASS> (testclasses)) — the number and the include are what a tool reads that line by; …: incomplete code for an event block read across an INCLUDE SAP left unanswered, the gap in the index. <TYPE> <OBJECT> / object <OBJECT>: outline and units for each object: its elements, the declarations the outline gives, and its units — each with its URI and description, level, part, whether it is complete and its segments (each piece's include and lines) —, sources (each source read with its count of lines), module_includes and not_units. <corpus> / dynamic call candidates: { corpus, candidates }, each candidate the unit, the line in the unit and in its include, the statement and its kind — CALL FUNCTION <var>, CALL METHOD (…), PERFORM (…) IN PROGRAM, SUBMIT (…), CREATE OBJECT … TYPE (…): a call whose target is known at run time alone. <TYPE> <OBJECT> / object <OBJECT>: outline, outside the development for each boundary object (with root): its elements and declarations. The overview { corpus, index_uri, candidates_uri, roles, objects }, each object { role, object, uri, holds, includes? }: role one of root, logical database, own, function group called, class called, interface called, program called (read whole with a standard root), function group outside, class outside, interface outside, program outside (outlines), object (outside root mode), modification, foreign-modification, enhancement, foreign-enhancement (a plug-in of others in code read whole); includes the includes its units are read from (a function group's main program as SAPL<group>). The index lists each object's resource with its URI and description, its count of units, its package, its hop from the root (0 outside root mode), in_development and boundary — the scope and the edge of the development at a glance —, with root the development (its packages, namespace, requests and the objects they carry), a program's logical_database (with logical_database_program and the reference that reached it), the names every search missed (not_followed), by_depth, the candidates' URI, the objects left unread (a table, an include, …), the modifications and enhancements as kind modification | foreign-modification | enhancement with changes (the object they change, or the spot), markers (the marks' counts), dropped_requests, with a root alone changes_elsewhere (the development's changes to objects the walk left unread: { object_type, object_name, kind, changes?, modifications? }), and the gaps: a unit, or an INCLUDE of one, SAP left unanswered, with SAP's error; a part of an outline, an object, a package, a node of a package or an entry of a request left unread; package_lookup_failed, an object whose package lookup failed, so whether the development holds it stays open; the gaps of the development it was given. modifications, in the index and in the resource, lists every block: { kind, request, first_line, last_line, held_by }, held_by the units that hold it with their URIs and lines. Every resource the corpus wrote is reached from the index: the objects' resources name their units.",
+            "{ summary, data }. data: { objects }, the overview's: each object with its role, its URI and what it holds. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The URIs of the corpus index, of its overview and of the dynamic-call candidates, and counts (written: the resources the index lists). The overview is small: each object by role (root, logical database, own, function group / class / interface / program called or outside, modification, enhancement) with the URI of its own resource — its outline and units, each unit with the URI of its full code (each line behind its number in its include, `196: code`, after a line `## <INCLUDE>`), and how many readable elements of other kinds it has, which are no units — and the includes its units are read from; read it first, then one object's resource. The index is the whole record: each object with its package, hop from the root and units, modifications of a standard object (the development's: its blocks, each with the units that hold it), with root also the development and by_depth (objects and units read at each hop). resources lists the three with a line saying what each holds, and next the steps that read on — the overview and the root's resource to read, excerpt, the graphs and where-used with their arguments ready. What it read, object by object and hop by hop, is in the overview and the index. It writes: <TYPE> <OBJECT> / <level> <PART>: full code for each unit, level one of method, event, form, module, function, declarations, enhancement (a method of a local class is <CLASS>=><METHOD>; a repeated event block <EVENT> (<n>)), the unit's lines as SAP holds them, each behind its number in its include, a line ## <INCLUDE> before the first line of each include (a class's local part as <CLASS> (testclasses)) — the number and the include are what a tool reads that line by; …: incomplete code for an event block read across an INCLUDE SAP left unanswered, the gap in the index. <TYPE> <OBJECT> / object <OBJECT>: outline and units for each object: its elements, the declarations the outline gives, and its units — each with its URI and description, level, part, whether it is complete and its segments (each piece's include and lines) —, sources (each source read with its count of lines), module_includes and not_units. <corpus> / dynamic call candidates: { corpus, candidates }, each candidate the unit, the line in the unit and in its include, the statement and its kind — CALL FUNCTION <var>, CALL METHOD (…), PERFORM (…) IN PROGRAM, SUBMIT (…), CREATE OBJECT … TYPE (…): a call whose target is known at run time alone. <TYPE> <OBJECT> / object <OBJECT>: outline, outside the development for each boundary object (with root): its elements and declarations. The overview { corpus, index_uri, candidates_uri, roles, objects }, each object { role, object, uri, holds, includes? }: role one of root, logical database, own, function group called, class called, interface called, program called (read whole with a standard root), function group outside, class outside, interface outside, program outside (outlines), object (outside root mode), modification, foreign-modification, enhancement, foreign-enhancement (a plug-in of others in code read whole); includes the includes its units are read from (a function group's main program as SAPL<group>). The index lists each object's resource with its URI and description, its count of units, its package, its hop from the root (0 outside root mode), in_development and boundary — the scope and the edge of the development at a glance —, with root the development (its packages, namespace, requests and the objects they carry), a program's logical_database (with logical_database_program and the reference that reached it), the names every search missed (not_followed), by_depth, the candidates' URI, the objects left unread (a table, an include, …), the modifications and enhancements as kind modification | foreign-modification | enhancement with changes (the object they change, or the spot), markers (the marks' counts), dropped_requests, with a root alone changes_elsewhere (the development's changes to objects the walk left unread: { object_type, object_name, kind, changes?, modifications? }), and the gaps: a unit, or an INCLUDE of one, SAP left unanswered, with SAP's error; a part of an outline, an object, a package, a node of a package or an entry of a request left unread; package_lookup_failed, an object whose package lookup failed, so whether the development holds it stays open; the gaps of the development it was given. modifications, in the index and in the resource, lists every block: { kind, request, first_line, last_line, held_by }, held_by the units that hold it with their URIs and lines. Every resource the corpus wrote is reached from the index: the objects' resources name their units.",
         },
         outputSource: {
           type: 'object',
           description:
-            "{ summary, data }. data: { objects }, the overview's: each object with its role, its URI and what it holds. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The URIs of the corpus index, of its overview and of the dynamic-call candidates, and counts (written: the resources the index lists). The overview is small: each object by role (root, logical database, own, function group / class / interface / program called or outside, modification, enhancement) with the URI of its own resource — its outline and units, each unit with the URI of its full code (each line behind its number in its include, `196: code`, after a line `## <INCLUDE>`), and how many readable elements of other kinds it has, which are no units — and the includes its units are read from; read it first, then one object's resource. The index is the whole record: each object with its package, hop from the root and units, modifications of a standard object (the development's: its blocks, each with the units that hold it), with root also the development and by_depth (objects and units read at each hop). resources lists the three with a line saying what each holds, and next the steps that read on — the overview and the root's resource to read, excerpt, the graphs and impact with their arguments ready. What it read, object by object and hop by hop, is in the overview and the index. It writes: <TYPE> <OBJECT> / <level> <PART>: full code for each unit, level one of method, event, form, module, function, declarations, enhancement (a method of a local class is <CLASS>=><METHOD>; a repeated event block <EVENT> (<n>)), the unit's lines as SAP holds them, each behind its number in its include, a line ## <INCLUDE> before the first line of each include (a class's local part as <CLASS> (testclasses)) — the number and the include are what a tool reads that line by; …: incomplete code for an event block read across an INCLUDE SAP left unanswered, the gap in the index. <TYPE> <OBJECT> / object <OBJECT>: outline and units for each object: its elements, the declarations the outline gives, and its units — each with its URI and description, level, part, whether it is complete and its segments (each piece's include and lines) —, sources (each source read with its count of lines), module_includes and not_units. <corpus> / dynamic call candidates: { corpus, candidates }, each candidate the unit, the line in the unit and in its include, the statement and its kind — CALL FUNCTION <var>, CALL METHOD (…), PERFORM (…) IN PROGRAM, SUBMIT (…), CREATE OBJECT … TYPE (…): a call whose target is known at run time alone. <TYPE> <OBJECT> / object <OBJECT>: outline, outside the development for each boundary object (with root): its elements and declarations. The overview { corpus, index_uri, candidates_uri, roles, objects }, each object { role, object, uri, holds, includes? }: role one of root, logical database, own, function group called, class called, interface called, program called (read whole with a standard root), function group outside, class outside, interface outside, program outside (outlines), object (outside root mode), modification, foreign-modification, enhancement, foreign-enhancement (a plug-in of others in code read whole); includes the includes its units are read from (a function group's main program as SAPL<group>). The index lists each object's resource with its URI and description, its count of units, its package, its hop from the root (0 outside root mode), in_development and boundary — the scope and the edge of the development at a glance —, with root the development (its packages, namespace, requests and the objects they carry), a program's logical_database (with logical_database_program and the reference that reached it), the names every search missed (not_followed), by_depth, the candidates' URI, the objects left unread (a table, an include, …), the modifications and enhancements as kind modification | foreign-modification | enhancement with changes (the object they change, or the spot), markers (the marks' counts), dropped_requests, with a root alone changes_elsewhere (the development's changes to objects the walk left unread: { object_type, object_name, kind, changes?, modifications? }), and the gaps: a unit, or an INCLUDE of one, SAP left unanswered, with SAP's error; a part of an outline, an object, a package, a node of a package or an entry of a request left unread; package_lookup_failed, an object whose package lookup failed, so whether the development holds it stays open; the gaps of the development it was given. modifications, in the index and in the resource, lists every block: { kind, request, first_line, last_line, held_by }, held_by the units that hold it with their URIs and lines. Every resource the corpus wrote is reached from the index: the objects' resources name their units.",
+            "{ summary, data }. data: { objects }, the overview's: each object with its role, its URI and what it holds. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The URIs of the corpus index, of its overview and of the dynamic-call candidates, and counts (written: the resources the index lists). The overview is small: each object by role (root, logical database, own, function group / class / interface / program called or outside, modification, enhancement) with the URI of its own resource — its outline and units, each unit with the URI of its full code (each line behind its number in its include, `196: code`, after a line `## <INCLUDE>`), and how many readable elements of other kinds it has, which are no units — and the includes its units are read from; read it first, then one object's resource. The index is the whole record: each object with its package, hop from the root and units, modifications of a standard object (the development's: its blocks, each with the units that hold it), with root also the development and by_depth (objects and units read at each hop). resources lists the three with a line saying what each holds, and next the steps that read on — the overview and the root's resource to read, excerpt, the graphs and where-used with their arguments ready. What it read, object by object and hop by hop, is in the overview and the index. It writes: <TYPE> <OBJECT> / <level> <PART>: full code for each unit, level one of method, event, form, module, function, declarations, enhancement (a method of a local class is <CLASS>=><METHOD>; a repeated event block <EVENT> (<n>)), the unit's lines as SAP holds them, each behind its number in its include, a line ## <INCLUDE> before the first line of each include (a class's local part as <CLASS> (testclasses)) — the number and the include are what a tool reads that line by; …: incomplete code for an event block read across an INCLUDE SAP left unanswered, the gap in the index. <TYPE> <OBJECT> / object <OBJECT>: outline and units for each object: its elements, the declarations the outline gives, and its units — each with its URI and description, level, part, whether it is complete and its segments (each piece's include and lines) —, sources (each source read with its count of lines), module_includes and not_units. <corpus> / dynamic call candidates: { corpus, candidates }, each candidate the unit, the line in the unit and in its include, the statement and its kind — CALL FUNCTION <var>, CALL METHOD (…), PERFORM (…) IN PROGRAM, SUBMIT (…), CREATE OBJECT … TYPE (…): a call whose target is known at run time alone. <TYPE> <OBJECT> / object <OBJECT>: outline, outside the development for each boundary object (with root): its elements and declarations. The overview { corpus, index_uri, candidates_uri, roles, objects }, each object { role, object, uri, holds, includes? }: role one of root, logical database, own, function group called, class called, interface called, program called (read whole with a standard root), function group outside, class outside, interface outside, program outside (outlines), object (outside root mode), modification, foreign-modification, enhancement, foreign-enhancement (a plug-in of others in code read whole); includes the includes its units are read from (a function group's main program as SAPL<group>). The index lists each object's resource with its URI and description, its count of units, its package, its hop from the root (0 outside root mode), in_development and boundary — the scope and the edge of the development at a glance —, with root the development (its packages, namespace, requests and the objects they carry), a program's logical_database (with logical_database_program and the reference that reached it), the names every search missed (not_followed), by_depth, the candidates' URI, the objects left unread (a table, an include, …), the modifications and enhancements as kind modification | foreign-modification | enhancement with changes (the object they change, or the spot), markers (the marks' counts), dropped_requests, with a root alone changes_elsewhere (the development's changes to objects the walk left unread: { object_type, object_name, kind, changes?, modifications? }), and the gaps: a unit, or an INCLUDE of one, SAP left unanswered, with SAP's error; a part of an outline, an object, a package, a node of a package or an entry of a request left unread; package_lookup_failed, an object whose package lookup failed, so whether the development holds it stays open; the gaps of the development it was given. modifications, in the index and in the resource, lists every block: { kind, request, first_line, last_line, held_by }, held_by the units that hold it with their URIs and lines. Every resource the corpus wrote is reached from the index: the objects' resources name their units.",
           properties: {
             summary: {
               type: 'object',
@@ -1285,7 +1285,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/analysis/corpus.js',
       signature:
         'corpus(package?, objects?: {…}[], transport?, root?: {…}, development?, packages?: string[], transports?: string[], namespace?, depth?: integer, subpackages?: boolean, name?; give package, or objects, or transport, or root, or development) → { summary: { unread, index_uri: string, overview_uri: string, candidates_uri: string, objects: integer, units: integer, written: integer, candidates: integer, gaps: integer, objects_unread: integer, routes, resources, next }, data: { objects } } — Reads ABAP code unit by unit — from a root object, a package, a transport, a list of objects or a development; stores it in session resources and returns the URIs of the index, its overview and the dynamic-call candidates.',
-      bytes: 166271,
+      bytes: 166279,
       block:
         '## corpus\n\nReads the ABAP code of a root and what it reaches, a package, a transport, objects or a development, unit by unit into resources.\n\nAnswers: what code does this package, this set of objects, this development (a transport\nrequest), or everything one report or object reaches hold — unit by unit. Use it before any analysis that reads code, so the code is read from\nSAP once and kept in resources.\n\n- Args: package?: string (with package), objects?: { type: string, name: string }[] (with objects), transport?: string (with transport), root?: { type: string, name: string } (with root), development?: string (with development), packages?: string[] (with root and a scope), transports?: string[] (with root and a scope), namespace?: string (with root and a scope), depth?: integer (with root), subpackages?: boolean (with package), name?: string; give package, or objects, or transport, or root, or development\n- Stores: `corpus-index`',
       run: {
@@ -1401,12 +1401,12 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           ],
           required: ['summary', 'data'],
           description:
-            "{ summary, data }. data: { uses }: each object that uses others, { object, uses: [{ object, kinds }] }; the sites of each use are in the graph. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The URIs of the graph and of its overview, and counts; not_in_edges the names the graph leaves out: those in string literals. The overview is JSON { corpus, index_uri, development?, not_in_edges, objects, incomplete_units, gaps }: each node of the graph with slice { uri, uses, used_by }, the URI of its slice and its edges counted; a slice (`<corpus> / dependency graph of <TYPE> <OBJECT>`) is JSON { object, node, uses, used_by, gaps? }, the edges from it and to it, each with at, its place among the graph's edges, gaps what the corpus could not read of it. Read the overview first, then the slice of the one object you need. not_stored where the store refused the graph whole for its bound of one resource (graph_not_stored, its words): graph_uri is then absent, the overview and the slices hold it all. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units, gaps }, an edge and its site in_development true in lines the development modified in a standard object, gaps what the corpus could not read, as its index lists it: an object named there is a node with unread true, not one outside; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready. In the overview a node with zero uses and zero users has slice null; the overview and the slices hold the whole graph, so a reader reads the slices it needs. A slice the store refuses whole is stored in pieces (as impact's record in pieces). In the graph a node read whole has its units by kind, counted, and a class or an interface its definition: { superclass, interfaces, public_methods }; incomplete_units the units the corpus read only in part, read as far as they go. A node is { id, type, name, in_corpus, unread? } (unread true for an object the corpus failed to read; id <TYPE> <NAME>, or the name alone where the code leaves a class and an interface apart untold); an edge is { from, to, kinds, sites }, each site a unit and its line; a site in lines the development modified in a standard object has in_development true, as its edge, while the object's node stays outside. Where the store refuses the whole graph, the run goes on and the overview says so too.",
+            "{ summary, data }. data: { uses }: each object that uses others, { object, uses: [{ object, kinds }] }; the sites of each use are in the graph. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The URIs of the graph and of its overview, and counts; not_in_edges the names the graph leaves out: those in string literals. The overview is JSON { corpus, index_uri, development?, not_in_edges, objects, incomplete_units, gaps }: each node of the graph with slice { uri, uses, used_by }, the URI of its slice and its edges counted; a slice (`<corpus> / dependency graph of <TYPE> <OBJECT>`) is JSON { object, node, uses, used_by, gaps? }, the edges from it and to it, each with at, its place among the graph's edges, gaps what the corpus could not read of it. Read the overview first, then the slice of the one object you need. not_stored where the store refused the graph whole for its bound of one resource (graph_not_stored, its words): graph_uri is then absent, the overview and the slices hold it all. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units, gaps }, an edge and its site in_development true in lines the development modified in a standard object, gaps what the corpus could not read, as its index lists it: an object named there is a node with unread true, not one outside; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready. In the overview a node with zero uses and zero users has slice null; the overview and the slices hold the whole graph, so a reader reads the slices it needs. A slice the store refuses whole is stored in pieces (as where-used's record in pieces). In the graph a node read whole has its units by kind, counted, and a class or an interface its definition: { superclass, interfaces, public_methods }; incomplete_units the units the corpus read only in part, read as far as they go. A node is { id, type, name, in_corpus, unread? } (unread true for an object the corpus failed to read; id <TYPE> <NAME>, or the name alone where the code leaves a class and an interface apart untold); an edge is { from, to, kinds, sites }, each site a unit and its line; a site in lines the development modified in a standard object has in_development true, as its edge, while the object's node stays outside. Where the store refuses the whole graph, the run goes on and the overview says so too.",
         },
         outputSource: {
           type: 'object',
           description:
-            "{ summary, data }. data: { uses }: each object that uses others, { object, uses: [{ object, kinds }] }; the sites of each use are in the graph. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The URIs of the graph and of its overview, and counts; not_in_edges the names the graph leaves out: those in string literals. The overview is JSON { corpus, index_uri, development?, not_in_edges, objects, incomplete_units, gaps }: each node of the graph with slice { uri, uses, used_by }, the URI of its slice and its edges counted; a slice (`<corpus> / dependency graph of <TYPE> <OBJECT>`) is JSON { object, node, uses, used_by, gaps? }, the edges from it and to it, each with at, its place among the graph's edges, gaps what the corpus could not read of it. Read the overview first, then the slice of the one object you need. not_stored where the store refused the graph whole for its bound of one resource (graph_not_stored, its words): graph_uri is then absent, the overview and the slices hold it all. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units, gaps }, an edge and its site in_development true in lines the development modified in a standard object, gaps what the corpus could not read, as its index lists it: an object named there is a node with unread true, not one outside; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready. In the overview a node with zero uses and zero users has slice null; the overview and the slices hold the whole graph, so a reader reads the slices it needs. A slice the store refuses whole is stored in pieces (as impact's record in pieces). In the graph a node read whole has its units by kind, counted, and a class or an interface its definition: { superclass, interfaces, public_methods }; incomplete_units the units the corpus read only in part, read as far as they go. A node is { id, type, name, in_corpus, unread? } (unread true for an object the corpus failed to read; id <TYPE> <NAME>, or the name alone where the code leaves a class and an interface apart untold); an edge is { from, to, kinds, sites }, each site a unit and its line; a site in lines the development modified in a standard object has in_development true, as its edge, while the object's node stays outside. Where the store refuses the whole graph, the run goes on and the overview says so too.",
+            "{ summary, data }. data: { uses }: each object that uses others, { object, uses: [{ object, kinds }] }; the sites of each use are in the graph. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The URIs of the graph and of its overview, and counts; not_in_edges the names the graph leaves out: those in string literals. The overview is JSON { corpus, index_uri, development?, not_in_edges, objects, incomplete_units, gaps }: each node of the graph with slice { uri, uses, used_by }, the URI of its slice and its edges counted; a slice (`<corpus> / dependency graph of <TYPE> <OBJECT>`) is JSON { object, node, uses, used_by, gaps? }, the edges from it and to it, each with at, its place among the graph's edges, gaps what the corpus could not read of it. Read the overview first, then the slice of the one object you need. not_stored where the store refused the graph whole for its bound of one resource (graph_not_stored, its words): graph_uri is then absent, the overview and the slices hold it all. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units, gaps }, an edge and its site in_development true in lines the development modified in a standard object, gaps what the corpus could not read, as its index lists it: an object named there is a node with unread true, not one outside; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready. In the overview a node with zero uses and zero users has slice null; the overview and the slices hold the whole graph, so a reader reads the slices it needs. A slice the store refuses whole is stored in pieces (as where-used's record in pieces). In the graph a node read whole has its units by kind, counted, and a class or an interface its definition: { superclass, interfaces, public_methods }; incomplete_units the units the corpus read only in part, read as far as they go. A node is { id, type, name, in_corpus, unread? } (unread true for an object the corpus failed to read; id <TYPE> <NAME>, or the name alone where the code leaves a class and an interface apart untold); an edge is { from, to, kinds, sites }, each site a unit and its line; a site in lines the development modified in a standard object has in_development true, as its edge, while the object's node stays outside. Where the store refuses the whole graph, the run goes on and the overview says so too.",
           properties: {
             summary: {
               type: 'object',
@@ -1472,7 +1472,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/analysis/dependency-graph.js',
       signature:
         'dependency-graph(index: string, development?: string) → { summary: { unread, graph_uri: string, overview_uri: string, not_in_edges: string, not_stored, nodes: integer, edges: integer, gaps: integer, routes, resources, next }, data: { uses } } — Builds the dependency graph of a corpus: which object uses which; stores it in a session resource and returns its URI, with counts.',
-      bytes: 46016,
+      bytes: 46020,
       block:
         "## dependency-graph\n\nBuilds the dependency graph of a corpus: which object uses which, from the code of its units and their declarations.\n\nAnswers: which object uses which, among the corpus's objects and towards the objects they name.\nUse it for impact and order: what a change of an object may touch, what to read or transport\ntogether.\n\n- Args: index: string, development?: string",
       run: {
@@ -1967,12 +1967,12 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           ],
           required: ['summary', 'data'],
           description:
-            "{ summary, data }. data: { members, boundary }: each object with its kind and package, a modification with its blocks. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The URI of the development resource and its counts — members by kind (own, enhancement, modification), foreign modifications at the boundary, the marks found, counted and dropped by rule (not in the system, another development's), and the requests whose standard objects carry no counted modification (a patch: one entry per request, not a gap per object). The resource is JSON { name, development, members, boundary, markers, dropped_requests, requests_checked, request_entries, modified_sources, source_outcomes, gaps }; give its URI to corpus, impact or a graph as development. It is the development as it was when this ran: after a change in the system, run development again. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready. Each entry of dropped_requests names the request, how many of its standard objects there are and were dropped, whether all were, and why: no_marks, patch_marks, foreign_marks, unread_marks, marks_not_read (an entry other than an include or a program), read_failed (its source was refused, a gap that names it; corpus reads it again). modified_sources holds each modified source with the code of its blocks, source_outcomes what each source read came to; markers counts the marks found, counted, and dropped by each rule. corpus and impact carry its gaps on as their own. gaps names what is unread, by its code: package_unread, contents_unread (a package SAP refused to list), not_loaded (a node of a package SAP listed and left unloaded), transport_unread, incomplete_object (an entry of a request that lacks its name or type), function_group_unread (a function module of a request whose group stayed unfound), versions_unread, package_lookup_failed (the root's package lookup failed), read_failed (a modified source), enhancement_unread, enhancement_objects_unread and modifications_unknown: a development given by packages or a namespace with zero known transport requests — modifications are found through the entries of its requests alone, so give transports.",
+            "{ summary, data }. data: { members, boundary }: each object with its kind and package, a modification with its blocks. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The URI of the development resource and its counts — members by kind (own, enhancement, modification), foreign modifications at the boundary, the marks found, counted and dropped by rule (not in the system, another development's), and the requests whose standard objects carry no counted modification (a patch: one entry per request, not a gap per object). The resource is JSON { name, development, members, boundary, markers, dropped_requests, requests_checked, request_entries, modified_sources, source_outcomes, gaps }; give its URI to corpus, where-used or a graph as development. It is the development as it was when this ran: after a change in the system, run development again. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready. Each entry of dropped_requests names the request, how many of its standard objects there are and were dropped, whether all were, and why: no_marks, patch_marks, foreign_marks, unread_marks, marks_not_read (an entry other than an include or a program), read_failed (its source was refused, a gap that names it; corpus reads it again). modified_sources holds each modified source with the code of its blocks, source_outcomes what each source read came to; markers counts the marks found, counted, and dropped by each rule. corpus and where-used carry its gaps on as their own. gaps names what is unread, by its code: package_unread, contents_unread (a package SAP refused to list), not_loaded (a node of a package SAP listed and left unloaded), transport_unread, incomplete_object (an entry of a request that lacks its name or type), function_group_unread (a function module of a request whose group stayed unfound), versions_unread, package_lookup_failed (the root's package lookup failed), read_failed (a modified source), enhancement_unread, enhancement_objects_unread and modifications_unknown: a development given by packages or a namespace with zero known transport requests — modifications are found through the entries of its requests alone, so give transports.",
         },
         outputSource: {
           type: 'object',
           description:
-            "{ summary, data }. data: { members, boundary }: each object with its kind and package, a modification with its blocks. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The URI of the development resource and its counts — members by kind (own, enhancement, modification), foreign modifications at the boundary, the marks found, counted and dropped by rule (not in the system, another development's), and the requests whose standard objects carry no counted modification (a patch: one entry per request, not a gap per object). The resource is JSON { name, development, members, boundary, markers, dropped_requests, requests_checked, request_entries, modified_sources, source_outcomes, gaps }; give its URI to corpus, impact or a graph as development. It is the development as it was when this ran: after a change in the system, run development again. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready. Each entry of dropped_requests names the request, how many of its standard objects there are and were dropped, whether all were, and why: no_marks, patch_marks, foreign_marks, unread_marks, marks_not_read (an entry other than an include or a program), read_failed (its source was refused, a gap that names it; corpus reads it again). modified_sources holds each modified source with the code of its blocks, source_outcomes what each source read came to; markers counts the marks found, counted, and dropped by each rule. corpus and impact carry its gaps on as their own. gaps names what is unread, by its code: package_unread, contents_unread (a package SAP refused to list), not_loaded (a node of a package SAP listed and left unloaded), transport_unread, incomplete_object (an entry of a request that lacks its name or type), function_group_unread (a function module of a request whose group stayed unfound), versions_unread, package_lookup_failed (the root's package lookup failed), read_failed (a modified source), enhancement_unread, enhancement_objects_unread and modifications_unknown: a development given by packages or a namespace with zero known transport requests — modifications are found through the entries of its requests alone, so give transports.",
+            "{ summary, data }. data: { members, boundary }: each object with its kind and package, a modification with its blocks. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The URI of the development resource and its counts — members by kind (own, enhancement, modification), foreign modifications at the boundary, the marks found, counted and dropped by rule (not in the system, another development's), and the requests whose standard objects carry no counted modification (a patch: one entry per request, not a gap per object). The resource is JSON { name, development, members, boundary, markers, dropped_requests, requests_checked, request_entries, modified_sources, source_outcomes, gaps }; give its URI to corpus, where-used or a graph as development. It is the development as it was when this ran: after a change in the system, run development again. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready. Each entry of dropped_requests names the request, how many of its standard objects there are and were dropped, whether all were, and why: no_marks, patch_marks, foreign_marks, unread_marks, marks_not_read (an entry other than an include or a program), read_failed (its source was refused, a gap that names it; corpus reads it again). modified_sources holds each modified source with the code of its blocks, source_outcomes what each source read came to; markers counts the marks found, counted, and dropped by each rule. corpus and where-used carry its gaps on as their own. gaps names what is unread, by its code: package_unread, contents_unread (a package SAP refused to list), not_loaded (a node of a package SAP listed and left unloaded), transport_unread, incomplete_object (an entry of a request that lacks its name or type), function_group_unread (a function module of a request whose group stayed unfound), versions_unread, package_lookup_failed (the root's package lookup failed), read_failed (a modified source), enhancement_unread, enhancement_objects_unread and modifications_unknown: a development given by packages or a namespace with zero known transport requests — modifications are found through the entries of its requests alone, so give transports.",
           properties: {
             summary: {
               type: 'object',
@@ -2064,9 +2064,9 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/analysis/development.js',
       signature:
         'development(root?: {…}, packages?: string[], transports?: string[], namespace?, name?; give root, or packages) → { summary: { unread, development_uri: string, members, boundary: integer, markers, dropped_requests: integer, gaps: integer, routes, resources, next }, data: { members, boundary } } — Computes a development (packages, namespace, transports, members) from a root or packages; stores it in a session resource, returns its URI.',
-      bytes: 54556,
+      bytes: 54568,
       block:
-        '## development\n\nComputes a development from a root or packages: its packages, namespace, transports and members, modifications included.\n\nAnswers: what one development is — its packages, namespace and transport requests, and its\nmembers — written to one resource, `<name> / development`. Use it first when the analysis is of a\ndevelopment: `corpus` and `impact` take its URI as `development`.\n\n- Args: root?: { type: string, name: string } (with root), packages?: string[] (with packages (or beside root)), transports?: string[], namespace?: string, name?: string; give root, or packages\n- Stores: `development`',
+        '## development\n\nComputes a development from a root or packages: its packages, namespace, transports and members, modifications included.\n\nAnswers: what one development is — its packages, namespace and transport requests, and its\nmembers — written to one resource, `<name> / development`. Use it first when the analysis is of a\ndevelopment: `corpus` and `where-used` take its URI as `development`.\n\n- Args: root?: { type: string, name: string } (with root), packages?: string[] (with packages (or beside root)), transports?: string[], namespace?: string, name?: string; give root, or packages\n- Stores: `development`',
       run: {
         model:
           "- Run: `RunScript({ script_uri: 'mcp-abap://library/analysis/development.js', args: { root } })`",
@@ -2077,279 +2077,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         model: "- In full: `FindScript({ query: 'development' })`",
         script:
           "- In full: `ReadResource({ uri: 'mcp-abap://library/analysis/development.js' })`, its header at the top of its code",
-      },
-    },
-  },
-  {
-    group: 'analysis',
-    set: 'core',
-    name: 'examine-change',
-    header: {
-      script: {
-        name: 'examine-change',
-        description:
-          'Assesses a change from a root and its corpus, or lists direct users for given targets: answers who uses it, inside the development and outside, and what is not known; stores the uses and the record of its runs in session resources.',
-        input: {
-          types: ['object'],
-          properties: [
-            {
-              name: 'root',
-              schema: {
-                types: ['object'],
-                properties: [
-                  { name: 'type', schema: { types: ['string'] } },
-                  { name: 'name', schema: { types: ['string'] } },
-                ],
-                required: ['type', 'name'],
-                description:
-                  "With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read.",
-              },
-            },
-            {
-              name: 'depth',
-              schema: {
-                types: ['integer'],
-                description:
-                  'At most this many hops of users (1: the direct users only); absent, the walk goes on inside the development until no new user is found (a standard first target has no development of its own unless packages, namespace or development say otherwise: its direct users are shown and not followed).',
-              },
-            },
-            {
-              name: 'targets',
-              schema: {
-                types: ['array'],
-                items: {
-                  types: ['object'],
-                  properties: [
-                    { name: 'type', schema: { types: ['string'] } },
-                    { name: 'name', schema: { types: ['string'] } },
-                  ],
-                  required: ['type', 'name'],
-                },
-                description:
-                  'With targets: the targets, each { type, name }: type CLAS, INTF, PROG, or FUNC for a function module (its name GROUP|FM, or the group found by a search).',
-              },
-            },
-          ],
-          anyOf: [{ required: ['root'] }, { required: ['targets'] }],
-          description:
-            'Give root for a change assessment or targets to list their direct users only. With root it runs corpus on the object, then impact on its index; read first what the answer names first — the overview of the uses, or the uses of the one object —, then use excerpt on the index for evidence. With targets it runs impact directly with depth 1: each use is a row with its include, line and line of code where its place is known; a use lacking a place (a use outside code, a line SAP left out) has the user alone, and the gaps say which lines are missing. Where impact fails, the corpus URIs stand with failed and gaps, as development-overview has them.',
-        },
-        inputSource: {
-          type: 'object',
-          description:
-            'Give root for a change assessment or targets to list their direct users only. With root it runs corpus on the object, then impact on its index; read first what the answer names first — the overview of the uses, or the uses of the one object —, then use excerpt on the index for evidence. With targets it runs impact directly with depth 1: each use is a row with its include, line and line of code where its place is known; a use lacking a place (a use outside code, a line SAP left out) has the user alone, and the gaps say which lines are missing. Where impact fails, the corpus URIs stand with failed and gaps, as development-overview has them.',
-          properties: {
-            root: {
-              type: 'object',
-              properties: {
-                type: { type: 'string' },
-                name: { type: 'string' },
-              },
-              required: ['type', 'name'],
-              description:
-                "With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read.",
-            },
-            depth: {
-              type: 'integer',
-              description:
-                'At most this many hops of users (1: the direct users only); absent, the walk goes on inside the development until no new user is found (a standard first target has no development of its own unless packages, namespace or development say otherwise: its direct users are shown and not followed).',
-            },
-            targets: {
-              type: 'array',
-              items: {
-                type: 'object',
-                properties: {
-                  type: { type: 'string' },
-                  name: { type: 'string' },
-                },
-                required: ['type', 'name'],
-              },
-              description:
-                'With targets: the targets, each { type, name }: type CLAS, INTF, PROG, or FUNC for a function module (its name GROUP|FM, or the group found by a search).',
-            },
-          },
-          anyOf: [{ required: ['root'] }, { required: ['targets'] }],
-        },
-        output: {
-          types: ['object'],
-          properties: [
-            {
-              name: 'summary',
-              schema: {
-                types: ['object'],
-                properties: [
-                  { name: 'unread', schema: { types: ['array'] } },
-                  {
-                    name: 'facts',
-                    schema: {
-                      types: ['object'],
-                      description:
-                        "What a reader needs first, as facts, read from what the runs stored: change (the object to change, with the development's modifications in it; { asked_for, unread } where it was not read; with targets the targets), direct_users (in_development each by name with its package and number of uses; in_modifications the standard objects that use it in lines the development modified; outside by type and package with the number of users and uses, one alone by its name), users_further (those further away, counted by hop), users_of_the_rest_of_the_corpus (those of the other objects of the corpus), evidence (what the list of users rests on) and not_known (in words: the uses in a literal alone, the calls whose target only a run knows). Whatever is counted names in all the URI that holds each one.",
-                    },
-                  },
-                  { name: 'index_uri', schema: { types: ['string'] } },
-                  { name: 'overview_uri', schema: { types: ['string'] } },
-                  { name: 'candidates_uri', schema: { types: ['string'] } },
-                  { name: 'graph_uri', schema: { types: ['string'] } },
-                  { name: 'graph_parts', schema: { types: ['array'] } },
-                  { name: 'runs', schema: { types: ['integer'] } },
-                  {
-                    name: 'failed',
-                    schema: {
-                      types: ['array'],
-                      description:
-                        "Only where a run failed: each { script, args, state, stopped_by, error }; the URIs of that run are absent, the other runs' stand.",
-                    },
-                  },
-                  {
-                    name: 'gaps',
-                    schema: {
-                      types: ['object'],
-                      description:
-                        'How many gaps each run states, by script: what it could not read; the gaps themselves are in its resource.',
-                    },
-                  },
-                  { name: 'counts', schema: { types: ['object'] } },
-                  { name: 'runs_uri', schema: { types: ['string'] } },
-                  { name: 'system', schema: { types: ['string'] } },
-                  {
-                    name: 'routes',
-                    schema: { types: ['array'], items: { enum: ['library'] } },
-                  },
-                  { name: 'resources', schema: { types: ['array'] } },
-                  { name: 'next', schema: { types: ['array'] } },
-                ],
-                required: [
-                  'runs',
-                  'counts',
-                  'gaps',
-                  'runs_uri',
-                  'routes',
-                  'resources',
-                  'next',
-                ],
-              },
-            },
-            {
-              name: 'data',
-              schema: {
-                types: ['object'],
-                properties: [{ name: 'uses', schema: { types: ['array'] } }],
-                required: ['uses'],
-              },
-            },
-          ],
-          required: ['summary', 'data'],
-          description:
-            "{ summary, data }. data: { uses }, those impact answers: { target, uses } each, one row per use with its line of code. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The facts a reader needs first (facts) and the URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the whole record of the uses, the reverse dependency graph (graph_uri, only where impact finished and the store took it whole; graph_parts, its parts in order, where the store refused it whole) —, runs (how many it made), counts (each run's counts by script), gaps (how many each run states), failed (each run that failed, with its error: its URIs are absent, the other runs' results stand; where the first run fails there is no answer but its error) and runs_uri, the record of the runs, each script with its args and the summary of its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the uses with their lines of code and the corpus overview to read, excerpt with the index filled in.",
-        },
-        outputSource: {
-          type: 'object',
-          description:
-            "{ summary, data }. data: { uses }, those impact answers: { target, uses } each, one row per use with its line of code. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The facts a reader needs first (facts) and the URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the whole record of the uses, the reverse dependency graph (graph_uri, only where impact finished and the store took it whole; graph_parts, its parts in order, where the store refused it whole) —, runs (how many it made), counts (each run's counts by script), gaps (how many each run states), failed (each run that failed, with its error: its URIs are absent, the other runs' results stand; where the first run fails there is no answer but its error) and runs_uri, the record of the runs, each script with its args and the summary of its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the uses with their lines of code and the corpus overview to read, excerpt with the index filled in.",
-          properties: {
-            summary: {
-              type: 'object',
-              properties: {
-                unread: { type: 'array' },
-                facts: {
-                  type: 'object',
-                  description:
-                    "What a reader needs first, as facts, read from what the runs stored: change (the object to change, with the development's modifications in it; { asked_for, unread } where it was not read; with targets the targets), direct_users (in_development each by name with its package and number of uses; in_modifications the standard objects that use it in lines the development modified; outside by type and package with the number of users and uses, one alone by its name), users_further (those further away, counted by hop), users_of_the_rest_of_the_corpus (those of the other objects of the corpus), evidence (what the list of users rests on) and not_known (in words: the uses in a literal alone, the calls whose target only a run knows). Whatever is counted names in all the URI that holds each one.",
-                },
-                index_uri: { type: 'string' },
-                overview_uri: { type: 'string' },
-                candidates_uri: { type: 'string' },
-                graph_uri: { type: 'string' },
-                graph_parts: { type: 'array' },
-                runs: { type: 'integer' },
-                failed: {
-                  type: 'array',
-                  description:
-                    "Only where a run failed: each { script, args, state, stopped_by, error }; the URIs of that run are absent, the other runs' stand.",
-                },
-                gaps: {
-                  type: 'object',
-                  description:
-                    'How many gaps each run states, by script: what it could not read; the gaps themselves are in its resource.',
-                },
-                counts: { type: 'object' },
-                runs_uri: { type: 'string' },
-                system: { type: 'string' },
-                routes: { type: 'array', items: { enum: ['library'] } },
-                resources: { type: 'array' },
-                next: { type: 'array' },
-              },
-              required: [
-                'runs',
-                'counts',
-                'gaps',
-                'runs_uri',
-                'routes',
-                'resources',
-                'next',
-              ],
-            },
-            data: {
-              type: 'object',
-              properties: { uses: { type: 'array' } },
-              required: ['uses'],
-            },
-          },
-          required: ['summary', 'data'],
-        },
-        tags: [
-          {
-            name: 'purpose',
-            text: 'Assesses a change to an object: who uses it, inside its development and outside, from a corpus and its reverse dependency graph.',
-          },
-          { name: 'calls', text: 'RunScript' },
-          { name: 'calls', text: 'ReadResource' },
-          { name: 'calls', text: 'WriteResource' },
-          { name: 'runs', text: 'analysis/corpus' },
-          { name: 'runs', text: 'analysis/impact' },
-          { name: 'stores', text: 'corpus-index' },
-          { name: 'route', text: 'library' },
-          { name: 'set', text: 'core' },
-          { name: 'group', text: 'analysis' },
-        ],
-      },
-      calls: [
-        { tool: 'RunScript' },
-        { tool: 'ReadResource' },
-        { tool: 'WriteResource' },
-      ],
-      callsWhenServed: [],
-      runs: ['analysis/corpus', 'analysis/impact'],
-      stores: ['corpus-index'],
-      rfc: [],
-      rfcWhenAllowed: [],
-      rfcWrites: [],
-      tables: [],
-      purpose:
-        'Assesses a change to an object: who uses it, inside its development and outside, from a corpus and its reverse dependency graph.',
-      routes: [{ name: 'library', needs: [] }],
-      needs: [],
-      set: 'core',
-      group: 'analysis',
-    },
-    pieces: {
-      uri: 'mcp-abap://library/analysis/examine-change.js',
-      signature:
-        'examine-change(root?: { type, name }, depth?: integer, targets?: { type, name }[]; give root, or targets) → { summary: { unread, facts, index_uri: string, overview_uri: string, candidates_uri: string, graph_uri: string, graph_parts, runs: integer, failed, gaps, counts, runs_uri: string, system: string, routes, resources, next }, data: { uses } } — Assesses a change from a root and its corpus, or lists direct users for given targets: answers who uses it, inside the development and outside, and what is not known; stores the uses and the record of its runs in session resources.',
-      bytes: 25600,
-      block:
-        '## examine-change\n\nAssesses a change to an object: who uses it, inside its development and outside, from a corpus and its reverse dependency graph.\n\nGive `root` and optionally `depth` to run `corpus` on an object, then run `impact` on\nits index. Read first what the answer names first — the overview of the uses, or the uses of the one\nobject —, then the graph where a script needs it whole, and use `excerpt` on the index for evidence.\n\n- Args: root?: { type: string, name: string } (with root), depth?: integer, targets?: { type: string, name: string }[] (with targets); give root, or targets\n- Stores: `corpus-index`',
-      run: {
-        model:
-          "- Run: `RunScript({ script_uri: 'mcp-abap://library/analysis/examine-change.js', args: { root } })`",
-        script:
-          "- Run from a script: `mcp.call('RunScript', { script_uri: 'mcp-abap://library/analysis/examine-change.js', args: { root } })`",
-      },
-      full: {
-        model: "- In full: `FindScript({ query: 'examine-change' })`",
-        script:
-          "- In full: `ReadResource({ uri: 'mcp-abap://library/analysis/examine-change.js' })`, its header at the top of its code",
       },
     },
   },
@@ -2564,12 +2291,371 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
   {
     group: 'analysis',
     set: 'core',
-    name: 'impact',
+    name: 'impact-analysis',
     header: {
       script: {
-        name: 'impact',
+        name: 'impact-analysis',
         description:
-          "Finds every object that uses the given one — a class (CLAS), interface (INTF), program (PROG), include (INCL), function module (FUNC) or group (FUGR), table (TABL/DT), structure (TABL/DS), table type (TTYP), data element (DTEL), domain (DOMA), CDS view (DDLS) or dictionary view (VIEW/DV) — and builds the finished table of the uses: object, type, package, for an include its main program as SAP's list names it, line number, the line of code and the lines that complete its statement. The script itself collects all the data — SAP's where-used list, the active source of each user, the lines that name the object — and builds the table from it: the object's type and name are all it needs, and the table is ready to report. Inside a development also who uses the users (the reverse dependency graph, the impact of a change); stores the result in session resources, returns their URIs. The users of one object with the line of each use are also the where-used list's alone: at detail full, then the users' object identifiers, two calls and no run; the script is for many objects, a corpus, a development's closure, or uses whose statements are wanted whole.",
+          "Impact analysis of one object: which objects a change of it can touch. The facts: the object with what the development modified in it, its direct users inside the development by name and outside by type and package, the standard objects that use it in modified lines, the users further away counted by hop, each use with its line of code, and what the code does not show (calls whose target only a run knows). How: reads the object and what it reaches (corpus), then takes SAP's where-used list of these objects and of their users, hop by hop inside the development (where-used). It names who can be touched, and does not check what would break; stores the uses and the record of its runs in session resources.",
+        input: {
+          types: ['object'],
+          properties: [
+            {
+              name: 'root',
+              schema: {
+                types: ['object'],
+                properties: [
+                  { name: 'type', schema: { types: ['string'] } },
+                  { name: 'name', schema: { types: ['string'] } },
+                ],
+                required: ['type', 'name'],
+                description:
+                  "The object to change, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read.",
+              },
+            },
+            {
+              name: 'depth',
+              schema: {
+                types: ['integer'],
+                description:
+                  'At most this many hops of users (1: the direct users only); absent, the walk goes on inside the development until no new user is found (a standard first target has no development of its own unless packages, namespace or development say otherwise: its direct users are shown and not followed).',
+              },
+            },
+          ],
+          required: ['root'],
+          description:
+            'One object, root. Runs corpus on it, then where-used on the index of that corpus; read first what the answer names first — the overview of the uses, or the uses of the one object —, then use excerpt on the index for evidence. The direct users of given objects alone are where-used with targets and depth 1. Where where-used fails, the corpus URIs stand with failed and gaps, as development-overview has them.',
+        },
+        inputSource: {
+          type: 'object',
+          description:
+            'One object, root. Runs corpus on it, then where-used on the index of that corpus; read first what the answer names first — the overview of the uses, or the uses of the one object —, then use excerpt on the index for evidence. The direct users of given objects alone are where-used with targets and depth 1. Where where-used fails, the corpus URIs stand with failed and gaps, as development-overview has them.',
+          properties: {
+            root: {
+              type: 'object',
+              properties: {
+                type: { type: 'string' },
+                name: { type: 'string' },
+              },
+              required: ['type', 'name'],
+              description:
+                "The object to change, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read.",
+            },
+            depth: {
+              type: 'integer',
+              description:
+                'At most this many hops of users (1: the direct users only); absent, the walk goes on inside the development until no new user is found (a standard first target has no development of its own unless packages, namespace or development say otherwise: its direct users are shown and not followed).',
+            },
+          },
+          required: ['root'],
+        },
+        output: {
+          types: ['object'],
+          properties: [
+            {
+              name: 'summary',
+              schema: {
+                types: ['object'],
+                properties: [
+                  { name: 'unread', schema: { types: ['array'] } },
+                  {
+                    name: 'facts',
+                    schema: {
+                      types: ['object'],
+                      description:
+                        "What a reader needs first, as facts, read from what the runs stored: change (the object to change, with the development's modifications in it; { asked_for, unread } where it was not read), direct_users (in_development each by name with its package and number of uses; in_modifications the standard objects that use it in lines the development modified; outside by type and package with the number of users and uses, one alone by its name), users_further (those further away, counted by hop), users_of_the_rest_of_the_corpus (those of the other objects of the corpus), evidence (what the list of users rests on) and not_known (in words: the uses in a literal alone, the calls whose target only a run knows). Whatever is counted names in all the URI that holds each one.",
+                    },
+                  },
+                  { name: 'index_uri', schema: { types: ['string'] } },
+                  { name: 'overview_uri', schema: { types: ['string'] } },
+                  { name: 'candidates_uri', schema: { types: ['string'] } },
+                  { name: 'graph_uri', schema: { types: ['string'] } },
+                  { name: 'graph_parts', schema: { types: ['array'] } },
+                  { name: 'runs', schema: { types: ['integer'] } },
+                  {
+                    name: 'failed',
+                    schema: {
+                      types: ['array'],
+                      description:
+                        "Only where a run failed: each { script, args, state, stopped_by, error }; the URIs of that run are absent, the other runs' stand.",
+                    },
+                  },
+                  {
+                    name: 'gaps',
+                    schema: {
+                      types: ['object'],
+                      description:
+                        'How many gaps each run states, by script: what it could not read; the gaps themselves are in its resource.',
+                    },
+                  },
+                  { name: 'counts', schema: { types: ['object'] } },
+                  { name: 'runs_uri', schema: { types: ['string'] } },
+                  { name: 'system', schema: { types: ['string'] } },
+                  {
+                    name: 'routes',
+                    schema: { types: ['array'], items: { enum: ['library'] } },
+                  },
+                  { name: 'resources', schema: { types: ['array'] } },
+                  { name: 'next', schema: { types: ['array'] } },
+                ],
+                required: [
+                  'runs',
+                  'counts',
+                  'gaps',
+                  'runs_uri',
+                  'routes',
+                  'resources',
+                  'next',
+                ],
+              },
+            },
+            {
+              name: 'data',
+              schema: {
+                types: ['object'],
+                properties: [{ name: 'uses', schema: { types: ['array'] } }],
+                required: ['uses'],
+              },
+            },
+          ],
+          required: ['summary', 'data'],
+          description:
+            "{ summary, data }. data: { uses }, those where-used answers: { target, uses } each, one row per use with its line of code. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The facts a reader needs first (facts) and the URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the whole record of the uses, the reverse dependency graph (graph_uri, only where where-used finished and the store took it whole; graph_parts, its parts in order, where the store refused it whole) —, runs (how many it made), counts (each run's counts by script), gaps (how many each run states), failed (each run that failed, with its error: its URIs are absent, the other runs' results stand; where the first run fails there is no answer but its error) and runs_uri, the record of the runs, each script with its args and the summary of its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the uses with their lines of code and the corpus overview to read, excerpt with the index filled in.",
+        },
+        outputSource: {
+          type: 'object',
+          description:
+            "{ summary, data }. data: { uses }, those where-used answers: { target, uses } each, one row per use with its line of code. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The facts a reader needs first (facts) and the URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the whole record of the uses, the reverse dependency graph (graph_uri, only where where-used finished and the store took it whole; graph_parts, its parts in order, where the store refused it whole) —, runs (how many it made), counts (each run's counts by script), gaps (how many each run states), failed (each run that failed, with its error: its URIs are absent, the other runs' results stand; where the first run fails there is no answer but its error) and runs_uri, the record of the runs, each script with its args and the summary of its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the uses with their lines of code and the corpus overview to read, excerpt with the index filled in.",
+          properties: {
+            summary: {
+              type: 'object',
+              properties: {
+                unread: { type: 'array' },
+                facts: {
+                  type: 'object',
+                  description:
+                    "What a reader needs first, as facts, read from what the runs stored: change (the object to change, with the development's modifications in it; { asked_for, unread } where it was not read), direct_users (in_development each by name with its package and number of uses; in_modifications the standard objects that use it in lines the development modified; outside by type and package with the number of users and uses, one alone by its name), users_further (those further away, counted by hop), users_of_the_rest_of_the_corpus (those of the other objects of the corpus), evidence (what the list of users rests on) and not_known (in words: the uses in a literal alone, the calls whose target only a run knows). Whatever is counted names in all the URI that holds each one.",
+                },
+                index_uri: { type: 'string' },
+                overview_uri: { type: 'string' },
+                candidates_uri: { type: 'string' },
+                graph_uri: { type: 'string' },
+                graph_parts: { type: 'array' },
+                runs: { type: 'integer' },
+                failed: {
+                  type: 'array',
+                  description:
+                    "Only where a run failed: each { script, args, state, stopped_by, error }; the URIs of that run are absent, the other runs' stand.",
+                },
+                gaps: {
+                  type: 'object',
+                  description:
+                    'How many gaps each run states, by script: what it could not read; the gaps themselves are in its resource.',
+                },
+                counts: { type: 'object' },
+                runs_uri: { type: 'string' },
+                system: { type: 'string' },
+                routes: { type: 'array', items: { enum: ['library'] } },
+                resources: { type: 'array' },
+                next: { type: 'array' },
+              },
+              required: [
+                'runs',
+                'counts',
+                'gaps',
+                'runs_uri',
+                'routes',
+                'resources',
+                'next',
+              ],
+            },
+            data: {
+              type: 'object',
+              properties: { uses: { type: 'array' } },
+              required: ['uses'],
+            },
+          },
+          required: ['summary', 'data'],
+        },
+        tags: [
+          {
+            name: 'purpose',
+            text: 'Finds what a change of an object can touch: its direct users and theirs, hop by hop, inside its development and outside.',
+          },
+          { name: 'calls', text: 'RunScript' },
+          { name: 'calls', text: 'ReadResource' },
+          { name: 'calls', text: 'WriteResource' },
+          { name: 'runs', text: 'analysis/corpus' },
+          { name: 'runs', text: 'analysis/where-used' },
+          { name: 'stores', text: 'corpus-index' },
+          { name: 'route', text: 'library' },
+          { name: 'set', text: 'core' },
+          { name: 'group', text: 'analysis' },
+        ],
+      },
+      calls: [
+        { tool: 'RunScript' },
+        { tool: 'ReadResource' },
+        { tool: 'WriteResource' },
+      ],
+      callsWhenServed: [],
+      runs: ['analysis/corpus', 'analysis/where-used'],
+      stores: ['corpus-index'],
+      rfc: [],
+      rfcWhenAllowed: [],
+      rfcWrites: [],
+      tables: [],
+      purpose:
+        'Finds what a change of an object can touch: its direct users and theirs, hop by hop, inside its development and outside.',
+      routes: [{ name: 'library', needs: [] }],
+      needs: [],
+      set: 'core',
+      group: 'analysis',
+    },
+    pieces: {
+      uri: 'mcp-abap://library/analysis/impact-analysis.js',
+      signature:
+        "impact-analysis(root: { type, name }, depth?: integer) → { summary: { unread, facts, index_uri: string, overview_uri: string, candidates_uri: string, graph_uri: string, graph_parts, runs: integer, failed, gaps, counts, runs_uri: string, system: string, routes, resources, next }, data: { uses } } — Impact analysis of one object: which objects a change of it can touch. The facts: the object with what the development modified in it, its direct users inside the development by name and outside by type and package, the standard objects that use it in modified lines, the users further away counted by hop, each use with its line of code, and what the code does not show (calls whose target only a run knows). How: reads the object and what it reaches (corpus), then takes SAP's where-used list of these objects and of their users, hop by hop inside the development (where-used). It names who can be touched, and does not check what would break; stores the uses and the record of its runs in session resources.",
+      bytes: 24385,
+      block:
+        '## impact-analysis\n\nFinds what a change of an object can touch: its direct users and theirs, hop by hop, inside its development and outside.\n\nAnswers: what a change of one object can touch — its direct users inside the development and outside,\ntheir users hop by hop, and what the code leaves open (calls whose target only a run knows). Whether\nsomething would break stays open. Give `root` and\noptionally `depth`: it runs `corpus` on the object, then `where-used` on its index. The direct users of\ngiven objects alone are `where-used` with `targets` and `depth: 1`. Read first what the answer names first — the overview of the uses, or the uses of the one\nobject —, then the graph where a script needs it whole, and use `excerpt` on the index for evidence.\n\n- Args: root: { type: string, name: string }, depth?: integer\n- Stores: `corpus-index`',
+      run: {
+        model:
+          "- Run: `RunScript({ script_uri: 'mcp-abap://library/analysis/impact-analysis.js', args: { root } })`",
+        script:
+          "- Run from a script: `mcp.call('RunScript', { script_uri: 'mcp-abap://library/analysis/impact-analysis.js', args: { root } })`",
+      },
+      full: {
+        model: "- In full: `FindScript({ query: 'impact-analysis' })`",
+        script:
+          "- In full: `ReadResource({ uri: 'mcp-abap://library/analysis/impact-analysis.js' })`, its header at the top of its code",
+      },
+    },
+  },
+  {
+    group: 'analysis',
+    set: 'core',
+    name: 'read-sapscript-form',
+    header: {
+      script: {
+        name: 'read-sapscript-form',
+        description:
+          "Reads a SAPscript form whole — header, pages, windows with their placement, paragraphs, each window's elements and INCLUDEs — and the texts its INCLUDEs name; returns { summary, data }. Does not look for where the form is used.",
+        input: {
+          types: ['object'],
+          properties: [
+            {
+              name: 'form',
+              schema: { types: ['string'], description: "The form's name." },
+            },
+            {
+              name: 'language',
+              schema: {
+                types: ['string'],
+                description:
+                  'A one-letter SAP language key: the language whose texts (TXT) are read. Absent: the language of the definition.',
+              },
+            },
+          ],
+          required: ['form'],
+          description:
+            "Reads the SAPscript form (SE71) named: its definition (DEF) and its texts (TXT) with GetLongText, parsed here — the header, pages with their next page, windows with type, default paragraph and placement per page (a window placed on no page said so), paragraphs and character formats, the form's and pages' settings, each window's elements with their lines, and every INCLUDE with its options and the conditions it stands under, every line no rule reads named — then each text an INCLUDE names, and the form's package from TADIR where the server serves the SQL read (else named unread). Reads only. It does not look for the programs or the configuration that use the form.",
+        },
+        inputSource: {
+          type: 'object',
+          description:
+            "Reads the SAPscript form (SE71) named: its definition (DEF) and its texts (TXT) with GetLongText, parsed here — the header, pages with their next page, windows with type, default paragraph and placement per page (a window placed on no page said so), paragraphs and character formats, the form's and pages' settings, each window's elements with their lines, and every INCLUDE with its options and the conditions it stands under, every line no rule reads named — then each text an INCLUDE names, and the form's package from TADIR where the server serves the SQL read (else named unread). Reads only. It does not look for the programs or the configuration that use the form.",
+          properties: {
+            form: { type: 'string', description: "The form's name." },
+            language: {
+              type: 'string',
+              description:
+                'A one-letter SAP language key: the language whose texts (TXT) are read. Absent: the language of the definition.',
+            },
+          },
+          required: ['form'],
+        },
+        output: {
+          types: ['object'],
+          properties: [
+            { name: 'summary', schema: { types: ['object'] } },
+            { name: 'data', schema: { types: ['object'] } },
+          ],
+          required: ['summary', 'data'],
+          description:
+            "{ summary, data }. summary: routes (adt; sql where it gave the package), reads (what was read and what was not looked for), unparsed? (how many lines no rule reads; data.unparsed names each), unread? (each { what, why, how? }), form ({ name, description, language, languages, style, start_page, default_paragraph, settings?, created_on, created_by, changed_on, changed_by, package }), pages ({ name, next, description, settings? }), windows ({ name, type (as the definition states it, MAIN for the main window, else not stated), paragraph, description, placed: [{ page, left, top, width, height }] or not_placed: true, settings?, elements: [names] }), paragraphs and character_formats (names), includes ({ window, element, line, name, object, id, language?, paragraph?, new_paragraph?, conditions? (the IF/CASE lines it stands under), state: read | not-in-language | not-in-system | filled-at-run-time (symbols names which of name, object, id, language is a symbol) | unread, languages? (held), language_note?, why? }). data: elements ({ window, element, lines: [[format, text]] as stored, without trailing blanks }, element '' the window's text before its first element), paragraphs and character_formats ({ name, description, attributes }), texts (each included text read: { object, name, id, language, title, style, form, created_on, created_by, changed_on, changed_by, lines }), unparsed? ({ part, line, format, text, why }).",
+        },
+        outputSource: {
+          type: 'object',
+          description:
+            "{ summary, data }. summary: routes (adt; sql where it gave the package), reads (what was read and what was not looked for), unparsed? (how many lines no rule reads; data.unparsed names each), unread? (each { what, why, how? }), form ({ name, description, language, languages, style, start_page, default_paragraph, settings?, created_on, created_by, changed_on, changed_by, package }), pages ({ name, next, description, settings? }), windows ({ name, type (as the definition states it, MAIN for the main window, else not stated), paragraph, description, placed: [{ page, left, top, width, height }] or not_placed: true, settings?, elements: [names] }), paragraphs and character_formats (names), includes ({ window, element, line, name, object, id, language?, paragraph?, new_paragraph?, conditions? (the IF/CASE lines it stands under), state: read | not-in-language | not-in-system | filled-at-run-time (symbols names which of name, object, id, language is a symbol) | unread, languages? (held), language_note?, why? }). data: elements ({ window, element, lines: [[format, text]] as stored, without trailing blanks }, element '' the window's text before its first element), paragraphs and character_formats ({ name, description, attributes }), texts (each included text read: { object, name, id, language, title, style, form, created_on, created_by, changed_on, changed_by, lines }), unparsed? ({ part, line, format, text, why }).",
+          properties: { summary: { type: 'object' }, data: { type: 'object' } },
+          required: ['summary', 'data'],
+        },
+        tags: [
+          {
+            name: 'purpose',
+            text: "Reads a SAPscript form's pages, windows, paragraphs, elements and INCLUDEs, and the texts it includes.",
+          },
+          { name: 'calls', text: 'GetLongText' },
+          { name: 'calls', text: '[GetSqlQuery]' },
+          { name: 'needs', text: 'datapreview/freestyle' },
+          { name: 'tables', text: 'TADIR' },
+          { name: 'route', text: 'adt' },
+          { name: 'route', text: 'sql' },
+          { name: 'kind', text: 'onprem' },
+          { name: 'set', text: 'core' },
+          { name: 'group', text: 'analysis' },
+        ],
+      },
+      calls: [{ tool: 'GetLongText' }],
+      callsWhenServed: ['GetSqlQuery'],
+      runs: [],
+      stores: [],
+      rfc: [],
+      rfcWhenAllowed: [],
+      rfcWrites: [],
+      tables: ['TADIR'],
+      purpose:
+        "Reads a SAPscript form's pages, windows, paragraphs, elements and INCLUDEs, and the texts it includes.",
+      routes: [
+        { name: 'adt', needs: [] },
+        { name: 'sql', needs: [] },
+      ],
+      needs: ['datapreview/freestyle'],
+      kind: 'onprem',
+      set: 'core',
+      group: 'analysis',
+    },
+    pieces: {
+      uri: 'mcp-abap://library/analysis/read-sapscript-form.js',
+      signature:
+        "read-sapscript-form(form: string, language?: string) → { summary, data } — Reads a SAPscript form whole — header, pages, windows with their placement, paragraphs, each window's elements and INCLUDEs — and the texts its INCLUDEs name; returns { summary, data }. Does not look for where the form is used.",
+      bytes: 26599,
+      block:
+        "## read-sapscript-form\n\nReads a SAPscript form's pages, windows, paragraphs, elements and INCLUDEs, and the texts it includes.\n\nAnswers: a SAPscript form whole — its header and package, settings, pages, windows with type,\ndefault paragraph and placement, paragraphs and character formats, each window's elements with their\nlines and INCLUDEs — and the texts it includes, each read, named absent or named as filled at print\ntime; every line outside its rules is named; in one run, `{ summary, data }`. Where the form is\nused is left to the development's analysis.\n\n- Args: form: string, language?: string",
+      run: {
+        model:
+          "- Run: `RunScript({ script_uri: 'mcp-abap://library/analysis/read-sapscript-form.js', args: { form } })`",
+        script:
+          "- Run from a script: `mcp.call('RunScript', { script_uri: 'mcp-abap://library/analysis/read-sapscript-form.js', args: { form } })`",
+      },
+      full: {
+        model: "- In full: `FindScript({ query: 'read-sapscript-form' })`",
+        script:
+          "- In full: `ReadResource({ uri: 'mcp-abap://library/analysis/read-sapscript-form.js' })`, its header at the top of its code",
+      },
+    },
+  },
+  {
+    group: 'analysis',
+    set: 'core',
+    name: 'where-used',
+    header: {
+      script: {
+        name: 'where-used',
+        description:
+          "Finds every object that uses the given one — a class (CLAS), interface (INTF), program (PROG), include (INCL), function module (FUNC) or group (FUGR), table (TABL/DT), structure (TABL/DS), table type (TTYP), data element (DTEL), domain (DOMA), CDS view (DDLS) or dictionary view (VIEW/DV) — and builds the finished table of the uses: object, type, package, for an include its main program as SAP's list names it, line number, the line of code and the lines that complete its statement. The script itself collects all the data — SAP's where-used list, the active source of each user, the lines that name the object — and builds the table from it: the object's type and name are all it needs, and the table is ready to report. Inside a development also who uses the users (the reverse dependency graph); stores the result in session resources, returns their URIs. The users of one object with the line of each use are also the where-used list's alone: at detail full, then the users' object identifiers, two calls and no run; the script is for many objects, a corpus, a development's closure, or uses whose statements are wanted whole.",
         input: {
           types: ['object'],
           properties: [
@@ -2651,12 +2737,12 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           ],
           anyOf: [{ required: ['index'] }, { required: ['targets'] }],
           description:
-            "Who uses an object, with the line of code of each use: for a list of targets, or for the objects of a corpus, and who uses those users, up to the full closure inside a development (the reverse dependency graph, the impact of a change). Each use has its using object's type, name and package, for a using include the main program SAP's list names with it (one program, though an include can be part of several), the include, the line number, the code of that line and the lines before and after it that complete its ABAP statement. The users are SAP's where-used list: a use the list does not hold is not looked for. A line is found by the target's name in the user's active source, a literal too, so an indirect use, through a variable of the target's type, is not listed beside it. Where the source does not name the target the lines are SAP's. Use it to list every user of a class, a function module, an include, a table, …, and before a change, to see what it may touch; it collects all of it itself, so the table is final: the reads before it and after it are done. Each hop asks where-used for all its targets — a function module in its GROUP|FM form, always — in balanced groups, one call per group, the groups side by side: as many groups as the run's parallel calls (--script-parallel-calls, 16 by default), at most one per target. One call for many objects is one ADT batch, which SAP answers object after object, so the groups are what runs in parallel; a group whose call fails is the gap where_used_failed for each of its targets, the other groups' answers kept. A function module goes in a call of its own. Each target's list is read once. Then the sources the usages are in are read, each once for the hop whatever number of usages and targets it has, divided evenly over the run's parallel calls; each sends its sources' reads in one request (a read envelope, in compact a batch). An include of a function group is read alone, apart from its group. Function modules, and in core type groups, are read by themselves, as the envelopes leave them out. A Web Dynpro component, an enhancement and other types without a source tool have SAP's lines, as below. Every line that names the target — the whole word, in either case, outside a comment, a literal too — is a use, found_by name. For a usage whose source omits the target's name, or failed to read, the lines are asked from SAP by the usages' own identifiers, four to a call: found_by sap, with the element (a method) where SAP names one, whose own lines the number counts; where the source was read, the line is found from the element's first line and proved by SAP's text, and line is the include's own number; where proof fails, line is null and line_in_element SAP's number. Of the sources only the lines of the uses' statements are stored. The users that can themselves be used — classes, interfaces, programs, includes, function modules, structures, tables, table types, data elements, CDS views — are the next hop's targets; each is asked once. A use in lines the development modified has in_development true.",
+            "Who uses an object, with the line of code of each use: for a list of targets, or for the objects of a corpus, and who uses those users, up to the full closure inside a development (the reverse dependency graph). Each use has its using object's type, name and package, for a using include the main program SAP's list names with it (one program, though an include can be part of several), the include, the line number, the code of that line and the lines before and after it that complete its ABAP statement. The users are SAP's where-used list: a use the list does not hold is not looked for. A line is found by the target's name in the user's active source, a literal too, so an indirect use, through a variable of the target's type, is not listed beside it. Where the source does not name the target the lines are SAP's. Use it to list every user of a class, a function module, an include, a table, …, and before a change, to see what it may touch; it collects all of it itself, so the table is final: the reads before it and after it are done. Each hop asks where-used for all its targets — a function module in its GROUP|FM form, always — in balanced groups, one call per group, the groups side by side: as many groups as the run's parallel calls (--script-parallel-calls, 16 by default), at most one per target. One call for many objects is one ADT batch, which SAP answers object after object, so the groups are what runs in parallel; a group whose call fails is the gap where_used_failed for each of its targets, the other groups' answers kept. A function module goes in a call of its own. Each target's list is read once. Then the sources the usages are in are read, each once for the hop whatever number of usages and targets it has, divided evenly over the run's parallel calls; each sends its sources' reads in one request (a read envelope, in compact a batch). An include of a function group is read alone, apart from its group. Function modules, and in core type groups, are read by themselves, as the envelopes leave them out. A Web Dynpro component, an enhancement and other types without a source tool have SAP's lines, as below. Every line that names the target — the whole word, in either case, outside a comment, a literal too — is a use, found_by name. For a usage whose source omits the target's name, or failed to read, the lines are asked from SAP by the usages' own identifiers, four to a call: found_by sap, with the element (a method) where SAP names one, whose own lines the number counts; where the source was read, the line is found from the element's first line and proved by SAP's text, and line is the include's own number; where proof fails, line is null and line_in_element SAP's number. Of the sources only the lines of the uses' statements are stored. The users that can themselves be used — classes, interfaces, programs, includes, function modules, structures, tables, table types, data elements, CDS views — are the next hop's targets; each is asked once. A use in lines the development modified has in_development true.",
         },
         inputSource: {
           type: 'object',
           description:
-            "Who uses an object, with the line of code of each use: for a list of targets, or for the objects of a corpus, and who uses those users, up to the full closure inside a development (the reverse dependency graph, the impact of a change). Each use has its using object's type, name and package, for a using include the main program SAP's list names with it (one program, though an include can be part of several), the include, the line number, the code of that line and the lines before and after it that complete its ABAP statement. The users are SAP's where-used list: a use the list does not hold is not looked for. A line is found by the target's name in the user's active source, a literal too, so an indirect use, through a variable of the target's type, is not listed beside it. Where the source does not name the target the lines are SAP's. Use it to list every user of a class, a function module, an include, a table, …, and before a change, to see what it may touch; it collects all of it itself, so the table is final: the reads before it and after it are done. Each hop asks where-used for all its targets — a function module in its GROUP|FM form, always — in balanced groups, one call per group, the groups side by side: as many groups as the run's parallel calls (--script-parallel-calls, 16 by default), at most one per target. One call for many objects is one ADT batch, which SAP answers object after object, so the groups are what runs in parallel; a group whose call fails is the gap where_used_failed for each of its targets, the other groups' answers kept. A function module goes in a call of its own. Each target's list is read once. Then the sources the usages are in are read, each once for the hop whatever number of usages and targets it has, divided evenly over the run's parallel calls; each sends its sources' reads in one request (a read envelope, in compact a batch). An include of a function group is read alone, apart from its group. Function modules, and in core type groups, are read by themselves, as the envelopes leave them out. A Web Dynpro component, an enhancement and other types without a source tool have SAP's lines, as below. Every line that names the target — the whole word, in either case, outside a comment, a literal too — is a use, found_by name. For a usage whose source omits the target's name, or failed to read, the lines are asked from SAP by the usages' own identifiers, four to a call: found_by sap, with the element (a method) where SAP names one, whose own lines the number counts; where the source was read, the line is found from the element's first line and proved by SAP's text, and line is the include's own number; where proof fails, line is null and line_in_element SAP's number. Of the sources only the lines of the uses' statements are stored. The users that can themselves be used — classes, interfaces, programs, includes, function modules, structures, tables, table types, data elements, CDS views — are the next hop's targets; each is asked once. A use in lines the development modified has in_development true.",
+            "Who uses an object, with the line of code of each use: for a list of targets, or for the objects of a corpus, and who uses those users, up to the full closure inside a development (the reverse dependency graph). Each use has its using object's type, name and package, for a using include the main program SAP's list names with it (one program, though an include can be part of several), the include, the line number, the code of that line and the lines before and after it that complete its ABAP statement. The users are SAP's where-used list: a use the list does not hold is not looked for. A line is found by the target's name in the user's active source, a literal too, so an indirect use, through a variable of the target's type, is not listed beside it. Where the source does not name the target the lines are SAP's. Use it to list every user of a class, a function module, an include, a table, …, and before a change, to see what it may touch; it collects all of it itself, so the table is final: the reads before it and after it are done. Each hop asks where-used for all its targets — a function module in its GROUP|FM form, always — in balanced groups, one call per group, the groups side by side: as many groups as the run's parallel calls (--script-parallel-calls, 16 by default), at most one per target. One call for many objects is one ADT batch, which SAP answers object after object, so the groups are what runs in parallel; a group whose call fails is the gap where_used_failed for each of its targets, the other groups' answers kept. A function module goes in a call of its own. Each target's list is read once. Then the sources the usages are in are read, each once for the hop whatever number of usages and targets it has, divided evenly over the run's parallel calls; each sends its sources' reads in one request (a read envelope, in compact a batch). An include of a function group is read alone, apart from its group. Function modules, and in core type groups, are read by themselves, as the envelopes leave them out. A Web Dynpro component, an enhancement and other types without a source tool have SAP's lines, as below. Every line that names the target — the whole word, in either case, outside a comment, a literal too — is a use, found_by name. For a usage whose source omits the target's name, or failed to read, the lines are asked from SAP by the usages' own identifiers, four to a call: found_by sap, with the element (a method) where SAP names one, whose own lines the number counts; where the source was read, the line is found from the element's first line and proved by SAP's text, and line is the include's own number; where proof fails, line is null and line_in_element SAP's number. Of the sources only the lines of the uses' statements are stored. The users that can themselves be used — classes, interfaces, programs, includes, function modules, structures, tables, table types, data elements, CDS views — are the next hop's targets; each is asked once. A use in lines the development modified has in_development true.",
           properties: {
             index: {
               type: 'string',
@@ -2786,12 +2872,12 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           ],
           required: ['summary', 'data'],
           description:
-            "{ summary, data }. data: { uses }: { target, uses } each, one row per use as in uses_uri; empty where no user is named. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. What was found and how it was established (evidence), counts, and the URIs. uses_uri, where one target has users: all its uses, one row per use in the order of SAP's list, each { type, name, package, program, include, line, code, before, after } (a function module with its function_group): program, of a program or an include, names the program itself or the one main program SAP's list names with the include, which can be part of others too (the include's own name where SAP names no other); include is there where it is not the object itself; package_of names the main program whose package is given, where SAP names none for the include; code is the source's own line at that number, before and after the other lines of its statement, each { line, text }, absent where the statement is that line alone; left_out names the lines between that belong to other parts of a chain; note says what is not known. overview_uri, where there are several targets or packages: read it first: each target with its counts and the URI of its rows, and of its rows by the users' package, each with its size in characters; uses_uri is then the source for a script or a table a script makes. gaps_uri, where something is missing: what and why. graph_uri: the whole record for a script, JSON { targets, development, lines, nodes, edges, gaps, by_depth }, a node of a program or an include with its program, each edge { target, user, package, include, line, statement, element, found_by }, in_development true in lines the development modified in a standard object: line the number in the include, null with line_in_element (SAP's number, which may count from the start of element, a method) where the include's is not known; found_by 'name' (the line names the target), 'sap' (SAP's own line) or null (a use not in code, or a gap). graph_parts, where the store refused that record whole for its bound of one resource (not_stored: graph_not_stored with the store's words; graph_uri is then absent): the URIs of its parts in order, the first the record without its edges (where the store refused that too, without its nodes, gaps and edges, then its nodes and its gaps in { first, last, nodes } and { first, last, gaps } parts), each next { first, last, edges }, the edges first to last of it. A list of uses, the gaps or the overview the store refused whole is at its URI in pieces, { description, parts }: the URIs of its parts in order. not_stored also names each item the store refused alone (piece_not_stored), left out. The judgement of the impact is the reader's. resources lists the resources to read first with a line saying what each holds, and next the steps that read on. evidence says in sentences made from the run's counts what was established: what is missing, by name, first; the list the users come from and whether it holds as many usages as SAP counts; how many active sources were read of how many; how many lines were found and in which statements; and where the knowledge ends — the search covers SAP's list alone. counts: targets, users, edges, gaps, boundary. cautions is there only where one applies, with its number of lines: names that stand in a literal alone, lines of SAP's whose statement is unknown. The bounds of a statement are its own, from its periods, its chain colon and commas, its literals and comments; of a chain (INCLUDE: a, b.) a row has the lines of the keyword up to the colon and those of the part the use is in, left_out { first_line, last_line }. note covers a line of SAP's whose source went unread, a use outside code, a CDS source, native SQL. Where the overview is there, stored_in and next send to it first, then to the package or object needed. A record in pieces: each piece the record's other members with first, last and its list's items from first to last, halved until the store takes each (an empty list has zero pieces); the pieces' list carries not_stored too; a slice of call-graph and of dependency-graph is stored so too. graph_uri's record is <targets> / reverse dependency graph, <targets> the corpus's name or the first target; lines says how the lines were found, in words; by_depth the targets and users of each hop. A node is { id, type, name, package, depth, in_development, boundary }, a part of a Web Dynpro component named <COMPONENT>|<NAME>; an edge exists per line a user uses a target on (a use outside code, in a table or a data element, lacks the last five members and is a use, outside the gaps). The gaps by code: where_used_unserved (the corpus's enhancements SAP serves zero where-used lists for, a class enhancement; one gap names them), target_not_found, where_used_failed (SAP refused the list), usages_missing (SAP counts more usages than its list holds), user_unresolved (a usage SAP names zero objects for), package_lookup_failed (a user's or the first target's package lookup failed), lines_failed (the line read was refused, for the usages it was refused for) and line_absent (a usage lacking a line, or a statement SAP gave lacking one), the last two with the user and the addresses of its usages; and the gaps of the corpus index or the development it was given, as they state them.",
+            "{ summary, data }. data: { uses }: { target, uses } each, one row per use as in uses_uri; empty where no user is named. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. What was found and how it was established (evidence), counts, and the URIs. uses_uri, where one target has users: all its uses, one row per use in the order of SAP's list, each { type, name, package, program, include, line, code, before, after } (a function module with its function_group): program, of a program or an include, names the program itself or the one main program SAP's list names with the include, which can be part of others too (the include's own name where SAP names no other); include is there where it is not the object itself; package_of names the main program whose package is given, where SAP names none for the include; code is the source's own line at that number, before and after the other lines of its statement, each { line, text }, absent where the statement is that line alone; left_out names the lines between that belong to other parts of a chain; note says what is not known. overview_uri, where there are several targets or packages: read it first: each target with its counts and the URI of its rows, and of its rows by the users' package, each with its size in characters; uses_uri is then the source for a script or a table a script makes. gaps_uri, where something is missing: what and why. graph_uri: the whole record for a script, JSON { targets, development, lines, nodes, edges, gaps, by_depth }, a node of a program or an include with its program, each edge { target, user, package, include, line, statement, element, found_by }, in_development true in lines the development modified in a standard object: line the number in the include, null with line_in_element (SAP's number, which may count from the start of element, a method) where the include's is not known; found_by 'name' (the line names the target), 'sap' (SAP's own line) or null (a use not in code, or a gap). graph_parts, where the store refused that record whole for its bound of one resource (not_stored: graph_not_stored with the store's words; graph_uri is then absent): the URIs of its parts in order, the first the record without its edges (where the store refused that too, without its nodes, gaps and edges, then its nodes and its gaps in { first, last, nodes } and { first, last, gaps } parts), each next { first, last, edges }, the edges first to last of it. A list of uses, the gaps or the overview the store refused whole is at its URI in pieces, { description, parts }: the URIs of its parts in order. not_stored also names each item the store refused alone (piece_not_stored), left out.  resources lists the resources to read first with a line saying what each holds, and next the steps that read on. evidence says in sentences made from the run's counts what was established: what is missing, by name, first; the list the users come from and whether it holds as many usages as SAP counts; how many active sources were read of how many; how many lines were found and in which statements; and where the knowledge ends — the search covers SAP's list alone. counts: targets, users, edges, gaps, boundary. cautions is there only where one applies, with its number of lines: names that stand in a literal alone, lines of SAP's whose statement is unknown. The bounds of a statement are its own, from its periods, its chain colon and commas, its literals and comments; of a chain (INCLUDE: a, b.) a row has the lines of the keyword up to the colon and those of the part the use is in, left_out { first_line, last_line }. note covers a line of SAP's whose source went unread, a use outside code, a CDS source, native SQL. Where the overview is there, stored_in and next send to it first, then to the package or object needed. A record in pieces: each piece the record's other members with first, last and its list's items from first to last, halved until the store takes each (an empty list has zero pieces); the pieces' list carries not_stored too; a slice of call-graph and of dependency-graph is stored so too. graph_uri's record is <targets> / reverse dependency graph, <targets> the corpus's name or the first target; lines says how the lines were found, in words; by_depth the targets and users of each hop. A node is { id, type, name, package, depth, in_development, boundary }, a part of a Web Dynpro component named <COMPONENT>|<NAME>; an edge exists per line a user uses a target on (a use outside code, in a table or a data element, lacks the last five members and is a use, outside the gaps). The gaps by code: where_used_unserved (the corpus's enhancements SAP serves zero where-used lists for, a class enhancement; one gap names them), target_not_found, where_used_failed (SAP refused the list), usages_missing (SAP counts more usages than its list holds), user_unresolved (a usage SAP names zero objects for), package_lookup_failed (a user's or the first target's package lookup failed), lines_failed (the line read was refused, for the usages it was refused for) and line_absent (a usage lacking a line, or a statement SAP gave lacking one), the last two with the user and the addresses of its usages; and the gaps of the corpus index or the development it was given, as they state them.",
         },
         outputSource: {
           type: 'object',
           description:
-            "{ summary, data }. data: { uses }: { target, uses } each, one row per use as in uses_uri; empty where no user is named. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. What was found and how it was established (evidence), counts, and the URIs. uses_uri, where one target has users: all its uses, one row per use in the order of SAP's list, each { type, name, package, program, include, line, code, before, after } (a function module with its function_group): program, of a program or an include, names the program itself or the one main program SAP's list names with the include, which can be part of others too (the include's own name where SAP names no other); include is there where it is not the object itself; package_of names the main program whose package is given, where SAP names none for the include; code is the source's own line at that number, before and after the other lines of its statement, each { line, text }, absent where the statement is that line alone; left_out names the lines between that belong to other parts of a chain; note says what is not known. overview_uri, where there are several targets or packages: read it first: each target with its counts and the URI of its rows, and of its rows by the users' package, each with its size in characters; uses_uri is then the source for a script or a table a script makes. gaps_uri, where something is missing: what and why. graph_uri: the whole record for a script, JSON { targets, development, lines, nodes, edges, gaps, by_depth }, a node of a program or an include with its program, each edge { target, user, package, include, line, statement, element, found_by }, in_development true in lines the development modified in a standard object: line the number in the include, null with line_in_element (SAP's number, which may count from the start of element, a method) where the include's is not known; found_by 'name' (the line names the target), 'sap' (SAP's own line) or null (a use not in code, or a gap). graph_parts, where the store refused that record whole for its bound of one resource (not_stored: graph_not_stored with the store's words; graph_uri is then absent): the URIs of its parts in order, the first the record without its edges (where the store refused that too, without its nodes, gaps and edges, then its nodes and its gaps in { first, last, nodes } and { first, last, gaps } parts), each next { first, last, edges }, the edges first to last of it. A list of uses, the gaps or the overview the store refused whole is at its URI in pieces, { description, parts }: the URIs of its parts in order. not_stored also names each item the store refused alone (piece_not_stored), left out. The judgement of the impact is the reader's. resources lists the resources to read first with a line saying what each holds, and next the steps that read on. evidence says in sentences made from the run's counts what was established: what is missing, by name, first; the list the users come from and whether it holds as many usages as SAP counts; how many active sources were read of how many; how many lines were found and in which statements; and where the knowledge ends — the search covers SAP's list alone. counts: targets, users, edges, gaps, boundary. cautions is there only where one applies, with its number of lines: names that stand in a literal alone, lines of SAP's whose statement is unknown. The bounds of a statement are its own, from its periods, its chain colon and commas, its literals and comments; of a chain (INCLUDE: a, b.) a row has the lines of the keyword up to the colon and those of the part the use is in, left_out { first_line, last_line }. note covers a line of SAP's whose source went unread, a use outside code, a CDS source, native SQL. Where the overview is there, stored_in and next send to it first, then to the package or object needed. A record in pieces: each piece the record's other members with first, last and its list's items from first to last, halved until the store takes each (an empty list has zero pieces); the pieces' list carries not_stored too; a slice of call-graph and of dependency-graph is stored so too. graph_uri's record is <targets> / reverse dependency graph, <targets> the corpus's name or the first target; lines says how the lines were found, in words; by_depth the targets and users of each hop. A node is { id, type, name, package, depth, in_development, boundary }, a part of a Web Dynpro component named <COMPONENT>|<NAME>; an edge exists per line a user uses a target on (a use outside code, in a table or a data element, lacks the last five members and is a use, outside the gaps). The gaps by code: where_used_unserved (the corpus's enhancements SAP serves zero where-used lists for, a class enhancement; one gap names them), target_not_found, where_used_failed (SAP refused the list), usages_missing (SAP counts more usages than its list holds), user_unresolved (a usage SAP names zero objects for), package_lookup_failed (a user's or the first target's package lookup failed), lines_failed (the line read was refused, for the usages it was refused for) and line_absent (a usage lacking a line, or a statement SAP gave lacking one), the last two with the user and the addresses of its usages; and the gaps of the corpus index or the development it was given, as they state them.",
+            "{ summary, data }. data: { uses }: { target, uses } each, one row per use as in uses_uri; empty where no user is named. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. What was found and how it was established (evidence), counts, and the URIs. uses_uri, where one target has users: all its uses, one row per use in the order of SAP's list, each { type, name, package, program, include, line, code, before, after } (a function module with its function_group): program, of a program or an include, names the program itself or the one main program SAP's list names with the include, which can be part of others too (the include's own name where SAP names no other); include is there where it is not the object itself; package_of names the main program whose package is given, where SAP names none for the include; code is the source's own line at that number, before and after the other lines of its statement, each { line, text }, absent where the statement is that line alone; left_out names the lines between that belong to other parts of a chain; note says what is not known. overview_uri, where there are several targets or packages: read it first: each target with its counts and the URI of its rows, and of its rows by the users' package, each with its size in characters; uses_uri is then the source for a script or a table a script makes. gaps_uri, where something is missing: what and why. graph_uri: the whole record for a script, JSON { targets, development, lines, nodes, edges, gaps, by_depth }, a node of a program or an include with its program, each edge { target, user, package, include, line, statement, element, found_by }, in_development true in lines the development modified in a standard object: line the number in the include, null with line_in_element (SAP's number, which may count from the start of element, a method) where the include's is not known; found_by 'name' (the line names the target), 'sap' (SAP's own line) or null (a use not in code, or a gap). graph_parts, where the store refused that record whole for its bound of one resource (not_stored: graph_not_stored with the store's words; graph_uri is then absent): the URIs of its parts in order, the first the record without its edges (where the store refused that too, without its nodes, gaps and edges, then its nodes and its gaps in { first, last, nodes } and { first, last, gaps } parts), each next { first, last, edges }, the edges first to last of it. A list of uses, the gaps or the overview the store refused whole is at its URI in pieces, { description, parts }: the URIs of its parts in order. not_stored also names each item the store refused alone (piece_not_stored), left out.  resources lists the resources to read first with a line saying what each holds, and next the steps that read on. evidence says in sentences made from the run's counts what was established: what is missing, by name, first; the list the users come from and whether it holds as many usages as SAP counts; how many active sources were read of how many; how many lines were found and in which statements; and where the knowledge ends — the search covers SAP's list alone. counts: targets, users, edges, gaps, boundary. cautions is there only where one applies, with its number of lines: names that stand in a literal alone, lines of SAP's whose statement is unknown. The bounds of a statement are its own, from its periods, its chain colon and commas, its literals and comments; of a chain (INCLUDE: a, b.) a row has the lines of the keyword up to the colon and those of the part the use is in, left_out { first_line, last_line }. note covers a line of SAP's whose source went unread, a use outside code, a CDS source, native SQL. Where the overview is there, stored_in and next send to it first, then to the package or object needed. A record in pieces: each piece the record's other members with first, last and its list's items from first to last, halved until the store takes each (an empty list has zero pieces); the pieces' list carries not_stored too; a slice of call-graph and of dependency-graph is stored so too. graph_uri's record is <targets> / reverse dependency graph, <targets> the corpus's name or the first target; lines says how the lines were found, in words; by_depth the targets and users of each hop. A node is { id, type, name, package, depth, in_development, boundary }, a part of a Web Dynpro component named <COMPONENT>|<NAME>; an edge exists per line a user uses a target on (a use outside code, in a table or a data element, lacks the last five members and is a use, outside the gaps). The gaps by code: where_used_unserved (the corpus's enhancements SAP serves zero where-used lists for, a class enhancement; one gap names them), target_not_found, where_used_failed (SAP refused the list), usages_missing (SAP counts more usages than its list holds), user_unresolved (a usage SAP names zero objects for), package_lookup_failed (a user's or the first target's package lookup failed), lines_failed (the line read was refused, for the usages it was refused for) and line_absent (a usage lacking a line, or a statement SAP gave lacking one), the last two with the user and the addresses of its usages; and the gaps of the corpus index or the development it was given, as they state them.",
           properties: {
             summary: {
               type: 'object',
@@ -2925,137 +3011,22 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       group: 'analysis',
     },
     pieces: {
-      uri: 'mcp-abap://library/analysis/impact.js',
+      uri: 'mcp-abap://library/analysis/where-used.js',
       signature:
-        "impact(index?, targets?: {…}[], development?, packages?: string[], transports?: string[], namespace?, depth?: integer; give index, or targets) → { summary: { unread, evidence: string, cautions, uses_uri: string, overview_uri: string, gaps_uri: string, graph_uri: string, graph_parts, not_stored, targets: integer, users: integer, edges: integer, gaps: integer, boundary: integer, routes, resources, next }, data: { uses } } — Finds every object that uses the given one — a class (CLAS), interface (INTF), program (PROG), include (INCL), function module (FUNC) or group (FUGR), table (TABL/DT), structure (TABL/DS), table type (TTYP), data element (DTEL), domain (DOMA), CDS view (DDLS) or dictionary view (VIEW/DV) — and builds the finished table of the uses: object, type, package, for an include its main program as SAP's list names it, line number, the line of code and the lines that complete its statement. The script itself collects all the data — SAP's where-used list, the active source of each user, the lines that name the object — and builds the table from it: the object's type and name are all it needs, and the table is ready to report. Inside a development also who uses the users (the reverse dependency graph, the impact of a change); stores the result in session resources, returns their URIs. The users of one object with the line of each use are also the where-used list's alone: at detail full, then the users' object identifiers, two calls and no run; the script is for many objects, a corpus, a development's closure, or uses whose statements are wanted whole.",
-      bytes: 105899,
+        "where-used(index?, targets?: {…}[], development?, packages?: string[], transports?: string[], namespace?, depth?: integer; give index, or targets) → { summary: { unread, evidence: string, cautions, uses_uri: string, overview_uri: string, gaps_uri: string, graph_uri: string, graph_parts, not_stored, targets: integer, users: integer, edges: integer, gaps: integer, boundary: integer, routes, resources, next }, data: { uses } } — Finds every object that uses the given one — a class (CLAS), interface (INTF), program (PROG), include (INCL), function module (FUNC) or group (FUGR), table (TABL/DT), structure (TABL/DS), table type (TTYP), data element (DTEL), domain (DOMA), CDS view (DDLS) or dictionary view (VIEW/DV) — and builds the finished table of the uses: object, type, package, for an include its main program as SAP's list names it, line number, the line of code and the lines that complete its statement. The script itself collects all the data — SAP's where-used list, the active source of each user, the lines that name the object — and builds the table from it: the object's type and name are all it needs, and the table is ready to report. Inside a development also who uses the users (the reverse dependency graph); stores the result in session resources, returns their URIs. The users of one object with the line of each use are also the where-used list's alone: at detail full, then the users' object identifiers, two calls and no run; the script is for many objects, a corpus, a development's closure, or uses whose statements are wanted whole.",
+      bytes: 105811,
       block:
-        '## impact\n\nFinds every user of an object, each use with its place in the code, and inside a development who uses the users.\n\nAnswers: who uses an object, each use with its line number and its line of code — and, for a\ndevelopment, what uses its objects, what uses those, and so on: the reverse dependency graph. Use it\nto list every user of a class, a function module, an include, a table, …, and before a change, to\nsee what it may touch. The script collects all of it itself — SAP\'s where-used list, the sources of\nthe users, the lines — and builds the finished table, the last read of SAP for it. The judgement of\nthe impact stays with the reader.\n\n- Args: index?: string (with index), targets?: { type: string, name: string, container?: "program"|"function_group" }[] (with targets), development?: string, packages?: string[] (with a scope), transports?: string[] (with a scope), namespace?: string (with a scope), depth?: integer; give index, or targets',
+        '## where-used\n\nFinds every user of an object, each use with its place in the code, and inside a development who uses the users.\n\nAnswers: who uses an object, each use with its line number and its line of code — and, for a\ndevelopment, what uses its objects, what uses those, and so on: the reverse dependency graph. Use it\nto list every user of a class, a function module, an include, a table, …, and before a change, to\nsee what it may touch. The script collects all of it itself — SAP\'s where-used list, the sources of\nthe users, the lines — and builds the finished table, the last read of SAP for it.\n\n- Args: index?: string (with index), targets?: { type: string, name: string, container?: "program"|"function_group" }[] (with targets), development?: string, packages?: string[] (with a scope), transports?: string[] (with a scope), namespace?: string (with a scope), depth?: integer; give index, or targets',
       run: {
         model:
-          "- Run: `RunScript({ script_uri: 'mcp-abap://library/analysis/impact.js', args: { index } })`",
+          "- Run: `RunScript({ script_uri: 'mcp-abap://library/analysis/where-used.js', args: { index } })`",
         script:
-          "- Run from a script: `mcp.call('RunScript', { script_uri: 'mcp-abap://library/analysis/impact.js', args: { index } })`",
+          "- Run from a script: `mcp.call('RunScript', { script_uri: 'mcp-abap://library/analysis/where-used.js', args: { index } })`",
       },
       full: {
-        model: "- In full: `FindScript({ query: 'impact' })`",
+        model: "- In full: `FindScript({ query: 'where-used' })`",
         script:
-          "- In full: `ReadResource({ uri: 'mcp-abap://library/analysis/impact.js' })`, its header at the top of its code",
-      },
-    },
-  },
-  {
-    group: 'analysis',
-    set: 'core',
-    name: 'read-sapscript-form',
-    header: {
-      script: {
-        name: 'read-sapscript-form',
-        description:
-          "Reads a SAPscript form whole — header, pages, windows with their placement, paragraphs, each window's elements and INCLUDEs — and the texts its INCLUDEs name; returns { summary, data }. Does not look for where the form is used.",
-        input: {
-          types: ['object'],
-          properties: [
-            {
-              name: 'form',
-              schema: { types: ['string'], description: "The form's name." },
-            },
-            {
-              name: 'language',
-              schema: {
-                types: ['string'],
-                description:
-                  'A one-letter SAP language key: the language whose texts (TXT) are read. Absent: the language of the definition.',
-              },
-            },
-          ],
-          required: ['form'],
-          description:
-            "Reads the SAPscript form (SE71) named: its definition (DEF) and its texts (TXT) with GetLongText, parsed here — the header, pages with their next page, windows with type, default paragraph and placement per page (a window placed on no page said so), paragraphs and character formats, the form's and pages' settings, each window's elements with their lines, and every INCLUDE with its options and the conditions it stands under, every line no rule reads named — then each text an INCLUDE names, and the form's package from TADIR where the server serves the SQL read (else named unread). Reads only. It does not look for the programs or the configuration that use the form.",
-        },
-        inputSource: {
-          type: 'object',
-          description:
-            "Reads the SAPscript form (SE71) named: its definition (DEF) and its texts (TXT) with GetLongText, parsed here — the header, pages with their next page, windows with type, default paragraph and placement per page (a window placed on no page said so), paragraphs and character formats, the form's and pages' settings, each window's elements with their lines, and every INCLUDE with its options and the conditions it stands under, every line no rule reads named — then each text an INCLUDE names, and the form's package from TADIR where the server serves the SQL read (else named unread). Reads only. It does not look for the programs or the configuration that use the form.",
-          properties: {
-            form: { type: 'string', description: "The form's name." },
-            language: {
-              type: 'string',
-              description:
-                'A one-letter SAP language key: the language whose texts (TXT) are read. Absent: the language of the definition.',
-            },
-          },
-          required: ['form'],
-        },
-        output: {
-          types: ['object'],
-          properties: [
-            { name: 'summary', schema: { types: ['object'] } },
-            { name: 'data', schema: { types: ['object'] } },
-          ],
-          required: ['summary', 'data'],
-          description:
-            "{ summary, data }. summary: routes (adt; sql where it gave the package), reads (what was read and what was not looked for), unparsed? (how many lines no rule reads; data.unparsed names each), unread? (each { what, why, how? }), form ({ name, description, language, languages, style, start_page, default_paragraph, settings?, created_on, created_by, changed_on, changed_by, package }), pages ({ name, next, description, settings? }), windows ({ name, type (as the definition states it, MAIN for the main window, else not stated), paragraph, description, placed: [{ page, left, top, width, height }] or not_placed: true, settings?, elements: [names] }), paragraphs and character_formats (names), includes ({ window, element, line, name, object, id, language?, paragraph?, new_paragraph?, conditions? (the IF/CASE lines it stands under), state: read | not-in-language | not-in-system | filled-at-run-time (symbols names which of name, object, id, language is a symbol) | unread, languages? (held), language_note?, why? }). data: elements ({ window, element, lines: [[format, text]] as stored, without trailing blanks }, element '' the window's text before its first element), paragraphs and character_formats ({ name, description, attributes }), texts (each included text read: { object, name, id, language, title, style, form, created_on, created_by, changed_on, changed_by, lines }), unparsed? ({ part, line, format, text, why }).",
-        },
-        outputSource: {
-          type: 'object',
-          description:
-            "{ summary, data }. summary: routes (adt; sql where it gave the package), reads (what was read and what was not looked for), unparsed? (how many lines no rule reads; data.unparsed names each), unread? (each { what, why, how? }), form ({ name, description, language, languages, style, start_page, default_paragraph, settings?, created_on, created_by, changed_on, changed_by, package }), pages ({ name, next, description, settings? }), windows ({ name, type (as the definition states it, MAIN for the main window, else not stated), paragraph, description, placed: [{ page, left, top, width, height }] or not_placed: true, settings?, elements: [names] }), paragraphs and character_formats (names), includes ({ window, element, line, name, object, id, language?, paragraph?, new_paragraph?, conditions? (the IF/CASE lines it stands under), state: read | not-in-language | not-in-system | filled-at-run-time (symbols names which of name, object, id, language is a symbol) | unread, languages? (held), language_note?, why? }). data: elements ({ window, element, lines: [[format, text]] as stored, without trailing blanks }, element '' the window's text before its first element), paragraphs and character_formats ({ name, description, attributes }), texts (each included text read: { object, name, id, language, title, style, form, created_on, created_by, changed_on, changed_by, lines }), unparsed? ({ part, line, format, text, why }).",
-          properties: { summary: { type: 'object' }, data: { type: 'object' } },
-          required: ['summary', 'data'],
-        },
-        tags: [
-          {
-            name: 'purpose',
-            text: "Reads a SAPscript form's pages, windows, paragraphs, elements and INCLUDEs, and the texts it includes.",
-          },
-          { name: 'calls', text: 'GetLongText' },
-          { name: 'calls', text: '[GetSqlQuery]' },
-          { name: 'needs', text: 'datapreview/freestyle' },
-          { name: 'tables', text: 'TADIR' },
-          { name: 'route', text: 'adt' },
-          { name: 'route', text: 'sql' },
-          { name: 'kind', text: 'onprem' },
-          { name: 'set', text: 'core' },
-          { name: 'group', text: 'analysis' },
-        ],
-      },
-      calls: [{ tool: 'GetLongText' }],
-      callsWhenServed: ['GetSqlQuery'],
-      runs: [],
-      stores: [],
-      rfc: [],
-      rfcWhenAllowed: [],
-      rfcWrites: [],
-      tables: ['TADIR'],
-      purpose:
-        "Reads a SAPscript form's pages, windows, paragraphs, elements and INCLUDEs, and the texts it includes.",
-      routes: [
-        { name: 'adt', needs: [] },
-        { name: 'sql', needs: [] },
-      ],
-      needs: ['datapreview/freestyle'],
-      kind: 'onprem',
-      set: 'core',
-      group: 'analysis',
-    },
-    pieces: {
-      uri: 'mcp-abap://library/analysis/read-sapscript-form.js',
-      signature:
-        "read-sapscript-form(form: string, language?: string) → { summary, data } — Reads a SAPscript form whole — header, pages, windows with their placement, paragraphs, each window's elements and INCLUDEs — and the texts its INCLUDEs name; returns { summary, data }. Does not look for where the form is used.",
-      bytes: 26599,
-      block:
-        "## read-sapscript-form\n\nReads a SAPscript form's pages, windows, paragraphs, elements and INCLUDEs, and the texts it includes.\n\nAnswers: a SAPscript form whole — its header and package, settings, pages, windows with type,\ndefault paragraph and placement, paragraphs and character formats, each window's elements with their\nlines and INCLUDEs — and the texts it includes, each read, named absent or named as filled at print\ntime; every line outside its rules is named; in one run, `{ summary, data }`. Where the form is\nused is left to the development's analysis.\n\n- Args: form: string, language?: string",
-      run: {
-        model:
-          "- Run: `RunScript({ script_uri: 'mcp-abap://library/analysis/read-sapscript-form.js', args: { form } })`",
-        script:
-          "- Run from a script: `mcp.call('RunScript', { script_uri: 'mcp-abap://library/analysis/read-sapscript-form.js', args: { form } })`",
-      },
-      full: {
-        model: "- In full: `FindScript({ query: 'read-sapscript-form' })`",
-        script:
-          "- In full: `ReadResource({ uri: 'mcp-abap://library/analysis/read-sapscript-form.js' })`, its header at the top of its code",
+          "- In full: `ReadResource({ uri: 'mcp-abap://library/analysis/where-used.js' })`, its header at the top of its code",
       },
     },
   },
@@ -3160,12 +3131,12 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           ],
           required: ['summary', 'data'],
           description:
-            "{ summary, data }. data: { calls }: each unit that calls others, { unit, calls: [<unit>, …] }; the place of each call and the unresolved ones are in the graph. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The URIs of the graph and of its overview, and counts; not_stored where the store refused the graph whole for its bound of one resource (graph_not_stored, its words): graph_uri is then absent and the overview and the slices hold the graph, each object's part. The overview is small: each object of the corpus with its units, calls and callers counted and the URI of its slice, gaps the number of its parts not read; unread, the objects it calls that the corpus could not read, each with its slice and its gaps; and outside_uri, the objects it calls outside the corpus, each with its slice (`<corpus> / call graph of <TYPE> <OBJECT>`: JSON { object, units, calls, called_by, unread?, gaps? }, its calls and the calls to it, unresolved ones and those to an unread target marked, gaps what was not read of it and of what it calls) — read it first, then one slice. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units, gaps }, whole: each edge { from, to, kind, sites } with the line, the include and the line there of each call, in_development true on one in lines the development modified in a standard object, a node with implementation null for an inherited method whose class is not in the corpus, and gaps what the corpus could not read, as its index lists it: a target named there is a node with unread true, not one outside; read it with HandlerResource read. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready. A slice also holds nodes, its units as the graph records them (implementation, searched_to and the other members of a node); every object with a unit has its slice, one whose units call nothing and have zero callers too. Who calls X is one read of X's slice. A slice the store refuses whole is stored in pieces (as impact's record in pieces). A node is a unit, { id, object_type, object_name, level, part, uri, in_corpus, complete }, its id the unit's description up to the colon (CLAS ZCL_X / method RUN); a target outside the corpus is a node with in_corpus false and an empty URI; one the corpus failed to read, an object or a unit its gaps name, has unread true too. Each site is { line, include, include_line }: the line of the unit, the include it is in and the line there; an unresolved call carries the same. A site in lines the development modified in a standard object has in_development true, as its edge, while the node of the unit that holds it stays outside.",
+            "{ summary, data }. data: { calls }: each unit that calls others, { unit, calls: [<unit>, …] }; the place of each call and the unresolved ones are in the graph. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The URIs of the graph and of its overview, and counts; not_stored where the store refused the graph whole for its bound of one resource (graph_not_stored, its words): graph_uri is then absent and the overview and the slices hold the graph, each object's part. The overview is small: each object of the corpus with its units, calls and callers counted and the URI of its slice, gaps the number of its parts not read; unread, the objects it calls that the corpus could not read, each with its slice and its gaps; and outside_uri, the objects it calls outside the corpus, each with its slice (`<corpus> / call graph of <TYPE> <OBJECT>`: JSON { object, units, calls, called_by, unread?, gaps? }, its calls and the calls to it, unresolved ones and those to an unread target marked, gaps what was not read of it and of what it calls) — read it first, then one slice. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units, gaps }, whole: each edge { from, to, kind, sites } with the line, the include and the line there of each call, in_development true on one in lines the development modified in a standard object, a node with implementation null for an inherited method whose class is not in the corpus, and gaps what the corpus could not read, as its index lists it: a target named there is a node with unread true, not one outside; read it with HandlerResource read. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready. A slice also holds nodes, its units as the graph records them (implementation, searched_to and the other members of a node); every object with a unit has its slice, one whose units call nothing and have zero callers too. Who calls X is one read of X's slice. A slice the store refuses whole is stored in pieces (as where-used's record in pieces). A node is a unit, { id, object_type, object_name, level, part, uri, in_corpus, complete }, its id the unit's description up to the colon (CLAS ZCL_X / method RUN); a target outside the corpus is a node with in_corpus false and an empty URI; one the corpus failed to read, an object or a unit its gaps name, has unread true too. Each site is { line, include, include_line }: the line of the unit, the include it is in and the line there; an unresolved call carries the same. A site in lines the development modified in a standard object has in_development true, as its edge, while the node of the unit that holds it stays outside.",
         },
         outputSource: {
           type: 'object',
           description:
-            "{ summary, data }. data: { calls }: each unit that calls others, { unit, calls: [<unit>, …] }; the place of each call and the unresolved ones are in the graph. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The URIs of the graph and of its overview, and counts; not_stored where the store refused the graph whole for its bound of one resource (graph_not_stored, its words): graph_uri is then absent and the overview and the slices hold the graph, each object's part. The overview is small: each object of the corpus with its units, calls and callers counted and the URI of its slice, gaps the number of its parts not read; unread, the objects it calls that the corpus could not read, each with its slice and its gaps; and outside_uri, the objects it calls outside the corpus, each with its slice (`<corpus> / call graph of <TYPE> <OBJECT>`: JSON { object, units, calls, called_by, unread?, gaps? }, its calls and the calls to it, unresolved ones and those to an unread target marked, gaps what was not read of it and of what it calls) — read it first, then one slice. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units, gaps }, whole: each edge { from, to, kind, sites } with the line, the include and the line there of each call, in_development true on one in lines the development modified in a standard object, a node with implementation null for an inherited method whose class is not in the corpus, and gaps what the corpus could not read, as its index lists it: a target named there is a node with unread true, not one outside; read it with HandlerResource read. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready. A slice also holds nodes, its units as the graph records them (implementation, searched_to and the other members of a node); every object with a unit has its slice, one whose units call nothing and have zero callers too. Who calls X is one read of X's slice. A slice the store refuses whole is stored in pieces (as impact's record in pieces). A node is a unit, { id, object_type, object_name, level, part, uri, in_corpus, complete }, its id the unit's description up to the colon (CLAS ZCL_X / method RUN); a target outside the corpus is a node with in_corpus false and an empty URI; one the corpus failed to read, an object or a unit its gaps name, has unread true too. Each site is { line, include, include_line }: the line of the unit, the include it is in and the line there; an unresolved call carries the same. A site in lines the development modified in a standard object has in_development true, as its edge, while the node of the unit that holds it stays outside.",
+            "{ summary, data }. data: { calls }: each unit that calls others, { unit, calls: [<unit>, …] }; the place of each call and the unresolved ones are in the graph. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The URIs of the graph and of its overview, and counts; not_stored where the store refused the graph whole for its bound of one resource (graph_not_stored, its words): graph_uri is then absent and the overview and the slices hold the graph, each object's part. The overview is small: each object of the corpus with its units, calls and callers counted and the URI of its slice, gaps the number of its parts not read; unread, the objects it calls that the corpus could not read, each with its slice and its gaps; and outside_uri, the objects it calls outside the corpus, each with its slice (`<corpus> / call graph of <TYPE> <OBJECT>`: JSON { object, units, calls, called_by, unread?, gaps? }, its calls and the calls to it, unresolved ones and those to an unread target marked, gaps what was not read of it and of what it calls) — read it first, then one slice. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units, gaps }, whole: each edge { from, to, kind, sites } with the line, the include and the line there of each call, in_development true on one in lines the development modified in a standard object, a node with implementation null for an inherited method whose class is not in the corpus, and gaps what the corpus could not read, as its index lists it: a target named there is a node with unread true, not one outside; read it with HandlerResource read. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready. A slice also holds nodes, its units as the graph records them (implementation, searched_to and the other members of a node); every object with a unit has its slice, one whose units call nothing and have zero callers too. Who calls X is one read of X's slice. A slice the store refuses whole is stored in pieces (as where-used's record in pieces). A node is a unit, { id, object_type, object_name, level, part, uri, in_corpus, complete }, its id the unit's description up to the colon (CLAS ZCL_X / method RUN); a target outside the corpus is a node with in_corpus false and an empty URI; one the corpus failed to read, an object or a unit its gaps name, has unread true too. Each site is { line, include, include_line }: the line of the unit, the include it is in and the line there; an unresolved call carries the same. A site in lines the development modified in a standard object has in_development true, as its edge, while the node of the unit that holds it stays outside.",
           properties: {
             summary: {
               type: 'object',
@@ -3235,7 +3206,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/analysis/call-graph.js',
       signature:
         'call-graph(index: string, development?: string) → { summary: { unread, graph_uri: string, overview_uri: string, not_stored, nodes: integer, edges: integer, unresolved: integer, gaps: integer, routes, resources, next }, data: { calls } } — Builds the call graph of a corpus: which unit calls which; stores it in session resources and returns the URIs of the graph and its overview, with counts.',
-      bytes: 49736,
+      bytes: 49740,
       block:
         '## call-graph\n\nBuilds the call graph of a corpus: which method, event block, FORM and function module calls which.\n\nAnswers: which unit calls which — method, event block, FORM, function module. Use it to follow a\nflow through the code, or to find what reaches a unit.\n\n- Args: index: string, development?: string',
       run: {
@@ -4203,12 +4174,12 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           ],
           required: ['summary', 'data'],
           description:
-            "{ summary, data }. data: { objects }, the overview's: each object with its role, its URI and what it holds. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The URIs of the corpus index, of its overview and of the dynamic-call candidates, and counts (written: the resources the index lists). The overview is small: each object by role (root, logical database, own, function group / class / interface / program called or outside, modification, enhancement) with the URI of its own resource — its outline and units, each unit with the URI of its full code (each line behind its number in its include, `196: code`, after a line `## <INCLUDE>`), and how many readable elements of other kinds it has, which are no units — and the includes its units are read from; read it first, then one object's resource. The index is the whole record: each object with its package, hop from the root and units, modifications of a standard object (the development's: its blocks, each with the units that hold it), with root also the development and by_depth (objects and units read at each hop). resources lists the three with a line saying what each holds, and next the steps that read on — the overview and the root's resource to read, excerpt, the graphs and impact with their arguments ready. What it read, object by object and hop by hop, is in the overview and the index. It writes: <TYPE> <OBJECT> / <level> <PART>: full code for each unit, level one of method, event, form, module, function, declarations, enhancement (a method of a local class is <CLASS>=><METHOD>; a repeated event block <EVENT> (<n>)), the unit's lines as SAP holds them, each behind its number in its include, a line ## <INCLUDE> before the first line of each include (a class's local part as <CLASS> (testclasses)) — the number and the include are what a tool reads that line by; …: incomplete code for an event block read across an INCLUDE SAP left unanswered, the gap in the index. <TYPE> <OBJECT> / object <OBJECT>: outline and units for each object: its elements, the declarations the outline gives, and its units — each with its URI and description, level, part, whether it is complete and its segments (each piece's include and lines) —, sources (each source read with its count of lines), module_includes and not_units. <corpus> / dynamic call candidates: { corpus, candidates }, each candidate the unit, the line in the unit and in its include, the statement and its kind — CALL FUNCTION <var>, CALL METHOD (…), PERFORM (…) IN PROGRAM, SUBMIT (…), CREATE OBJECT … TYPE (…): a call whose target is known at run time alone. <TYPE> <OBJECT> / object <OBJECT>: outline, outside the development for each boundary object (with root): its elements and declarations. The overview { corpus, index_uri, candidates_uri, roles, objects }, each object { role, object, uri, holds, includes? }: role one of root, logical database, own, function group called, class called, interface called, program called (read whole with a standard root), function group outside, class outside, interface outside, program outside (outlines), object (outside root mode), modification, foreign-modification, enhancement, foreign-enhancement (a plug-in of others in code read whole); includes the includes its units are read from (a function group's main program as SAPL<group>). The index lists each object's resource with its URI and description, its count of units, its package, its hop from the root (0 outside root mode), in_development and boundary — the scope and the edge of the development at a glance —, with root the development (its packages, namespace, requests and the objects they carry), a program's logical_database (with logical_database_program and the reference that reached it), the names every search missed (not_followed), by_depth, the candidates' URI, the objects left unread (a table, an include, …), the modifications and enhancements as kind modification | foreign-modification | enhancement with changes (the object they change, or the spot), markers (the marks' counts), dropped_requests, with a root alone changes_elsewhere (the development's changes to objects the walk left unread: { object_type, object_name, kind, changes?, modifications? }), and the gaps: a unit, or an INCLUDE of one, SAP left unanswered, with SAP's error; a part of an outline, an object, a package, a node of a package or an entry of a request left unread; package_lookup_failed, an object whose package lookup failed, so whether the development holds it stays open; the gaps of the development it was given. modifications, in the index and in the resource, lists every block: { kind, request, first_line, last_line, held_by }, held_by the units that hold it with their URIs and lines. Every resource the corpus wrote is reached from the index: the objects' resources name their units.",
+            "{ summary, data }. data: { objects }, the overview's: each object with its role, its URI and what it holds. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The URIs of the corpus index, of its overview and of the dynamic-call candidates, and counts (written: the resources the index lists). The overview is small: each object by role (root, logical database, own, function group / class / interface / program called or outside, modification, enhancement) with the URI of its own resource — its outline and units, each unit with the URI of its full code (each line behind its number in its include, `196: code`, after a line `## <INCLUDE>`), and how many readable elements of other kinds it has, which are no units — and the includes its units are read from; read it first, then one object's resource. The index is the whole record: each object with its package, hop from the root and units, modifications of a standard object (the development's: its blocks, each with the units that hold it), with root also the development and by_depth (objects and units read at each hop). resources lists the three with a line saying what each holds, and next the steps that read on — the overview and the root's resource to read, excerpt, the graphs and where-used with their arguments ready. What it read, object by object and hop by hop, is in the overview and the index. It writes: <TYPE> <OBJECT> / <level> <PART>: full code for each unit, level one of method, event, form, module, function, declarations, enhancement (a method of a local class is <CLASS>=><METHOD>; a repeated event block <EVENT> (<n>)), the unit's lines as SAP holds them, each behind its number in its include, a line ## <INCLUDE> before the first line of each include (a class's local part as <CLASS> (testclasses)) — the number and the include are what a tool reads that line by; …: incomplete code for an event block read across an INCLUDE SAP left unanswered, the gap in the index. <TYPE> <OBJECT> / object <OBJECT>: outline and units for each object: its elements, the declarations the outline gives, and its units — each with its URI and description, level, part, whether it is complete and its segments (each piece's include and lines) —, sources (each source read with its count of lines), module_includes and not_units. <corpus> / dynamic call candidates: { corpus, candidates }, each candidate the unit, the line in the unit and in its include, the statement and its kind — CALL FUNCTION <var>, CALL METHOD (…), PERFORM (…) IN PROGRAM, SUBMIT (…), CREATE OBJECT … TYPE (…): a call whose target is known at run time alone. <TYPE> <OBJECT> / object <OBJECT>: outline, outside the development for each boundary object (with root): its elements and declarations. The overview { corpus, index_uri, candidates_uri, roles, objects }, each object { role, object, uri, holds, includes? }: role one of root, logical database, own, function group called, class called, interface called, program called (read whole with a standard root), function group outside, class outside, interface outside, program outside (outlines), object (outside root mode), modification, foreign-modification, enhancement, foreign-enhancement (a plug-in of others in code read whole); includes the includes its units are read from (a function group's main program as SAPL<group>). The index lists each object's resource with its URI and description, its count of units, its package, its hop from the root (0 outside root mode), in_development and boundary — the scope and the edge of the development at a glance —, with root the development (its packages, namespace, requests and the objects they carry), a program's logical_database (with logical_database_program and the reference that reached it), the names every search missed (not_followed), by_depth, the candidates' URI, the objects left unread (a table, an include, …), the modifications and enhancements as kind modification | foreign-modification | enhancement with changes (the object they change, or the spot), markers (the marks' counts), dropped_requests, with a root alone changes_elsewhere (the development's changes to objects the walk left unread: { object_type, object_name, kind, changes?, modifications? }), and the gaps: a unit, or an INCLUDE of one, SAP left unanswered, with SAP's error; a part of an outline, an object, a package, a node of a package or an entry of a request left unread; package_lookup_failed, an object whose package lookup failed, so whether the development holds it stays open; the gaps of the development it was given. modifications, in the index and in the resource, lists every block: { kind, request, first_line, last_line, held_by }, held_by the units that hold it with their URIs and lines. Every resource the corpus wrote is reached from the index: the objects' resources name their units.",
         },
         outputSource: {
           type: 'object',
           description:
-            "{ summary, data }. data: { objects }, the overview's: each object with its role, its URI and what it holds. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The URIs of the corpus index, of its overview and of the dynamic-call candidates, and counts (written: the resources the index lists). The overview is small: each object by role (root, logical database, own, function group / class / interface / program called or outside, modification, enhancement) with the URI of its own resource — its outline and units, each unit with the URI of its full code (each line behind its number in its include, `196: code`, after a line `## <INCLUDE>`), and how many readable elements of other kinds it has, which are no units — and the includes its units are read from; read it first, then one object's resource. The index is the whole record: each object with its package, hop from the root and units, modifications of a standard object (the development's: its blocks, each with the units that hold it), with root also the development and by_depth (objects and units read at each hop). resources lists the three with a line saying what each holds, and next the steps that read on — the overview and the root's resource to read, excerpt, the graphs and impact with their arguments ready. What it read, object by object and hop by hop, is in the overview and the index. It writes: <TYPE> <OBJECT> / <level> <PART>: full code for each unit, level one of method, event, form, module, function, declarations, enhancement (a method of a local class is <CLASS>=><METHOD>; a repeated event block <EVENT> (<n>)), the unit's lines as SAP holds them, each behind its number in its include, a line ## <INCLUDE> before the first line of each include (a class's local part as <CLASS> (testclasses)) — the number and the include are what a tool reads that line by; …: incomplete code for an event block read across an INCLUDE SAP left unanswered, the gap in the index. <TYPE> <OBJECT> / object <OBJECT>: outline and units for each object: its elements, the declarations the outline gives, and its units — each with its URI and description, level, part, whether it is complete and its segments (each piece's include and lines) —, sources (each source read with its count of lines), module_includes and not_units. <corpus> / dynamic call candidates: { corpus, candidates }, each candidate the unit, the line in the unit and in its include, the statement and its kind — CALL FUNCTION <var>, CALL METHOD (…), PERFORM (…) IN PROGRAM, SUBMIT (…), CREATE OBJECT … TYPE (…): a call whose target is known at run time alone. <TYPE> <OBJECT> / object <OBJECT>: outline, outside the development for each boundary object (with root): its elements and declarations. The overview { corpus, index_uri, candidates_uri, roles, objects }, each object { role, object, uri, holds, includes? }: role one of root, logical database, own, function group called, class called, interface called, program called (read whole with a standard root), function group outside, class outside, interface outside, program outside (outlines), object (outside root mode), modification, foreign-modification, enhancement, foreign-enhancement (a plug-in of others in code read whole); includes the includes its units are read from (a function group's main program as SAPL<group>). The index lists each object's resource with its URI and description, its count of units, its package, its hop from the root (0 outside root mode), in_development and boundary — the scope and the edge of the development at a glance —, with root the development (its packages, namespace, requests and the objects they carry), a program's logical_database (with logical_database_program and the reference that reached it), the names every search missed (not_followed), by_depth, the candidates' URI, the objects left unread (a table, an include, …), the modifications and enhancements as kind modification | foreign-modification | enhancement with changes (the object they change, or the spot), markers (the marks' counts), dropped_requests, with a root alone changes_elsewhere (the development's changes to objects the walk left unread: { object_type, object_name, kind, changes?, modifications? }), and the gaps: a unit, or an INCLUDE of one, SAP left unanswered, with SAP's error; a part of an outline, an object, a package, a node of a package or an entry of a request left unread; package_lookup_failed, an object whose package lookup failed, so whether the development holds it stays open; the gaps of the development it was given. modifications, in the index and in the resource, lists every block: { kind, request, first_line, last_line, held_by }, held_by the units that hold it with their URIs and lines. Every resource the corpus wrote is reached from the index: the objects' resources name their units.",
+            "{ summary, data }. data: { objects }, the overview's: each object with its role, its URI and what it holds. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The URIs of the corpus index, of its overview and of the dynamic-call candidates, and counts (written: the resources the index lists). The overview is small: each object by role (root, logical database, own, function group / class / interface / program called or outside, modification, enhancement) with the URI of its own resource — its outline and units, each unit with the URI of its full code (each line behind its number in its include, `196: code`, after a line `## <INCLUDE>`), and how many readable elements of other kinds it has, which are no units — and the includes its units are read from; read it first, then one object's resource. The index is the whole record: each object with its package, hop from the root and units, modifications of a standard object (the development's: its blocks, each with the units that hold it), with root also the development and by_depth (objects and units read at each hop). resources lists the three with a line saying what each holds, and next the steps that read on — the overview and the root's resource to read, excerpt, the graphs and where-used with their arguments ready. What it read, object by object and hop by hop, is in the overview and the index. It writes: <TYPE> <OBJECT> / <level> <PART>: full code for each unit, level one of method, event, form, module, function, declarations, enhancement (a method of a local class is <CLASS>=><METHOD>; a repeated event block <EVENT> (<n>)), the unit's lines as SAP holds them, each behind its number in its include, a line ## <INCLUDE> before the first line of each include (a class's local part as <CLASS> (testclasses)) — the number and the include are what a tool reads that line by; …: incomplete code for an event block read across an INCLUDE SAP left unanswered, the gap in the index. <TYPE> <OBJECT> / object <OBJECT>: outline and units for each object: its elements, the declarations the outline gives, and its units — each with its URI and description, level, part, whether it is complete and its segments (each piece's include and lines) —, sources (each source read with its count of lines), module_includes and not_units. <corpus> / dynamic call candidates: { corpus, candidates }, each candidate the unit, the line in the unit and in its include, the statement and its kind — CALL FUNCTION <var>, CALL METHOD (…), PERFORM (…) IN PROGRAM, SUBMIT (…), CREATE OBJECT … TYPE (…): a call whose target is known at run time alone. <TYPE> <OBJECT> / object <OBJECT>: outline, outside the development for each boundary object (with root): its elements and declarations. The overview { corpus, index_uri, candidates_uri, roles, objects }, each object { role, object, uri, holds, includes? }: role one of root, logical database, own, function group called, class called, interface called, program called (read whole with a standard root), function group outside, class outside, interface outside, program outside (outlines), object (outside root mode), modification, foreign-modification, enhancement, foreign-enhancement (a plug-in of others in code read whole); includes the includes its units are read from (a function group's main program as SAPL<group>). The index lists each object's resource with its URI and description, its count of units, its package, its hop from the root (0 outside root mode), in_development and boundary — the scope and the edge of the development at a glance —, with root the development (its packages, namespace, requests and the objects they carry), a program's logical_database (with logical_database_program and the reference that reached it), the names every search missed (not_followed), by_depth, the candidates' URI, the objects left unread (a table, an include, …), the modifications and enhancements as kind modification | foreign-modification | enhancement with changes (the object they change, or the spot), markers (the marks' counts), dropped_requests, with a root alone changes_elsewhere (the development's changes to objects the walk left unread: { object_type, object_name, kind, changes?, modifications? }), and the gaps: a unit, or an INCLUDE of one, SAP left unanswered, with SAP's error; a part of an outline, an object, a package, a node of a package or an entry of a request left unread; package_lookup_failed, an object whose package lookup failed, so whether the development holds it stays open; the gaps of the development it was given. modifications, in the index and in the resource, lists every block: { kind, request, first_line, last_line, held_by }, held_by the units that hold it with their URIs and lines. Every resource the corpus wrote is reached from the index: the objects' resources name their units.",
           properties: {
             summary: {
               type: 'object',
@@ -4318,7 +4289,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/analysis/corpus.js',
       signature:
         'corpus(package?, objects?: {…}[], transport?, root?: {…}, development?, packages?: string[], transports?: string[], namespace?, depth?: integer, subpackages?: boolean, name?; give package, or objects, or transport, or root, or development) → { summary: { unread, index_uri: string, overview_uri: string, candidates_uri: string, objects: integer, units: integer, written: integer, candidates: integer, gaps: integer, objects_unread: integer, routes, resources, next }, data: { objects } } — Reads ABAP code unit by unit — from a root object, a package, a transport, a list of objects or a development; stores it in session resources and returns the URIs of the index, its overview and the dynamic-call candidates.',
-      bytes: 165524,
+      bytes: 165532,
       block:
         '## corpus\n\nReads the ABAP code of a root and what it reaches, a package, a transport, objects or a development, unit by unit into resources.\n\nAnswers: what code does this package, this set of objects, this development (a transport\nrequest), or everything one report or object reaches hold — unit by unit. Use it before any analysis that reads code, so the code is read from\nSAP once and kept in resources.\n\n- Args: package?: string (with package), objects?: { type: string, name: string }[] (with objects), transport?: string (with transport), root?: { type: string, name: string } (with root), development?: string (with development), packages?: string[] (with root and a scope), transports?: string[] (with root and a scope), namespace?: string (with root and a scope), depth?: integer (with root), subpackages?: boolean (with package), name?: string; give package, or objects, or transport, or root, or development\n- Stores: `corpus-index`',
       run: {
@@ -4435,12 +4406,12 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           ],
           required: ['summary', 'data'],
           description:
-            "{ summary, data }. data: { uses }: each object that uses others, { object, uses: [{ object, kinds }] }; the sites of each use are in the graph. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The URIs of the graph and of its overview, and counts; not_in_edges the names the graph leaves out: those in string literals. The overview is JSON { corpus, index_uri, development?, not_in_edges, objects, incomplete_units, gaps }: each node of the graph with slice { uri, uses, used_by }, the URI of its slice and its edges counted; a slice (`<corpus> / dependency graph of <TYPE> <OBJECT>`) is JSON { object, node, uses, used_by, gaps? }, the edges from it and to it, each with at, its place among the graph's edges, gaps what the corpus could not read of it. Read the overview first, then the slice of the one object you need. not_stored where the store refused the graph whole for its bound of one resource (graph_not_stored, its words): graph_uri is then absent, the overview and the slices hold it all. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units, gaps }, an edge and its site in_development true in lines the development modified in a standard object, gaps what the corpus could not read, as its index lists it: an object named there is a node with unread true, not one outside; read it with HandlerResource read. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready. In the overview a node with zero uses and zero users has slice null; the overview and the slices hold the whole graph, so a reader reads the slices it needs. A slice the store refuses whole is stored in pieces (as impact's record in pieces). In the graph a node read whole has its units by kind, counted, and a class or an interface its definition: { superclass, interfaces, public_methods }; incomplete_units the units the corpus read only in part, read as far as they go. A node is { id, type, name, in_corpus, unread? } (unread true for an object the corpus failed to read; id <TYPE> <NAME>, or the name alone where the code leaves a class and an interface apart untold); an edge is { from, to, kinds, sites }, each site a unit and its line; a site in lines the development modified in a standard object has in_development true, as its edge, while the object's node stays outside. Where the store refuses the whole graph, the run goes on and the overview says so too.",
+            "{ summary, data }. data: { uses }: each object that uses others, { object, uses: [{ object, kinds }] }; the sites of each use are in the graph. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The URIs of the graph and of its overview, and counts; not_in_edges the names the graph leaves out: those in string literals. The overview is JSON { corpus, index_uri, development?, not_in_edges, objects, incomplete_units, gaps }: each node of the graph with slice { uri, uses, used_by }, the URI of its slice and its edges counted; a slice (`<corpus> / dependency graph of <TYPE> <OBJECT>`) is JSON { object, node, uses, used_by, gaps? }, the edges from it and to it, each with at, its place among the graph's edges, gaps what the corpus could not read of it. Read the overview first, then the slice of the one object you need. not_stored where the store refused the graph whole for its bound of one resource (graph_not_stored, its words): graph_uri is then absent, the overview and the slices hold it all. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units, gaps }, an edge and its site in_development true in lines the development modified in a standard object, gaps what the corpus could not read, as its index lists it: an object named there is a node with unread true, not one outside; read it with HandlerResource read. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready. In the overview a node with zero uses and zero users has slice null; the overview and the slices hold the whole graph, so a reader reads the slices it needs. A slice the store refuses whole is stored in pieces (as where-used's record in pieces). In the graph a node read whole has its units by kind, counted, and a class or an interface its definition: { superclass, interfaces, public_methods }; incomplete_units the units the corpus read only in part, read as far as they go. A node is { id, type, name, in_corpus, unread? } (unread true for an object the corpus failed to read; id <TYPE> <NAME>, or the name alone where the code leaves a class and an interface apart untold); an edge is { from, to, kinds, sites }, each site a unit and its line; a site in lines the development modified in a standard object has in_development true, as its edge, while the object's node stays outside. Where the store refuses the whole graph, the run goes on and the overview says so too.",
         },
         outputSource: {
           type: 'object',
           description:
-            "{ summary, data }. data: { uses }: each object that uses others, { object, uses: [{ object, kinds }] }; the sites of each use are in the graph. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The URIs of the graph and of its overview, and counts; not_in_edges the names the graph leaves out: those in string literals. The overview is JSON { corpus, index_uri, development?, not_in_edges, objects, incomplete_units, gaps }: each node of the graph with slice { uri, uses, used_by }, the URI of its slice and its edges counted; a slice (`<corpus> / dependency graph of <TYPE> <OBJECT>`) is JSON { object, node, uses, used_by, gaps? }, the edges from it and to it, each with at, its place among the graph's edges, gaps what the corpus could not read of it. Read the overview first, then the slice of the one object you need. not_stored where the store refused the graph whole for its bound of one resource (graph_not_stored, its words): graph_uri is then absent, the overview and the slices hold it all. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units, gaps }, an edge and its site in_development true in lines the development modified in a standard object, gaps what the corpus could not read, as its index lists it: an object named there is a node with unread true, not one outside; read it with HandlerResource read. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready. In the overview a node with zero uses and zero users has slice null; the overview and the slices hold the whole graph, so a reader reads the slices it needs. A slice the store refuses whole is stored in pieces (as impact's record in pieces). In the graph a node read whole has its units by kind, counted, and a class or an interface its definition: { superclass, interfaces, public_methods }; incomplete_units the units the corpus read only in part, read as far as they go. A node is { id, type, name, in_corpus, unread? } (unread true for an object the corpus failed to read; id <TYPE> <NAME>, or the name alone where the code leaves a class and an interface apart untold); an edge is { from, to, kinds, sites }, each site a unit and its line; a site in lines the development modified in a standard object has in_development true, as its edge, while the object's node stays outside. Where the store refuses the whole graph, the run goes on and the overview says so too.",
+            "{ summary, data }. data: { uses }: each object that uses others, { object, uses: [{ object, kinds }] }; the sites of each use are in the graph. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The URIs of the graph and of its overview, and counts; not_in_edges the names the graph leaves out: those in string literals. The overview is JSON { corpus, index_uri, development?, not_in_edges, objects, incomplete_units, gaps }: each node of the graph with slice { uri, uses, used_by }, the URI of its slice and its edges counted; a slice (`<corpus> / dependency graph of <TYPE> <OBJECT>`) is JSON { object, node, uses, used_by, gaps? }, the edges from it and to it, each with at, its place among the graph's edges, gaps what the corpus could not read of it. Read the overview first, then the slice of the one object you need. not_stored where the store refused the graph whole for its bound of one resource (graph_not_stored, its words): graph_uri is then absent, the overview and the slices hold it all. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units, gaps }, an edge and its site in_development true in lines the development modified in a standard object, gaps what the corpus could not read, as its index lists it: an object named there is a node with unread true, not one outside; read it with HandlerResource read. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready. In the overview a node with zero uses and zero users has slice null; the overview and the slices hold the whole graph, so a reader reads the slices it needs. A slice the store refuses whole is stored in pieces (as where-used's record in pieces). In the graph a node read whole has its units by kind, counted, and a class or an interface its definition: { superclass, interfaces, public_methods }; incomplete_units the units the corpus read only in part, read as far as they go. A node is { id, type, name, in_corpus, unread? } (unread true for an object the corpus failed to read; id <TYPE> <NAME>, or the name alone where the code leaves a class and an interface apart untold); an edge is { from, to, kinds, sites }, each site a unit and its line; a site in lines the development modified in a standard object has in_development true, as its edge, while the object's node stays outside. Where the store refuses the whole graph, the run goes on and the overview says so too.",
           properties: {
             summary: {
               type: 'object',
@@ -4509,7 +4480,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/analysis/dependency-graph.js',
       signature:
         'dependency-graph(index: string, development?: string) → { summary: { unread, graph_uri: string, overview_uri: string, not_in_edges: string, not_stored, nodes: integer, edges: integer, gaps: integer, routes, resources, next }, data: { uses } } — Builds the dependency graph of a corpus: which object uses which; stores it in a session resource and returns its URI, with counts.',
-      bytes: 46112,
+      bytes: 46116,
       block:
         "## dependency-graph\n\nBuilds the dependency graph of a corpus: which object uses which, from the code of its units and their declarations.\n\nAnswers: which object uses which, among the corpus's objects and towards the objects they name.\nUse it for impact and order: what a change of an object may touch, what to read or transport\ntogether.\n\n- Args: index: string, development?: string",
       run: {
@@ -5006,12 +4977,12 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           ],
           required: ['summary', 'data'],
           description:
-            "{ summary, data }. data: { members, boundary }: each object with its kind and package, a modification with its blocks. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The URI of the development resource and its counts — members by kind (own, enhancement, modification), foreign modifications at the boundary, the marks found, counted and dropped by rule (not in the system, another development's), and the requests whose standard objects carry no counted modification (a patch: one entry per request, not a gap per object). The resource is JSON { name, development, members, boundary, markers, dropped_requests, requests_checked, request_entries, modified_sources, source_outcomes, gaps }; give its URI to corpus, impact or a graph as development. It is the development as it was when this ran: after a change in the system, run development again. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready. Each entry of dropped_requests names the request, how many of its standard objects there are and were dropped, whether all were, and why: no_marks, patch_marks, foreign_marks, unread_marks, marks_not_read (an entry other than an include or a program), read_failed (its source was refused, a gap that names it; corpus reads it again). modified_sources holds each modified source with the code of its blocks, source_outcomes what each source read came to; markers counts the marks found, counted, and dropped by each rule. corpus and impact carry its gaps on as their own. gaps names what is unread, by its code: package_unread, contents_unread (a package SAP refused to list), not_loaded (a node of a package SAP listed and left unloaded), transport_unread, incomplete_object (an entry of a request that lacks its name or type), function_group_unread (a function module of a request whose group stayed unfound), versions_unread, package_lookup_failed (the root's package lookup failed), read_failed (a modified source), enhancement_unread, enhancement_objects_unread and modifications_unknown: a development given by packages or a namespace with zero known transport requests — modifications are found through the entries of its requests alone, so give transports.",
+            "{ summary, data }. data: { members, boundary }: each object with its kind and package, a modification with its blocks. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The URI of the development resource and its counts — members by kind (own, enhancement, modification), foreign modifications at the boundary, the marks found, counted and dropped by rule (not in the system, another development's), and the requests whose standard objects carry no counted modification (a patch: one entry per request, not a gap per object). The resource is JSON { name, development, members, boundary, markers, dropped_requests, requests_checked, request_entries, modified_sources, source_outcomes, gaps }; give its URI to corpus, where-used or a graph as development. It is the development as it was when this ran: after a change in the system, run development again. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready. Each entry of dropped_requests names the request, how many of its standard objects there are and were dropped, whether all were, and why: no_marks, patch_marks, foreign_marks, unread_marks, marks_not_read (an entry other than an include or a program), read_failed (its source was refused, a gap that names it; corpus reads it again). modified_sources holds each modified source with the code of its blocks, source_outcomes what each source read came to; markers counts the marks found, counted, and dropped by each rule. corpus and where-used carry its gaps on as their own. gaps names what is unread, by its code: package_unread, contents_unread (a package SAP refused to list), not_loaded (a node of a package SAP listed and left unloaded), transport_unread, incomplete_object (an entry of a request that lacks its name or type), function_group_unread (a function module of a request whose group stayed unfound), versions_unread, package_lookup_failed (the root's package lookup failed), read_failed (a modified source), enhancement_unread, enhancement_objects_unread and modifications_unknown: a development given by packages or a namespace with zero known transport requests — modifications are found through the entries of its requests alone, so give transports.",
         },
         outputSource: {
           type: 'object',
           description:
-            "{ summary, data }. data: { members, boundary }: each object with its kind and package, a modification with its blocks. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The URI of the development resource and its counts — members by kind (own, enhancement, modification), foreign modifications at the boundary, the marks found, counted and dropped by rule (not in the system, another development's), and the requests whose standard objects carry no counted modification (a patch: one entry per request, not a gap per object). The resource is JSON { name, development, members, boundary, markers, dropped_requests, requests_checked, request_entries, modified_sources, source_outcomes, gaps }; give its URI to corpus, impact or a graph as development. It is the development as it was when this ran: after a change in the system, run development again. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready. Each entry of dropped_requests names the request, how many of its standard objects there are and were dropped, whether all were, and why: no_marks, patch_marks, foreign_marks, unread_marks, marks_not_read (an entry other than an include or a program), read_failed (its source was refused, a gap that names it; corpus reads it again). modified_sources holds each modified source with the code of its blocks, source_outcomes what each source read came to; markers counts the marks found, counted, and dropped by each rule. corpus and impact carry its gaps on as their own. gaps names what is unread, by its code: package_unread, contents_unread (a package SAP refused to list), not_loaded (a node of a package SAP listed and left unloaded), transport_unread, incomplete_object (an entry of a request that lacks its name or type), function_group_unread (a function module of a request whose group stayed unfound), versions_unread, package_lookup_failed (the root's package lookup failed), read_failed (a modified source), enhancement_unread, enhancement_objects_unread and modifications_unknown: a development given by packages or a namespace with zero known transport requests — modifications are found through the entries of its requests alone, so give transports.",
+            "{ summary, data }. data: { members, boundary }: each object with its kind and package, a modification with its blocks. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The URI of the development resource and its counts — members by kind (own, enhancement, modification), foreign modifications at the boundary, the marks found, counted and dropped by rule (not in the system, another development's), and the requests whose standard objects carry no counted modification (a patch: one entry per request, not a gap per object). The resource is JSON { name, development, members, boundary, markers, dropped_requests, requests_checked, request_entries, modified_sources, source_outcomes, gaps }; give its URI to corpus, where-used or a graph as development. It is the development as it was when this ran: after a change in the system, run development again. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready. Each entry of dropped_requests names the request, how many of its standard objects there are and were dropped, whether all were, and why: no_marks, patch_marks, foreign_marks, unread_marks, marks_not_read (an entry other than an include or a program), read_failed (its source was refused, a gap that names it; corpus reads it again). modified_sources holds each modified source with the code of its blocks, source_outcomes what each source read came to; markers counts the marks found, counted, and dropped by each rule. corpus and where-used carry its gaps on as their own. gaps names what is unread, by its code: package_unread, contents_unread (a package SAP refused to list), not_loaded (a node of a package SAP listed and left unloaded), transport_unread, incomplete_object (an entry of a request that lacks its name or type), function_group_unread (a function module of a request whose group stayed unfound), versions_unread, package_lookup_failed (the root's package lookup failed), read_failed (a modified source), enhancement_unread, enhancement_objects_unread and modifications_unknown: a development given by packages or a namespace with zero known transport requests — modifications are found through the entries of its requests alone, so give transports.",
           properties: {
             summary: {
               type: 'object',
@@ -5100,9 +5071,9 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/analysis/development.js',
       signature:
         'development(root?: {…}, packages?: string[], transports?: string[], namespace?, name?; give root, or packages) → { summary: { unread, development_uri: string, members, boundary: integer, markers, dropped_requests: integer, gaps: integer, routes, resources, next }, data: { members, boundary } } — Computes a development (packages, namespace, transports, members) from a root or packages; stores it in a session resource, returns its URI.',
-      bytes: 53324,
+      bytes: 53336,
       block:
-        '## development\n\nComputes a development from a root or packages: its packages, namespace, transports and members, modifications included.\n\nAnswers: what one development is — its packages, namespace and transport requests, and its\nmembers — written to one resource, `<name> / development`. Use it first when the analysis is of a\ndevelopment: `corpus` and `impact` take its URI as `development`.\n\n- Args: root?: { type: string, name: string } (with root), packages?: string[] (with packages (or beside root)), transports?: string[], namespace?: string, name?: string; give root, or packages\n- Stores: `development`',
+        '## development\n\nComputes a development from a root or packages: its packages, namespace, transports and members, modifications included.\n\nAnswers: what one development is — its packages, namespace and transport requests, and its\nmembers — written to one resource, `<name> / development`. Use it first when the analysis is of a\ndevelopment: `corpus` and `where-used` take its URI as `development`.\n\n- Args: root?: { type: string, name: string } (with root), packages?: string[] (with packages (or beside root)), transports?: string[], namespace?: string, name?: string; give root, or packages\n- Stores: `development`',
       run: {
         model:
           "- Run: `HandlerScript({ action: 'run', runs: [{ script_uri: 'mcp-abap://library/analysis/development.js', args: { root } }] })`",
@@ -5114,280 +5085,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           "- In full: `HandlerScript({ action: 'find', query: 'development' })`",
         script:
           "- In full: `HandlerResource({ action: 'read', uri: 'mcp-abap://library/analysis/development.js' })`, its header at the top of its code",
-      },
-    },
-  },
-  {
-    group: 'analysis',
-    set: 'compact',
-    name: 'examine-change',
-    header: {
-      script: {
-        name: 'examine-change',
-        description:
-          'Assesses a change from a root and its corpus, or lists direct users for given targets: answers who uses it, inside the development and outside, and what is not known; stores the uses and the record of its runs in session resources.',
-        input: {
-          types: ['object'],
-          properties: [
-            {
-              name: 'root',
-              schema: {
-                types: ['object'],
-                properties: [
-                  { name: 'type', schema: { types: ['string'] } },
-                  { name: 'name', schema: { types: ['string'] } },
-                ],
-                required: ['type', 'name'],
-                description:
-                  "With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read.",
-              },
-            },
-            {
-              name: 'depth',
-              schema: {
-                types: ['integer'],
-                description:
-                  'At most this many hops of users (1: the direct users only); absent, the walk goes on inside the development until no new user is found (a standard first target has no development of its own unless packages, namespace or development say otherwise: its direct users are shown and not followed).',
-              },
-            },
-            {
-              name: 'targets',
-              schema: {
-                types: ['array'],
-                items: {
-                  types: ['object'],
-                  properties: [
-                    { name: 'type', schema: { types: ['string'] } },
-                    { name: 'name', schema: { types: ['string'] } },
-                  ],
-                  required: ['type', 'name'],
-                },
-                description:
-                  'With targets: the targets, each { type, name }: type CLAS, INTF, PROG, or FUNC for a function module (its name GROUP|FM, or the group found by a search).',
-              },
-            },
-          ],
-          anyOf: [{ required: ['root'] }, { required: ['targets'] }],
-          description:
-            'Give root for a change assessment or targets to list their direct users only. With root it runs corpus on the object, then impact on its index; read first what the answer names first — the overview of the uses, or the uses of the one object —, then use excerpt on the index for evidence. With targets it runs impact directly with depth 1: each use is a row with its include, line and line of code where its place is known; a use lacking a place (a use outside code, a line SAP left out) has the user alone, and the gaps say which lines are missing. Where impact fails, the corpus URIs stand with failed and gaps, as development-overview has them.',
-        },
-        inputSource: {
-          type: 'object',
-          description:
-            'Give root for a change assessment or targets to list their direct users only. With root it runs corpus on the object, then impact on its index; read first what the answer names first — the overview of the uses, or the uses of the one object —, then use excerpt on the index for evidence. With targets it runs impact directly with depth 1: each use is a row with its include, line and line of code where its place is known; a use lacking a place (a use outside code, a line SAP left out) has the user alone, and the gaps say which lines are missing. Where impact fails, the corpus URIs stand with failed and gaps, as development-overview has them.',
-          properties: {
-            root: {
-              type: 'object',
-              properties: {
-                type: { type: 'string' },
-                name: { type: 'string' },
-              },
-              required: ['type', 'name'],
-              description:
-                "With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read.",
-            },
-            depth: {
-              type: 'integer',
-              description:
-                'At most this many hops of users (1: the direct users only); absent, the walk goes on inside the development until no new user is found (a standard first target has no development of its own unless packages, namespace or development say otherwise: its direct users are shown and not followed).',
-            },
-            targets: {
-              type: 'array',
-              items: {
-                type: 'object',
-                properties: {
-                  type: { type: 'string' },
-                  name: { type: 'string' },
-                },
-                required: ['type', 'name'],
-              },
-              description:
-                'With targets: the targets, each { type, name }: type CLAS, INTF, PROG, or FUNC for a function module (its name GROUP|FM, or the group found by a search).',
-            },
-          },
-          anyOf: [{ required: ['root'] }, { required: ['targets'] }],
-        },
-        output: {
-          types: ['object'],
-          properties: [
-            {
-              name: 'summary',
-              schema: {
-                types: ['object'],
-                properties: [
-                  { name: 'unread', schema: { types: ['array'] } },
-                  {
-                    name: 'facts',
-                    schema: {
-                      types: ['object'],
-                      description:
-                        "What a reader needs first, as facts, read from what the runs stored: change (the object to change, with the development's modifications in it; { asked_for, unread } where it was not read; with targets the targets), direct_users (in_development each by name with its package and number of uses; in_modifications the standard objects that use it in lines the development modified; outside by type and package with the number of users and uses, one alone by its name), users_further (those further away, counted by hop), users_of_the_rest_of_the_corpus (those of the other objects of the corpus), evidence (what the list of users rests on) and not_known (in words: the uses in a literal alone, the calls whose target only a run knows). Whatever is counted names in all the URI that holds each one.",
-                    },
-                  },
-                  { name: 'index_uri', schema: { types: ['string'] } },
-                  { name: 'overview_uri', schema: { types: ['string'] } },
-                  { name: 'candidates_uri', schema: { types: ['string'] } },
-                  { name: 'graph_uri', schema: { types: ['string'] } },
-                  { name: 'graph_parts', schema: { types: ['array'] } },
-                  { name: 'runs', schema: { types: ['integer'] } },
-                  {
-                    name: 'failed',
-                    schema: {
-                      types: ['array'],
-                      description:
-                        "Only where a run failed: each { script, args, state, stopped_by, error }; the URIs of that run are absent, the other runs' stand.",
-                    },
-                  },
-                  {
-                    name: 'gaps',
-                    schema: {
-                      types: ['object'],
-                      description:
-                        'How many gaps each run states, by script: what it could not read; the gaps themselves are in its resource.',
-                    },
-                  },
-                  { name: 'counts', schema: { types: ['object'] } },
-                  { name: 'runs_uri', schema: { types: ['string'] } },
-                  { name: 'system', schema: { types: ['string'] } },
-                  {
-                    name: 'routes',
-                    schema: { types: ['array'], items: { enum: ['library'] } },
-                  },
-                  { name: 'resources', schema: { types: ['array'] } },
-                  { name: 'next', schema: { types: ['array'] } },
-                ],
-                required: [
-                  'runs',
-                  'counts',
-                  'gaps',
-                  'runs_uri',
-                  'routes',
-                  'resources',
-                  'next',
-                ],
-              },
-            },
-            {
-              name: 'data',
-              schema: {
-                types: ['object'],
-                properties: [{ name: 'uses', schema: { types: ['array'] } }],
-                required: ['uses'],
-              },
-            },
-          ],
-          required: ['summary', 'data'],
-          description:
-            "{ summary, data }. data: { uses }, those impact answers: { target, uses } each, one row per use with its line of code. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The facts a reader needs first (facts) and the URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the whole record of the uses, the reverse dependency graph (graph_uri, only where impact finished and the store took it whole; graph_parts, its parts in order, where the store refused it whole) —, runs (how many it made), counts (each run's counts by script), gaps (how many each run states), failed (each run that failed, with its error: its URIs are absent, the other runs' results stand; where the first run fails there is no answer but its error) and runs_uri, the record of the runs, each script with its args and the summary of its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the uses with their lines of code and the corpus overview to read, excerpt with the index filled in.",
-        },
-        outputSource: {
-          type: 'object',
-          description:
-            "{ summary, data }. data: { uses }, those impact answers: { target, uses } each, one row per use with its line of code. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The facts a reader needs first (facts) and the URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the whole record of the uses, the reverse dependency graph (graph_uri, only where impact finished and the store took it whole; graph_parts, its parts in order, where the store refused it whole) —, runs (how many it made), counts (each run's counts by script), gaps (how many each run states), failed (each run that failed, with its error: its URIs are absent, the other runs' results stand; where the first run fails there is no answer but its error) and runs_uri, the record of the runs, each script with its args and the summary of its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the uses with their lines of code and the corpus overview to read, excerpt with the index filled in.",
-          properties: {
-            summary: {
-              type: 'object',
-              properties: {
-                unread: { type: 'array' },
-                facts: {
-                  type: 'object',
-                  description:
-                    "What a reader needs first, as facts, read from what the runs stored: change (the object to change, with the development's modifications in it; { asked_for, unread } where it was not read; with targets the targets), direct_users (in_development each by name with its package and number of uses; in_modifications the standard objects that use it in lines the development modified; outside by type and package with the number of users and uses, one alone by its name), users_further (those further away, counted by hop), users_of_the_rest_of_the_corpus (those of the other objects of the corpus), evidence (what the list of users rests on) and not_known (in words: the uses in a literal alone, the calls whose target only a run knows). Whatever is counted names in all the URI that holds each one.",
-                },
-                index_uri: { type: 'string' },
-                overview_uri: { type: 'string' },
-                candidates_uri: { type: 'string' },
-                graph_uri: { type: 'string' },
-                graph_parts: { type: 'array' },
-                runs: { type: 'integer' },
-                failed: {
-                  type: 'array',
-                  description:
-                    "Only where a run failed: each { script, args, state, stopped_by, error }; the URIs of that run are absent, the other runs' stand.",
-                },
-                gaps: {
-                  type: 'object',
-                  description:
-                    'How many gaps each run states, by script: what it could not read; the gaps themselves are in its resource.',
-                },
-                counts: { type: 'object' },
-                runs_uri: { type: 'string' },
-                system: { type: 'string' },
-                routes: { type: 'array', items: { enum: ['library'] } },
-                resources: { type: 'array' },
-                next: { type: 'array' },
-              },
-              required: [
-                'runs',
-                'counts',
-                'gaps',
-                'runs_uri',
-                'routes',
-                'resources',
-                'next',
-              ],
-            },
-            data: {
-              type: 'object',
-              properties: { uses: { type: 'array' } },
-              required: ['uses'],
-            },
-          },
-          required: ['summary', 'data'],
-        },
-        tags: [
-          {
-            name: 'purpose',
-            text: 'Assesses a change to an object: who uses it, inside its development and outside, from a corpus and its reverse dependency graph.',
-          },
-          { name: 'calls', text: 'HandlerScript run' },
-          { name: 'calls', text: 'HandlerResource read' },
-          { name: 'calls', text: 'HandlerResource write' },
-          { name: 'runs', text: 'analysis/corpus' },
-          { name: 'runs', text: 'analysis/impact' },
-          { name: 'stores', text: 'corpus-index' },
-          { name: 'route', text: 'library' },
-          { name: 'set', text: 'compact' },
-          { name: 'group', text: 'analysis' },
-        ],
-      },
-      calls: [
-        { tool: 'HandlerScript', value: 'run' },
-        { tool: 'HandlerResource', value: 'read' },
-        { tool: 'HandlerResource', value: 'write' },
-      ],
-      callsWhenServed: [],
-      runs: ['analysis/corpus', 'analysis/impact'],
-      stores: ['corpus-index'],
-      rfc: [],
-      rfcWhenAllowed: [],
-      rfcWrites: [],
-      tables: [],
-      purpose:
-        'Assesses a change to an object: who uses it, inside its development and outside, from a corpus and its reverse dependency graph.',
-      routes: [{ name: 'library', needs: [] }],
-      needs: [],
-      set: 'compact',
-      group: 'analysis',
-    },
-    pieces: {
-      uri: 'mcp-abap://library/analysis/examine-change.js',
-      signature:
-        'examine-change(root?: { type, name }, depth?: integer, targets?: { type, name }[]; give root, or targets) → { summary: { unread, facts, index_uri: string, overview_uri: string, candidates_uri: string, graph_uri: string, graph_parts, runs: integer, failed, gaps, counts, runs_uri: string, system: string, routes, resources, next }, data: { uses } } — Assesses a change from a root and its corpus, or lists direct users for given targets: answers who uses it, inside the development and outside, and what is not known; stores the uses and the record of its runs in session resources.',
-      bytes: 25723,
-      block:
-        '## examine-change\n\nAssesses a change to an object: who uses it, inside its development and outside, from a corpus and its reverse dependency graph.\n\nGive `root` and optionally `depth` to run `corpus` on an object, then run `impact` on\nits index. Read first what the answer names first — the overview of the uses, or the uses of the one\nobject —, then the graph where a script needs it whole, and use `excerpt` on the index for evidence.\n\n- Args: root?: { type: string, name: string } (with root), depth?: integer, targets?: { type: string, name: string }[] (with targets); give root, or targets\n- Stores: `corpus-index`',
-      run: {
-        model:
-          "- Run: `HandlerScript({ action: 'run', runs: [{ script_uri: 'mcp-abap://library/analysis/examine-change.js', args: { root } }] })`",
-        script:
-          "- Run from a script: `mcp.call('HandlerScript', { action: 'run', runs: [{ script_uri: 'mcp-abap://library/analysis/examine-change.js', args: { root } }] })`",
-      },
-      full: {
-        model:
-          "- In full: `HandlerScript({ action: 'find', query: 'examine-change' })`",
-        script:
-          "- In full: `HandlerResource({ action: 'read', uri: 'mcp-abap://library/analysis/examine-change.js' })`, its header at the top of its code",
       },
     },
   },
@@ -5606,12 +5303,381 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
   {
     group: 'analysis',
     set: 'compact',
-    name: 'impact',
+    name: 'impact-analysis',
     header: {
       script: {
-        name: 'impact',
+        name: 'impact-analysis',
         description:
-          "Finds every object that uses the given one — a class (CLAS), interface (INTF), program (PROG), include (INCL), function module (FUNC) or group (FUGR), table (TABL/DT), structure (TABL/DS), table type (TTYP), data element (DTEL), domain (DOMA), CDS view (DDLS) or dictionary view (VIEW/DV) — and builds the finished table of the uses: object, type, package, for an include its main program as SAP's list names it, line number, the line of code and the lines that complete its statement. The script itself collects all the data — SAP's where-used list, the active source of each user, the lines that name the object — and builds the table from it: the object's type and name are all it needs, and the table is ready to report. Inside a development also who uses the users (the reverse dependency graph, the impact of a change); stores the result in session resources, returns their URIs. The users of one object with the line of each use are also the where-used list's alone: at detail full, then the users' object identifiers, two calls and no run; the script is for many objects, a corpus, a development's closure, or uses whose statements are wanted whole.",
+          "Impact analysis of one object: which objects a change of it can touch. The facts: the object with what the development modified in it, its direct users inside the development by name and outside by type and package, the standard objects that use it in modified lines, the users further away counted by hop, each use with its line of code, and what the code does not show (calls whose target only a run knows). How: reads the object and what it reaches (corpus), then takes SAP's where-used list of these objects and of their users, hop by hop inside the development (where-used). It names who can be touched, and does not check what would break; stores the uses and the record of its runs in session resources.",
+        input: {
+          types: ['object'],
+          properties: [
+            {
+              name: 'root',
+              schema: {
+                types: ['object'],
+                properties: [
+                  { name: 'type', schema: { types: ['string'] } },
+                  { name: 'name', schema: { types: ['string'] } },
+                ],
+                required: ['type', 'name'],
+                description:
+                  "The object to change, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read.",
+              },
+            },
+            {
+              name: 'depth',
+              schema: {
+                types: ['integer'],
+                description:
+                  'At most this many hops of users (1: the direct users only); absent, the walk goes on inside the development until no new user is found (a standard first target has no development of its own unless packages, namespace or development say otherwise: its direct users are shown and not followed).',
+              },
+            },
+          ],
+          required: ['root'],
+          description:
+            'One object, root. Runs corpus on it, then where-used on the index of that corpus; read first what the answer names first — the overview of the uses, or the uses of the one object —, then use excerpt on the index for evidence. The direct users of given objects alone are where-used with targets and depth 1. Where where-used fails, the corpus URIs stand with failed and gaps, as development-overview has them.',
+        },
+        inputSource: {
+          type: 'object',
+          description:
+            'One object, root. Runs corpus on it, then where-used on the index of that corpus; read first what the answer names first — the overview of the uses, or the uses of the one object —, then use excerpt on the index for evidence. The direct users of given objects alone are where-used with targets and depth 1. Where where-used fails, the corpus URIs stand with failed and gaps, as development-overview has them.',
+          properties: {
+            root: {
+              type: 'object',
+              properties: {
+                type: { type: 'string' },
+                name: { type: 'string' },
+              },
+              required: ['type', 'name'],
+              description:
+                "The object to change, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read.",
+            },
+            depth: {
+              type: 'integer',
+              description:
+                'At most this many hops of users (1: the direct users only); absent, the walk goes on inside the development until no new user is found (a standard first target has no development of its own unless packages, namespace or development say otherwise: its direct users are shown and not followed).',
+            },
+          },
+          required: ['root'],
+        },
+        output: {
+          types: ['object'],
+          properties: [
+            {
+              name: 'summary',
+              schema: {
+                types: ['object'],
+                properties: [
+                  { name: 'unread', schema: { types: ['array'] } },
+                  {
+                    name: 'facts',
+                    schema: {
+                      types: ['object'],
+                      description:
+                        "What a reader needs first, as facts, read from what the runs stored: change (the object to change, with the development's modifications in it; { asked_for, unread } where it was not read), direct_users (in_development each by name with its package and number of uses; in_modifications the standard objects that use it in lines the development modified; outside by type and package with the number of users and uses, one alone by its name), users_further (those further away, counted by hop), users_of_the_rest_of_the_corpus (those of the other objects of the corpus), evidence (what the list of users rests on) and not_known (in words: the uses in a literal alone, the calls whose target only a run knows). Whatever is counted names in all the URI that holds each one.",
+                    },
+                  },
+                  { name: 'index_uri', schema: { types: ['string'] } },
+                  { name: 'overview_uri', schema: { types: ['string'] } },
+                  { name: 'candidates_uri', schema: { types: ['string'] } },
+                  { name: 'graph_uri', schema: { types: ['string'] } },
+                  { name: 'graph_parts', schema: { types: ['array'] } },
+                  { name: 'runs', schema: { types: ['integer'] } },
+                  {
+                    name: 'failed',
+                    schema: {
+                      types: ['array'],
+                      description:
+                        "Only where a run failed: each { script, args, state, stopped_by, error }; the URIs of that run are absent, the other runs' stand.",
+                    },
+                  },
+                  {
+                    name: 'gaps',
+                    schema: {
+                      types: ['object'],
+                      description:
+                        'How many gaps each run states, by script: what it could not read; the gaps themselves are in its resource.',
+                    },
+                  },
+                  { name: 'counts', schema: { types: ['object'] } },
+                  { name: 'runs_uri', schema: { types: ['string'] } },
+                  { name: 'system', schema: { types: ['string'] } },
+                  {
+                    name: 'routes',
+                    schema: { types: ['array'], items: { enum: ['library'] } },
+                  },
+                  { name: 'resources', schema: { types: ['array'] } },
+                  { name: 'next', schema: { types: ['array'] } },
+                ],
+                required: [
+                  'runs',
+                  'counts',
+                  'gaps',
+                  'runs_uri',
+                  'routes',
+                  'resources',
+                  'next',
+                ],
+              },
+            },
+            {
+              name: 'data',
+              schema: {
+                types: ['object'],
+                properties: [{ name: 'uses', schema: { types: ['array'] } }],
+                required: ['uses'],
+              },
+            },
+          ],
+          required: ['summary', 'data'],
+          description:
+            "{ summary, data }. data: { uses }, those where-used answers: { target, uses } each, one row per use with its line of code. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The facts a reader needs first (facts) and the URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the whole record of the uses, the reverse dependency graph (graph_uri, only where where-used finished and the store took it whole; graph_parts, its parts in order, where the store refused it whole) —, runs (how many it made), counts (each run's counts by script), gaps (how many each run states), failed (each run that failed, with its error: its URIs are absent, the other runs' results stand; where the first run fails there is no answer but its error) and runs_uri, the record of the runs, each script with its args and the summary of its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the uses with their lines of code and the corpus overview to read, excerpt with the index filled in.",
+        },
+        outputSource: {
+          type: 'object',
+          description:
+            "{ summary, data }. data: { uses }, those where-used answers: { target, uses } each, one row per use with its line of code. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The facts a reader needs first (facts) and the URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the whole record of the uses, the reverse dependency graph (graph_uri, only where where-used finished and the store took it whole; graph_parts, its parts in order, where the store refused it whole) —, runs (how many it made), counts (each run's counts by script), gaps (how many each run states), failed (each run that failed, with its error: its URIs are absent, the other runs' results stand; where the first run fails there is no answer but its error) and runs_uri, the record of the runs, each script with its args and the summary of its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the uses with their lines of code and the corpus overview to read, excerpt with the index filled in.",
+          properties: {
+            summary: {
+              type: 'object',
+              properties: {
+                unread: { type: 'array' },
+                facts: {
+                  type: 'object',
+                  description:
+                    "What a reader needs first, as facts, read from what the runs stored: change (the object to change, with the development's modifications in it; { asked_for, unread } where it was not read), direct_users (in_development each by name with its package and number of uses; in_modifications the standard objects that use it in lines the development modified; outside by type and package with the number of users and uses, one alone by its name), users_further (those further away, counted by hop), users_of_the_rest_of_the_corpus (those of the other objects of the corpus), evidence (what the list of users rests on) and not_known (in words: the uses in a literal alone, the calls whose target only a run knows). Whatever is counted names in all the URI that holds each one.",
+                },
+                index_uri: { type: 'string' },
+                overview_uri: { type: 'string' },
+                candidates_uri: { type: 'string' },
+                graph_uri: { type: 'string' },
+                graph_parts: { type: 'array' },
+                runs: { type: 'integer' },
+                failed: {
+                  type: 'array',
+                  description:
+                    "Only where a run failed: each { script, args, state, stopped_by, error }; the URIs of that run are absent, the other runs' stand.",
+                },
+                gaps: {
+                  type: 'object',
+                  description:
+                    'How many gaps each run states, by script: what it could not read; the gaps themselves are in its resource.',
+                },
+                counts: { type: 'object' },
+                runs_uri: { type: 'string' },
+                system: { type: 'string' },
+                routes: { type: 'array', items: { enum: ['library'] } },
+                resources: { type: 'array' },
+                next: { type: 'array' },
+              },
+              required: [
+                'runs',
+                'counts',
+                'gaps',
+                'runs_uri',
+                'routes',
+                'resources',
+                'next',
+              ],
+            },
+            data: {
+              type: 'object',
+              properties: { uses: { type: 'array' } },
+              required: ['uses'],
+            },
+          },
+          required: ['summary', 'data'],
+        },
+        tags: [
+          {
+            name: 'purpose',
+            text: 'Finds what a change of an object can touch: its direct users and theirs, hop by hop, inside its development and outside.',
+          },
+          { name: 'calls', text: 'HandlerScript run' },
+          { name: 'calls', text: 'HandlerResource read' },
+          { name: 'calls', text: 'HandlerResource write' },
+          { name: 'runs', text: 'analysis/corpus' },
+          { name: 'runs', text: 'analysis/where-used' },
+          { name: 'stores', text: 'corpus-index' },
+          { name: 'route', text: 'library' },
+          { name: 'set', text: 'compact' },
+          { name: 'group', text: 'analysis' },
+        ],
+      },
+      calls: [
+        { tool: 'HandlerScript', value: 'run' },
+        { tool: 'HandlerResource', value: 'read' },
+        { tool: 'HandlerResource', value: 'write' },
+      ],
+      callsWhenServed: [],
+      runs: ['analysis/corpus', 'analysis/where-used'],
+      stores: ['corpus-index'],
+      rfc: [],
+      rfcWhenAllowed: [],
+      rfcWrites: [],
+      tables: [],
+      purpose:
+        'Finds what a change of an object can touch: its direct users and theirs, hop by hop, inside its development and outside.',
+      routes: [{ name: 'library', needs: [] }],
+      needs: [],
+      set: 'compact',
+      group: 'analysis',
+    },
+    pieces: {
+      uri: 'mcp-abap://library/analysis/impact-analysis.js',
+      signature:
+        "impact-analysis(root: { type, name }, depth?: integer) → { summary: { unread, facts, index_uri: string, overview_uri: string, candidates_uri: string, graph_uri: string, graph_parts, runs: integer, failed, gaps, counts, runs_uri: string, system: string, routes, resources, next }, data: { uses } } — Impact analysis of one object: which objects a change of it can touch. The facts: the object with what the development modified in it, its direct users inside the development by name and outside by type and package, the standard objects that use it in modified lines, the users further away counted by hop, each use with its line of code, and what the code does not show (calls whose target only a run knows). How: reads the object and what it reaches (corpus), then takes SAP's where-used list of these objects and of their users, hop by hop inside the development (where-used). It names who can be touched, and does not check what would break; stores the uses and the record of its runs in session resources.",
+      bytes: 24508,
+      block:
+        '## impact-analysis\n\nFinds what a change of an object can touch: its direct users and theirs, hop by hop, inside its development and outside.\n\nAnswers: what a change of one object can touch — its direct users inside the development and outside,\ntheir users hop by hop, and what the code leaves open (calls whose target only a run knows). Whether\nsomething would break stays open. Give `root` and\noptionally `depth`: it runs `corpus` on the object, then `where-used` on its index. The direct users of\ngiven objects alone are `where-used` with `targets` and `depth: 1`. Read first what the answer names first — the overview of the uses, or the uses of the one\nobject —, then the graph where a script needs it whole, and use `excerpt` on the index for evidence.\n\n- Args: root: { type: string, name: string }, depth?: integer\n- Stores: `corpus-index`',
+      run: {
+        model:
+          "- Run: `HandlerScript({ action: 'run', runs: [{ script_uri: 'mcp-abap://library/analysis/impact-analysis.js', args: { root } }] })`",
+        script:
+          "- Run from a script: `mcp.call('HandlerScript', { action: 'run', runs: [{ script_uri: 'mcp-abap://library/analysis/impact-analysis.js', args: { root } }] })`",
+      },
+      full: {
+        model:
+          "- In full: `HandlerScript({ action: 'find', query: 'impact-analysis' })`",
+        script:
+          "- In full: `HandlerResource({ action: 'read', uri: 'mcp-abap://library/analysis/impact-analysis.js' })`, its header at the top of its code",
+      },
+    },
+  },
+  {
+    group: 'analysis',
+    set: 'compact',
+    name: 'read-sapscript-form',
+    header: {
+      script: {
+        name: 'read-sapscript-form',
+        description:
+          "Reads a SAPscript form whole — header, pages, windows with their placement, paragraphs, each window's elements and INCLUDEs — and the texts its INCLUDEs name; returns { summary, data }. Does not look for where the form is used.",
+        input: {
+          types: ['object'],
+          properties: [
+            {
+              name: 'form',
+              schema: { types: ['string'], description: "The form's name." },
+            },
+            {
+              name: 'language',
+              schema: {
+                types: ['string'],
+                description:
+                  'A one-letter SAP language key: the language whose texts (TXT) are read. Absent: the language of the definition.',
+              },
+            },
+          ],
+          required: ['form'],
+          description:
+            "Reads the SAPscript form (SE71) named: its definition (DEF) and its texts (TXT) with HandlerRead, parsed here — the header, pages with their next page, windows with type, default paragraph and placement per page (a window placed on no page said so), paragraphs and character formats, the form's and pages' settings, each window's elements with their lines, and every INCLUDE with its options and the conditions it stands under, every line no rule reads named — then each text an INCLUDE names, and the form's package from TADIR where the server serves the SQL read (else named unread). Reads only. It does not look for the programs or the configuration that use the form.",
+        },
+        inputSource: {
+          type: 'object',
+          description:
+            "Reads the SAPscript form (SE71) named: its definition (DEF) and its texts (TXT) with HandlerRead, parsed here — the header, pages with their next page, windows with type, default paragraph and placement per page (a window placed on no page said so), paragraphs and character formats, the form's and pages' settings, each window's elements with their lines, and every INCLUDE with its options and the conditions it stands under, every line no rule reads named — then each text an INCLUDE names, and the form's package from TADIR where the server serves the SQL read (else named unread). Reads only. It does not look for the programs or the configuration that use the form.",
+          properties: {
+            form: { type: 'string', description: "The form's name." },
+            language: {
+              type: 'string',
+              description:
+                'A one-letter SAP language key: the language whose texts (TXT) are read. Absent: the language of the definition.',
+            },
+          },
+          required: ['form'],
+        },
+        output: {
+          types: ['object'],
+          properties: [
+            { name: 'summary', schema: { types: ['object'] } },
+            { name: 'data', schema: { types: ['object'] } },
+          ],
+          required: ['summary', 'data'],
+          description:
+            "{ summary, data }. summary: routes (adt; sql where it gave the package), reads (what was read and what was not looked for), unparsed? (how many lines no rule reads; data.unparsed names each), unread? (each { what, why, how? }), form ({ name, description, language, languages, style, start_page, default_paragraph, settings?, created_on, created_by, changed_on, changed_by, package }), pages ({ name, next, description, settings? }), windows ({ name, type (as the definition states it, MAIN for the main window, else not stated), paragraph, description, placed: [{ page, left, top, width, height }] or not_placed: true, settings?, elements: [names] }), paragraphs and character_formats (names), includes ({ window, element, line, name, object, id, language?, paragraph?, new_paragraph?, conditions? (the IF/CASE lines it stands under), state: read | not-in-language | not-in-system | filled-at-run-time (symbols names which of name, object, id, language is a symbol) | unread, languages? (held), language_note?, why? }). data: elements ({ window, element, lines: [[format, text]] as stored, without trailing blanks }, element '' the window's text before its first element), paragraphs and character_formats ({ name, description, attributes }), texts (each included text read: { object, name, id, language, title, style, form, created_on, created_by, changed_on, changed_by, lines }), unparsed? ({ part, line, format, text, why }).",
+        },
+        outputSource: {
+          type: 'object',
+          description:
+            "{ summary, data }. summary: routes (adt; sql where it gave the package), reads (what was read and what was not looked for), unparsed? (how many lines no rule reads; data.unparsed names each), unread? (each { what, why, how? }), form ({ name, description, language, languages, style, start_page, default_paragraph, settings?, created_on, created_by, changed_on, changed_by, package }), pages ({ name, next, description, settings? }), windows ({ name, type (as the definition states it, MAIN for the main window, else not stated), paragraph, description, placed: [{ page, left, top, width, height }] or not_placed: true, settings?, elements: [names] }), paragraphs and character_formats (names), includes ({ window, element, line, name, object, id, language?, paragraph?, new_paragraph?, conditions? (the IF/CASE lines it stands under), state: read | not-in-language | not-in-system | filled-at-run-time (symbols names which of name, object, id, language is a symbol) | unread, languages? (held), language_note?, why? }). data: elements ({ window, element, lines: [[format, text]] as stored, without trailing blanks }, element '' the window's text before its first element), paragraphs and character_formats ({ name, description, attributes }), texts (each included text read: { object, name, id, language, title, style, form, created_on, created_by, changed_on, changed_by, lines }), unparsed? ({ part, line, format, text, why }).",
+          properties: { summary: { type: 'object' }, data: { type: 'object' } },
+          required: ['summary', 'data'],
+        },
+        tags: [
+          {
+            name: 'purpose',
+            text: "Reads a SAPscript form's pages, windows, paragraphs, elements and INCLUDEs, and the texts it includes.",
+          },
+          { name: 'calls', text: 'HandlerRead FORM' },
+          { name: 'calls', text: 'HandlerRead STYLE' },
+          { name: 'calls', text: 'HandlerRead STANDARD_TEXT' },
+          { name: 'calls', text: 'HandlerRead LONG_TEXT' },
+          { name: 'calls', text: '[HandlerGetData]' },
+          { name: 'needs', text: 'datapreview/freestyle' },
+          { name: 'tables', text: 'TADIR' },
+          { name: 'route', text: 'adt' },
+          { name: 'route', text: 'sql' },
+          { name: 'kind', text: 'onprem' },
+          { name: 'set', text: 'compact' },
+          { name: 'group', text: 'analysis' },
+        ],
+      },
+      calls: [
+        { tool: 'HandlerRead', value: 'FORM' },
+        { tool: 'HandlerRead', value: 'STYLE' },
+        { tool: 'HandlerRead', value: 'STANDARD_TEXT' },
+        { tool: 'HandlerRead', value: 'LONG_TEXT' },
+      ],
+      callsWhenServed: ['HandlerGetData'],
+      runs: [],
+      stores: [],
+      rfc: [],
+      rfcWhenAllowed: [],
+      rfcWrites: [],
+      tables: ['TADIR'],
+      purpose:
+        "Reads a SAPscript form's pages, windows, paragraphs, elements and INCLUDEs, and the texts it includes.",
+      routes: [
+        { name: 'adt', needs: [] },
+        { name: 'sql', needs: [] },
+      ],
+      needs: ['datapreview/freestyle'],
+      kind: 'onprem',
+      set: 'compact',
+      group: 'analysis',
+    },
+    pieces: {
+      uri: 'mcp-abap://library/analysis/read-sapscript-form.js',
+      signature:
+        "read-sapscript-form(form: string, language?: string) → { summary, data } — Reads a SAPscript form whole — header, pages, windows with their placement, paragraphs, each window's elements and INCLUDEs — and the texts its INCLUDEs name; returns { summary, data }. Does not look for where the form is used.",
+      bytes: 26840,
+      block:
+        "## read-sapscript-form\n\nReads a SAPscript form's pages, windows, paragraphs, elements and INCLUDEs, and the texts it includes.\n\nAnswers: a SAPscript form whole — its header and package, settings, pages, windows with type,\ndefault paragraph and placement, paragraphs and character formats, each window's elements with their\nlines and INCLUDEs — and the texts it includes, each read, named absent or named as filled at print\ntime; every line outside its rules is named; in one run, `{ summary, data }`. Where the form is\nused is left to the development's analysis.\n\n- Args: form: string, language?: string",
+      run: {
+        model:
+          "- Run: `HandlerScript({ action: 'run', runs: [{ script_uri: 'mcp-abap://library/analysis/read-sapscript-form.js', args: { form } }] })`",
+        script:
+          "- Run from a script: `mcp.call('HandlerScript', { action: 'run', runs: [{ script_uri: 'mcp-abap://library/analysis/read-sapscript-form.js', args: { form } }] })`",
+      },
+      full: {
+        model:
+          "- In full: `HandlerScript({ action: 'find', query: 'read-sapscript-form' })`",
+        script:
+          "- In full: `HandlerResource({ action: 'read', uri: 'mcp-abap://library/analysis/read-sapscript-form.js' })`, its header at the top of its code",
+      },
+    },
+  },
+  {
+    group: 'analysis',
+    set: 'compact',
+    name: 'where-used',
+    header: {
+      script: {
+        name: 'where-used',
+        description:
+          "Finds every object that uses the given one — a class (CLAS), interface (INTF), program (PROG), include (INCL), function module (FUNC) or group (FUGR), table (TABL/DT), structure (TABL/DS), table type (TTYP), data element (DTEL), domain (DOMA), CDS view (DDLS) or dictionary view (VIEW/DV) — and builds the finished table of the uses: object, type, package, for an include its main program as SAP's list names it, line number, the line of code and the lines that complete its statement. The script itself collects all the data — SAP's where-used list, the active source of each user, the lines that name the object — and builds the table from it: the object's type and name are all it needs, and the table is ready to report. Inside a development also who uses the users (the reverse dependency graph); stores the result in session resources, returns their URIs. The users of one object with the line of each use are also the where-used list's alone: at detail full, then the users' object identifiers, two calls and no run; the script is for many objects, a corpus, a development's closure, or uses whose statements are wanted whole.",
         input: {
           types: ['object'],
           properties: [
@@ -5693,12 +5759,12 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           ],
           anyOf: [{ required: ['index'] }, { required: ['targets'] }],
           description:
-            "Who uses an object, with the line of code of each use: for a list of targets, or for the objects of a corpus, and who uses those users, up to the full closure inside a development (the reverse dependency graph, the impact of a change). Each use has its using object's type, name and package, for a using include the main program SAP's list names with it (one program, though an include can be part of several), the include, the line number, the code of that line and the lines before and after it that complete its ABAP statement. The users are SAP's where-used list: a use the list does not hold is not looked for. A line is found by the target's name in the user's active source, a literal too, so an indirect use, through a variable of the target's type, is not listed beside it. Where the source does not name the target the lines are SAP's. Use it to list every user of a class, a function module, an include, a table, …, and before a change, to see what it may touch; it collects all of it itself, so the table is final: the reads before it and after it are done. Each hop asks where-used for all its targets — a function module in its GROUP|FM form, always — in balanced groups, one call per group, the groups side by side: as many groups as the run's parallel calls (--script-parallel-calls, 16 by default), at most one per target. One call for many objects is one ADT batch, which SAP answers object after object, so the groups are what runs in parallel; a group whose call fails is the gap where_used_failed for each of its targets, the other groups' answers kept. A function module goes in a call of its own. Each target's list is read once. Then the sources the usages are in are read, each once for the hop whatever number of usages and targets it has, divided evenly over the run's parallel calls; each sends its sources' reads in one request (a read envelope, in compact a batch). An include of a function group is read alone, apart from its group. Function modules, and in core type groups, are read by themselves, as the envelopes leave them out. A Web Dynpro component, an enhancement and other types without a source tool have SAP's lines, as below. Every line that names the target — the whole word, in either case, outside a comment, a literal too — is a use, found_by name. For a usage whose source omits the target's name, or failed to read, the lines are asked from SAP by the usages' own identifiers, four to a call: found_by sap, with the element (a method) where SAP names one, whose own lines the number counts; where the source was read, the line is found from the element's first line and proved by SAP's text, and line is the include's own number; where proof fails, line is null and line_in_element SAP's number. Of the sources only the lines of the uses' statements are stored. The users that can themselves be used — classes, interfaces, programs, includes, function modules, structures, tables, table types, data elements, CDS views — are the next hop's targets; each is asked once. A use in lines the development modified has in_development true.",
+            "Who uses an object, with the line of code of each use: for a list of targets, or for the objects of a corpus, and who uses those users, up to the full closure inside a development (the reverse dependency graph). Each use has its using object's type, name and package, for a using include the main program SAP's list names with it (one program, though an include can be part of several), the include, the line number, the code of that line and the lines before and after it that complete its ABAP statement. The users are SAP's where-used list: a use the list does not hold is not looked for. A line is found by the target's name in the user's active source, a literal too, so an indirect use, through a variable of the target's type, is not listed beside it. Where the source does not name the target the lines are SAP's. Use it to list every user of a class, a function module, an include, a table, …, and before a change, to see what it may touch; it collects all of it itself, so the table is final: the reads before it and after it are done. Each hop asks where-used for all its targets — a function module in its GROUP|FM form, always — in balanced groups, one call per group, the groups side by side: as many groups as the run's parallel calls (--script-parallel-calls, 16 by default), at most one per target. One call for many objects is one ADT batch, which SAP answers object after object, so the groups are what runs in parallel; a group whose call fails is the gap where_used_failed for each of its targets, the other groups' answers kept. A function module goes in a call of its own. Each target's list is read once. Then the sources the usages are in are read, each once for the hop whatever number of usages and targets it has, divided evenly over the run's parallel calls; each sends its sources' reads in one request (a read envelope, in compact a batch). An include of a function group is read alone, apart from its group. Function modules, and in core type groups, are read by themselves, as the envelopes leave them out. A Web Dynpro component, an enhancement and other types without a source tool have SAP's lines, as below. Every line that names the target — the whole word, in either case, outside a comment, a literal too — is a use, found_by name. For a usage whose source omits the target's name, or failed to read, the lines are asked from SAP by the usages' own identifiers, four to a call: found_by sap, with the element (a method) where SAP names one, whose own lines the number counts; where the source was read, the line is found from the element's first line and proved by SAP's text, and line is the include's own number; where proof fails, line is null and line_in_element SAP's number. Of the sources only the lines of the uses' statements are stored. The users that can themselves be used — classes, interfaces, programs, includes, function modules, structures, tables, table types, data elements, CDS views — are the next hop's targets; each is asked once. A use in lines the development modified has in_development true.",
         },
         inputSource: {
           type: 'object',
           description:
-            "Who uses an object, with the line of code of each use: for a list of targets, or for the objects of a corpus, and who uses those users, up to the full closure inside a development (the reverse dependency graph, the impact of a change). Each use has its using object's type, name and package, for a using include the main program SAP's list names with it (one program, though an include can be part of several), the include, the line number, the code of that line and the lines before and after it that complete its ABAP statement. The users are SAP's where-used list: a use the list does not hold is not looked for. A line is found by the target's name in the user's active source, a literal too, so an indirect use, through a variable of the target's type, is not listed beside it. Where the source does not name the target the lines are SAP's. Use it to list every user of a class, a function module, an include, a table, …, and before a change, to see what it may touch; it collects all of it itself, so the table is final: the reads before it and after it are done. Each hop asks where-used for all its targets — a function module in its GROUP|FM form, always — in balanced groups, one call per group, the groups side by side: as many groups as the run's parallel calls (--script-parallel-calls, 16 by default), at most one per target. One call for many objects is one ADT batch, which SAP answers object after object, so the groups are what runs in parallel; a group whose call fails is the gap where_used_failed for each of its targets, the other groups' answers kept. A function module goes in a call of its own. Each target's list is read once. Then the sources the usages are in are read, each once for the hop whatever number of usages and targets it has, divided evenly over the run's parallel calls; each sends its sources' reads in one request (a read envelope, in compact a batch). An include of a function group is read alone, apart from its group. Function modules, and in core type groups, are read by themselves, as the envelopes leave them out. A Web Dynpro component, an enhancement and other types without a source tool have SAP's lines, as below. Every line that names the target — the whole word, in either case, outside a comment, a literal too — is a use, found_by name. For a usage whose source omits the target's name, or failed to read, the lines are asked from SAP by the usages' own identifiers, four to a call: found_by sap, with the element (a method) where SAP names one, whose own lines the number counts; where the source was read, the line is found from the element's first line and proved by SAP's text, and line is the include's own number; where proof fails, line is null and line_in_element SAP's number. Of the sources only the lines of the uses' statements are stored. The users that can themselves be used — classes, interfaces, programs, includes, function modules, structures, tables, table types, data elements, CDS views — are the next hop's targets; each is asked once. A use in lines the development modified has in_development true.",
+            "Who uses an object, with the line of code of each use: for a list of targets, or for the objects of a corpus, and who uses those users, up to the full closure inside a development (the reverse dependency graph). Each use has its using object's type, name and package, for a using include the main program SAP's list names with it (one program, though an include can be part of several), the include, the line number, the code of that line and the lines before and after it that complete its ABAP statement. The users are SAP's where-used list: a use the list does not hold is not looked for. A line is found by the target's name in the user's active source, a literal too, so an indirect use, through a variable of the target's type, is not listed beside it. Where the source does not name the target the lines are SAP's. Use it to list every user of a class, a function module, an include, a table, …, and before a change, to see what it may touch; it collects all of it itself, so the table is final: the reads before it and after it are done. Each hop asks where-used for all its targets — a function module in its GROUP|FM form, always — in balanced groups, one call per group, the groups side by side: as many groups as the run's parallel calls (--script-parallel-calls, 16 by default), at most one per target. One call for many objects is one ADT batch, which SAP answers object after object, so the groups are what runs in parallel; a group whose call fails is the gap where_used_failed for each of its targets, the other groups' answers kept. A function module goes in a call of its own. Each target's list is read once. Then the sources the usages are in are read, each once for the hop whatever number of usages and targets it has, divided evenly over the run's parallel calls; each sends its sources' reads in one request (a read envelope, in compact a batch). An include of a function group is read alone, apart from its group. Function modules, and in core type groups, are read by themselves, as the envelopes leave them out. A Web Dynpro component, an enhancement and other types without a source tool have SAP's lines, as below. Every line that names the target — the whole word, in either case, outside a comment, a literal too — is a use, found_by name. For a usage whose source omits the target's name, or failed to read, the lines are asked from SAP by the usages' own identifiers, four to a call: found_by sap, with the element (a method) where SAP names one, whose own lines the number counts; where the source was read, the line is found from the element's first line and proved by SAP's text, and line is the include's own number; where proof fails, line is null and line_in_element SAP's number. Of the sources only the lines of the uses' statements are stored. The users that can themselves be used — classes, interfaces, programs, includes, function modules, structures, tables, table types, data elements, CDS views — are the next hop's targets; each is asked once. A use in lines the development modified has in_development true.",
           properties: {
             index: {
               type: 'string',
@@ -5828,12 +5894,12 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           ],
           required: ['summary', 'data'],
           description:
-            "{ summary, data }. data: { uses }: { target, uses } each, one row per use as in uses_uri; empty where no user is named. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. What was found and how it was established (evidence), counts, and the URIs. uses_uri, where one target has users: all its uses, one row per use in the order of SAP's list, each { type, name, package, program, include, line, code, before, after } (a function module with its function_group): program, of a program or an include, names the program itself or the one main program SAP's list names with the include, which can be part of others too (the include's own name where SAP names no other); include is there where it is not the object itself; package_of names the main program whose package is given, where SAP names none for the include; code is the source's own line at that number, before and after the other lines of its statement, each { line, text }, absent where the statement is that line alone; left_out names the lines between that belong to other parts of a chain; note says what is not known. overview_uri, where there are several targets or packages: read it first: each target with its counts and the URI of its rows, and of its rows by the users' package, each with its size in characters; uses_uri is then the source for a script or a table a script makes. gaps_uri, where something is missing: what and why. graph_uri: the whole record for a script, JSON { targets, development, lines, nodes, edges, gaps, by_depth }, a node of a program or an include with its program, each edge { target, user, package, include, line, statement, element, found_by }, in_development true in lines the development modified in a standard object: line the number in the include, null with line_in_element (SAP's number, which may count from the start of element, a method) where the include's is not known; found_by 'name' (the line names the target), 'sap' (SAP's own line) or null (a use not in code, or a gap). graph_parts, where the store refused that record whole for its bound of one resource (not_stored: graph_not_stored with the store's words; graph_uri is then absent): the URIs of its parts in order, the first the record without its edges (where the store refused that too, without its nodes, gaps and edges, then its nodes and its gaps in { first, last, nodes } and { first, last, gaps } parts), each next { first, last, edges }, the edges first to last of it. A list of uses, the gaps or the overview the store refused whole is at its URI in pieces, { description, parts }: the URIs of its parts in order. not_stored also names each item the store refused alone (piece_not_stored), left out. The judgement of the impact is the reader's. resources lists the resources to read first with a line saying what each holds, and next the steps that read on. evidence says in sentences made from the run's counts what was established: what is missing, by name, first; the list the users come from and whether it holds as many usages as SAP counts; how many active sources were read of how many; how many lines were found and in which statements; and where the knowledge ends — the search covers SAP's list alone. counts: targets, users, edges, gaps, boundary. cautions is there only where one applies, with its number of lines: names that stand in a literal alone, lines of SAP's whose statement is unknown. The bounds of a statement are its own, from its periods, its chain colon and commas, its literals and comments; of a chain (INCLUDE: a, b.) a row has the lines of the keyword up to the colon and those of the part the use is in, left_out { first_line, last_line }. note covers a line of SAP's whose source went unread, a use outside code, a CDS source, native SQL. Where the overview is there, stored_in and next send to it first, then to the package or object needed. A record in pieces: each piece the record's other members with first, last and its list's items from first to last, halved until the store takes each (an empty list has zero pieces); the pieces' list carries not_stored too; a slice of call-graph and of dependency-graph is stored so too. graph_uri's record is <targets> / reverse dependency graph, <targets> the corpus's name or the first target; lines says how the lines were found, in words; by_depth the targets and users of each hop. A node is { id, type, name, package, depth, in_development, boundary }, a part of a Web Dynpro component named <COMPONENT>|<NAME>; an edge exists per line a user uses a target on (a use outside code, in a table or a data element, lacks the last five members and is a use, outside the gaps). The gaps by code: where_used_unserved (the corpus's enhancements SAP serves zero where-used lists for, a class enhancement; one gap names them), target_not_found, where_used_failed (SAP refused the list), usages_missing (SAP counts more usages than its list holds), user_unresolved (a usage SAP names zero objects for), package_lookup_failed (a user's or the first target's package lookup failed), lines_failed (the line read was refused, for the usages it was refused for) and line_absent (a usage lacking a line, or a statement SAP gave lacking one), the last two with the user and the addresses of its usages; and the gaps of the corpus index or the development it was given, as they state them.",
+            "{ summary, data }. data: { uses }: { target, uses } each, one row per use as in uses_uri; empty where no user is named. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. What was found and how it was established (evidence), counts, and the URIs. uses_uri, where one target has users: all its uses, one row per use in the order of SAP's list, each { type, name, package, program, include, line, code, before, after } (a function module with its function_group): program, of a program or an include, names the program itself or the one main program SAP's list names with the include, which can be part of others too (the include's own name where SAP names no other); include is there where it is not the object itself; package_of names the main program whose package is given, where SAP names none for the include; code is the source's own line at that number, before and after the other lines of its statement, each { line, text }, absent where the statement is that line alone; left_out names the lines between that belong to other parts of a chain; note says what is not known. overview_uri, where there are several targets or packages: read it first: each target with its counts and the URI of its rows, and of its rows by the users' package, each with its size in characters; uses_uri is then the source for a script or a table a script makes. gaps_uri, where something is missing: what and why. graph_uri: the whole record for a script, JSON { targets, development, lines, nodes, edges, gaps, by_depth }, a node of a program or an include with its program, each edge { target, user, package, include, line, statement, element, found_by }, in_development true in lines the development modified in a standard object: line the number in the include, null with line_in_element (SAP's number, which may count from the start of element, a method) where the include's is not known; found_by 'name' (the line names the target), 'sap' (SAP's own line) or null (a use not in code, or a gap). graph_parts, where the store refused that record whole for its bound of one resource (not_stored: graph_not_stored with the store's words; graph_uri is then absent): the URIs of its parts in order, the first the record without its edges (where the store refused that too, without its nodes, gaps and edges, then its nodes and its gaps in { first, last, nodes } and { first, last, gaps } parts), each next { first, last, edges }, the edges first to last of it. A list of uses, the gaps or the overview the store refused whole is at its URI in pieces, { description, parts }: the URIs of its parts in order. not_stored also names each item the store refused alone (piece_not_stored), left out.  resources lists the resources to read first with a line saying what each holds, and next the steps that read on. evidence says in sentences made from the run's counts what was established: what is missing, by name, first; the list the users come from and whether it holds as many usages as SAP counts; how many active sources were read of how many; how many lines were found and in which statements; and where the knowledge ends — the search covers SAP's list alone. counts: targets, users, edges, gaps, boundary. cautions is there only where one applies, with its number of lines: names that stand in a literal alone, lines of SAP's whose statement is unknown. The bounds of a statement are its own, from its periods, its chain colon and commas, its literals and comments; of a chain (INCLUDE: a, b.) a row has the lines of the keyword up to the colon and those of the part the use is in, left_out { first_line, last_line }. note covers a line of SAP's whose source went unread, a use outside code, a CDS source, native SQL. Where the overview is there, stored_in and next send to it first, then to the package or object needed. A record in pieces: each piece the record's other members with first, last and its list's items from first to last, halved until the store takes each (an empty list has zero pieces); the pieces' list carries not_stored too; a slice of call-graph and of dependency-graph is stored so too. graph_uri's record is <targets> / reverse dependency graph, <targets> the corpus's name or the first target; lines says how the lines were found, in words; by_depth the targets and users of each hop. A node is { id, type, name, package, depth, in_development, boundary }, a part of a Web Dynpro component named <COMPONENT>|<NAME>; an edge exists per line a user uses a target on (a use outside code, in a table or a data element, lacks the last five members and is a use, outside the gaps). The gaps by code: where_used_unserved (the corpus's enhancements SAP serves zero where-used lists for, a class enhancement; one gap names them), target_not_found, where_used_failed (SAP refused the list), usages_missing (SAP counts more usages than its list holds), user_unresolved (a usage SAP names zero objects for), package_lookup_failed (a user's or the first target's package lookup failed), lines_failed (the line read was refused, for the usages it was refused for) and line_absent (a usage lacking a line, or a statement SAP gave lacking one), the last two with the user and the addresses of its usages; and the gaps of the corpus index or the development it was given, as they state them.",
         },
         outputSource: {
           type: 'object',
           description:
-            "{ summary, data }. data: { uses }: { target, uses } each, one row per use as in uses_uri; empty where no user is named. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. What was found and how it was established (evidence), counts, and the URIs. uses_uri, where one target has users: all its uses, one row per use in the order of SAP's list, each { type, name, package, program, include, line, code, before, after } (a function module with its function_group): program, of a program or an include, names the program itself or the one main program SAP's list names with the include, which can be part of others too (the include's own name where SAP names no other); include is there where it is not the object itself; package_of names the main program whose package is given, where SAP names none for the include; code is the source's own line at that number, before and after the other lines of its statement, each { line, text }, absent where the statement is that line alone; left_out names the lines between that belong to other parts of a chain; note says what is not known. overview_uri, where there are several targets or packages: read it first: each target with its counts and the URI of its rows, and of its rows by the users' package, each with its size in characters; uses_uri is then the source for a script or a table a script makes. gaps_uri, where something is missing: what and why. graph_uri: the whole record for a script, JSON { targets, development, lines, nodes, edges, gaps, by_depth }, a node of a program or an include with its program, each edge { target, user, package, include, line, statement, element, found_by }, in_development true in lines the development modified in a standard object: line the number in the include, null with line_in_element (SAP's number, which may count from the start of element, a method) where the include's is not known; found_by 'name' (the line names the target), 'sap' (SAP's own line) or null (a use not in code, or a gap). graph_parts, where the store refused that record whole for its bound of one resource (not_stored: graph_not_stored with the store's words; graph_uri is then absent): the URIs of its parts in order, the first the record without its edges (where the store refused that too, without its nodes, gaps and edges, then its nodes and its gaps in { first, last, nodes } and { first, last, gaps } parts), each next { first, last, edges }, the edges first to last of it. A list of uses, the gaps or the overview the store refused whole is at its URI in pieces, { description, parts }: the URIs of its parts in order. not_stored also names each item the store refused alone (piece_not_stored), left out. The judgement of the impact is the reader's. resources lists the resources to read first with a line saying what each holds, and next the steps that read on. evidence says in sentences made from the run's counts what was established: what is missing, by name, first; the list the users come from and whether it holds as many usages as SAP counts; how many active sources were read of how many; how many lines were found and in which statements; and where the knowledge ends — the search covers SAP's list alone. counts: targets, users, edges, gaps, boundary. cautions is there only where one applies, with its number of lines: names that stand in a literal alone, lines of SAP's whose statement is unknown. The bounds of a statement are its own, from its periods, its chain colon and commas, its literals and comments; of a chain (INCLUDE: a, b.) a row has the lines of the keyword up to the colon and those of the part the use is in, left_out { first_line, last_line }. note covers a line of SAP's whose source went unread, a use outside code, a CDS source, native SQL. Where the overview is there, stored_in and next send to it first, then to the package or object needed. A record in pieces: each piece the record's other members with first, last and its list's items from first to last, halved until the store takes each (an empty list has zero pieces); the pieces' list carries not_stored too; a slice of call-graph and of dependency-graph is stored so too. graph_uri's record is <targets> / reverse dependency graph, <targets> the corpus's name or the first target; lines says how the lines were found, in words; by_depth the targets and users of each hop. A node is { id, type, name, package, depth, in_development, boundary }, a part of a Web Dynpro component named <COMPONENT>|<NAME>; an edge exists per line a user uses a target on (a use outside code, in a table or a data element, lacks the last five members and is a use, outside the gaps). The gaps by code: where_used_unserved (the corpus's enhancements SAP serves zero where-used lists for, a class enhancement; one gap names them), target_not_found, where_used_failed (SAP refused the list), usages_missing (SAP counts more usages than its list holds), user_unresolved (a usage SAP names zero objects for), package_lookup_failed (a user's or the first target's package lookup failed), lines_failed (the line read was refused, for the usages it was refused for) and line_absent (a usage lacking a line, or a statement SAP gave lacking one), the last two with the user and the addresses of its usages; and the gaps of the corpus index or the development it was given, as they state them.",
+            "{ summary, data }. data: { uses }: { target, uses } each, one row per use as in uses_uri; empty where no user is named. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. What was found and how it was established (evidence), counts, and the URIs. uses_uri, where one target has users: all its uses, one row per use in the order of SAP's list, each { type, name, package, program, include, line, code, before, after } (a function module with its function_group): program, of a program or an include, names the program itself or the one main program SAP's list names with the include, which can be part of others too (the include's own name where SAP names no other); include is there where it is not the object itself; package_of names the main program whose package is given, where SAP names none for the include; code is the source's own line at that number, before and after the other lines of its statement, each { line, text }, absent where the statement is that line alone; left_out names the lines between that belong to other parts of a chain; note says what is not known. overview_uri, where there are several targets or packages: read it first: each target with its counts and the URI of its rows, and of its rows by the users' package, each with its size in characters; uses_uri is then the source for a script or a table a script makes. gaps_uri, where something is missing: what and why. graph_uri: the whole record for a script, JSON { targets, development, lines, nodes, edges, gaps, by_depth }, a node of a program or an include with its program, each edge { target, user, package, include, line, statement, element, found_by }, in_development true in lines the development modified in a standard object: line the number in the include, null with line_in_element (SAP's number, which may count from the start of element, a method) where the include's is not known; found_by 'name' (the line names the target), 'sap' (SAP's own line) or null (a use not in code, or a gap). graph_parts, where the store refused that record whole for its bound of one resource (not_stored: graph_not_stored with the store's words; graph_uri is then absent): the URIs of its parts in order, the first the record without its edges (where the store refused that too, without its nodes, gaps and edges, then its nodes and its gaps in { first, last, nodes } and { first, last, gaps } parts), each next { first, last, edges }, the edges first to last of it. A list of uses, the gaps or the overview the store refused whole is at its URI in pieces, { description, parts }: the URIs of its parts in order. not_stored also names each item the store refused alone (piece_not_stored), left out.  resources lists the resources to read first with a line saying what each holds, and next the steps that read on. evidence says in sentences made from the run's counts what was established: what is missing, by name, first; the list the users come from and whether it holds as many usages as SAP counts; how many active sources were read of how many; how many lines were found and in which statements; and where the knowledge ends — the search covers SAP's list alone. counts: targets, users, edges, gaps, boundary. cautions is there only where one applies, with its number of lines: names that stand in a literal alone, lines of SAP's whose statement is unknown. The bounds of a statement are its own, from its periods, its chain colon and commas, its literals and comments; of a chain (INCLUDE: a, b.) a row has the lines of the keyword up to the colon and those of the part the use is in, left_out { first_line, last_line }. note covers a line of SAP's whose source went unread, a use outside code, a CDS source, native SQL. Where the overview is there, stored_in and next send to it first, then to the package or object needed. A record in pieces: each piece the record's other members with first, last and its list's items from first to last, halved until the store takes each (an empty list has zero pieces); the pieces' list carries not_stored too; a slice of call-graph and of dependency-graph is stored so too. graph_uri's record is <targets> / reverse dependency graph, <targets> the corpus's name or the first target; lines says how the lines were found, in words; by_depth the targets and users of each hop. A node is { id, type, name, package, depth, in_development, boundary }, a part of a Web Dynpro component named <COMPONENT>|<NAME>; an edge exists per line a user uses a target on (a use outside code, in a table or a data element, lacks the last five members and is a use, outside the gaps). The gaps by code: where_used_unserved (the corpus's enhancements SAP serves zero where-used lists for, a class enhancement; one gap names them), target_not_found, where_used_failed (SAP refused the list), usages_missing (SAP counts more usages than its list holds), user_unresolved (a usage SAP names zero objects for), package_lookup_failed (a user's or the first target's package lookup failed), lines_failed (the line read was refused, for the usages it was refused for) and line_absent (a usage lacking a line, or a statement SAP gave lacking one), the last two with the user and the addresses of its usages; and the gaps of the corpus index or the development it was given, as they state them.",
           properties: {
             summary: {
               type: 'object',
@@ -5932,147 +5998,23 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       group: 'analysis',
     },
     pieces: {
-      uri: 'mcp-abap://library/analysis/impact.js',
+      uri: 'mcp-abap://library/analysis/where-used.js',
       signature:
-        "impact(index?, targets?: {…}[], development?, packages?: string[], transports?: string[], namespace?, depth?: integer; give index, or targets) → { summary: { unread, evidence: string, cautions, uses_uri: string, overview_uri: string, gaps_uri: string, graph_uri: string, graph_parts, not_stored, targets: integer, users: integer, edges: integer, gaps: integer, boundary: integer, routes, resources, next }, data: { uses } } — Finds every object that uses the given one — a class (CLAS), interface (INTF), program (PROG), include (INCL), function module (FUNC) or group (FUGR), table (TABL/DT), structure (TABL/DS), table type (TTYP), data element (DTEL), domain (DOMA), CDS view (DDLS) or dictionary view (VIEW/DV) — and builds the finished table of the uses: object, type, package, for an include its main program as SAP's list names it, line number, the line of code and the lines that complete its statement. The script itself collects all the data — SAP's where-used list, the active source of each user, the lines that name the object — and builds the table from it: the object's type and name are all it needs, and the table is ready to report. Inside a development also who uses the users (the reverse dependency graph, the impact of a change); stores the result in session resources, returns their URIs. The users of one object with the line of each use are also the where-used list's alone: at detail full, then the users' object identifiers, two calls and no run; the script is for many objects, a corpus, a development's closure, or uses whose statements are wanted whole.",
-      bytes: 106106,
+        "where-used(index?, targets?: {…}[], development?, packages?: string[], transports?: string[], namespace?, depth?: integer; give index, or targets) → { summary: { unread, evidence: string, cautions, uses_uri: string, overview_uri: string, gaps_uri: string, graph_uri: string, graph_parts, not_stored, targets: integer, users: integer, edges: integer, gaps: integer, boundary: integer, routes, resources, next }, data: { uses } } — Finds every object that uses the given one — a class (CLAS), interface (INTF), program (PROG), include (INCL), function module (FUNC) or group (FUGR), table (TABL/DT), structure (TABL/DS), table type (TTYP), data element (DTEL), domain (DOMA), CDS view (DDLS) or dictionary view (VIEW/DV) — and builds the finished table of the uses: object, type, package, for an include its main program as SAP's list names it, line number, the line of code and the lines that complete its statement. The script itself collects all the data — SAP's where-used list, the active source of each user, the lines that name the object — and builds the table from it: the object's type and name are all it needs, and the table is ready to report. Inside a development also who uses the users (the reverse dependency graph); stores the result in session resources, returns their URIs. The users of one object with the line of each use are also the where-used list's alone: at detail full, then the users' object identifiers, two calls and no run; the script is for many objects, a corpus, a development's closure, or uses whose statements are wanted whole.",
+      bytes: 106018,
       block:
-        '## impact\n\nFinds every user of an object, each use with its place in the code, and inside a development who uses the users.\n\nAnswers: who uses an object, each use with its line number and its line of code — and, for a\ndevelopment, what uses its objects, what uses those, and so on: the reverse dependency graph. Use it\nto list every user of a class, a function module, an include, a table, …, and before a change, to\nsee what it may touch. The script collects all of it itself — SAP\'s where-used list, the sources of\nthe users, the lines — and builds the finished table, the last read of SAP for it. The judgement of\nthe impact stays with the reader.\n\n- Args: index?: string (with index), targets?: { type: string, name: string, container?: "program"|"function_group" }[] (with targets), development?: string, packages?: string[] (with a scope), transports?: string[] (with a scope), namespace?: string (with a scope), depth?: integer; give index, or targets',
+        '## where-used\n\nFinds every user of an object, each use with its place in the code, and inside a development who uses the users.\n\nAnswers: who uses an object, each use with its line number and its line of code — and, for a\ndevelopment, what uses its objects, what uses those, and so on: the reverse dependency graph. Use it\nto list every user of a class, a function module, an include, a table, …, and before a change, to\nsee what it may touch. The script collects all of it itself — SAP\'s where-used list, the sources of\nthe users, the lines — and builds the finished table, the last read of SAP for it.\n\n- Args: index?: string (with index), targets?: { type: string, name: string, container?: "program"|"function_group" }[] (with targets), development?: string, packages?: string[] (with a scope), transports?: string[] (with a scope), namespace?: string (with a scope), depth?: integer; give index, or targets',
       run: {
         model:
-          "- Run: `HandlerScript({ action: 'run', runs: [{ script_uri: 'mcp-abap://library/analysis/impact.js', args: { index } }] })`",
+          "- Run: `HandlerScript({ action: 'run', runs: [{ script_uri: 'mcp-abap://library/analysis/where-used.js', args: { index } }] })`",
         script:
-          "- Run from a script: `mcp.call('HandlerScript', { action: 'run', runs: [{ script_uri: 'mcp-abap://library/analysis/impact.js', args: { index } }] })`",
+          "- Run from a script: `mcp.call('HandlerScript', { action: 'run', runs: [{ script_uri: 'mcp-abap://library/analysis/where-used.js', args: { index } }] })`",
       },
       full: {
         model:
-          "- In full: `HandlerScript({ action: 'find', query: 'impact' })`",
+          "- In full: `HandlerScript({ action: 'find', query: 'where-used' })`",
         script:
-          "- In full: `HandlerResource({ action: 'read', uri: 'mcp-abap://library/analysis/impact.js' })`, its header at the top of its code",
-      },
-    },
-  },
-  {
-    group: 'analysis',
-    set: 'compact',
-    name: 'read-sapscript-form',
-    header: {
-      script: {
-        name: 'read-sapscript-form',
-        description:
-          "Reads a SAPscript form whole — header, pages, windows with their placement, paragraphs, each window's elements and INCLUDEs — and the texts its INCLUDEs name; returns { summary, data }. Does not look for where the form is used.",
-        input: {
-          types: ['object'],
-          properties: [
-            {
-              name: 'form',
-              schema: { types: ['string'], description: "The form's name." },
-            },
-            {
-              name: 'language',
-              schema: {
-                types: ['string'],
-                description:
-                  'A one-letter SAP language key: the language whose texts (TXT) are read. Absent: the language of the definition.',
-              },
-            },
-          ],
-          required: ['form'],
-          description:
-            "Reads the SAPscript form (SE71) named: its definition (DEF) and its texts (TXT) with HandlerRead, parsed here — the header, pages with their next page, windows with type, default paragraph and placement per page (a window placed on no page said so), paragraphs and character formats, the form's and pages' settings, each window's elements with their lines, and every INCLUDE with its options and the conditions it stands under, every line no rule reads named — then each text an INCLUDE names, and the form's package from TADIR where the server serves the SQL read (else named unread). Reads only. It does not look for the programs or the configuration that use the form.",
-        },
-        inputSource: {
-          type: 'object',
-          description:
-            "Reads the SAPscript form (SE71) named: its definition (DEF) and its texts (TXT) with HandlerRead, parsed here — the header, pages with their next page, windows with type, default paragraph and placement per page (a window placed on no page said so), paragraphs and character formats, the form's and pages' settings, each window's elements with their lines, and every INCLUDE with its options and the conditions it stands under, every line no rule reads named — then each text an INCLUDE names, and the form's package from TADIR where the server serves the SQL read (else named unread). Reads only. It does not look for the programs or the configuration that use the form.",
-          properties: {
-            form: { type: 'string', description: "The form's name." },
-            language: {
-              type: 'string',
-              description:
-                'A one-letter SAP language key: the language whose texts (TXT) are read. Absent: the language of the definition.',
-            },
-          },
-          required: ['form'],
-        },
-        output: {
-          types: ['object'],
-          properties: [
-            { name: 'summary', schema: { types: ['object'] } },
-            { name: 'data', schema: { types: ['object'] } },
-          ],
-          required: ['summary', 'data'],
-          description:
-            "{ summary, data }. summary: routes (adt; sql where it gave the package), reads (what was read and what was not looked for), unparsed? (how many lines no rule reads; data.unparsed names each), unread? (each { what, why, how? }), form ({ name, description, language, languages, style, start_page, default_paragraph, settings?, created_on, created_by, changed_on, changed_by, package }), pages ({ name, next, description, settings? }), windows ({ name, type (as the definition states it, MAIN for the main window, else not stated), paragraph, description, placed: [{ page, left, top, width, height }] or not_placed: true, settings?, elements: [names] }), paragraphs and character_formats (names), includes ({ window, element, line, name, object, id, language?, paragraph?, new_paragraph?, conditions? (the IF/CASE lines it stands under), state: read | not-in-language | not-in-system | filled-at-run-time (symbols names which of name, object, id, language is a symbol) | unread, languages? (held), language_note?, why? }). data: elements ({ window, element, lines: [[format, text]] as stored, without trailing blanks }, element '' the window's text before its first element), paragraphs and character_formats ({ name, description, attributes }), texts (each included text read: { object, name, id, language, title, style, form, created_on, created_by, changed_on, changed_by, lines }), unparsed? ({ part, line, format, text, why }).",
-        },
-        outputSource: {
-          type: 'object',
-          description:
-            "{ summary, data }. summary: routes (adt; sql where it gave the package), reads (what was read and what was not looked for), unparsed? (how many lines no rule reads; data.unparsed names each), unread? (each { what, why, how? }), form ({ name, description, language, languages, style, start_page, default_paragraph, settings?, created_on, created_by, changed_on, changed_by, package }), pages ({ name, next, description, settings? }), windows ({ name, type (as the definition states it, MAIN for the main window, else not stated), paragraph, description, placed: [{ page, left, top, width, height }] or not_placed: true, settings?, elements: [names] }), paragraphs and character_formats (names), includes ({ window, element, line, name, object, id, language?, paragraph?, new_paragraph?, conditions? (the IF/CASE lines it stands under), state: read | not-in-language | not-in-system | filled-at-run-time (symbols names which of name, object, id, language is a symbol) | unread, languages? (held), language_note?, why? }). data: elements ({ window, element, lines: [[format, text]] as stored, without trailing blanks }, element '' the window's text before its first element), paragraphs and character_formats ({ name, description, attributes }), texts (each included text read: { object, name, id, language, title, style, form, created_on, created_by, changed_on, changed_by, lines }), unparsed? ({ part, line, format, text, why }).",
-          properties: { summary: { type: 'object' }, data: { type: 'object' } },
-          required: ['summary', 'data'],
-        },
-        tags: [
-          {
-            name: 'purpose',
-            text: "Reads a SAPscript form's pages, windows, paragraphs, elements and INCLUDEs, and the texts it includes.",
-          },
-          { name: 'calls', text: 'HandlerRead FORM' },
-          { name: 'calls', text: 'HandlerRead STYLE' },
-          { name: 'calls', text: 'HandlerRead STANDARD_TEXT' },
-          { name: 'calls', text: 'HandlerRead LONG_TEXT' },
-          { name: 'calls', text: '[HandlerGetData]' },
-          { name: 'needs', text: 'datapreview/freestyle' },
-          { name: 'tables', text: 'TADIR' },
-          { name: 'route', text: 'adt' },
-          { name: 'route', text: 'sql' },
-          { name: 'kind', text: 'onprem' },
-          { name: 'set', text: 'compact' },
-          { name: 'group', text: 'analysis' },
-        ],
-      },
-      calls: [
-        { tool: 'HandlerRead', value: 'FORM' },
-        { tool: 'HandlerRead', value: 'STYLE' },
-        { tool: 'HandlerRead', value: 'STANDARD_TEXT' },
-        { tool: 'HandlerRead', value: 'LONG_TEXT' },
-      ],
-      callsWhenServed: ['HandlerGetData'],
-      runs: [],
-      stores: [],
-      rfc: [],
-      rfcWhenAllowed: [],
-      rfcWrites: [],
-      tables: ['TADIR'],
-      purpose:
-        "Reads a SAPscript form's pages, windows, paragraphs, elements and INCLUDEs, and the texts it includes.",
-      routes: [
-        { name: 'adt', needs: [] },
-        { name: 'sql', needs: [] },
-      ],
-      needs: ['datapreview/freestyle'],
-      kind: 'onprem',
-      set: 'compact',
-      group: 'analysis',
-    },
-    pieces: {
-      uri: 'mcp-abap://library/analysis/read-sapscript-form.js',
-      signature:
-        "read-sapscript-form(form: string, language?: string) → { summary, data } — Reads a SAPscript form whole — header, pages, windows with their placement, paragraphs, each window's elements and INCLUDEs — and the texts its INCLUDEs name; returns { summary, data }. Does not look for where the form is used.",
-      bytes: 26840,
-      block:
-        "## read-sapscript-form\n\nReads a SAPscript form's pages, windows, paragraphs, elements and INCLUDEs, and the texts it includes.\n\nAnswers: a SAPscript form whole — its header and package, settings, pages, windows with type,\ndefault paragraph and placement, paragraphs and character formats, each window's elements with their\nlines and INCLUDEs — and the texts it includes, each read, named absent or named as filled at print\ntime; every line outside its rules is named; in one run, `{ summary, data }`. Where the form is\nused is left to the development's analysis.\n\n- Args: form: string, language?: string",
-      run: {
-        model:
-          "- Run: `HandlerScript({ action: 'run', runs: [{ script_uri: 'mcp-abap://library/analysis/read-sapscript-form.js', args: { form } }] })`",
-        script:
-          "- Run from a script: `mcp.call('HandlerScript', { action: 'run', runs: [{ script_uri: 'mcp-abap://library/analysis/read-sapscript-form.js', args: { form } }] })`",
-      },
-      full: {
-        model:
-          "- In full: `HandlerScript({ action: 'find', query: 'read-sapscript-form' })`",
-        script:
-          "- In full: `HandlerResource({ action: 'read', uri: 'mcp-abap://library/analysis/read-sapscript-form.js' })`, its header at the top of its code",
+          "- In full: `HandlerResource({ action: 'read', uri: 'mcp-abap://library/analysis/where-used.js' })`, its header at the top of its code",
       },
     },
   },
@@ -14569,8 +14511,8 @@ export const SHIPPED_USE_PIECES: Readonly<Record<string, UsePieces>> = {
         text: '## composition: development-overview, development, corpus, call-graph, dependency-graph\n\nThe package branch passes the development inventory URI to the corpus. All scopes\npass the corpus index URI to both graphs.\n',
       },
       {
-        scripts: ['examine-change', 'corpus', 'impact'],
-        text: '## composition: examine-change, corpus, impact\n\nThe root branch passes the corpus index to the impact script. The list-only branch\npasses the targets directly to the impact script.\n',
+        scripts: ['impact-analysis', 'corpus', 'where-used'],
+        text: '## composition: impact-analysis, corpus, where-used\n\n`impact-analysis` passes its `root` to `corpus`, then the corpus index to `where-used` with its `depth`.\n',
       },
       {
         scripts: ['corpus', 'dependency-graph'],
@@ -14585,12 +14527,12 @@ export const SHIPPED_USE_PIECES: Readonly<Record<string, UsePieces>> = {
         text: "## composition: corpus, dependency-graph, call-graph, excerpt\n\nDocumenting a development: run `corpus` with `root` (from its report or main object) or with\n`transport` (its request), then `dependency-graph` and `call-graph` on the `index_uri` it answered,\nand `excerpt` on the same index for the evidence — the lines each point of the documentation rests\non, with their includes and lines. The index is all that passes between them; the graphs and the\nexcerpts read only the corpus's resources, so the three take the corpus index alone and go together in one\n`RunScripts` call (`HandlerScript` `run` on compact). The chain leaves in resources the corpus, the two graphs\nand `<corpus> / excerpts`.\n",
       },
       {
-        scripts: ['development', 'corpus', 'impact'],
-        text: "## composition: development, corpus, impact\n\nA development analysed whole: run `development` (its root or packages), then `corpus` with the\n`development_uri` it answered — its own code, its modifications and enhancements —, and `impact`\nwith the same `development` and the corpus's `index_uri` for what uses it. The requests its marks\nname are checked once, by `development`; the corpus and the impact reuse that.\n",
+        scripts: ['development', 'corpus', 'where-used'],
+        text: "## composition: development, corpus, where-used\n\nA development analysed whole: run `development` (its root or packages), then `corpus` with the\n`development_uri` it answered — its own code, its modifications and enhancements —, and `where-used`\nwith the same `development` and the corpus's `index_uri` for what uses it. The requests its marks\nname are checked once, by `development`; the corpus and `where-used` reuse that.\n",
       },
       {
-        scripts: ['corpus', 'impact', 'excerpt'],
-        text: '## composition: corpus, impact, excerpt\n\nThe impact of a development: run `corpus` (`transport`, `root` or `objects`) on it, then `impact`\nwith the `index_uri` it answered — the reverse dependency graph of its objects —, and `excerpt` on\nthe same index for the lines of the development that the users depend on: both take the corpus\nindex alone and go together in one `RunScripts` call (`HandlerScript` `run` on compact). The chain leaves in\nresources the corpus, `<corpus> / reverse dependency graph` and `<corpus> / excerpts`; the uses in\nthe reverse graph name their own includes and lines.\n',
+        scripts: ['corpus', 'where-used', 'excerpt'],
+        text: '## composition: corpus, where-used, excerpt\n\nThe impact of a development: run `corpus` (`transport`, `root` or `objects`) on it, then `where-used`\nwith the `index_uri` it answered — the reverse dependency graph of its objects —, and `excerpt` on\nthe same index for the lines of the development that the users depend on: both take the corpus\nindex alone and go together in one `RunScripts` call (`HandlerScript` `run` on compact). The chain leaves in\nresources the corpus, `<corpus> / reverse dependency graph` and `<corpus> / excerpts`; the uses in\nthe reverse graph name their own includes and lines.\n',
       },
       {
         scripts: ['classes', 'excerpt'],

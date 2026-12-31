@@ -65,7 +65,7 @@ export const READING_PAGES: readonly Page[] = [
         needs: [{ library: true }, RUN_SCRIPT, { codeRuns: true }],
         see: [
           { script: 'analysis/development-overview' },
-          { script: 'analysis/examine-change' },
+          { script: 'analysis/impact-analysis' },
           { script: 'analysis/corpus' },
           { script: 'analysis/classes' },
         ],

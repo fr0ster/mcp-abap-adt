@@ -1,5 +1,5 @@
 /**
- * `analysis/impact.js`, live, on premise: the stdio binaries of core and
+ * `analysis/where-used.js`, live, on premise: the stdio binaries of core and
  * compact, each started from the build with `--set=rw --profile=analysis`
  * alone (`analysisScripts.ts`), list the users of the class
  * `CLAS ZCL_ZAA_KEYBOARD` (`targets`, `depth: 1`). Each fact is checked
@@ -67,7 +67,7 @@ function impactCases(
     const factsServer = facts();
     if (started === undefined || factsServer === undefined) return undefined;
     const want = await whereUsedUsers(factsServer, 'CLAS/OC', TARGET.name);
-    const result = await analysisRun(started, 'impact', {
+    const result = await analysisRun(started, 'where-used', {
       targets: [TARGET],
       depth: 1,
     });
@@ -136,7 +136,7 @@ function impactCases(
     const ran = await run();
     if (ran === undefined) return;
     assertNamesGaps(
-      'impact',
+      'where-used',
       ran.result,
       listOf(member(ran.graph, 'gaps'), 'gaps'),
     );
@@ -146,7 +146,7 @@ function impactCases(
     const ran = await run();
     if (ran === undefined) return;
     assertSaysIncompleteFirst(
-      'impact',
+      'where-used',
       ran.result,
       listOf(member(ran.graph, 'gaps'), 'gaps'),
     );

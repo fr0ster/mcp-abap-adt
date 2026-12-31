@@ -478,7 +478,7 @@ for (const set of SETS) {
       'dependency-graph',
       'call-graph',
       'excerpt',
-      'impact',
+      'where-used',
     ]) {
       it(`${name}: one key with a bound of 1; calls in flight together on distinct keys with a bound of 3`, async () => {
         /** The script's args, its corpus built first where it reads one. */
@@ -487,7 +487,7 @@ for (const set of SETS) {
           const index = await indexOn(set, server);
           if (name === 'excerpt')
             return { index, take: [{ pattern: 'WRITE' }] };
-          if (name === 'impact') {
+          if (name === 'where-used') {
             return {
               targets: [
                 { type: 'CLAS', name: 'ZCL_FIX_B' },
@@ -1147,7 +1147,7 @@ for (const set of SETS) {
           'development_uri',
         ],
         [
-          'impact',
+          'where-used',
           { targets: [{ type: 'PROG', name: 'ZROOT' }], depth: 1 },
           'graph_uri',
         ],
@@ -1523,14 +1523,14 @@ for (const set of SETS) {
 }
 
 for (const set of SETS) {
-  describe(`analysis/${set}/impact.js`, () => {
+  describe(`analysis/${set}/where-used.js`, () => {
     /** The reverse graph of `args` on `server`, and the answer. */
     async function impactOf(
       server: FixtureServer,
       args: JsonObject,
     ): Promise<{ graph: JsonObject; answer: JsonObject; description: string }> {
       const answer = summaryOf(
-        await runScript(codeOf(set, 'impact'), args, server),
+        await runScript(codeOf(set, 'where-used'), args, server),
       );
       const uri = stringOf(answer.graph_uri);
       return {
@@ -1660,7 +1660,7 @@ for (const set of SETS) {
       );
       assert.equal(listOf(graph.edges).length, 2);
       for (const tool of toolsCalled(server)) {
-        assert.ok(declared(set, 'impact').includes(tool), tool);
+        assert.ok(declared(set, 'where-used').includes(tool), tool);
       }
     });
 
@@ -1742,7 +1742,7 @@ for (const set of SETS) {
         ],
       ] as const) {
         const server = new FixtureServer();
-        await runScript(codeOf(set, 'impact'), FIVE, server, bound);
+        await runScript(codeOf(set, 'where-used'), FIVE, server, bound);
         assert.deepEqual(groupsOf(server), expected, `bound ${bound}`);
         if (bound > 1) {
           assert.ok(
@@ -1767,8 +1767,8 @@ for (const set of SETS) {
           ['FUGR/FF ZFG|Z_FM', 'PROG/P ZROOT'],
         ],
       );
-      await sameAsOneKey(set, 'impact', FIVE);
-      await sameAsOneKey(set, 'impact', {
+      await sameAsOneKey(set, 'where-used', FIVE);
+      await sameAsOneKey(set, 'where-used', {
         targets: listOf(FIVE.targets),
         depth: 2,
       });
@@ -1811,7 +1811,7 @@ for (const set of SETS) {
       const graphAt = async (bound: number): Promise<JsonObject> => {
         const server = new RefusingServer();
         const answer = summaryOf(
-          await runScript(codeOf(set, 'impact'), args, server, bound),
+          await runScript(codeOf(set, 'where-used'), args, server, bound),
         );
         return resourceJson(server, stringOf(answer.graph_uri));
       };
@@ -2326,7 +2326,7 @@ for (const set of SETS) {
       const server = new FixtureServer();
       const answer = summaryOf(
         await runScript(
-          codeOf(set, 'impact'),
+          codeOf(set, 'where-used'),
           {
             targets: [{ type: 'CLAS', name: 'ZCL_FIX_B' }],
             ...DEVELOPMENT,
@@ -2347,7 +2347,7 @@ for (const set of SETS) {
       const { answer: development } = await developmentOn(set, server);
       const answer = summaryOf(
         await runScript(
-          codeOf(set, 'impact'),
+          codeOf(set, 'where-used'),
           {
             targets: [{ type: 'CLAS', name: 'ZCL_FIX_B' }],
             development: stringOf(development.development_uri),

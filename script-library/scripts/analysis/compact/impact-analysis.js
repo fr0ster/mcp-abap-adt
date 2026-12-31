@@ -1,11 +1,16 @@
 /**
- * @script examine-change
- * @description Assesses a change from a root and its corpus, or lists direct users
- * for given targets: answers who uses it, inside the development and outside, and what is
- * not known; stores the uses and the record of its runs in session resources.
+ * @script impact-analysis
+ * @description Impact analysis of one object: which objects a change of it can touch. The facts: the
+ * object with what the development modified in it, its direct users inside the development by name and
+ * outside by type and package, the standard objects that use it in modified lines, the users further
+ * away counted by hop, each use with its line of code, and what the code does not show (calls whose
+ * target only a run knows). How: reads the object and what it reaches (corpus), then takes SAP's
+ * where-used list of these objects and of their users, hop by hop inside the development (where-used).
+ * It names who can be touched, and does not check what would break; stores the uses and the record of
+ * its runs in session resources.
  * @input {
  *   "type": "object",
- *   "description": "Give root for a change assessment or targets to list their direct users only. With root it runs corpus on the object, then impact on its index; read first what the answer names first — the overview of the uses, or the uses of the one object —, then use excerpt on the index for evidence. With targets it runs impact directly with depth 1: each use is a row with its include, line and line of code where its place is known; a use lacking a place (a use outside code, a line SAP left out) has the user alone, and the gaps say which lines are missing. Where impact fails, the corpus URIs stand with failed and gaps, as development-overview has them.",
+ *   "description": "One object, root. Runs corpus on it, then where-used on the index of that corpus; read first what the answer names first — the overview of the uses, or the uses of the one object —, then use excerpt on the index for evidence. The direct users of given objects alone are where-used with targets and depth 1. Where where-used fails, the corpus URIs stand with failed and gaps, as development-overview has them.",
  *   "properties": {
  *     "root": {
  *       "type": "object",
@@ -21,43 +26,24 @@
  *         "type",
  *         "name"
  *       ],
- *       "description": "With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read."
+ *       "description": "The object to change, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read."
  *     },
  *     "depth": {
  *       "type": "integer",
  *       "description": "At most this many hops of users (1: the direct users only); absent, the walk goes on inside the development until no new user is found (a standard first target has no development of its own unless packages, namespace or development say otherwise: its direct users are shown and not followed)."
- *     },
- *     "targets": {
- *       "type": "array",
- *       "items": {
- *         "type": "object",
- *         "properties": {
- *           "type": {
- *             "type": "string"
- *           },
- *           "name": {
- *             "type": "string"
- *           }
- *         },
- *         "required": [
- *           "type",
- *           "name"
- *         ]
- *       },
- *       "description": "With targets: the targets, each { type, name }: type CLAS, INTF, PROG, or FUNC for a function module (its name GROUP|FM, or the group found by a search)."
  *     }
  *   },
- *   "anyOf": [{"required": ["root"]}, {"required": ["targets"]}]
+ *   "required": ["root"]
  * }
  * @output {
  *   "type": "object",
- *   "description": "{ summary, data }. data: { uses }, those impact answers: { target, uses } each, one row per use with its line of code. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The facts a reader needs first (facts) and the URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the whole record of the uses, the reverse dependency graph (graph_uri, only where impact finished and the store took it whole; graph_parts, its parts in order, where the store refused it whole) —, runs (how many it made), counts (each run's counts by script), gaps (how many each run states), failed (each run that failed, with its error: its URIs are absent, the other runs' results stand; where the first run fails there is no answer but its error) and runs_uri, the record of the runs, each script with its args and the summary of its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the uses with their lines of code and the corpus overview to read, excerpt with the index filled in.",
+ *   "description": "{ summary, data }. data: { uses }, those where-used answers: { target, uses } each, one row per use with its line of code. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The facts a reader needs first (facts) and the URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the whole record of the uses, the reverse dependency graph (graph_uri, only where where-used finished and the store took it whole; graph_parts, its parts in order, where the store refused it whole) —, runs (how many it made), counts (each run's counts by script), gaps (how many each run states), failed (each run that failed, with its error: its URIs are absent, the other runs' results stand; where the first run fails there is no answer but its error) and runs_uri, the record of the runs, each script with its args and the summary of its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the uses with their lines of code and the corpus overview to read, excerpt with the index filled in.",
  *   "properties": {
  *     "summary": {
  *       "type": "object",
  *       "properties": {
  *         "unread": {"type": "array"},
- *         "facts": {"type": "object", "description": "What a reader needs first, as facts, read from what the runs stored: change (the object to change, with the development's modifications in it; { asked_for, unread } where it was not read; with targets the targets), direct_users (in_development each by name with its package and number of uses; in_modifications the standard objects that use it in lines the development modified; outside by type and package with the number of users and uses, one alone by its name), users_further (those further away, counted by hop), users_of_the_rest_of_the_corpus (those of the other objects of the corpus), evidence (what the list of users rests on) and not_known (in words: the uses in a literal alone, the calls whose target only a run knows). Whatever is counted names in all the URI that holds each one."},
+ *         "facts": {"type": "object", "description": "What a reader needs first, as facts, read from what the runs stored: change (the object to change, with the development's modifications in it; { asked_for, unread } where it was not read), direct_users (in_development each by name with its package and number of uses; in_modifications the standard objects that use it in lines the development modified; outside by type and package with the number of users and uses, one alone by its name), users_further (those further away, counted by hop), users_of_the_rest_of_the_corpus (those of the other objects of the corpus), evidence (what the list of users rests on) and not_known (in words: the uses in a literal alone, the calls whose target only a run knows). Whatever is counted names in all the URI that holds each one."},
  *         "index_uri": {"type": "string"},
  *         "overview_uri": {"type": "string"},
  *         "candidates_uri": {"type": "string"},
@@ -79,12 +65,12 @@
  *   },
  *   "required": ["summary", "data"]
  * }
- * @purpose Assesses a change to an object: who uses it, inside its development and outside, from a corpus and its reverse dependency graph.
+ * @purpose Finds what a change of an object can touch: its direct users and theirs, hop by hop, inside its development and outside.
  * @calls HandlerScript run
  * @calls HandlerResource read
  * @calls HandlerResource write
  * @runs analysis/corpus
- * @runs analysis/impact
+ * @runs analysis/where-used
  * @stores corpus-index
  * @route library
  * @set compact
@@ -268,15 +254,15 @@ function unreadWords(index, asked) {
 const GRAPH_LISTS = new Set(['nodes', 'edges', 'gaps']);
 
 /**
- * The reverse dependency graph the run `impact` stored: read whole where it
+ * The reverse dependency graph the run `where-used` stored: read whole where it
  * is stored whole; else its parts in order, the record without its uses
  * first (or without its nodes, gaps and uses), then the pieces of each list,
  * each list joined in order; a list with no item has no piece.
  */
-async function reverseGraphOf(impact) {
-  if (impact.graph_uri !== undefined) return stored(impact.graph_uri);
+async function reverseGraphOf(whereUsed) {
+  if (whereUsed.graph_uri !== undefined) return stored(whereUsed.graph_uri);
   const graph = Object.fromEntries([...GRAPH_LISTS].map((name) => [name, []]));
-  for (const uri of impact.graph_parts) {
+  for (const uri of whereUsed.graph_parts) {
     const { first: _first, last: _last, ...part } = await stored(uri);
     for (const [name, value] of Object.entries(part)) graph[name] = GRAPH_LISTS.has(name) ? [...graph[name], ...value] : value;
   }
@@ -289,16 +275,16 @@ async function reverseGraphOf(impact) {
  * development each by name, outside it by type and package, one alone by
  * name —, the users further away counted by hop, and what is not known.
  */
-async function factsOf({ corpus, impact }) {
-  const index = corpus === undefined ? undefined : await stored(corpus.index_uri);
-  const graph = impact === undefined ? undefined : await reverseGraphOf(impact);
+async function factsOf({ corpus, whereUsed }) {
+  const index = await stored(corpus.index_uri);
+  const graph = whereUsed === undefined ? undefined : await reverseGraphOf(whereUsed);
   /** Where the record is read: its URI, else its first part. */
-  const recordUri = impact?.graph_uri ?? impact?.graph_parts[0];
-  const root = index?.objects.find((object) => object.depth === 0);
-  const asked = index?.scope.root;
+  const recordUri = whereUsed?.graph_uri ?? whereUsed?.graph_parts[0];
+  const root = index.objects.find((object) => object.depth === 0);
+  const asked = index.scope.root;
   const facts = {};
   /** The development's modifications of the standard object `type` `name`: how many blocks, of which requests, and where they are read. */
-  const modifications = (index?.objects ?? []).filter((object) => object.modifications !== undefined);
+  const modifications = index.objects.filter((object) => object.modifications !== undefined);
   const blocksOf = (found) => ({
     blocks: found.reduce((sum, object) => sum + object.modifications.length, 0),
     requests: [...new Set(found.flatMap((object) => object.modifications.map((block) => block.request)))],
@@ -334,7 +320,6 @@ async function factsOf({ corpus, impact }) {
         ? node.name.startsWith(`${root.object_name}|`) && (module === undefined || node.name === `${root.object_name}|${module}`)
         : node.type === root.object_type && node.name === root.object_name);
     const changed = starts.filter(isChanged).map((node) => node.id);
-    if (asked === undefined) facts.change = starts.map(({ type, name }) => ({ type, name }));
     const edgesOf = groupedBy(graph.edges, (edge) => edge.target);
 
     const hops = [];
@@ -355,7 +340,7 @@ async function factsOf({ corpus, impact }) {
     const entry = ({ inside: _inside, modified: _modified, ...user }) => user;
     /** The standard objects that use it in lines the development modified there. */
     const modifying = users.filter((user) => !user.inside && user.modified > 0);
-    const where = impact.overview_uri ?? impact.uses_uri;
+    const where = whereUsed.overview_uri ?? whereUsed.uses_uri;
     facts.direct_users = {
       in_development: users.filter((user) => user.inside).map(entry),
       ...(modifying.length === 0 ? {} : { in_modifications: modifying.map(({ type, name, package: pkg, modified }) => ({ type, name, package: pkg, uses: modified })) }),
@@ -370,14 +355,14 @@ async function factsOf({ corpus, impact }) {
     };
     const others = new Set(graph.edges.map((edge) => edge.user).filter((id) => !seen.has(id)));
     if (others.size > 0) facts.users_of_the_rest_of_the_corpus = { users: others.size, all: where };
-    facts.evidence = impact.evidence;
+    facts.evidence = whereUsed.evidence;
   }
   facts.not_known = {
-    ...(impact?.cautions === undefined ? {} : { cautions: impact.cautions }),
-    ...(corpus === undefined || corpus.candidates === 0
+    ...(whereUsed?.cautions === undefined ? {} : { cautions: whereUsed.cautions }),
+    ...(corpus.candidates === 0
       ? {}
       : { dynamic_calls: `${corpus.candidates} ${corpus.candidates === 1 ? 'call in the corpus has' : 'calls in the corpus have'} a target only a run knows: it may reach the changed object, and no where-used list holds them`, dynamic_calls_uri: corpus.candidates_uri }),
-    all: impact?.gaps_uri ?? recordUri ?? corpus.index_uri,
+    all: whereUsed?.gaps_uri ?? recordUri ?? corpus.index_uri,
   };
   return facts;
 }
@@ -401,7 +386,7 @@ async function answer({ label, first, index, uris, facts }) {
   const written = await mcp.call('HandlerResource', {
     action: 'write',
     kind: 'transfer',
-    text: JSON.stringify({ use_case: 'examine-change', runs: made, ...(failed.length > 0 ? { failed } : {}) }),
+    text: JSON.stringify({ use_case: 'impact-analysis', runs: made, ...(failed.length > 0 ? { failed } : {}) }),
     description: label,
     mime_type: 'application/json',
   });
@@ -470,48 +455,29 @@ async function answer({ label, first, index, uris, facts }) {
         { read: record, for: 'the runs made, each script with its args and the summary of its answer' },
       ],
     },
-    data: { uses: data.impact?.uses ?? [] },
+    data: { uses: data['where-used']?.uses ?? [] },
   };
 }
 
-/** The URIs of the reverse dependency graph `impact` stored: the graph, else its parts. */
-const graphUris = (impact) => (impact.graph_uri === undefined ? { graph_parts: impact.graph_parts } : { graph_uri: impact.graph_uri });
-
-if ((args.root === undefined) === (args.targets === undefined)) {
-  throw new Error('Give one of root or targets.');
-}
-if (args.targets !== undefined) {
-  if (!Array.isArray(args.targets) || args.targets.length === 0) {
-    throw new Error('targets: a list of at least one object is required');
-  }
-  if (args.depth !== undefined) throw new Error('depth: only applies with root');
-  const impact = await run('impact', { targets: args.targets, depth: 1 });
-  endWithNothing();
-  const target = args.targets[0];
-  return await answer({
-    label: `${target.type} ${target.name}${args.targets.length > 1 ? ` and ${args.targets.length - 1} more` : ''} / usages`,
-    first: impact.next[0].read,
-    facts: await factsOf({ impact }),
-    uris: graphUris(impact),
-  });
-}
+/** The URIs of the reverse dependency graph `where-used` stored: the graph, else its parts. */
+const graphUris = (whereUsed) => (whereUsed.graph_uri === undefined ? { graph_parts: whereUsed.graph_parts } : { graph_uri: whereUsed.graph_uri });
 
 const corpus = await run('corpus', { root: args.root });
 endWithNothing();
-const impact = await run('impact', {
+const whereUsed = await run('where-used', {
   index: corpus.index_uri,
   ...(args.depth === undefined ? {} : { depth: args.depth }),
 });
 
 return await answer({
-  label: `${args.root.type} ${args.root.name} / change impact`,
-  first: impact?.next[0].read ?? corpus.overview_uri,
+  label: `${args.root.type} ${args.root.name} / impact analysis`,
+  first: whereUsed?.next[0].read ?? corpus.overview_uri,
   index: corpus.index_uri,
-  facts: await factsOf({ corpus, impact }),
+  facts: await factsOf({ corpus, whereUsed }),
   uris: {
     index_uri: corpus.index_uri,
     overview_uri: corpus.overview_uri,
     candidates_uri: corpus.candidates_uri,
-    ...(impact === undefined ? {} : graphUris(impact)),
+    ...(whereUsed === undefined ? {} : graphUris(whereUsed)),
   },
 });

@@ -549,7 +549,7 @@ for (const set of SETS) {
         });
         runs.push({
           server,
-          answer: await scriptOn(set, server, 'impact', {
+          answer: await scriptOn(set, server, 'where-used', {
             index: String(corpus.index_uri),
           }),
         });
@@ -603,7 +603,7 @@ for (const set of SETS) {
         root: ROOT,
         ...DEVELOPMENT,
       });
-      const answer = await scriptOn(set, server, 'impact', {
+      const answer = await scriptOn(set, server, 'where-used', {
         index: String(corpus.index_uri),
       });
       const gaps = listOf(answer.not_stored).map(objectOf);
@@ -617,7 +617,7 @@ for (const set of SETS) {
       );
     });
 
-    for (const script of ['call-graph', 'dependency-graph', 'impact']) {
+    for (const script of ['call-graph', 'dependency-graph', 'where-used']) {
       it(`${script}: any other refusal of the store ends the run`, async () => {
         const server = new GraphServer(set, false, true);
         const corpus = await scriptOn(set, server, 'corpus', {
@@ -641,7 +641,7 @@ for (const set of SETS) {
         });
         runs.push({
           server,
-          answer: await scriptOn(set, server, 'impact', {
+          answer: await scriptOn(set, server, 'where-used', {
             index: String(corpus.index_uri),
           }),
         });
@@ -678,9 +678,8 @@ for (const set of SETS) {
     for (const args of [
       { root: { type: 'FUNC', name: 'Z_FM' } },
       { root: ROOT },
-      { targets: [{ type: 'CLAS', name: 'ZCL_FIX_B' }] },
     ]) {
-      it(`examine-change (${JSON.stringify(args)}): the same facts from the parts as from the whole record, the record's head and its lists in pieces too`, async () => {
+      it(`impact-analysis (${JSON.stringify(args)}): the same facts from the parts as from the whole record, the record's head and its lists in pieces too`, async () => {
         const answers = [];
         for (const [bounded, pieces] of [
           [false, false],
@@ -689,7 +688,7 @@ for (const set of SETS) {
         ] as const) {
           const server = new GraphServer(set, bounded);
           server.pieces = pieces;
-          answers.push(await scriptOn(set, server, 'examine-change', args));
+          answers.push(await scriptOn(set, server, 'impact-analysis', args));
         }
         const [whole, refused, pieced] = answers;
         assert.ok(

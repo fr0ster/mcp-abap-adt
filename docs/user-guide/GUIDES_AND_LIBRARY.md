@@ -269,9 +269,9 @@ its catalog block names those (`- Stores: \`corpus-index\``). Kinds are short ke
 may name a part of that data (`code-facts.enhancement_calls`) where an arg takes only that. Two kinds
 today: `development` (`development_uri`), stored by `development`, `development-overview` and
 `collect-facts`, taken by the `development` arg of `corpus`, `call-graph`, `dependency-graph`
-and `impact`; and `corpus-index` (`index_uri`), stored by `corpus`, `examine-change`,
+and `where-used`; and `corpus-index` (`index_uri`), stored by `corpus`, `impact-analysis`,
 `development-overview` and `collect-facts`, taken by the `index` arg of `call-graph`,
-`code-facts`, `dependency-graph`, `excerpt` and `impact` — in core and compact. Data of a kind not
+`code-facts`, `dependency-graph`, `excerpt` and `where-used` — in core and compact. Data of a kind not
 yet at hand comes from a script that stores it, in an earlier call. Nothing checks a kind at a run:
 it is words for the model. A test of the library fails where an arg that takes another script's
 result — its name (`development.js's development_uri`, `the corpus script`) or a URI field another
@@ -327,9 +327,9 @@ needs no further read. Four of the workaround scripts (`read-callers`, `read-enh
 
 ### analysis
 
-Nine scripts: `development`, `corpus`, `dependency-graph`, `call-graph`, `code-facts`, `excerpt`, `impact`, `classes` and `read-sapscript-form` (a SAPscript form whole and the texts it includes, answered `{ summary, data }`), each in a core and a compact version
+Nine scripts: `development`, `corpus`, `dependency-graph`, `call-graph`, `code-facts`, `excerpt`, `where-used`, `classes` and `read-sapscript-form` (a SAPscript form whole and the texts it includes, answered `{ summary, data }`), each in a core and a compact version
 (the compact `corpus` reads through `HandlerSearch` `package_tree` and `HandlerRead`), and one composing script per use
-case that runs them in one run — `development-overview` and `examine-change` —, listed only where a
+case that runs them in one run — `development-overview` and `impact-analysis` —, listed only where a
 script may run a script (a nesting depth of at least 1), and `collect-facts`, which runs
 `development-overview` and `code-facts` and is listed where the nesting depth is at least 2 (the default is 3). The catalog
 `mcp-abap://library/analysis` carries the text below.
@@ -382,7 +382,7 @@ it. An error of a tool ends the run with that error.
 
 Answers: what one development is — its packages, namespace and transport requests, and its
 members — written to one resource, `<name> / development`. Use it first when the analysis is of a
-development: `corpus` and `impact` take its URI as `development`.
+development: `corpus` and `where-used` take its URI as `development`.
 
 - **Around**, one or both: `root` (`{ type, name }`, as the corpus takes it) and `packages`; with
   `transports` and `namespace` (each optional). By default the packages are the root's main package
@@ -425,7 +425,7 @@ The resource is JSON `{ name, development, members, boundary, markers, dropped_r
 requests_checked, request_entries, modified_sources, source_outcomes, gaps }` (`modified_sources`:
 each modified source with the code of its blocks; `source_outcomes`: what each source read came
 to); `summary` has its URI and its counts, `data` its `members` and `boundary`. Give the URI as `development` to any script below that
-takes one; `corpus` and `impact` carry its gaps on as their own. It is the development as it was
+takes one; `corpus` and `where-used` carry its gaps on as their own. It is the development as it was
 when the script ran: after a change in the system, run `development` again.
 
 `gaps` names what could not be read, by its `code`: `package_unread`, `contents_unread` (a package
@@ -581,7 +581,7 @@ Its `summary` is `{ unread?, index_uri, overview_uri, candidates_uri, objects, u
 gaps, objects_unread, resources, next }` (`objects_unread`: how many objects of the scope hold no code
 this reads): the URIs of the corpus index, of its overview and of the dynamic-call
 candidates, counts, `resources` (the three, each with a line saying what it holds) and `next` (the
-overview and the root's own resource to read, `excerpt`, the graphs and `impact` with their
+overview and the root's own resource to read, `excerpt`, the graphs and `where-used` with their
 arguments ready). Its `data` is `{ objects }`, the objects of the overview, each by its role with its
 URI; the units, hop by hop, are in the index.
 
@@ -661,7 +661,7 @@ overview, and counts. Read the overview first, `<corpus> / dependency graph over
 `incomplete_units`. A slice, `<corpus> / dependency graph of <TYPE> <NAME>`, holds the node, `uses`
 (the edges from it), `used_by` (the edges to it) and its `gaps`; each edge has `at`, its place among
 the graph's edges. The overview and the slices hold the whole graph, so no reader needs it whole.
-A slice the store refuses whole is stored in pieces (see "A record in pieces" under `impact`).
+A slice the store refuses whole is stored in pieces (see "A record in pieces" under `where-used`).
 
 It writes `<corpus> / dependency graph`: JSON `{ corpus, index_uri, nodes, edges,
 incomplete_units, gaps }` — a node read whole has its `units` by kind, counted, and a class or an
@@ -711,7 +711,7 @@ them (`implementation`, `searched_to` and the other members of a node), every ob
 having its slice, one whose units call nothing and are called by none too; the edges from its units
 and to them (unresolved calls and calls of an unread target marked), `gaps` what was not read of it
 and of what it calls. "Who calls X" is one read of X's slice, not of the whole graph. A slice the
-store refuses whole is stored in pieces (see "A record in pieces" under `impact`).
+store refuses whole is stored in pieces (see "A record in pieces" under `where-used`).
 
 It writes `<corpus> / call graph`: JSON `{ corpus, index_uri, nodes, edges, unresolved,
 incomplete_units, gaps }`, `gaps` what the corpus could not read, as its index lists it. A node is a unit, `{ id, object_type, object_name, level, part, uri, in_corpus,
@@ -873,14 +873,14 @@ It writes `<corpus> / excerpts`: JSON `{ corpus, index_uri, excerpts }`, each ex
 `{ take, unit, lines }` and each line `{ unit_line, include, include_line, text }`; with
 `format: 'lines'` the plain text instead.
 
-#### impact
+#### where-used
 
 Answers: who uses an object, each use with its line number and its line of code — and, for a
 development, what uses its objects, what uses those, and so on: the reverse dependency graph. Use it
 to list every user of a class, a function module, an include, a table, …, and before a change, to
 see what it may touch. The script collects all of it itself — SAP's where-used list, the sources of
 the users, the lines — and builds the finished table: nothing is to be collected before it or read
-from SAP again after it. The judgement of the impact stays with the reader.
+from SAP again after it.
 
 - **Targets**, one of two:
   - `index` — a corpus index: the classes, interfaces and programs of its development, and the
@@ -1039,13 +1039,13 @@ that finished, `failed` names each that did not with its arguments and its error
 the step that runs it again. Where the first run fails there is nothing to answer, and the script
 ends with its error. `gaps` says how many gaps each run states; they are in its resource.
 
-#### examine-change
+#### impact-analysis
 
-Give `root` and optionally `depth` to run `corpus` on an object, then run `impact` on
+It answers what a change of one object can touch, and does not check what would break. Give `root` and optionally `depth` to run `corpus` on an object, then run `where-used` on
 its index. Read first what the answer names first — the overview of the uses, or the uses of the one
 object —, not the whole graph, and use `excerpt` on the index for evidence.
 
-Its `data` is `{ uses }`, those of `impact`. Its `summary` opens with `unread`, what the runs did not read,
+Its `data` is `{ uses }`, those of `where-used`. Its `summary` opens with `unread`, what the runs did not read,
 and has `facts`, what a reader needs first: `change`, the object to change — with `modifications`, the
 blocks the development has in it, their requests and where to read them; `{ asked_for, unread }` where it
 was not read —; `direct_users`, those in the development each by name with its package and number of uses,
@@ -1055,13 +1055,10 @@ other objects the corpus holds; `evidence`, what the list rests on; and `not_kno
 whose target only a run knows. What is
 counted names in `all` the URI that holds each one.
 
-For a list of direct users, give `targets`. The script runs `impact` directly with
-`depth: 1`. Each use is a row with its include, line and line of code where its place is
-known; one without a place (a use not in code, a line SAP did not give) has the user alone, and the
-gaps say which lines are missing.
+For the direct users of given objects alone, run `where-used` with `targets` and `depth: 1`.
 
-Every answer has its counts and `runs_uri`, and the reverse graph URI (`graph_uri`) where `impact`
-finished — its parts (`graph_parts`) where the store refused it whole; the facts are the same. The root branch also returns the corpus URIs; where `impact` fails, they stand without a
+Every answer has its counts and `runs_uri`, and the reverse graph URI (`graph_uri`) where `where-used`
+finished — its parts (`graph_parts`) where the store refused it whole; the facts are the same. It also returns the corpus URIs; where `where-used` fails, they stand without a
 `graph_uri`, with `failed` and `gaps` as `development-overview` has them.
 
 #### collect-facts
@@ -1109,10 +1106,9 @@ script ends with its error.
 The package branch passes the development inventory URI to the corpus. All scopes
 pass the corpus index URI to both graphs.
 
-#### composition: examine-change, corpus, impact
+#### composition: impact-analysis, corpus, where-used
 
-The root branch passes the corpus index to the impact script. The list-only branch
-passes the targets directly to the impact script.
+`impact-analysis` passes its `root` to `corpus`, then the corpus index to `where-used` with its `depth`.
 
 #### composition: corpus, dependency-graph
 
@@ -1142,16 +1138,16 @@ excerpts read only the corpus's resources, so the three take the corpus index al
 `RunScripts` call (`HandlerScript` `run` on compact). The chain leaves in resources the corpus, the two graphs
 and `<corpus> / excerpts`.
 
-#### composition: development, corpus, impact
+#### composition: development, corpus, where-used
 
 A development analysed whole: run `development` (its root or packages), then `corpus` with the
-`development_uri` it answered — its own code, its modifications and enhancements —, and `impact`
+`development_uri` it answered — its own code, its modifications and enhancements —, and `where-used`
 with the same `development` and the corpus's `index_uri` for what uses it. The requests its marks
-name are checked once, by `development`; the corpus and the impact reuse that.
+name are checked once, by `development`; the corpus and `where-used` reuse that.
 
-#### composition: corpus, impact, excerpt
+#### composition: corpus, where-used, excerpt
 
-The impact of a development: run `corpus` (`transport`, `root` or `objects`) on it, then `impact`
+The impact of a development: run `corpus` (`transport`, `root` or `objects`) on it, then `where-used`
 with the `index_uri` it answered — the reverse dependency graph of its objects —, and `excerpt` on
 the same index for the lines of the development that the users depend on: both take the corpus
 index alone and go together in one `RunScripts` call (`HandlerScript` `run` on compact). The chain leaves in
@@ -2046,7 +2042,7 @@ core | compact
 └─ scripts      <group>-<name>-script   under `tiny` and `full`; under `analysis` the next three
    ├─ analysis     explain-development, examine-change, write-specification
    │               (each its composing script), and the eight per-script prompts
-   │               analysis-corpus, -impact, -development, -call-graph,
+   │               analysis-corpus, -where-used, -development, -call-graph,
    │               -dependency-graph, -code-facts, -excerpt, -classes
    │               (one run of that script)
    ├─ support      script-generation (the model's own scripts: the steps to write one)

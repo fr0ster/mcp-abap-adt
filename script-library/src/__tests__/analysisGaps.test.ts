@@ -421,7 +421,7 @@ for (const set of SETS) {
         { index: String(answer.index_uri), depth: 1 },
       ]) {
         const impact = summaryOf(
-          await runScript(codeOf(set, 'impact'), args, server),
+          await runScript(codeOf(set, 'where-used'), args, server),
         );
         assert.equal(times(resourceOf(server, impact, 'graph_uri')), 1);
       }

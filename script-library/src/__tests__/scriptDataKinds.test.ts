@@ -204,7 +204,7 @@ describe('the kinds of data the shipped scripts take and store', () => {
     const takes = (path: string) => core[path]?.takes;
     assert.deepEqual(stores('analysis/development'), ['development']);
     assert.deepEqual(stores('analysis/corpus'), ['corpus-index']);
-    assert.deepEqual(stores('analysis/examine-change'), ['corpus-index']);
+    assert.deepEqual(stores('analysis/impact-analysis'), ['corpus-index']);
     for (const path of [
       'analysis/development-overview',
       'analysis/collect-facts',
@@ -224,7 +224,7 @@ describe('the kinds of data the shipped scripts take and store', () => {
     for (const path of [
       'analysis/call-graph',
       'analysis/dependency-graph',
-      'analysis/impact',
+      'analysis/where-used',
     ]) {
       assert.deepEqual(
         takes(path),

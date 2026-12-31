@@ -417,7 +417,7 @@ describe('the run tools of every binary list the served library scripts', () => 
   }
 
   it('words of the task find the script that does the work, through FindScript and FindTool', async () => {
-    const impact = 'mcp-abap://library/analysis/impact.js';
+    const impact = 'mcp-abap://library/analysis/where-used.js';
     for (const toolSet of [tinyToolSet, toolSets.stdio.compact]) {
       const { client } = await clientOf(toolSet, true);
       clients.push(client);

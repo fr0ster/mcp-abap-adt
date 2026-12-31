@@ -175,7 +175,6 @@ function holdsNoSource(answer: JsonObject): void {
 }
 
 const ROOT = { type: 'PROG', name: 'ZROOT' };
-const TARGETS = [{ type: 'CLAS', name: 'ZCL_FIX_B' }];
 
 /** Each composing script, the args of its fixture run and the scripts it runs. */
 const USE_CASES: readonly {
@@ -189,9 +188,9 @@ const USE_CASES: readonly {
     runs: ['development', 'corpus', 'call-graph', 'dependency-graph'],
   },
   {
-    name: 'examine-change',
+    name: 'impact-analysis',
     args: { root: ROOT, depth: 1 },
-    runs: ['corpus', 'impact'],
+    runs: ['corpus', 'where-used'],
   },
 ];
 
@@ -256,8 +255,8 @@ for (const set of SETS) {
       }
     });
 
-    it('examine-change runs corpus from the root, then impact on its index with the depth', async () => {
-      const { answer, server } = await useCase(set, 'examine-change', {
+    it('impact-analysis runs corpus from the root, then where-used on its index with the depth', async () => {
+      const { answer, server } = await useCase(set, 'impact-analysis', {
         root: ROOT,
         depth: 1,
       });
@@ -265,36 +264,18 @@ for (const set of SETS) {
       const index = stringOf(corpus.index_uri);
       assert.deepEqual(runsAsked(set, server), [
         [`${LIBRARY}corpus.js`, { root: ROOT }],
-        [`${LIBRARY}impact.js`, { index, depth: 1 }],
+        [`${LIBRARY}where-used.js`, { index, depth: 1 }],
       ]);
       assert.equal(answer.index_uri, index);
-      assert.equal(answer.graph_uri, resultOf(server, 'impact').graph_uri);
+      assert.equal(answer.graph_uri, resultOf(server, 'where-used').graph_uri);
       assert.equal(answer.runs, 2);
       holdsNoSource(answer);
-      // Without a depth, impact gets none.
-      const open = await useCase(set, 'examine-change', { root: ROOT });
+      // Without a depth, where-used gets none.
+      const open = await useCase(set, 'impact-analysis', { root: ROOT });
       assert.deepEqual(runsAsked(set, open.server)[1], [
-        `${LIBRARY}impact.js`,
+        `${LIBRARY}where-used.js`,
         { index: stringOf(resultOf(open.server, 'corpus').index_uri) },
       ]);
-    });
-
-    it('the list-only branch runs impact on the targets, their direct users only', async () => {
-      const { answer, server } = await useCase(set, 'examine-change', {
-        targets: TARGETS,
-      });
-      assert.deepEqual(runsAsked(set, server), [
-        [`${LIBRARY}impact.js`, { targets: TARGETS, depth: 1 }],
-      ]);
-      assert.equal(answer.graph_uri, resultOf(server, 'impact').graph_uri);
-      assert.equal(answer.runs, 1);
-      // No corpus read, so no excerpt step.
-      assert.equal(
-        listOf(answer.next).some(
-          (step) => objectOf(step).run === `${LIBRARY}excerpt.js`,
-        ),
-        false,
-      );
     });
 
     it('documenting a package runs development, corpus on it, then call-graph and dependency-graph on its index', async () => {
@@ -354,11 +335,6 @@ for (const set of SETS) {
         name: 'development-overview',
         args: { transport: 'K900001', depth: 1 },
         message: 'depth: only applies with root',
-      },
-      {
-        name: 'examine-change',
-        args: { root: ROOT, targets: TARGETS },
-        message: 'Give one of root or targets.',
       },
     ] satisfies readonly {
       name: string;

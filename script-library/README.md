@@ -105,8 +105,8 @@ what the script itself does, which facts it gives and how it gets them, never th
 used for.
 
 The analysis group ships, beside its single scripts (`development`, `corpus`, `call-graph`,
-`dependency-graph`, `code-facts`, `impact`, `excerpt`, `classes`, `read-sapscript-form`), one composing script per use case —
-`development-overview` and `examine-change`. Each runs the scripts
+`dependency-graph`, `code-facts`, `where-used`, `excerpt`, `classes`, `read-sapscript-form`), one composing script per use case —
+`development-overview` and `impact-analysis`. Each runs the scripts
 it composes by their URI, one level down (`RunScript`, compact `HandlerScript` `run`), declares them
 with `@runs`, writes the record of its runs to one resource and answers every URI the runs gave
 with their counts; a run that fails ends it with that run's error as JSON naming the inner script
@@ -131,7 +131,7 @@ answer, as `@output` declares,
 - `next`: the steps that read on, each `{ read: <uri>, for }` (a resource to read) or
   `{ run: <script URI>, args, for }` (a library script to run, its arguments ready, a value in
   angle brackets the caller's), `for` one line saying what the step gives;
-- `evidence` (`impact`, `code-facts`): in plain sentences made from the run's own counts, what is missing first, where the
+- `evidence` (`where-used`, `code-facts`): in plain sentences made from the run's own counts, what is missing first, where the
   result comes from and whether it is whole, what was read of how much, and where the knowledge of
   the script ends; never more than the run established. `cautions`, only where one applies to the
   result, each with the number of lines it applies to; the general limits of a method stay in the

@@ -40,7 +40,7 @@ export const SHIPPED_SCRIPTS: readonly ShippedScript[] = [
  * }
  * @output {
  *   "type": "object",
- *   "description": "{ summary, data }. data: { calls }: each unit that calls others, { unit, calls: [<unit>, …] }; the place of each call and the unresolved ones are in the graph. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The URIs of the graph and of its overview, and counts; not_stored where the store refused the graph whole for its bound of one resource (graph_not_stored, its words): graph_uri is then absent and the overview and the slices hold the graph, each object's part. The overview is small: each object of the corpus with its units, calls and callers counted and the URI of its slice, gaps the number of its parts not read; unread, the objects it calls that the corpus could not read, each with its slice and its gaps; and outside_uri, the objects it calls outside the corpus, each with its slice (\`<corpus> / call graph of <TYPE> <OBJECT>\`: JSON { object, units, calls, called_by, unread?, gaps? }, its calls and the calls to it, unresolved ones and those to an unread target marked, gaps what was not read of it and of what it calls) — read it first, then one slice. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units, gaps }, whole: each edge { from, to, kind, sites } with the line, the include and the line there of each call, in_development true on one in lines the development modified in a standard object, a node with implementation null for an inherited method whose class is not in the corpus, and gaps what the corpus could not read, as its index lists it: a target named there is a node with unread true, not one outside; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready. A slice also holds nodes, its units as the graph records them (implementation, searched_to and the other members of a node); every object with a unit has its slice, one whose units call nothing and have zero callers too. Who calls X is one read of X's slice. A slice the store refuses whole is stored in pieces (as impact's record in pieces). A node is a unit, { id, object_type, object_name, level, part, uri, in_corpus, complete }, its id the unit's description up to the colon (CLAS ZCL_X / method RUN); a target outside the corpus is a node with in_corpus false and an empty URI; one the corpus failed to read, an object or a unit its gaps name, has unread true too. Each site is { line, include, include_line }: the line of the unit, the include it is in and the line there; an unresolved call carries the same. A site in lines the development modified in a standard object has in_development true, as its edge, while the node of the unit that holds it stays outside.",
+ *   "description": "{ summary, data }. data: { calls }: each unit that calls others, { unit, calls: [<unit>, …] }; the place of each call and the unresolved ones are in the graph. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The URIs of the graph and of its overview, and counts; not_stored where the store refused the graph whole for its bound of one resource (graph_not_stored, its words): graph_uri is then absent and the overview and the slices hold the graph, each object's part. The overview is small: each object of the corpus with its units, calls and callers counted and the URI of its slice, gaps the number of its parts not read; unread, the objects it calls that the corpus could not read, each with its slice and its gaps; and outside_uri, the objects it calls outside the corpus, each with its slice (\`<corpus> / call graph of <TYPE> <OBJECT>\`: JSON { object, units, calls, called_by, unread?, gaps? }, its calls and the calls to it, unresolved ones and those to an unread target marked, gaps what was not read of it and of what it calls) — read it first, then one slice. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units, gaps }, whole: each edge { from, to, kind, sites } with the line, the include and the line there of each call, in_development true on one in lines the development modified in a standard object, a node with implementation null for an inherited method whose class is not in the corpus, and gaps what the corpus could not read, as its index lists it: a target named there is a node with unread true, not one outside; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready. A slice also holds nodes, its units as the graph records them (implementation, searched_to and the other members of a node); every object with a unit has its slice, one whose units call nothing and have zero callers too. Who calls X is one read of X's slice. A slice the store refuses whole is stored in pieces (as where-used's record in pieces). A node is a unit, { id, object_type, object_name, level, part, uri, in_corpus, complete }, its id the unit's description up to the colon (CLAS ZCL_X / method RUN); a target outside the corpus is a node with in_corpus false and an empty URI; one the corpus failed to read, an object or a unit its gaps name, has unread true too. Each site is { line, include, include_line }: the line of the unit, the include it is in and the line there; an unresolved call carries the same. A site in lines the development modified in a standard object has in_development true, as its edge, while the node of the unit that holds it stays outside.",
  *   "properties": {
  *     "summary": {
  *       "type": "object",
@@ -5810,7 +5810,7 @@ return {
  * }
  * @output {
  *   "type": "object",
- *   "description": "{ summary, data }. data: { objects }, the overview's: each object with its role, its URI and what it holds. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The URIs of the corpus index, of its overview and of the dynamic-call candidates, and counts (written: the resources the index lists). The overview is small: each object by role (root, logical database, own, function group / class / interface / program called or outside, modification, enhancement) with the URI of its own resource — its outline and units, each unit with the URI of its full code (each line behind its number in its include, \`196: code\`, after a line \`## <INCLUDE>\`), and how many readable elements of other kinds it has, which are no units — and the includes its units are read from; read it first, then one object's resource. The index is the whole record: each object with its package, hop from the root and units, modifications of a standard object (the development's: its blocks, each with the units that hold it), with root also the development and by_depth (objects and units read at each hop). resources lists the three with a line saying what each holds, and next the steps that read on — the overview and the root's resource to read, excerpt, the graphs and impact with their arguments ready. What it read, object by object and hop by hop, is in the overview and the index. It writes: <TYPE> <OBJECT> / <level> <PART>: full code for each unit, level one of method, event, form, module, function, declarations, enhancement (a method of a local class is <CLASS>=><METHOD>; a repeated event block <EVENT> (<n>)), the unit's lines as SAP holds them, each behind its number in its include, a line ## <INCLUDE> before the first line of each include (a class's local part as <CLASS> (testclasses)) — the number and the include are what a tool reads that line by; …: incomplete code for an event block read across an INCLUDE SAP left unanswered, the gap in the index. <TYPE> <OBJECT> / object <OBJECT>: outline and units for each object: its elements, the declarations the outline gives, and its units — each with its URI and description, level, part, whether it is complete and its segments (each piece's include and lines) —, sources (each source read with its count of lines), module_includes and not_units. <corpus> / dynamic call candidates: { corpus, candidates }, each candidate the unit, the line in the unit and in its include, the statement and its kind — CALL FUNCTION <var>, CALL METHOD (…), PERFORM (…) IN PROGRAM, SUBMIT (…), CREATE OBJECT … TYPE (…): a call whose target is known at run time alone. <TYPE> <OBJECT> / object <OBJECT>: outline, outside the development for each boundary object (with root): its elements and declarations. The overview { corpus, index_uri, candidates_uri, roles, objects }, each object { role, object, uri, holds, includes? }: role one of root, logical database, own, function group called, class called, interface called, program called (read whole with a standard root), function group outside, class outside, interface outside, program outside (outlines), object (outside root mode), modification, foreign-modification, enhancement, foreign-enhancement (a plug-in of others in code read whole); includes the includes its units are read from (a function group's main program as SAPL<group>). The index lists each object's resource with its URI and description, its count of units, its package, its hop from the root (0 outside root mode), in_development and boundary — the scope and the edge of the development at a glance —, with root the development (its packages, namespace, requests and the objects they carry), a program's logical_database (with logical_database_program and the reference that reached it), the names every search missed (not_followed), by_depth, the candidates' URI, the objects left unread (a table, an include, …), the modifications and enhancements as kind modification | foreign-modification | enhancement with changes (the object they change, or the spot), markers (the marks' counts), dropped_requests, with a root alone changes_elsewhere (the development's changes to objects the walk left unread: { object_type, object_name, kind, changes?, modifications? }), and the gaps: a unit, or an INCLUDE of one, SAP left unanswered, with SAP's error; a part of an outline, an object, a package, a node of a package or an entry of a request left unread; package_lookup_failed, an object whose package lookup failed, so whether the development holds it stays open; the gaps of the development it was given. modifications, in the index and in the resource, lists every block: { kind, request, first_line, last_line, held_by }, held_by the units that hold it with their URIs and lines. Every resource the corpus wrote is reached from the index: the objects' resources name their units.",
+ *   "description": "{ summary, data }. data: { objects }, the overview's: each object with its role, its URI and what it holds. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The URIs of the corpus index, of its overview and of the dynamic-call candidates, and counts (written: the resources the index lists). The overview is small: each object by role (root, logical database, own, function group / class / interface / program called or outside, modification, enhancement) with the URI of its own resource — its outline and units, each unit with the URI of its full code (each line behind its number in its include, \`196: code\`, after a line \`## <INCLUDE>\`), and how many readable elements of other kinds it has, which are no units — and the includes its units are read from; read it first, then one object's resource. The index is the whole record: each object with its package, hop from the root and units, modifications of a standard object (the development's: its blocks, each with the units that hold it), with root also the development and by_depth (objects and units read at each hop). resources lists the three with a line saying what each holds, and next the steps that read on — the overview and the root's resource to read, excerpt, the graphs and where-used with their arguments ready. What it read, object by object and hop by hop, is in the overview and the index. It writes: <TYPE> <OBJECT> / <level> <PART>: full code for each unit, level one of method, event, form, module, function, declarations, enhancement (a method of a local class is <CLASS>=><METHOD>; a repeated event block <EVENT> (<n>)), the unit's lines as SAP holds them, each behind its number in its include, a line ## <INCLUDE> before the first line of each include (a class's local part as <CLASS> (testclasses)) — the number and the include are what a tool reads that line by; …: incomplete code for an event block read across an INCLUDE SAP left unanswered, the gap in the index. <TYPE> <OBJECT> / object <OBJECT>: outline and units for each object: its elements, the declarations the outline gives, and its units — each with its URI and description, level, part, whether it is complete and its segments (each piece's include and lines) —, sources (each source read with its count of lines), module_includes and not_units. <corpus> / dynamic call candidates: { corpus, candidates }, each candidate the unit, the line in the unit and in its include, the statement and its kind — CALL FUNCTION <var>, CALL METHOD (…), PERFORM (…) IN PROGRAM, SUBMIT (…), CREATE OBJECT … TYPE (…): a call whose target is known at run time alone. <TYPE> <OBJECT> / object <OBJECT>: outline, outside the development for each boundary object (with root): its elements and declarations. The overview { corpus, index_uri, candidates_uri, roles, objects }, each object { role, object, uri, holds, includes? }: role one of root, logical database, own, function group called, class called, interface called, program called (read whole with a standard root), function group outside, class outside, interface outside, program outside (outlines), object (outside root mode), modification, foreign-modification, enhancement, foreign-enhancement (a plug-in of others in code read whole); includes the includes its units are read from (a function group's main program as SAPL<group>). The index lists each object's resource with its URI and description, its count of units, its package, its hop from the root (0 outside root mode), in_development and boundary — the scope and the edge of the development at a glance —, with root the development (its packages, namespace, requests and the objects they carry), a program's logical_database (with logical_database_program and the reference that reached it), the names every search missed (not_followed), by_depth, the candidates' URI, the objects left unread (a table, an include, …), the modifications and enhancements as kind modification | foreign-modification | enhancement with changes (the object they change, or the spot), markers (the marks' counts), dropped_requests, with a root alone changes_elsewhere (the development's changes to objects the walk left unread: { object_type, object_name, kind, changes?, modifications? }), and the gaps: a unit, or an INCLUDE of one, SAP left unanswered, with SAP's error; a part of an outline, an object, a package, a node of a package or an entry of a request left unread; package_lookup_failed, an object whose package lookup failed, so whether the development holds it stays open; the gaps of the development it was given. modifications, in the index and in the resource, lists every block: { kind, request, first_line, last_line, held_by }, held_by the units that hold it with their URIs and lines. Every resource the corpus wrote is reached from the index: the objects' resources name their units.",
  *   "properties": {
  *     "summary": {
  *       "type": "object",
@@ -9284,7 +9284,7 @@ return {
         for: 'which unit calls which; for who calls one unit, filter the graph’s edges by \`to\` inside a script instead of reading it whole',
       },
       { run: \`\${LIBRARY}dependency-graph.js\`, args: { index: indexUri }, for: 'which object uses which' },
-      { run: \`\${LIBRARY}impact.js\`, args: { index: indexUri }, for: 'what uses the corpus objects' },
+      { run: \`\${LIBRARY}where-used.js\`, args: { index: indexUri }, for: 'what uses the corpus objects' },
     ],
   },
   data: { objects: overviewEntries },
@@ -9310,7 +9310,7 @@ return {
  * }
  * @output {
  *   "type": "object",
- *   "description": "{ summary, data }. data: { uses }: each object that uses others, { object, uses: [{ object, kinds }] }; the sites of each use are in the graph. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The URIs of the graph and of its overview, and counts; not_in_edges the names the graph leaves out: those in string literals. The overview is JSON { corpus, index_uri, development?, not_in_edges, objects, incomplete_units, gaps }: each node of the graph with slice { uri, uses, used_by }, the URI of its slice and its edges counted; a slice (\`<corpus> / dependency graph of <TYPE> <OBJECT>\`) is JSON { object, node, uses, used_by, gaps? }, the edges from it and to it, each with at, its place among the graph's edges, gaps what the corpus could not read of it. Read the overview first, then the slice of the one object you need. not_stored where the store refused the graph whole for its bound of one resource (graph_not_stored, its words): graph_uri is then absent, the overview and the slices hold it all. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units, gaps }, an edge and its site in_development true in lines the development modified in a standard object, gaps what the corpus could not read, as its index lists it: an object named there is a node with unread true, not one outside; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready. In the overview a node with zero uses and zero users has slice null; the overview and the slices hold the whole graph, so a reader reads the slices it needs. A slice the store refuses whole is stored in pieces (as impact's record in pieces). In the graph a node read whole has its units by kind, counted, and a class or an interface its definition: { superclass, interfaces, public_methods }; incomplete_units the units the corpus read only in part, read as far as they go. A node is { id, type, name, in_corpus, unread? } (unread true for an object the corpus failed to read; id <TYPE> <NAME>, or the name alone where the code leaves a class and an interface apart untold); an edge is { from, to, kinds, sites }, each site a unit and its line; a site in lines the development modified in a standard object has in_development true, as its edge, while the object's node stays outside. Where the store refuses the whole graph, the run goes on and the overview says so too.",
+ *   "description": "{ summary, data }. data: { uses }: each object that uses others, { object, uses: [{ object, kinds }] }; the sites of each use are in the graph. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The URIs of the graph and of its overview, and counts; not_in_edges the names the graph leaves out: those in string literals. The overview is JSON { corpus, index_uri, development?, not_in_edges, objects, incomplete_units, gaps }: each node of the graph with slice { uri, uses, used_by }, the URI of its slice and its edges counted; a slice (\`<corpus> / dependency graph of <TYPE> <OBJECT>\`) is JSON { object, node, uses, used_by, gaps? }, the edges from it and to it, each with at, its place among the graph's edges, gaps what the corpus could not read of it. Read the overview first, then the slice of the one object you need. not_stored where the store refused the graph whole for its bound of one resource (graph_not_stored, its words): graph_uri is then absent, the overview and the slices hold it all. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units, gaps }, an edge and its site in_development true in lines the development modified in a standard object, gaps what the corpus could not read, as its index lists it: an object named there is a node with unread true, not one outside; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready. In the overview a node with zero uses and zero users has slice null; the overview and the slices hold the whole graph, so a reader reads the slices it needs. A slice the store refuses whole is stored in pieces (as where-used's record in pieces). In the graph a node read whole has its units by kind, counted, and a class or an interface its definition: { superclass, interfaces, public_methods }; incomplete_units the units the corpus read only in part, read as far as they go. A node is { id, type, name, in_corpus, unread? } (unread true for an object the corpus failed to read; id <TYPE> <NAME>, or the name alone where the code leaves a class and an interface apart untold); an edge is { from, to, kinds, sites }, each site a unit and its line; a site in lines the development modified in a standard object has in_development true, as its edge, while the object's node stays outside. Where the store refuses the whole graph, the run goes on and the overview says so too.",
  *   "properties": {
  *     "summary": {
  *       "type": "object",
@@ -10964,7 +10964,7 @@ return await answer({
  * }
  * @output {
  *   "type": "object",
- *   "description": "{ summary, data }. data: { members, boundary }: each object with its kind and package, a modification with its blocks. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The URI of the development resource and its counts — members by kind (own, enhancement, modification), foreign modifications at the boundary, the marks found, counted and dropped by rule (not in the system, another development's), and the requests whose standard objects carry no counted modification (a patch: one entry per request, not a gap per object). The resource is JSON { name, development, members, boundary, markers, dropped_requests, requests_checked, request_entries, modified_sources, source_outcomes, gaps }; give its URI to corpus, impact or a graph as development. It is the development as it was when this ran: after a change in the system, run development again. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready. Each entry of dropped_requests names the request, how many of its standard objects there are and were dropped, whether all were, and why: no_marks, patch_marks, foreign_marks, unread_marks, marks_not_read (an entry other than an include or a program), read_failed (its source was refused, a gap that names it; corpus reads it again). modified_sources holds each modified source with the code of its blocks, source_outcomes what each source read came to; markers counts the marks found, counted, and dropped by each rule. corpus and impact carry its gaps on as their own. gaps names what is unread, by its code: package_unread, contents_unread (a package SAP refused to list), not_loaded (a node of a package SAP listed and left unloaded), transport_unread, incomplete_object (an entry of a request that lacks its name or type), function_group_unread (a function module of a request whose group stayed unfound), versions_unread, package_lookup_failed (the root's package lookup failed), read_failed (a modified source), enhancement_unread, enhancement_objects_unread and modifications_unknown: a development given by packages or a namespace with zero known transport requests — modifications are found through the entries of its requests alone, so give transports.",
+ *   "description": "{ summary, data }. data: { members, boundary }: each object with its kind and package, a modification with its blocks. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The URI of the development resource and its counts — members by kind (own, enhancement, modification), foreign modifications at the boundary, the marks found, counted and dropped by rule (not in the system, another development's), and the requests whose standard objects carry no counted modification (a patch: one entry per request, not a gap per object). The resource is JSON { name, development, members, boundary, markers, dropped_requests, requests_checked, request_entries, modified_sources, source_outcomes, gaps }; give its URI to corpus, where-used or a graph as development. It is the development as it was when this ran: after a change in the system, run development again. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready. Each entry of dropped_requests names the request, how many of its standard objects there are and were dropped, whether all were, and why: no_marks, patch_marks, foreign_marks, unread_marks, marks_not_read (an entry other than an include or a program), read_failed (its source was refused, a gap that names it; corpus reads it again). modified_sources holds each modified source with the code of its blocks, source_outcomes what each source read came to; markers counts the marks found, counted, and dropped by each rule. corpus and where-used carry its gaps on as their own. gaps names what is unread, by its code: package_unread, contents_unread (a package SAP refused to list), not_loaded (a node of a package SAP listed and left unloaded), transport_unread, incomplete_object (an entry of a request that lacks its name or type), function_group_unread (a function module of a request whose group stayed unfound), versions_unread, package_lookup_failed (the root's package lookup failed), read_failed (a modified source), enhancement_unread, enhancement_objects_unread and modifications_unknown: a development given by packages or a namespace with zero known transport requests — modifications are found through the entries of its requests alone, so give transports.",
  *   "properties": {
  *     "summary": {
  *       "type": "object",
@@ -12116,7 +12116,7 @@ return {
         for: 'the code of its members, read once into resources',
       },
       {
-        run: \`\${LIBRARY}impact.js\`,
+        run: \`\${LIBRARY}where-used.js\`,
         args: { development: saved.uri, targets: [{ type: '<type>', name: '<name>' }] },
         for: 'what inside and at the edge of the development uses a target',
       },
@@ -12125,528 +12125,6 @@ return {
   },
   data: { members: listed, boundary },
 };
-`,
-  },
-  {
-    group: 'analysis',
-    set: 'core',
-    name: 'examine-change',
-    code: `/**
- * @script examine-change
- * @description Assesses a change from a root and its corpus, or lists direct users
- * for given targets: answers who uses it, inside the development and outside, and what is
- * not known; stores the uses and the record of its runs in session resources.
- * @input {
- *   "type": "object",
- *   "description": "Give root for a change assessment or targets to list their direct users only. With root it runs corpus on the object, then impact on its index; read first what the answer names first — the overview of the uses, or the uses of the one object —, then use excerpt on the index for evidence. With targets it runs impact directly with depth 1: each use is a row with its include, line and line of code where its place is known; a use lacking a place (a use outside code, a line SAP left out) has the user alone, and the gaps say which lines are missing. Where impact fails, the corpus URIs stand with failed and gaps, as development-overview has them.",
- *   "properties": {
- *     "root": {
- *       "type": "object",
- *       "properties": {
- *         "type": {
- *           "type": "string"
- *         },
- *         "name": {
- *           "type": "string"
- *         }
- *       },
- *       "required": [
- *         "type",
- *         "name"
- *       ],
- *       "description": "With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read."
- *     },
- *     "depth": {
- *       "type": "integer",
- *       "description": "At most this many hops of users (1: the direct users only); absent, the walk goes on inside the development until no new user is found (a standard first target has no development of its own unless packages, namespace or development say otherwise: its direct users are shown and not followed)."
- *     },
- *     "targets": {
- *       "type": "array",
- *       "items": {
- *         "type": "object",
- *         "properties": {
- *           "type": {
- *             "type": "string"
- *           },
- *           "name": {
- *             "type": "string"
- *           }
- *         },
- *         "required": [
- *           "type",
- *           "name"
- *         ]
- *       },
- *       "description": "With targets: the targets, each { type, name }: type CLAS, INTF, PROG, or FUNC for a function module (its name GROUP|FM, or the group found by a search)."
- *     }
- *   },
- *   "anyOf": [{"required": ["root"]}, {"required": ["targets"]}]
- * }
- * @output {
- *   "type": "object",
- *   "description": "{ summary, data }. data: { uses }, those impact answers: { target, uses } each, one row per use with its line of code. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The facts a reader needs first (facts) and the URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the whole record of the uses, the reverse dependency graph (graph_uri, only where impact finished and the store took it whole; graph_parts, its parts in order, where the store refused it whole) —, runs (how many it made), counts (each run's counts by script), gaps (how many each run states), failed (each run that failed, with its error: its URIs are absent, the other runs' results stand; where the first run fails there is no answer but its error) and runs_uri, the record of the runs, each script with its args and the summary of its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the uses with their lines of code and the corpus overview to read, excerpt with the index filled in.",
- *   "properties": {
- *     "summary": {
- *       "type": "object",
- *       "properties": {
- *         "unread": {"type": "array"},
- *         "facts": {"type": "object", "description": "What a reader needs first, as facts, read from what the runs stored: change (the object to change, with the development's modifications in it; { asked_for, unread } where it was not read; with targets the targets), direct_users (in_development each by name with its package and number of uses; in_modifications the standard objects that use it in lines the development modified; outside by type and package with the number of users and uses, one alone by its name), users_further (those further away, counted by hop), users_of_the_rest_of_the_corpus (those of the other objects of the corpus), evidence (what the list of users rests on) and not_known (in words: the uses in a literal alone, the calls whose target only a run knows). Whatever is counted names in all the URI that holds each one."},
- *         "index_uri": {"type": "string"},
- *         "overview_uri": {"type": "string"},
- *         "candidates_uri": {"type": "string"},
- *         "graph_uri": {"type": "string"},
- *         "graph_parts": {"type": "array"},
- *         "runs": {"type": "integer"},
- *         "failed": {"type": "array", "description": "Only where a run failed: each { script, args, state, stopped_by, error }; the URIs of that run are absent, the other runs' stand."},
- *         "gaps": {"type": "object", "description": "How many gaps each run states, by script: what it could not read; the gaps themselves are in its resource."},
- *         "counts": {"type": "object"},
- *         "runs_uri": {"type": "string"},
- *         "system": {"type": "string"},
- *         "routes": {"type": "array", "items": {"enum": ["library"]}},
- *         "resources": {"type": "array"},
- *         "next": {"type": "array"}
- *       },
- *       "required": ["runs", "counts", "gaps", "runs_uri", "routes", "resources", "next"]
- *     },
- *     "data": {"type": "object", "properties": {"uses": {"type": "array"}}, "required": ["uses"]}
- *   },
- *   "required": ["summary", "data"]
- * }
- * @purpose Assesses a change to an object: who uses it, inside its development and outside, from a corpus and its reverse dependency graph.
- * @calls RunScript
- * @calls ReadResource
- * @calls WriteResource
- * @runs analysis/corpus
- * @runs analysis/impact
- * @stores corpus-index
- * @route library
- * @set core
- * @group analysis
- */
-
-/** The analysis library: the scripts this one runs, and those its answer names. */
-const LIBRARY = 'mcp-abap://library/analysis/';
-/** The tool that runs a script of this set. */
-const RUN_TOOL = 'RunScript';
-
-function textOf(answer) {
-  return answer.content
-    .filter((entry) => entry.type === 'text')
-    .map((entry) => entry.text)
-    .join('\\n');
-}
-
-/** The runs made, in order: each script's URI, its args and its answer. */
-const made = [];
-/** The data of each run, by its script. */
-const data = {};
-/** The runs that failed: each script's URI, its args, how it ended and its error. */
-const failed = [];
-/** The SAP system the runs reached, where one named it. */
-let system;
-
-/**
- * Runs the library script \`name\` with \`input\`, one level down, and answers
- * { script, args, ran } once it ended; a run refused or not finished,
- * { script, args, failure }: { state, stopped_by?, error }.
- */
-async function started(name, input) {
-  const script = \`\${LIBRARY}\${name}.js\`;
-  const answer = await mcp.call(RUN_TOOL, { script_uri: script, args: input });
-  if (answer.isError) {
-    return { script, args: input, failure: { state: 'refused', error: { message: textOf(answer) } } };
-  }
-  const ran = JSON.parse(textOf(answer));
-  if (ran.state !== 'finished') {
-    return {
-      script,
-      args: input,
-      failure: {
-        state: ran.state,
-        ...(ran.stopped_by === undefined ? {} : { stopped_by: ran.stopped_by }),
-        error: ran.error ?? null,
-      },
-    };
-  }
-  return { script, args: input, ran };
-}
-
-/** Records a run in \`made\` and answers its result; one that failed goes to \`failed\`, and has none. */
-function recorded({ script, args: input, ran, failure }) {
-  if (failure !== undefined) {
-    failed.push({ script, args: input, ...failure });
-    return undefined;
-  }
-  if (system === undefined && typeof ran.system === 'string') system = ran.system;
-  // The record keeps the summary alone: the data is in the resources it names.
-  made.push({ script, args: input, answer: ran.result.summary });
-  data[script.slice(LIBRARY.length, -'.js'.length)] = ran.result.data;
-  return ran.result.summary;
-}
-
-/**
- * Ends this run with the error of the stage that failed where no run has
- * finished: there is no result to answer. The message is JSON
- * { script, state, stopped_by?, error }.
- */
-function endWithNothing() {
-  const [first] = failed;
-  if (made.length > 0 || first === undefined) return;
-  const { args: _given, ...error } = first;
-  throw new Error(JSON.stringify(error));
-}
-
-/** Runs the library script \`name\` with \`input\` and answers its result; undefined where it failed. */
-async function run(name, input) {
-  return recorded(await started(name, input));
-}
-
-/** An answer's counts: its numbers, and its objects of numbers (members by kind). */
-function countsOf(result) {
-  const counts = {};
-  for (const [key, value] of Object.entries(result)) {
-    const numbers =
-      value !== null &&
-      typeof value === 'object' &&
-      !Array.isArray(value) &&
-      Object.values(value).every((each) => typeof each === 'number');
-    if (typeof value === 'number' || numbers) counts[key] = value;
-  }
-  return counts;
-}
-
-/** The JSON of a resource of this session. */
-async function stored(uri) {
-  const read = await mcp.call('ReadResource', { uri }, { session: 0 });
-  if (read.isError) throw new Error(\`ReadResource: \${textOf(read)}\`);
-  return JSON.parse(JSON.parse(textOf(read)).text);
-}
-
-/** \`items\` by the key \`keyOf\` gives each, in their order. */
-function groupedBy(items, keyOf) {
-  const groups = new Map();
-  for (const item of items) {
-    const key = keyOf(item);
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push(item);
-  }
-  return groups;
-}
-
-/** A text of XML without its escapes: the five named ones and the numbered. */
-function unescaped(text) {
-  const NAMED = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
-  return text
-    .split('&')
-    .map((part, at) => {
-      const end = part.indexOf(';');
-      if (at === 0 || end === -1) return at === 0 ? part : \`&\${part}\`;
-      const name = part.slice(0, end);
-      const code = name.startsWith('#x') ? Number.parseInt(name.slice(2), 16) : name.startsWith('#') ? Number.parseInt(name.slice(1), 10) : Number.NaN;
-      const sign = NAMED[name] ?? (Number.isNaN(code) ? \`&\${name};\` : String.fromCodePoint(code));
-      return sign + part.slice(end + 1);
-    })
-    .join('');
-}
-
-/** The message in SAP's exception document \`xml\`, undefined where the text holds none. */
-function messageIn(xml) {
-  for (const name of ['localizedMessage', 'message']) {
-    const start = xml.indexOf(\`<\${name}\`);
-    const open = start === -1 ? -1 : xml.indexOf('>', start);
-    const end = open === -1 ? -1 : xml.indexOf(\`</\${name}>\`, open);
-    if (end !== -1 && xml.slice(open + 1, end).trim() !== '') return unescaped(xml.slice(open + 1, end)).trim();
-  }
-  return undefined;
-}
-
-/**
- * Why something was not read, as a sentence: what \`text\` says before a tool's
- * failure, then SAP's own message out of it, in place of the failure's JSON
- * or SAP's exception document.
- */
-function sapWords(text) {
-  const brace = text.indexOf('{');
-  const at = brace === -1 ? text.indexOf('<') : brace;
-  if (at === -1) return text;
-  const own = text.slice(at).split('\\n')[0];
-  let failure;
-  try {
-    failure = JSON.parse(own);
-  } catch {
-    const said = messageIn(text.slice(at));
-    return said === undefined ? text : text.slice(0, at) + said;
-  }
-  const plain = (each) => (typeof each === 'string' && each !== '' ? (messageIn(each) ?? (each.startsWith('<') ? undefined : each)) : undefined);
-  const said = (failure.messages ?? []).map((each) => plain(each.text)).filter((each) => each !== undefined);
-  const words = said.length > 0 ? said.join('; ') : (messageIn(String(failure.raw_body ?? '')) ?? plain(failure.message) ?? (failure.status === undefined ? undefined : \`SAP answered \${failure.status}\`));
-  return words === undefined ? text : text.slice(0, at) + words;
-}
-
-/** A gap in words: what it is of, and why. */
-function wordsOf(gap) {
-  const of =
-    gap.target ?? [gap.object_type, gap.object_name ?? gap.name ?? gap.package ?? gap.transport].filter((each) => each !== undefined && each !== null).join(' ');
-  const part = gap.user ?? gap.part;
-  return \`\${of === '' ? '' : \`\${of}\${part ? \`, \${part}\` : ''}: \`}\${sapWords(gap.message)}\`;
-}
-
-/** Why the root \`asked\` ({ type, name }) of the corpus \`index\` was not read, in words: the gaps of it, else all of them. */
-function unreadWords(index, asked) {
-  const own = index.gaps.filter((gap) => (gap.object_name ?? gap.name) === asked.name);
-  return own.length > 0 ? own.map((gap) => sapWords(gap.message)) : [\`no object was read for it; the gaps of the corpus: \${index.gaps.map(wordsOf).join('; ') || 'none'}\`];
-}
-
-/** The lists of the reverse dependency graph a part may hold a piece of. */
-const GRAPH_LISTS = new Set(['nodes', 'edges', 'gaps']);
-
-/**
- * The reverse dependency graph the run \`impact\` stored: read whole where it
- * is stored whole; else its parts in order, the record without its uses
- * first (or without its nodes, gaps and uses), then the pieces of each list,
- * each list joined in order; a list with no item has no piece.
- */
-async function reverseGraphOf(impact) {
-  if (impact.graph_uri !== undefined) return stored(impact.graph_uri);
-  const graph = Object.fromEntries([...GRAPH_LISTS].map((name) => [name, []]));
-  for (const uri of impact.graph_parts) {
-    const { first: _first, last: _last, ...part } = await stored(uri);
-    for (const [name, value] of Object.entries(part)) graph[name] = GRAPH_LISTS.has(name) ? [...graph[name], ...value] : value;
-  }
-  return graph;
-}
-
-/**
- * The content a reader needs first, from what the runs stored: facts, no
- * judgement. The objects to change, their direct users — inside the
- * development each by name, outside it by type and package, one alone by
- * name —, the users further away counted by hop, and what is not known.
- */
-async function factsOf({ corpus, impact }) {
-  const index = corpus === undefined ? undefined : await stored(corpus.index_uri);
-  const graph = impact === undefined ? undefined : await reverseGraphOf(impact);
-  /** Where the record is read: its URI, else its first part. */
-  const recordUri = impact?.graph_uri ?? impact?.graph_parts[0];
-  const root = index?.objects.find((object) => object.depth === 0);
-  const asked = index?.scope.root;
-  const facts = {};
-  /** The development's modifications of the standard object \`type\` \`name\`: how many blocks, of which requests, and where they are read. */
-  const modifications = (index?.objects ?? []).filter((object) => object.modifications !== undefined);
-  const blocksOf = (found) => ({
-    blocks: found.reduce((sum, object) => sum + object.modifications.length, 0),
-    requests: [...new Set(found.flatMap((object) => object.modifications.map((block) => block.request)))],
-    uris: found.map((object) => object.uri),
-  });
-  if (root === undefined && asked !== undefined) {
-    // The root was not read: what was asked for, and why there is nothing of it.
-    facts.change = { asked_for: \`\${asked.type} \${asked.name}\`, unread: unreadWords(index, asked) };
-  }
-  if (root !== undefined) {
-    const main = \`\${root.object_type.slice(0, 4)} \${root.object_name}\`;
-    const own = modifications.filter(
-      (object) => object.object_name === root.object_name || object.modifications.some((block) => block.held_by.some(({ unit }) => unit.startsWith(\`\${main} / \`))),
-    );
-    facts.change = {
-      ...(asked.name === root.object_name ? {} : { asked_for: \`\${asked.type} \${asked.name}\` }),
-      type: root.object_type,
-      name: root.object_name,
-      package: root.package,
-      description: asked.short_text ?? null,
-      ...(own.length === 0 ? {} : { modifications: blocksOf(own) }),
-      uri: root.uri,
-    };
-  }
-  if (graph !== undefined) {
-    const nodeOf = new Map(graph.nodes.map((node) => [node.id, node]));
-    const starts = graph.nodes.filter((node) => node.depth === 0);
-    // A function group is used by its modules; a module asked for, by itself.
-    const module = root !== undefined && asked.name !== root.object_name ? asked.name : undefined;
-    const isChanged = (node) =>
-      root === undefined ||
-      (root.object_type === 'FUGR/F'
-        ? node.name.startsWith(\`\${root.object_name}|\`) && (module === undefined || node.name === \`\${root.object_name}|\${module}\`)
-        : node.type === root.object_type && node.name === root.object_name);
-    const changed = starts.filter(isChanged).map((node) => node.id);
-    if (asked === undefined) facts.change = starts.map(({ type, name }) => ({ type, name }));
-    const edgesOf = groupedBy(graph.edges, (edge) => edge.target);
-
-    const hops = [];
-    const seen = new Set(changed);
-    let level = changed;
-    while (level.length > 0) {
-      const users = groupedBy(level.flatMap((id) => edgesOf.get(id) ?? []).filter((edge) => !seen.has(edge.user)), (edge) => edge.user);
-      for (const id of users.keys()) seen.add(id);
-      level = [...users.keys()];
-      if (level.length > 0) hops.push(users);
-    }
-    const [direct = new Map(), ...further] = hops;
-    const users = [...direct].map(([id, edges]) => {
-      const { type, name } = nodeOf.get(id);
-      const modified = edges.filter((edge) => edge.in_development).length;
-      return { type, name, package: edges[0].package, uses: edges.length, inside: nodeOf.get(id).in_development, modified };
-    });
-    const entry = ({ inside: _inside, modified: _modified, ...user }) => user;
-    /** The standard objects that use it in lines the development modified there. */
-    const modifying = users.filter((user) => !user.inside && user.modified > 0);
-    const where = impact.overview_uri ?? impact.uses_uri;
-    facts.direct_users = {
-      in_development: users.filter((user) => user.inside).map(entry),
-      ...(modifying.length === 0 ? {} : { in_modifications: modifying.map(({ type, name, package: pkg, modified }) => ({ type, name, package: pkg, uses: modified })) }),
-      outside: [...groupedBy(users.filter((user) => !user.inside), (user) => JSON.stringify([user.type, user.package]))].map(([, group]) =>
-        group.length === 1 ? entry(group[0]) : { type: group[0].type, package: group[0].package, users: group.length, uses: group.reduce((sum, user) => sum + user.uses, 0) },
-      ),
-      ...(where === undefined || users.length === 0 ? {} : { all: where }),
-    };
-    facts.users_further = {
-      by_hop: further.map((found, at) => ({ hop: at + 2, users: found.size, in_development: [...found.keys()].filter((id) => nodeOf.get(id).in_development).length })),
-      all: recordUri,
-    };
-    const others = new Set(graph.edges.map((edge) => edge.user).filter((id) => !seen.has(id)));
-    if (others.size > 0) facts.users_of_the_rest_of_the_corpus = { users: others.size, all: where };
-    facts.evidence = impact.evidence;
-  }
-  facts.not_known = {
-    ...(impact?.cautions === undefined ? {} : { cautions: impact.cautions }),
-    ...(corpus === undefined || corpus.candidates === 0
-      ? {}
-      : { dynamic_calls: \`\${corpus.candidates} \${corpus.candidates === 1 ? 'call in the corpus has' : 'calls in the corpus have'} a target only a run knows: it may reach the changed object, and no where-used list holds them\`, dynamic_calls_uri: corpus.candidates_uri }),
-    all: impact?.gaps_uri ?? recordUri ?? corpus.index_uri,
-  };
-  return facts;
-}
-
-/** What the runs did not read, for the head of the answer: each once, SAP's failures in words; first the runs that failed. */
-function unreadOfRuns(runs) {
-  const all = runs.flatMap((each) => each.unread ?? []).map(({ what, why }) => ({ what, why: sapWords(why) }));
-  return [
-    ...failed.map(({ script, state }) => ({ what: \`not read: what \${script} answers\`, why: \`its run ended \${state}\` })),
-    ...new Map(all.map((each) => [JSON.stringify(each), each])).values(),
-  ];
-}
-
-/**
- * The answer: what was not read, the facts, the record of the runs written to one resource, the URIs the
- * runs answered (\`uris\`), the counts of each run, every resource the runs
- * wrote and the record, and the steps that read on — each run's reads, each
- * failed run to make again, then excerpt on \`index\` where a corpus was read. \`first\`: the resource to read first.
- */
-async function answer({ label, first, index, uris, facts }) {
-  const written = await mcp.call('WriteResource', {
-    kind: 'transfer',
-    text: JSON.stringify({ use_case: 'examine-change', runs: made, ...(failed.length > 0 ? { failed } : {}) }),
-    description: label,
-    mime_type: 'application/json',
-  });
-  if (written.isError) throw new Error(\`WriteResource: \${textOf(written)}\`);
-  const record = JSON.parse(textOf(written)).uri;
-  const resources = [];
-  const reads = [];
-  const seen = new Set();
-  for (const each of made) {
-    for (const resource of each.answer.resources) {
-      if (seen.has(resource.uri)) continue;
-      seen.add(resource.uri);
-      resources.push(resource);
-    }
-  }
-  resources.push({
-    uri: record,
-    holds: \`the record of the \${made.length} runs: each script with its args and the summary of its answer\${failed.length > 0 ? \`, and of the \${failed.length} that failed, with the error\` : ''}\`,
-  });
-  const readSeen = new Set();
-  for (const each of made) {
-    for (const step of each.answer.next) {
-      if (step.read === undefined || readSeen.has(step.read)) continue;
-      readSeen.add(step.read);
-      reads.push(step);
-    }
-  }
-  reads.sort((a, b) => (a.read === first ? -1 : b.read === first ? 1 : 0));
-  const counts = {};
-  const gaps = {};
-  for (const each of made) {
-    const name = each.script.slice(LIBRARY.length, -'.js'.length);
-    counts[name] = countsOf(each.answer);
-    if (counts[name].gaps > 0) gaps[name] = counts[name].gaps;
-  }
-  const unread = unreadOfRuns(made.map((each) => each.answer));
-  return {
-    summary: {
-      ...(unread.length === 0 ? {} : { unread }),
-      ...(facts === undefined ? {} : { facts }),
-      ...uris,
-      runs: made.length,
-      ...(failed.length > 0 ? { failed } : {}),
-      counts,
-      gaps,
-      runs_uri: record,
-      ...(system === undefined ? {} : { system }),
-      routes: ['library'],
-      resources,
-      next: [
-        ...reads,
-        ...failed.map(({ script, args: input, state }) => ({
-          run: script,
-          args: input,
-          for: \`the part this answer lacks: its run ended \${state}\`,
-        })),
-        ...(index === undefined
-          ? []
-          : [
-              {
-                run: \`\${LIBRARY}excerpt.js\`,
-                args: { index, take: [{ pattern: '<a text the lines hold>' }] },
-                for: 'the lines a point rests on, each with its unit, include and line — from the corpus, never read again from SAP',
-              },
-            ]),
-        { read: record, for: 'the runs made, each script with its args and the summary of its answer' },
-      ],
-    },
-    data: { uses: data.impact?.uses ?? [] },
-  };
-}
-
-/** The URIs of the reverse dependency graph \`impact\` stored: the graph, else its parts. */
-const graphUris = (impact) => (impact.graph_uri === undefined ? { graph_parts: impact.graph_parts } : { graph_uri: impact.graph_uri });
-
-if ((args.root === undefined) === (args.targets === undefined)) {
-  throw new Error('Give one of root or targets.');
-}
-if (args.targets !== undefined) {
-  if (!Array.isArray(args.targets) || args.targets.length === 0) {
-    throw new Error('targets: a list of at least one object is required');
-  }
-  if (args.depth !== undefined) throw new Error('depth: only applies with root');
-  const impact = await run('impact', { targets: args.targets, depth: 1 });
-  endWithNothing();
-  const target = args.targets[0];
-  return await answer({
-    label: \`\${target.type} \${target.name}\${args.targets.length > 1 ? \` and \${args.targets.length - 1} more\` : ''} / usages\`,
-    first: impact.next[0].read,
-    facts: await factsOf({ impact }),
-    uris: graphUris(impact),
-  });
-}
-
-const corpus = await run('corpus', { root: args.root });
-endWithNothing();
-const impact = await run('impact', {
-  index: corpus.index_uri,
-  ...(args.depth === undefined ? {} : { depth: args.depth }),
-});
-
-return await answer({
-  label: \`\${args.root.type} \${args.root.name} / change impact\`,
-  first: impact?.next[0].read ?? corpus.overview_uri,
-  index: corpus.index_uri,
-  facts: await factsOf({ corpus, impact }),
-  uris: {
-    index_uri: corpus.index_uri,
-    overview_uri: corpus.overview_uri,
-    candidates_uri: corpus.candidates_uri,
-    ...(impact === undefined ? {} : graphUris(impact)),
-  },
-});
 `,
   },
   {
@@ -13012,9 +12490,1042 @@ return {
   {
     group: 'analysis',
     set: 'core',
-    name: 'impact',
+    name: 'impact-analysis',
     code: `/**
- * @script impact
+ * @script impact-analysis
+ * @description Impact analysis of one object: which objects a change of it can touch. The facts: the
+ * object with what the development modified in it, its direct users inside the development by name and
+ * outside by type and package, the standard objects that use it in modified lines, the users further
+ * away counted by hop, each use with its line of code, and what the code does not show (calls whose
+ * target only a run knows). How: reads the object and what it reaches (corpus), then takes SAP's
+ * where-used list of these objects and of their users, hop by hop inside the development (where-used).
+ * It names who can be touched, and does not check what would break; stores the uses and the record of
+ * its runs in session resources.
+ * @input {
+ *   "type": "object",
+ *   "description": "One object, root. Runs corpus on it, then where-used on the index of that corpus; read first what the answer names first — the overview of the uses, or the uses of the one object —, then use excerpt on the index for evidence. The direct users of given objects alone are where-used with targets and depth 1. Where where-used fails, the corpus URIs stand with failed and gaps, as development-overview has them.",
+ *   "properties": {
+ *     "root": {
+ *       "type": "object",
+ *       "properties": {
+ *         "type": {
+ *           "type": "string"
+ *         },
+ *         "name": {
+ *           "type": "string"
+ *         }
+ *       },
+ *       "required": [
+ *         "type",
+ *         "name"
+ *       ],
+ *       "description": "The object to change, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read."
+ *     },
+ *     "depth": {
+ *       "type": "integer",
+ *       "description": "At most this many hops of users (1: the direct users only); absent, the walk goes on inside the development until no new user is found (a standard first target has no development of its own unless packages, namespace or development say otherwise: its direct users are shown and not followed)."
+ *     }
+ *   },
+ *   "required": ["root"]
+ * }
+ * @output {
+ *   "type": "object",
+ *   "description": "{ summary, data }. data: { uses }, those where-used answers: { target, uses } each, one row per use with its line of code. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The facts a reader needs first (facts) and the URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the whole record of the uses, the reverse dependency graph (graph_uri, only where where-used finished and the store took it whole; graph_parts, its parts in order, where the store refused it whole) —, runs (how many it made), counts (each run's counts by script), gaps (how many each run states), failed (each run that failed, with its error: its URIs are absent, the other runs' results stand; where the first run fails there is no answer but its error) and runs_uri, the record of the runs, each script with its args and the summary of its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the uses with their lines of code and the corpus overview to read, excerpt with the index filled in.",
+ *   "properties": {
+ *     "summary": {
+ *       "type": "object",
+ *       "properties": {
+ *         "unread": {"type": "array"},
+ *         "facts": {"type": "object", "description": "What a reader needs first, as facts, read from what the runs stored: change (the object to change, with the development's modifications in it; { asked_for, unread } where it was not read), direct_users (in_development each by name with its package and number of uses; in_modifications the standard objects that use it in lines the development modified; outside by type and package with the number of users and uses, one alone by its name), users_further (those further away, counted by hop), users_of_the_rest_of_the_corpus (those of the other objects of the corpus), evidence (what the list of users rests on) and not_known (in words: the uses in a literal alone, the calls whose target only a run knows). Whatever is counted names in all the URI that holds each one."},
+ *         "index_uri": {"type": "string"},
+ *         "overview_uri": {"type": "string"},
+ *         "candidates_uri": {"type": "string"},
+ *         "graph_uri": {"type": "string"},
+ *         "graph_parts": {"type": "array"},
+ *         "runs": {"type": "integer"},
+ *         "failed": {"type": "array", "description": "Only where a run failed: each { script, args, state, stopped_by, error }; the URIs of that run are absent, the other runs' stand."},
+ *         "gaps": {"type": "object", "description": "How many gaps each run states, by script: what it could not read; the gaps themselves are in its resource."},
+ *         "counts": {"type": "object"},
+ *         "runs_uri": {"type": "string"},
+ *         "system": {"type": "string"},
+ *         "routes": {"type": "array", "items": {"enum": ["library"]}},
+ *         "resources": {"type": "array"},
+ *         "next": {"type": "array"}
+ *       },
+ *       "required": ["runs", "counts", "gaps", "runs_uri", "routes", "resources", "next"]
+ *     },
+ *     "data": {"type": "object", "properties": {"uses": {"type": "array"}}, "required": ["uses"]}
+ *   },
+ *   "required": ["summary", "data"]
+ * }
+ * @purpose Finds what a change of an object can touch: its direct users and theirs, hop by hop, inside its development and outside.
+ * @calls RunScript
+ * @calls ReadResource
+ * @calls WriteResource
+ * @runs analysis/corpus
+ * @runs analysis/where-used
+ * @stores corpus-index
+ * @route library
+ * @set core
+ * @group analysis
+ */
+
+/** The analysis library: the scripts this one runs, and those its answer names. */
+const LIBRARY = 'mcp-abap://library/analysis/';
+/** The tool that runs a script of this set. */
+const RUN_TOOL = 'RunScript';
+
+function textOf(answer) {
+  return answer.content
+    .filter((entry) => entry.type === 'text')
+    .map((entry) => entry.text)
+    .join('\\n');
+}
+
+/** The runs made, in order: each script's URI, its args and its answer. */
+const made = [];
+/** The data of each run, by its script. */
+const data = {};
+/** The runs that failed: each script's URI, its args, how it ended and its error. */
+const failed = [];
+/** The SAP system the runs reached, where one named it. */
+let system;
+
+/**
+ * Runs the library script \`name\` with \`input\`, one level down, and answers
+ * { script, args, ran } once it ended; a run refused or not finished,
+ * { script, args, failure }: { state, stopped_by?, error }.
+ */
+async function started(name, input) {
+  const script = \`\${LIBRARY}\${name}.js\`;
+  const answer = await mcp.call(RUN_TOOL, { script_uri: script, args: input });
+  if (answer.isError) {
+    return { script, args: input, failure: { state: 'refused', error: { message: textOf(answer) } } };
+  }
+  const ran = JSON.parse(textOf(answer));
+  if (ran.state !== 'finished') {
+    return {
+      script,
+      args: input,
+      failure: {
+        state: ran.state,
+        ...(ran.stopped_by === undefined ? {} : { stopped_by: ran.stopped_by }),
+        error: ran.error ?? null,
+      },
+    };
+  }
+  return { script, args: input, ran };
+}
+
+/** Records a run in \`made\` and answers its result; one that failed goes to \`failed\`, and has none. */
+function recorded({ script, args: input, ran, failure }) {
+  if (failure !== undefined) {
+    failed.push({ script, args: input, ...failure });
+    return undefined;
+  }
+  if (system === undefined && typeof ran.system === 'string') system = ran.system;
+  // The record keeps the summary alone: the data is in the resources it names.
+  made.push({ script, args: input, answer: ran.result.summary });
+  data[script.slice(LIBRARY.length, -'.js'.length)] = ran.result.data;
+  return ran.result.summary;
+}
+
+/**
+ * Ends this run with the error of the stage that failed where no run has
+ * finished: there is no result to answer. The message is JSON
+ * { script, state, stopped_by?, error }.
+ */
+function endWithNothing() {
+  const [first] = failed;
+  if (made.length > 0 || first === undefined) return;
+  const { args: _given, ...error } = first;
+  throw new Error(JSON.stringify(error));
+}
+
+/** Runs the library script \`name\` with \`input\` and answers its result; undefined where it failed. */
+async function run(name, input) {
+  return recorded(await started(name, input));
+}
+
+/** An answer's counts: its numbers, and its objects of numbers (members by kind). */
+function countsOf(result) {
+  const counts = {};
+  for (const [key, value] of Object.entries(result)) {
+    const numbers =
+      value !== null &&
+      typeof value === 'object' &&
+      !Array.isArray(value) &&
+      Object.values(value).every((each) => typeof each === 'number');
+    if (typeof value === 'number' || numbers) counts[key] = value;
+  }
+  return counts;
+}
+
+/** The JSON of a resource of this session. */
+async function stored(uri) {
+  const read = await mcp.call('ReadResource', { uri }, { session: 0 });
+  if (read.isError) throw new Error(\`ReadResource: \${textOf(read)}\`);
+  return JSON.parse(JSON.parse(textOf(read)).text);
+}
+
+/** \`items\` by the key \`keyOf\` gives each, in their order. */
+function groupedBy(items, keyOf) {
+  const groups = new Map();
+  for (const item of items) {
+    const key = keyOf(item);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(item);
+  }
+  return groups;
+}
+
+/** A text of XML without its escapes: the five named ones and the numbered. */
+function unescaped(text) {
+  const NAMED = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+  return text
+    .split('&')
+    .map((part, at) => {
+      const end = part.indexOf(';');
+      if (at === 0 || end === -1) return at === 0 ? part : \`&\${part}\`;
+      const name = part.slice(0, end);
+      const code = name.startsWith('#x') ? Number.parseInt(name.slice(2), 16) : name.startsWith('#') ? Number.parseInt(name.slice(1), 10) : Number.NaN;
+      const sign = NAMED[name] ?? (Number.isNaN(code) ? \`&\${name};\` : String.fromCodePoint(code));
+      return sign + part.slice(end + 1);
+    })
+    .join('');
+}
+
+/** The message in SAP's exception document \`xml\`, undefined where the text holds none. */
+function messageIn(xml) {
+  for (const name of ['localizedMessage', 'message']) {
+    const start = xml.indexOf(\`<\${name}\`);
+    const open = start === -1 ? -1 : xml.indexOf('>', start);
+    const end = open === -1 ? -1 : xml.indexOf(\`</\${name}>\`, open);
+    if (end !== -1 && xml.slice(open + 1, end).trim() !== '') return unescaped(xml.slice(open + 1, end)).trim();
+  }
+  return undefined;
+}
+
+/**
+ * Why something was not read, as a sentence: what \`text\` says before a tool's
+ * failure, then SAP's own message out of it, in place of the failure's JSON
+ * or SAP's exception document.
+ */
+function sapWords(text) {
+  const brace = text.indexOf('{');
+  const at = brace === -1 ? text.indexOf('<') : brace;
+  if (at === -1) return text;
+  const own = text.slice(at).split('\\n')[0];
+  let failure;
+  try {
+    failure = JSON.parse(own);
+  } catch {
+    const said = messageIn(text.slice(at));
+    return said === undefined ? text : text.slice(0, at) + said;
+  }
+  const plain = (each) => (typeof each === 'string' && each !== '' ? (messageIn(each) ?? (each.startsWith('<') ? undefined : each)) : undefined);
+  const said = (failure.messages ?? []).map((each) => plain(each.text)).filter((each) => each !== undefined);
+  const words = said.length > 0 ? said.join('; ') : (messageIn(String(failure.raw_body ?? '')) ?? plain(failure.message) ?? (failure.status === undefined ? undefined : \`SAP answered \${failure.status}\`));
+  return words === undefined ? text : text.slice(0, at) + words;
+}
+
+/** A gap in words: what it is of, and why. */
+function wordsOf(gap) {
+  const of =
+    gap.target ?? [gap.object_type, gap.object_name ?? gap.name ?? gap.package ?? gap.transport].filter((each) => each !== undefined && each !== null).join(' ');
+  const part = gap.user ?? gap.part;
+  return \`\${of === '' ? '' : \`\${of}\${part ? \`, \${part}\` : ''}: \`}\${sapWords(gap.message)}\`;
+}
+
+/** Why the root \`asked\` ({ type, name }) of the corpus \`index\` was not read, in words: the gaps of it, else all of them. */
+function unreadWords(index, asked) {
+  const own = index.gaps.filter((gap) => (gap.object_name ?? gap.name) === asked.name);
+  return own.length > 0 ? own.map((gap) => sapWords(gap.message)) : [\`no object was read for it; the gaps of the corpus: \${index.gaps.map(wordsOf).join('; ') || 'none'}\`];
+}
+
+/** The lists of the reverse dependency graph a part may hold a piece of. */
+const GRAPH_LISTS = new Set(['nodes', 'edges', 'gaps']);
+
+/**
+ * The reverse dependency graph the run \`where-used\` stored: read whole where it
+ * is stored whole; else its parts in order, the record without its uses
+ * first (or without its nodes, gaps and uses), then the pieces of each list,
+ * each list joined in order; a list with no item has no piece.
+ */
+async function reverseGraphOf(whereUsed) {
+  if (whereUsed.graph_uri !== undefined) return stored(whereUsed.graph_uri);
+  const graph = Object.fromEntries([...GRAPH_LISTS].map((name) => [name, []]));
+  for (const uri of whereUsed.graph_parts) {
+    const { first: _first, last: _last, ...part } = await stored(uri);
+    for (const [name, value] of Object.entries(part)) graph[name] = GRAPH_LISTS.has(name) ? [...graph[name], ...value] : value;
+  }
+  return graph;
+}
+
+/**
+ * The content a reader needs first, from what the runs stored: facts, no
+ * judgement. The objects to change, their direct users — inside the
+ * development each by name, outside it by type and package, one alone by
+ * name —, the users further away counted by hop, and what is not known.
+ */
+async function factsOf({ corpus, whereUsed }) {
+  const index = await stored(corpus.index_uri);
+  const graph = whereUsed === undefined ? undefined : await reverseGraphOf(whereUsed);
+  /** Where the record is read: its URI, else its first part. */
+  const recordUri = whereUsed?.graph_uri ?? whereUsed?.graph_parts[0];
+  const root = index.objects.find((object) => object.depth === 0);
+  const asked = index.scope.root;
+  const facts = {};
+  /** The development's modifications of the standard object \`type\` \`name\`: how many blocks, of which requests, and where they are read. */
+  const modifications = index.objects.filter((object) => object.modifications !== undefined);
+  const blocksOf = (found) => ({
+    blocks: found.reduce((sum, object) => sum + object.modifications.length, 0),
+    requests: [...new Set(found.flatMap((object) => object.modifications.map((block) => block.request)))],
+    uris: found.map((object) => object.uri),
+  });
+  if (root === undefined && asked !== undefined) {
+    // The root was not read: what was asked for, and why there is nothing of it.
+    facts.change = { asked_for: \`\${asked.type} \${asked.name}\`, unread: unreadWords(index, asked) };
+  }
+  if (root !== undefined) {
+    const main = \`\${root.object_type.slice(0, 4)} \${root.object_name}\`;
+    const own = modifications.filter(
+      (object) => object.object_name === root.object_name || object.modifications.some((block) => block.held_by.some(({ unit }) => unit.startsWith(\`\${main} / \`))),
+    );
+    facts.change = {
+      ...(asked.name === root.object_name ? {} : { asked_for: \`\${asked.type} \${asked.name}\` }),
+      type: root.object_type,
+      name: root.object_name,
+      package: root.package,
+      description: asked.short_text ?? null,
+      ...(own.length === 0 ? {} : { modifications: blocksOf(own) }),
+      uri: root.uri,
+    };
+  }
+  if (graph !== undefined) {
+    const nodeOf = new Map(graph.nodes.map((node) => [node.id, node]));
+    const starts = graph.nodes.filter((node) => node.depth === 0);
+    // A function group is used by its modules; a module asked for, by itself.
+    const module = root !== undefined && asked.name !== root.object_name ? asked.name : undefined;
+    const isChanged = (node) =>
+      root === undefined ||
+      (root.object_type === 'FUGR/F'
+        ? node.name.startsWith(\`\${root.object_name}|\`) && (module === undefined || node.name === \`\${root.object_name}|\${module}\`)
+        : node.type === root.object_type && node.name === root.object_name);
+    const changed = starts.filter(isChanged).map((node) => node.id);
+    const edgesOf = groupedBy(graph.edges, (edge) => edge.target);
+
+    const hops = [];
+    const seen = new Set(changed);
+    let level = changed;
+    while (level.length > 0) {
+      const users = groupedBy(level.flatMap((id) => edgesOf.get(id) ?? []).filter((edge) => !seen.has(edge.user)), (edge) => edge.user);
+      for (const id of users.keys()) seen.add(id);
+      level = [...users.keys()];
+      if (level.length > 0) hops.push(users);
+    }
+    const [direct = new Map(), ...further] = hops;
+    const users = [...direct].map(([id, edges]) => {
+      const { type, name } = nodeOf.get(id);
+      const modified = edges.filter((edge) => edge.in_development).length;
+      return { type, name, package: edges[0].package, uses: edges.length, inside: nodeOf.get(id).in_development, modified };
+    });
+    const entry = ({ inside: _inside, modified: _modified, ...user }) => user;
+    /** The standard objects that use it in lines the development modified there. */
+    const modifying = users.filter((user) => !user.inside && user.modified > 0);
+    const where = whereUsed.overview_uri ?? whereUsed.uses_uri;
+    facts.direct_users = {
+      in_development: users.filter((user) => user.inside).map(entry),
+      ...(modifying.length === 0 ? {} : { in_modifications: modifying.map(({ type, name, package: pkg, modified }) => ({ type, name, package: pkg, uses: modified })) }),
+      outside: [...groupedBy(users.filter((user) => !user.inside), (user) => JSON.stringify([user.type, user.package]))].map(([, group]) =>
+        group.length === 1 ? entry(group[0]) : { type: group[0].type, package: group[0].package, users: group.length, uses: group.reduce((sum, user) => sum + user.uses, 0) },
+      ),
+      ...(where === undefined || users.length === 0 ? {} : { all: where }),
+    };
+    facts.users_further = {
+      by_hop: further.map((found, at) => ({ hop: at + 2, users: found.size, in_development: [...found.keys()].filter((id) => nodeOf.get(id).in_development).length })),
+      all: recordUri,
+    };
+    const others = new Set(graph.edges.map((edge) => edge.user).filter((id) => !seen.has(id)));
+    if (others.size > 0) facts.users_of_the_rest_of_the_corpus = { users: others.size, all: where };
+    facts.evidence = whereUsed.evidence;
+  }
+  facts.not_known = {
+    ...(whereUsed?.cautions === undefined ? {} : { cautions: whereUsed.cautions }),
+    ...(corpus.candidates === 0
+      ? {}
+      : { dynamic_calls: \`\${corpus.candidates} \${corpus.candidates === 1 ? 'call in the corpus has' : 'calls in the corpus have'} a target only a run knows: it may reach the changed object, and no where-used list holds them\`, dynamic_calls_uri: corpus.candidates_uri }),
+    all: whereUsed?.gaps_uri ?? recordUri ?? corpus.index_uri,
+  };
+  return facts;
+}
+
+/** What the runs did not read, for the head of the answer: each once, SAP's failures in words; first the runs that failed. */
+function unreadOfRuns(runs) {
+  const all = runs.flatMap((each) => each.unread ?? []).map(({ what, why }) => ({ what, why: sapWords(why) }));
+  return [
+    ...failed.map(({ script, state }) => ({ what: \`not read: what \${script} answers\`, why: \`its run ended \${state}\` })),
+    ...new Map(all.map((each) => [JSON.stringify(each), each])).values(),
+  ];
+}
+
+/**
+ * The answer: what was not read, the facts, the record of the runs written to one resource, the URIs the
+ * runs answered (\`uris\`), the counts of each run, every resource the runs
+ * wrote and the record, and the steps that read on — each run's reads, each
+ * failed run to make again, then excerpt on \`index\` where a corpus was read. \`first\`: the resource to read first.
+ */
+async function answer({ label, first, index, uris, facts }) {
+  const written = await mcp.call('WriteResource', {
+    kind: 'transfer',
+    text: JSON.stringify({ use_case: 'impact-analysis', runs: made, ...(failed.length > 0 ? { failed } : {}) }),
+    description: label,
+    mime_type: 'application/json',
+  });
+  if (written.isError) throw new Error(\`WriteResource: \${textOf(written)}\`);
+  const record = JSON.parse(textOf(written)).uri;
+  const resources = [];
+  const reads = [];
+  const seen = new Set();
+  for (const each of made) {
+    for (const resource of each.answer.resources) {
+      if (seen.has(resource.uri)) continue;
+      seen.add(resource.uri);
+      resources.push(resource);
+    }
+  }
+  resources.push({
+    uri: record,
+    holds: \`the record of the \${made.length} runs: each script with its args and the summary of its answer\${failed.length > 0 ? \`, and of the \${failed.length} that failed, with the error\` : ''}\`,
+  });
+  const readSeen = new Set();
+  for (const each of made) {
+    for (const step of each.answer.next) {
+      if (step.read === undefined || readSeen.has(step.read)) continue;
+      readSeen.add(step.read);
+      reads.push(step);
+    }
+  }
+  reads.sort((a, b) => (a.read === first ? -1 : b.read === first ? 1 : 0));
+  const counts = {};
+  const gaps = {};
+  for (const each of made) {
+    const name = each.script.slice(LIBRARY.length, -'.js'.length);
+    counts[name] = countsOf(each.answer);
+    if (counts[name].gaps > 0) gaps[name] = counts[name].gaps;
+  }
+  const unread = unreadOfRuns(made.map((each) => each.answer));
+  return {
+    summary: {
+      ...(unread.length === 0 ? {} : { unread }),
+      ...(facts === undefined ? {} : { facts }),
+      ...uris,
+      runs: made.length,
+      ...(failed.length > 0 ? { failed } : {}),
+      counts,
+      gaps,
+      runs_uri: record,
+      ...(system === undefined ? {} : { system }),
+      routes: ['library'],
+      resources,
+      next: [
+        ...reads,
+        ...failed.map(({ script, args: input, state }) => ({
+          run: script,
+          args: input,
+          for: \`the part this answer lacks: its run ended \${state}\`,
+        })),
+        ...(index === undefined
+          ? []
+          : [
+              {
+                run: \`\${LIBRARY}excerpt.js\`,
+                args: { index, take: [{ pattern: '<a text the lines hold>' }] },
+                for: 'the lines a point rests on, each with its unit, include and line — from the corpus, never read again from SAP',
+              },
+            ]),
+        { read: record, for: 'the runs made, each script with its args and the summary of its answer' },
+      ],
+    },
+    data: { uses: data['where-used']?.uses ?? [] },
+  };
+}
+
+/** The URIs of the reverse dependency graph \`where-used\` stored: the graph, else its parts. */
+const graphUris = (whereUsed) => (whereUsed.graph_uri === undefined ? { graph_parts: whereUsed.graph_parts } : { graph_uri: whereUsed.graph_uri });
+
+const corpus = await run('corpus', { root: args.root });
+endWithNothing();
+const whereUsed = await run('where-used', {
+  index: corpus.index_uri,
+  ...(args.depth === undefined ? {} : { depth: args.depth }),
+});
+
+return await answer({
+  label: \`\${args.root.type} \${args.root.name} / impact analysis\`,
+  first: whereUsed?.next[0].read ?? corpus.overview_uri,
+  index: corpus.index_uri,
+  facts: await factsOf({ corpus, whereUsed }),
+  uris: {
+    index_uri: corpus.index_uri,
+    overview_uri: corpus.overview_uri,
+    candidates_uri: corpus.candidates_uri,
+    ...(whereUsed === undefined ? {} : graphUris(whereUsed)),
+  },
+});
+`,
+  },
+  {
+    group: 'analysis',
+    set: 'core',
+    name: 'read-sapscript-form',
+    code: `/**
+ * @script read-sapscript-form
+ * @description Reads a SAPscript form whole — header, pages, windows with their placement, paragraphs,
+ * each window's elements and INCLUDEs — and the texts its INCLUDEs name; returns { summary, data }.
+ * Does not look for where the form is used.
+ * @input {
+ *   "type": "object",
+ *   "description": "Reads the SAPscript form (SE71) named: its definition (DEF) and its texts (TXT) with GetLongText, parsed here — the header, pages with their next page, windows with type, default paragraph and placement per page (a window placed on no page said so), paragraphs and character formats, the form's and pages' settings, each window's elements with their lines, and every INCLUDE with its options and the conditions it stands under, every line no rule reads named — then each text an INCLUDE names, and the form's package from TADIR where the server serves the SQL read (else named unread). Reads only. It does not look for the programs or the configuration that use the form.",
+ *   "properties": {
+ *     "form": {"type": "string", "description": "The form's name."},
+ *     "language": {"type": "string", "description": "A one-letter SAP language key: the language whose texts (TXT) are read. Absent: the language of the definition."}
+ *   },
+ *   "required": ["form"]
+ * }
+ * @output {
+ *   "type": "object",
+ *   "description": "{ summary, data }. summary: routes (adt; sql where it gave the package), reads (what was read and what was not looked for), unparsed? (how many lines no rule reads; data.unparsed names each), unread? (each { what, why, how? }), form ({ name, description, language, languages, style, start_page, default_paragraph, settings?, created_on, created_by, changed_on, changed_by, package }), pages ({ name, next, description, settings? }), windows ({ name, type (as the definition states it, MAIN for the main window, else not stated), paragraph, description, placed: [{ page, left, top, width, height }] or not_placed: true, settings?, elements: [names] }), paragraphs and character_formats (names), includes ({ window, element, line, name, object, id, language?, paragraph?, new_paragraph?, conditions? (the IF/CASE lines it stands under), state: read | not-in-language | not-in-system | filled-at-run-time (symbols names which of name, object, id, language is a symbol) | unread, languages? (held), language_note?, why? }). data: elements ({ window, element, lines: [[format, text]] as stored, without trailing blanks }, element '' the window's text before its first element), paragraphs and character_formats ({ name, description, attributes }), texts (each included text read: { object, name, id, language, title, style, form, created_on, created_by, changed_on, changed_by, lines }), unparsed? ({ part, line, format, text, why }).",
+ *   "properties": {
+ *     "summary": {"type": "object"},
+ *     "data": {"type": "object"}
+ *   },
+ *   "required": ["summary", "data"]
+ * }
+ * @purpose Reads a SAPscript form's pages, windows, paragraphs, elements and INCLUDEs, and the texts it includes.
+ * @calls GetLongText
+ * @calls [GetSqlQuery]
+ * @needs datapreview/freestyle
+ * @tables TADIR
+ * @route adt
+ * @route sql
+ * @kind onprem
+ * @set core
+ * @group analysis
+ */
+
+// ---- the tools of this set ---------------------------------------------------
+
+/** The tools this script calls, by what it does with them: the one place core and compact differ. */
+const TOOLS = {
+  /** The form's definition and texts, every language. */
+  form: (name) => ['GetLongText', { kind: 'FORM', name }],
+  /** A text an INCLUDE names, every language. */
+  text: (object, name, id) => {
+    if (object === 'TEXT') return ['GetLongText', { kind: 'STANDARD_TEXT', name, id }];
+    if (object === 'FORM' || object === 'STYLE') return ['GetLongText', { kind: object, name, id }];
+    return ['GetLongText', { kind: 'LONG_TEXT', object, name, id }];
+  },
+  sql: (statement) => ['GetSqlQuery', { sql_query: statement, row_number: 10, detail: 'medium' }],
+};
+
+/** The SQL read, as an unread fact names it. */
+const SQL_TOOL = 'GetSqlQuery';
+
+// ---- calls -----------------------------------------------------------------
+
+function textOf(answer) {
+  return answer.content
+    .filter((entry) => entry.type === 'text')
+    .map((entry) => entry.text)
+    .join('\\n');
+}
+
+/** \`text\` on one line: its line breaks as blanks. */
+function oneLine(text) {
+  return String(text).split('\\r').join(' ').split('\\n').join(' ').trim();
+}
+
+/** The words of an error. */
+function wordsOf(error) {
+  return oneLine(error?.message ?? error);
+}
+
+/** A tool's answer: its structured data, else its text as JSON. Throws on an error. */
+async function call([tool, input], key) {
+  const answer = await mcp.call(tool, input, { session: key ?? 0 });
+  if (answer.isError) throw new Error(\`\${tool}: \${textOf(answer)}\`);
+  const structured = answer.structuredContent?.answer;
+  if (structured !== undefined && structured.kind !== 'unstructured') {
+    if (structured.kind !== 'answer') throw new Error(\`\${tool}: \${JSON.stringify(structured.errors ?? structured)}\`);
+    return structured.data;
+  }
+  const text = textOf(answer);
+  if (!text.startsWith('{')) throw new Error(\`\${tool}: \${oneLine(text)}\`);
+  return JSON.parse(text);
+}
+
+// ---- the request ---------------------------------------------------------------
+
+/** Whether \`text\` can stand inside a quoted literal: no quote, no control character, not empty, at most \`most\`. */
+function literalText(text, most) {
+  if (text === '' || text.length > most) return false;
+  for (const character of text) {
+    if (character === "'" || character === '\`' || character === '*' || character < ' ') return false;
+  }
+  return true;
+}
+
+const formName = String(args.form ?? '').trim().toUpperCase();
+if (!literalText(formName, 16)) throw new Error('form must be a form name, at most 16 characters, no quote and no *');
+let wanted;
+if (args.language !== undefined) {
+  wanted = String(args.language).trim();
+  if (wanted.length !== 1 || !literalText(wanted, 1)) throw new Error('language must be a one-letter SAP language key (E, D, …)');
+}
+
+// ---- ITF ---------------------------------------------------------------------
+
+/**
+ * The lines of a text as commands: each extended line (format \`=\`) joined
+ * to the line before it, as SAPscript reads it, so a control command written
+ * over several lines is one command; \`at\` the number of its first stored
+ * line (from 1), \`stored\` the stored lines it was made of. The lines come as
+ * GetLongText answers them, without trailing blanks: a continued line that
+ * ended in a blank is joined without it.
+ */
+function joined(lines) {
+  const out = [];
+  lines.forEach(([format, text], index) => {
+    const last = out[out.length - 1];
+    if (format === '=' && last !== undefined) {
+      last.text += text;
+      last.stored.push([format, text]);
+    } else {
+      out.push({ format, text, at: index + 1, stored: [[format, text]] });
+    }
+  });
+  return out;
+}
+
+/** \`text\` split at \`separator\` outside quoted literals ('…', a quote inside doubled), each part trimmed, empty parts dropped. */
+function splitOutside(text, separator) {
+  const parts = [];
+  let part = '';
+  let quoted = false;
+  for (const character of text) {
+    if (character === "'") quoted = !quoted;
+    if (character === separator && !quoted) {
+      parts.push(part);
+      part = '';
+    } else {
+      part += character;
+    }
+  }
+  parts.push(part);
+  return parts.map((each) => each.trim()).filter((each) => each !== '');
+}
+
+/** A quoted literal's text, a doubled quote inside one quote; anything else as it is. */
+function unquoted(word) {
+  if (word.length >= 2 && word.startsWith("'") && word.endsWith("'")) return word.slice(1, -1).split("''").join("'");
+  return word;
+}
+
+/** A command's clauses (split at \`;\`), each its words (split at blanks), quotes kept. */
+function clausesOf(command) {
+  return splitOutside(command, ';').map((clause) => splitOutside(clause, ' '));
+}
+
+/** Pairs of value and unit as one string each: \`0.50 CM\` → \`0.50 CM\`; a lone value as it is. */
+function measures(words) {
+  const out = [];
+  for (let at = 0; at < words.length; at += 1) {
+    const unit = words[at + 1];
+    if (unit !== undefined && Number.isNaN(Number(unit))) {
+      out.push(\`\${words[at]} \${unit}\`);
+      at += 1;
+    } else {
+      out.push(words[at]);
+    }
+  }
+  return out;
+}
+
+/** Whether a word is or holds a SAPscript symbol (&…&), filled when the form is printed. */
+const symbolic = (word) => word !== undefined && word.includes('&');
+
+/** The lines no rule reads, each named with its part, line, format, text and why. */
+const unparsed = [];
+const notRead = (part, line, why) => unparsed.push({ part, line: line.at, format: line.format, text: line.text, why });
+
+/** The definition (DEF): the form's settings, its paragraphs, character formats, windows and pages. */
+function readDefinition(lines) {
+  const form = { settings: [] };
+  const paragraphs = new Map();
+  const strings = new Map();
+  const windows = new Map();
+  const pages = new Map();
+  const windowOf = (name) => {
+    if (!windows.has(name)) windows.set(name, { name, placed: [], settings: [] });
+    return windows.get(name);
+  };
+  const pageOf = (name) => {
+    if (!pages.has(name)) pages.set(name, { name, settings: [] });
+    return pages.get(name);
+  };
+  for (const line of joined(lines)) {
+    if (line.format !== '/:') {
+      // A definition holds control commands only.
+      if (line.text.trim() !== '') notRead('definition', line, 'not a control command (/:)');
+      continue;
+    }
+    const clauses = clausesOf(line.text);
+    const head = clauses[0];
+    if (head === undefined) continue;
+    const keyword = head[0].toUpperCase();
+    // Every clause after the first stands on its own; the first one's words after the keyword and the name.
+    const rest = (skip) => [head.slice(skip), ...clauses.slice(1)].filter((words) => words.length > 0);
+    if (keyword === 'FORM') {
+      for (const words of rest(1)) {
+        const key = words[0].toUpperCase();
+        if (key === 'START-PAGE' && words[1] !== undefined) form.start_page = words[1];
+        else if (key === 'PARAGRAPH' && words[1] !== undefined) form.default_paragraph = words[1];
+        else form.settings.push(words.join(' '));
+      }
+    } else if ((keyword === 'PARAGRAPH' || keyword === 'STRING') && head[1] !== undefined) {
+      const named = keyword === 'PARAGRAPH' ? paragraphs : strings;
+      if (!named.has(head[1])) named.set(head[1], { name: head[1], attributes: [] });
+      for (const words of rest(2)) named.get(head[1]).attributes.push(words.join(' '));
+    } else if (keyword === 'WINDOW' && head[1] !== undefined) {
+      const window = windowOf(head[1]);
+      for (const words of rest(2)) {
+        const key = words[0].toUpperCase();
+        if (key === 'TYPE' && words[1] !== undefined) window.type = words[1];
+        else if (key === 'PARAGRAPH' && words[1] !== undefined) window.paragraph = words[1];
+        else window.settings.push(words.join(' '));
+      }
+    } else if (keyword === 'PAGE' && head[1] !== undefined) {
+      const page = pageOf(head[1]);
+      const what = (head[2] ?? '').toUpperCase();
+      if (what === 'MAIN' || (what === 'WINDOW' && head[3] !== undefined)) {
+        // PAGE <page> MAIN <index> <left> <top> <width> <height>, PAGE <page> WINDOW <window> <left> <top> <width> <height>.
+        const window = what === 'MAIN' ? 'MAIN' : head[3];
+        const [left, top, width, height, ...more] = measures(head.slice(4));
+        if (height === undefined || more.length > 0 || clauses.length > 1) {
+          notRead('definition', line, 'a placement of other than four measures');
+          continue;
+        }
+        windowOf(window).placed.push({ page: page.name, ...(what === 'MAIN' ? { index: head[3] } : {}), left, top, width, height });
+      } else {
+        for (const words of rest(2)) {
+          if (words[0].toUpperCase() === 'NEXT' && words[1] !== undefined) page.next = words[1];
+          else page.settings.push(words.join(' '));
+        }
+      }
+    } else {
+      notRead('definition', line, head[1] === undefined ? 'a command without a name' : \`a command no rule reads (\${keyword})\`);
+    }
+  }
+  return { form, paragraphs, strings, windows, pages };
+}
+
+/** The options an INCLUDE takes, each with one value after it. */
+const INCLUDE_OPTIONS = ['OBJECT', 'ID', 'LANGUAGE', 'PARAGRAPH', 'NEW-PARAGRAPH'];
+
+/** An INCLUDE command's words: its name, its options, and the words no option takes. */
+function includeOf(words) {
+  const include = { name: unquoted(words[1] ?? ''), options: {} };
+  const left = [];
+  for (let at = 2; at < words.length; at += 1) {
+    const key = words[at].toUpperCase();
+    const value = words[at + 1];
+    if (INCLUDE_OPTIONS.includes(key) && value !== undefined) {
+      include.options[key] = unquoted(value);
+      at += 1;
+    } else {
+      left.push(words[at]);
+    }
+  }
+  return { include, left };
+}
+
+/** The control commands that open, continue and close a condition. */
+const OPENS = ['IF', 'CASE'];
+const CONTINUES = ['ELSEIF', 'ELSE', 'WHEN'];
+const CLOSES = ['ENDIF', 'ENDCASE'];
+
+/** The texts (TXT): descriptions of the form, paragraphs, character formats, windows and pages; each window's elements; every INCLUDE. */
+function readTexts(lines) {
+  const descriptions = { form: undefined, PARAGRAPH: new Map(), WINDOW: new Map(), PAGE: new Map(), STRING: new Map() };
+  const elements = [];
+  const includes = [];
+  let current;
+  /** The conditions the current line stands under, outermost first. */
+  let conditions = [];
+  for (const line of joined(lines)) {
+    const { format, text } = line;
+    if (format === '/W') {
+      current = { window: text.trim(), element: '', lines: [] };
+      elements.push(current);
+      conditions = [];
+      continue;
+    }
+    if (format === '/E') {
+      if (current === undefined) {
+        notRead('texts', line, 'an element before the first window (/W)');
+        continue;
+      }
+      current = { window: current.window, element: text.trim(), lines: [] };
+      elements.push(current);
+      conditions = [];
+      continue;
+    }
+    const command = format === '/:' ? splitOutside(splitOutside(text, ';')[0] ?? '', ' ') : [];
+    const keyword = (command[0] ?? '').toUpperCase();
+    if (current === undefined) {
+      // Before the first window: the descriptions alone.
+      const kind = keyword === 'FORM' ? 'form' : keyword;
+      const at = keyword === 'FORM' ? 1 : 2;
+      if (descriptions[kind] !== undefined || kind === 'form') {
+        if ((command[at] ?? '').toUpperCase() === 'TEXT' && command[at + 1] !== undefined) {
+          const description = unquoted(command.slice(at + 1).join(' '));
+          if (kind === 'form') descriptions.form = description;
+          else descriptions[kind].set(command[1], description);
+          continue;
+        }
+      }
+      if (text.trim() !== '' || format !== '') notRead('texts', line, 'a line before the first window that is no description');
+      continue;
+    }
+    current.lines.push(...line.stored);
+    if (format !== '/:') continue;
+    if (OPENS.includes(keyword)) conditions = [...conditions, text.trim()];
+    else if (CONTINUES.includes(keyword) && conditions.length > 0) conditions = [...conditions.slice(0, -1), text.trim()];
+    else if (CLOSES.includes(keyword)) conditions = conditions.slice(0, -1);
+    else if (keyword === 'INCLUDE') {
+      if (command[1] === undefined) {
+        notRead('texts', line, 'an INCLUDE without a name');
+        continue;
+      }
+      const { include, left } = includeOf(command);
+      if (left.length > 0) notRead('texts', line, \`INCLUDE words no option takes: \${left.join(' ')}\`);
+      includes.push({ window: current.window, element: current.element, line: line.at, ...include, ...(conditions.length === 0 ? {} : { conditions }) });
+    }
+  }
+  // A window whose text opens with an element has no text of its own.
+  return { descriptions, elements: elements.filter((each) => each.element !== '' || each.lines.length > 0), includes };
+}
+
+// ---- the form ------------------------------------------------------------------
+
+const unread = [];
+const read = await call(TOOLS.form(formName));
+for (const each of read.unread ?? []) {
+  unread.push({ what: \`\${each.object} \${each.name} \${each.id} \${each.language}\`, why: each.words ?? each.reason });
+}
+const forms = read.texts ?? [];
+const definitions = forms.filter((text) => text.id === 'DEF');
+if (definitions.length === 0) {
+  throw new Error(\`form \${formName}: the system holds no definition (FORM \${formName} DEF in STXH)\${unread.length > 0 ? \`; unread: \${unread.map((each) => \`\${each.what}: \${each.why}\`).join('; ')}\` : ''}\`);
+}
+const definition = definitions.find((text) => text.language === wanted) ?? definitions[0];
+const language = wanted ?? definition.language;
+const textsOfForm = forms.filter((text) => text.id === 'TXT');
+const txt = textsOfForm.find((text) => text.language === language);
+if (txt === undefined) {
+  unread.push({
+    what: \`the form's texts (TXT) in language \${language}\`,
+    why: textsOfForm.length === 0 ? 'the system holds no texts of the form' : \`the form's texts are held in \${textsOfForm.map((text) => text.language).join(', ')} only\`,
+    ...(textsOfForm.length === 0 ? {} : { how: 'run again with language set to one of them' }),
+  });
+}
+
+const parsed = readDefinition(definition.lines);
+const texts = readTexts(txt?.lines ?? []);
+
+// ---- the package: TADIR, by the SQL read where served ---------------------------
+
+/** Whether an SQL read's error says the server serves no SQL read to scripts: the tool is not there. */
+const notServed = (words) => words.includes(\`Tool \${SQL_TOOL} not found\`);
+
+let pkg;
+try {
+  const rows = (await call(TOOLS.sql(\`SELECT devclass FROM tadir WHERE pgmid = 'R3TR' AND object = 'FORM' AND obj_name = '\${formName}'\`))).rows ?? [];
+  pkg = String(rows[0]?.DEVCLASS ?? '').trim();
+  if (pkg === '') unread.push({ what: 'the package', why: \`TADIR holds no entry R3TR FORM \${formName}\` });
+} catch (error) {
+  const why = wordsOf(error);
+  unread.push({
+    what: 'the package',
+    why,
+    ...(notServed(why) ? { how: \`start the server with --enable-data-tools (and, where restrictions.allowed-tables is set, allow TADIR) for \${SQL_TOOL}\` } : {}),
+  });
+}
+
+// ---- the included texts --------------------------------------------------------
+
+/** What an INCLUDE names: its name, object (TEXT where not given), ID (ST where not given) and language, as written. */
+const includes = texts.includes.map((include) => ({
+  window: include.window,
+  element: include.element,
+  line: include.line,
+  name: include.name,
+  object: (include.options.OBJECT ?? 'TEXT').toUpperCase(),
+  id: (include.options.ID ?? 'ST').toUpperCase(),
+  ...(include.options.LANGUAGE === undefined ? {} : { language: include.options.LANGUAGE }),
+  ...(include.options.PARAGRAPH === undefined ? {} : { paragraph: include.options.PARAGRAPH }),
+  ...(include.options['NEW-PARAGRAPH'] === undefined ? {} : { new_paragraph: include.options['NEW-PARAGRAPH'] }),
+  ...(include.conditions === undefined ? {} : { conditions: include.conditions }),
+}));
+
+/** The parts of an INCLUDE's key that are symbols, filled when the form is printed. */
+const symbolsOf = (include) => ['name', 'object', 'id', 'language'].filter((part) => symbolic(include[part]));
+/** Whether an INCLUDE's text can be read: its name, object and ID fixed and readable as given. */
+const readable = (include) =>
+  !symbolic(include.name) && !symbolic(include.object) && !symbolic(include.id) && literalText(include.name, 70) && literalText(include.object, 10) && literalText(include.id, 4);
+/** One key per included text: object, name and ID (every language is read). */
+const keyOf = (include) => \`\${include.object}\\u0000\${include.name}\\u0000\${include.id}\`;
+const keys = [...new Map(includes.filter(readable).map((include) => [keyOf(include), include])).values()];
+const answers = new Map();
+const parallel = Math.max(1, mcp.parallelCalls ?? 1);
+for (let start = 0; start < keys.length; start += parallel) {
+  const batch = keys.slice(start, start + parallel);
+  const results = await Promise.all(
+    batch.map((include, at) =>
+      call(TOOLS.text(include.object, include.name, include.id), at).then(
+        (answer) => ({ answer }),
+        (error) => ({ error: wordsOf(error) }),
+      ),
+    ),
+  );
+  batch.forEach((include, at) => answers.set(keyOf(include), results[at]));
+}
+
+const includedTexts = [];
+for (const include of includes) {
+  const symbols = symbolsOf(include);
+  if (!readable(include)) {
+    if (symbols.length > 0) {
+      include.state = 'filled-at-run-time';
+      include.symbols = symbols;
+      include.why = \`\${symbols.join(', ')} \${symbols.length === 1 ? 'is a symbol' : 'are symbols'}, filled when the form is printed: the text is known only then\`;
+    } else {
+      include.state = 'unread';
+      include.why = 'its key cannot be read as given (a quote, a *, or longer than SAP allows)';
+    }
+    continue;
+  }
+  const got = answers.get(keyOf(include));
+  if (got.error !== undefined) {
+    include.state = 'unread';
+    include.why = got.error;
+    continue;
+  }
+  const found = (got.answer.texts ?? []).filter((text) => text.object === include.object && text.name === include.name && text.id === include.id);
+  const held = found.map((text) => text.language);
+  if (held.length > 0) include.languages = held;
+  if (symbols.length > 0) {
+    // Name, object and ID fixed, the language a symbol: the languages held are known, which one prints is not.
+    include.state = 'filled-at-run-time';
+    include.symbols = symbols;
+    include.why =
+      held.length === 0 ? 'the language is a symbol, filled when the form is printed; the system holds the text in no language' : 'the language is a symbol, filled when the form is printed: languages lists those the system holds';
+    continue;
+  }
+  // Without LANGUAGE the text is printed in the print language: it is judged in the language of the texts read here.
+  const inLanguage = include.language ?? language;
+  if (include.language === undefined) include.language_note = \`LANGUAGE not given: the text is printed in the print language; judged here in \${language}, the language of the texts read\`;
+  const text = found.find((each) => each.language === inLanguage);
+  if (text === undefined) {
+    include.state = held.length === 0 ? 'not-in-system' : 'not-in-language';
+    if (held.length > 0) include.why = \`not held in \${inLanguage}; held in \${held.join(', ')}\`;
+    continue;
+  }
+  include.state = 'read';
+  if (!includedTexts.some((each) => each.object === text.object && each.name === text.name && each.id === text.id && each.language === text.language)) includedTexts.push(text);
+}
+
+// ---- the answer ------------------------------------------------------------------
+
+/** YYYYMMDD as YYYY-MM-DD. */
+const dashed = (date) => (date === undefined || date === '' || date === '00000000' ? undefined : \`\${date.slice(0, 4)}-\${date.slice(4, 6)}-\${date.slice(6)}\`);
+
+const windowNames = [...new Set([...parsed.windows.keys(), ...texts.elements.map((each) => each.window)])];
+const windows = windowNames.map((name) => {
+  const window = parsed.windows.get(name) ?? { name, placed: [], settings: [] };
+  const elements = texts.elements.filter((each) => each.window === name && each.element !== '').map((each) => each.element);
+  // The main window is MAIN by name; any other window's type is the one its definition states.
+  const type = window.type ?? (name === 'MAIN' ? 'MAIN' : undefined);
+  return {
+    name,
+    ...(type === undefined ? { type: 'not stated' } : { type }),
+    ...(window.paragraph === undefined ? {} : { paragraph: window.paragraph }),
+    ...(texts.descriptions.WINDOW.has(name) ? { description: texts.descriptions.WINDOW.get(name) } : {}),
+    ...(window.placed.length === 0 ? { not_placed: true } : { placed: window.placed }),
+    ...(window.settings.length === 0 ? {} : { settings: window.settings }),
+    ...(parsed.windows.has(name) ? {} : { not_defined: true }),
+    elements,
+  };
+});
+
+const summary = {
+  routes: pkg === undefined || pkg === '' ? ['adt'] : ['adt', 'sql'],
+  reads: \`The form \${formName}: its definition and texts, and the texts its INCLUDEs name. It does not look for where the form is used: a form's name is a text value, held in programs and in configuration, so no read can name every user.\`,
+  ...(unparsed.length === 0 ? {} : { unparsed: \`\${unparsed.length} line(s) no rule of this script reads: data.unparsed names each\` }),
+  ...(unread.length === 0 ? {} : { unread }),
+  form: {
+    name: formName,
+    ...(texts.descriptions.form === undefined ? { description: definition.title } : { description: texts.descriptions.form }),
+    language: definition.language,
+    languages: [...new Set(forms.map((text) => text.language))],
+    ...(txt === undefined || txt.language === definition.language ? {} : { texts_language: txt.language }),
+    style: definition.style,
+    ...(parsed.form.start_page === undefined ? {} : { start_page: parsed.form.start_page }),
+    ...(parsed.form.default_paragraph === undefined ? {} : { default_paragraph: parsed.form.default_paragraph }),
+    ...(parsed.form.settings.length === 0 ? {} : { settings: parsed.form.settings }),
+    created_on: dashed(definition.created_on),
+    created_by: definition.created_by,
+    changed_on: dashed(definition.changed_on),
+    changed_by: definition.changed_by,
+    ...(pkg === undefined || pkg === '' ? {} : { package: pkg }),
+  },
+  pages: [...parsed.pages.values()].map((page) => ({
+    name: page.name,
+    ...(page.next === undefined ? {} : { next: page.next }),
+    ...(texts.descriptions.PAGE.has(page.name) ? { description: texts.descriptions.PAGE.get(page.name) } : {}),
+    ...(page.settings.length === 0 ? {} : { settings: page.settings }),
+  })),
+  windows,
+  paragraphs: [...parsed.paragraphs.keys()],
+  character_formats: [...parsed.strings.keys()],
+  includes,
+};
+
+const described = (named, kind) =>
+  [...named.values()].map((each) => ({
+    name: each.name,
+    ...(texts.descriptions[kind].has(each.name) ? { description: texts.descriptions[kind].get(each.name) } : {}),
+    attributes: each.attributes,
+  }));
+
+const data = {
+  elements: texts.elements,
+  paragraphs: described(parsed.paragraphs, 'PARAGRAPH'),
+  character_formats: described(parsed.strings, 'STRING'),
+  texts: includedTexts.map((each) => ({ ...each, created_on: dashed(each.created_on), changed_on: dashed(each.changed_on) })),
+  ...(unparsed.length === 0 ? {} : { unparsed }),
+};
+
+return { summary, data };
+`,
+  },
+  {
+    group: 'analysis',
+    set: 'core',
+    name: 'where-used',
+    code: `/**
+ * @script where-used
  * @description Finds every object that uses the given one — a class (CLAS), interface (INTF),
  * program (PROG), include (INCL), function module (FUNC) or group (FUGR), table (TABL/DT),
  * structure (TABL/DS), table type (TTYP), data element (DTEL), domain (DOMA), CDS view (DDLS) or
@@ -13024,14 +13535,14 @@ return {
  * list, the active source of each user, the lines that name the object — and builds the table
  * from it: the object's type and name are all it
  * needs, and the table is ready to report. Inside a development also who uses the users (the
- * reverse dependency graph, the impact of a change); stores the result in session resources,
+ * reverse dependency graph); stores the result in session resources,
  * returns their URIs. The users of one object with the line of each use are also the where-used
  * list's alone: at detail full, then the users' object identifiers, two calls and no run; the
  * script is for many objects, a corpus, a development's closure, or uses whose statements are
  * wanted whole.
  * @input {
  *   "type": "object",
- *   "description": "Who uses an object, with the line of code of each use: for a list of targets, or for the objects of a corpus, and who uses those users, up to the full closure inside a development (the reverse dependency graph, the impact of a change). Each use has its using object's type, name and package, for a using include the main program SAP's list names with it (one program, though an include can be part of several), the include, the line number, the code of that line and the lines before and after it that complete its ABAP statement. The users are SAP's where-used list: a use the list does not hold is not looked for. A line is found by the target's name in the user's active source, a literal too, so an indirect use, through a variable of the target's type, is not listed beside it. Where the source does not name the target the lines are SAP's. Use it to list every user of a class, a function module, an include, a table, …, and before a change, to see what it may touch; it collects all of it itself, so the table is final: the reads before it and after it are done. Each hop asks where-used for all its targets — a function module in its GROUP|FM form, always — in balanced groups, one call per group, the groups side by side: as many groups as the run's parallel calls (--script-parallel-calls, 16 by default), at most one per target. One call for many objects is one ADT batch, which SAP answers object after object, so the groups are what runs in parallel; a group whose call fails is the gap where_used_failed for each of its targets, the other groups' answers kept. A function module goes in a call of its own. Each target's list is read once. Then the sources the usages are in are read, each once for the hop whatever number of usages and targets it has, divided evenly over the run's parallel calls; each sends its sources' reads in one request (a read envelope, in compact a batch). An include of a function group is read alone, apart from its group. Function modules, and in core type groups, are read by themselves, as the envelopes leave them out. A Web Dynpro component, an enhancement and other types without a source tool have SAP's lines, as below. Every line that names the target — the whole word, in either case, outside a comment, a literal too — is a use, found_by name. For a usage whose source omits the target's name, or failed to read, the lines are asked from SAP by the usages' own identifiers, four to a call: found_by sap, with the element (a method) where SAP names one, whose own lines the number counts; where the source was read, the line is found from the element's first line and proved by SAP's text, and line is the include's own number; where proof fails, line is null and line_in_element SAP's number. Of the sources only the lines of the uses' statements are stored. The users that can themselves be used — classes, interfaces, programs, includes, function modules, structures, tables, table types, data elements, CDS views — are the next hop's targets; each is asked once. A use in lines the development modified has in_development true.",
+ *   "description": "Who uses an object, with the line of code of each use: for a list of targets, or for the objects of a corpus, and who uses those users, up to the full closure inside a development (the reverse dependency graph). Each use has its using object's type, name and package, for a using include the main program SAP's list names with it (one program, though an include can be part of several), the include, the line number, the code of that line and the lines before and after it that complete its ABAP statement. The users are SAP's where-used list: a use the list does not hold is not looked for. A line is found by the target's name in the user's active source, a literal too, so an indirect use, through a variable of the target's type, is not listed beside it. Where the source does not name the target the lines are SAP's. Use it to list every user of a class, a function module, an include, a table, …, and before a change, to see what it may touch; it collects all of it itself, so the table is final: the reads before it and after it are done. Each hop asks where-used for all its targets — a function module in its GROUP|FM form, always — in balanced groups, one call per group, the groups side by side: as many groups as the run's parallel calls (--script-parallel-calls, 16 by default), at most one per target. One call for many objects is one ADT batch, which SAP answers object after object, so the groups are what runs in parallel; a group whose call fails is the gap where_used_failed for each of its targets, the other groups' answers kept. A function module goes in a call of its own. Each target's list is read once. Then the sources the usages are in are read, each once for the hop whatever number of usages and targets it has, divided evenly over the run's parallel calls; each sends its sources' reads in one request (a read envelope, in compact a batch). An include of a function group is read alone, apart from its group. Function modules, and in core type groups, are read by themselves, as the envelopes leave them out. A Web Dynpro component, an enhancement and other types without a source tool have SAP's lines, as below. Every line that names the target — the whole word, in either case, outside a comment, a literal too — is a use, found_by name. For a usage whose source omits the target's name, or failed to read, the lines are asked from SAP by the usages' own identifiers, four to a call: found_by sap, with the element (a method) where SAP names one, whose own lines the number counts; where the source was read, the line is found from the element's first line and proved by SAP's text, and line is the include's own number; where proof fails, line is null and line_in_element SAP's number. Of the sources only the lines of the uses' statements are stored. The users that can themselves be used — classes, interfaces, programs, includes, function modules, structures, tables, table types, data elements, CDS views — are the next hop's targets; each is asked once. A use in lines the development modified has in_development true.",
  *   "properties": {
  *     "index": {"type": "string", "dataKind": "corpus-index", "description": "With index: the URI of a corpus index (index_uri): the classes, interfaces and programs of its development, and the function modules of its development's function groups, are the targets (with what its development changes); a standard object it read only to explain them — called, or an outline one step outside — stays out (its users belong elsewhere), as does one another development alone modified. A group's modules are its outline's, those whose source went unread too. Give this or targets."},
  *     "targets": {"type": "array", "items": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}, "container": {"type": "string", "enum": ["program", "function_group"]}}, "required": ["type", "name"]}, "description": "With targets: the objects whose users are wanted, each { type, name }: type CLAS (class), INTF (interface), PROG (program), INCL (include), FUNC (function module, its name GROUP|FM, or with group, or the group found by a search), FUGR (function group), TABL/DT (table), TABL/DS (structure), TTYP (table type), DTEL (data element), DOMA (domain), DDLS (CDS view), VIEW/DV (dictionary view), PROG/PX (text elements, with container: whose they are, program or function_group; a target lacking it is a gap), or the ADT code of any other type the where-used list takes. A target given twice is one; a function module that is missing, or in another group, is a gap and the other targets are searched."},
@@ -13045,7 +13556,7 @@ return {
  * }
  * @output {
  *   "type": "object",
- *   "description": "{ summary, data }. data: { uses }: { target, uses } each, one row per use as in uses_uri; empty where no user is named. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. What was found and how it was established (evidence), counts, and the URIs. uses_uri, where one target has users: all its uses, one row per use in the order of SAP's list, each { type, name, package, program, include, line, code, before, after } (a function module with its function_group): program, of a program or an include, names the program itself or the one main program SAP's list names with the include, which can be part of others too (the include's own name where SAP names no other); include is there where it is not the object itself; package_of names the main program whose package is given, where SAP names none for the include; code is the source's own line at that number, before and after the other lines of its statement, each { line, text }, absent where the statement is that line alone; left_out names the lines between that belong to other parts of a chain; note says what is not known. overview_uri, where there are several targets or packages: read it first: each target with its counts and the URI of its rows, and of its rows by the users' package, each with its size in characters; uses_uri is then the source for a script or a table a script makes. gaps_uri, where something is missing: what and why. graph_uri: the whole record for a script, JSON { targets, development, lines, nodes, edges, gaps, by_depth }, a node of a program or an include with its program, each edge { target, user, package, include, line, statement, element, found_by }, in_development true in lines the development modified in a standard object: line the number in the include, null with line_in_element (SAP's number, which may count from the start of element, a method) where the include's is not known; found_by 'name' (the line names the target), 'sap' (SAP's own line) or null (a use not in code, or a gap). graph_parts, where the store refused that record whole for its bound of one resource (not_stored: graph_not_stored with the store's words; graph_uri is then absent): the URIs of its parts in order, the first the record without its edges (where the store refused that too, without its nodes, gaps and edges, then its nodes and its gaps in { first, last, nodes } and { first, last, gaps } parts), each next { first, last, edges }, the edges first to last of it. A list of uses, the gaps or the overview the store refused whole is at its URI in pieces, { description, parts }: the URIs of its parts in order. not_stored also names each item the store refused alone (piece_not_stored), left out. The judgement of the impact is the reader's. resources lists the resources to read first with a line saying what each holds, and next the steps that read on. evidence says in sentences made from the run's counts what was established: what is missing, by name, first; the list the users come from and whether it holds as many usages as SAP counts; how many active sources were read of how many; how many lines were found and in which statements; and where the knowledge ends — the search covers SAP's list alone. counts: targets, users, edges, gaps, boundary. cautions is there only where one applies, with its number of lines: names that stand in a literal alone, lines of SAP's whose statement is unknown. The bounds of a statement are its own, from its periods, its chain colon and commas, its literals and comments; of a chain (INCLUDE: a, b.) a row has the lines of the keyword up to the colon and those of the part the use is in, left_out { first_line, last_line }. note covers a line of SAP's whose source went unread, a use outside code, a CDS source, native SQL. Where the overview is there, stored_in and next send to it first, then to the package or object needed. A record in pieces: each piece the record's other members with first, last and its list's items from first to last, halved until the store takes each (an empty list has zero pieces); the pieces' list carries not_stored too; a slice of call-graph and of dependency-graph is stored so too. graph_uri's record is <targets> / reverse dependency graph, <targets> the corpus's name or the first target; lines says how the lines were found, in words; by_depth the targets and users of each hop. A node is { id, type, name, package, depth, in_development, boundary }, a part of a Web Dynpro component named <COMPONENT>|<NAME>; an edge exists per line a user uses a target on (a use outside code, in a table or a data element, lacks the last five members and is a use, outside the gaps). The gaps by code: where_used_unserved (the corpus's enhancements SAP serves zero where-used lists for, a class enhancement; one gap names them), target_not_found, where_used_failed (SAP refused the list), usages_missing (SAP counts more usages than its list holds), user_unresolved (a usage SAP names zero objects for), package_lookup_failed (a user's or the first target's package lookup failed), lines_failed (the line read was refused, for the usages it was refused for) and line_absent (a usage lacking a line, or a statement SAP gave lacking one), the last two with the user and the addresses of its usages; and the gaps of the corpus index or the development it was given, as they state them.",
+ *   "description": "{ summary, data }. data: { uses }: { target, uses } each, one row per use as in uses_uri; empty where no user is named. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. What was found and how it was established (evidence), counts, and the URIs. uses_uri, where one target has users: all its uses, one row per use in the order of SAP's list, each { type, name, package, program, include, line, code, before, after } (a function module with its function_group): program, of a program or an include, names the program itself or the one main program SAP's list names with the include, which can be part of others too (the include's own name where SAP names no other); include is there where it is not the object itself; package_of names the main program whose package is given, where SAP names none for the include; code is the source's own line at that number, before and after the other lines of its statement, each { line, text }, absent where the statement is that line alone; left_out names the lines between that belong to other parts of a chain; note says what is not known. overview_uri, where there are several targets or packages: read it first: each target with its counts and the URI of its rows, and of its rows by the users' package, each with its size in characters; uses_uri is then the source for a script or a table a script makes. gaps_uri, where something is missing: what and why. graph_uri: the whole record for a script, JSON { targets, development, lines, nodes, edges, gaps, by_depth }, a node of a program or an include with its program, each edge { target, user, package, include, line, statement, element, found_by }, in_development true in lines the development modified in a standard object: line the number in the include, null with line_in_element (SAP's number, which may count from the start of element, a method) where the include's is not known; found_by 'name' (the line names the target), 'sap' (SAP's own line) or null (a use not in code, or a gap). graph_parts, where the store refused that record whole for its bound of one resource (not_stored: graph_not_stored with the store's words; graph_uri is then absent): the URIs of its parts in order, the first the record without its edges (where the store refused that too, without its nodes, gaps and edges, then its nodes and its gaps in { first, last, nodes } and { first, last, gaps } parts), each next { first, last, edges }, the edges first to last of it. A list of uses, the gaps or the overview the store refused whole is at its URI in pieces, { description, parts }: the URIs of its parts in order. not_stored also names each item the store refused alone (piece_not_stored), left out.  resources lists the resources to read first with a line saying what each holds, and next the steps that read on. evidence says in sentences made from the run's counts what was established: what is missing, by name, first; the list the users come from and whether it holds as many usages as SAP counts; how many active sources were read of how many; how many lines were found and in which statements; and where the knowledge ends — the search covers SAP's list alone. counts: targets, users, edges, gaps, boundary. cautions is there only where one applies, with its number of lines: names that stand in a literal alone, lines of SAP's whose statement is unknown. The bounds of a statement are its own, from its periods, its chain colon and commas, its literals and comments; of a chain (INCLUDE: a, b.) a row has the lines of the keyword up to the colon and those of the part the use is in, left_out { first_line, last_line }. note covers a line of SAP's whose source went unread, a use outside code, a CDS source, native SQL. Where the overview is there, stored_in and next send to it first, then to the package or object needed. A record in pieces: each piece the record's other members with first, last and its list's items from first to last, halved until the store takes each (an empty list has zero pieces); the pieces' list carries not_stored too; a slice of call-graph and of dependency-graph is stored so too. graph_uri's record is <targets> / reverse dependency graph, <targets> the corpus's name or the first target; lines says how the lines were found, in words; by_depth the targets and users of each hop. A node is { id, type, name, package, depth, in_development, boundary }, a part of a Web Dynpro component named <COMPONENT>|<NAME>; an edge exists per line a user uses a target on (a use outside code, in a table or a data element, lacks the last five members and is a use, outside the gaps). The gaps by code: where_used_unserved (the corpus's enhancements SAP serves zero where-used lists for, a class enhancement; one gap names them), target_not_found, where_used_failed (SAP refused the list), usages_missing (SAP counts more usages than its list holds), user_unresolved (a usage SAP names zero objects for), package_lookup_failed (a user's or the first target's package lookup failed), lines_failed (the line read was refused, for the usages it was refused for) and line_absent (a usage lacking a line, or a statement SAP gave lacking one), the last two with the user and the addresses of its usages; and the gaps of the corpus index or the development it was given, as they state them.",
  *   "properties": {
  *     "summary": {
  *       "type": "object",
@@ -15069,551 +15580,6 @@ return {
   },
   {
     group: 'analysis',
-    set: 'core',
-    name: 'read-sapscript-form',
-    code: `/**
- * @script read-sapscript-form
- * @description Reads a SAPscript form whole — header, pages, windows with their placement, paragraphs,
- * each window's elements and INCLUDEs — and the texts its INCLUDEs name; returns { summary, data }.
- * Does not look for where the form is used.
- * @input {
- *   "type": "object",
- *   "description": "Reads the SAPscript form (SE71) named: its definition (DEF) and its texts (TXT) with GetLongText, parsed here — the header, pages with their next page, windows with type, default paragraph and placement per page (a window placed on no page said so), paragraphs and character formats, the form's and pages' settings, each window's elements with their lines, and every INCLUDE with its options and the conditions it stands under, every line no rule reads named — then each text an INCLUDE names, and the form's package from TADIR where the server serves the SQL read (else named unread). Reads only. It does not look for the programs or the configuration that use the form.",
- *   "properties": {
- *     "form": {"type": "string", "description": "The form's name."},
- *     "language": {"type": "string", "description": "A one-letter SAP language key: the language whose texts (TXT) are read. Absent: the language of the definition."}
- *   },
- *   "required": ["form"]
- * }
- * @output {
- *   "type": "object",
- *   "description": "{ summary, data }. summary: routes (adt; sql where it gave the package), reads (what was read and what was not looked for), unparsed? (how many lines no rule reads; data.unparsed names each), unread? (each { what, why, how? }), form ({ name, description, language, languages, style, start_page, default_paragraph, settings?, created_on, created_by, changed_on, changed_by, package }), pages ({ name, next, description, settings? }), windows ({ name, type (as the definition states it, MAIN for the main window, else not stated), paragraph, description, placed: [{ page, left, top, width, height }] or not_placed: true, settings?, elements: [names] }), paragraphs and character_formats (names), includes ({ window, element, line, name, object, id, language?, paragraph?, new_paragraph?, conditions? (the IF/CASE lines it stands under), state: read | not-in-language | not-in-system | filled-at-run-time (symbols names which of name, object, id, language is a symbol) | unread, languages? (held), language_note?, why? }). data: elements ({ window, element, lines: [[format, text]] as stored, without trailing blanks }, element '' the window's text before its first element), paragraphs and character_formats ({ name, description, attributes }), texts (each included text read: { object, name, id, language, title, style, form, created_on, created_by, changed_on, changed_by, lines }), unparsed? ({ part, line, format, text, why }).",
- *   "properties": {
- *     "summary": {"type": "object"},
- *     "data": {"type": "object"}
- *   },
- *   "required": ["summary", "data"]
- * }
- * @purpose Reads a SAPscript form's pages, windows, paragraphs, elements and INCLUDEs, and the texts it includes.
- * @calls GetLongText
- * @calls [GetSqlQuery]
- * @needs datapreview/freestyle
- * @tables TADIR
- * @route adt
- * @route sql
- * @kind onprem
- * @set core
- * @group analysis
- */
-
-// ---- the tools of this set ---------------------------------------------------
-
-/** The tools this script calls, by what it does with them: the one place core and compact differ. */
-const TOOLS = {
-  /** The form's definition and texts, every language. */
-  form: (name) => ['GetLongText', { kind: 'FORM', name }],
-  /** A text an INCLUDE names, every language. */
-  text: (object, name, id) => {
-    if (object === 'TEXT') return ['GetLongText', { kind: 'STANDARD_TEXT', name, id }];
-    if (object === 'FORM' || object === 'STYLE') return ['GetLongText', { kind: object, name, id }];
-    return ['GetLongText', { kind: 'LONG_TEXT', object, name, id }];
-  },
-  sql: (statement) => ['GetSqlQuery', { sql_query: statement, row_number: 10, detail: 'medium' }],
-};
-
-/** The SQL read, as an unread fact names it. */
-const SQL_TOOL = 'GetSqlQuery';
-
-// ---- calls -----------------------------------------------------------------
-
-function textOf(answer) {
-  return answer.content
-    .filter((entry) => entry.type === 'text')
-    .map((entry) => entry.text)
-    .join('\\n');
-}
-
-/** \`text\` on one line: its line breaks as blanks. */
-function oneLine(text) {
-  return String(text).split('\\r').join(' ').split('\\n').join(' ').trim();
-}
-
-/** The words of an error. */
-function wordsOf(error) {
-  return oneLine(error?.message ?? error);
-}
-
-/** A tool's answer: its structured data, else its text as JSON. Throws on an error. */
-async function call([tool, input], key) {
-  const answer = await mcp.call(tool, input, { session: key ?? 0 });
-  if (answer.isError) throw new Error(\`\${tool}: \${textOf(answer)}\`);
-  const structured = answer.structuredContent?.answer;
-  if (structured !== undefined && structured.kind !== 'unstructured') {
-    if (structured.kind !== 'answer') throw new Error(\`\${tool}: \${JSON.stringify(structured.errors ?? structured)}\`);
-    return structured.data;
-  }
-  const text = textOf(answer);
-  if (!text.startsWith('{')) throw new Error(\`\${tool}: \${oneLine(text)}\`);
-  return JSON.parse(text);
-}
-
-// ---- the request ---------------------------------------------------------------
-
-/** Whether \`text\` can stand inside a quoted literal: no quote, no control character, not empty, at most \`most\`. */
-function literalText(text, most) {
-  if (text === '' || text.length > most) return false;
-  for (const character of text) {
-    if (character === "'" || character === '\`' || character === '*' || character < ' ') return false;
-  }
-  return true;
-}
-
-const formName = String(args.form ?? '').trim().toUpperCase();
-if (!literalText(formName, 16)) throw new Error('form must be a form name, at most 16 characters, no quote and no *');
-let wanted;
-if (args.language !== undefined) {
-  wanted = String(args.language).trim();
-  if (wanted.length !== 1 || !literalText(wanted, 1)) throw new Error('language must be a one-letter SAP language key (E, D, …)');
-}
-
-// ---- ITF ---------------------------------------------------------------------
-
-/**
- * The lines of a text as commands: each extended line (format \`=\`) joined
- * to the line before it, as SAPscript reads it, so a control command written
- * over several lines is one command; \`at\` the number of its first stored
- * line (from 1), \`stored\` the stored lines it was made of. The lines come as
- * GetLongText answers them, without trailing blanks: a continued line that
- * ended in a blank is joined without it.
- */
-function joined(lines) {
-  const out = [];
-  lines.forEach(([format, text], index) => {
-    const last = out[out.length - 1];
-    if (format === '=' && last !== undefined) {
-      last.text += text;
-      last.stored.push([format, text]);
-    } else {
-      out.push({ format, text, at: index + 1, stored: [[format, text]] });
-    }
-  });
-  return out;
-}
-
-/** \`text\` split at \`separator\` outside quoted literals ('…', a quote inside doubled), each part trimmed, empty parts dropped. */
-function splitOutside(text, separator) {
-  const parts = [];
-  let part = '';
-  let quoted = false;
-  for (const character of text) {
-    if (character === "'") quoted = !quoted;
-    if (character === separator && !quoted) {
-      parts.push(part);
-      part = '';
-    } else {
-      part += character;
-    }
-  }
-  parts.push(part);
-  return parts.map((each) => each.trim()).filter((each) => each !== '');
-}
-
-/** A quoted literal's text, a doubled quote inside one quote; anything else as it is. */
-function unquoted(word) {
-  if (word.length >= 2 && word.startsWith("'") && word.endsWith("'")) return word.slice(1, -1).split("''").join("'");
-  return word;
-}
-
-/** A command's clauses (split at \`;\`), each its words (split at blanks), quotes kept. */
-function clausesOf(command) {
-  return splitOutside(command, ';').map((clause) => splitOutside(clause, ' '));
-}
-
-/** Pairs of value and unit as one string each: \`0.50 CM\` → \`0.50 CM\`; a lone value as it is. */
-function measures(words) {
-  const out = [];
-  for (let at = 0; at < words.length; at += 1) {
-    const unit = words[at + 1];
-    if (unit !== undefined && Number.isNaN(Number(unit))) {
-      out.push(\`\${words[at]} \${unit}\`);
-      at += 1;
-    } else {
-      out.push(words[at]);
-    }
-  }
-  return out;
-}
-
-/** Whether a word is or holds a SAPscript symbol (&…&), filled when the form is printed. */
-const symbolic = (word) => word !== undefined && word.includes('&');
-
-/** The lines no rule reads, each named with its part, line, format, text and why. */
-const unparsed = [];
-const notRead = (part, line, why) => unparsed.push({ part, line: line.at, format: line.format, text: line.text, why });
-
-/** The definition (DEF): the form's settings, its paragraphs, character formats, windows and pages. */
-function readDefinition(lines) {
-  const form = { settings: [] };
-  const paragraphs = new Map();
-  const strings = new Map();
-  const windows = new Map();
-  const pages = new Map();
-  const windowOf = (name) => {
-    if (!windows.has(name)) windows.set(name, { name, placed: [], settings: [] });
-    return windows.get(name);
-  };
-  const pageOf = (name) => {
-    if (!pages.has(name)) pages.set(name, { name, settings: [] });
-    return pages.get(name);
-  };
-  for (const line of joined(lines)) {
-    if (line.format !== '/:') {
-      // A definition holds control commands only.
-      if (line.text.trim() !== '') notRead('definition', line, 'not a control command (/:)');
-      continue;
-    }
-    const clauses = clausesOf(line.text);
-    const head = clauses[0];
-    if (head === undefined) continue;
-    const keyword = head[0].toUpperCase();
-    // Every clause after the first stands on its own; the first one's words after the keyword and the name.
-    const rest = (skip) => [head.slice(skip), ...clauses.slice(1)].filter((words) => words.length > 0);
-    if (keyword === 'FORM') {
-      for (const words of rest(1)) {
-        const key = words[0].toUpperCase();
-        if (key === 'START-PAGE' && words[1] !== undefined) form.start_page = words[1];
-        else if (key === 'PARAGRAPH' && words[1] !== undefined) form.default_paragraph = words[1];
-        else form.settings.push(words.join(' '));
-      }
-    } else if ((keyword === 'PARAGRAPH' || keyword === 'STRING') && head[1] !== undefined) {
-      const named = keyword === 'PARAGRAPH' ? paragraphs : strings;
-      if (!named.has(head[1])) named.set(head[1], { name: head[1], attributes: [] });
-      for (const words of rest(2)) named.get(head[1]).attributes.push(words.join(' '));
-    } else if (keyword === 'WINDOW' && head[1] !== undefined) {
-      const window = windowOf(head[1]);
-      for (const words of rest(2)) {
-        const key = words[0].toUpperCase();
-        if (key === 'TYPE' && words[1] !== undefined) window.type = words[1];
-        else if (key === 'PARAGRAPH' && words[1] !== undefined) window.paragraph = words[1];
-        else window.settings.push(words.join(' '));
-      }
-    } else if (keyword === 'PAGE' && head[1] !== undefined) {
-      const page = pageOf(head[1]);
-      const what = (head[2] ?? '').toUpperCase();
-      if (what === 'MAIN' || (what === 'WINDOW' && head[3] !== undefined)) {
-        // PAGE <page> MAIN <index> <left> <top> <width> <height>, PAGE <page> WINDOW <window> <left> <top> <width> <height>.
-        const window = what === 'MAIN' ? 'MAIN' : head[3];
-        const [left, top, width, height, ...more] = measures(head.slice(4));
-        if (height === undefined || more.length > 0 || clauses.length > 1) {
-          notRead('definition', line, 'a placement of other than four measures');
-          continue;
-        }
-        windowOf(window).placed.push({ page: page.name, ...(what === 'MAIN' ? { index: head[3] } : {}), left, top, width, height });
-      } else {
-        for (const words of rest(2)) {
-          if (words[0].toUpperCase() === 'NEXT' && words[1] !== undefined) page.next = words[1];
-          else page.settings.push(words.join(' '));
-        }
-      }
-    } else {
-      notRead('definition', line, head[1] === undefined ? 'a command without a name' : \`a command no rule reads (\${keyword})\`);
-    }
-  }
-  return { form, paragraphs, strings, windows, pages };
-}
-
-/** The options an INCLUDE takes, each with one value after it. */
-const INCLUDE_OPTIONS = ['OBJECT', 'ID', 'LANGUAGE', 'PARAGRAPH', 'NEW-PARAGRAPH'];
-
-/** An INCLUDE command's words: its name, its options, and the words no option takes. */
-function includeOf(words) {
-  const include = { name: unquoted(words[1] ?? ''), options: {} };
-  const left = [];
-  for (let at = 2; at < words.length; at += 1) {
-    const key = words[at].toUpperCase();
-    const value = words[at + 1];
-    if (INCLUDE_OPTIONS.includes(key) && value !== undefined) {
-      include.options[key] = unquoted(value);
-      at += 1;
-    } else {
-      left.push(words[at]);
-    }
-  }
-  return { include, left };
-}
-
-/** The control commands that open, continue and close a condition. */
-const OPENS = ['IF', 'CASE'];
-const CONTINUES = ['ELSEIF', 'ELSE', 'WHEN'];
-const CLOSES = ['ENDIF', 'ENDCASE'];
-
-/** The texts (TXT): descriptions of the form, paragraphs, character formats, windows and pages; each window's elements; every INCLUDE. */
-function readTexts(lines) {
-  const descriptions = { form: undefined, PARAGRAPH: new Map(), WINDOW: new Map(), PAGE: new Map(), STRING: new Map() };
-  const elements = [];
-  const includes = [];
-  let current;
-  /** The conditions the current line stands under, outermost first. */
-  let conditions = [];
-  for (const line of joined(lines)) {
-    const { format, text } = line;
-    if (format === '/W') {
-      current = { window: text.trim(), element: '', lines: [] };
-      elements.push(current);
-      conditions = [];
-      continue;
-    }
-    if (format === '/E') {
-      if (current === undefined) {
-        notRead('texts', line, 'an element before the first window (/W)');
-        continue;
-      }
-      current = { window: current.window, element: text.trim(), lines: [] };
-      elements.push(current);
-      conditions = [];
-      continue;
-    }
-    const command = format === '/:' ? splitOutside(splitOutside(text, ';')[0] ?? '', ' ') : [];
-    const keyword = (command[0] ?? '').toUpperCase();
-    if (current === undefined) {
-      // Before the first window: the descriptions alone.
-      const kind = keyword === 'FORM' ? 'form' : keyword;
-      const at = keyword === 'FORM' ? 1 : 2;
-      if (descriptions[kind] !== undefined || kind === 'form') {
-        if ((command[at] ?? '').toUpperCase() === 'TEXT' && command[at + 1] !== undefined) {
-          const description = unquoted(command.slice(at + 1).join(' '));
-          if (kind === 'form') descriptions.form = description;
-          else descriptions[kind].set(command[1], description);
-          continue;
-        }
-      }
-      if (text.trim() !== '' || format !== '') notRead('texts', line, 'a line before the first window that is no description');
-      continue;
-    }
-    current.lines.push(...line.stored);
-    if (format !== '/:') continue;
-    if (OPENS.includes(keyword)) conditions = [...conditions, text.trim()];
-    else if (CONTINUES.includes(keyword) && conditions.length > 0) conditions = [...conditions.slice(0, -1), text.trim()];
-    else if (CLOSES.includes(keyword)) conditions = conditions.slice(0, -1);
-    else if (keyword === 'INCLUDE') {
-      if (command[1] === undefined) {
-        notRead('texts', line, 'an INCLUDE without a name');
-        continue;
-      }
-      const { include, left } = includeOf(command);
-      if (left.length > 0) notRead('texts', line, \`INCLUDE words no option takes: \${left.join(' ')}\`);
-      includes.push({ window: current.window, element: current.element, line: line.at, ...include, ...(conditions.length === 0 ? {} : { conditions }) });
-    }
-  }
-  // A window whose text opens with an element has no text of its own.
-  return { descriptions, elements: elements.filter((each) => each.element !== '' || each.lines.length > 0), includes };
-}
-
-// ---- the form ------------------------------------------------------------------
-
-const unread = [];
-const read = await call(TOOLS.form(formName));
-for (const each of read.unread ?? []) {
-  unread.push({ what: \`\${each.object} \${each.name} \${each.id} \${each.language}\`, why: each.words ?? each.reason });
-}
-const forms = read.texts ?? [];
-const definitions = forms.filter((text) => text.id === 'DEF');
-if (definitions.length === 0) {
-  throw new Error(\`form \${formName}: the system holds no definition (FORM \${formName} DEF in STXH)\${unread.length > 0 ? \`; unread: \${unread.map((each) => \`\${each.what}: \${each.why}\`).join('; ')}\` : ''}\`);
-}
-const definition = definitions.find((text) => text.language === wanted) ?? definitions[0];
-const language = wanted ?? definition.language;
-const textsOfForm = forms.filter((text) => text.id === 'TXT');
-const txt = textsOfForm.find((text) => text.language === language);
-if (txt === undefined) {
-  unread.push({
-    what: \`the form's texts (TXT) in language \${language}\`,
-    why: textsOfForm.length === 0 ? 'the system holds no texts of the form' : \`the form's texts are held in \${textsOfForm.map((text) => text.language).join(', ')} only\`,
-    ...(textsOfForm.length === 0 ? {} : { how: 'run again with language set to one of them' }),
-  });
-}
-
-const parsed = readDefinition(definition.lines);
-const texts = readTexts(txt?.lines ?? []);
-
-// ---- the package: TADIR, by the SQL read where served ---------------------------
-
-/** Whether an SQL read's error says the server serves no SQL read to scripts: the tool is not there. */
-const notServed = (words) => words.includes(\`Tool \${SQL_TOOL} not found\`);
-
-let pkg;
-try {
-  const rows = (await call(TOOLS.sql(\`SELECT devclass FROM tadir WHERE pgmid = 'R3TR' AND object = 'FORM' AND obj_name = '\${formName}'\`))).rows ?? [];
-  pkg = String(rows[0]?.DEVCLASS ?? '').trim();
-  if (pkg === '') unread.push({ what: 'the package', why: \`TADIR holds no entry R3TR FORM \${formName}\` });
-} catch (error) {
-  const why = wordsOf(error);
-  unread.push({
-    what: 'the package',
-    why,
-    ...(notServed(why) ? { how: \`start the server with --enable-data-tools (and, where restrictions.allowed-tables is set, allow TADIR) for \${SQL_TOOL}\` } : {}),
-  });
-}
-
-// ---- the included texts --------------------------------------------------------
-
-/** What an INCLUDE names: its name, object (TEXT where not given), ID (ST where not given) and language, as written. */
-const includes = texts.includes.map((include) => ({
-  window: include.window,
-  element: include.element,
-  line: include.line,
-  name: include.name,
-  object: (include.options.OBJECT ?? 'TEXT').toUpperCase(),
-  id: (include.options.ID ?? 'ST').toUpperCase(),
-  ...(include.options.LANGUAGE === undefined ? {} : { language: include.options.LANGUAGE }),
-  ...(include.options.PARAGRAPH === undefined ? {} : { paragraph: include.options.PARAGRAPH }),
-  ...(include.options['NEW-PARAGRAPH'] === undefined ? {} : { new_paragraph: include.options['NEW-PARAGRAPH'] }),
-  ...(include.conditions === undefined ? {} : { conditions: include.conditions }),
-}));
-
-/** The parts of an INCLUDE's key that are symbols, filled when the form is printed. */
-const symbolsOf = (include) => ['name', 'object', 'id', 'language'].filter((part) => symbolic(include[part]));
-/** Whether an INCLUDE's text can be read: its name, object and ID fixed and readable as given. */
-const readable = (include) =>
-  !symbolic(include.name) && !symbolic(include.object) && !symbolic(include.id) && literalText(include.name, 70) && literalText(include.object, 10) && literalText(include.id, 4);
-/** One key per included text: object, name and ID (every language is read). */
-const keyOf = (include) => \`\${include.object}\\u0000\${include.name}\\u0000\${include.id}\`;
-const keys = [...new Map(includes.filter(readable).map((include) => [keyOf(include), include])).values()];
-const answers = new Map();
-const parallel = Math.max(1, mcp.parallelCalls ?? 1);
-for (let start = 0; start < keys.length; start += parallel) {
-  const batch = keys.slice(start, start + parallel);
-  const results = await Promise.all(
-    batch.map((include, at) =>
-      call(TOOLS.text(include.object, include.name, include.id), at).then(
-        (answer) => ({ answer }),
-        (error) => ({ error: wordsOf(error) }),
-      ),
-    ),
-  );
-  batch.forEach((include, at) => answers.set(keyOf(include), results[at]));
-}
-
-const includedTexts = [];
-for (const include of includes) {
-  const symbols = symbolsOf(include);
-  if (!readable(include)) {
-    if (symbols.length > 0) {
-      include.state = 'filled-at-run-time';
-      include.symbols = symbols;
-      include.why = \`\${symbols.join(', ')} \${symbols.length === 1 ? 'is a symbol' : 'are symbols'}, filled when the form is printed: the text is known only then\`;
-    } else {
-      include.state = 'unread';
-      include.why = 'its key cannot be read as given (a quote, a *, or longer than SAP allows)';
-    }
-    continue;
-  }
-  const got = answers.get(keyOf(include));
-  if (got.error !== undefined) {
-    include.state = 'unread';
-    include.why = got.error;
-    continue;
-  }
-  const found = (got.answer.texts ?? []).filter((text) => text.object === include.object && text.name === include.name && text.id === include.id);
-  const held = found.map((text) => text.language);
-  if (held.length > 0) include.languages = held;
-  if (symbols.length > 0) {
-    // Name, object and ID fixed, the language a symbol: the languages held are known, which one prints is not.
-    include.state = 'filled-at-run-time';
-    include.symbols = symbols;
-    include.why =
-      held.length === 0 ? 'the language is a symbol, filled when the form is printed; the system holds the text in no language' : 'the language is a symbol, filled when the form is printed: languages lists those the system holds';
-    continue;
-  }
-  // Without LANGUAGE the text is printed in the print language: it is judged in the language of the texts read here.
-  const inLanguage = include.language ?? language;
-  if (include.language === undefined) include.language_note = \`LANGUAGE not given: the text is printed in the print language; judged here in \${language}, the language of the texts read\`;
-  const text = found.find((each) => each.language === inLanguage);
-  if (text === undefined) {
-    include.state = held.length === 0 ? 'not-in-system' : 'not-in-language';
-    if (held.length > 0) include.why = \`not held in \${inLanguage}; held in \${held.join(', ')}\`;
-    continue;
-  }
-  include.state = 'read';
-  if (!includedTexts.some((each) => each.object === text.object && each.name === text.name && each.id === text.id && each.language === text.language)) includedTexts.push(text);
-}
-
-// ---- the answer ------------------------------------------------------------------
-
-/** YYYYMMDD as YYYY-MM-DD. */
-const dashed = (date) => (date === undefined || date === '' || date === '00000000' ? undefined : \`\${date.slice(0, 4)}-\${date.slice(4, 6)}-\${date.slice(6)}\`);
-
-const windowNames = [...new Set([...parsed.windows.keys(), ...texts.elements.map((each) => each.window)])];
-const windows = windowNames.map((name) => {
-  const window = parsed.windows.get(name) ?? { name, placed: [], settings: [] };
-  const elements = texts.elements.filter((each) => each.window === name && each.element !== '').map((each) => each.element);
-  // The main window is MAIN by name; any other window's type is the one its definition states.
-  const type = window.type ?? (name === 'MAIN' ? 'MAIN' : undefined);
-  return {
-    name,
-    ...(type === undefined ? { type: 'not stated' } : { type }),
-    ...(window.paragraph === undefined ? {} : { paragraph: window.paragraph }),
-    ...(texts.descriptions.WINDOW.has(name) ? { description: texts.descriptions.WINDOW.get(name) } : {}),
-    ...(window.placed.length === 0 ? { not_placed: true } : { placed: window.placed }),
-    ...(window.settings.length === 0 ? {} : { settings: window.settings }),
-    ...(parsed.windows.has(name) ? {} : { not_defined: true }),
-    elements,
-  };
-});
-
-const summary = {
-  routes: pkg === undefined || pkg === '' ? ['adt'] : ['adt', 'sql'],
-  reads: \`The form \${formName}: its definition and texts, and the texts its INCLUDEs name. It does not look for where the form is used: a form's name is a text value, held in programs and in configuration, so no read can name every user.\`,
-  ...(unparsed.length === 0 ? {} : { unparsed: \`\${unparsed.length} line(s) no rule of this script reads: data.unparsed names each\` }),
-  ...(unread.length === 0 ? {} : { unread }),
-  form: {
-    name: formName,
-    ...(texts.descriptions.form === undefined ? { description: definition.title } : { description: texts.descriptions.form }),
-    language: definition.language,
-    languages: [...new Set(forms.map((text) => text.language))],
-    ...(txt === undefined || txt.language === definition.language ? {} : { texts_language: txt.language }),
-    style: definition.style,
-    ...(parsed.form.start_page === undefined ? {} : { start_page: parsed.form.start_page }),
-    ...(parsed.form.default_paragraph === undefined ? {} : { default_paragraph: parsed.form.default_paragraph }),
-    ...(parsed.form.settings.length === 0 ? {} : { settings: parsed.form.settings }),
-    created_on: dashed(definition.created_on),
-    created_by: definition.created_by,
-    changed_on: dashed(definition.changed_on),
-    changed_by: definition.changed_by,
-    ...(pkg === undefined || pkg === '' ? {} : { package: pkg }),
-  },
-  pages: [...parsed.pages.values()].map((page) => ({
-    name: page.name,
-    ...(page.next === undefined ? {} : { next: page.next }),
-    ...(texts.descriptions.PAGE.has(page.name) ? { description: texts.descriptions.PAGE.get(page.name) } : {}),
-    ...(page.settings.length === 0 ? {} : { settings: page.settings }),
-  })),
-  windows,
-  paragraphs: [...parsed.paragraphs.keys()],
-  character_formats: [...parsed.strings.keys()],
-  includes,
-};
-
-const described = (named, kind) =>
-  [...named.values()].map((each) => ({
-    name: each.name,
-    ...(texts.descriptions[kind].has(each.name) ? { description: texts.descriptions[kind].get(each.name) } : {}),
-    attributes: each.attributes,
-  }));
-
-const data = {
-  elements: texts.elements,
-  paragraphs: described(parsed.paragraphs, 'PARAGRAPH'),
-  character_formats: described(parsed.strings, 'STRING'),
-  texts: includedTexts.map((each) => ({ ...each, created_on: dashed(each.created_on), changed_on: dashed(each.changed_on) })),
-  ...(unparsed.length === 0 ? {} : { unparsed }),
-};
-
-return { summary, data };
-`,
-  },
-  {
-    group: 'analysis',
     set: 'compact',
     name: 'call-graph',
     code: `/**
@@ -15632,7 +15598,7 @@ return { summary, data };
  * }
  * @output {
  *   "type": "object",
- *   "description": "{ summary, data }. data: { calls }: each unit that calls others, { unit, calls: [<unit>, …] }; the place of each call and the unresolved ones are in the graph. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The URIs of the graph and of its overview, and counts; not_stored where the store refused the graph whole for its bound of one resource (graph_not_stored, its words): graph_uri is then absent and the overview and the slices hold the graph, each object's part. The overview is small: each object of the corpus with its units, calls and callers counted and the URI of its slice, gaps the number of its parts not read; unread, the objects it calls that the corpus could not read, each with its slice and its gaps; and outside_uri, the objects it calls outside the corpus, each with its slice (\`<corpus> / call graph of <TYPE> <OBJECT>\`: JSON { object, units, calls, called_by, unread?, gaps? }, its calls and the calls to it, unresolved ones and those to an unread target marked, gaps what was not read of it and of what it calls) — read it first, then one slice. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units, gaps }, whole: each edge { from, to, kind, sites } with the line, the include and the line there of each call, in_development true on one in lines the development modified in a standard object, a node with implementation null for an inherited method whose class is not in the corpus, and gaps what the corpus could not read, as its index lists it: a target named there is a node with unread true, not one outside; read it with HandlerResource read. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready. A slice also holds nodes, its units as the graph records them (implementation, searched_to and the other members of a node); every object with a unit has its slice, one whose units call nothing and have zero callers too. Who calls X is one read of X's slice. A slice the store refuses whole is stored in pieces (as impact's record in pieces). A node is a unit, { id, object_type, object_name, level, part, uri, in_corpus, complete }, its id the unit's description up to the colon (CLAS ZCL_X / method RUN); a target outside the corpus is a node with in_corpus false and an empty URI; one the corpus failed to read, an object or a unit its gaps name, has unread true too. Each site is { line, include, include_line }: the line of the unit, the include it is in and the line there; an unresolved call carries the same. A site in lines the development modified in a standard object has in_development true, as its edge, while the node of the unit that holds it stays outside.",
+ *   "description": "{ summary, data }. data: { calls }: each unit that calls others, { unit, calls: [<unit>, …] }; the place of each call and the unresolved ones are in the graph. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The URIs of the graph and of its overview, and counts; not_stored where the store refused the graph whole for its bound of one resource (graph_not_stored, its words): graph_uri is then absent and the overview and the slices hold the graph, each object's part. The overview is small: each object of the corpus with its units, calls and callers counted and the URI of its slice, gaps the number of its parts not read; unread, the objects it calls that the corpus could not read, each with its slice and its gaps; and outside_uri, the objects it calls outside the corpus, each with its slice (\`<corpus> / call graph of <TYPE> <OBJECT>\`: JSON { object, units, calls, called_by, unread?, gaps? }, its calls and the calls to it, unresolved ones and those to an unread target marked, gaps what was not read of it and of what it calls) — read it first, then one slice. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units, gaps }, whole: each edge { from, to, kind, sites } with the line, the include and the line there of each call, in_development true on one in lines the development modified in a standard object, a node with implementation null for an inherited method whose class is not in the corpus, and gaps what the corpus could not read, as its index lists it: a target named there is a node with unread true, not one outside; read it with HandlerResource read. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready. A slice also holds nodes, its units as the graph records them (implementation, searched_to and the other members of a node); every object with a unit has its slice, one whose units call nothing and have zero callers too. Who calls X is one read of X's slice. A slice the store refuses whole is stored in pieces (as where-used's record in pieces). A node is a unit, { id, object_type, object_name, level, part, uri, in_corpus, complete }, its id the unit's description up to the colon (CLAS ZCL_X / method RUN); a target outside the corpus is a node with in_corpus false and an empty URI; one the corpus failed to read, an object or a unit its gaps name, has unread true too. Each site is { line, include, include_line }: the line of the unit, the include it is in and the line there; an unresolved call carries the same. A site in lines the development modified in a standard object has in_development true, as its edge, while the node of the unit that holds it stays outside.",
  *   "properties": {
  *     "summary": {
  *       "type": "object",
@@ -21413,7 +21379,7 @@ return {
  * }
  * @output {
  *   "type": "object",
- *   "description": "{ summary, data }. data: { objects }, the overview's: each object with its role, its URI and what it holds. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The URIs of the corpus index, of its overview and of the dynamic-call candidates, and counts (written: the resources the index lists). The overview is small: each object by role (root, logical database, own, function group / class / interface / program called or outside, modification, enhancement) with the URI of its own resource — its outline and units, each unit with the URI of its full code (each line behind its number in its include, \`196: code\`, after a line \`## <INCLUDE>\`), and how many readable elements of other kinds it has, which are no units — and the includes its units are read from; read it first, then one object's resource. The index is the whole record: each object with its package, hop from the root and units, modifications of a standard object (the development's: its blocks, each with the units that hold it), with root also the development and by_depth (objects and units read at each hop). resources lists the three with a line saying what each holds, and next the steps that read on — the overview and the root's resource to read, excerpt, the graphs and impact with their arguments ready. What it read, object by object and hop by hop, is in the overview and the index. It writes: <TYPE> <OBJECT> / <level> <PART>: full code for each unit, level one of method, event, form, module, function, declarations, enhancement (a method of a local class is <CLASS>=><METHOD>; a repeated event block <EVENT> (<n>)), the unit's lines as SAP holds them, each behind its number in its include, a line ## <INCLUDE> before the first line of each include (a class's local part as <CLASS> (testclasses)) — the number and the include are what a tool reads that line by; …: incomplete code for an event block read across an INCLUDE SAP left unanswered, the gap in the index. <TYPE> <OBJECT> / object <OBJECT>: outline and units for each object: its elements, the declarations the outline gives, and its units — each with its URI and description, level, part, whether it is complete and its segments (each piece's include and lines) —, sources (each source read with its count of lines), module_includes and not_units. <corpus> / dynamic call candidates: { corpus, candidates }, each candidate the unit, the line in the unit and in its include, the statement and its kind — CALL FUNCTION <var>, CALL METHOD (…), PERFORM (…) IN PROGRAM, SUBMIT (…), CREATE OBJECT … TYPE (…): a call whose target is known at run time alone. <TYPE> <OBJECT> / object <OBJECT>: outline, outside the development for each boundary object (with root): its elements and declarations. The overview { corpus, index_uri, candidates_uri, roles, objects }, each object { role, object, uri, holds, includes? }: role one of root, logical database, own, function group called, class called, interface called, program called (read whole with a standard root), function group outside, class outside, interface outside, program outside (outlines), object (outside root mode), modification, foreign-modification, enhancement, foreign-enhancement (a plug-in of others in code read whole); includes the includes its units are read from (a function group's main program as SAPL<group>). The index lists each object's resource with its URI and description, its count of units, its package, its hop from the root (0 outside root mode), in_development and boundary — the scope and the edge of the development at a glance —, with root the development (its packages, namespace, requests and the objects they carry), a program's logical_database (with logical_database_program and the reference that reached it), the names every search missed (not_followed), by_depth, the candidates' URI, the objects left unread (a table, an include, …), the modifications and enhancements as kind modification | foreign-modification | enhancement with changes (the object they change, or the spot), markers (the marks' counts), dropped_requests, with a root alone changes_elsewhere (the development's changes to objects the walk left unread: { object_type, object_name, kind, changes?, modifications? }), and the gaps: a unit, or an INCLUDE of one, SAP left unanswered, with SAP's error; a part of an outline, an object, a package, a node of a package or an entry of a request left unread; package_lookup_failed, an object whose package lookup failed, so whether the development holds it stays open; the gaps of the development it was given. modifications, in the index and in the resource, lists every block: { kind, request, first_line, last_line, held_by }, held_by the units that hold it with their URIs and lines. Every resource the corpus wrote is reached from the index: the objects' resources name their units.",
+ *   "description": "{ summary, data }. data: { objects }, the overview's: each object with its role, its URI and what it holds. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The URIs of the corpus index, of its overview and of the dynamic-call candidates, and counts (written: the resources the index lists). The overview is small: each object by role (root, logical database, own, function group / class / interface / program called or outside, modification, enhancement) with the URI of its own resource — its outline and units, each unit with the URI of its full code (each line behind its number in its include, \`196: code\`, after a line \`## <INCLUDE>\`), and how many readable elements of other kinds it has, which are no units — and the includes its units are read from; read it first, then one object's resource. The index is the whole record: each object with its package, hop from the root and units, modifications of a standard object (the development's: its blocks, each with the units that hold it), with root also the development and by_depth (objects and units read at each hop). resources lists the three with a line saying what each holds, and next the steps that read on — the overview and the root's resource to read, excerpt, the graphs and where-used with their arguments ready. What it read, object by object and hop by hop, is in the overview and the index. It writes: <TYPE> <OBJECT> / <level> <PART>: full code for each unit, level one of method, event, form, module, function, declarations, enhancement (a method of a local class is <CLASS>=><METHOD>; a repeated event block <EVENT> (<n>)), the unit's lines as SAP holds them, each behind its number in its include, a line ## <INCLUDE> before the first line of each include (a class's local part as <CLASS> (testclasses)) — the number and the include are what a tool reads that line by; …: incomplete code for an event block read across an INCLUDE SAP left unanswered, the gap in the index. <TYPE> <OBJECT> / object <OBJECT>: outline and units for each object: its elements, the declarations the outline gives, and its units — each with its URI and description, level, part, whether it is complete and its segments (each piece's include and lines) —, sources (each source read with its count of lines), module_includes and not_units. <corpus> / dynamic call candidates: { corpus, candidates }, each candidate the unit, the line in the unit and in its include, the statement and its kind — CALL FUNCTION <var>, CALL METHOD (…), PERFORM (…) IN PROGRAM, SUBMIT (…), CREATE OBJECT … TYPE (…): a call whose target is known at run time alone. <TYPE> <OBJECT> / object <OBJECT>: outline, outside the development for each boundary object (with root): its elements and declarations. The overview { corpus, index_uri, candidates_uri, roles, objects }, each object { role, object, uri, holds, includes? }: role one of root, logical database, own, function group called, class called, interface called, program called (read whole with a standard root), function group outside, class outside, interface outside, program outside (outlines), object (outside root mode), modification, foreign-modification, enhancement, foreign-enhancement (a plug-in of others in code read whole); includes the includes its units are read from (a function group's main program as SAPL<group>). The index lists each object's resource with its URI and description, its count of units, its package, its hop from the root (0 outside root mode), in_development and boundary — the scope and the edge of the development at a glance —, with root the development (its packages, namespace, requests and the objects they carry), a program's logical_database (with logical_database_program and the reference that reached it), the names every search missed (not_followed), by_depth, the candidates' URI, the objects left unread (a table, an include, …), the modifications and enhancements as kind modification | foreign-modification | enhancement with changes (the object they change, or the spot), markers (the marks' counts), dropped_requests, with a root alone changes_elsewhere (the development's changes to objects the walk left unread: { object_type, object_name, kind, changes?, modifications? }), and the gaps: a unit, or an INCLUDE of one, SAP left unanswered, with SAP's error; a part of an outline, an object, a package, a node of a package or an entry of a request left unread; package_lookup_failed, an object whose package lookup failed, so whether the development holds it stays open; the gaps of the development it was given. modifications, in the index and in the resource, lists every block: { kind, request, first_line, last_line, held_by }, held_by the units that hold it with their URIs and lines. Every resource the corpus wrote is reached from the index: the objects' resources name their units.",
  *   "properties": {
  *     "summary": {
  *       "type": "object",
@@ -24864,7 +24830,7 @@ return {
         for: 'which unit calls which; for who calls one unit, filter the graph’s edges by \`to\` inside a script instead of reading it whole',
       },
       { run: \`\${LIBRARY}dependency-graph.js\`, args: { index: indexUri }, for: 'which object uses which' },
-      { run: \`\${LIBRARY}impact.js\`, args: { index: indexUri }, for: 'what uses the corpus objects' },
+      { run: \`\${LIBRARY}where-used.js\`, args: { index: indexUri }, for: 'what uses the corpus objects' },
     ],
   },
   data: { objects: overviewEntries },
@@ -24890,7 +24856,7 @@ return {
  * }
  * @output {
  *   "type": "object",
- *   "description": "{ summary, data }. data: { uses }: each object that uses others, { object, uses: [{ object, kinds }] }; the sites of each use are in the graph. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The URIs of the graph and of its overview, and counts; not_in_edges the names the graph leaves out: those in string literals. The overview is JSON { corpus, index_uri, development?, not_in_edges, objects, incomplete_units, gaps }: each node of the graph with slice { uri, uses, used_by }, the URI of its slice and its edges counted; a slice (\`<corpus> / dependency graph of <TYPE> <OBJECT>\`) is JSON { object, node, uses, used_by, gaps? }, the edges from it and to it, each with at, its place among the graph's edges, gaps what the corpus could not read of it. Read the overview first, then the slice of the one object you need. not_stored where the store refused the graph whole for its bound of one resource (graph_not_stored, its words): graph_uri is then absent, the overview and the slices hold it all. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units, gaps }, an edge and its site in_development true in lines the development modified in a standard object, gaps what the corpus could not read, as its index lists it: an object named there is a node with unread true, not one outside; read it with HandlerResource read. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready. In the overview a node with zero uses and zero users has slice null; the overview and the slices hold the whole graph, so a reader reads the slices it needs. A slice the store refuses whole is stored in pieces (as impact's record in pieces). In the graph a node read whole has its units by kind, counted, and a class or an interface its definition: { superclass, interfaces, public_methods }; incomplete_units the units the corpus read only in part, read as far as they go. A node is { id, type, name, in_corpus, unread? } (unread true for an object the corpus failed to read; id <TYPE> <NAME>, or the name alone where the code leaves a class and an interface apart untold); an edge is { from, to, kinds, sites }, each site a unit and its line; a site in lines the development modified in a standard object has in_development true, as its edge, while the object's node stays outside. Where the store refuses the whole graph, the run goes on and the overview says so too.",
+ *   "description": "{ summary, data }. data: { uses }: each object that uses others, { object, uses: [{ object, kinds }] }; the sites of each use are in the graph. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The URIs of the graph and of its overview, and counts; not_in_edges the names the graph leaves out: those in string literals. The overview is JSON { corpus, index_uri, development?, not_in_edges, objects, incomplete_units, gaps }: each node of the graph with slice { uri, uses, used_by }, the URI of its slice and its edges counted; a slice (\`<corpus> / dependency graph of <TYPE> <OBJECT>\`) is JSON { object, node, uses, used_by, gaps? }, the edges from it and to it, each with at, its place among the graph's edges, gaps what the corpus could not read of it. Read the overview first, then the slice of the one object you need. not_stored where the store refused the graph whole for its bound of one resource (graph_not_stored, its words): graph_uri is then absent, the overview and the slices hold it all. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units, gaps }, an edge and its site in_development true in lines the development modified in a standard object, gaps what the corpus could not read, as its index lists it: an object named there is a node with unread true, not one outside; read it with HandlerResource read. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready. In the overview a node with zero uses and zero users has slice null; the overview and the slices hold the whole graph, so a reader reads the slices it needs. A slice the store refuses whole is stored in pieces (as where-used's record in pieces). In the graph a node read whole has its units by kind, counted, and a class or an interface its definition: { superclass, interfaces, public_methods }; incomplete_units the units the corpus read only in part, read as far as they go. A node is { id, type, name, in_corpus, unread? } (unread true for an object the corpus failed to read; id <TYPE> <NAME>, or the name alone where the code leaves a class and an interface apart untold); an edge is { from, to, kinds, sites }, each site a unit and its line; a site in lines the development modified in a standard object has in_development true, as its edge, while the object's node stays outside. Where the store refuses the whole graph, the run goes on and the overview says so too.",
  *   "properties": {
  *     "summary": {
  *       "type": "object",
@@ -26546,7 +26512,7 @@ return await answer({
  * }
  * @output {
  *   "type": "object",
- *   "description": "{ summary, data }. data: { members, boundary }: each object with its kind and package, a modification with its blocks. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The URI of the development resource and its counts — members by kind (own, enhancement, modification), foreign modifications at the boundary, the marks found, counted and dropped by rule (not in the system, another development's), and the requests whose standard objects carry no counted modification (a patch: one entry per request, not a gap per object). The resource is JSON { name, development, members, boundary, markers, dropped_requests, requests_checked, request_entries, modified_sources, source_outcomes, gaps }; give its URI to corpus, impact or a graph as development. It is the development as it was when this ran: after a change in the system, run development again. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready. Each entry of dropped_requests names the request, how many of its standard objects there are and were dropped, whether all were, and why: no_marks, patch_marks, foreign_marks, unread_marks, marks_not_read (an entry other than an include or a program), read_failed (its source was refused, a gap that names it; corpus reads it again). modified_sources holds each modified source with the code of its blocks, source_outcomes what each source read came to; markers counts the marks found, counted, and dropped by each rule. corpus and impact carry its gaps on as their own. gaps names what is unread, by its code: package_unread, contents_unread (a package SAP refused to list), not_loaded (a node of a package SAP listed and left unloaded), transport_unread, incomplete_object (an entry of a request that lacks its name or type), function_group_unread (a function module of a request whose group stayed unfound), versions_unread, package_lookup_failed (the root's package lookup failed), read_failed (a modified source), enhancement_unread, enhancement_objects_unread and modifications_unknown: a development given by packages or a namespace with zero known transport requests — modifications are found through the entries of its requests alone, so give transports.",
+ *   "description": "{ summary, data }. data: { members, boundary }: each object with its kind and package, a modification with its blocks. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The URI of the development resource and its counts — members by kind (own, enhancement, modification), foreign modifications at the boundary, the marks found, counted and dropped by rule (not in the system, another development's), and the requests whose standard objects carry no counted modification (a patch: one entry per request, not a gap per object). The resource is JSON { name, development, members, boundary, markers, dropped_requests, requests_checked, request_entries, modified_sources, source_outcomes, gaps }; give its URI to corpus, where-used or a graph as development. It is the development as it was when this ran: after a change in the system, run development again. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready. Each entry of dropped_requests names the request, how many of its standard objects there are and were dropped, whether all were, and why: no_marks, patch_marks, foreign_marks, unread_marks, marks_not_read (an entry other than an include or a program), read_failed (its source was refused, a gap that names it; corpus reads it again). modified_sources holds each modified source with the code of its blocks, source_outcomes what each source read came to; markers counts the marks found, counted, and dropped by each rule. corpus and where-used carry its gaps on as their own. gaps names what is unread, by its code: package_unread, contents_unread (a package SAP refused to list), not_loaded (a node of a package SAP listed and left unloaded), transport_unread, incomplete_object (an entry of a request that lacks its name or type), function_group_unread (a function module of a request whose group stayed unfound), versions_unread, package_lookup_failed (the root's package lookup failed), read_failed (a modified source), enhancement_unread, enhancement_objects_unread and modifications_unknown: a development given by packages or a namespace with zero known transport requests — modifications are found through the entries of its requests alone, so give transports.",
  *   "properties": {
  *     "summary": {
  *       "type": "object",
@@ -27672,7 +27638,7 @@ return {
         for: 'the code of its members, read once into resources',
       },
       {
-        run: \`\${LIBRARY}impact.js\`,
+        run: \`\${LIBRARY}where-used.js\`,
         args: { development: saved.uri, targets: [{ type: '<type>', name: '<name>' }] },
         for: 'what inside and at the edge of the development uses a target',
       },
@@ -27681,529 +27647,6 @@ return {
   },
   data: { members: listed, boundary },
 };
-`,
-  },
-  {
-    group: 'analysis',
-    set: 'compact',
-    name: 'examine-change',
-    code: `/**
- * @script examine-change
- * @description Assesses a change from a root and its corpus, or lists direct users
- * for given targets: answers who uses it, inside the development and outside, and what is
- * not known; stores the uses and the record of its runs in session resources.
- * @input {
- *   "type": "object",
- *   "description": "Give root for a change assessment or targets to list their direct users only. With root it runs corpus on the object, then impact on its index; read first what the answer names first — the overview of the uses, or the uses of the one object —, then use excerpt on the index for evidence. With targets it runs impact directly with depth 1: each use is a row with its include, line and line of code where its place is known; a use lacking a place (a use outside code, a line SAP left out) has the user alone, and the gaps say which lines are missing. Where impact fails, the corpus URIs stand with failed and gaps, as development-overview has them.",
- *   "properties": {
- *     "root": {
- *       "type": "object",
- *       "properties": {
- *         "type": {
- *           "type": "string"
- *         },
- *         "name": {
- *           "type": "string"
- *         }
- *       },
- *       "required": [
- *         "type",
- *         "name"
- *       ],
- *       "description": "With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read."
- *     },
- *     "depth": {
- *       "type": "integer",
- *       "description": "At most this many hops of users (1: the direct users only); absent, the walk goes on inside the development until no new user is found (a standard first target has no development of its own unless packages, namespace or development say otherwise: its direct users are shown and not followed)."
- *     },
- *     "targets": {
- *       "type": "array",
- *       "items": {
- *         "type": "object",
- *         "properties": {
- *           "type": {
- *             "type": "string"
- *           },
- *           "name": {
- *             "type": "string"
- *           }
- *         },
- *         "required": [
- *           "type",
- *           "name"
- *         ]
- *       },
- *       "description": "With targets: the targets, each { type, name }: type CLAS, INTF, PROG, or FUNC for a function module (its name GROUP|FM, or the group found by a search)."
- *     }
- *   },
- *   "anyOf": [{"required": ["root"]}, {"required": ["targets"]}]
- * }
- * @output {
- *   "type": "object",
- *   "description": "{ summary, data }. data: { uses }, those impact answers: { target, uses } each, one row per use with its line of code. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The facts a reader needs first (facts) and the URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the whole record of the uses, the reverse dependency graph (graph_uri, only where impact finished and the store took it whole; graph_parts, its parts in order, where the store refused it whole) —, runs (how many it made), counts (each run's counts by script), gaps (how many each run states), failed (each run that failed, with its error: its URIs are absent, the other runs' results stand; where the first run fails there is no answer but its error) and runs_uri, the record of the runs, each script with its args and the summary of its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the uses with their lines of code and the corpus overview to read, excerpt with the index filled in.",
- *   "properties": {
- *     "summary": {
- *       "type": "object",
- *       "properties": {
- *         "unread": {"type": "array"},
- *         "facts": {"type": "object", "description": "What a reader needs first, as facts, read from what the runs stored: change (the object to change, with the development's modifications in it; { asked_for, unread } where it was not read; with targets the targets), direct_users (in_development each by name with its package and number of uses; in_modifications the standard objects that use it in lines the development modified; outside by type and package with the number of users and uses, one alone by its name), users_further (those further away, counted by hop), users_of_the_rest_of_the_corpus (those of the other objects of the corpus), evidence (what the list of users rests on) and not_known (in words: the uses in a literal alone, the calls whose target only a run knows). Whatever is counted names in all the URI that holds each one."},
- *         "index_uri": {"type": "string"},
- *         "overview_uri": {"type": "string"},
- *         "candidates_uri": {"type": "string"},
- *         "graph_uri": {"type": "string"},
- *         "graph_parts": {"type": "array"},
- *         "runs": {"type": "integer"},
- *         "failed": {"type": "array", "description": "Only where a run failed: each { script, args, state, stopped_by, error }; the URIs of that run are absent, the other runs' stand."},
- *         "gaps": {"type": "object", "description": "How many gaps each run states, by script: what it could not read; the gaps themselves are in its resource."},
- *         "counts": {"type": "object"},
- *         "runs_uri": {"type": "string"},
- *         "system": {"type": "string"},
- *         "routes": {"type": "array", "items": {"enum": ["library"]}},
- *         "resources": {"type": "array"},
- *         "next": {"type": "array"}
- *       },
- *       "required": ["runs", "counts", "gaps", "runs_uri", "routes", "resources", "next"]
- *     },
- *     "data": {"type": "object", "properties": {"uses": {"type": "array"}}, "required": ["uses"]}
- *   },
- *   "required": ["summary", "data"]
- * }
- * @purpose Assesses a change to an object: who uses it, inside its development and outside, from a corpus and its reverse dependency graph.
- * @calls HandlerScript run
- * @calls HandlerResource read
- * @calls HandlerResource write
- * @runs analysis/corpus
- * @runs analysis/impact
- * @stores corpus-index
- * @route library
- * @set compact
- * @group analysis
- */
-
-/** The analysis library: the scripts this one runs, and those its answer names. */
-const LIBRARY = 'mcp-abap://library/analysis/';
-/** The tool that runs a script of this set. */
-const RUN_TOOL = 'HandlerScript';
-
-function textOf(answer) {
-  return answer.content
-    .filter((entry) => entry.type === 'text')
-    .map((entry) => entry.text)
-    .join('\\n');
-}
-
-/** The runs made, in order: each script's URI, its args and its answer. */
-const made = [];
-/** The data of each run, by its script. */
-const data = {};
-/** The runs that failed: each script's URI, its args, how it ended and its error. */
-const failed = [];
-/** The SAP system the runs reached, where one named it. */
-let system;
-
-/**
- * Runs the library script \`name\` with \`input\`, one level down, and answers
- * { script, args, ran } once it ended; a run refused or not finished,
- * { script, args, failure }: { state, stopped_by?, error }.
- */
-async function started(name, input) {
-  const script = \`\${LIBRARY}\${name}.js\`;
-  const answer = await mcp.call(RUN_TOOL, { action: 'run', runs: [{ script_uri: script, args: input }] });
-  if (answer.isError) {
-    return { script, args: input, failure: { state: 'refused', error: { message: textOf(answer) } } };
-  }
-  const [ran] = JSON.parse(textOf(answer)).runs;
-  if (ran.state !== 'finished') {
-    return {
-      script,
-      args: input,
-      failure: {
-        state: ran.state,
-        ...(ran.stopped_by === undefined ? {} : { stopped_by: ran.stopped_by }),
-        error: ran.error ?? null,
-      },
-    };
-  }
-  return { script, args: input, ran };
-}
-
-/** Records a run in \`made\` and answers its result; one that failed goes to \`failed\`, and has none. */
-function recorded({ script, args: input, ran, failure }) {
-  if (failure !== undefined) {
-    failed.push({ script, args: input, ...failure });
-    return undefined;
-  }
-  if (system === undefined && typeof ran.system === 'string') system = ran.system;
-  // The record keeps the summary alone: the data is in the resources it names.
-  made.push({ script, args: input, answer: ran.result.summary });
-  data[script.slice(LIBRARY.length, -'.js'.length)] = ran.result.data;
-  return ran.result.summary;
-}
-
-/**
- * Ends this run with the error of the stage that failed where no run has
- * finished: there is no result to answer. The message is JSON
- * { script, state, stopped_by?, error }.
- */
-function endWithNothing() {
-  const [first] = failed;
-  if (made.length > 0 || first === undefined) return;
-  const { args: _given, ...error } = first;
-  throw new Error(JSON.stringify(error));
-}
-
-/** Runs the library script \`name\` with \`input\` and answers its result; undefined where it failed. */
-async function run(name, input) {
-  return recorded(await started(name, input));
-}
-
-/** An answer's counts: its numbers, and its objects of numbers (members by kind). */
-function countsOf(result) {
-  const counts = {};
-  for (const [key, value] of Object.entries(result)) {
-    const numbers =
-      value !== null &&
-      typeof value === 'object' &&
-      !Array.isArray(value) &&
-      Object.values(value).every((each) => typeof each === 'number');
-    if (typeof value === 'number' || numbers) counts[key] = value;
-  }
-  return counts;
-}
-
-/** The JSON of a resource of this session. */
-async function stored(uri) {
-  const read = await mcp.call('HandlerResource', { action: 'read', uri }, { session: 0 });
-  if (read.isError) throw new Error(\`HandlerResource read: \${textOf(read)}\`);
-  return JSON.parse(JSON.parse(textOf(read)).text);
-}
-
-/** \`items\` by the key \`keyOf\` gives each, in their order. */
-function groupedBy(items, keyOf) {
-  const groups = new Map();
-  for (const item of items) {
-    const key = keyOf(item);
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push(item);
-  }
-  return groups;
-}
-
-/** A text of XML without its escapes: the five named ones and the numbered. */
-function unescaped(text) {
-  const NAMED = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
-  return text
-    .split('&')
-    .map((part, at) => {
-      const end = part.indexOf(';');
-      if (at === 0 || end === -1) return at === 0 ? part : \`&\${part}\`;
-      const name = part.slice(0, end);
-      const code = name.startsWith('#x') ? Number.parseInt(name.slice(2), 16) : name.startsWith('#') ? Number.parseInt(name.slice(1), 10) : Number.NaN;
-      const sign = NAMED[name] ?? (Number.isNaN(code) ? \`&\${name};\` : String.fromCodePoint(code));
-      return sign + part.slice(end + 1);
-    })
-    .join('');
-}
-
-/** The message in SAP's exception document \`xml\`, undefined where the text holds none. */
-function messageIn(xml) {
-  for (const name of ['localizedMessage', 'message']) {
-    const start = xml.indexOf(\`<\${name}\`);
-    const open = start === -1 ? -1 : xml.indexOf('>', start);
-    const end = open === -1 ? -1 : xml.indexOf(\`</\${name}>\`, open);
-    if (end !== -1 && xml.slice(open + 1, end).trim() !== '') return unescaped(xml.slice(open + 1, end)).trim();
-  }
-  return undefined;
-}
-
-/**
- * Why something was not read, as a sentence: what \`text\` says before a tool's
- * failure, then SAP's own message out of it, in place of the failure's JSON
- * or SAP's exception document.
- */
-function sapWords(text) {
-  const brace = text.indexOf('{');
-  const at = brace === -1 ? text.indexOf('<') : brace;
-  if (at === -1) return text;
-  const own = text.slice(at).split('\\n')[0];
-  let failure;
-  try {
-    failure = JSON.parse(own);
-  } catch {
-    const said = messageIn(text.slice(at));
-    return said === undefined ? text : text.slice(0, at) + said;
-  }
-  const plain = (each) => (typeof each === 'string' && each !== '' ? (messageIn(each) ?? (each.startsWith('<') ? undefined : each)) : undefined);
-  const said = (failure.messages ?? []).map((each) => plain(each.text)).filter((each) => each !== undefined);
-  const words = said.length > 0 ? said.join('; ') : (messageIn(String(failure.raw_body ?? '')) ?? plain(failure.message) ?? (failure.status === undefined ? undefined : \`SAP answered \${failure.status}\`));
-  return words === undefined ? text : text.slice(0, at) + words;
-}
-
-/** A gap in words: what it is of, and why. */
-function wordsOf(gap) {
-  const of =
-    gap.target ?? [gap.object_type, gap.object_name ?? gap.name ?? gap.package ?? gap.transport].filter((each) => each !== undefined && each !== null).join(' ');
-  const part = gap.user ?? gap.part;
-  return \`\${of === '' ? '' : \`\${of}\${part ? \`, \${part}\` : ''}: \`}\${sapWords(gap.message)}\`;
-}
-
-/** Why the root \`asked\` ({ type, name }) of the corpus \`index\` was not read, in words: the gaps of it, else all of them. */
-function unreadWords(index, asked) {
-  const own = index.gaps.filter((gap) => (gap.object_name ?? gap.name) === asked.name);
-  return own.length > 0 ? own.map((gap) => sapWords(gap.message)) : [\`no object was read for it; the gaps of the corpus: \${index.gaps.map(wordsOf).join('; ') || 'none'}\`];
-}
-
-/** The lists of the reverse dependency graph a part may hold a piece of. */
-const GRAPH_LISTS = new Set(['nodes', 'edges', 'gaps']);
-
-/**
- * The reverse dependency graph the run \`impact\` stored: read whole where it
- * is stored whole; else its parts in order, the record without its uses
- * first (or without its nodes, gaps and uses), then the pieces of each list,
- * each list joined in order; a list with no item has no piece.
- */
-async function reverseGraphOf(impact) {
-  if (impact.graph_uri !== undefined) return stored(impact.graph_uri);
-  const graph = Object.fromEntries([...GRAPH_LISTS].map((name) => [name, []]));
-  for (const uri of impact.graph_parts) {
-    const { first: _first, last: _last, ...part } = await stored(uri);
-    for (const [name, value] of Object.entries(part)) graph[name] = GRAPH_LISTS.has(name) ? [...graph[name], ...value] : value;
-  }
-  return graph;
-}
-
-/**
- * The content a reader needs first, from what the runs stored: facts, no
- * judgement. The objects to change, their direct users — inside the
- * development each by name, outside it by type and package, one alone by
- * name —, the users further away counted by hop, and what is not known.
- */
-async function factsOf({ corpus, impact }) {
-  const index = corpus === undefined ? undefined : await stored(corpus.index_uri);
-  const graph = impact === undefined ? undefined : await reverseGraphOf(impact);
-  /** Where the record is read: its URI, else its first part. */
-  const recordUri = impact?.graph_uri ?? impact?.graph_parts[0];
-  const root = index?.objects.find((object) => object.depth === 0);
-  const asked = index?.scope.root;
-  const facts = {};
-  /** The development's modifications of the standard object \`type\` \`name\`: how many blocks, of which requests, and where they are read. */
-  const modifications = (index?.objects ?? []).filter((object) => object.modifications !== undefined);
-  const blocksOf = (found) => ({
-    blocks: found.reduce((sum, object) => sum + object.modifications.length, 0),
-    requests: [...new Set(found.flatMap((object) => object.modifications.map((block) => block.request)))],
-    uris: found.map((object) => object.uri),
-  });
-  if (root === undefined && asked !== undefined) {
-    // The root was not read: what was asked for, and why there is nothing of it.
-    facts.change = { asked_for: \`\${asked.type} \${asked.name}\`, unread: unreadWords(index, asked) };
-  }
-  if (root !== undefined) {
-    const main = \`\${root.object_type.slice(0, 4)} \${root.object_name}\`;
-    const own = modifications.filter(
-      (object) => object.object_name === root.object_name || object.modifications.some((block) => block.held_by.some(({ unit }) => unit.startsWith(\`\${main} / \`))),
-    );
-    facts.change = {
-      ...(asked.name === root.object_name ? {} : { asked_for: \`\${asked.type} \${asked.name}\` }),
-      type: root.object_type,
-      name: root.object_name,
-      package: root.package,
-      description: asked.short_text ?? null,
-      ...(own.length === 0 ? {} : { modifications: blocksOf(own) }),
-      uri: root.uri,
-    };
-  }
-  if (graph !== undefined) {
-    const nodeOf = new Map(graph.nodes.map((node) => [node.id, node]));
-    const starts = graph.nodes.filter((node) => node.depth === 0);
-    // A function group is used by its modules; a module asked for, by itself.
-    const module = root !== undefined && asked.name !== root.object_name ? asked.name : undefined;
-    const isChanged = (node) =>
-      root === undefined ||
-      (root.object_type === 'FUGR/F'
-        ? node.name.startsWith(\`\${root.object_name}|\`) && (module === undefined || node.name === \`\${root.object_name}|\${module}\`)
-        : node.type === root.object_type && node.name === root.object_name);
-    const changed = starts.filter(isChanged).map((node) => node.id);
-    if (asked === undefined) facts.change = starts.map(({ type, name }) => ({ type, name }));
-    const edgesOf = groupedBy(graph.edges, (edge) => edge.target);
-
-    const hops = [];
-    const seen = new Set(changed);
-    let level = changed;
-    while (level.length > 0) {
-      const users = groupedBy(level.flatMap((id) => edgesOf.get(id) ?? []).filter((edge) => !seen.has(edge.user)), (edge) => edge.user);
-      for (const id of users.keys()) seen.add(id);
-      level = [...users.keys()];
-      if (level.length > 0) hops.push(users);
-    }
-    const [direct = new Map(), ...further] = hops;
-    const users = [...direct].map(([id, edges]) => {
-      const { type, name } = nodeOf.get(id);
-      const modified = edges.filter((edge) => edge.in_development).length;
-      return { type, name, package: edges[0].package, uses: edges.length, inside: nodeOf.get(id).in_development, modified };
-    });
-    const entry = ({ inside: _inside, modified: _modified, ...user }) => user;
-    /** The standard objects that use it in lines the development modified there. */
-    const modifying = users.filter((user) => !user.inside && user.modified > 0);
-    const where = impact.overview_uri ?? impact.uses_uri;
-    facts.direct_users = {
-      in_development: users.filter((user) => user.inside).map(entry),
-      ...(modifying.length === 0 ? {} : { in_modifications: modifying.map(({ type, name, package: pkg, modified }) => ({ type, name, package: pkg, uses: modified })) }),
-      outside: [...groupedBy(users.filter((user) => !user.inside), (user) => JSON.stringify([user.type, user.package]))].map(([, group]) =>
-        group.length === 1 ? entry(group[0]) : { type: group[0].type, package: group[0].package, users: group.length, uses: group.reduce((sum, user) => sum + user.uses, 0) },
-      ),
-      ...(where === undefined || users.length === 0 ? {} : { all: where }),
-    };
-    facts.users_further = {
-      by_hop: further.map((found, at) => ({ hop: at + 2, users: found.size, in_development: [...found.keys()].filter((id) => nodeOf.get(id).in_development).length })),
-      all: recordUri,
-    };
-    const others = new Set(graph.edges.map((edge) => edge.user).filter((id) => !seen.has(id)));
-    if (others.size > 0) facts.users_of_the_rest_of_the_corpus = { users: others.size, all: where };
-    facts.evidence = impact.evidence;
-  }
-  facts.not_known = {
-    ...(impact?.cautions === undefined ? {} : { cautions: impact.cautions }),
-    ...(corpus === undefined || corpus.candidates === 0
-      ? {}
-      : { dynamic_calls: \`\${corpus.candidates} \${corpus.candidates === 1 ? 'call in the corpus has' : 'calls in the corpus have'} a target only a run knows: it may reach the changed object, and no where-used list holds them\`, dynamic_calls_uri: corpus.candidates_uri }),
-    all: impact?.gaps_uri ?? recordUri ?? corpus.index_uri,
-  };
-  return facts;
-}
-
-/** What the runs did not read, for the head of the answer: each once, SAP's failures in words; first the runs that failed. */
-function unreadOfRuns(runs) {
-  const all = runs.flatMap((each) => each.unread ?? []).map(({ what, why }) => ({ what, why: sapWords(why) }));
-  return [
-    ...failed.map(({ script, state }) => ({ what: \`not read: what \${script} answers\`, why: \`its run ended \${state}\` })),
-    ...new Map(all.map((each) => [JSON.stringify(each), each])).values(),
-  ];
-}
-
-/**
- * The answer: what was not read, the facts, the record of the runs written to one resource, the URIs the
- * runs answered (\`uris\`), the counts of each run, every resource the runs
- * wrote and the record, and the steps that read on — each run's reads, each
- * failed run to make again, then excerpt on \`index\` where a corpus was read. \`first\`: the resource to read first.
- */
-async function answer({ label, first, index, uris, facts }) {
-  const written = await mcp.call('HandlerResource', {
-    action: 'write',
-    kind: 'transfer',
-    text: JSON.stringify({ use_case: 'examine-change', runs: made, ...(failed.length > 0 ? { failed } : {}) }),
-    description: label,
-    mime_type: 'application/json',
-  });
-  if (written.isError) throw new Error(\`HandlerResource write: \${textOf(written)}\`);
-  const record = JSON.parse(textOf(written)).uri;
-  const resources = [];
-  const reads = [];
-  const seen = new Set();
-  for (const each of made) {
-    for (const resource of each.answer.resources) {
-      if (seen.has(resource.uri)) continue;
-      seen.add(resource.uri);
-      resources.push(resource);
-    }
-  }
-  resources.push({
-    uri: record,
-    holds: \`the record of the \${made.length} runs: each script with its args and the summary of its answer\${failed.length > 0 ? \`, and of the \${failed.length} that failed, with the error\` : ''}\`,
-  });
-  const readSeen = new Set();
-  for (const each of made) {
-    for (const step of each.answer.next) {
-      if (step.read === undefined || readSeen.has(step.read)) continue;
-      readSeen.add(step.read);
-      reads.push(step);
-    }
-  }
-  reads.sort((a, b) => (a.read === first ? -1 : b.read === first ? 1 : 0));
-  const counts = {};
-  const gaps = {};
-  for (const each of made) {
-    const name = each.script.slice(LIBRARY.length, -'.js'.length);
-    counts[name] = countsOf(each.answer);
-    if (counts[name].gaps > 0) gaps[name] = counts[name].gaps;
-  }
-  const unread = unreadOfRuns(made.map((each) => each.answer));
-  return {
-    summary: {
-      ...(unread.length === 0 ? {} : { unread }),
-      ...(facts === undefined ? {} : { facts }),
-      ...uris,
-      runs: made.length,
-      ...(failed.length > 0 ? { failed } : {}),
-      counts,
-      gaps,
-      runs_uri: record,
-      ...(system === undefined ? {} : { system }),
-      routes: ['library'],
-      resources,
-      next: [
-        ...reads,
-        ...failed.map(({ script, args: input, state }) => ({
-          run: script,
-          args: input,
-          for: \`the part this answer lacks: its run ended \${state}\`,
-        })),
-        ...(index === undefined
-          ? []
-          : [
-              {
-                run: \`\${LIBRARY}excerpt.js\`,
-                args: { index, take: [{ pattern: '<a text the lines hold>' }] },
-                for: 'the lines a point rests on, each with its unit, include and line — from the corpus, never read again from SAP',
-              },
-            ]),
-        { read: record, for: 'the runs made, each script with its args and the summary of its answer' },
-      ],
-    },
-    data: { uses: data.impact?.uses ?? [] },
-  };
-}
-
-/** The URIs of the reverse dependency graph \`impact\` stored: the graph, else its parts. */
-const graphUris = (impact) => (impact.graph_uri === undefined ? { graph_parts: impact.graph_parts } : { graph_uri: impact.graph_uri });
-
-if ((args.root === undefined) === (args.targets === undefined)) {
-  throw new Error('Give one of root or targets.');
-}
-if (args.targets !== undefined) {
-  if (!Array.isArray(args.targets) || args.targets.length === 0) {
-    throw new Error('targets: a list of at least one object is required');
-  }
-  if (args.depth !== undefined) throw new Error('depth: only applies with root');
-  const impact = await run('impact', { targets: args.targets, depth: 1 });
-  endWithNothing();
-  const target = args.targets[0];
-  return await answer({
-    label: \`\${target.type} \${target.name}\${args.targets.length > 1 ? \` and \${args.targets.length - 1} more\` : ''} / usages\`,
-    first: impact.next[0].read,
-    facts: await factsOf({ impact }),
-    uris: graphUris(impact),
-  });
-}
-
-const corpus = await run('corpus', { root: args.root });
-endWithNothing();
-const impact = await run('impact', {
-  index: corpus.index_uri,
-  ...(args.depth === undefined ? {} : { depth: args.depth }),
-});
-
-return await answer({
-  label: \`\${args.root.type} \${args.root.name} / change impact\`,
-  first: impact?.next[0].read ?? corpus.overview_uri,
-  index: corpus.index_uri,
-  facts: await factsOf({ corpus, impact }),
-  uris: {
-    index_uri: corpus.index_uri,
-    overview_uri: corpus.overview_uri,
-    candidates_uri: corpus.candidates_uri,
-    ...(impact === undefined ? {} : graphUris(impact)),
-  },
-});
 `,
   },
   {
@@ -28570,9 +28013,1046 @@ return {
   {
     group: 'analysis',
     set: 'compact',
-    name: 'impact',
+    name: 'impact-analysis',
     code: `/**
- * @script impact
+ * @script impact-analysis
+ * @description Impact analysis of one object: which objects a change of it can touch. The facts: the
+ * object with what the development modified in it, its direct users inside the development by name and
+ * outside by type and package, the standard objects that use it in modified lines, the users further
+ * away counted by hop, each use with its line of code, and what the code does not show (calls whose
+ * target only a run knows). How: reads the object and what it reaches (corpus), then takes SAP's
+ * where-used list of these objects and of their users, hop by hop inside the development (where-used).
+ * It names who can be touched, and does not check what would break; stores the uses and the record of
+ * its runs in session resources.
+ * @input {
+ *   "type": "object",
+ *   "description": "One object, root. Runs corpus on it, then where-used on the index of that corpus; read first what the answer names first — the overview of the uses, or the uses of the one object —, then use excerpt on the index for evidence. The direct users of given objects alone are where-used with targets and depth 1. Where where-used fails, the corpus URIs stand with failed and gaps, as development-overview has them.",
+ *   "properties": {
+ *     "root": {
+ *       "type": "object",
+ *       "properties": {
+ *         "type": {
+ *           "type": "string"
+ *         },
+ *         "name": {
+ *           "type": "string"
+ *         }
+ *       },
+ *       "required": [
+ *         "type",
+ *         "name"
+ *       ],
+ *       "description": "The object to change, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read."
+ *     },
+ *     "depth": {
+ *       "type": "integer",
+ *       "description": "At most this many hops of users (1: the direct users only); absent, the walk goes on inside the development until no new user is found (a standard first target has no development of its own unless packages, namespace or development say otherwise: its direct users are shown and not followed)."
+ *     }
+ *   },
+ *   "required": ["root"]
+ * }
+ * @output {
+ *   "type": "object",
+ *   "description": "{ summary, data }. data: { uses }, those where-used answers: { target, uses } each, one row per use with its line of code. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The facts a reader needs first (facts) and the URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the whole record of the uses, the reverse dependency graph (graph_uri, only where where-used finished and the store took it whole; graph_parts, its parts in order, where the store refused it whole) —, runs (how many it made), counts (each run's counts by script), gaps (how many each run states), failed (each run that failed, with its error: its URIs are absent, the other runs' results stand; where the first run fails there is no answer but its error) and runs_uri, the record of the runs, each script with its args and the summary of its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the uses with their lines of code and the corpus overview to read, excerpt with the index filled in.",
+ *   "properties": {
+ *     "summary": {
+ *       "type": "object",
+ *       "properties": {
+ *         "unread": {"type": "array"},
+ *         "facts": {"type": "object", "description": "What a reader needs first, as facts, read from what the runs stored: change (the object to change, with the development's modifications in it; { asked_for, unread } where it was not read), direct_users (in_development each by name with its package and number of uses; in_modifications the standard objects that use it in lines the development modified; outside by type and package with the number of users and uses, one alone by its name), users_further (those further away, counted by hop), users_of_the_rest_of_the_corpus (those of the other objects of the corpus), evidence (what the list of users rests on) and not_known (in words: the uses in a literal alone, the calls whose target only a run knows). Whatever is counted names in all the URI that holds each one."},
+ *         "index_uri": {"type": "string"},
+ *         "overview_uri": {"type": "string"},
+ *         "candidates_uri": {"type": "string"},
+ *         "graph_uri": {"type": "string"},
+ *         "graph_parts": {"type": "array"},
+ *         "runs": {"type": "integer"},
+ *         "failed": {"type": "array", "description": "Only where a run failed: each { script, args, state, stopped_by, error }; the URIs of that run are absent, the other runs' stand."},
+ *         "gaps": {"type": "object", "description": "How many gaps each run states, by script: what it could not read; the gaps themselves are in its resource."},
+ *         "counts": {"type": "object"},
+ *         "runs_uri": {"type": "string"},
+ *         "system": {"type": "string"},
+ *         "routes": {"type": "array", "items": {"enum": ["library"]}},
+ *         "resources": {"type": "array"},
+ *         "next": {"type": "array"}
+ *       },
+ *       "required": ["runs", "counts", "gaps", "runs_uri", "routes", "resources", "next"]
+ *     },
+ *     "data": {"type": "object", "properties": {"uses": {"type": "array"}}, "required": ["uses"]}
+ *   },
+ *   "required": ["summary", "data"]
+ * }
+ * @purpose Finds what a change of an object can touch: its direct users and theirs, hop by hop, inside its development and outside.
+ * @calls HandlerScript run
+ * @calls HandlerResource read
+ * @calls HandlerResource write
+ * @runs analysis/corpus
+ * @runs analysis/where-used
+ * @stores corpus-index
+ * @route library
+ * @set compact
+ * @group analysis
+ */
+
+/** The analysis library: the scripts this one runs, and those its answer names. */
+const LIBRARY = 'mcp-abap://library/analysis/';
+/** The tool that runs a script of this set. */
+const RUN_TOOL = 'HandlerScript';
+
+function textOf(answer) {
+  return answer.content
+    .filter((entry) => entry.type === 'text')
+    .map((entry) => entry.text)
+    .join('\\n');
+}
+
+/** The runs made, in order: each script's URI, its args and its answer. */
+const made = [];
+/** The data of each run, by its script. */
+const data = {};
+/** The runs that failed: each script's URI, its args, how it ended and its error. */
+const failed = [];
+/** The SAP system the runs reached, where one named it. */
+let system;
+
+/**
+ * Runs the library script \`name\` with \`input\`, one level down, and answers
+ * { script, args, ran } once it ended; a run refused or not finished,
+ * { script, args, failure }: { state, stopped_by?, error }.
+ */
+async function started(name, input) {
+  const script = \`\${LIBRARY}\${name}.js\`;
+  const answer = await mcp.call(RUN_TOOL, { action: 'run', runs: [{ script_uri: script, args: input }] });
+  if (answer.isError) {
+    return { script, args: input, failure: { state: 'refused', error: { message: textOf(answer) } } };
+  }
+  const [ran] = JSON.parse(textOf(answer)).runs;
+  if (ran.state !== 'finished') {
+    return {
+      script,
+      args: input,
+      failure: {
+        state: ran.state,
+        ...(ran.stopped_by === undefined ? {} : { stopped_by: ran.stopped_by }),
+        error: ran.error ?? null,
+      },
+    };
+  }
+  return { script, args: input, ran };
+}
+
+/** Records a run in \`made\` and answers its result; one that failed goes to \`failed\`, and has none. */
+function recorded({ script, args: input, ran, failure }) {
+  if (failure !== undefined) {
+    failed.push({ script, args: input, ...failure });
+    return undefined;
+  }
+  if (system === undefined && typeof ran.system === 'string') system = ran.system;
+  // The record keeps the summary alone: the data is in the resources it names.
+  made.push({ script, args: input, answer: ran.result.summary });
+  data[script.slice(LIBRARY.length, -'.js'.length)] = ran.result.data;
+  return ran.result.summary;
+}
+
+/**
+ * Ends this run with the error of the stage that failed where no run has
+ * finished: there is no result to answer. The message is JSON
+ * { script, state, stopped_by?, error }.
+ */
+function endWithNothing() {
+  const [first] = failed;
+  if (made.length > 0 || first === undefined) return;
+  const { args: _given, ...error } = first;
+  throw new Error(JSON.stringify(error));
+}
+
+/** Runs the library script \`name\` with \`input\` and answers its result; undefined where it failed. */
+async function run(name, input) {
+  return recorded(await started(name, input));
+}
+
+/** An answer's counts: its numbers, and its objects of numbers (members by kind). */
+function countsOf(result) {
+  const counts = {};
+  for (const [key, value] of Object.entries(result)) {
+    const numbers =
+      value !== null &&
+      typeof value === 'object' &&
+      !Array.isArray(value) &&
+      Object.values(value).every((each) => typeof each === 'number');
+    if (typeof value === 'number' || numbers) counts[key] = value;
+  }
+  return counts;
+}
+
+/** The JSON of a resource of this session. */
+async function stored(uri) {
+  const read = await mcp.call('HandlerResource', { action: 'read', uri }, { session: 0 });
+  if (read.isError) throw new Error(\`HandlerResource read: \${textOf(read)}\`);
+  return JSON.parse(JSON.parse(textOf(read)).text);
+}
+
+/** \`items\` by the key \`keyOf\` gives each, in their order. */
+function groupedBy(items, keyOf) {
+  const groups = new Map();
+  for (const item of items) {
+    const key = keyOf(item);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(item);
+  }
+  return groups;
+}
+
+/** A text of XML without its escapes: the five named ones and the numbered. */
+function unescaped(text) {
+  const NAMED = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+  return text
+    .split('&')
+    .map((part, at) => {
+      const end = part.indexOf(';');
+      if (at === 0 || end === -1) return at === 0 ? part : \`&\${part}\`;
+      const name = part.slice(0, end);
+      const code = name.startsWith('#x') ? Number.parseInt(name.slice(2), 16) : name.startsWith('#') ? Number.parseInt(name.slice(1), 10) : Number.NaN;
+      const sign = NAMED[name] ?? (Number.isNaN(code) ? \`&\${name};\` : String.fromCodePoint(code));
+      return sign + part.slice(end + 1);
+    })
+    .join('');
+}
+
+/** The message in SAP's exception document \`xml\`, undefined where the text holds none. */
+function messageIn(xml) {
+  for (const name of ['localizedMessage', 'message']) {
+    const start = xml.indexOf(\`<\${name}\`);
+    const open = start === -1 ? -1 : xml.indexOf('>', start);
+    const end = open === -1 ? -1 : xml.indexOf(\`</\${name}>\`, open);
+    if (end !== -1 && xml.slice(open + 1, end).trim() !== '') return unescaped(xml.slice(open + 1, end)).trim();
+  }
+  return undefined;
+}
+
+/**
+ * Why something was not read, as a sentence: what \`text\` says before a tool's
+ * failure, then SAP's own message out of it, in place of the failure's JSON
+ * or SAP's exception document.
+ */
+function sapWords(text) {
+  const brace = text.indexOf('{');
+  const at = brace === -1 ? text.indexOf('<') : brace;
+  if (at === -1) return text;
+  const own = text.slice(at).split('\\n')[0];
+  let failure;
+  try {
+    failure = JSON.parse(own);
+  } catch {
+    const said = messageIn(text.slice(at));
+    return said === undefined ? text : text.slice(0, at) + said;
+  }
+  const plain = (each) => (typeof each === 'string' && each !== '' ? (messageIn(each) ?? (each.startsWith('<') ? undefined : each)) : undefined);
+  const said = (failure.messages ?? []).map((each) => plain(each.text)).filter((each) => each !== undefined);
+  const words = said.length > 0 ? said.join('; ') : (messageIn(String(failure.raw_body ?? '')) ?? plain(failure.message) ?? (failure.status === undefined ? undefined : \`SAP answered \${failure.status}\`));
+  return words === undefined ? text : text.slice(0, at) + words;
+}
+
+/** A gap in words: what it is of, and why. */
+function wordsOf(gap) {
+  const of =
+    gap.target ?? [gap.object_type, gap.object_name ?? gap.name ?? gap.package ?? gap.transport].filter((each) => each !== undefined && each !== null).join(' ');
+  const part = gap.user ?? gap.part;
+  return \`\${of === '' ? '' : \`\${of}\${part ? \`, \${part}\` : ''}: \`}\${sapWords(gap.message)}\`;
+}
+
+/** Why the root \`asked\` ({ type, name }) of the corpus \`index\` was not read, in words: the gaps of it, else all of them. */
+function unreadWords(index, asked) {
+  const own = index.gaps.filter((gap) => (gap.object_name ?? gap.name) === asked.name);
+  return own.length > 0 ? own.map((gap) => sapWords(gap.message)) : [\`no object was read for it; the gaps of the corpus: \${index.gaps.map(wordsOf).join('; ') || 'none'}\`];
+}
+
+/** The lists of the reverse dependency graph a part may hold a piece of. */
+const GRAPH_LISTS = new Set(['nodes', 'edges', 'gaps']);
+
+/**
+ * The reverse dependency graph the run \`where-used\` stored: read whole where it
+ * is stored whole; else its parts in order, the record without its uses
+ * first (or without its nodes, gaps and uses), then the pieces of each list,
+ * each list joined in order; a list with no item has no piece.
+ */
+async function reverseGraphOf(whereUsed) {
+  if (whereUsed.graph_uri !== undefined) return stored(whereUsed.graph_uri);
+  const graph = Object.fromEntries([...GRAPH_LISTS].map((name) => [name, []]));
+  for (const uri of whereUsed.graph_parts) {
+    const { first: _first, last: _last, ...part } = await stored(uri);
+    for (const [name, value] of Object.entries(part)) graph[name] = GRAPH_LISTS.has(name) ? [...graph[name], ...value] : value;
+  }
+  return graph;
+}
+
+/**
+ * The content a reader needs first, from what the runs stored: facts, no
+ * judgement. The objects to change, their direct users — inside the
+ * development each by name, outside it by type and package, one alone by
+ * name —, the users further away counted by hop, and what is not known.
+ */
+async function factsOf({ corpus, whereUsed }) {
+  const index = await stored(corpus.index_uri);
+  const graph = whereUsed === undefined ? undefined : await reverseGraphOf(whereUsed);
+  /** Where the record is read: its URI, else its first part. */
+  const recordUri = whereUsed?.graph_uri ?? whereUsed?.graph_parts[0];
+  const root = index.objects.find((object) => object.depth === 0);
+  const asked = index.scope.root;
+  const facts = {};
+  /** The development's modifications of the standard object \`type\` \`name\`: how many blocks, of which requests, and where they are read. */
+  const modifications = index.objects.filter((object) => object.modifications !== undefined);
+  const blocksOf = (found) => ({
+    blocks: found.reduce((sum, object) => sum + object.modifications.length, 0),
+    requests: [...new Set(found.flatMap((object) => object.modifications.map((block) => block.request)))],
+    uris: found.map((object) => object.uri),
+  });
+  if (root === undefined && asked !== undefined) {
+    // The root was not read: what was asked for, and why there is nothing of it.
+    facts.change = { asked_for: \`\${asked.type} \${asked.name}\`, unread: unreadWords(index, asked) };
+  }
+  if (root !== undefined) {
+    const main = \`\${root.object_type.slice(0, 4)} \${root.object_name}\`;
+    const own = modifications.filter(
+      (object) => object.object_name === root.object_name || object.modifications.some((block) => block.held_by.some(({ unit }) => unit.startsWith(\`\${main} / \`))),
+    );
+    facts.change = {
+      ...(asked.name === root.object_name ? {} : { asked_for: \`\${asked.type} \${asked.name}\` }),
+      type: root.object_type,
+      name: root.object_name,
+      package: root.package,
+      description: asked.short_text ?? null,
+      ...(own.length === 0 ? {} : { modifications: blocksOf(own) }),
+      uri: root.uri,
+    };
+  }
+  if (graph !== undefined) {
+    const nodeOf = new Map(graph.nodes.map((node) => [node.id, node]));
+    const starts = graph.nodes.filter((node) => node.depth === 0);
+    // A function group is used by its modules; a module asked for, by itself.
+    const module = root !== undefined && asked.name !== root.object_name ? asked.name : undefined;
+    const isChanged = (node) =>
+      root === undefined ||
+      (root.object_type === 'FUGR/F'
+        ? node.name.startsWith(\`\${root.object_name}|\`) && (module === undefined || node.name === \`\${root.object_name}|\${module}\`)
+        : node.type === root.object_type && node.name === root.object_name);
+    const changed = starts.filter(isChanged).map((node) => node.id);
+    const edgesOf = groupedBy(graph.edges, (edge) => edge.target);
+
+    const hops = [];
+    const seen = new Set(changed);
+    let level = changed;
+    while (level.length > 0) {
+      const users = groupedBy(level.flatMap((id) => edgesOf.get(id) ?? []).filter((edge) => !seen.has(edge.user)), (edge) => edge.user);
+      for (const id of users.keys()) seen.add(id);
+      level = [...users.keys()];
+      if (level.length > 0) hops.push(users);
+    }
+    const [direct = new Map(), ...further] = hops;
+    const users = [...direct].map(([id, edges]) => {
+      const { type, name } = nodeOf.get(id);
+      const modified = edges.filter((edge) => edge.in_development).length;
+      return { type, name, package: edges[0].package, uses: edges.length, inside: nodeOf.get(id).in_development, modified };
+    });
+    const entry = ({ inside: _inside, modified: _modified, ...user }) => user;
+    /** The standard objects that use it in lines the development modified there. */
+    const modifying = users.filter((user) => !user.inside && user.modified > 0);
+    const where = whereUsed.overview_uri ?? whereUsed.uses_uri;
+    facts.direct_users = {
+      in_development: users.filter((user) => user.inside).map(entry),
+      ...(modifying.length === 0 ? {} : { in_modifications: modifying.map(({ type, name, package: pkg, modified }) => ({ type, name, package: pkg, uses: modified })) }),
+      outside: [...groupedBy(users.filter((user) => !user.inside), (user) => JSON.stringify([user.type, user.package]))].map(([, group]) =>
+        group.length === 1 ? entry(group[0]) : { type: group[0].type, package: group[0].package, users: group.length, uses: group.reduce((sum, user) => sum + user.uses, 0) },
+      ),
+      ...(where === undefined || users.length === 0 ? {} : { all: where }),
+    };
+    facts.users_further = {
+      by_hop: further.map((found, at) => ({ hop: at + 2, users: found.size, in_development: [...found.keys()].filter((id) => nodeOf.get(id).in_development).length })),
+      all: recordUri,
+    };
+    const others = new Set(graph.edges.map((edge) => edge.user).filter((id) => !seen.has(id)));
+    if (others.size > 0) facts.users_of_the_rest_of_the_corpus = { users: others.size, all: where };
+    facts.evidence = whereUsed.evidence;
+  }
+  facts.not_known = {
+    ...(whereUsed?.cautions === undefined ? {} : { cautions: whereUsed.cautions }),
+    ...(corpus.candidates === 0
+      ? {}
+      : { dynamic_calls: \`\${corpus.candidates} \${corpus.candidates === 1 ? 'call in the corpus has' : 'calls in the corpus have'} a target only a run knows: it may reach the changed object, and no where-used list holds them\`, dynamic_calls_uri: corpus.candidates_uri }),
+    all: whereUsed?.gaps_uri ?? recordUri ?? corpus.index_uri,
+  };
+  return facts;
+}
+
+/** What the runs did not read, for the head of the answer: each once, SAP's failures in words; first the runs that failed. */
+function unreadOfRuns(runs) {
+  const all = runs.flatMap((each) => each.unread ?? []).map(({ what, why }) => ({ what, why: sapWords(why) }));
+  return [
+    ...failed.map(({ script, state }) => ({ what: \`not read: what \${script} answers\`, why: \`its run ended \${state}\` })),
+    ...new Map(all.map((each) => [JSON.stringify(each), each])).values(),
+  ];
+}
+
+/**
+ * The answer: what was not read, the facts, the record of the runs written to one resource, the URIs the
+ * runs answered (\`uris\`), the counts of each run, every resource the runs
+ * wrote and the record, and the steps that read on — each run's reads, each
+ * failed run to make again, then excerpt on \`index\` where a corpus was read. \`first\`: the resource to read first.
+ */
+async function answer({ label, first, index, uris, facts }) {
+  const written = await mcp.call('HandlerResource', {
+    action: 'write',
+    kind: 'transfer',
+    text: JSON.stringify({ use_case: 'impact-analysis', runs: made, ...(failed.length > 0 ? { failed } : {}) }),
+    description: label,
+    mime_type: 'application/json',
+  });
+  if (written.isError) throw new Error(\`HandlerResource write: \${textOf(written)}\`);
+  const record = JSON.parse(textOf(written)).uri;
+  const resources = [];
+  const reads = [];
+  const seen = new Set();
+  for (const each of made) {
+    for (const resource of each.answer.resources) {
+      if (seen.has(resource.uri)) continue;
+      seen.add(resource.uri);
+      resources.push(resource);
+    }
+  }
+  resources.push({
+    uri: record,
+    holds: \`the record of the \${made.length} runs: each script with its args and the summary of its answer\${failed.length > 0 ? \`, and of the \${failed.length} that failed, with the error\` : ''}\`,
+  });
+  const readSeen = new Set();
+  for (const each of made) {
+    for (const step of each.answer.next) {
+      if (step.read === undefined || readSeen.has(step.read)) continue;
+      readSeen.add(step.read);
+      reads.push(step);
+    }
+  }
+  reads.sort((a, b) => (a.read === first ? -1 : b.read === first ? 1 : 0));
+  const counts = {};
+  const gaps = {};
+  for (const each of made) {
+    const name = each.script.slice(LIBRARY.length, -'.js'.length);
+    counts[name] = countsOf(each.answer);
+    if (counts[name].gaps > 0) gaps[name] = counts[name].gaps;
+  }
+  const unread = unreadOfRuns(made.map((each) => each.answer));
+  return {
+    summary: {
+      ...(unread.length === 0 ? {} : { unread }),
+      ...(facts === undefined ? {} : { facts }),
+      ...uris,
+      runs: made.length,
+      ...(failed.length > 0 ? { failed } : {}),
+      counts,
+      gaps,
+      runs_uri: record,
+      ...(system === undefined ? {} : { system }),
+      routes: ['library'],
+      resources,
+      next: [
+        ...reads,
+        ...failed.map(({ script, args: input, state }) => ({
+          run: script,
+          args: input,
+          for: \`the part this answer lacks: its run ended \${state}\`,
+        })),
+        ...(index === undefined
+          ? []
+          : [
+              {
+                run: \`\${LIBRARY}excerpt.js\`,
+                args: { index, take: [{ pattern: '<a text the lines hold>' }] },
+                for: 'the lines a point rests on, each with its unit, include and line — from the corpus, never read again from SAP',
+              },
+            ]),
+        { read: record, for: 'the runs made, each script with its args and the summary of its answer' },
+      ],
+    },
+    data: { uses: data['where-used']?.uses ?? [] },
+  };
+}
+
+/** The URIs of the reverse dependency graph \`where-used\` stored: the graph, else its parts. */
+const graphUris = (whereUsed) => (whereUsed.graph_uri === undefined ? { graph_parts: whereUsed.graph_parts } : { graph_uri: whereUsed.graph_uri });
+
+const corpus = await run('corpus', { root: args.root });
+endWithNothing();
+const whereUsed = await run('where-used', {
+  index: corpus.index_uri,
+  ...(args.depth === undefined ? {} : { depth: args.depth }),
+});
+
+return await answer({
+  label: \`\${args.root.type} \${args.root.name} / impact analysis\`,
+  first: whereUsed?.next[0].read ?? corpus.overview_uri,
+  index: corpus.index_uri,
+  facts: await factsOf({ corpus, whereUsed }),
+  uris: {
+    index_uri: corpus.index_uri,
+    overview_uri: corpus.overview_uri,
+    candidates_uri: corpus.candidates_uri,
+    ...(whereUsed === undefined ? {} : graphUris(whereUsed)),
+  },
+});
+`,
+  },
+  {
+    group: 'analysis',
+    set: 'compact',
+    name: 'read-sapscript-form',
+    code: `/**
+ * @script read-sapscript-form
+ * @description Reads a SAPscript form whole — header, pages, windows with their placement, paragraphs,
+ * each window's elements and INCLUDEs — and the texts its INCLUDEs name; returns { summary, data }.
+ * Does not look for where the form is used.
+ * @input {
+ *   "type": "object",
+ *   "description": "Reads the SAPscript form (SE71) named: its definition (DEF) and its texts (TXT) with HandlerRead, parsed here — the header, pages with their next page, windows with type, default paragraph and placement per page (a window placed on no page said so), paragraphs and character formats, the form's and pages' settings, each window's elements with their lines, and every INCLUDE with its options and the conditions it stands under, every line no rule reads named — then each text an INCLUDE names, and the form's package from TADIR where the server serves the SQL read (else named unread). Reads only. It does not look for the programs or the configuration that use the form.",
+ *   "properties": {
+ *     "form": {"type": "string", "description": "The form's name."},
+ *     "language": {"type": "string", "description": "A one-letter SAP language key: the language whose texts (TXT) are read. Absent: the language of the definition."}
+ *   },
+ *   "required": ["form"]
+ * }
+ * @output {
+ *   "type": "object",
+ *   "description": "{ summary, data }. summary: routes (adt; sql where it gave the package), reads (what was read and what was not looked for), unparsed? (how many lines no rule reads; data.unparsed names each), unread? (each { what, why, how? }), form ({ name, description, language, languages, style, start_page, default_paragraph, settings?, created_on, created_by, changed_on, changed_by, package }), pages ({ name, next, description, settings? }), windows ({ name, type (as the definition states it, MAIN for the main window, else not stated), paragraph, description, placed: [{ page, left, top, width, height }] or not_placed: true, settings?, elements: [names] }), paragraphs and character_formats (names), includes ({ window, element, line, name, object, id, language?, paragraph?, new_paragraph?, conditions? (the IF/CASE lines it stands under), state: read | not-in-language | not-in-system | filled-at-run-time (symbols names which of name, object, id, language is a symbol) | unread, languages? (held), language_note?, why? }). data: elements ({ window, element, lines: [[format, text]] as stored, without trailing blanks }, element '' the window's text before its first element), paragraphs and character_formats ({ name, description, attributes }), texts (each included text read: { object, name, id, language, title, style, form, created_on, created_by, changed_on, changed_by, lines }), unparsed? ({ part, line, format, text, why }).",
+ *   "properties": {
+ *     "summary": {"type": "object"},
+ *     "data": {"type": "object"}
+ *   },
+ *   "required": ["summary", "data"]
+ * }
+ * @purpose Reads a SAPscript form's pages, windows, paragraphs, elements and INCLUDEs, and the texts it includes.
+ * @calls HandlerRead FORM
+ * @calls HandlerRead STYLE
+ * @calls HandlerRead STANDARD_TEXT
+ * @calls HandlerRead LONG_TEXT
+ * @calls [HandlerGetData]
+ * @needs datapreview/freestyle
+ * @tables TADIR
+ * @route adt
+ * @route sql
+ * @kind onprem
+ * @set compact
+ * @group analysis
+ */
+
+// ---- the tools of this set ---------------------------------------------------
+
+/** The tools this script calls, by what it does with them: the one place core and compact differ. */
+const TOOLS = {
+  /** The form's definition and texts, every language. */
+  form: (name) => ['HandlerRead', { object_type: 'FORM', object_name: name }],
+  /** A text an INCLUDE names, every language. */
+  text: (object, name, id) => {
+    if (object === 'TEXT') return ['HandlerRead', { object_type: 'STANDARD_TEXT', object_name: name, text_id: id }];
+    if (object === 'FORM' || object === 'STYLE') return ['HandlerRead', { object_type: object, object_name: name, text_id: id }];
+    return ['HandlerRead', { object_type: 'LONG_TEXT', object_name: name, text_object: object, text_id: id }];
+  },
+  sql: (statement) => ['HandlerGetData', { sql_query: statement, max_rows: 10, detail: 'medium' }],
+};
+
+/** The SQL read, as an unread fact names it. */
+const SQL_TOOL = 'HandlerGetData';
+
+// ---- calls -----------------------------------------------------------------
+
+function textOf(answer) {
+  return answer.content
+    .filter((entry) => entry.type === 'text')
+    .map((entry) => entry.text)
+    .join('\\n');
+}
+
+/** \`text\` on one line: its line breaks as blanks. */
+function oneLine(text) {
+  return String(text).split('\\r').join(' ').split('\\n').join(' ').trim();
+}
+
+/** The words of an error. */
+function wordsOf(error) {
+  return oneLine(error?.message ?? error);
+}
+
+/** A tool's answer: its structured data, else its text as JSON. Throws on an error. */
+async function call([tool, input], key) {
+  const answer = await mcp.call(tool, input, { session: key ?? 0 });
+  if (answer.isError) throw new Error(\`\${tool}: \${textOf(answer)}\`);
+  const structured = answer.structuredContent?.answer;
+  if (structured !== undefined && structured.kind !== 'unstructured') {
+    if (structured.kind !== 'answer') throw new Error(\`\${tool}: \${JSON.stringify(structured.errors ?? structured)}\`);
+    return structured.data;
+  }
+  const text = textOf(answer);
+  if (!text.startsWith('{')) throw new Error(\`\${tool}: \${oneLine(text)}\`);
+  return JSON.parse(text);
+}
+
+// ---- the request ---------------------------------------------------------------
+
+/** Whether \`text\` can stand inside a quoted literal: no quote, no control character, not empty, at most \`most\`. */
+function literalText(text, most) {
+  if (text === '' || text.length > most) return false;
+  for (const character of text) {
+    if (character === "'" || character === '\`' || character === '*' || character < ' ') return false;
+  }
+  return true;
+}
+
+const formName = String(args.form ?? '').trim().toUpperCase();
+if (!literalText(formName, 16)) throw new Error('form must be a form name, at most 16 characters, no quote and no *');
+let wanted;
+if (args.language !== undefined) {
+  wanted = String(args.language).trim();
+  if (wanted.length !== 1 || !literalText(wanted, 1)) throw new Error('language must be a one-letter SAP language key (E, D, …)');
+}
+
+// ---- ITF ---------------------------------------------------------------------
+
+/**
+ * The lines of a text as commands: each extended line (format \`=\`) joined
+ * to the line before it, as SAPscript reads it, so a control command written
+ * over several lines is one command; \`at\` the number of its first stored
+ * line (from 1), \`stored\` the stored lines it was made of. The lines come as
+ * HandlerRead LONG_TEXT answers them, without trailing blanks: a continued line that
+ * ended in a blank is joined without it.
+ */
+function joined(lines) {
+  const out = [];
+  lines.forEach(([format, text], index) => {
+    const last = out[out.length - 1];
+    if (format === '=' && last !== undefined) {
+      last.text += text;
+      last.stored.push([format, text]);
+    } else {
+      out.push({ format, text, at: index + 1, stored: [[format, text]] });
+    }
+  });
+  return out;
+}
+
+/** \`text\` split at \`separator\` outside quoted literals ('…', a quote inside doubled), each part trimmed, empty parts dropped. */
+function splitOutside(text, separator) {
+  const parts = [];
+  let part = '';
+  let quoted = false;
+  for (const character of text) {
+    if (character === "'") quoted = !quoted;
+    if (character === separator && !quoted) {
+      parts.push(part);
+      part = '';
+    } else {
+      part += character;
+    }
+  }
+  parts.push(part);
+  return parts.map((each) => each.trim()).filter((each) => each !== '');
+}
+
+/** A quoted literal's text, a doubled quote inside one quote; anything else as it is. */
+function unquoted(word) {
+  if (word.length >= 2 && word.startsWith("'") && word.endsWith("'")) return word.slice(1, -1).split("''").join("'");
+  return word;
+}
+
+/** A command's clauses (split at \`;\`), each its words (split at blanks), quotes kept. */
+function clausesOf(command) {
+  return splitOutside(command, ';').map((clause) => splitOutside(clause, ' '));
+}
+
+/** Pairs of value and unit as one string each: \`0.50 CM\` → \`0.50 CM\`; a lone value as it is. */
+function measures(words) {
+  const out = [];
+  for (let at = 0; at < words.length; at += 1) {
+    const unit = words[at + 1];
+    if (unit !== undefined && Number.isNaN(Number(unit))) {
+      out.push(\`\${words[at]} \${unit}\`);
+      at += 1;
+    } else {
+      out.push(words[at]);
+    }
+  }
+  return out;
+}
+
+/** Whether a word is or holds a SAPscript symbol (&…&), filled when the form is printed. */
+const symbolic = (word) => word !== undefined && word.includes('&');
+
+/** The lines no rule reads, each named with its part, line, format, text and why. */
+const unparsed = [];
+const notRead = (part, line, why) => unparsed.push({ part, line: line.at, format: line.format, text: line.text, why });
+
+/** The definition (DEF): the form's settings, its paragraphs, character formats, windows and pages. */
+function readDefinition(lines) {
+  const form = { settings: [] };
+  const paragraphs = new Map();
+  const strings = new Map();
+  const windows = new Map();
+  const pages = new Map();
+  const windowOf = (name) => {
+    if (!windows.has(name)) windows.set(name, { name, placed: [], settings: [] });
+    return windows.get(name);
+  };
+  const pageOf = (name) => {
+    if (!pages.has(name)) pages.set(name, { name, settings: [] });
+    return pages.get(name);
+  };
+  for (const line of joined(lines)) {
+    if (line.format !== '/:') {
+      // A definition holds control commands only.
+      if (line.text.trim() !== '') notRead('definition', line, 'not a control command (/:)');
+      continue;
+    }
+    const clauses = clausesOf(line.text);
+    const head = clauses[0];
+    if (head === undefined) continue;
+    const keyword = head[0].toUpperCase();
+    // Every clause after the first stands on its own; the first one's words after the keyword and the name.
+    const rest = (skip) => [head.slice(skip), ...clauses.slice(1)].filter((words) => words.length > 0);
+    if (keyword === 'FORM') {
+      for (const words of rest(1)) {
+        const key = words[0].toUpperCase();
+        if (key === 'START-PAGE' && words[1] !== undefined) form.start_page = words[1];
+        else if (key === 'PARAGRAPH' && words[1] !== undefined) form.default_paragraph = words[1];
+        else form.settings.push(words.join(' '));
+      }
+    } else if ((keyword === 'PARAGRAPH' || keyword === 'STRING') && head[1] !== undefined) {
+      const named = keyword === 'PARAGRAPH' ? paragraphs : strings;
+      if (!named.has(head[1])) named.set(head[1], { name: head[1], attributes: [] });
+      for (const words of rest(2)) named.get(head[1]).attributes.push(words.join(' '));
+    } else if (keyword === 'WINDOW' && head[1] !== undefined) {
+      const window = windowOf(head[1]);
+      for (const words of rest(2)) {
+        const key = words[0].toUpperCase();
+        if (key === 'TYPE' && words[1] !== undefined) window.type = words[1];
+        else if (key === 'PARAGRAPH' && words[1] !== undefined) window.paragraph = words[1];
+        else window.settings.push(words.join(' '));
+      }
+    } else if (keyword === 'PAGE' && head[1] !== undefined) {
+      const page = pageOf(head[1]);
+      const what = (head[2] ?? '').toUpperCase();
+      if (what === 'MAIN' || (what === 'WINDOW' && head[3] !== undefined)) {
+        // PAGE <page> MAIN <index> <left> <top> <width> <height>, PAGE <page> WINDOW <window> <left> <top> <width> <height>.
+        const window = what === 'MAIN' ? 'MAIN' : head[3];
+        const [left, top, width, height, ...more] = measures(head.slice(4));
+        if (height === undefined || more.length > 0 || clauses.length > 1) {
+          notRead('definition', line, 'a placement of other than four measures');
+          continue;
+        }
+        windowOf(window).placed.push({ page: page.name, ...(what === 'MAIN' ? { index: head[3] } : {}), left, top, width, height });
+      } else {
+        for (const words of rest(2)) {
+          if (words[0].toUpperCase() === 'NEXT' && words[1] !== undefined) page.next = words[1];
+          else page.settings.push(words.join(' '));
+        }
+      }
+    } else {
+      notRead('definition', line, head[1] === undefined ? 'a command without a name' : \`a command no rule reads (\${keyword})\`);
+    }
+  }
+  return { form, paragraphs, strings, windows, pages };
+}
+
+/** The options an INCLUDE takes, each with one value after it. */
+const INCLUDE_OPTIONS = ['OBJECT', 'ID', 'LANGUAGE', 'PARAGRAPH', 'NEW-PARAGRAPH'];
+
+/** An INCLUDE command's words: its name, its options, and the words no option takes. */
+function includeOf(words) {
+  const include = { name: unquoted(words[1] ?? ''), options: {} };
+  const left = [];
+  for (let at = 2; at < words.length; at += 1) {
+    const key = words[at].toUpperCase();
+    const value = words[at + 1];
+    if (INCLUDE_OPTIONS.includes(key) && value !== undefined) {
+      include.options[key] = unquoted(value);
+      at += 1;
+    } else {
+      left.push(words[at]);
+    }
+  }
+  return { include, left };
+}
+
+/** The control commands that open, continue and close a condition. */
+const OPENS = ['IF', 'CASE'];
+const CONTINUES = ['ELSEIF', 'ELSE', 'WHEN'];
+const CLOSES = ['ENDIF', 'ENDCASE'];
+
+/** The texts (TXT): descriptions of the form, paragraphs, character formats, windows and pages; each window's elements; every INCLUDE. */
+function readTexts(lines) {
+  const descriptions = { form: undefined, PARAGRAPH: new Map(), WINDOW: new Map(), PAGE: new Map(), STRING: new Map() };
+  const elements = [];
+  const includes = [];
+  let current;
+  /** The conditions the current line stands under, outermost first. */
+  let conditions = [];
+  for (const line of joined(lines)) {
+    const { format, text } = line;
+    if (format === '/W') {
+      current = { window: text.trim(), element: '', lines: [] };
+      elements.push(current);
+      conditions = [];
+      continue;
+    }
+    if (format === '/E') {
+      if (current === undefined) {
+        notRead('texts', line, 'an element before the first window (/W)');
+        continue;
+      }
+      current = { window: current.window, element: text.trim(), lines: [] };
+      elements.push(current);
+      conditions = [];
+      continue;
+    }
+    const command = format === '/:' ? splitOutside(splitOutside(text, ';')[0] ?? '', ' ') : [];
+    const keyword = (command[0] ?? '').toUpperCase();
+    if (current === undefined) {
+      // Before the first window: the descriptions alone.
+      const kind = keyword === 'FORM' ? 'form' : keyword;
+      const at = keyword === 'FORM' ? 1 : 2;
+      if (descriptions[kind] !== undefined || kind === 'form') {
+        if ((command[at] ?? '').toUpperCase() === 'TEXT' && command[at + 1] !== undefined) {
+          const description = unquoted(command.slice(at + 1).join(' '));
+          if (kind === 'form') descriptions.form = description;
+          else descriptions[kind].set(command[1], description);
+          continue;
+        }
+      }
+      if (text.trim() !== '' || format !== '') notRead('texts', line, 'a line before the first window that is no description');
+      continue;
+    }
+    current.lines.push(...line.stored);
+    if (format !== '/:') continue;
+    if (OPENS.includes(keyword)) conditions = [...conditions, text.trim()];
+    else if (CONTINUES.includes(keyword) && conditions.length > 0) conditions = [...conditions.slice(0, -1), text.trim()];
+    else if (CLOSES.includes(keyword)) conditions = conditions.slice(0, -1);
+    else if (keyword === 'INCLUDE') {
+      if (command[1] === undefined) {
+        notRead('texts', line, 'an INCLUDE without a name');
+        continue;
+      }
+      const { include, left } = includeOf(command);
+      if (left.length > 0) notRead('texts', line, \`INCLUDE words no option takes: \${left.join(' ')}\`);
+      includes.push({ window: current.window, element: current.element, line: line.at, ...include, ...(conditions.length === 0 ? {} : { conditions }) });
+    }
+  }
+  // A window whose text opens with an element has no text of its own.
+  return { descriptions, elements: elements.filter((each) => each.element !== '' || each.lines.length > 0), includes };
+}
+
+// ---- the form ------------------------------------------------------------------
+
+const unread = [];
+const read = await call(TOOLS.form(formName));
+for (const each of read.unread ?? []) {
+  unread.push({ what: \`\${each.object} \${each.name} \${each.id} \${each.language}\`, why: each.words ?? each.reason });
+}
+const forms = read.texts ?? [];
+const definitions = forms.filter((text) => text.id === 'DEF');
+if (definitions.length === 0) {
+  throw new Error(\`form \${formName}: the system holds no definition (FORM \${formName} DEF in STXH)\${unread.length > 0 ? \`; unread: \${unread.map((each) => \`\${each.what}: \${each.why}\`).join('; ')}\` : ''}\`);
+}
+const definition = definitions.find((text) => text.language === wanted) ?? definitions[0];
+const language = wanted ?? definition.language;
+const textsOfForm = forms.filter((text) => text.id === 'TXT');
+const txt = textsOfForm.find((text) => text.language === language);
+if (txt === undefined) {
+  unread.push({
+    what: \`the form's texts (TXT) in language \${language}\`,
+    why: textsOfForm.length === 0 ? 'the system holds no texts of the form' : \`the form's texts are held in \${textsOfForm.map((text) => text.language).join(', ')} only\`,
+    ...(textsOfForm.length === 0 ? {} : { how: 'run again with language set to one of them' }),
+  });
+}
+
+const parsed = readDefinition(definition.lines);
+const texts = readTexts(txt?.lines ?? []);
+
+// ---- the package: TADIR, by the SQL read where served ---------------------------
+
+/** Whether an SQL read's error says the server serves no SQL read to scripts: the tool is not there. */
+const notServed = (words) => words.includes(\`Tool \${SQL_TOOL} not found\`);
+
+let pkg;
+try {
+  const rows = (await call(TOOLS.sql(\`SELECT devclass FROM tadir WHERE pgmid = 'R3TR' AND object = 'FORM' AND obj_name = '\${formName}'\`))).rows ?? [];
+  pkg = String(rows[0]?.DEVCLASS ?? '').trim();
+  if (pkg === '') unread.push({ what: 'the package', why: \`TADIR holds no entry R3TR FORM \${formName}\` });
+} catch (error) {
+  const why = wordsOf(error);
+  unread.push({
+    what: 'the package',
+    why,
+    ...(notServed(why) ? { how: \`start the server with --enable-data-tools (and, where restrictions.allowed-tables is set, allow TADIR) for \${SQL_TOOL}\` } : {}),
+  });
+}
+
+// ---- the included texts --------------------------------------------------------
+
+/** What an INCLUDE names: its name, object (TEXT where not given), ID (ST where not given) and language, as written. */
+const includes = texts.includes.map((include) => ({
+  window: include.window,
+  element: include.element,
+  line: include.line,
+  name: include.name,
+  object: (include.options.OBJECT ?? 'TEXT').toUpperCase(),
+  id: (include.options.ID ?? 'ST').toUpperCase(),
+  ...(include.options.LANGUAGE === undefined ? {} : { language: include.options.LANGUAGE }),
+  ...(include.options.PARAGRAPH === undefined ? {} : { paragraph: include.options.PARAGRAPH }),
+  ...(include.options['NEW-PARAGRAPH'] === undefined ? {} : { new_paragraph: include.options['NEW-PARAGRAPH'] }),
+  ...(include.conditions === undefined ? {} : { conditions: include.conditions }),
+}));
+
+/** The parts of an INCLUDE's key that are symbols, filled when the form is printed. */
+const symbolsOf = (include) => ['name', 'object', 'id', 'language'].filter((part) => symbolic(include[part]));
+/** Whether an INCLUDE's text can be read: its name, object and ID fixed and readable as given. */
+const readable = (include) =>
+  !symbolic(include.name) && !symbolic(include.object) && !symbolic(include.id) && literalText(include.name, 70) && literalText(include.object, 10) && literalText(include.id, 4);
+/** One key per included text: object, name and ID (every language is read). */
+const keyOf = (include) => \`\${include.object}\\u0000\${include.name}\\u0000\${include.id}\`;
+const keys = [...new Map(includes.filter(readable).map((include) => [keyOf(include), include])).values()];
+const answers = new Map();
+const parallel = Math.max(1, mcp.parallelCalls ?? 1);
+for (let start = 0; start < keys.length; start += parallel) {
+  const batch = keys.slice(start, start + parallel);
+  const results = await Promise.all(
+    batch.map((include, at) =>
+      call(TOOLS.text(include.object, include.name, include.id), at).then(
+        (answer) => ({ answer }),
+        (error) => ({ error: wordsOf(error) }),
+      ),
+    ),
+  );
+  batch.forEach((include, at) => answers.set(keyOf(include), results[at]));
+}
+
+const includedTexts = [];
+for (const include of includes) {
+  const symbols = symbolsOf(include);
+  if (!readable(include)) {
+    if (symbols.length > 0) {
+      include.state = 'filled-at-run-time';
+      include.symbols = symbols;
+      include.why = \`\${symbols.join(', ')} \${symbols.length === 1 ? 'is a symbol' : 'are symbols'}, filled when the form is printed: the text is known only then\`;
+    } else {
+      include.state = 'unread';
+      include.why = 'its key cannot be read as given (a quote, a *, or longer than SAP allows)';
+    }
+    continue;
+  }
+  const got = answers.get(keyOf(include));
+  if (got.error !== undefined) {
+    include.state = 'unread';
+    include.why = got.error;
+    continue;
+  }
+  const found = (got.answer.texts ?? []).filter((text) => text.object === include.object && text.name === include.name && text.id === include.id);
+  const held = found.map((text) => text.language);
+  if (held.length > 0) include.languages = held;
+  if (symbols.length > 0) {
+    // Name, object and ID fixed, the language a symbol: the languages held are known, which one prints is not.
+    include.state = 'filled-at-run-time';
+    include.symbols = symbols;
+    include.why =
+      held.length === 0 ? 'the language is a symbol, filled when the form is printed; the system holds the text in no language' : 'the language is a symbol, filled when the form is printed: languages lists those the system holds';
+    continue;
+  }
+  // Without LANGUAGE the text is printed in the print language: it is judged in the language of the texts read here.
+  const inLanguage = include.language ?? language;
+  if (include.language === undefined) include.language_note = \`LANGUAGE not given: the text is printed in the print language; judged here in \${language}, the language of the texts read\`;
+  const text = found.find((each) => each.language === inLanguage);
+  if (text === undefined) {
+    include.state = held.length === 0 ? 'not-in-system' : 'not-in-language';
+    if (held.length > 0) include.why = \`not held in \${inLanguage}; held in \${held.join(', ')}\`;
+    continue;
+  }
+  include.state = 'read';
+  if (!includedTexts.some((each) => each.object === text.object && each.name === text.name && each.id === text.id && each.language === text.language)) includedTexts.push(text);
+}
+
+// ---- the answer ------------------------------------------------------------------
+
+/** YYYYMMDD as YYYY-MM-DD. */
+const dashed = (date) => (date === undefined || date === '' || date === '00000000' ? undefined : \`\${date.slice(0, 4)}-\${date.slice(4, 6)}-\${date.slice(6)}\`);
+
+const windowNames = [...new Set([...parsed.windows.keys(), ...texts.elements.map((each) => each.window)])];
+const windows = windowNames.map((name) => {
+  const window = parsed.windows.get(name) ?? { name, placed: [], settings: [] };
+  const elements = texts.elements.filter((each) => each.window === name && each.element !== '').map((each) => each.element);
+  // The main window is MAIN by name; any other window's type is the one its definition states.
+  const type = window.type ?? (name === 'MAIN' ? 'MAIN' : undefined);
+  return {
+    name,
+    ...(type === undefined ? { type: 'not stated' } : { type }),
+    ...(window.paragraph === undefined ? {} : { paragraph: window.paragraph }),
+    ...(texts.descriptions.WINDOW.has(name) ? { description: texts.descriptions.WINDOW.get(name) } : {}),
+    ...(window.placed.length === 0 ? { not_placed: true } : { placed: window.placed }),
+    ...(window.settings.length === 0 ? {} : { settings: window.settings }),
+    ...(parsed.windows.has(name) ? {} : { not_defined: true }),
+    elements,
+  };
+});
+
+const summary = {
+  routes: pkg === undefined || pkg === '' ? ['adt'] : ['adt', 'sql'],
+  reads: \`The form \${formName}: its definition and texts, and the texts its INCLUDEs name. It does not look for where the form is used: a form's name is a text value, held in programs and in configuration, so no read can name every user.\`,
+  ...(unparsed.length === 0 ? {} : { unparsed: \`\${unparsed.length} line(s) no rule of this script reads: data.unparsed names each\` }),
+  ...(unread.length === 0 ? {} : { unread }),
+  form: {
+    name: formName,
+    ...(texts.descriptions.form === undefined ? { description: definition.title } : { description: texts.descriptions.form }),
+    language: definition.language,
+    languages: [...new Set(forms.map((text) => text.language))],
+    ...(txt === undefined || txt.language === definition.language ? {} : { texts_language: txt.language }),
+    style: definition.style,
+    ...(parsed.form.start_page === undefined ? {} : { start_page: parsed.form.start_page }),
+    ...(parsed.form.default_paragraph === undefined ? {} : { default_paragraph: parsed.form.default_paragraph }),
+    ...(parsed.form.settings.length === 0 ? {} : { settings: parsed.form.settings }),
+    created_on: dashed(definition.created_on),
+    created_by: definition.created_by,
+    changed_on: dashed(definition.changed_on),
+    changed_by: definition.changed_by,
+    ...(pkg === undefined || pkg === '' ? {} : { package: pkg }),
+  },
+  pages: [...parsed.pages.values()].map((page) => ({
+    name: page.name,
+    ...(page.next === undefined ? {} : { next: page.next }),
+    ...(texts.descriptions.PAGE.has(page.name) ? { description: texts.descriptions.PAGE.get(page.name) } : {}),
+    ...(page.settings.length === 0 ? {} : { settings: page.settings }),
+  })),
+  windows,
+  paragraphs: [...parsed.paragraphs.keys()],
+  character_formats: [...parsed.strings.keys()],
+  includes,
+};
+
+const described = (named, kind) =>
+  [...named.values()].map((each) => ({
+    name: each.name,
+    ...(texts.descriptions[kind].has(each.name) ? { description: texts.descriptions[kind].get(each.name) } : {}),
+    attributes: each.attributes,
+  }));
+
+const data = {
+  elements: texts.elements,
+  paragraphs: described(parsed.paragraphs, 'PARAGRAPH'),
+  character_formats: described(parsed.strings, 'STRING'),
+  texts: includedTexts.map((each) => ({ ...each, created_on: dashed(each.created_on), changed_on: dashed(each.changed_on) })),
+  ...(unparsed.length === 0 ? {} : { unparsed }),
+};
+
+return { summary, data };
+`,
+  },
+  {
+    group: 'analysis',
+    set: 'compact',
+    name: 'where-used',
+    code: `/**
+ * @script where-used
  * @description Finds every object that uses the given one — a class (CLAS), interface (INTF),
  * program (PROG), include (INCL), function module (FUNC) or group (FUGR), table (TABL/DT),
  * structure (TABL/DS), table type (TTYP), data element (DTEL), domain (DOMA), CDS view (DDLS) or
@@ -28582,14 +29062,14 @@ return {
  * list, the active source of each user, the lines that name the object — and builds the table
  * from it: the object's type and name are all it
  * needs, and the table is ready to report. Inside a development also who uses the users (the
- * reverse dependency graph, the impact of a change); stores the result in session resources,
+ * reverse dependency graph); stores the result in session resources,
  * returns their URIs. The users of one object with the line of each use are also the where-used
  * list's alone: at detail full, then the users' object identifiers, two calls and no run; the
  * script is for many objects, a corpus, a development's closure, or uses whose statements are
  * wanted whole.
  * @input {
  *   "type": "object",
- *   "description": "Who uses an object, with the line of code of each use: for a list of targets, or for the objects of a corpus, and who uses those users, up to the full closure inside a development (the reverse dependency graph, the impact of a change). Each use has its using object's type, name and package, for a using include the main program SAP's list names with it (one program, though an include can be part of several), the include, the line number, the code of that line and the lines before and after it that complete its ABAP statement. The users are SAP's where-used list: a use the list does not hold is not looked for. A line is found by the target's name in the user's active source, a literal too, so an indirect use, through a variable of the target's type, is not listed beside it. Where the source does not name the target the lines are SAP's. Use it to list every user of a class, a function module, an include, a table, …, and before a change, to see what it may touch; it collects all of it itself, so the table is final: the reads before it and after it are done. Each hop asks where-used for all its targets — a function module in its GROUP|FM form, always — in balanced groups, one call per group, the groups side by side: as many groups as the run's parallel calls (--script-parallel-calls, 16 by default), at most one per target. One call for many objects is one ADT batch, which SAP answers object after object, so the groups are what runs in parallel; a group whose call fails is the gap where_used_failed for each of its targets, the other groups' answers kept. A function module goes in a call of its own. Each target's list is read once. Then the sources the usages are in are read, each once for the hop whatever number of usages and targets it has, divided evenly over the run's parallel calls; each sends its sources' reads in one request (a read envelope, in compact a batch). An include of a function group is read alone, apart from its group. Function modules, and in core type groups, are read by themselves, as the envelopes leave them out. A Web Dynpro component, an enhancement and other types without a source tool have SAP's lines, as below. Every line that names the target — the whole word, in either case, outside a comment, a literal too — is a use, found_by name. For a usage whose source omits the target's name, or failed to read, the lines are asked from SAP by the usages' own identifiers, four to a call: found_by sap, with the element (a method) where SAP names one, whose own lines the number counts; where the source was read, the line is found from the element's first line and proved by SAP's text, and line is the include's own number; where proof fails, line is null and line_in_element SAP's number. Of the sources only the lines of the uses' statements are stored. The users that can themselves be used — classes, interfaces, programs, includes, function modules, structures, tables, table types, data elements, CDS views — are the next hop's targets; each is asked once. A use in lines the development modified has in_development true.",
+ *   "description": "Who uses an object, with the line of code of each use: for a list of targets, or for the objects of a corpus, and who uses those users, up to the full closure inside a development (the reverse dependency graph). Each use has its using object's type, name and package, for a using include the main program SAP's list names with it (one program, though an include can be part of several), the include, the line number, the code of that line and the lines before and after it that complete its ABAP statement. The users are SAP's where-used list: a use the list does not hold is not looked for. A line is found by the target's name in the user's active source, a literal too, so an indirect use, through a variable of the target's type, is not listed beside it. Where the source does not name the target the lines are SAP's. Use it to list every user of a class, a function module, an include, a table, …, and before a change, to see what it may touch; it collects all of it itself, so the table is final: the reads before it and after it are done. Each hop asks where-used for all its targets — a function module in its GROUP|FM form, always — in balanced groups, one call per group, the groups side by side: as many groups as the run's parallel calls (--script-parallel-calls, 16 by default), at most one per target. One call for many objects is one ADT batch, which SAP answers object after object, so the groups are what runs in parallel; a group whose call fails is the gap where_used_failed for each of its targets, the other groups' answers kept. A function module goes in a call of its own. Each target's list is read once. Then the sources the usages are in are read, each once for the hop whatever number of usages and targets it has, divided evenly over the run's parallel calls; each sends its sources' reads in one request (a read envelope, in compact a batch). An include of a function group is read alone, apart from its group. Function modules, and in core type groups, are read by themselves, as the envelopes leave them out. A Web Dynpro component, an enhancement and other types without a source tool have SAP's lines, as below. Every line that names the target — the whole word, in either case, outside a comment, a literal too — is a use, found_by name. For a usage whose source omits the target's name, or failed to read, the lines are asked from SAP by the usages' own identifiers, four to a call: found_by sap, with the element (a method) where SAP names one, whose own lines the number counts; where the source was read, the line is found from the element's first line and proved by SAP's text, and line is the include's own number; where proof fails, line is null and line_in_element SAP's number. Of the sources only the lines of the uses' statements are stored. The users that can themselves be used — classes, interfaces, programs, includes, function modules, structures, tables, table types, data elements, CDS views — are the next hop's targets; each is asked once. A use in lines the development modified has in_development true.",
  *   "properties": {
  *     "index": {"type": "string", "dataKind": "corpus-index", "description": "With index: the URI of a corpus index (index_uri): the classes, interfaces and programs of its development, and the function modules of its development's function groups, are the targets (with what its development changes); a standard object it read only to explain them — called, or an outline one step outside — stays out (its users belong elsewhere), as does one another development alone modified. A group's modules are its outline's, those whose source went unread too. Give this or targets."},
  *     "targets": {"type": "array", "items": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}, "container": {"type": "string", "enum": ["program", "function_group"]}}, "required": ["type", "name"]}, "description": "With targets: the objects whose users are wanted, each { type, name }: type CLAS (class), INTF (interface), PROG (program), INCL (include), FUNC (function module, its name GROUP|FM, or with group, or the group found by a search), FUGR (function group), TABL/DT (table), TABL/DS (structure), TTYP (table type), DTEL (data element), DOMA (domain), DDLS (CDS view), VIEW/DV (dictionary view), PROG/PX (text elements, with container: whose they are, program or function_group; a target lacking it is a gap), or the ADT code of any other type the where-used list takes. A target given twice is one; a function module that is missing, or in another group, is a gap and the other targets are searched."},
@@ -28603,7 +29083,7 @@ return {
  * }
  * @output {
  *   "type": "object",
- *   "description": "{ summary, data }. data: { uses }: { target, uses } each, one row per use as in uses_uri; empty where no user is named. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. What was found and how it was established (evidence), counts, and the URIs. uses_uri, where one target has users: all its uses, one row per use in the order of SAP's list, each { type, name, package, program, include, line, code, before, after } (a function module with its function_group): program, of a program or an include, names the program itself or the one main program SAP's list names with the include, which can be part of others too (the include's own name where SAP names no other); include is there where it is not the object itself; package_of names the main program whose package is given, where SAP names none for the include; code is the source's own line at that number, before and after the other lines of its statement, each { line, text }, absent where the statement is that line alone; left_out names the lines between that belong to other parts of a chain; note says what is not known. overview_uri, where there are several targets or packages: read it first: each target with its counts and the URI of its rows, and of its rows by the users' package, each with its size in characters; uses_uri is then the source for a script or a table a script makes. gaps_uri, where something is missing: what and why. graph_uri: the whole record for a script, JSON { targets, development, lines, nodes, edges, gaps, by_depth }, a node of a program or an include with its program, each edge { target, user, package, include, line, statement, element, found_by }, in_development true in lines the development modified in a standard object: line the number in the include, null with line_in_element (SAP's number, which may count from the start of element, a method) where the include's is not known; found_by 'name' (the line names the target), 'sap' (SAP's own line) or null (a use not in code, or a gap). graph_parts, where the store refused that record whole for its bound of one resource (not_stored: graph_not_stored with the store's words; graph_uri is then absent): the URIs of its parts in order, the first the record without its edges (where the store refused that too, without its nodes, gaps and edges, then its nodes and its gaps in { first, last, nodes } and { first, last, gaps } parts), each next { first, last, edges }, the edges first to last of it. A list of uses, the gaps or the overview the store refused whole is at its URI in pieces, { description, parts }: the URIs of its parts in order. not_stored also names each item the store refused alone (piece_not_stored), left out. The judgement of the impact is the reader's. resources lists the resources to read first with a line saying what each holds, and next the steps that read on. evidence says in sentences made from the run's counts what was established: what is missing, by name, first; the list the users come from and whether it holds as many usages as SAP counts; how many active sources were read of how many; how many lines were found and in which statements; and where the knowledge ends — the search covers SAP's list alone. counts: targets, users, edges, gaps, boundary. cautions is there only where one applies, with its number of lines: names that stand in a literal alone, lines of SAP's whose statement is unknown. The bounds of a statement are its own, from its periods, its chain colon and commas, its literals and comments; of a chain (INCLUDE: a, b.) a row has the lines of the keyword up to the colon and those of the part the use is in, left_out { first_line, last_line }. note covers a line of SAP's whose source went unread, a use outside code, a CDS source, native SQL. Where the overview is there, stored_in and next send to it first, then to the package or object needed. A record in pieces: each piece the record's other members with first, last and its list's items from first to last, halved until the store takes each (an empty list has zero pieces); the pieces' list carries not_stored too; a slice of call-graph and of dependency-graph is stored so too. graph_uri's record is <targets> / reverse dependency graph, <targets> the corpus's name or the first target; lines says how the lines were found, in words; by_depth the targets and users of each hop. A node is { id, type, name, package, depth, in_development, boundary }, a part of a Web Dynpro component named <COMPONENT>|<NAME>; an edge exists per line a user uses a target on (a use outside code, in a table or a data element, lacks the last five members and is a use, outside the gaps). The gaps by code: where_used_unserved (the corpus's enhancements SAP serves zero where-used lists for, a class enhancement; one gap names them), target_not_found, where_used_failed (SAP refused the list), usages_missing (SAP counts more usages than its list holds), user_unresolved (a usage SAP names zero objects for), package_lookup_failed (a user's or the first target's package lookup failed), lines_failed (the line read was refused, for the usages it was refused for) and line_absent (a usage lacking a line, or a statement SAP gave lacking one), the last two with the user and the addresses of its usages; and the gaps of the corpus index or the development it was given, as they state them.",
+ *   "description": "{ summary, data }. data: { uses }: { target, uses } each, one row per use as in uses_uri; empty where no user is named. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. What was found and how it was established (evidence), counts, and the URIs. uses_uri, where one target has users: all its uses, one row per use in the order of SAP's list, each { type, name, package, program, include, line, code, before, after } (a function module with its function_group): program, of a program or an include, names the program itself or the one main program SAP's list names with the include, which can be part of others too (the include's own name where SAP names no other); include is there where it is not the object itself; package_of names the main program whose package is given, where SAP names none for the include; code is the source's own line at that number, before and after the other lines of its statement, each { line, text }, absent where the statement is that line alone; left_out names the lines between that belong to other parts of a chain; note says what is not known. overview_uri, where there are several targets or packages: read it first: each target with its counts and the URI of its rows, and of its rows by the users' package, each with its size in characters; uses_uri is then the source for a script or a table a script makes. gaps_uri, where something is missing: what and why. graph_uri: the whole record for a script, JSON { targets, development, lines, nodes, edges, gaps, by_depth }, a node of a program or an include with its program, each edge { target, user, package, include, line, statement, element, found_by }, in_development true in lines the development modified in a standard object: line the number in the include, null with line_in_element (SAP's number, which may count from the start of element, a method) where the include's is not known; found_by 'name' (the line names the target), 'sap' (SAP's own line) or null (a use not in code, or a gap). graph_parts, where the store refused that record whole for its bound of one resource (not_stored: graph_not_stored with the store's words; graph_uri is then absent): the URIs of its parts in order, the first the record without its edges (where the store refused that too, without its nodes, gaps and edges, then its nodes and its gaps in { first, last, nodes } and { first, last, gaps } parts), each next { first, last, edges }, the edges first to last of it. A list of uses, the gaps or the overview the store refused whole is at its URI in pieces, { description, parts }: the URIs of its parts in order. not_stored also names each item the store refused alone (piece_not_stored), left out.  resources lists the resources to read first with a line saying what each holds, and next the steps that read on. evidence says in sentences made from the run's counts what was established: what is missing, by name, first; the list the users come from and whether it holds as many usages as SAP counts; how many active sources were read of how many; how many lines were found and in which statements; and where the knowledge ends — the search covers SAP's list alone. counts: targets, users, edges, gaps, boundary. cautions is there only where one applies, with its number of lines: names that stand in a literal alone, lines of SAP's whose statement is unknown. The bounds of a statement are its own, from its periods, its chain colon and commas, its literals and comments; of a chain (INCLUDE: a, b.) a row has the lines of the keyword up to the colon and those of the part the use is in, left_out { first_line, last_line }. note covers a line of SAP's whose source went unread, a use outside code, a CDS source, native SQL. Where the overview is there, stored_in and next send to it first, then to the package or object needed. A record in pieces: each piece the record's other members with first, last and its list's items from first to last, halved until the store takes each (an empty list has zero pieces); the pieces' list carries not_stored too; a slice of call-graph and of dependency-graph is stored so too. graph_uri's record is <targets> / reverse dependency graph, <targets> the corpus's name or the first target; lines says how the lines were found, in words; by_depth the targets and users of each hop. A node is { id, type, name, package, depth, in_development, boundary }, a part of a Web Dynpro component named <COMPONENT>|<NAME>; an edge exists per line a user uses a target on (a use outside code, in a table or a data element, lacks the last five members and is a use, outside the gaps). The gaps by code: where_used_unserved (the corpus's enhancements SAP serves zero where-used lists for, a class enhancement; one gap names them), target_not_found, where_used_failed (SAP refused the list), usages_missing (SAP counts more usages than its list holds), user_unresolved (a usage SAP names zero objects for), package_lookup_failed (a user's or the first target's package lookup failed), lines_failed (the line read was refused, for the usages it was refused for) and line_absent (a usage lacking a line, or a statement SAP gave lacking one), the last two with the user and the addresses of its usages; and the gaps of the corpus index or the development it was given, as they state them.",
  *   "properties": {
  *     "summary": {
  *       "type": "object",
@@ -30626,554 +31106,6 @@ return {
   },
   data: { uses: usedTargets.map(({ key }) => ({ target: key, uses: usesOf.get(key) })) },
 };
-`,
-  },
-  {
-    group: 'analysis',
-    set: 'compact',
-    name: 'read-sapscript-form',
-    code: `/**
- * @script read-sapscript-form
- * @description Reads a SAPscript form whole — header, pages, windows with their placement, paragraphs,
- * each window's elements and INCLUDEs — and the texts its INCLUDEs name; returns { summary, data }.
- * Does not look for where the form is used.
- * @input {
- *   "type": "object",
- *   "description": "Reads the SAPscript form (SE71) named: its definition (DEF) and its texts (TXT) with HandlerRead, parsed here — the header, pages with their next page, windows with type, default paragraph and placement per page (a window placed on no page said so), paragraphs and character formats, the form's and pages' settings, each window's elements with their lines, and every INCLUDE with its options and the conditions it stands under, every line no rule reads named — then each text an INCLUDE names, and the form's package from TADIR where the server serves the SQL read (else named unread). Reads only. It does not look for the programs or the configuration that use the form.",
- *   "properties": {
- *     "form": {"type": "string", "description": "The form's name."},
- *     "language": {"type": "string", "description": "A one-letter SAP language key: the language whose texts (TXT) are read. Absent: the language of the definition."}
- *   },
- *   "required": ["form"]
- * }
- * @output {
- *   "type": "object",
- *   "description": "{ summary, data }. summary: routes (adt; sql where it gave the package), reads (what was read and what was not looked for), unparsed? (how many lines no rule reads; data.unparsed names each), unread? (each { what, why, how? }), form ({ name, description, language, languages, style, start_page, default_paragraph, settings?, created_on, created_by, changed_on, changed_by, package }), pages ({ name, next, description, settings? }), windows ({ name, type (as the definition states it, MAIN for the main window, else not stated), paragraph, description, placed: [{ page, left, top, width, height }] or not_placed: true, settings?, elements: [names] }), paragraphs and character_formats (names), includes ({ window, element, line, name, object, id, language?, paragraph?, new_paragraph?, conditions? (the IF/CASE lines it stands under), state: read | not-in-language | not-in-system | filled-at-run-time (symbols names which of name, object, id, language is a symbol) | unread, languages? (held), language_note?, why? }). data: elements ({ window, element, lines: [[format, text]] as stored, without trailing blanks }, element '' the window's text before its first element), paragraphs and character_formats ({ name, description, attributes }), texts (each included text read: { object, name, id, language, title, style, form, created_on, created_by, changed_on, changed_by, lines }), unparsed? ({ part, line, format, text, why }).",
- *   "properties": {
- *     "summary": {"type": "object"},
- *     "data": {"type": "object"}
- *   },
- *   "required": ["summary", "data"]
- * }
- * @purpose Reads a SAPscript form's pages, windows, paragraphs, elements and INCLUDEs, and the texts it includes.
- * @calls HandlerRead FORM
- * @calls HandlerRead STYLE
- * @calls HandlerRead STANDARD_TEXT
- * @calls HandlerRead LONG_TEXT
- * @calls [HandlerGetData]
- * @needs datapreview/freestyle
- * @tables TADIR
- * @route adt
- * @route sql
- * @kind onprem
- * @set compact
- * @group analysis
- */
-
-// ---- the tools of this set ---------------------------------------------------
-
-/** The tools this script calls, by what it does with them: the one place core and compact differ. */
-const TOOLS = {
-  /** The form's definition and texts, every language. */
-  form: (name) => ['HandlerRead', { object_type: 'FORM', object_name: name }],
-  /** A text an INCLUDE names, every language. */
-  text: (object, name, id) => {
-    if (object === 'TEXT') return ['HandlerRead', { object_type: 'STANDARD_TEXT', object_name: name, text_id: id }];
-    if (object === 'FORM' || object === 'STYLE') return ['HandlerRead', { object_type: object, object_name: name, text_id: id }];
-    return ['HandlerRead', { object_type: 'LONG_TEXT', object_name: name, text_object: object, text_id: id }];
-  },
-  sql: (statement) => ['HandlerGetData', { sql_query: statement, max_rows: 10, detail: 'medium' }],
-};
-
-/** The SQL read, as an unread fact names it. */
-const SQL_TOOL = 'HandlerGetData';
-
-// ---- calls -----------------------------------------------------------------
-
-function textOf(answer) {
-  return answer.content
-    .filter((entry) => entry.type === 'text')
-    .map((entry) => entry.text)
-    .join('\\n');
-}
-
-/** \`text\` on one line: its line breaks as blanks. */
-function oneLine(text) {
-  return String(text).split('\\r').join(' ').split('\\n').join(' ').trim();
-}
-
-/** The words of an error. */
-function wordsOf(error) {
-  return oneLine(error?.message ?? error);
-}
-
-/** A tool's answer: its structured data, else its text as JSON. Throws on an error. */
-async function call([tool, input], key) {
-  const answer = await mcp.call(tool, input, { session: key ?? 0 });
-  if (answer.isError) throw new Error(\`\${tool}: \${textOf(answer)}\`);
-  const structured = answer.structuredContent?.answer;
-  if (structured !== undefined && structured.kind !== 'unstructured') {
-    if (structured.kind !== 'answer') throw new Error(\`\${tool}: \${JSON.stringify(structured.errors ?? structured)}\`);
-    return structured.data;
-  }
-  const text = textOf(answer);
-  if (!text.startsWith('{')) throw new Error(\`\${tool}: \${oneLine(text)}\`);
-  return JSON.parse(text);
-}
-
-// ---- the request ---------------------------------------------------------------
-
-/** Whether \`text\` can stand inside a quoted literal: no quote, no control character, not empty, at most \`most\`. */
-function literalText(text, most) {
-  if (text === '' || text.length > most) return false;
-  for (const character of text) {
-    if (character === "'" || character === '\`' || character === '*' || character < ' ') return false;
-  }
-  return true;
-}
-
-const formName = String(args.form ?? '').trim().toUpperCase();
-if (!literalText(formName, 16)) throw new Error('form must be a form name, at most 16 characters, no quote and no *');
-let wanted;
-if (args.language !== undefined) {
-  wanted = String(args.language).trim();
-  if (wanted.length !== 1 || !literalText(wanted, 1)) throw new Error('language must be a one-letter SAP language key (E, D, …)');
-}
-
-// ---- ITF ---------------------------------------------------------------------
-
-/**
- * The lines of a text as commands: each extended line (format \`=\`) joined
- * to the line before it, as SAPscript reads it, so a control command written
- * over several lines is one command; \`at\` the number of its first stored
- * line (from 1), \`stored\` the stored lines it was made of. The lines come as
- * HandlerRead LONG_TEXT answers them, without trailing blanks: a continued line that
- * ended in a blank is joined without it.
- */
-function joined(lines) {
-  const out = [];
-  lines.forEach(([format, text], index) => {
-    const last = out[out.length - 1];
-    if (format === '=' && last !== undefined) {
-      last.text += text;
-      last.stored.push([format, text]);
-    } else {
-      out.push({ format, text, at: index + 1, stored: [[format, text]] });
-    }
-  });
-  return out;
-}
-
-/** \`text\` split at \`separator\` outside quoted literals ('…', a quote inside doubled), each part trimmed, empty parts dropped. */
-function splitOutside(text, separator) {
-  const parts = [];
-  let part = '';
-  let quoted = false;
-  for (const character of text) {
-    if (character === "'") quoted = !quoted;
-    if (character === separator && !quoted) {
-      parts.push(part);
-      part = '';
-    } else {
-      part += character;
-    }
-  }
-  parts.push(part);
-  return parts.map((each) => each.trim()).filter((each) => each !== '');
-}
-
-/** A quoted literal's text, a doubled quote inside one quote; anything else as it is. */
-function unquoted(word) {
-  if (word.length >= 2 && word.startsWith("'") && word.endsWith("'")) return word.slice(1, -1).split("''").join("'");
-  return word;
-}
-
-/** A command's clauses (split at \`;\`), each its words (split at blanks), quotes kept. */
-function clausesOf(command) {
-  return splitOutside(command, ';').map((clause) => splitOutside(clause, ' '));
-}
-
-/** Pairs of value and unit as one string each: \`0.50 CM\` → \`0.50 CM\`; a lone value as it is. */
-function measures(words) {
-  const out = [];
-  for (let at = 0; at < words.length; at += 1) {
-    const unit = words[at + 1];
-    if (unit !== undefined && Number.isNaN(Number(unit))) {
-      out.push(\`\${words[at]} \${unit}\`);
-      at += 1;
-    } else {
-      out.push(words[at]);
-    }
-  }
-  return out;
-}
-
-/** Whether a word is or holds a SAPscript symbol (&…&), filled when the form is printed. */
-const symbolic = (word) => word !== undefined && word.includes('&');
-
-/** The lines no rule reads, each named with its part, line, format, text and why. */
-const unparsed = [];
-const notRead = (part, line, why) => unparsed.push({ part, line: line.at, format: line.format, text: line.text, why });
-
-/** The definition (DEF): the form's settings, its paragraphs, character formats, windows and pages. */
-function readDefinition(lines) {
-  const form = { settings: [] };
-  const paragraphs = new Map();
-  const strings = new Map();
-  const windows = new Map();
-  const pages = new Map();
-  const windowOf = (name) => {
-    if (!windows.has(name)) windows.set(name, { name, placed: [], settings: [] });
-    return windows.get(name);
-  };
-  const pageOf = (name) => {
-    if (!pages.has(name)) pages.set(name, { name, settings: [] });
-    return pages.get(name);
-  };
-  for (const line of joined(lines)) {
-    if (line.format !== '/:') {
-      // A definition holds control commands only.
-      if (line.text.trim() !== '') notRead('definition', line, 'not a control command (/:)');
-      continue;
-    }
-    const clauses = clausesOf(line.text);
-    const head = clauses[0];
-    if (head === undefined) continue;
-    const keyword = head[0].toUpperCase();
-    // Every clause after the first stands on its own; the first one's words after the keyword and the name.
-    const rest = (skip) => [head.slice(skip), ...clauses.slice(1)].filter((words) => words.length > 0);
-    if (keyword === 'FORM') {
-      for (const words of rest(1)) {
-        const key = words[0].toUpperCase();
-        if (key === 'START-PAGE' && words[1] !== undefined) form.start_page = words[1];
-        else if (key === 'PARAGRAPH' && words[1] !== undefined) form.default_paragraph = words[1];
-        else form.settings.push(words.join(' '));
-      }
-    } else if ((keyword === 'PARAGRAPH' || keyword === 'STRING') && head[1] !== undefined) {
-      const named = keyword === 'PARAGRAPH' ? paragraphs : strings;
-      if (!named.has(head[1])) named.set(head[1], { name: head[1], attributes: [] });
-      for (const words of rest(2)) named.get(head[1]).attributes.push(words.join(' '));
-    } else if (keyword === 'WINDOW' && head[1] !== undefined) {
-      const window = windowOf(head[1]);
-      for (const words of rest(2)) {
-        const key = words[0].toUpperCase();
-        if (key === 'TYPE' && words[1] !== undefined) window.type = words[1];
-        else if (key === 'PARAGRAPH' && words[1] !== undefined) window.paragraph = words[1];
-        else window.settings.push(words.join(' '));
-      }
-    } else if (keyword === 'PAGE' && head[1] !== undefined) {
-      const page = pageOf(head[1]);
-      const what = (head[2] ?? '').toUpperCase();
-      if (what === 'MAIN' || (what === 'WINDOW' && head[3] !== undefined)) {
-        // PAGE <page> MAIN <index> <left> <top> <width> <height>, PAGE <page> WINDOW <window> <left> <top> <width> <height>.
-        const window = what === 'MAIN' ? 'MAIN' : head[3];
-        const [left, top, width, height, ...more] = measures(head.slice(4));
-        if (height === undefined || more.length > 0 || clauses.length > 1) {
-          notRead('definition', line, 'a placement of other than four measures');
-          continue;
-        }
-        windowOf(window).placed.push({ page: page.name, ...(what === 'MAIN' ? { index: head[3] } : {}), left, top, width, height });
-      } else {
-        for (const words of rest(2)) {
-          if (words[0].toUpperCase() === 'NEXT' && words[1] !== undefined) page.next = words[1];
-          else page.settings.push(words.join(' '));
-        }
-      }
-    } else {
-      notRead('definition', line, head[1] === undefined ? 'a command without a name' : \`a command no rule reads (\${keyword})\`);
-    }
-  }
-  return { form, paragraphs, strings, windows, pages };
-}
-
-/** The options an INCLUDE takes, each with one value after it. */
-const INCLUDE_OPTIONS = ['OBJECT', 'ID', 'LANGUAGE', 'PARAGRAPH', 'NEW-PARAGRAPH'];
-
-/** An INCLUDE command's words: its name, its options, and the words no option takes. */
-function includeOf(words) {
-  const include = { name: unquoted(words[1] ?? ''), options: {} };
-  const left = [];
-  for (let at = 2; at < words.length; at += 1) {
-    const key = words[at].toUpperCase();
-    const value = words[at + 1];
-    if (INCLUDE_OPTIONS.includes(key) && value !== undefined) {
-      include.options[key] = unquoted(value);
-      at += 1;
-    } else {
-      left.push(words[at]);
-    }
-  }
-  return { include, left };
-}
-
-/** The control commands that open, continue and close a condition. */
-const OPENS = ['IF', 'CASE'];
-const CONTINUES = ['ELSEIF', 'ELSE', 'WHEN'];
-const CLOSES = ['ENDIF', 'ENDCASE'];
-
-/** The texts (TXT): descriptions of the form, paragraphs, character formats, windows and pages; each window's elements; every INCLUDE. */
-function readTexts(lines) {
-  const descriptions = { form: undefined, PARAGRAPH: new Map(), WINDOW: new Map(), PAGE: new Map(), STRING: new Map() };
-  const elements = [];
-  const includes = [];
-  let current;
-  /** The conditions the current line stands under, outermost first. */
-  let conditions = [];
-  for (const line of joined(lines)) {
-    const { format, text } = line;
-    if (format === '/W') {
-      current = { window: text.trim(), element: '', lines: [] };
-      elements.push(current);
-      conditions = [];
-      continue;
-    }
-    if (format === '/E') {
-      if (current === undefined) {
-        notRead('texts', line, 'an element before the first window (/W)');
-        continue;
-      }
-      current = { window: current.window, element: text.trim(), lines: [] };
-      elements.push(current);
-      conditions = [];
-      continue;
-    }
-    const command = format === '/:' ? splitOutside(splitOutside(text, ';')[0] ?? '', ' ') : [];
-    const keyword = (command[0] ?? '').toUpperCase();
-    if (current === undefined) {
-      // Before the first window: the descriptions alone.
-      const kind = keyword === 'FORM' ? 'form' : keyword;
-      const at = keyword === 'FORM' ? 1 : 2;
-      if (descriptions[kind] !== undefined || kind === 'form') {
-        if ((command[at] ?? '').toUpperCase() === 'TEXT' && command[at + 1] !== undefined) {
-          const description = unquoted(command.slice(at + 1).join(' '));
-          if (kind === 'form') descriptions.form = description;
-          else descriptions[kind].set(command[1], description);
-          continue;
-        }
-      }
-      if (text.trim() !== '' || format !== '') notRead('texts', line, 'a line before the first window that is no description');
-      continue;
-    }
-    current.lines.push(...line.stored);
-    if (format !== '/:') continue;
-    if (OPENS.includes(keyword)) conditions = [...conditions, text.trim()];
-    else if (CONTINUES.includes(keyword) && conditions.length > 0) conditions = [...conditions.slice(0, -1), text.trim()];
-    else if (CLOSES.includes(keyword)) conditions = conditions.slice(0, -1);
-    else if (keyword === 'INCLUDE') {
-      if (command[1] === undefined) {
-        notRead('texts', line, 'an INCLUDE without a name');
-        continue;
-      }
-      const { include, left } = includeOf(command);
-      if (left.length > 0) notRead('texts', line, \`INCLUDE words no option takes: \${left.join(' ')}\`);
-      includes.push({ window: current.window, element: current.element, line: line.at, ...include, ...(conditions.length === 0 ? {} : { conditions }) });
-    }
-  }
-  // A window whose text opens with an element has no text of its own.
-  return { descriptions, elements: elements.filter((each) => each.element !== '' || each.lines.length > 0), includes };
-}
-
-// ---- the form ------------------------------------------------------------------
-
-const unread = [];
-const read = await call(TOOLS.form(formName));
-for (const each of read.unread ?? []) {
-  unread.push({ what: \`\${each.object} \${each.name} \${each.id} \${each.language}\`, why: each.words ?? each.reason });
-}
-const forms = read.texts ?? [];
-const definitions = forms.filter((text) => text.id === 'DEF');
-if (definitions.length === 0) {
-  throw new Error(\`form \${formName}: the system holds no definition (FORM \${formName} DEF in STXH)\${unread.length > 0 ? \`; unread: \${unread.map((each) => \`\${each.what}: \${each.why}\`).join('; ')}\` : ''}\`);
-}
-const definition = definitions.find((text) => text.language === wanted) ?? definitions[0];
-const language = wanted ?? definition.language;
-const textsOfForm = forms.filter((text) => text.id === 'TXT');
-const txt = textsOfForm.find((text) => text.language === language);
-if (txt === undefined) {
-  unread.push({
-    what: \`the form's texts (TXT) in language \${language}\`,
-    why: textsOfForm.length === 0 ? 'the system holds no texts of the form' : \`the form's texts are held in \${textsOfForm.map((text) => text.language).join(', ')} only\`,
-    ...(textsOfForm.length === 0 ? {} : { how: 'run again with language set to one of them' }),
-  });
-}
-
-const parsed = readDefinition(definition.lines);
-const texts = readTexts(txt?.lines ?? []);
-
-// ---- the package: TADIR, by the SQL read where served ---------------------------
-
-/** Whether an SQL read's error says the server serves no SQL read to scripts: the tool is not there. */
-const notServed = (words) => words.includes(\`Tool \${SQL_TOOL} not found\`);
-
-let pkg;
-try {
-  const rows = (await call(TOOLS.sql(\`SELECT devclass FROM tadir WHERE pgmid = 'R3TR' AND object = 'FORM' AND obj_name = '\${formName}'\`))).rows ?? [];
-  pkg = String(rows[0]?.DEVCLASS ?? '').trim();
-  if (pkg === '') unread.push({ what: 'the package', why: \`TADIR holds no entry R3TR FORM \${formName}\` });
-} catch (error) {
-  const why = wordsOf(error);
-  unread.push({
-    what: 'the package',
-    why,
-    ...(notServed(why) ? { how: \`start the server with --enable-data-tools (and, where restrictions.allowed-tables is set, allow TADIR) for \${SQL_TOOL}\` } : {}),
-  });
-}
-
-// ---- the included texts --------------------------------------------------------
-
-/** What an INCLUDE names: its name, object (TEXT where not given), ID (ST where not given) and language, as written. */
-const includes = texts.includes.map((include) => ({
-  window: include.window,
-  element: include.element,
-  line: include.line,
-  name: include.name,
-  object: (include.options.OBJECT ?? 'TEXT').toUpperCase(),
-  id: (include.options.ID ?? 'ST').toUpperCase(),
-  ...(include.options.LANGUAGE === undefined ? {} : { language: include.options.LANGUAGE }),
-  ...(include.options.PARAGRAPH === undefined ? {} : { paragraph: include.options.PARAGRAPH }),
-  ...(include.options['NEW-PARAGRAPH'] === undefined ? {} : { new_paragraph: include.options['NEW-PARAGRAPH'] }),
-  ...(include.conditions === undefined ? {} : { conditions: include.conditions }),
-}));
-
-/** The parts of an INCLUDE's key that are symbols, filled when the form is printed. */
-const symbolsOf = (include) => ['name', 'object', 'id', 'language'].filter((part) => symbolic(include[part]));
-/** Whether an INCLUDE's text can be read: its name, object and ID fixed and readable as given. */
-const readable = (include) =>
-  !symbolic(include.name) && !symbolic(include.object) && !symbolic(include.id) && literalText(include.name, 70) && literalText(include.object, 10) && literalText(include.id, 4);
-/** One key per included text: object, name and ID (every language is read). */
-const keyOf = (include) => \`\${include.object}\\u0000\${include.name}\\u0000\${include.id}\`;
-const keys = [...new Map(includes.filter(readable).map((include) => [keyOf(include), include])).values()];
-const answers = new Map();
-const parallel = Math.max(1, mcp.parallelCalls ?? 1);
-for (let start = 0; start < keys.length; start += parallel) {
-  const batch = keys.slice(start, start + parallel);
-  const results = await Promise.all(
-    batch.map((include, at) =>
-      call(TOOLS.text(include.object, include.name, include.id), at).then(
-        (answer) => ({ answer }),
-        (error) => ({ error: wordsOf(error) }),
-      ),
-    ),
-  );
-  batch.forEach((include, at) => answers.set(keyOf(include), results[at]));
-}
-
-const includedTexts = [];
-for (const include of includes) {
-  const symbols = symbolsOf(include);
-  if (!readable(include)) {
-    if (symbols.length > 0) {
-      include.state = 'filled-at-run-time';
-      include.symbols = symbols;
-      include.why = \`\${symbols.join(', ')} \${symbols.length === 1 ? 'is a symbol' : 'are symbols'}, filled when the form is printed: the text is known only then\`;
-    } else {
-      include.state = 'unread';
-      include.why = 'its key cannot be read as given (a quote, a *, or longer than SAP allows)';
-    }
-    continue;
-  }
-  const got = answers.get(keyOf(include));
-  if (got.error !== undefined) {
-    include.state = 'unread';
-    include.why = got.error;
-    continue;
-  }
-  const found = (got.answer.texts ?? []).filter((text) => text.object === include.object && text.name === include.name && text.id === include.id);
-  const held = found.map((text) => text.language);
-  if (held.length > 0) include.languages = held;
-  if (symbols.length > 0) {
-    // Name, object and ID fixed, the language a symbol: the languages held are known, which one prints is not.
-    include.state = 'filled-at-run-time';
-    include.symbols = symbols;
-    include.why =
-      held.length === 0 ? 'the language is a symbol, filled when the form is printed; the system holds the text in no language' : 'the language is a symbol, filled when the form is printed: languages lists those the system holds';
-    continue;
-  }
-  // Without LANGUAGE the text is printed in the print language: it is judged in the language of the texts read here.
-  const inLanguage = include.language ?? language;
-  if (include.language === undefined) include.language_note = \`LANGUAGE not given: the text is printed in the print language; judged here in \${language}, the language of the texts read\`;
-  const text = found.find((each) => each.language === inLanguage);
-  if (text === undefined) {
-    include.state = held.length === 0 ? 'not-in-system' : 'not-in-language';
-    if (held.length > 0) include.why = \`not held in \${inLanguage}; held in \${held.join(', ')}\`;
-    continue;
-  }
-  include.state = 'read';
-  if (!includedTexts.some((each) => each.object === text.object && each.name === text.name && each.id === text.id && each.language === text.language)) includedTexts.push(text);
-}
-
-// ---- the answer ------------------------------------------------------------------
-
-/** YYYYMMDD as YYYY-MM-DD. */
-const dashed = (date) => (date === undefined || date === '' || date === '00000000' ? undefined : \`\${date.slice(0, 4)}-\${date.slice(4, 6)}-\${date.slice(6)}\`);
-
-const windowNames = [...new Set([...parsed.windows.keys(), ...texts.elements.map((each) => each.window)])];
-const windows = windowNames.map((name) => {
-  const window = parsed.windows.get(name) ?? { name, placed: [], settings: [] };
-  const elements = texts.elements.filter((each) => each.window === name && each.element !== '').map((each) => each.element);
-  // The main window is MAIN by name; any other window's type is the one its definition states.
-  const type = window.type ?? (name === 'MAIN' ? 'MAIN' : undefined);
-  return {
-    name,
-    ...(type === undefined ? { type: 'not stated' } : { type }),
-    ...(window.paragraph === undefined ? {} : { paragraph: window.paragraph }),
-    ...(texts.descriptions.WINDOW.has(name) ? { description: texts.descriptions.WINDOW.get(name) } : {}),
-    ...(window.placed.length === 0 ? { not_placed: true } : { placed: window.placed }),
-    ...(window.settings.length === 0 ? {} : { settings: window.settings }),
-    ...(parsed.windows.has(name) ? {} : { not_defined: true }),
-    elements,
-  };
-});
-
-const summary = {
-  routes: pkg === undefined || pkg === '' ? ['adt'] : ['adt', 'sql'],
-  reads: \`The form \${formName}: its definition and texts, and the texts its INCLUDEs name. It does not look for where the form is used: a form's name is a text value, held in programs and in configuration, so no read can name every user.\`,
-  ...(unparsed.length === 0 ? {} : { unparsed: \`\${unparsed.length} line(s) no rule of this script reads: data.unparsed names each\` }),
-  ...(unread.length === 0 ? {} : { unread }),
-  form: {
-    name: formName,
-    ...(texts.descriptions.form === undefined ? { description: definition.title } : { description: texts.descriptions.form }),
-    language: definition.language,
-    languages: [...new Set(forms.map((text) => text.language))],
-    ...(txt === undefined || txt.language === definition.language ? {} : { texts_language: txt.language }),
-    style: definition.style,
-    ...(parsed.form.start_page === undefined ? {} : { start_page: parsed.form.start_page }),
-    ...(parsed.form.default_paragraph === undefined ? {} : { default_paragraph: parsed.form.default_paragraph }),
-    ...(parsed.form.settings.length === 0 ? {} : { settings: parsed.form.settings }),
-    created_on: dashed(definition.created_on),
-    created_by: definition.created_by,
-    changed_on: dashed(definition.changed_on),
-    changed_by: definition.changed_by,
-    ...(pkg === undefined || pkg === '' ? {} : { package: pkg }),
-  },
-  pages: [...parsed.pages.values()].map((page) => ({
-    name: page.name,
-    ...(page.next === undefined ? {} : { next: page.next }),
-    ...(texts.descriptions.PAGE.has(page.name) ? { description: texts.descriptions.PAGE.get(page.name) } : {}),
-    ...(page.settings.length === 0 ? {} : { settings: page.settings }),
-  })),
-  windows,
-  paragraphs: [...parsed.paragraphs.keys()],
-  character_formats: [...parsed.strings.keys()],
-  includes,
-};
-
-const described = (named, kind) =>
-  [...named.values()].map((each) => ({
-    name: each.name,
-    ...(texts.descriptions[kind].has(each.name) ? { description: texts.descriptions[kind].get(each.name) } : {}),
-    attributes: each.attributes,
-  }));
-
-const data = {
-  elements: texts.elements,
-  paragraphs: described(parsed.paragraphs, 'PARAGRAPH'),
-  character_formats: described(parsed.strings, 'STRING'),
-  texts: includedTexts.map((each) => ({ ...each, created_on: dashed(each.created_on), changed_on: dashed(each.changed_on) })),
-  ...(unparsed.length === 0 ? {} : { unparsed }),
-};
-
-return { summary, data };
 `,
   },
   {
@@ -53519,7 +53451,7 @@ it. An error of a tool ends the run with that error.
 
 Answers: what one development is — its packages, namespace and transport requests, and its
 members — written to one resource, \`<name> / development\`. Use it first when the analysis is of a
-development: \`corpus\` and \`impact\` take its URI as \`development\`.
+development: \`corpus\` and \`where-used\` take its URI as \`development\`.
 
 ## corpus
 
@@ -53553,14 +53485,13 @@ Answers: the evidence — the lines of code that show a point, each with its inc
 there. Use it to quote code already read: it reads the corpus's resources alone, and SAP stays
 unread.
 
-## impact
+## where-used
 
 Answers: who uses an object, each use with its line number and its line of code — and, for a
 development, what uses its objects, what uses those, and so on: the reverse dependency graph. Use it
 to list every user of a class, a function module, an include, a table, …, and before a change, to
 see what it may touch. The script collects all of it itself — SAP's where-used list, the sources of
-the users, the lines — and builds the finished table, the last read of SAP for it. The judgement of
-the impact stays with the reader.
+the users, the lines — and builds the finished table, the last read of SAP for it.
 
 ## classes
 
@@ -53578,10 +53509,13 @@ absent the walk reads the full closure inside the development. For package docum
 \`development\` and passes its inventory to \`corpus\`. To document one transport, give
 \`transport\` and the script passes it directly to \`corpus\`.
 
-## examine-change
+## impact-analysis
 
-Give \`root\` and optionally \`depth\` to run \`corpus\` on an object, then run \`impact\` on
-its index. Read first what the answer names first — the overview of the uses, or the uses of the one
+Answers: what a change of one object can touch — its direct users inside the development and outside,
+their users hop by hop, and what the code leaves open (calls whose target only a run knows). Whether
+something would break stays open. Give \`root\` and
+optionally \`depth\`: it runs \`corpus\` on the object, then \`where-used\` on its index. The direct users of
+given objects alone are \`where-used\` with \`targets\` and \`depth: 1\`. Read first what the answer names first — the overview of the uses, or the uses of the one
 object —, then the graph where a script needs it whole, and use \`excerpt\` on the index for evidence.
 
 ## collect-facts
@@ -53614,10 +53548,9 @@ used is left to the development's analysis.
 The package branch passes the development inventory URI to the corpus. All scopes
 pass the corpus index URI to both graphs.
 
-## composition: examine-change, corpus, impact
+## composition: impact-analysis, corpus, where-used
 
-The root branch passes the corpus index to the impact script. The list-only branch
-passes the targets directly to the impact script.
+\`impact-analysis\` passes its \`root\` to \`corpus\`, then the corpus index to \`where-used\` with its \`depth\`.
 
 ## composition: corpus, dependency-graph
 
@@ -53647,16 +53580,16 @@ excerpts read only the corpus's resources, so the three take the corpus index al
 \`RunScripts\` call (\`HandlerScript\` \`run\` on compact). The chain leaves in resources the corpus, the two graphs
 and \`<corpus> / excerpts\`.
 
-## composition: development, corpus, impact
+## composition: development, corpus, where-used
 
 A development analysed whole: run \`development\` (its root or packages), then \`corpus\` with the
-\`development_uri\` it answered — its own code, its modifications and enhancements —, and \`impact\`
+\`development_uri\` it answered — its own code, its modifications and enhancements —, and \`where-used\`
 with the same \`development\` and the corpus's \`index_uri\` for what uses it. The requests its marks
-name are checked once, by \`development\`; the corpus and the impact reuse that.
+name are checked once, by \`development\`; the corpus and \`where-used\` reuse that.
 
-## composition: corpus, impact, excerpt
+## composition: corpus, where-used, excerpt
 
-The impact of a development: run \`corpus\` (\`transport\`, \`root\` or \`objects\`) on it, then \`impact\`
+The impact of a development: run \`corpus\` (\`transport\`, \`root\` or \`objects\`) on it, then \`where-used\`
 with the \`index_uri\` it answered — the reverse dependency graph of its objects —, and \`excerpt\` on
 the same index for the lines of the development that the users depend on: both take the corpus
 index alone and go together in one \`RunScripts\` call (\`HandlerScript\` \`run\` on compact). The chain leaves in

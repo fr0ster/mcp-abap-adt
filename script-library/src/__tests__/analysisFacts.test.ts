@@ -1,5 +1,5 @@
 /**
- * The facts `analysis/development-overview.js` and `analysis/examine-change.js`
+ * The facts `analysis/development-overview.js` and `analysis/impact-analysis.js`
  * answer, in both families: what an object is, what it consists of and uses,
  * who uses it, and what is not known — from what the runs stored, with no
  * read of SAP more.
@@ -124,7 +124,7 @@ class GivenGraph extends RunningCorpus {
   override async answer(name: string, args: JsonValue): Promise<McpResult> {
     if (
       !isRun(name) ||
-      runItemOf(name, args).script_uri !== `${LIBRARY}impact.js`
+      runItemOf(name, args).script_uri !== `${LIBRARY}where-used.js`
     ) {
       return super.answer(name, args);
     }
@@ -554,7 +554,7 @@ for (const set of SETS) {
 
     it('a change: the direct user with its package and uses, the further one by its hop; a BAdI is asked for, a class enhancement is not', async () => {
       const server = new RunningCorpus(set);
-      const answer = await answerOn(set, server, 'examine-change', {
+      const answer = await answerOn(set, server, 'impact-analysis', {
         root: { type: 'CLAS', name: 'ZCL_FIX_B' },
       });
       const facts = objectOf(withoutUris(server, objectOf(answer.facts)));
@@ -648,7 +648,7 @@ for (const set of SETS) {
     it('a root SAP refuses to read: why, in SAP’s words, the exception document in no part of the answer', async () => {
       for (const [script, part] of [
         ['development-overview', 'object'],
-        ['examine-change', 'change'],
+        ['impact-analysis', 'change'],
       ] as const) {
         const answer = await answerOn(
           set,
@@ -671,7 +671,7 @@ for (const set of SETS) {
 
     it('a function module to change: the users of that module', async () => {
       const server = new RunningCorpus(set);
-      const facts = await factsOn(set, server, 'examine-change', {
+      const facts = await factsOn(set, server, 'impact-analysis', {
         root: { type: 'FUNC', name: 'Z_FM' },
       });
       const change = objectOf(facts.change);
@@ -717,7 +717,7 @@ for (const set of SETS) {
       const facts = objectOf(
         withoutUris(
           server,
-          await factsOn(set, server, 'examine-change', {
+          await factsOn(set, server, 'impact-analysis', {
             root: { type: 'PROG', name: 'ZROOT' },
           }),
         ),
@@ -737,18 +737,6 @@ for (const set of SETS) {
       assert.deepEqual(facts.users_of_the_rest_of_the_corpus, {
         users: 1,
       });
-    });
-
-    it('targets: the targets are the change, with no corpus', async () => {
-      const server = new RunningCorpus(set);
-      const facts = await factsOn(set, server, 'examine-change', {
-        targets: [{ type: 'CLAS', name: 'ZCL_FIX_B' }],
-      });
-      assert.deepEqual(facts.change, [{ type: 'CLAS/OC', name: 'ZCL_FIX_B' }]);
-      assert.equal(
-        listOf(objectOf(facts.direct_users).in_development).length,
-        1,
-      );
     });
   });
 }

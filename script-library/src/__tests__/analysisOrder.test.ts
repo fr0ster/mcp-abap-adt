@@ -1,5 +1,5 @@
 /**
- * What corpus.js, development.js and impact.js list in an order of their
+ * What corpus.js, development.js and where-used.js list in an order of their
  * own — gaps, the requests' entries — does not follow the order their reads
  * end in, in each set, against the fixture corpus
  * (`fixtures/analysisCorpus.ts`): a read made to answer late changes no

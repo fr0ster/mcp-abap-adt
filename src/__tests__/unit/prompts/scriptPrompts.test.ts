@@ -53,7 +53,7 @@ import { ProviderServer } from '../resources/providerStand';
 
 const SCRIPTS = [
   'corpus',
-  'impact',
+  'where-used',
   'development',
   'call-graph',
   'dependency-graph',

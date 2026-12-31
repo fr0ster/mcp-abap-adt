@@ -1398,7 +1398,7 @@ for (const transport of TRANSPORTS) {
         for (const [lines, fault] of [
           [['name: choose-profile'], 'is taken by a prompt of the server'],
           [['name: where_used'], 'is taken by a prompt of the server'],
-          [['name: analysis-impact'], 'is taken by a prompt of the server'],
+          [['name: analysis-where-used'], 'is taken by a prompt of the server'],
           [['name: 12'], 'name is not text: put it in quotes'],
           [['name: "  "'], 'name is empty'],
           [['name: x', 'tools: both'], 'tools is neither core nor compact'],

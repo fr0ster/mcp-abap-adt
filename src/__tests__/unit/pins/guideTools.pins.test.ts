@@ -79,7 +79,7 @@ function foundImpact(answer: McpResult): void {
   assert.ok(Array.isArray(scripts));
   assert.ok(
     scripts.some(
-      (script) => script.uri === 'mcp-abap://library/analysis/impact.js',
+      (script) => script.uri === 'mcp-abap://library/analysis/where-used.js',
     ),
     JSON.stringify(scripts),
   );

@@ -239,7 +239,7 @@ export const PROMPT_ROWS: readonly PromptRow[] = [
   scriptsRow(
     'analysis',
     'examine-change',
-    'analysis/examine-change',
+    'analysis/impact-analysis',
     [NESTED],
     [EXCERPT_AFTER],
   ),
@@ -293,7 +293,7 @@ export const PROMPT_ROWS: readonly PromptRow[] = [
 /** The per-script rows (decision 3): one per analysis library script, its arguments its header's `@input`. */
 export const SCRIPT_PROMPTS: readonly string[] = [
   'corpus',
-  'impact',
+  'where-used',
   'development',
   'call-graph',
   'dependency-graph',

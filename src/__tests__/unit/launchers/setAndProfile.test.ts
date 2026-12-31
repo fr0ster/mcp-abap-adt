@@ -243,6 +243,8 @@ const scriptNameNow = (text: string): string =>
       'analysis-explain-development',
     )
     .replaceAll('analytics-change-impact', 'analysis-examine-change')
+    // The script is named by what it gives: its prompt follows.
+    .replaceAll('analytics-impact', 'analysis-where-used')
     .replaceAll('the analytics scripts', 'the analysis scripts')
     .replaceAll('library/analytics', 'library/analysis')
     .replaceAll('analytics-', 'analysis-');

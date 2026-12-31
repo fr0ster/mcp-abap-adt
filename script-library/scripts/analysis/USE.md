@@ -48,7 +48,7 @@ it. An error of a tool ends the run with that error.
 
 Answers: what one development is — its packages, namespace and transport requests, and its
 members — written to one resource, `<name> / development`. Use it first when the analysis is of a
-development: `corpus` and `impact` take its URI as `development`.
+development: `corpus` and `where-used` take its URI as `development`.
 
 ## corpus
 
@@ -82,14 +82,13 @@ Answers: the evidence — the lines of code that show a point, each with its inc
 there. Use it to quote code already read: it reads the corpus's resources alone, and SAP stays
 unread.
 
-## impact
+## where-used
 
 Answers: who uses an object, each use with its line number and its line of code — and, for a
 development, what uses its objects, what uses those, and so on: the reverse dependency graph. Use it
 to list every user of a class, a function module, an include, a table, …, and before a change, to
 see what it may touch. The script collects all of it itself — SAP's where-used list, the sources of
-the users, the lines — and builds the finished table, the last read of SAP for it. The judgement of
-the impact stays with the reader.
+the users, the lines — and builds the finished table, the last read of SAP for it.
 
 ## classes
 
@@ -107,10 +106,13 @@ absent the walk reads the full closure inside the development. For package docum
 `development` and passes its inventory to `corpus`. To document one transport, give
 `transport` and the script passes it directly to `corpus`.
 
-## examine-change
+## impact-analysis
 
-Give `root` and optionally `depth` to run `corpus` on an object, then run `impact` on
-its index. Read first what the answer names first — the overview of the uses, or the uses of the one
+Answers: what a change of one object can touch — its direct users inside the development and outside,
+their users hop by hop, and what the code leaves open (calls whose target only a run knows). Whether
+something would break stays open. Give `root` and
+optionally `depth`: it runs `corpus` on the object, then `where-used` on its index. The direct users of
+given objects alone are `where-used` with `targets` and `depth: 1`. Read first what the answer names first — the overview of the uses, or the uses of the one
 object —, then the graph where a script needs it whole, and use `excerpt` on the index for evidence.
 
 ## collect-facts
@@ -143,10 +145,9 @@ used is left to the development's analysis.
 The package branch passes the development inventory URI to the corpus. All scopes
 pass the corpus index URI to both graphs.
 
-## composition: examine-change, corpus, impact
+## composition: impact-analysis, corpus, where-used
 
-The root branch passes the corpus index to the impact script. The list-only branch
-passes the targets directly to the impact script.
+`impact-analysis` passes its `root` to `corpus`, then the corpus index to `where-used` with its `depth`.
 
 ## composition: corpus, dependency-graph
 
@@ -176,16 +177,16 @@ excerpts read only the corpus's resources, so the three take the corpus index al
 `RunScripts` call (`HandlerScript` `run` on compact). The chain leaves in resources the corpus, the two graphs
 and `<corpus> / excerpts`.
 
-## composition: development, corpus, impact
+## composition: development, corpus, where-used
 
 A development analysed whole: run `development` (its root or packages), then `corpus` with the
-`development_uri` it answered — its own code, its modifications and enhancements —, and `impact`
+`development_uri` it answered — its own code, its modifications and enhancements —, and `where-used`
 with the same `development` and the corpus's `index_uri` for what uses it. The requests its marks
-name are checked once, by `development`; the corpus and the impact reuse that.
+name are checked once, by `development`; the corpus and `where-used` reuse that.
 
-## composition: corpus, impact, excerpt
+## composition: corpus, where-used, excerpt
 
-The impact of a development: run `corpus` (`transport`, `root` or `objects`) on it, then `impact`
+The impact of a development: run `corpus` (`transport`, `root` or `objects`) on it, then `where-used`
 with the `index_uri` it answered — the reverse dependency graph of its objects —, and `excerpt` on
 the same index for the lines of the development that the users depend on: both take the corpus
 index alone and go together in one `RunScripts` call (`HandlerScript` `run` on compact). The chain leaves in

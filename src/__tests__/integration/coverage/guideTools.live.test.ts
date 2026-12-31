@@ -77,7 +77,8 @@ liveSuite(['onprem', 'cloud'], 'The guide tools', () => {
       assert.ok(
         scripts.some(
           (script) =>
-            member(script, 'uri') === 'mcp-abap://library/analysis/impact.js',
+            member(script, 'uri') ===
+            'mcp-abap://library/analysis/where-used.js',
         ),
         answer.text,
       );
@@ -136,7 +137,8 @@ liveSuite(['onprem', 'cloud'], 'The guide tools', () => {
       assert.ok(
         scripts.some(
           (script) =>
-            member(script, 'uri') === 'mcp-abap://library/analysis/impact.js',
+            member(script, 'uri') ===
+            'mcp-abap://library/analysis/where-used.js',
         ),
         answer.text,
       );

@@ -487,7 +487,7 @@ for (const set of SETS) {
         named(
           resourceOf(
             server,
-            await run(set, 'impact', server, {
+            await run(set, 'where-used', server, {
               targets: [{ type: 'CLAS', name: 'ZCL_FIX_B' }],
               depth: 1,
             }),

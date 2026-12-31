@@ -389,7 +389,9 @@ for (const set of SETS) {
       };
       const graph = resourceOf(
         server,
-        await run(set, 'impact', server, { index: String(answer.index_uri) }),
+        await run(set, 'where-used', server, {
+          index: String(answer.index_uri),
+        }),
         'graph_uri',
       );
       assert.deepEqual(
@@ -697,7 +699,7 @@ for (const set of SETS) {
       );
       const graph = resourceOf(
         server,
-        await run(set, 'impact', server, { targets, development }),
+        await run(set, 'where-used', server, { targets, development }),
         'graph_uri',
       );
       const [edge, ...more] = listOf(graph.edges).map(objectOf);
@@ -711,7 +713,7 @@ for (const set of SETS) {
       server.searched.splice(0);
       const whole = resourceOf(
         server,
-        await run(set, 'impact', server, { index: uri }),
+        await run(set, 'where-used', server, { index: uri }),
         'graph_uri',
       );
       assert.deepEqual(
@@ -761,10 +763,10 @@ for (const set of SETS) {
       }
     });
 
-    it('examine-change names the modifications of the changed object, and a user whose modified lines use it', async () => {
+    it('impact-analysis names the modifications of the changed object, and a user whose modified lines use it', async () => {
       const changed = new ChangesServer(set, [REPORT], [REP_ENTRY]);
       changed.history = true;
-      const standard = await run(set, 'examine-change', changed, {
+      const standard = await run(set, 'impact-analysis', changed, {
         root: ROOT,
       });
       const { uris, ...counted } = objectOf(
@@ -797,7 +799,7 @@ for (const set of SETS) {
           },
         ],
       };
-      const used = await run(set, 'examine-change', server, {
+      const used = await run(set, 'impact-analysis', server, {
         root: { type: 'CLAS', name: 'ZCL_FIX_B' },
       });
       const found = Object.values(objectOf(used.facts)).flatMap((fact) =>
@@ -877,7 +879,7 @@ for (const set of SETS) {
         foreign.map((each) => [each.in_development, each.modifications]),
         [[false, undefined]],
       );
-      await run(set, 'impact', server, { index: String(corpus.index_uri) });
+      await run(set, 'where-used', server, { index: String(corpus.index_uri) });
       assert.deepEqual(
         server.searched.flat().map((each) => each.object_name),
         ['ZCALLER'],
@@ -887,7 +889,7 @@ for (const set of SETS) {
 
   describe(`analysis/${set}: a root that was not read`, () => {
     it('the reports name the root asked for and why it was not read', async () => {
-      for (const name of ['examine-change', 'development-overview']) {
+      for (const name of ['impact-analysis', 'development-overview']) {
         const server = new ChangesServer(set, [CALLER], []);
         server.outlineRefused = 'ZCALLER';
         const answer = await run(set, name, server, {
@@ -1077,7 +1079,7 @@ for (const set of SETS) {
     });
   });
 
-  describe(`analysis/${set}/impact.js: its targets and its counts`, () => {
+  describe(`analysis/${set}/where-used.js: its targets and its counts`, () => {
     const user = (name: string): JsonObject => ({
       object_type: 'PROG/P',
       object_name: name,
@@ -1107,7 +1109,7 @@ for (const set of SETS) {
           },
         },
       ]);
-      await run(set, 'impact', server, { index });
+      await run(set, 'where-used', server, { index });
       // Core names a module GROUP|MODULE, compact its group in parent_name.
       assert.deepEqual(
         server.searched
@@ -1128,7 +1130,7 @@ for (const set of SETS) {
         'PROG/P ZONE': [user('ZTWO'), user('ZTHREE')],
         'PROG/P ZTWO': [user('ZTHREE')],
       };
-      const answer = await run(set, 'impact', server, {
+      const answer = await run(set, 'where-used', server, {
         targets: [
           { type: 'PROG', name: 'ZONE' },
           { type: 'PROG', name: 'ZTWO' },
@@ -1140,7 +1142,7 @@ for (const set of SETS) {
 
     it('text elements go with whose they are; without it they are a gap, and the others are searched', async () => {
       const server = new ChangesServer(set, [], []);
-      const answer = await run(set, 'impact', server, {
+      const answer = await run(set, 'where-used', server, {
         targets: [
           { type: 'PROG/PX', name: 'ZONE', container: 'program' },
           { type: 'PROG/PX', name: 'ZONE', container: 'function_group' },
@@ -1194,7 +1196,7 @@ for (const set of SETS) {
           object_identifier: include,
         })),
       };
-      await run(set, 'impact', server, {
+      await run(set, 'where-used', server, {
         targets: [{ type: 'PROG', name: 'ZONE' }],
         depth: 1,
       });

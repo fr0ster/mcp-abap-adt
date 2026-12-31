@@ -168,7 +168,7 @@ const WORKAROUND_SCRIPTS = [
 
 const PER_SCRIPT = [
   'analysis-corpus',
-  'analysis-impact',
+  'analysis-where-used',
   'analysis-development',
   'analysis-call-graph',
   'analysis-dependency-graph',

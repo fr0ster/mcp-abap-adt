@@ -89,7 +89,7 @@ const USE_CASE_SCRIPTS = [
 
 const PER_SCRIPT = [
   'analysis-corpus',
-  'analysis-impact',
+  'analysis-where-used',
   'analysis-development',
   'analysis-call-graph',
   'analysis-dependency-graph',
@@ -255,6 +255,8 @@ describe('the prompt catalog', () => {
     const names = PROMPT_ROWS.map(promptName);
     assert.equal(new Set(names).size, names.length, 'names are unique');
     for (const name of [...names, ...SCRIPT_PROMPTS]) {
+      // The prompt of the library script where-used is named after it.
+      if (name === 'where-used') continue;
       assert.ok(!name.includes('where-used'), name);
     }
     for (const operation of OPERATIONS) {

@@ -1,5 +1,5 @@
 /**
- * `analysis/examine-change.js`, live, on premise: the stdio binaries of
+ * `analysis/impact-analysis.js`, live, on premise: the stdio binaries of
  * core and compact, each started from the build with `--set=rw
  * --profile=analysis` alone (`analysisScripts.ts`), examine a change of the
  * report `PROG ZZAA_R_ADOBE_FORM` given as `root` with `depth: 1` (the
@@ -50,7 +50,7 @@ import {
   temporaryClassesUnchanged,
 } from './workaroundScripts';
 
-const SCRIPT = 'examine-change';
+const SCRIPT = 'impact-analysis';
 
 interface Ran {
   readonly result: Record<string, unknown>;
@@ -165,7 +165,7 @@ function examineCases(
   }
 }
 
-liveSuite(['onprem'], 'analysis: examine-change of a root', () => {
+liveSuite(['onprem'], 'analysis: impact-analysis of a root', () => {
   temporaryClassesUnchanged(`analysis ${SCRIPT}`);
   const facts = serverFor('core', ROUTE_FLAGS.sql);
   describe('core', () => examineCases('core', facts));

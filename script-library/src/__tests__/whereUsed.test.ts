@@ -1,5 +1,5 @@
 /**
- * `analysis/<set>/impact.js` over the served where-used entry itself: the
+ * `analysis/<set>/where-used.js` over the served where-used entry itself: the
  * answers are the handler's own (`detail: full`), over a connection that
  * plays SAP, so the script reads the shape a server gives it and never a
  * hand-made one. The main list is SAP's own, recorded on premise
@@ -348,7 +348,7 @@ async function graphOf(
 ): Promise<{ graph: JsonObject; answer: JsonObject }> {
   const answer = summaryOf(
     await runScript(
-      codeOf(set, 'impact'),
+      codeOf(set, 'where-used'),
       { targets, depth: 1 },
       server,
       lanes,
@@ -358,7 +358,7 @@ async function graphOf(
 }
 
 for (const set of SETS) {
-  describe(`analysis/${set}/impact.js over the served where-used`, () => {
+  describe(`analysis/${set}/where-used.js over the served where-used`, () => {
     it('every usage of the recorded list is an edge with its include, line and statement', async () => {
       const server = new WhereUsedServer(set, {
         lists: { '/fmodules/bapi_user_get_detail': MODULE_LIST },

@@ -761,8 +761,8 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               },
               {
                 kind: 'script',
-                name: '`mcp-abap://library/analysis/examine-change.js`',
-                uri: 'mcp-abap://library/analysis/examine-change.js',
+                name: '`mcp-abap://library/analysis/impact-analysis.js`',
+                uri: 'mcp-abap://library/analysis/impact-analysis.js',
                 catalog: 'mcp-abap://library/analysis',
               },
               {
@@ -6478,7 +6478,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
       {
         name: 'analysis-examine-change-script',
         description:
-          'List the users of an object or one of its parts, or assess what a change would affect. One run of the library script examine-change.js.',
+          'List the users of an object or one of its parts, or assess what a change would affect. One run of the library script impact-analysis.js.',
         lead: 'The use case "Find usages and assess change impact", for ',
         group: 'analysis',
         subgroup: 'scripts',
@@ -6508,7 +6508,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           },
           { kind: 'nestedRuns' },
         ],
-        script: 'mcp-abap://library/analysis/examine-change.js',
+        script: 'mcp-abap://library/analysis/impact-analysis.js',
         arguments: [],
         after: [
           {
@@ -7340,10 +7340,10 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         ],
       },
       {
-        name: 'analysis-impact',
-        lead: 'The analysis script impact, for ',
+        name: 'analysis-where-used',
+        lead: 'The analysis script where-used, for ',
         group: 'analysis',
-        script: 'mcp-abap://library/analysis/impact.js',
+        script: 'mcp-abap://library/analysis/where-used.js',
         requires: [
           { kind: 'codeRuns' },
           {
@@ -8337,8 +8337,8 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               },
               {
                 kind: 'script',
-                name: '`mcp-abap://library/analysis/examine-change.js`',
-                uri: 'mcp-abap://library/analysis/examine-change.js',
+                name: '`mcp-abap://library/analysis/impact-analysis.js`',
+                uri: 'mcp-abap://library/analysis/impact-analysis.js',
                 catalog: 'mcp-abap://library/analysis',
               },
               {
@@ -13546,7 +13546,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
       {
         name: 'analysis-examine-change-script',
         description:
-          'List the users of an object or one of its parts, or assess what a change would affect. One run of the library script examine-change.js.',
+          'List the users of an object or one of its parts, or assess what a change would affect. One run of the library script impact-analysis.js.',
         lead: 'The use case "Find usages and assess change impact", for ',
         group: 'analysis',
         subgroup: 'scripts',
@@ -13587,7 +13587,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           },
           { kind: 'nestedRuns' },
         ],
-        script: 'mcp-abap://library/analysis/examine-change.js',
+        script: 'mcp-abap://library/analysis/impact-analysis.js',
         arguments: [],
         after: [
           {
@@ -14564,10 +14564,10 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         ],
       },
       {
-        name: 'analysis-impact',
-        lead: 'The analysis script impact, for ',
+        name: 'analysis-where-used',
+        lead: 'The analysis script where-used, for ',
         group: 'analysis',
-        script: 'mcp-abap://library/analysis/impact.js',
+        script: 'mcp-abap://library/analysis/where-used.js',
         requires: [
           { kind: 'codeRuns' },
           {

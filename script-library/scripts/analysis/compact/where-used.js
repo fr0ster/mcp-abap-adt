@@ -1,5 +1,5 @@
 /**
- * @script impact
+ * @script where-used
  * @description Finds every object that uses the given one — a class (CLAS), interface (INTF),
  * program (PROG), include (INCL), function module (FUNC) or group (FUGR), table (TABL/DT),
  * structure (TABL/DS), table type (TTYP), data element (DTEL), domain (DOMA), CDS view (DDLS) or
@@ -9,14 +9,14 @@
  * list, the active source of each user, the lines that name the object — and builds the table
  * from it: the object's type and name are all it
  * needs, and the table is ready to report. Inside a development also who uses the users (the
- * reverse dependency graph, the impact of a change); stores the result in session resources,
+ * reverse dependency graph); stores the result in session resources,
  * returns their URIs. The users of one object with the line of each use are also the where-used
  * list's alone: at detail full, then the users' object identifiers, two calls and no run; the
  * script is for many objects, a corpus, a development's closure, or uses whose statements are
  * wanted whole.
  * @input {
  *   "type": "object",
- *   "description": "Who uses an object, with the line of code of each use: for a list of targets, or for the objects of a corpus, and who uses those users, up to the full closure inside a development (the reverse dependency graph, the impact of a change). Each use has its using object's type, name and package, for a using include the main program SAP's list names with it (one program, though an include can be part of several), the include, the line number, the code of that line and the lines before and after it that complete its ABAP statement. The users are SAP's where-used list: a use the list does not hold is not looked for. A line is found by the target's name in the user's active source, a literal too, so an indirect use, through a variable of the target's type, is not listed beside it. Where the source does not name the target the lines are SAP's. Use it to list every user of a class, a function module, an include, a table, …, and before a change, to see what it may touch; it collects all of it itself, so the table is final: the reads before it and after it are done. Each hop asks where-used for all its targets — a function module in its GROUP|FM form, always — in balanced groups, one call per group, the groups side by side: as many groups as the run's parallel calls (--script-parallel-calls, 16 by default), at most one per target. One call for many objects is one ADT batch, which SAP answers object after object, so the groups are what runs in parallel; a group whose call fails is the gap where_used_failed for each of its targets, the other groups' answers kept. A function module goes in a call of its own. Each target's list is read once. Then the sources the usages are in are read, each once for the hop whatever number of usages and targets it has, divided evenly over the run's parallel calls; each sends its sources' reads in one request (a read envelope, in compact a batch). An include of a function group is read alone, apart from its group. Function modules, and in core type groups, are read by themselves, as the envelopes leave them out. A Web Dynpro component, an enhancement and other types without a source tool have SAP's lines, as below. Every line that names the target — the whole word, in either case, outside a comment, a literal too — is a use, found_by name. For a usage whose source omits the target's name, or failed to read, the lines are asked from SAP by the usages' own identifiers, four to a call: found_by sap, with the element (a method) where SAP names one, whose own lines the number counts; where the source was read, the line is found from the element's first line and proved by SAP's text, and line is the include's own number; where proof fails, line is null and line_in_element SAP's number. Of the sources only the lines of the uses' statements are stored. The users that can themselves be used — classes, interfaces, programs, includes, function modules, structures, tables, table types, data elements, CDS views — are the next hop's targets; each is asked once. A use in lines the development modified has in_development true.",
+ *   "description": "Who uses an object, with the line of code of each use: for a list of targets, or for the objects of a corpus, and who uses those users, up to the full closure inside a development (the reverse dependency graph). Each use has its using object's type, name and package, for a using include the main program SAP's list names with it (one program, though an include can be part of several), the include, the line number, the code of that line and the lines before and after it that complete its ABAP statement. The users are SAP's where-used list: a use the list does not hold is not looked for. A line is found by the target's name in the user's active source, a literal too, so an indirect use, through a variable of the target's type, is not listed beside it. Where the source does not name the target the lines are SAP's. Use it to list every user of a class, a function module, an include, a table, …, and before a change, to see what it may touch; it collects all of it itself, so the table is final: the reads before it and after it are done. Each hop asks where-used for all its targets — a function module in its GROUP|FM form, always — in balanced groups, one call per group, the groups side by side: as many groups as the run's parallel calls (--script-parallel-calls, 16 by default), at most one per target. One call for many objects is one ADT batch, which SAP answers object after object, so the groups are what runs in parallel; a group whose call fails is the gap where_used_failed for each of its targets, the other groups' answers kept. A function module goes in a call of its own. Each target's list is read once. Then the sources the usages are in are read, each once for the hop whatever number of usages and targets it has, divided evenly over the run's parallel calls; each sends its sources' reads in one request (a read envelope, in compact a batch). An include of a function group is read alone, apart from its group. Function modules, and in core type groups, are read by themselves, as the envelopes leave them out. A Web Dynpro component, an enhancement and other types without a source tool have SAP's lines, as below. Every line that names the target — the whole word, in either case, outside a comment, a literal too — is a use, found_by name. For a usage whose source omits the target's name, or failed to read, the lines are asked from SAP by the usages' own identifiers, four to a call: found_by sap, with the element (a method) where SAP names one, whose own lines the number counts; where the source was read, the line is found from the element's first line and proved by SAP's text, and line is the include's own number; where proof fails, line is null and line_in_element SAP's number. Of the sources only the lines of the uses' statements are stored. The users that can themselves be used — classes, interfaces, programs, includes, function modules, structures, tables, table types, data elements, CDS views — are the next hop's targets; each is asked once. A use in lines the development modified has in_development true.",
  *   "properties": {
  *     "index": {"type": "string", "dataKind": "corpus-index", "description": "With index: the URI of a corpus index (index_uri): the classes, interfaces and programs of its development, and the function modules of its development's function groups, are the targets (with what its development changes); a standard object it read only to explain them — called, or an outline one step outside — stays out (its users belong elsewhere), as does one another development alone modified. A group's modules are its outline's, those whose source went unread too. Give this or targets."},
  *     "targets": {"type": "array", "items": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}, "container": {"type": "string", "enum": ["program", "function_group"]}}, "required": ["type", "name"]}, "description": "With targets: the objects whose users are wanted, each { type, name }: type CLAS (class), INTF (interface), PROG (program), INCL (include), FUNC (function module, its name GROUP|FM, or with group, or the group found by a search), FUGR (function group), TABL/DT (table), TABL/DS (structure), TTYP (table type), DTEL (data element), DOMA (domain), DDLS (CDS view), VIEW/DV (dictionary view), PROG/PX (text elements, with container: whose they are, program or function_group; a target lacking it is a gap), or the ADT code of any other type the where-used list takes. A target given twice is one; a function module that is missing, or in another group, is a gap and the other targets are searched."},
@@ -30,7 +30,7 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "{ summary, data }. data: { uses }: { target, uses } each, one row per use as in uses_uri; empty where no user is named. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. What was found and how it was established (evidence), counts, and the URIs. uses_uri, where one target has users: all its uses, one row per use in the order of SAP's list, each { type, name, package, program, include, line, code, before, after } (a function module with its function_group): program, of a program or an include, names the program itself or the one main program SAP's list names with the include, which can be part of others too (the include's own name where SAP names no other); include is there where it is not the object itself; package_of names the main program whose package is given, where SAP names none for the include; code is the source's own line at that number, before and after the other lines of its statement, each { line, text }, absent where the statement is that line alone; left_out names the lines between that belong to other parts of a chain; note says what is not known. overview_uri, where there are several targets or packages: read it first: each target with its counts and the URI of its rows, and of its rows by the users' package, each with its size in characters; uses_uri is then the source for a script or a table a script makes. gaps_uri, where something is missing: what and why. graph_uri: the whole record for a script, JSON { targets, development, lines, nodes, edges, gaps, by_depth }, a node of a program or an include with its program, each edge { target, user, package, include, line, statement, element, found_by }, in_development true in lines the development modified in a standard object: line the number in the include, null with line_in_element (SAP's number, which may count from the start of element, a method) where the include's is not known; found_by 'name' (the line names the target), 'sap' (SAP's own line) or null (a use not in code, or a gap). graph_parts, where the store refused that record whole for its bound of one resource (not_stored: graph_not_stored with the store's words; graph_uri is then absent): the URIs of its parts in order, the first the record without its edges (where the store refused that too, without its nodes, gaps and edges, then its nodes and its gaps in { first, last, nodes } and { first, last, gaps } parts), each next { first, last, edges }, the edges first to last of it. A list of uses, the gaps or the overview the store refused whole is at its URI in pieces, { description, parts }: the URIs of its parts in order. not_stored also names each item the store refused alone (piece_not_stored), left out. The judgement of the impact is the reader's. resources lists the resources to read first with a line saying what each holds, and next the steps that read on. evidence says in sentences made from the run's counts what was established: what is missing, by name, first; the list the users come from and whether it holds as many usages as SAP counts; how many active sources were read of how many; how many lines were found and in which statements; and where the knowledge ends — the search covers SAP's list alone. counts: targets, users, edges, gaps, boundary. cautions is there only where one applies, with its number of lines: names that stand in a literal alone, lines of SAP's whose statement is unknown. The bounds of a statement are its own, from its periods, its chain colon and commas, its literals and comments; of a chain (INCLUDE: a, b.) a row has the lines of the keyword up to the colon and those of the part the use is in, left_out { first_line, last_line }. note covers a line of SAP's whose source went unread, a use outside code, a CDS source, native SQL. Where the overview is there, stored_in and next send to it first, then to the package or object needed. A record in pieces: each piece the record's other members with first, last and its list's items from first to last, halved until the store takes each (an empty list has zero pieces); the pieces' list carries not_stored too; a slice of call-graph and of dependency-graph is stored so too. graph_uri's record is <targets> / reverse dependency graph, <targets> the corpus's name or the first target; lines says how the lines were found, in words; by_depth the targets and users of each hop. A node is { id, type, name, package, depth, in_development, boundary }, a part of a Web Dynpro component named <COMPONENT>|<NAME>; an edge exists per line a user uses a target on (a use outside code, in a table or a data element, lacks the last five members and is a use, outside the gaps). The gaps by code: where_used_unserved (the corpus's enhancements SAP serves zero where-used lists for, a class enhancement; one gap names them), target_not_found, where_used_failed (SAP refused the list), usages_missing (SAP counts more usages than its list holds), user_unresolved (a usage SAP names zero objects for), package_lookup_failed (a user's or the first target's package lookup failed), lines_failed (the line read was refused, for the usages it was refused for) and line_absent (a usage lacking a line, or a statement SAP gave lacking one), the last two with the user and the addresses of its usages; and the gaps of the corpus index or the development it was given, as they state them.",
+ *   "description": "{ summary, data }. data: { uses }: { target, uses } each, one row per use as in uses_uri; empty where no user is named. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. What was found and how it was established (evidence), counts, and the URIs. uses_uri, where one target has users: all its uses, one row per use in the order of SAP's list, each { type, name, package, program, include, line, code, before, after } (a function module with its function_group): program, of a program or an include, names the program itself or the one main program SAP's list names with the include, which can be part of others too (the include's own name where SAP names no other); include is there where it is not the object itself; package_of names the main program whose package is given, where SAP names none for the include; code is the source's own line at that number, before and after the other lines of its statement, each { line, text }, absent where the statement is that line alone; left_out names the lines between that belong to other parts of a chain; note says what is not known. overview_uri, where there are several targets or packages: read it first: each target with its counts and the URI of its rows, and of its rows by the users' package, each with its size in characters; uses_uri is then the source for a script or a table a script makes. gaps_uri, where something is missing: what and why. graph_uri: the whole record for a script, JSON { targets, development, lines, nodes, edges, gaps, by_depth }, a node of a program or an include with its program, each edge { target, user, package, include, line, statement, element, found_by }, in_development true in lines the development modified in a standard object: line the number in the include, null with line_in_element (SAP's number, which may count from the start of element, a method) where the include's is not known; found_by 'name' (the line names the target), 'sap' (SAP's own line) or null (a use not in code, or a gap). graph_parts, where the store refused that record whole for its bound of one resource (not_stored: graph_not_stored with the store's words; graph_uri is then absent): the URIs of its parts in order, the first the record without its edges (where the store refused that too, without its nodes, gaps and edges, then its nodes and its gaps in { first, last, nodes } and { first, last, gaps } parts), each next { first, last, edges }, the edges first to last of it. A list of uses, the gaps or the overview the store refused whole is at its URI in pieces, { description, parts }: the URIs of its parts in order. not_stored also names each item the store refused alone (piece_not_stored), left out.  resources lists the resources to read first with a line saying what each holds, and next the steps that read on. evidence says in sentences made from the run's counts what was established: what is missing, by name, first; the list the users come from and whether it holds as many usages as SAP counts; how many active sources were read of how many; how many lines were found and in which statements; and where the knowledge ends — the search covers SAP's list alone. counts: targets, users, edges, gaps, boundary. cautions is there only where one applies, with its number of lines: names that stand in a literal alone, lines of SAP's whose statement is unknown. The bounds of a statement are its own, from its periods, its chain colon and commas, its literals and comments; of a chain (INCLUDE: a, b.) a row has the lines of the keyword up to the colon and those of the part the use is in, left_out { first_line, last_line }. note covers a line of SAP's whose source went unread, a use outside code, a CDS source, native SQL. Where the overview is there, stored_in and next send to it first, then to the package or object needed. A record in pieces: each piece the record's other members with first, last and its list's items from first to last, halved until the store takes each (an empty list has zero pieces); the pieces' list carries not_stored too; a slice of call-graph and of dependency-graph is stored so too. graph_uri's record is <targets> / reverse dependency graph, <targets> the corpus's name or the first target; lines says how the lines were found, in words; by_depth the targets and users of each hop. A node is { id, type, name, package, depth, in_development, boundary }, a part of a Web Dynpro component named <COMPONENT>|<NAME>; an edge exists per line a user uses a target on (a use outside code, in a table or a data element, lacks the last five members and is a use, outside the gaps). The gaps by code: where_used_unserved (the corpus's enhancements SAP serves zero where-used lists for, a class enhancement; one gap names them), target_not_found, where_used_failed (SAP refused the list), usages_missing (SAP counts more usages than its list holds), user_unresolved (a usage SAP names zero objects for), package_lookup_failed (a user's or the first target's package lookup failed), lines_failed (the line read was refused, for the usages it was refused for) and line_absent (a usage lacking a line, or a statement SAP gave lacking one), the last two with the user and the addresses of its usages; and the gaps of the corpus index or the development it was given, as they state them.",
  *   "properties": {
  *     "summary": {
  *       "type": "object",
@@ -60,34 +60,18 @@
  *   "required": ["summary", "data"]
  * }
  * @purpose Finds every user of an object, each use with its place in the code, and inside a development who uses the users.
- * @calls ReadResource
- * @calls GetWhereUsed
- * @calls [CreateReadEnvelope]
- * @calls [ExecuteReadEnvelope]
- * @calls [GetClass]
- * @calls [GetInterface]
- * @calls [GetProgram]
- * @calls [GetInclude]
- * @calls [GetFunctionGroup]
- * @calls [GetFunctionInclude]
- * @calls [GetFunctionModule]
- * @calls [GetLocalDefinitions]
- * @calls [GetLocalTypes]
- * @calls [GetLocalMacros]
- * @calls [GetLocalTestClass]
- * @calls [GetTypeGroup]
- * @calls [GetDdl]
- * @calls [GetBehaviorDefinition]
- * @calls [GetMetadataExtension]
- * @calls [GetServiceDefinition]
- * @calls DescribeByList
- * @calls GetPackage
- * @calls ReadTransportObjects
- * @calls GetObjectVersions
- * @calls WriteResource
+ * @calls HandlerResource read
+ * @calls HandlerSearch where_used
+ * @calls [HandlerBatch]
+ * @calls HandlerSearch search_object
+ * @calls HandlerRead versions
+ * @calls HandlerRead PACKAGE
+ * @calls [HandlerRead]
+ * @calls HandlerRead TRANSPORT
+ * @calls HandlerResource write
  * @route adt
  * @route library
- * @set core
+ * @set compact
  * @group analysis
  */
 
@@ -117,12 +101,12 @@ function textOf(answer) {
  * to raise). Any other refusal is an error.
  */
 async function storedAs(text, description, key) {
-  const answer = await mcp.call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
+  const answer = await mcp.call('HandlerResource', { action: 'write', kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
   const words = textOf(answer);
   if (!answer.isError) return { uri: JSON.parse(words).uri };
   const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
   if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
-  throw new Error(`WriteResource: ${words}`);
+  throw new Error(`HandlerResource write: ${words}`);
 }
 
 /** The gap of a whole graph the store refused: `held` names the resources that hold it instead. */
@@ -234,6 +218,70 @@ function balancedGroups(items, count) {
   return groups;
 }
 
+/**
+ * `answers` with the numbered answers of `sent` in the `places` (number →
+ * index) of the reads recorded: each with its structured part, which `sent`
+ * carries beside the texts — of a single answer as its own. A read with no
+ * answer has an error.
+ */
+function placed(answers, places, sent) {
+  const refusal = (error) => ({ isError: true, content: [{ type: 'text', text: typeof error === 'string' ? error : JSON.stringify(error) }] });
+  const entries = JSON.parse(textOf(sent));
+  const beside = sent.structuredContent;
+  const structured = new Map(
+    entries.length === 1
+      ? [[entries[0].number, beside]]
+      : (beside?.answers ?? []).map((each) => [each.number, each.structuredContent]),
+  );
+  for (const at of places.values()) answers[at] = refusal('no answer');
+  for (const { number, error, ...answer } of entries) {
+    answers[places.get(number)] = error === undefined ? { ...answer, structuredContent: structured.get(number) } : refusal(error);
+  }
+  return answers;
+}
+
+/**
+ * The answers of `reads` ({ tool, input }), in order, read together on
+ * `key`: recorded in that key's batch, which is sent once. A read refused as
+ * it was recorded has its refusal; undefined where the batch itself was
+ * refused.
+ */
+async function readTogether(reads, key) {
+  const batch = (input) => mcp.call('HandlerBatch', input, { session: key });
+  if ((await batch({ action: 'begin' })).isError) return undefined;
+  const answers = [];
+  const places = new Map();
+  for (const { tool, input } of reads) {
+    const answer = await mcp.call(tool, input, { session: key });
+    // A recorded call is numbered in its order, from 1; a refused one is not recorded.
+    if (!answer.isError) places.set(places.size + 1, answers.length);
+    answers.push(answer);
+  }
+  const ended = await batch({ action: 'end' });
+  if (places.size === 0) return answers;
+  if (ended.isError) return undefined;
+  const sent = await batch({ action: 'answers', numbers: [...places.keys()] });
+  return sent.isError ? undefined : placed(answers, places, sent);
+}
+
+/**
+ * The answers of `reads` ({ tool, input }), in order. They are divided evenly
+ * over the keys 0..parallel-1, each key's read together in one request; by
+ * themselves where a key has one, or where such a request is refused whole.
+ * Called only where no other work of the run holds a key.
+ */
+async function readMany(reads) {
+  const groups = balancedGroups(reads, Math.min(parallel, reads.length));
+  const answered = await inLanes(groups, async (group, key) => {
+    const together = group.length > 1 ? await readTogether(group, key) : undefined;
+    if (together !== undefined) return together;
+    const answers = [];
+    for (const { tool, input } of group) answers.push(await mcp.call(tool, input, { session: key }));
+    return answers;
+  });
+  return answered.flat();
+}
+
 /** What a read of `tool` answered: { read }, its data, or { failed }, why it has none. */
 function settled(tool, answer, dataIn = dataOf) {
   try {
@@ -304,63 +352,28 @@ const READ_TYPES = { CLAS: 'CLAS/OC', INTF: 'INTF/OI', PROG: 'PROG/P', FUGR: 'FU
 const CLASS_PARTS = new Set(['METH', 'CPUB', 'CPRO', 'CPRI', 'CLSD', 'CINC', 'CDEF', 'CLAS']);
 
 /**
- * Each wanted name's object, the names of one hop described in one call
- * (`DescribeByList`, the set's batch form): `{ wanted, target }`, target
- * undefined where nothing of that name was found; `{ wanted, failed }` for a
- * name whose search SAP refused, and for every name when the call failed.
+ * Each wanted name's object, one search per name, read together
+ * (`readMany`): `{ wanted, target }`,
+ * target undefined where nothing of that name was found; `{ wanted,
+ * failed }` where its search failed.
  */
 async function resolveAll(searches) {
-  if (searches.length === 0) return [];
-  let entries;
-  try {
-    const answer = await mcp.call(
-      'DescribeByList',
-      {
-        objects: searches.map((search) => ({
-          name: search.name,
-          ...(typeOfSearch(search) === undefined ? {} : { type: typeOfSearch(search) }),
-        })),
-        detail: 'medium',
+  const answers = await readMany(
+    searches.map((search) => ({
+      tool: 'HandlerSearch',
+      input: {
+        action: 'search_object',
+        query: search.name,
+        ...(typeOfSearch(search) === undefined ? {} : { object_type: typeOfSearch(search) }),
+        detail: 'full',
       },
-      { session: 0 },
-    );
-    if (answer.isError) throw new Error(`DescribeByList: ${textOf(answer)}`);
-    entries = answer.content
-      .filter((entry) => entry.type === 'text')
-      .map((entry) => JSON.parse(entry.text));
-  } catch (error) {
-    const failed = String(error?.message ?? error);
-    return searches.map((search) => ({ wanted: search, failed }));
-  }
-  // Each entry: { name, results: [ { adtcore:objectReferences: { adtcore:objectReference } } ] }.
-  const hitsByName = new Map();
-  const refused = new Map();
-  for (const entry of entries) {
-    const hits = [];
-    for (const result of entry.results ?? []) {
-      const found = result?.['adtcore:objectReferences']?.['adtcore:objectReference'];
-      for (const reference of Array.isArray(found) ? found : found === undefined ? [] : [found]) {
-        const fields = reference?.['@'] ?? {};
-        hits.push({
-          object_type: fields['adtcore:type'],
-          object_name: String(fields['adtcore:name'] ?? '').toUpperCase(),
-          uri: fields['adtcore:uri'],
-          package: fields['adtcore:packageName'],
-        });
-      }
-    }
-    const name = String(entry.name ?? '').toUpperCase();
-    if (entry.error !== undefined) refused.set(name, `DescribeByList: ${JSON.stringify(entry.error)}`);
-    hitsByName.set(name, [...(hitsByName.get(name) ?? []), ...hits]);
-  }
-  return searches.map((search) => {
-    const target = targetOfHit(
-      search,
-      (hitsByName.get(search.name) ?? []).filter((hit) => hit.object_name === search.name),
-    );
-    return target === undefined && refused.has(search.name)
-      ? { wanted: search, failed: refused.get(search.name) }
-      : { wanted: search, target };
+    })),
+  );
+  return searches.map((search, at) => {
+    const { read, failed } = settled('HandlerSearch', answers[at]);
+    if (read === undefined) return { wanted: search, failed };
+    const hits = read.items.filter((item) => String(item.object_name ?? '').toUpperCase() === search.name);
+    return { wanted: search, target: targetOfHit(search, hits) };
   });
 }
 
@@ -378,8 +391,8 @@ async function packageOf(name, key) {
   let facts;
   try {
     const read = await call(
-    'GetPackage',
-      { package_name: name, detail: 'medium' },
+    'HandlerRead',
+      { object_type: 'PACKAGE', object_name: name, part: 'metadata', detail: 'medium' },
       key,
     );
     const metadata = read.metadata ?? read;
@@ -477,12 +490,14 @@ function incompleteOf(read, number) {
  * request itself was not read.
  */
 async function transportsObjects(numbers) {
-  const answers = await inLanes(numbers, async (number, key) =>
-    settled(
-      'ReadTransportObjects',
-      await mcp.call('ReadTransportObjects', { transport_number: number, detail: 'medium' }, { session: key }),
-    ),
-  );
+  const answers = (
+    await readMany(
+      numbers.map((number) => ({
+        tool: 'HandlerRead',
+        input: { object_type: 'TRANSPORT', object_name: number, detail: 'medium' },
+      })),
+    )
+  ).map((answer) => settled('HandlerRead', answer));
   const transports = answers.map(({ read, failed }, at) => {
     const number = numbers[at];
     if (read === undefined) {
@@ -585,13 +600,13 @@ const developmentEntry = (development) => ({
   requested: [...development.requested].sort(),
 });
 
-/** The requests in the root's version history (GetObjectVersions): none for a type without one. */
+/** The requests in the root's version history (HandlerRead part versions): none for a type without one. */
 async function transportsOf(root) {
-  const kinds = { 'CLAS/OC': 'class', 'INTF/OI': 'interface', 'PROG/P': 'program' };
+  const kinds = { 'CLAS/OC': 'CLASS', 'INTF/OI': 'INTERFACE', 'PROG/P': 'PROGRAM' };
   const kind = kinds[root.type];
   if (kind === undefined) return [];
   try {
-    const read = await call('GetObjectVersions', { object_type: kind, object_name: root.name, detail: 'medium' }, 0);
+    const read = await call('HandlerRead', { object_type: kind, object_name: root.name, part: 'versions', detail: 'medium' }, 0);
     return [
       ...new Set(
         (read.versions ?? [])
@@ -612,7 +627,7 @@ async function transportsOf(root) {
  * keeps them; its gaps are this one's too.
  */
 async function developmentFrom(uri) {
-  const read = JSON.parse((await call('ReadResource', { uri }, 0)).text);
+  const read = JSON.parse((await call('HandlerResource', { action: 'read', uri }, 0)).text);
   const entry = read.development;
   if (entry === undefined || entry === null) throw new Error(`${uri}: this resource names no development`);
   for (const each of read.request_entries ?? []) requestEntries.push(each);
@@ -657,6 +672,20 @@ const TARGET_TYPES = {
   DDLS: 'DDLS/DF',
 };
 
+/**
+ * A target as HandlerSearch's where_used names it: a function module's
+ * group in `parent_name`, the holder of text elements in `parent_type`
+ * (PROG for a program, FUGR for a function group).
+ */
+const whereUsedItem = ({ object_type, object_name, container }) => {
+  const bar = String(object_name).indexOf('|');
+  return {
+    object_type,
+    ...(bar < 0 ? { object_name } : { parent_name: object_name.slice(0, bar), object_name: object_name.slice(bar + 1) }),
+    ...(container === undefined ? {} : { parent_type: container === 'program' ? 'PROG' : 'FUGR' }),
+  };
+};
+
 /** A where-used target: { object_type, object_name }, a function module as GROUP|FM, text elements with their `container`. */
 const targetKey = (target) => `${target.object_type} ${target.object_name}${target.container === undefined ? '' : ` (${target.container})`}`;
 /** Whose text elements a target PROG/PX names. */
@@ -693,7 +722,7 @@ const roots = [];
 const unsearched = [];
 let indexDevelopment;
 if (args.index !== undefined) {
-  const index = JSON.parse((await call('ReadResource', { uri: args.index }, 0)).text);
+  const index = JSON.parse((await call('HandlerResource', { action: 'read', uri: args.index }, 0)).text);
   label = index.corpus;
   indexDevelopment = index.development;
   // What the corpus lacks may be a target, or a user, that is not here.
@@ -706,7 +735,7 @@ if (args.index !== undefined) {
   const read = index.objects.filter((object) => object.depth === 0 || object.in_development === true);
   const groups = read.filter((object) => object.object_type === 'FUGR/F');
   const groupData = await inLanes(groups, async (object, key) =>
-    JSON.parse((await call('ReadResource', { uri: object.uri }, key)).text),
+    JSON.parse((await call('HandlerResource', { action: 'read', uri: object.uri }, key)).text),
   );
   for (const object of read) {
     if (object.object_type === 'FUGR/F') continue;
@@ -935,8 +964,8 @@ async function linesOf(usages) {
   await inLanes(packs, async (pack, key) => {
     try {
       const found = await call(
-        'GetWhereUsed',
-        { object_identifiers: pack, detail: 'full' },
+        'HandlerSearch',
+        { action: 'where_used', object_identifiers: pack, detail: 'full' },
         key,
       );
       for (const item of found.queries[0].items) {
@@ -986,10 +1015,9 @@ function mainProgramOf(group) {
 
 /**
  * The read that answers a source, by the source's address: `{ source, include, address,
- * tool, input, together, cds }`, `source` the same for one source however
- * its address is spelled, `include` the name of the include it is, `together` false for a read SAP's envelope does not
- * record (the class's local includes, the type groups, and the function modules,
- * whose group is checked first), `plain` for one that answers the text alone, `cds` for a source in CDS words. Undefined where no tool
+ * tool, input, together, cds }`, `source` the same for one source however its
+ * address is spelled, `include` the name of the include it is, `together` false for a read batch mode does not
+ * record (the function modules, whose group is checked first), `cds` for a source in CDS words. Undefined where no tool
  * reads the address (a Web Dynpro controller, an enhancement, …).
  */
 function readOf(address) {
@@ -1004,56 +1032,51 @@ function readOf(address) {
       }
     });
   const main = address.endsWith('/source/main') ? address : `${address}/source/main`;
-  const sourceKey = (tool, input) => `${tool} ${JSON.stringify(input)}`;
-  const read = (tool, input, more) => ({
-    source: sourceKey(tool, input),
+  const read = (object_type, input, more) => ({
+    source: `${object_type} ${JSON.stringify(input)}`,
     include: name,
     address: main,
-    tool,
-    input,
+    tool: 'HandlerRead',
+    input: { object_type, part: 'source', ...input },
     together: true,
-    plain: false,
     cds: false,
     ...more,
   });
   switch (`${area} ${kind}`) {
     case 'OO CLASSES': {
       if (part !== 'INCLUDES' || inner === 'MAIN') {
-        return read('GetClass', { class_name: name }, { address: `${address.split('/').slice(0, 7).join('/')}/source/main` });
+        return read('CLASS', { object_name: name }, { address: `${address.split('/').slice(0, 7).join('/')}/source/main` });
       }
-      const tool = {
-        DEFINITIONS: 'GetLocalDefinitions',
-        IMPLEMENTATIONS: 'GetLocalTypes',
-        MACROS: 'GetLocalMacros',
-        TESTCLASSES: 'GetLocalTestClass',
+      const type = {
+        DEFINITIONS: 'definitions',
+        IMPLEMENTATIONS: 'implementations',
+        MACROS: 'macros',
+        TESTCLASSES: 'testclasses',
       }[inner];
-      return tool === undefined ? undefined : read(tool, { class_name: name }, { include: `${name} (${inner.toLowerCase()})`, address });
+      return type === undefined ? undefined : read('CLASS', { object_name: name, include: type }, { include: `${name} (${inner.toLowerCase()})`, address });
     }
     case 'OO INTERFACES':
-      return read('GetInterface', { interface_name: name });
+      return read('INTERFACE', { object_name: name });
     case 'PROGRAMS PROGRAMS':
-      return read('GetProgram', { program_name: name });
+      return read('PROGRAM', { object_name: name });
     case 'PROGRAMS INCLUDES':
-      return read('GetInclude', { include_name: name });
+      return read('INCLUDE', { object_name: name });
     case 'FUNCTIONS GROUPS':
-      if (part === 'INCLUDES') {
-        // SAP serves an include of a group under the includes too: the same source.
-        return read('GetFunctionInclude', { function_group_name: name, include_name: inner }, { include: inner, source: sourceKey('GetInclude', { include_name: inner }) });
-      }
+      if (part === 'INCLUDES') return read('INCLUDE', { object_name: inner }, { include: inner });
       if (part === 'FMODULES') {
-        return read('GetFunctionModule', { function_group_name: name, function_module_name: inner }, { include: inner, together: false });
+        return read('FUNCTION_MODULE', { object_name: inner, parent_name: name }, { include: inner, together: false });
       }
-      return read('GetFunctionGroup', { function_group_name: name }, { include: mainProgramOf(name) });
+      return read('FUNCTION_GROUP', { object_name: name }, { include: mainProgramOf(name) });
     case 'BO BEHAVIORDEFINITIONS':
-      return read('GetBehaviorDefinition', { behavior_definition_name: name }, { cds: true });
+      return read('BEHAVIOR_DEFINITION', { object_name: name }, { cds: true });
     case 'DDIC TYPEGROUPS':
-      return read('GetTypeGroup', { type_group_name: name }, { together: false, plain: true });
+      return read('TYPE_GROUP', { object_name: name });
     case 'DDIC DDL':
-      return read('GetDdl', { ddl_name: part }, { include: part, cds: true });
+      return read('DDL', { object_name: part }, { include: part, cds: true });
     case 'DDIC DDLX':
-      return read('GetMetadataExtension', { metadata_extension_name: part }, { include: part, cds: true });
+      return read('METADATA_EXTENSION', { object_name: part }, { include: part, cds: true });
     case 'DDIC SRVD':
-      return read('GetServiceDefinition', { service_definition_name: part }, { include: part, cds: true });
+      return read('SERVICE_DEFINITION', { object_name: part }, { include: part, cds: true });
     default:
       return undefined;
   }
@@ -1356,34 +1379,11 @@ function sitesIn(source, read, target) {
 /** The key of one source read for one target. */
 const readKey = (target, source) => JSON.stringify([targetKey(target), source]);
 
-/** The sources in the numbered answers of `recorded` (number → read), by their `source`; an answer that failed has none. */
-function sourcesIn(answer, recorded) {
-  const texts = new Map();
-  if (answer.isError) return texts;
-  for (const entry of JSON.parse(textOf(answer))) {
-    const read = recorded.get(entry.number);
-    if (read === undefined || entry.error !== undefined || entry.isError) continue;
-    texts.set(read.source, JSON.parse(textOf(entry)).source);
-  }
-  return texts;
-}
-
-/** The sources of `reads` by their `source`, read together on `key`: recorded into one read envelope, which is sent once. */
-async function readTogether(reads, key) {
-  const { envelope_handle } = await call('CreateReadEnvelope', {}, key);
-  const recorded = new Map();
-  for (const read of reads) {
-    const answer = await mcp.call(read.tool, { ...read.input, envelope_handle }, { session: key });
-    if (!answer.isError) recorded.set(JSON.parse(textOf(answer)).number, read);
-  }
-  return sourcesIn(await mcp.call('ExecuteReadEnvelope', { envelope_handle }, { session: key }), recorded);
-}
 
 /** The source one read answers by itself, on `key`. */
 async function readAlone(read, key) {
   const answer = await mcp.call(read.tool, read.input, { session: key });
-  if (answer.isError) return undefined;
-  return read.plain ? textOf(answer) : JSON.parse(textOf(answer)).source;
+  return answer.isError ? undefined : JSON.parse(textOf(answer)).source;
 }
 
 /**
@@ -1416,7 +1416,10 @@ async function linesByName(pairs) {
   if (together.length > 0) {
     await inLanes(balancedGroups(together, Math.min(parallel, together.length)), async (group, key) => {
       try {
-        for (const [source, text] of await readTogether(group, key)) texts.set(source, text);
+        const answers = (await readTogether(group, key)) ?? [];
+        answers.forEach((answer, at) => {
+          if (!answer.isError) texts.set(group[at].source, JSON.parse(textOf(answer)).source);
+        });
       } catch {
         // Not read: SAP is asked for the lines.
       }
@@ -1645,8 +1648,8 @@ for (let depth = 1; level.length > 0 && (depthLimit === undefined || depth <= de
   const answered = await inLanes(groups, async (group, key) => {
     try {
       const found = await call(
-        'GetWhereUsed',
-        { objects: group.map(({ object_type, object_name, container }) => ({ object_type, object_name, ...(container === undefined ? {} : { container }) })), detail: 'full' },
+        'HandlerSearch',
+        { action: 'where_used', objects: group.map(whereUsedItem), detail: 'full' },
         key,
       );
       return { queries: found.queries };

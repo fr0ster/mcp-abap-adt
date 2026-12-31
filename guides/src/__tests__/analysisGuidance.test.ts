@@ -54,7 +54,7 @@ const FULL = stubLibrary([
   'call-graph',
   'dependency-graph',
   'excerpt',
-  'impact',
+  'where-used',
 ]);
 
 function textOf(

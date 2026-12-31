@@ -35,10 +35,10 @@ describe('the shipped scripts’ headers', () => {
           'dependency-graph',
           'development',
           'development-overview',
-          'examine-change',
           'excerpt',
-          'impact',
+          'impact-analysis',
           'read-sapscript-form',
+          'where-used',
         ],
         set,
       );

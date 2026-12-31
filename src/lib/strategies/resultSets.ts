@@ -286,8 +286,9 @@ export const READING_BY_SLOT = {
   checkVariants: structured,
 
   // Arrived with adt-clients 50.1.0, on the ATC check catalogue
-  // (`atcCheckCatalogueDocuments`), which no tool reads yet: the document as
-  // it came, the set's own shipped reading (`checkDefaults` answers JSON).
+  // (`atcCheckCatalogueDocuments`), which `GetATCChecks` reads through a set
+  // of its own: the document as it came, the set's own shipped reading
+  // (`checkDefaults` answers JSON).
   formTemplate: verbatim,
   checkDefaults: verbatim,
 

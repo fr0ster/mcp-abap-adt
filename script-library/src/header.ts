@@ -36,10 +36,12 @@
  *  * @purpose <one sentence>          (what it does, for the catalog: at
  *                                       most 160 characters, opening with
  *                                       a verb, ending with a full stop)
- *  * @route <name>: <means>, …[; when <words>]
+ *  * @route <name>, or <name>: <means>, …[; when <words>]
  *                                      (one per way it can take, in its
  *                                       order of preference; <name> the
- *                                       route its answer names; a means is
+ *                                       route its answer names in `routes`,
+ *                                       alone where it needs only the tools
+ *                                       @calls names; a means is
  *                                       `tool <Tool>` served to scripts,
  *                                       `rfc <MODULE>` on the RFC allow
  *                                       list, or `temporary-class`: a
@@ -102,9 +104,12 @@ export type RouteMeans =
 
 /** One way a script can take (`@route`): its name, what it needs, the case it alone serves. */
 export interface LibraryRoute {
-  /** The route its answer names (`route`). */
+  /** The route its answer names in `routes`; `a+b` names two taken together, each by itself there. */
   readonly name: string;
-  /** Every means the route needs, all of them given. */
+  /**
+   * Every means the route needs, all of them given; empty where it needs
+   * nothing but the tools `@calls` names (`@route <name>` alone).
+   */
   readonly needs: readonly RouteMeans[];
   /** The case the route alone serves, in words; absent, every case. */
   readonly when?: string;
@@ -158,8 +163,7 @@ export interface LibraryHeader {
   readonly purpose?: string;
   /**
    * The ways it can take (`@route`), in its order of preference: it takes
-   * the first whose means the server gives. Empty where the header declares
-   * one way alone and that way only reads.
+   * the first whose means the server gives.
    */
   readonly routes: readonly LibraryRoute[];
   /**
@@ -372,13 +376,15 @@ function needsOf(
   return needs;
 }
 
-/** A `@route`'s text read: `<name>: <means>, …[; when <words>]`; `undefined` where it is not that. */
+/** A `@route`'s text read: `<name>` alone, or `<name>: <means>, …[; when <words>]`; `undefined` where it is neither. */
 function routeOf(
   text: string,
   writes: readonly string[],
 ): LibraryRoute | undefined {
   const colon = text.indexOf(':');
-  if (colon === -1) return undefined;
+  if (colon === -1) {
+    return isRouteName(text) ? { name: text, needs: [] } : undefined;
+  }
   const name = text.slice(0, colon).trim();
   const rest = text.slice(colon + 1);
   const at = rest.indexOf(';');
@@ -508,7 +514,7 @@ export function parseHeader(
     if (tag.name !== 'route') continue;
     const route = routeOf(tag.text, rfc.writes);
     if (route === undefined) {
-      problems.push('@route is <name>: <means>, …[; when <words>]');
+      problems.push('@route is <name>, or <name>: <means>, …[; when <words>]');
       continue;
     }
     if (routes.some((each) => each.name === route.name)) {

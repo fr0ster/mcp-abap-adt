@@ -191,6 +191,8 @@ const ALSO_SHARED: Record<string, string> = {
 
 /** `handleGet*` handlers with a metadata read the batch does not use, and why. */
 const EXCLUDED: Record<string, string> = {
+  'atc/high/handleGetCheckVariant.ts':
+    "a check variant's document, read typed; the package walk does not read check variants, so the batch has no read of the type",
   'behavior_implementation/high/handleGetBehaviorImplementation.ts':
     "the behavior pool's class metadata; the walks list it as its class",
   'enhancement/readonly/handleGetEnhancementImpl.ts':

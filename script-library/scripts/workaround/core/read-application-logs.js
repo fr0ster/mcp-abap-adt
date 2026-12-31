@@ -19,7 +19,7 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { logs: [{ number, object, subobject, external_id, time, user, transaction, program, message_count, messages: [{ type, message, text, variables? }], unread? } or { number, missing }], route, class_name?, deleted?, delete_failed?, incomplete?, detail_refused? }: the logs found, each with its messages in order (the message type, the message as ID/number, its text; variables, the message's four variables, where the module answered no text); unread says that fewer messages came than the log's header counts; a log asked for in lognumbers that was not found is { number, missing }; detail_refused is the refusal of BAPI_APPLICATIONLOG_GETDETAIL, the logs that came answered beside it; route is sql, sql+rfc, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each application log with its messages a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+ *   "description": "The result, JSON { logs: [{ number, object, subobject, external_id, time, user, transaction, program, message_count, messages: [{ type, message, text, variables? }], unread? } or { number, missing }], routes, class_name?, deleted?, delete_failed?, incomplete?, detail_refused? }: the logs found, each with its messages in order (the message type, the message as ID/number, its text; variables, the message's four variables, where the module answered no text); unread says that fewer messages came than the log's header counts; a log asked for in lognumbers that was not found is { number, missing }; detail_refused is the refusal of BAPI_APPLICATIONLOG_GETDETAIL, the logs that came answered beside it; routes are those the logs were read by: sql their headers and, without a class, rfc their messages; temporary-class the rest; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each application log with its messages a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -27,14 +27,14 @@
  *     "counts": {"type": "object"},
  *     "stored": {"type": "integer"},
  *     "refused": {"type": "array"},
- *     "route": {"type": "string"},
+ *     "routes": {"type": "array", "items": {"enum": ["sql", "rfc", "temporary-class"]}},
  *     "class_name": {"type": "string"},
  *     "deleted": {"type": "boolean"},
  *     "delete_failed": {"type": "string"},
  *     "incomplete": {"type": "array"},
  *     "detail_refused": {"type": "string"}
  *   },
- *   "required": ["stored_in", "resources", "next", "counts", "stored"]
+ *   "required": ["routes", "stored_in", "resources", "next", "counts", "stored"]
  * }
  * @purpose Reads application logs (SLG1) with their messages, by log number or by log object, subobject, external number, date and user.
  * @calls [CreateClass]
@@ -46,8 +46,8 @@
  * @calls WriteResource
  * @rfc [BAPI_APPLICATIONLOG_GETDETAIL]
  * @route sql+rfc: tool GetSqlQuery, rfc BAPI_APPLICATIONLOG_GETDETAIL
- * @route sql+helper-class: tool GetSqlQuery, temporary-class
- * @route helper-class: temporary-class
+ * @route sql+temporary-class: tool GetSqlQuery, temporary-class
+ * @route temporary-class: temporary-class
  * @kind onprem
  * @tables BALHDR
  * @set core
@@ -77,7 +77,7 @@ const UNITS = {
  * whole field) a session resource of its own, so a broad read is never
  * refused whole by the store's bound of one resource; and an index of the
  * units, each with its resource's URI and a line saying what it holds. The
- * model is answered the index, the counts and the run's facts (its route,
+ * model is answered the index, the counts and the run's facts (its routes,
  * the helper class). A unit the store refuses alone is named in `refused`
  * with the store's words, and the others are stored; an index the store
  * refuses whole is stored in halves until each part is taken.
@@ -611,10 +611,10 @@ function withMissing(logs, incomplete) {
 }
 
 /** The answer: the logs found and those missing, what was not read whole, the helper class. */
-function answered(logs, refused, helper, route, incomplete) {
+function answered(logs, refused, helper, routes, incomplete) {
   return stored({
     logs: withMissing(logs, incomplete),
-    route,
+    routes,
     ...(incomplete === undefined ? {} : { incomplete: [incomplete] }),
     ...(refused === undefined ? {} : { detail_refused: refused }),
     ...helper,
@@ -626,16 +626,16 @@ const className = helperName('RAL');
 if (read.refused !== undefined) {
   if (!temporary.allowed) throw lacking('the log headers (BALHDR)', ['the SQL read (GetSqlQuery: start the server with --enable-data-tools)', HELPER_WAY]);
   const { result, helper } = await inHelperClass(className, helperSource(className, undefined), 'Temporary: reads application logs', (output) => readOutput(output, undefined));
-  return answered(result.logs.filter(wanted), result.refused, helper, 'helper-class');
+  return answered(result.logs.filter(wanted), result.refused, helper, ['temporary-class']);
 }
 const listed = read.rows
   .map((row) => logOf(cell(row, 'LOGNUMBER'), cell(row, 'OBJECT'), cell(row, 'SUBOBJECT'), cell(row, 'EXTNUMBER'), cell(row, 'ALDATE'), cell(row, 'ALTIME'), cell(row, 'ALUSER'), cell(row, 'ALTCODE'), cell(row, 'ALPROG'), cell(row, 'MSG_CNT_AL')))
   .filter(wanted);
-if (listed.length === 0) return answered([], undefined, {}, 'sql', read.incomplete);
+if (listed.length === 0) return answered([], undefined, {}, ['sql'], read.incomplete);
 if (callable(DETAIL)) {
   const { logs, refused } = await messagesByRfc(listed);
-  return answered(logs, refused, {}, 'sql+rfc', read.incomplete);
+  return answered(logs, refused, {}, ['sql', 'rfc'], read.incomplete);
 }
 if (!temporary.allowed) throw lacking('the messages of the logs', [`${DETAIL} over RFC (an RFC destination whose allow list holds it)`, HELPER_WAY]);
 const { result, helper } = await inHelperClass(className, helperSource(className, listed), 'Temporary: reads application logs', (output) => readOutput(output, listed));
-return answered(result.logs, result.refused, helper, 'sql+helper-class', read.incomplete);
+return answered(result.logs, result.refused, helper, ['sql', 'temporary-class'], read.incomplete);

@@ -144,7 +144,7 @@ const parametersOf = (definition: ToolDefinition): string[] => {
  * silence. This one answers a feed with no argument; the compact profiler's list was the
  * other until the compact facade moved into `@mcp-abap-adt/compact-readonly-entries`.
  */
-const TAKES_NO_PARAMETERS = ['ListBackgroundRuns'];
+const TAKES_NO_PARAMETERS = ['GetATCCustomizing', 'ListBackgroundRuns'];
 
 describe('descriptions carry no incidental literals', () => {
   const tools = [

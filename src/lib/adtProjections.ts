@@ -327,8 +327,7 @@ export type TypeNameFor<P> = ServedCodeName<typeof TYPE_NAMES, P>;
  * The codes the interface tables list (interfaces-adt 34) that no tool of
  * this server serves yet: the application log objects and the application
  * job catalogs and templates (`APLO/TYP`, `SAJC`, `SAJT`),
- * fr0ster/mcp-abap-adt#404's, and the ATC check variant (`CHKV/TYP`, on
- * premise). Left out of every projection that lists codes
+ * fr0ster/mcp-abap-adt#404's. Left out of every projection that lists codes
  * from the tables (where-used, activation, every code of a table), so no
  * schema names them before their tools exist; each of those changes takes
  * its codes out of this list.
@@ -337,7 +336,6 @@ export const NOT_YET_SERVED = [
   'APLO/TYP',
   'SAJC',
   'SAJT',
-  'CHKV/TYP',
 ] as const satisfies readonly AdtTypeCode[];
 
 /** A code of {@link NOT_YET_SERVED}. */
@@ -352,7 +350,9 @@ export type NotYetServedCode = (typeof NOT_YET_SERVED)[number];
  * `getWhereUsed` codes but `TABL/DTT` — SAP serves no where-used for a
  * table's technical settings: `usageReferences?uri=/sap/bc/adt/ddic/db/settings/{t}`
  * answered 200 "Where-Used List is not supported for Technical Table
- * Settings.", 0 results, on premise and on the cloud (measured 2026-11-19).
+ * Settings.", 0 results, on premise and on the cloud (measured 2026-11-19) —
+ * and the ATC check variant's (`CHKV/TYP`), answered the same way (on
+ * premise, 2026-12-29).
  * `PROG/PX` names its container (`GetWhereUsed`'s `container`).
  */
 export type WhereUsedCode<V extends ProjectionVariant> = Exclude<
@@ -361,7 +361,10 @@ export type WhereUsedCode<V extends ProjectionVariant> = Exclude<
 >;
 
 /** The where-used codes GetWhereUsed leaves out ({@link WhereUsedCode}). */
-const NOT_WHERE_USED = ['TABL/DTT'] as const satisfies readonly AdtTypeCode[];
+const NOT_WHERE_USED = [
+  'TABL/DTT',
+  'CHKV/TYP',
+] as const satisfies readonly AdtTypeCode[];
 
 /** GetWhereUsed's `object_type` codes. */
 export const WHERE_USED_CODES = projected<
@@ -558,6 +561,7 @@ export const ACTIVATION_CODES = projected<
     'ENHS/XSB',
     'TYPE/DG',
     'SFPF/5F',
+    'CHKV/TYP',
     'PROG/PX',
     'CLAS/OCX',
   ],
@@ -737,6 +741,7 @@ export const COMPACT_ACTIVATE_ROUTES = {
   INCLUDE: 'PROG/I',
   TYPE_GROUP: 'TYPE/DG',
   ADOBE_FORM: 'SFPF/5F',
+  CHECK_VARIANT: 'CHKV/TYP',
   INTERFACE: 'INTF/OI',
   FUNCTION_GROUP: 'FUGR/F',
   TABLE: 'TABL/DT',
@@ -771,6 +776,7 @@ export const COMPACT_ACTIVATE = projected<
     'INCLUDE',
     'TYPE_GROUP',
     'ADOBE_FORM',
+    'CHECK_VARIANT',
     'INTERFACE',
     'FUNCTION_GROUP',
     'TABLE',
@@ -944,9 +950,10 @@ export const ATC_OBJECT_TYPES = projected<
  * source code plugin (`ENHO/XHH`), the one subtype whose feed and content
  * were measured. A class enhancement has no feed of its own: its code is in
  * two program includes, read as includes. The include (`PROG/I`), the
- * function group (`FUGR/F`, the function pool's main source) and the service
- * binding (`SRVB/SVB`, its content JSON text) are listed for versions on
- * premise only (interfaces-adt 34.5.0, measured 2026-12-14).
+ * function group (`FUGR/F`, the function pool's main source), the service
+ * binding (`SRVB/SVB`, its content JSON text) and the ATC check variant
+ * (`CHKV/TYP`, its content JSON text too) are listed for versions on
+ * premise only (interfaces-adt 34.5.0, measured 2026-12-14 and 2026-12-29).
  */
 export const VERSION_SOURCE_ROUTES = {
   class: { api: 'class', operation: 'versions' },
@@ -966,6 +973,7 @@ export const VERSION_SOURCE_ROUTES = {
   include: { api: 'include', operation: 'versions' },
   function_group: { api: 'functionGroup', operation: 'versions' },
   service_binding: { api: 'serviceBinding', operation: 'versions' },
+  check_variant: { api: 'checkVariant', operation: 'versions' },
 } as const satisfies Readonly<Record<string, AdtNeed>>;
 
 /**
@@ -1023,6 +1031,7 @@ export const VERSIONED_KINDS = projected<
     'include',
     'function_group',
     'service_binding',
+    'check_variant',
     'table_type',
     'domain',
     'data_element',
@@ -1081,6 +1090,7 @@ export const VERSION_SOURCE_KINDS = projected<
     'include',
     'function_group',
     'service_binding',
+    'check_variant',
   ],
   cloud: [
     'class',
@@ -1127,6 +1137,7 @@ export const COMPACT_CREATE_ROUTES = {
   INCLUDE: { api: 'include', operation: 'create' },
   TYPE_GROUP: { api: 'typeGroup', operation: 'create' },
   ADOBE_FORM: { api: 'adobeForm', operation: 'create' },
+  CHECK_VARIANT: { api: 'checkVariant', operation: 'create' },
   INTERFACE: { api: 'interface', operation: 'create' },
   FUNCTION_GROUP: { api: 'functionGroup', operation: 'create' },
   FUNCTION_MODULE: { api: 'functionModule', operation: 'create' },
@@ -1155,6 +1166,7 @@ const CREATE_ONPREM = [
   'INCLUDE',
   'TYPE_GROUP',
   'ADOBE_FORM',
+  'CHECK_VARIANT',
   'INTERFACE',
   'FUNCTION_GROUP',
   'FUNCTION_MODULE',
@@ -1172,14 +1184,15 @@ export const COMPACT_CREATE = projected<
   ServedName<'cloud', typeof COMPACT_CREATE_ROUTES>
 >()({
   onprem: CREATE_ONPREM,
-  // Adobe forms are served on premise only (the cloud's table lists no
-  // `SFPF/5F`).
+  // Adobe forms and check variants are served on premise only (the cloud's
+  // table lists no `SFPF/5F` and no `CHKV/TYP`).
   cloud: CREATE_ONPREM.filter(
     (member) =>
       member !== 'PROGRAM' &&
       member !== 'INCLUDE' &&
       member !== 'TYPE_GROUP' &&
-      member !== 'ADOBE_FORM',
+      member !== 'ADOBE_FORM' &&
+      member !== 'CHECK_VARIANT',
   ),
 });
 
@@ -1220,6 +1233,7 @@ export const COMPACT_READ_ROUTES = {
   CLASS_TEXT_ELEMENTS: { api: 'textElements', operation: 'read' },
   MESSAGE_CLASS: { api: 'messageClass', operation: 'readMetadata' },
   MESSAGE_CLASS_MESSAGE: { api: 'messageClassMessage', operation: 'read' },
+  CHECK_VARIANT: { api: 'checkVariant', operation: 'readMetadata' },
 } as const satisfies Readonly<Partial<Record<CompactObjectType, AdtNeed>>>;
 
 const READ_ONPREM = [
@@ -1258,6 +1272,7 @@ const READ_ONPREM = [
   'ENHANCEMENT_SPOT',
   'MESSAGE_CLASS',
   'MESSAGE_CLASS_MESSAGE',
+  'CHECK_VARIANT',
 ] as const;
 
 /**
@@ -1291,10 +1306,10 @@ export const COMPACT_READ = projected<
   ServedName<'cloud', typeof COMPACT_READ_ROUTES> | LongTextRead | TableRead
 >()({
   onprem: [...READ_ONPREM, ...LONG_TEXT_READS, ...TABLE_READS],
-  // Adobe forms are served on premise only (the cloud's table lists no
-  // `SFPF/5F`).
+  // Adobe forms and check variants are served on premise only (the cloud's
+  // table lists no `SFPF/5F` and no `CHKV/TYP`).
   cloud: [...READ_ONPREM, ...LONG_TEXT_READS, ...TABLE_READS].filter(
-    (member) => member !== 'ADOBE_FORM',
+    (member) => member !== 'ADOBE_FORM' && member !== 'CHECK_VARIANT',
   ),
 });
 
@@ -1320,6 +1335,7 @@ export const COMPACT_UPDATE_ROUTES = {
   INCLUDE: { api: 'include', operation: 'update' },
   TYPE_GROUP: { api: 'typeGroup', operation: 'update' },
   ADOBE_FORM: { api: 'adobeForm', operation: 'update' },
+  CHECK_VARIANT: { api: 'checkVariant', operation: 'updateMetadata' },
   INTERFACE: { api: 'interface', operation: 'update' },
   FUNCTION_MODULE: { api: 'functionModule', operation: 'update' },
   BEHAVIOR_DEFINITION: { api: 'behaviorDefinition', operation: 'update' },
@@ -1358,6 +1374,7 @@ const UPDATE_ONPREM = [
   'INCLUDE',
   'TYPE_GROUP',
   'ADOBE_FORM',
+  'CHECK_VARIANT',
   'INTERFACE',
   'FUNCTION_MODULE',
   'BEHAVIOR_DEFINITION',
@@ -1390,6 +1407,7 @@ export const COMPACT_UPDATE = projected<
       member !== 'INCLUDE' &&
       member !== 'TYPE_GROUP' &&
       member !== 'ADOBE_FORM' &&
+      member !== 'CHECK_VARIANT' &&
       member !== 'PROGRAM_TEXT_ELEMENTS',
   ),
 });
@@ -1415,6 +1433,7 @@ export const COMPACT_DELETE_ROUTES = {
   INCLUDE: { api: 'include', operation: 'delete' },
   TYPE_GROUP: { api: 'typeGroup', operation: 'delete' },
   ADOBE_FORM: { api: 'adobeForm', operation: 'delete' },
+  CHECK_VARIANT: { api: 'checkVariant', operation: 'delete' },
   INTERFACE: { api: 'interface', operation: 'delete' },
   FUNCTION_GROUP: { api: 'functionGroup', operation: 'delete' },
   FUNCTION_MODULE: { api: 'functionModule', operation: 'delete' },
@@ -1449,6 +1468,7 @@ const DELETE_ONPREM = [
   'INCLUDE',
   'TYPE_GROUP',
   'ADOBE_FORM',
+  'CHECK_VARIANT',
   'INTERFACE',
   'FUNCTION_GROUP',
   'FUNCTION_MODULE',
@@ -1470,14 +1490,15 @@ export const COMPACT_DELETE = projected<
   ServedName<'cloud', typeof COMPACT_DELETE_ROUTES>
 >()({
   onprem: DELETE_ONPREM,
-  // Adobe forms are served on premise only (the cloud's table lists no
-  // `SFPF/5F`).
+  // Adobe forms and check variants are served on premise only (the cloud's
+  // table lists no `SFPF/5F` and no `CHKV/TYP`).
   cloud: DELETE_ONPREM.filter(
     (member) =>
       member !== 'PROGRAM' &&
       member !== 'INCLUDE' &&
       member !== 'TYPE_GROUP' &&
-      member !== 'ADOBE_FORM',
+      member !== 'ADOBE_FORM' &&
+      member !== 'CHECK_VARIANT',
   ),
 });
 
@@ -1488,6 +1509,7 @@ export const COMPACT_LOCK_ROUTES = {
   INCLUDE: { api: 'include', operation: 'lock' },
   TYPE_GROUP: { api: 'typeGroup', operation: 'lock' },
   ADOBE_FORM: { api: 'adobeForm', operation: 'lock' },
+  CHECK_VARIANT: { api: 'checkVariant', operation: 'lock' },
   INTERFACE: { api: 'interface', operation: 'lock' },
   FUNCTION_GROUP: { api: 'functionGroup', operation: 'lock' },
   FUNCTION_MODULE: { api: 'functionModule', operation: 'lock' },
@@ -1517,6 +1539,7 @@ export const COMPACT_UNLOCK_ROUTES = {
   INCLUDE: { api: 'include', operation: 'unlock' },
   TYPE_GROUP: { api: 'typeGroup', operation: 'unlock' },
   ADOBE_FORM: { api: 'adobeForm', operation: 'unlock' },
+  CHECK_VARIANT: { api: 'checkVariant', operation: 'unlock' },
   INTERFACE: { api: 'interface', operation: 'unlock' },
   FUNCTION_GROUP: { api: 'functionGroup', operation: 'unlock' },
   FUNCTION_MODULE: { api: 'functionModule', operation: 'unlock' },
@@ -1548,6 +1571,7 @@ const LOCK_ONPREM = [
   'INCLUDE',
   'TYPE_GROUP',
   'ADOBE_FORM',
+  'CHECK_VARIANT',
   'INTERFACE',
   'FUNCTION_GROUP',
   'FUNCTION_MODULE',
@@ -1589,6 +1613,7 @@ export const COMPACT_LOCK = projected<
       member !== 'INCLUDE' &&
       member !== 'TYPE_GROUP' &&
       member !== 'ADOBE_FORM' &&
+      member !== 'CHECK_VARIANT' &&
       member !== 'PROGRAM_TEXT_ELEMENTS',
   ),
 });
@@ -1612,6 +1637,7 @@ export const COMPACT_UNLOCK = projected<
       member !== 'INCLUDE' &&
       member !== 'TYPE_GROUP' &&
       member !== 'ADOBE_FORM' &&
+      member !== 'CHECK_VARIANT' &&
       member !== 'PROGRAM_TEXT_ELEMENTS',
   ),
 });
@@ -1623,6 +1649,7 @@ export const COMPACT_VALIDATE_ROUTES = {
   INCLUDE: { api: 'include', operation: 'validate' },
   TYPE_GROUP: { api: 'typeGroup', operation: 'validate' },
   ADOBE_FORM: { api: 'adobeForm', operation: 'validate' },
+  CHECK_VARIANT: { api: 'checkVariant', operation: 'validate' },
   INTERFACE: { api: 'interface', operation: 'validate' },
   FUNCTION_GROUP: { api: 'functionGroup', operation: 'validate' },
   FUNCTION_MODULE: { api: 'functionModule', operation: 'validate' },
@@ -1648,6 +1675,7 @@ const VALIDATE_ONPREM = [
   'INCLUDE',
   'TYPE_GROUP',
   'ADOBE_FORM',
+  'CHECK_VARIANT',
   'INTERFACE',
   'FUNCTION_GROUP',
   'FUNCTION_MODULE',
@@ -1670,11 +1698,14 @@ export const COMPACT_VALIDATE = projected<
   ServedName<'cloud', typeof COMPACT_VALIDATE_ROUTES>
 >()({
   onprem: VALIDATE_ONPREM,
-  // Adobe forms are served on premise only (the cloud's table lists no
-  // `SFPF/5F`).
+  // Adobe forms and check variants are served on premise only (the cloud's
+  // table lists no `SFPF/5F` and no `CHKV/TYP`).
   cloud: VALIDATE_ONPREM.filter(
     (member) =>
-      member !== 'PROGRAM' && member !== 'INCLUDE' && member !== 'ADOBE_FORM',
+      member !== 'PROGRAM' &&
+      member !== 'INCLUDE' &&
+      member !== 'ADOBE_FORM' &&
+      member !== 'CHECK_VARIANT',
   ),
 });
 
@@ -1834,20 +1865,23 @@ const TABLE_CODE_LIST = [
   'TABL/DTT',
   'TYPE/DG',
   'SFPF/5F',
+  'CHKV/TYP',
   'PROG/PX',
   'CLAS/OCX',
 ] as const satisfies readonly AdtTypeCode[];
 
 /**
- * Every code of each variant's table. Adobe forms (`SFPF/5F`) are on the
- * on-premise table only.
+ * Every code of each variant's table. Adobe forms (`SFPF/5F`) and check
+ * variants (`CHKV/TYP`) are on the on-premise table only.
  */
 export const TABLE_CODES = projected<
   Exclude<AdtTypeCodeOf<'onprem'>, NotYetServedCode>,
   Exclude<AdtTypeCodeOf<'cloud'>, NotYetServedCode>
 >()({
   onprem: TABLE_CODE_LIST,
-  cloud: TABLE_CODE_LIST.filter((code) => code !== 'SFPF/5F'),
+  cloud: TABLE_CODE_LIST.filter(
+    (code) => code !== 'SFPF/5F' && code !== 'CHKV/TYP',
+  ),
 });
 
 // ---------------------------------------------------------------------------
@@ -1943,6 +1977,7 @@ export const LOCK_KIND_ROUTES = {
   include: { api: 'include', operation: 'lock' },
   type_group: { api: 'typeGroup', operation: 'lock' },
   adobe_form: { api: 'adobeForm', operation: 'lock' },
+  check_variant: { api: 'checkVariant', operation: 'lock' },
   interface: { api: 'interface', operation: 'lock' },
   function_group: { api: 'functionGroup', operation: 'lock' },
   function_module: { api: 'functionModule', operation: 'lock' },
@@ -1972,6 +2007,7 @@ export const UNLOCK_KIND_ROUTES = {
   include: { api: 'include', operation: 'unlock' },
   type_group: { api: 'typeGroup', operation: 'unlock' },
   adobe_form: { api: 'adobeForm', operation: 'unlock' },
+  check_variant: { api: 'checkVariant', operation: 'unlock' },
   interface: { api: 'interface', operation: 'unlock' },
   function_group: { api: 'functionGroup', operation: 'unlock' },
   function_module: { api: 'functionModule', operation: 'unlock' },
@@ -2009,6 +2045,7 @@ const LOCK_KIND_LIST = [
   'include',
   'type_group',
   'adobe_form',
+  'check_variant',
   'interface',
   'function_group',
   'function_module',
@@ -2038,13 +2075,14 @@ export const LOCK_KINDS = projected<
 >()({
   onprem: LOCK_KIND_LIST,
   cloud: LOCK_KIND_LIST.filter(
-    // Adobe forms are served on premise only (the cloud's table lists no
-    // `SFPF/5F`).
+    // Adobe forms and check variants are served on premise only (the cloud's
+    // table lists no `SFPF/5F` and no `CHKV/TYP`).
     (kind) =>
       kind !== 'program' &&
       kind !== 'include' &&
       kind !== 'type_group' &&
-      kind !== 'adobe_form',
+      kind !== 'adobe_form' &&
+      kind !== 'check_variant',
   ),
 });
 
@@ -2055,13 +2093,14 @@ export const UNLOCK_KINDS = projected<
 >()({
   onprem: LOCK_KIND_LIST,
   cloud: LOCK_KIND_LIST.filter(
-    // Adobe forms are served on premise only (the cloud's table lists no
-    // `SFPF/5F`).
+    // Adobe forms and check variants are served on premise only (the cloud's
+    // table lists no `SFPF/5F` and no `CHKV/TYP`).
     (kind) =>
       kind !== 'program' &&
       kind !== 'include' &&
       kind !== 'type_group' &&
-      kind !== 'adobe_form',
+      kind !== 'adobe_form' &&
+      kind !== 'check_variant',
   ),
 });
 
@@ -2072,6 +2111,7 @@ export const COMPACT_LOCK_KINDS = {
   INCLUDE: 'include',
   TYPE_GROUP: 'type_group',
   ADOBE_FORM: 'adobe_form',
+  CHECK_VARIANT: 'check_variant',
   INTERFACE: 'interface',
   FUNCTION_GROUP: 'function_group',
   FUNCTION_MODULE: 'function_module',
@@ -2105,6 +2145,7 @@ export const VALIDATE_KIND_ROUTES = {
   include: { api: 'include', operation: 'validate' },
   type_group: { api: 'typeGroup', operation: 'validate' },
   adobe_form: { api: 'adobeForm', operation: 'validate' },
+  check_variant: { api: 'checkVariant', operation: 'validate' },
   interface: { api: 'interface', operation: 'validate' },
   function_group: { api: 'functionGroup', operation: 'validate' },
   function_module: { api: 'functionModule', operation: 'validate' },
@@ -2133,6 +2174,7 @@ const VALIDATE_KIND_LIST = [
   'include',
   'type_group',
   'adobe_form',
+  'check_variant',
   'interface',
   'function_group',
   'function_module',
@@ -2155,10 +2197,14 @@ export const VALIDATE_KINDS = projected<
   ServedName<'cloud', typeof VALIDATE_KIND_ROUTES>
 >()({
   onprem: VALIDATE_KIND_LIST,
-  // Adobe forms are served on premise only (the cloud's table lists no
-  // `SFPF/5F`).
+  // Adobe forms and check variants are served on premise only (the cloud's
+  // table lists no `SFPF/5F` and no `CHKV/TYP`).
   cloud: VALIDATE_KIND_LIST.filter(
-    (kind) => kind !== 'program' && kind !== 'include' && kind !== 'adobe_form',
+    (kind) =>
+      kind !== 'program' &&
+      kind !== 'include' &&
+      kind !== 'adobe_form' &&
+      kind !== 'check_variant',
   ),
 });
 
@@ -2172,6 +2218,7 @@ export const COMPACT_VALIDATE_KINDS = {
   INCLUDE: 'include',
   TYPE_GROUP: 'type_group',
   ADOBE_FORM: 'adobe_form',
+  CHECK_VARIANT: 'check_variant',
   INTERFACE: 'interface',
   FUNCTION_GROUP: 'function_group',
   FUNCTION_MODULE: 'function_module',

@@ -230,16 +230,31 @@ export const GATEWAY_ERROR_TABLES = [
 ] as const;
 
 /**
+ * The tables a classic (Code Inspector) check variant is stored in: its
+ * header, its texts and its content.
+ */
+export const CLASSIC_CHECK_VARIANT_TABLES = [
+  'SCICHKV_HD',
+  'SCICHKV_TX',
+  'SCICHKV_PA',
+] as const;
+
+/**
  * The tools that read some tables only where the table lists allow them —
  * when what ADT answers does not cover the request (owner, 2026-12-25): a
  * table outside the lists never refuses the call, the tool answers what ADT
  * gave and says first that it is partial. Each call is told which of these
  * it may read (`HandlerContext.readableTables`).
  */
-export const OPTIONAL_TABLES: ReadonlyMap<string, readonly string[]> = new Map([
+export const OPTIONAL_TABLES: ReadonlyMap<string, readonly string[]> = new Map<
+  string,
+  readonly string[]
+>([
   ['RuntimeGetGatewayErrorLog', GATEWAY_ERROR_TABLES],
   ['RuntimeListFeeds', GATEWAY_ERROR_TABLES],
   ['HandlerFeed', GATEWAY_ERROR_TABLES],
+  ['GetCheckVariant', CLASSIC_CHECK_VARIANT_TABLES],
+  ['HandlerRead', CLASSIC_CHECK_VARIANT_TABLES],
 ]);
 
 /**

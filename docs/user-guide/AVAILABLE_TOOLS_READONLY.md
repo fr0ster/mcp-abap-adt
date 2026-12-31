@@ -5,7 +5,7 @@ Generated from the tool definitions the server builds (not from docs).
 Exactly the tools `mcp-abap-adt --set ro` serves, with the parameters they take there — taken from `fullReadOnlyToolSet`, the set itself; the profile `full` shows the model all of them, `tiny` its scripts. `mcp-abap-adt-http --set ro` serves them without `ListLeftoverSessions` and `LogoffLeftoverSession`, which are stdio's only, with what its [Streamable HTTP section](#streamable-http-binaries) adds. Nothing here creates, changes, activates, deletes or transports a development object; the class, program and unit-test runs, profiling and the debugger are here, and what a program writes when it runs is the program's, under the SAP user's authorizations. The leftover-session logoff only tells SAP to end a session, and SAP frees its locks. No resume tool; the background-run tools serve the long tools called with `background: true`; without it a long tool answers its result in the call. The read envelopes are served here (`CreateReadEnvelope`, `ExecuteReadEnvelope`, `DiscardReadEnvelope`, `ListReadEnvelopes`, [BATCH_MODE.md](BATCH_MODE.md#envelopes-in-the-core-binaries)); compact batch mode (`HandlerBatch`) is the compact binaries'. `mcp-abap-adt --set rw` serves these and more: [all tools](AVAILABLE_TOOLS.md).
 
 - Level: Read-Only
-- Total tools: 205
+- Total tools: 209
 
 ## Structured answers
 
@@ -40,6 +40,10 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
     - [GetATCFindings](#getatcfindings-read-only-atc)
     - [ListATCResults](#listatcresults-read-only-atc)
     - [GetATCResult](#getatcresult-read-only-atc)
+    - [GetATCCustomizing](#getatccustomizing-read-only-atc)
+    - [ListCheckVariants](#listcheckvariants-read-only-atc)
+    - [GetATCChecks](#getatcchecks-read-only-atc)
+    - [GetCheckVariant](#getcheckvariant-read-only-atc)
   - [Background Run](#read-only-background-run)
     - [GetBackgroundRun](#getbackgroundrun-read-only-background-run)
     - [ListBackgroundRuns](#listbackgroundruns-read-only-background-run)
@@ -390,7 +394,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="runatc-read-only-atc"></a>
 #### RunATC (Read-Only / Atc)
-**Description:** [read-only] Runs the ABAP Test Cockpit checks of a check variant over ABAP objects and packages (DEVC), recording their findings in a new worklist.
+**Description:** [read-only] Runs the ABAP Test Cockpit checks of a check variant over the active version of ABAP objects and packages (DEVC), recording their findings in a new worklist.
 
 **Source:** `src/handlers/atc/high/handleRunATC.ts`
 
@@ -457,6 +461,58 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 - `display_id` (string, required) - Display ID of a stored ATC result.
 - `envelope_handle` (string, optional) - Open read envelope handle.
 - `from` (integer, optional) - First finding to answer, from 1. With from or count, only that range, the total first. Without both, every finding.
+
+---
+
+<a id="getatccustomizing-read-only-atc"></a>
+#### GetATCCustomizing (Read-Only / Atc)
+**Description:** [read-only] Reads the system's ATC customizing: the check variant a run uses by default, and the reasons and validities an exemption may name. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.
+
+**Source:** `src/handlers/atc/high/handleGetATCCustomizing.ts`
+
+**Parameters:**
+- `envelope_handle` (string, optional) - Open read envelope handle.
+
+---
+
+<a id="listcheckvariants-read-only-atc"></a>
+#### ListCheckVariants (Read-Only / Atc)
+**Description:** [read-only] Lists the ATC check variants whose name matches a pattern, repository and classic (Code Inspector) ones alike. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.
+
+**Source:** `src/handlers/atc/high/handleListCheckVariants.ts`
+
+**Parameters:**
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `envelope_handle` (string, optional) - Open read envelope handle.
+- `max_results` (integer, optional) - How many variants SAP answers at most; absent: every one.
+- `name` (string, required) - Name, or a pattern with *; * alone names every variant.
+
+---
+
+<a id="getatcchecks-read-only-atc"></a>
+#### GetATCChecks (Read-Only / Atc)
+**Description:** [read-only] Reads the ATC checks a check variant can hold: all of them by category, or the named ones with their class (CLAS), parameters and default values. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.
+
+**Source:** `src/handlers/atc/high/handleGetATCChecks.ts`
+
+**Parameters:**
+- `check_names` (array, optional) - Checks to read with their parameters; absent: every check, without parameters.
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `envelope_handle` (string, optional) - Open read envelope handle.
+
+---
+
+<a id="getcheckvariant-read-only-atc"></a>
+#### GetCheckVariant (Read-Only / Atc)
+**Description:** [read-only] Reads an ATC check variant, repository or classic (Code Inspector): its checks and their parameter values; what of them stays unread comes first. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.
+
+**Source:** `src/handlers/atc/high/handleGetCheckVariant.ts`
+
+**Parameters:**
+- `check_variant_name` (string, required) - Check variant name.
+- `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `envelope_handle` (string, optional) - Open read envelope handle.
+- `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
 
 ---
 
@@ -676,7 +732,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 - `envelope_handle` (string, optional) - Open read envelope handle.
 - `function_group_name` (string, optional) - Owning function group name. Required when object_type is function_module.
 - `object_name` (string, required) - Object name.
-- `object_type` (string, required, one of: `class`, `program`, `interface`, `function_module`, `table`, `structure`, `ddl`, `behavior_definition`, `metadata_extension`, `type_group`, `transformation`, `access_control`, `service_definition`, `enhancement`, `include`, `function_group`, `service_binding`, `table_type`, `domain`, `data_element`) - Object type. An enhancement is read as a source code plugin; for a class enhancement the version lists of its two includes are answered, each version's source read as an include.
+- `object_type` (string, required, one of: `class`, `program`, `interface`, `function_module`, `table`, `structure`, `ddl`, `behavior_definition`, `metadata_extension`, `type_group`, `transformation`, `access_control`, `service_definition`, `enhancement`, `include`, `function_group`, `service_binding`, `check_variant`, `table_type`, `domain`, `data_element`) - Object type. An enhancement is read as a source code plugin; for a class enhancement the version lists of its two includes are answered, each version's source read as an include.
 
 **On ABAP Cloud (`cloud`):** [read-only] Reads the version history of an ABAP class (CLAS), program (PROG), function module (FUGR), table (TABL), CDS view (DDLS), enhancement or other versioned object. When object_type is any value but function_module, enhancement; or object_type is one of function_module, enhancement, with envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.
 
@@ -720,7 +776,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 **Parameters:**
 - `content_uri` (string, required) - Content address from the object's version history on the connected system.
 - `envelope_handle` (string, optional) - Open read envelope handle.
-- `object_type` (string, required, one of: `class`, `program`, `interface`, `function_module`, `table`, `structure`, `ddl`, `behavior_definition`, `metadata_extension`, `type_group`, `transformation`, `access_control`, `service_definition`, `enhancement`, `include`, `function_group`, `service_binding`, `domain`, `data_element`) - Object type (the same value the version history was read with). A domain or a data element: SAP refuses its versions' content, and the answer says where to read more.
+- `object_type` (string, required, one of: `class`, `program`, `interface`, `function_module`, `table`, `structure`, `ddl`, `behavior_definition`, `metadata_extension`, `type_group`, `transformation`, `access_control`, `service_definition`, `enhancement`, `include`, `function_group`, `service_binding`, `check_variant`, `domain`, `data_element`) - Object type (the same value the version history was read with). A domain or a data element: SAP refuses its versions' content, and the answer says where to read more.
 
 **On ABAP Cloud (`cloud`):** [read-only] Reads an older version of the source code of an ABAP class (CLAS), program (PROG), function module (FUGR), CDS view (DDLS), enhancement or other versioned object from its version history. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.
 
@@ -741,7 +797,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 - `content_uri_from` (string, required) - Content address of the OLD/base version from the object's version history on the connected system.
 - `content_uri_to` (string, required) - Content address of the NEW/compare version from the object's version history on the connected system.
 - `envelope_handle` (string, optional) - Open read envelope handle.
-- `object_type` (string, required, one of: `class`, `program`, `interface`, `function_module`, `table`, `structure`, `ddl`, `behavior_definition`, `metadata_extension`, `type_group`, `transformation`, `access_control`, `service_definition`, `enhancement`, `include`, `function_group`, `service_binding`, `domain`, `data_element`) - Object type (the same value the version history was read with). A domain or a data element: SAP refuses its versions' content, and the answer says where to read more.
+- `object_type` (string, required, one of: `class`, `program`, `interface`, `function_module`, `table`, `structure`, `ddl`, `behavior_definition`, `metadata_extension`, `type_group`, `transformation`, `access_control`, `service_definition`, `enhancement`, `include`, `function_group`, `service_binding`, `check_variant`, `domain`, `data_element`) - Object type (the same value the version history was read with). A domain or a data element: SAP refuses its versions' content, and the answer says where to read more.
 
 **On ABAP Cloud (`cloud`):** [read-only] Reads two versions of a class (CLAS), program (PROG), CDS view (DDLS) or other source object from its version history and compares them. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.
 
@@ -1728,7 +1784,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 **Parameters:**
 - `function_group_name` (string, required) - Function group name.
-- `version` (string, optional, one of: `active`, `inactive`) - Which version of the main program to check: "active" (default), or "inactive" where it has one. Your other inactive parts are always checked too.
+- `version` (string, optional, one of: `active`, `inactive`) - Omitted or "inactive": each part as you have it, a part without an inactive version checked as active. "active": the active main program, your other inactive parts checked too.
 
 ---
 
@@ -2062,7 +2118,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 **Parameters:**
 - `program_name` (string, required) - Program name.
-- `version` (string, optional, one of: `active`, `inactive`) - Which version of the main program to check: "active" (default), or "inactive" where it has one. Your other inactive parts are always checked too.
+- `version` (string, optional, one of: `active`, `inactive`) - Omitted or "inactive": each part as you have it, a part without an inactive version checked as active. "active": the active main program, your other inactive parts checked too.
 
 ---
 
@@ -3462,4 +3518,4 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 ---
 
-*Last updated: 2026-12-30*
+*Last updated: 2026-12-31*

@@ -8,7 +8,8 @@
  *   compact alike, whatever the system serves; everything else keeps its
  *   endpoint;
  * - after every activation the list is read once, and the answer names what
- *   of the activated objects it still holds — never a uri. A read that
+ *   of the activated objects it still holds, for parts of a class all it
+ *   holds for the class — never a uri. A read that
  *   failed is said, never taken for an empty list;
  * - the server activates nothing more by itself.
  *
@@ -34,6 +35,7 @@ import {
   RUN_NOT_ENDED_WORDS,
 } from '../../../lib/strategies/activationParts';
 import {
+  NOT_NAMED_WORDS,
   noteActivation,
   OWN_ENTRY_WORDS,
 } from '../../../lib/strategies/activationWorklist';
@@ -398,7 +400,9 @@ describe('the endpoint of an activation of class parts', () => {
       'the text elements alone': [TEXTS],
     })) {
       it(`${server}: ${what} of one class: /activation, its verdict answered`, async () => {
-        const stand = system([LISTED, listOf(OTHER_ROW)]);
+        // The text elements alone have no list read before them.
+        const alone = objects.length === 1 && objects[0] === TEXTS;
+        const stand = system([...(alone ? [] : [LISTED]), listOf(OTHER_ROW)]);
         const result = await activate(contextOf(stand), { objects });
         assert.deepEqual(endpoints(stand), ['/activation']);
         const payload = payloadOf(result);
@@ -429,15 +433,93 @@ describe('the endpoint of an activation of class parts', () => {
     }
   }
 
-  it('compact names the part still inactive', async () => {
+  it('compact names the parts still inactive', async () => {
     const stand = system([listOf(METHOD_ROW, MACROS_ROW)]);
     const result = await handleActivateObjectOnce(contextOf(stand), {
       objects: [METHOD],
     });
     assert.deepEqual(payloadOf(result).still_inactive, [
       { type: 'CLAS/OM/public', name: 'GET_VALUE', parent: 'ZCL_X' },
+      { type: 'CLAS/OCN/macros', name: 'ZCL_X', parent: 'ZCL_X' },
     ]);
     assert.equal(reads(stand), 2, 'one before, one after');
+  });
+
+  const TEXTS_ROW: Row = {
+    type: 'PROG/PX',
+    name: LISTED_TEXTS.name,
+    uri: '/sap/bc/adt/textelements/classes/zcl_x',
+    parentUri: CLASS_URI,
+  };
+  const ENTRY = {
+    class: { type: 'CLAS/OC', name: 'ZCL_X' },
+    macros: { type: 'CLAS/OCN/macros', name: 'ZCL_X', parent: 'ZCL_X' },
+    texts: { type: 'PROG/PX', name: LISTED_TEXTS.name, parent: 'ZCL_X' },
+    y: { type: 'CLAS/OCN/macros', name: 'ZCL_Y', parent: 'ZCL_Y' },
+  };
+  for (const [server, activate] of Object.entries(servers)) {
+    for (const [what, object] of [
+      ['a part', METHOD],
+      ['the text elements', TEXTS],
+    ] as const) {
+      it(`${server}: ${what} activated: all the class still has inactive, no failure`, async () => {
+        const left = listOf(CLASS_ROW, MACROS_ROW, Y_MACROS_ROW, OTHER_ROW);
+        // Only a part no name addresses has the list read before it.
+        const stand = system(object === METHOD ? [LISTED, left] : [left]);
+        const result = await activate(contextOf(stand), { objects: [object] });
+        assert.equal(isError(result), false);
+        const payload = payloadOf(result);
+        assert.equal(payload.activated, true);
+        assert.deepEqual(payload.still_inactive, [ENTRY.class, ENTRY.macros]);
+        assert.equal(payload.note, `${OWN_ENTRY_WORDS} ${NOT_NAMED_WORDS}`);
+        assert.equal(reads(stand), object === METHOD ? 2 : 1);
+      });
+    }
+  }
+
+  it('core: a finished run of parts of two classes says it of each', async () => {
+    const stand = system([
+      LISTED,
+      listOf(CLASS_ROW, TEXTS_ROW, Y_MACROS_ROW, PROGRAM_ROW),
+    ]);
+    const result = await handleActivateObjects(contextOf(stand), {
+      objects: [METHOD, Y_MACROS],
+    });
+    assert.deepEqual(endpoints(stand), ['/activation/runs']);
+    const payload = payloadOf(result);
+    assert.equal(payload.activated, true);
+    assert.deepEqual(payload.still_inactive, [
+      ENTRY.class,
+      ENTRY.texts,
+      ENTRY.y,
+    ]);
+  });
+
+  it('a silent checklist is judged by the named parts, not by the rest of the class', async () => {
+    const rest = system([LISTED, listOf(CLASS_ROW, MACROS_ROW)], SILENT);
+    const done = await handleActivateObjectOnce(contextOf(rest), {
+      objects: [METHOD],
+    });
+    assert.equal(isError(done), false);
+    assert.deepEqual(payloadOf(done).still_inactive, [
+      ENTRY.class,
+      ENTRY.macros,
+    ]);
+    const left = system([LISTED, LISTED], SILENT);
+    const failed = await handleActivateObjectOnce(contextOf(left), {
+      objects: [METHOD],
+    });
+    assert.equal(isError(failed), true);
+  });
+
+  it('a class activated by its name is said as before, without the words on parts', async () => {
+    const stand = system([listOf(CLASS_ROW, MACROS_ROW)]);
+    const result = await handleActivateObjects(contextOf(stand), {
+      objects: [{ type: 'CLAS/OC', name: 'ZCL_X' }],
+    });
+    const payload = payloadOf(result);
+    assert.deepEqual(payload.still_inactive, [ENTRY.class, ENTRY.macros]);
+    assert.equal(payload.note, OWN_ENTRY_WORDS);
   });
 
   it('compact says a list it could not read after it', async () => {

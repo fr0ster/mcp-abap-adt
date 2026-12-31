@@ -37,6 +37,7 @@ import { shippedLibrary } from '../index';
 import { FixtureServer } from './fixtures/analysisCorpus';
 import { type FakeRfc, runScript, TEMPORARY_ALLOWED } from './quickjsRun';
 import {
+  answeredProblems,
   type Classified,
   classifyCall,
   classifyRfc,
@@ -145,6 +146,7 @@ const CASES: Readonly<Record<string, readonly RouteCase[]>> = {
       title: 'an enhancement',
       args: { enhancement: 'ZENH_X' },
       keys: ['ZENH_X'],
+      routes: ['rfc', 'sql+temporary-class', 'temporary-class'],
     },
     { title: 'a class', args: { class: 'ZCL_X' }, keys: ['ZCL_X'] },
   ],
@@ -165,6 +167,10 @@ const CASES: Readonly<Record<string, readonly RouteCase[]>> = {
       },
       keys: ['ZBADI', 'ZCLASSIC', 'EXIT_SAPMV45A_001'],
     },
+  ],
+  'read-atc-setup': [
+    // It names no object: every call is the one case's.
+    { title: 'the setup', args: {}, keys: [''] },
   ],
   'read-field-catalog': [
     { title: 'a table', args: { objects: ['T1'] }, keys: ['T1'] },
@@ -204,7 +210,7 @@ const CASES: Readonly<Record<string, readonly RouteCase[]>> = {
       title: 'a data element directory',
       args: { name: 'ZDE_X', type: 'DTEL' },
       keys: ['ZDE_X'],
-      routes: ['sql', 'helper-class'],
+      routes: ['sql', 'temporary-class'],
     },
   ],
   screens: [
@@ -484,6 +490,8 @@ class RouteServer extends FixtureServer {
 interface RouteRun {
   readonly sent: readonly Classified[];
   readonly failed: string | undefined;
+  /** The `routes` it answered. */
+  readonly answered: readonly string[];
 }
 
 /**
@@ -508,6 +516,18 @@ const OPENED: readonly Opened[] = [
     readTable: false,
   },
 ];
+
+/** The `routes` of a run's answer: at the top, or in its summary. */
+function routesIn(answer: JsonValue | undefined): string[] {
+  if (answer === null || typeof answer !== 'object' || Array.isArray(answer)) {
+    return [];
+  }
+  const routes = answer.routes;
+  if (Array.isArray(routes)) {
+    return routes.filter((each): each is string => typeof each === 'string');
+  }
+  return routesIn(answer.summary);
+}
 
 /**
  * Runs `code` (a script of `script`'s header) with `routeCase`'s args and
@@ -534,8 +554,9 @@ async function routeRun(
     },
   };
   let failed: string | undefined;
+  let answer: JsonValue | undefined;
   try {
-    await runScript(code, routeCase.args, server, undefined, {
+    answer = await runScript(code, routeCase.args, server, undefined, {
       temporary: TEMPORARY_ALLOWED,
       rfc,
       writes: routeCase.writes ?? false,
@@ -543,7 +564,7 @@ async function routeRun(
   } catch (error) {
     failed = error instanceof Error ? error.message : String(error);
   }
-  return { sent, failed };
+  return { sent, failed, answered: routesIn(answer) };
 }
 
 /** A run's calls in words, one per line: what a failed check shows. */
@@ -558,7 +579,8 @@ const callsOf = (run: RouteRun): string =>
 
 /** Every shipped script that declares more than one route. */
 const ROUTED: readonly LibraryScript[] = shippedLibrary().scripts.filter(
-  (each) => each.header.routes.length > 1,
+  (each) =>
+    each.header.routes.filter((route) => route.needs.length > 0).length > 1,
 );
 
 describe('every script with several @route has its runs listed here', () => {
@@ -679,8 +701,8 @@ describe("every routed script declares its @route list in the README's order", (
     assert.deepEqual(
       declaredOrderProblems([...script.header.routes].reverse()),
       [
-        '@route rfc (rfc) is declared after @route temporary-class (temporary-class)',
-        '@route sql (sql) is declared after @route temporary-class (temporary-class)',
+        '@route adt+rfc (rfc) is declared after @route adt+temporary-class (temporary-class)',
+        '@route adt+sql (sql) is declared after @route adt+temporary-class (temporary-class)',
       ],
     );
   });
@@ -720,6 +742,16 @@ for (const script of ROUTED) {
                   routesOf(script, routeCase),
                   openIn(opened),
                 ),
+                // A closed route may leave nothing read: then none is named.
+                ...(run.failed !== undefined ||
+                (opened !== OPENED[0] && run.answered.length === 0)
+                  ? []
+                  : answeredProblems(
+                      run.answered,
+                      run.sent,
+                      routeCase.keys,
+                      script.header.routes,
+                    )),
               ],
               calls: callsOf(run),
             };

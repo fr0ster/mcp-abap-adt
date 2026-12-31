@@ -1,0 +1,25 @@
+{
+  "case": "atc-check-variants-none",
+  "step": 1,
+  "stepTag": "variants",
+  "request": {
+    "method": "GET",
+    "url": "/sap/bc/adt/atc/variants?name=NOT_THERE_X",
+    "params": null,
+    "effectiveUrl": "/sap/bc/adt/atc/variants?name=NOT_THERE_X",
+    "headers": {
+      "Accept": "application/xml"
+    },
+    "body": null,
+    "headersNote": "Caller-supplied headers only. The body was taken by a direct call on premise, BASIS 816, 2026-12-30. Not taken by the capture script."
+  },
+  "response": {
+    "status": 200,
+    "statusText": "OK",
+    "headersNote": "The response headers were not recorded. The content-type shown is the one SAP answered.",
+    "headers": {
+      "content-type": "application/xml; charset=utf-8"
+    },
+    "bodyFile": "atc-check-variants-none--01-variants.body.xml"
+  }
+}

@@ -824,6 +824,14 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           display_id: '<display_id from the list>',
         },
       },
+      { tool: 'GetATCCustomizing', args: {} },
+      { tool: 'ListCheckVariants', args: { name: '*' } },
+      {
+        tool: 'GetCheckVariant',
+        args: { check_variant_name: 'ZDEMO' },
+        system: 'onprem',
+      },
+      { tool: 'GetATCChecks', args: {} },
       {
         tool: 'ListTransports',
         args: {
@@ -1113,6 +1121,14 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           display_id: '<display_id from the list>',
         },
       },
+      { tool: 'HandlerTest', args: { action: 'atc_customizing' } },
+      { tool: 'HandlerTest', args: { action: 'atc_variants', name: '*' } },
+      {
+        tool: 'HandlerRead',
+        args: { object_type: 'CHECK_VARIANT', object_name: 'ZDEMO' },
+        system: 'onprem',
+      },
+      { tool: 'HandlerTest', args: { action: 'atc_checks' } },
       {
         tool: 'HandlerSearch',
         args: {

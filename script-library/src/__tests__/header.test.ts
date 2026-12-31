@@ -288,8 +288,8 @@ describe('parseHeader: @purpose and @route', () => {
         ' * @calls [DeleteClass]',
         ' * @rfc [RPY_PROGRAM_READ]',
         ' * @route rfc: rfc RPY_PROGRAM_READ; when the includes are named',
-        ' * @route sql+helper-class: tool GetSqlQuery, temporary-class',
-        ' * @route helper-class: temporary-class',
+        ' * @route sql+temporary-class: tool GetSqlQuery, temporary-class',
+        ' * @route temporary-class: temporary-class',
       ),
     );
     assert.ok(!('problems' in header), JSON.stringify(header));
@@ -300,32 +300,41 @@ describe('parseHeader: @purpose and @route', () => {
         when: 'the includes are named',
       },
       {
-        name: 'sql+helper-class',
+        name: 'sql+temporary-class',
         needs: [
           { kind: 'tool', tool: 'GetSqlQuery' },
           { kind: 'temporary-class', writes: false },
         ],
       },
       {
-        name: 'helper-class',
+        name: 'temporary-class',
         needs: [{ kind: 'temporary-class', writes: false }],
       },
     ]);
   });
 
+  it('reads a route that needs only the tools @calls names: its name alone', () => {
+    const header = parseHeader(withTags(' * @route adt', ' * @route library'));
+    assert.ok(!('problems' in header), JSON.stringify(header));
+    assert.deepEqual(header.routes, [
+      { name: 'adt', needs: [] },
+      { name: 'library', needs: [] },
+    ]);
+  });
+
   it('refuses a route written otherwise, or needing what the header leaves undeclared', () => {
     assert.deepEqual(problemsOf(withTags(' * @route sql GetSqlQuery')), [
-      '@route is <name>: <means>, …[; when <words>]',
+      '@route is <name>, or <name>: <means>, …[; when <words>]',
     ]);
     assert.deepEqual(problemsOf(withTags(' * @route sql: sql')), [
-      '@route is <name>: <means>, …[; when <words>]',
+      '@route is <name>, or <name>: <means>, …[; when <words>]',
     ]);
     assert.deepEqual(
       problemsOf(withTags(' * @route sql: tool GetSqlQuery; if asked')),
-      ['@route is <name>: <means>, …[; when <words>]'],
+      ['@route is <name>, or <name>: <means>, …[; when <words>]'],
     );
     assert.deepEqual(problemsOf(withTags(' * @route Sql: tool GetSqlQuery')), [
-      '@route is <name>: <means>, …[; when <words>]',
+      '@route is <name>, or <name>: <means>, …[; when <words>]',
     ]);
     assert.deepEqual(problemsOf(withTags(' * @route sql: tool GetDdl')), [
       '@route sql needs GetDdl, which no @calls names',
@@ -334,9 +343,9 @@ describe('parseHeader: @purpose and @route', () => {
       '@route rfc needs RFC_READ_TEXT, which no @rfc names',
     ]);
     assert.deepEqual(
-      problemsOf(withTags(' * @route helper-class: temporary-class')),
+      problemsOf(withTags(' * @route temporary-class: temporary-class')),
       [
-        '@route helper-class needs a temporary class: @calls names CreateClass and DeleteClass',
+        '@route temporary-class needs a temporary class: @calls names CreateClass and DeleteClass',
       ],
     );
     assert.deepEqual(

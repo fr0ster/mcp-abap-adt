@@ -200,15 +200,24 @@ otherwise, naming its file.
 
 ### What a run does here: `@route` and the Here line
 
-A script that reads by several ways declares each with `@route`, in order of preference:
+Every script declares the ways it can take with `@route`, in order of preference, and its answer
+names those it took in `routes`, a list:
 
 ```
  * @route rfc: rfc RFC_READ_TEXT; when texts named by their whole key, language included
- * @route sql+helper-class: tool GetSqlQuery, temporary-class
- * @route helper-class: temporary-class
+ * @route sql+temporary-class: tool GetSqlQuery, temporary-class
+ * @route temporary-class: temporary-class
 ```
 
-`<name>: <means>, …[; when <words>]` — a name of lowercase letters, `-` and `+`; each means is
+`<name>` alone, for a way that needs only the tools `@calls` names, or
+`<name>: <means>, …[; when <words>]`. The name is one of the library's: `adt` (the server's own
+tools), `sql` (the SQL read), `rfc-table` (`RFC_READ_TABLE`), `rfc` (another function module),
+`temporary-class`, and `library` (what an earlier script stored, nothing of the system). `+` joins
+two taken together; the answer lists each by itself. A script gives a name of its own only where
+two of its routes need the same means (`rfc-read`, `rfc-write`). `@output` declares `routes`: a
+required list whose values are the names declared, or, in an answer `{ summary, data }`, said in the
+words of its summary. `npm run check:sources` checks all of this (`libraryScriptRoute.test.ts`), and
+`routeOrder.test.ts` compares the `routes` a run answers with the calls it made. Each means is
 `tool <Tool>` (a tool its `@calls` names, served to scripts), `rfc <MODULE>` (a module its `@rfc`
 names, on the allow list of the run's RFC destination) or `temporary-class` (the server allows
 temporary objects, and `@calls` names the class create and delete tools); `when` names the case the
@@ -218,7 +227,7 @@ what a run does — "reads only, with T / over RFC with M", or "creates a tempor
 under the prefix ZCL_TMP_, runs it to read, and deletes it at the end" (`view.temporaryObjects`, the
 package and prefix the server states). Where the server gives none, the script is not listed
 (`noRouteRuns`), nor its prompt offered: a script none of whose routes runs here is hidden (owner,
-2026-12-23). A script with no `@route` gets no Here line and is not judged by routes. Every workaround script declares its routes as its code takes them.
+2026-12-23). A script whose routes need only the tools it calls gets no Here line and is not judged by routes.
 
 ## `USE.md`
 
@@ -273,7 +282,10 @@ review found:
    with every route open, asserts the calls follow that order and no later route reads what an
    earlier one gave.
 2. **It takes the cheapest way the server serves.** A script that does what one or two tool calls
-   do is not shipped: the model makes those calls itself. Its routes go in this order, each
+   do is not shipped: the model makes those calls itself. One exception (owner, 2026-12-30):
+   `activate-inactive-parts` is a list and one activation, shipped because the model must
+   pick an object's parts out of the list by rules the script knows, and one forgotten
+   leaves the object half active. Its routes go in this order, each
    taken only for what the ones before it cannot give, and only where the server serves it:
    1. **ADT**: the server's own tools;
    2. **tables**: the dictionary or database tables, by the SQL read (`--enable-data-tools`);

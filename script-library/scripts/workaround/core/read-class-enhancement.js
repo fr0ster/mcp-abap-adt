@@ -14,7 +14,7 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { class?, found_by?, enhancements, absent?, includes: [{ enhancement, include, lines } or { enhancement, include, missing }], route?, class_name?, deleted?, delete_failed?, incomplete? }: with class, the class and how its enhancements were found (sql, where-used or class); enhancements the class enhancements read, in name order; absent those with no include; each include in name order (E, EIMP, EM001, …) with its lines as READ REPORT or RPY_PROGRAM_READ read them, or why it was missing; route is rfc where RPY_PROGRAM_READ read the includes, helper-class where the helper class did; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is; no class_name (absent when SQL found no class enhancement and no class was created). It is stored unit by unit, each include a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the number of includes, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+ *   "description": "The result, JSON { class?, found_by?, enhancements, absent?, includes: [{ enhancement, include, lines } or { enhancement, include, missing }], routes, class_name?, deleted?, delete_failed?, incomplete? }: with class, the class and how its enhancements were found (sql, where-used or class); enhancements the class enhancements read, in name order; absent those with no include; each include in name order (E, EIMP, EM001, …) with its lines as READ REPORT or RPY_PROGRAM_READ read them, or why it was missing; routes are those taken, in their order: adt (the class's where-used list), sql (the enhancements or the includes listed), rfc (RPY_PROGRAM_READ) or temporary-class (the helper class) the code; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is; no class_name (absent when SQL found no class enhancement and no class was created). It is stored unit by unit, each include a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the number of includes, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -27,13 +27,13 @@
  *     "enhancements": {"type": "array"},
  *     "absent": {"type": "array"},
  *     "note": {"type": "string"},
- *     "route": {"type": "string"},
+ *     "routes": {"type": "array", "items": {"enum": ["adt", "sql", "rfc", "temporary-class"]}},
  *     "class_name": {"type": "string"},
  *     "deleted": {"type": "boolean"},
  *     "delete_failed": {"type": "string"},
  *     "incomplete": {"type": "array"}
  *   },
- *   "required": ["stored_in", "resources", "next", "counts", "stored", "enhancements"]
+ *   "required": ["routes", "stored_in", "resources", "next", "counts", "stored", "enhancements"]
  * }
  * @purpose Reads the code of class enhancements, every include of each, by enhancement or by the class they enhance.
  * @calls [CreateClass]
@@ -46,7 +46,9 @@
  * @calls WriteResource
  * @rfc [RPY_PROGRAM_READ]
  * @route rfc: rfc RPY_PROGRAM_READ
- * @route helper-class: temporary-class
+ * @route adt+rfc: tool GetWhereUsed, rfc RPY_PROGRAM_READ; when the enhancements of a class
+ * @route temporary-class: temporary-class
+ * @route sql+temporary-class: tool GetSqlQuery, temporary-class; when the enhancements of a class
  * @kind onprem
  * @tables ENHOBJ, ENHHEADER, TRDIR
  * @set core
@@ -79,7 +81,7 @@ const UNITS = {
  * whole field) a session resource of its own, so a broad read is never
  * refused whole by the store's bound of one resource; and an index of the
  * units, each with its resource's URI and a line saying what it holds. The
- * model is answered the index, the counts and the run's facts (its route,
+ * model is answered the index, the counts and the run's facts (its routes,
  * the helper class). A unit the store refuses alone is named in `refused`
  * with the store's words, and the others are stored; an index the store
  * refuses whole is stored in halves until each part is taken.
@@ -234,6 +236,12 @@ function tableOf(answer) {
   return text.startsWith('{') ? JSON.parse(text) : refused(text);
 }
 
+/** The routes this run took, each once, in the order taken. */
+const routes = [];
+function took(route) {
+  if (!routes.includes(route)) routes.push(route);
+}
+
 /**
  * The rows of an SQL read, or `refused` with the words where the server
  * serves no SQL read or its first answer is an error. It asks for `expected`
@@ -251,6 +259,7 @@ async function sqlRows(sql, expected, what) {
     const answer = await mcp.call('GetSqlQuery', { sql_query: sql, row_number: rows, detail: 'medium' });
     const table = tableOf(answer);
     if (table.refused !== undefined && best === undefined) return { refused: `${what}: the read was refused: ${table.refused}` };
+    took('sql');
     const listed = table.rows ?? [];
     const fewer = best !== undefined && listed.length < best.length;
     if (!fewer) best = listed;
@@ -416,6 +425,7 @@ const WHERE_USED_ACTION = {};
  */
 async function sourceByRfc(include) {
   try {
+    took('rfc');
     const outputs = await mcp.rfcCall(READER, { PROGRAM_NAME: include, ONLY_SOURCE: 'X', WITH_LOWERCASE: 'X', WITH_INCLUDELIST: '' });
     return (outputs.SOURCE_EXTENDED ?? []).map((line) => String(line.LINE ?? '').trimEnd());
   } catch (error) {
@@ -480,6 +490,7 @@ async function enhancementsByWhereUsed() {
     const words = errors.map((error) => error.message).join('; ');
     throw new Error(`${enhanced}: the where-used list of the class was not read: ${words === '' ? 'no list in the answer' : words}`);
   }
+  took('adt');
   const users = (query.items ?? []).filter((item) => item.role === 'result' && item.object_type === CLASS_ENHANCEMENT);
   const names = [...new Set(users.map((item) => String(item.object_name ?? '').toUpperCase()).filter((name) => name !== ''))].sort();
   const counted = query.totals?.references_sap ?? 0;
@@ -518,7 +529,7 @@ const found = byWhereUsed ? undefined : await enhancementsBySql();
 if (found !== undefined && found.names.length === 0) {
   // SQL served no class enhancement: nothing to read, no class created.
   const none = found.short.incomplete === undefined ? { note: 'the class has no active class enhancement' } : found.short;
-  return stored({ class: enhanced, found_by: 'sql', enhancements: [], includes: [], ...none });
+  return stored({ class: enhanced, found_by: 'sql', enhancements: [], includes: [], routes, ...none });
 }
 let names = given !== undefined ? [given] : found?.names;
 let foundBy = 'sql';
@@ -545,7 +556,7 @@ if (names !== undefined && callable(READER)) {
     ...(notFound.length > 0 ? { absent: notFound } : {}),
     ...(enhanced !== undefined && kept.length === 0 ? { note: 'the class has no active class enhancement' } : {}),
     includes,
-    route: 'rfc',
+    routes,
     ...(incomplete.length === 0 ? {} : { incomplete }),
   });
 }
@@ -567,6 +578,7 @@ try {
   created = true;
   await call('UpdateClass', { class_name: className, source_code: classSource(names) });
   await call('ActivateClass', { class_name: className });
+  took('temporary-class');
   const ran = await call('RuntimeRunClass', { class_name: className });
   read = readOutput(ran.output ?? '');
   if (given !== undefined && read.includes.length === 0) {
@@ -596,7 +608,7 @@ return stored({
   ...(notFound.length > 0 ? { absent: notFound } : {}),
   ...(enhanced !== undefined && read.enhancements.length === 0 ? { note: 'the class has no active class enhancement' } : {}),
   includes: read.includes,
-  route: 'helper-class',
+  routes,
   class_name: className,
   ...deletion(deleteFailure),
 });

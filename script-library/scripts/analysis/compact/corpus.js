@@ -35,11 +35,12 @@
  *     "candidates": {"type": "integer"},
  *     "gaps": {"type": "integer"},
  *     "unread": {"type": "integer"},
+ *     "routes": {"type": "array", "items": {"enum": ["adt", "library"]}},
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
  *     "next": {"type": "array"}
  *   },
- *   "required": ["index_uri", "overview_uri", "candidates_uri", "objects", "units", "written", "candidates", "gaps", "unread", "stored_in", "resources", "next"]
+ *   "required": ["index_uri", "overview_uri", "candidates_uri", "objects", "units", "written", "candidates", "gaps", "unread", "routes", "stored_in", "resources", "next"]
  * }
  * @purpose Reads the ABAP code of a root and what it reaches, a package, a transport, objects or a development, unit by unit into resources.
  * @calls HandlerRead PACKAGE
@@ -58,6 +59,8 @@
  * @calls HandlerResource write
  * @calls [HandlerBatch]
  * @stores corpus-index
+ * @route adt
+ * @route library
  * @set compact
  * @group analysis
  */
@@ -3353,6 +3356,7 @@ return {
   candidates: candidates.length,
   gaps: gaps.length,
   unread: notRead.length,
+  routes: args.development === undefined ? ['adt'] : ['adt', 'library'],
   stored_in: `Stored in 3 resources of this session; read ${overviewUri} first.`,
   resources: [
     {

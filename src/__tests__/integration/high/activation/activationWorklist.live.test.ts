@@ -2,7 +2,8 @@
  * #500, live on premise: what an activation leaves inactive, and the parts of
  * a class activated by their type, name and parent.
  *
- * - A class: two chosen methods activated, the third and the macros not; a
+ * - A class: two chosen methods activated, the third and the macros not, which
+ *   the answer names; a
  *   part that is not in SAP's list refused, naming what SAP lists for the
  *   class; those rows sent back activate the rest. Compact answers the same
  *   for the same names, its verdict in the answer; so does a method beside the
@@ -109,6 +110,13 @@ const changeClass = (first: string, second: string) =>
 const FIRST = { type: 'CLAS/OM/public', name: 'FIRST', parentName: CLASS };
 const SECOND = { type: 'CLAS/OM/public', name: 'SECOND', parentName: CLASS };
 
+/** What the class keeps inactive beside the two methods, as `shown`. */
+const REST = [
+  `CLAS/OC ${CLASS} -`,
+  `CLAS/OCN/macros ${CLASS} ${CLASS}`,
+  `CLAS/OM/public THIRD ${CLASS}`,
+];
+
 liveSuite(['onprem'], 'What an activation leaves inactive (#500)', () => {
   after(deleteRecorded);
 
@@ -131,23 +139,16 @@ liveSuite(['onprem'], 'What an activation leaves inactive (#500)', () => {
       class_name: CLASS,
       macros_code: 'DEFINE mcp_nothing.\nEND-OF-DEFINITION.\n',
     });
-    // The answer speaks of the two parts alone: nothing of them is left.
+    // The two are active; the answer names the rest of the class.
     const parts = await activates([FIRST, SECOND]);
-    assert.deepStrictEqual(parts.left, [], parts.text);
+    assert.deepStrictEqual(parts.left, REST, parts.text);
+    assert.equal(parts.note, true, parts.text);
 
     // The first method is active now: SAP lists it no more.
     const refused = await livePrepare('ActivateObjects', { objects: [FIRST] });
     assert.equal(refused.isError, true, refused.text);
     assert.equal(member(payloadOf(refused), 'error'), 'not_in_worklist');
-    assert.deepStrictEqual(
-      shown(rows(refused, 'listed')),
-      [
-        `CLAS/OC ${CLASS} -`,
-        `CLAS/OCN/macros ${CLASS} ${CLASS}`,
-        `CLAS/OM/public THIRD ${CLASS}`,
-      ],
-      refused.text,
-    );
+    assert.deepStrictEqual(shown(rows(refused, 'listed')), REST, refused.text);
 
     const rest = await activates(again(rows(refused, 'listed')));
     assert.deepStrictEqual(rest.left, [], rest.text);
@@ -161,7 +162,7 @@ liveSuite(['onprem'], 'What an activation leaves inactive (#500)', () => {
     assert.ok(refused.text.toLowerCase().includes(NO_TYPE), refused.text);
     assert.deepStrictEqual(
       shown(rows(refused, 'still_inactive')),
-      [`CLAS/OM/public FIRST ${CLASS}`],
+      [`CLAS/OC ${CLASS} -`, `CLAS/OM/public FIRST ${CLASS}`],
       refused.text,
     );
     await changeClass('i', 'string');
@@ -186,7 +187,11 @@ liveSuite(['onprem'], 'What an activation leaves inactive (#500)', () => {
     const parts = succeeded('two methods', await compact([FIRST, SECOND]));
     assert.equal(member(payloadOf(parts), 'activated'), true, parts.text);
     assert.equal(member(payloadOf(parts), 'run_id'), undefined, parts.text);
-    assert.deepStrictEqual(rows(parts, 'still_inactive'), [], parts.text);
+    assert.deepStrictEqual(
+      shown(rows(parts, 'still_inactive')),
+      REST,
+      parts.text,
+    );
 
     await changeClass(NO_TYPE, 'd');
     const refused = await compact([FIRST]);
@@ -194,7 +199,7 @@ liveSuite(['onprem'], 'What an activation leaves inactive (#500)', () => {
     assert.ok(refused.text.toLowerCase().includes(NO_TYPE), refused.text);
     assert.deepStrictEqual(
       shown(rows(refused, 'still_inactive')),
-      [`CLAS/OM/public FIRST ${CLASS}`],
+      [...REST, `CLAS/OM/public FIRST ${CLASS}`].sort(),
       refused.text,
     );
 
@@ -211,18 +216,7 @@ liveSuite(['onprem'], 'What an activation leaves inactive (#500)', () => {
       parentName: CLASS,
     };
     const both = await activates([FIRST, texts]);
-    assert.deepStrictEqual(both.left, [], both.text);
-    // The macros and the third method were not named: still in SAP's list.
-    const again = await livePrepare('ActivateObjects', { objects: [FIRST] });
-    assert.deepStrictEqual(
-      shown(rows(again, 'listed')),
-      [
-        `CLAS/OC ${CLASS} -`,
-        `CLAS/OCN/macros ${CLASS} ${CLASS}`,
-        `CLAS/OM/public THIRD ${CLASS}`,
-      ],
-      again.text,
-    );
+    assert.deepStrictEqual(both.left, REST, both.text);
   });
 
   it('a function group: alone it leaves its parts, whole nothing', async () => {

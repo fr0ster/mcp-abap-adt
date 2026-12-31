@@ -1,0 +1,25 @@
+{
+  "case": "atc-customizing",
+  "step": 1,
+  "stepTag": "customizing",
+  "request": {
+    "method": "GET",
+    "url": "/sap/bc/adt/atc/customizing",
+    "params": null,
+    "effectiveUrl": "/sap/bc/adt/atc/customizing",
+    "headers": {
+      "Accept": "application/xml"
+    },
+    "body": null,
+    "headersNote": "Caller-supplied headers only. The body was taken by a direct call on premise, BASIS 816, 2026-12-29; the system check variant was set to DEFAULT. Not taken by the capture script."
+  },
+  "response": {
+    "status": 200,
+    "statusText": "OK",
+    "headersNote": "The response headers were not recorded. The content-type shown is the one SAP answered.",
+    "headers": {
+      "content-type": "application/xml"
+    },
+    "bodyFile": "atc-customizing--01-customizing.body.xml"
+  }
+}

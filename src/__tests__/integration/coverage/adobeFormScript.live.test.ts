@@ -178,7 +178,7 @@ function classicFormCases(binary: Binary): void {
     const started = server();
     if (started !== undefined) await deleted(started, own);
   });
-  const server = serverFor(binary, ROUTE_FLAGS['sql+helper-class'], SCRIPT, {
+  const server = serverFor(binary, ROUTE_FLAGS['sql+temporary-class'], SCRIPT, {
     also: ['ABAP4_CALL_TRANSACTION'],
   });
 

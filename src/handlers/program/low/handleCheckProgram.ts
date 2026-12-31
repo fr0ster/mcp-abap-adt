@@ -5,12 +5,9 @@ import { DETAIL_SHAPE } from '../../../lib/strategies/detail';
  *
  * Uses AdtClient.getProgram().check from @mcp-abap-adt/adt-clients 19.
  *
- * `active` (the default, #181) names the version to SAP; `inactive` is
- * `checkWorkingArea`, one check run that names no version (#498): a program
- * is a main program and its includes, each active or inactive on its own,
- * SAP takes `chkrun:version` for the main program alone, and `inactive` of a
- * main program with no inactive version checked an empty text. Naming none,
- * SAP checks each part inactive where the caller has it so.
+ * `active` names the version to SAP; `inactive` and no `version` are
+ * `checkWorkingArea`, one check run that names no version (`partsCheck.ts`,
+ * #498).
  */
 
 import { programDocuments } from '@mcp-abap-adt/adt-clients';
@@ -21,7 +18,12 @@ import { checkTool } from '../../../lib/description';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { analyseCheckTool } from '../../../lib/strategies/checkRun';
 import { detailOf } from '../../../lib/strategies/detail';
-import { project, terseCheck } from '../../../lib/strategies/projections';
+import {
+  namesNoVersion,
+  PARTS_VERSION_TEXT,
+  terseCheckOf,
+} from '../../../lib/strategies/partsCheck';
+import { project } from '../../../lib/strategies/projections';
 import { resultsFor } from '../../../lib/strategies/resultSets';
 import { return_error } from '../../../lib/utils';
 
@@ -37,9 +39,7 @@ export const TOOL_DEFINITION = {
     version: z
       .enum(['active', 'inactive'])
       .optional()
-      .describe(
-        'Which version of the main program to check: "active" (default), or "inactive" where it has one. Your other inactive parts are always checked too.',
-      ),
+      .describe(PARTS_VERSION_TEXT),
     ...DETAIL_SHAPE,
   }),
 } as const;
@@ -66,7 +66,7 @@ export async function handleCheckProgram(
       const program = createAdtClient(connection, logger).getProgram(
         resultsFor(programDocuments),
       );
-      return args.version === 'inactive'
+      return namesNoVersion(args.version)
         ? withAdtHeaders(context, 'program.checkWorkingArea', (headers) =>
             program.checkWorkingArea(
               { programName },
@@ -80,6 +80,6 @@ export async function handleCheckProgram(
             }),
           );
     },
-    project(detail, terseCheck),
+    project(detail, terseCheckOf(args.version)),
   );
 }

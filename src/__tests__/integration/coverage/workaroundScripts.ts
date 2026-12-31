@@ -47,8 +47,8 @@ export type Binary = 'core' | 'compact';
 /** The flags of each route the test system can serve. */
 export const ROUTE_FLAGS = {
   sql: ['--enable-data-tools', '--allow-workaround'],
-  'helper-class': ['--allow-workaround'],
-  'sql+helper-class': ['--enable-data-tools', '--allow-workaround'],
+  'temporary-class': ['--allow-workaround'],
+  'sql+temporary-class': ['--enable-data-tools', '--allow-workaround'],
   adt: ['--allow-workaround'],
 } as const satisfies Record<string, readonly string[]>;
 
@@ -364,9 +364,13 @@ export async function resource(
   started: ScriptServer,
   uri: unknown,
 ): Promise<unknown> {
+  const [tool, args] =
+    started.binary === 'compact'
+      ? (['HandlerResource', { action: 'read', uri }] as const)
+      : (['ReadResource', { uri }] as const);
   const read = answered(
-    `ReadResource ${String(uri)}`,
-    await call(started, 'ReadResource', { uri }),
+    `${tool} ${String(uri)}`,
+    await call(started, tool, args),
   );
   return JSON.parse(String(member(read, 'text')));
 }

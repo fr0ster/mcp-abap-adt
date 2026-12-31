@@ -56,7 +56,8 @@ describe('the compact tools read their needs from the call', () => {
         route.operation === 'delete' &&
         route.api !== 'metadataExtension' &&
         route.api !== 'typeGroup' &&
-        route.api !== 'adobeForm';
+        route.api !== 'adobeForm' &&
+        route.api !== 'checkVariant';
       const own =
         member === 'CLASS'
           ? ['oo/classes']

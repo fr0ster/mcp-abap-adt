@@ -848,7 +848,12 @@ for (const transportName of [
         // GetIncludesList removed (2026-12-25): one fewer.
         // GetCdsUnitTest, GetCdsUnitTestStatus and GetCdsUnitTestResult,
         // a CDS unit test run's reads (owner, 2026-12-26): three more.
-        assert.equal(full.tools.length, onStdio || onHttp ? 331 : 329);
+        // The ATC setup reads (2026-12-30): GetATCCustomizing,
+        // ListCheckVariants, GetATCChecks and, on premise, GetCheckVariant:
+        // four more.
+        // CreateCheckVariant, UpdateCheckVariant and DeleteCheckVariant
+        // (on premise): three more.
+        assert.equal(full.tools.length, onStdio || onHttp ? 338 : 336);
         {
           const actual = full.tools;
           for (const expected of [
@@ -892,7 +897,10 @@ for (const transportName of [
         // GetIncludesList removed (2026-12-25): one fewer.
         // GetCdsUnitTest, GetCdsUnitTestStatus and GetCdsUnitTestResult
         // (owner, 2026-12-26): three more.
-        assert.equal(fullRo.tools.length, 210);
+        // The ATC setup reads (2026-12-30): GetATCCustomizing,
+        // ListCheckVariants, GetATCChecks and, on premise, GetCheckVariant:
+        // four more.
+        assert.equal(fullRo.tools.length, 214);
         for (const name of [
           'GetBackgroundRun',
           'ListBackgroundRuns',

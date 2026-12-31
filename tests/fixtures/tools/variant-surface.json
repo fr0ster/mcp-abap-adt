@@ -49,6 +49,7 @@
         "CreateBehaviorDefinition",
         "CreateBehaviorImplementation",
         "CreateCdsUnitTest",
+        "CreateCheckVariant",
         "CreateClass",
         "CreateDataElement",
         "CreateDdl",
@@ -102,6 +103,7 @@
         "DeleteBehaviorDefinition",
         "DeleteBehaviorImplementation",
         "DeleteCdsUnitTest",
+        "DeleteCheckVariant",
         "DeleteClass",
         "DeleteDataElement",
         "DeleteDdl",
@@ -132,6 +134,8 @@
         "DiscardReadEnvelope",
         "DiscardResource",
         "ExecuteReadEnvelope",
+        "GetATCChecks",
+        "GetATCCustomizing",
         "GetATCFindings",
         "GetATCResult",
         "GetATCRunStatus",
@@ -150,6 +154,7 @@
         "GetCdsUnitTest",
         "GetCdsUnitTestResult",
         "GetCdsUnitTestStatus",
+        "GetCheckVariant",
         "GetClass",
         "GetClassDefinition",
         "GetClassVersionDiff",
@@ -247,6 +252,7 @@
         "ListATCResults",
         "ListAbapGitRepos",
         "ListBackgroundRuns",
+        "ListCheckVariants",
         "ListClassMethods",
         "ListFunctionGroupIncludes",
         "ListFunctionModules",
@@ -297,6 +303,7 @@
         "UpdateBehaviorDefinition",
         "UpdateBehaviorImplementation",
         "UpdateCdsUnitTest",
+        "UpdateCheckVariant",
         "UpdateClass",
         "UpdateDataElement",
         "UpdateDdl",
@@ -351,6 +358,7 @@
           "include",
           "function_group",
           "service_binding",
+          "check_variant",
           "domain",
           "data_element"
         ],
@@ -372,6 +380,7 @@
           "include",
           "function_group",
           "service_binding",
+          "check_variant",
           "table_type",
           "domain",
           "data_element"
@@ -394,12 +403,13 @@
           "include",
           "function_group",
           "service_binding",
+          "check_variant",
           "domain",
           "data_element"
         ]
       },
       "argumentDescriptions": {
-        "ActivateObjects.objects[].type": "Object type: an ADT type code (either case), or a name standing for one (in brackets after it): CLAS/OC (class), INTF/OI (interface), PROG/P (program), PROG/I (include), FUGR/F (functiongroup), FUGR/FF (function, functionmodule, function_module, func), FUGR/I, DEVC/K (package), DDLS/DF (view), VIEW/DV (dbview), TABL/DT (table), TABL/DS (structure, stru), TTYP/DA, DOMA/DD (domain), DTEL/DE (dataelement), DCLS/DL, BDEF/BDO, DDLX/EX, SRVD/SRV, SRVB/SVB, DSFD/SCF, DSFI/SFI, XSLT/VT, FTG2/FT, AUTH, ENHO/XHH, ENHO/XHB, ENHS/XSB, TYPE/DG, SFPF/5F, PROG/PX, CLAS/OCX. One object alone may also be named function_group, ddl, data_element, behavior_definition, metadata_extension. PROG/PX is a program's text elements, or with parentName a function group's; CLAS/OCX is a class's text elements; each is activated together with its object when both are named. A part of a class, with parentName the class: CLAS/OCN/definitions, CLAS/OCN/implementations, CLAS/OCN/macros, CLAS/OCN/testclasses, CLAS/OSU, CLAS/OSO, CLAS/OSI, CLAS/OM/public, CLAS/OM/protected, CLAS/OM/private; name is the class, or for CLAS/OM the method. SAP must list the part as inactive; if only methods would stay inactive, SAP activates the whole class. A name is written in lower case: view is a CDS view (DDLS/DF). A value in upper case is a code, a main type or a search name of the system's object types list first, so VIEW is the dictionary views (VIEW/DV); it is a name only when it is none of these (CLASS is class). A main type, the part of a code before its slash, stands for its code when exactly one listed code has it. In upper case, a search name of the system's object types list stands for the listed code its list item has (e.g. STRU for TABL/DS).",
+        "ActivateObjects.objects[].type": "Object type: an ADT type code (either case), or a name standing for one (in brackets after it): CLAS/OC (class), INTF/OI (interface), PROG/P (program), PROG/I (include), FUGR/F (functiongroup), FUGR/FF (function, functionmodule, function_module, func), FUGR/I, DEVC/K (package), DDLS/DF (view), VIEW/DV (dbview), TABL/DT (table), TABL/DS (structure, stru), TTYP/DA, DOMA/DD (domain), DTEL/DE (dataelement), DCLS/DL, BDEF/BDO, DDLX/EX, SRVD/SRV, SRVB/SVB, DSFD/SCF, DSFI/SFI, XSLT/VT, FTG2/FT, AUTH, ENHO/XHH, ENHO/XHB, ENHS/XSB, TYPE/DG, SFPF/5F, CHKV/TYP, PROG/PX, CLAS/OCX. One object alone may also be named function_group, ddl, data_element, behavior_definition, metadata_extension. PROG/PX is a program's text elements, or with parentName a function group's; CLAS/OCX is a class's text elements; each is activated together with its object when both are named. A part of a class, with parentName the class: CLAS/OCN/definitions, CLAS/OCN/implementations, CLAS/OCN/macros, CLAS/OCN/testclasses, CLAS/OSU, CLAS/OSO, CLAS/OSI, CLAS/OM/public, CLAS/OM/protected, CLAS/OM/private; name is the class, or for CLAS/OM the method. SAP must list the part as inactive; if only methods would stay inactive, SAP activates the whole class. A name is written in lower case: view is a CDS view (DDLS/DF). A value in upper case is a code, a main type or a search name of the system's object types list first, so VIEW is the dictionary views (VIEW/DV); it is a name only when it is none of these (CLASS is class). A main type, the part of a code before its slash, stands for its code when exactly one listed code has it. In upper case, a search name of the system's object types list stands for the listed code its list item has (e.g. STRU for TABL/DS).",
         "ActivateObjects.preaudit": "Request pre-audit before activation. Default: true. Sent as preauditRequested on both paths, single-object activation and group activation. With true a system may answer the objects still inactive and activate nothing. These codes and kinds (either case) and names (lower case) take single-object activation: CLAS/OC, PROG/P, INTF/OI, FUGR/F, TABL/DT, TABL/DS, DDLS/DF, DOMA/DD, DTEL/DE, BDEF/BDO, DDLX/EX, function_group, ddl, data_element, behavior_definition, metadata_extension, class, program, functiongroup, interface, table, structure, domain, dataelement, view, stru. So does a main type or a search name standing for one of these codes; any other call is a group activation.",
         "GetObjectVersionDiff.object_type": "Object type (the same value the version history was read with). A domain or a data element: SAP refuses its versions' content, and the answer says where to read more.",
         "GetObjectVersions.object_type": "Object type. An enhancement is read as a source code plugin; for a class enhancement the version lists of its two includes are answered, each version's source read as an include.",
@@ -507,6 +517,8 @@
         "DiscardReadEnvelope",
         "DiscardResource",
         "ExecuteReadEnvelope",
+        "GetATCChecks",
+        "GetATCCustomizing",
         "GetATCFindings",
         "GetATCResult",
         "GetATCRunStatus",
@@ -525,6 +537,7 @@
         "GetCdsUnitTest",
         "GetCdsUnitTestResult",
         "GetCdsUnitTestStatus",
+        "GetCheckVariant",
         "GetClass",
         "GetClassDefinition",
         "GetClassVersionDiff",
@@ -621,6 +634,7 @@
         "ListATCResults",
         "ListAbapGitRepos",
         "ListBackgroundRuns",
+        "ListCheckVariants",
         "ListClassMethods",
         "ListFunctionGroupIncludes",
         "ListFunctionModules",
@@ -683,6 +697,7 @@
           "include",
           "function_group",
           "service_binding",
+          "check_variant",
           "domain",
           "data_element"
         ],
@@ -704,6 +719,7 @@
           "include",
           "function_group",
           "service_binding",
+          "check_variant",
           "table_type",
           "domain",
           "data_element"
@@ -726,6 +742,7 @@
           "include",
           "function_group",
           "service_binding",
+          "check_variant",
           "domain",
           "data_element"
         ]
@@ -825,6 +842,7 @@
           "ENHANCEMENT_SPOT",
           "MESSAGE_CLASS",
           "MESSAGE_CLASS_MESSAGE",
+          "CHECK_VARIANT",
           "FORM",
           "STYLE",
           "STANDARD_TEXT",
@@ -864,8 +882,8 @@
       },
       "descriptions": {
         "HandlerRead": "[read-only] Reads a repository object of the type object_type names, or the part of it asked, reads the active enhancement bindings of a repository object, reads whether a repository object holds an unactivated change, and whose, reads the outline of a source object, or chosen elements of it, reads an object's historical versions, one of them, or the difference of two, reads a repository object's tree, lists the ABAP profiler traces recorded in the system, reads or analyzes a view of a profiler trace. Runs on an ABAP session of its own; its result comes in the call. With background true the call gives a run_handle at once, and the result is read later under it.",
-        "HandlerRun": "Runs an ABAP classrun, runs an ABAP report, schedules an ABAP profiler trace for a later profiled run, with the parameters given, runs the ABAP Unit tests of chosen test classes, of a repository object or of every object in a package, giving the run's id at once or the finished result of the test classes, runs ATC checks on objects and packages.",
-        "HandlerTest": "[read-only] Checks the syntax of a repository object, reads the status of an ABAP Unit test run by its id, reads the result of an ABAP Unit test run by its id, reads the status of a CDS unit test run by its id, reads the result of a CDS unit test run by its id, reads the status of an ATC run, reads an ATC run's findings, reads the stored ATC results, reads one stored ATC result with its findings. Read a result only after its run has finished. The findings carry SAP's long texts where the worklist the result is loaded into holds them (SAP keeps that worklist seven days); otherwise the answer says first that the texts are short, and why. A finding can already be fixed. Place a finding by its message and statement: its position can be that of a later run (seen on another release). Runs on an ABAP session of its own; its result comes in the call. With background true the call gives a run_handle at once, and the result is read later under it. An ATC run's status is read in the call, on the instance's connection."
+        "HandlerRun": "Runs an ABAP classrun, runs an ABAP report, schedules an ABAP profiler trace for a later profiled run, with the parameters given, runs the ABAP Unit tests of chosen test classes, of a repository object or of every object in a package, giving the run's id at once or the finished result of the test classes, runs ATC checks on the active version of objects and packages.",
+        "HandlerTest": "[read-only] Checks the syntax of a repository object, reads the status of an ABAP Unit test run by its id, reads the result of an ABAP Unit test run by its id, reads the status of a CDS unit test run by its id, reads the result of a CDS unit test run by its id, reads the status of an ATC run, reads an ATC run's findings, reads the stored ATC results, reads one stored ATC result with its findings, reads the system's ATC customizing with the check variant a run uses by default, lists the ATC check variants by a name pattern, reads the ATC checks a check variant can hold, the named ones with their parameters. Read a result only after its run has finished. The findings carry SAP's long texts where the worklist the result is loaded into holds them (SAP keeps that worklist seven days); otherwise the answer says first that the texts are short, and why. A finding can already be fixed. Place a finding by its message and statement: its position can be that of a later run (seen on another release). Runs on an ABAP session of its own; its result comes in the call. With background true the call gives a run_handle at once, and the result is read later under it. An ATC run's status is read in the call, on the instance's connection."
       },
       "properties": {
         "HandlerRead": [
@@ -973,11 +991,14 @@
           "display_id",
           "from",
           "count",
+          "name",
+          "check_names",
           "object_type",
           "object_name",
           "parent_name",
           "version",
           "run_id",
+          "max_results",
           "detail",
           "background"
         ]
@@ -1030,6 +1051,7 @@
           "ENHANCEMENT_SPOT",
           "MESSAGE_CLASS",
           "MESSAGE_CLASS_MESSAGE",
+          "CHECK_VARIANT",
           "FORM",
           "STYLE",
           "STANDARD_TEXT",
@@ -1069,8 +1091,8 @@
       },
       "descriptions": {
         "HandlerRead": "[read-only] Reads a repository object of the type object_type names, or the part of it asked, reads the active enhancement bindings of a repository object, reads whether a repository object holds an unactivated change, and whose, reads the outline of a source object, or chosen elements of it, reads an object's historical versions, one of them, or the difference of two, reads a repository object's tree, lists the ABAP profiler traces recorded in the system, reads or analyzes a view of a profiler trace. Runs on an ABAP session of its own; its result comes in the call. With background true the call gives a run_handle at once, and the result is read later under it.",
-        "HandlerRun": "Runs an ABAP classrun, runs an ABAP report, schedules an ABAP profiler trace for a later profiled run, with the parameters given, runs the ABAP Unit tests of chosen test classes, of a repository object or of every object in a package, giving the run's id at once or the finished result of the test classes, runs ATC checks on objects and packages.",
-        "HandlerTest": "[read-only] Checks the syntax of a repository object, reads the status of an ABAP Unit test run by its id, reads the result of an ABAP Unit test run by its id, reads the status of a CDS unit test run by its id, reads the result of a CDS unit test run by its id, reads the status of an ATC run, reads an ATC run's findings, reads the stored ATC results, reads one stored ATC result with its findings. Read a result only after its run has finished. The findings carry SAP's long texts where the worklist the result is loaded into holds them (SAP keeps that worklist seven days); otherwise the answer says first that the texts are short, and why. A finding can already be fixed. Place a finding by its message and statement: its position can be that of a later run (seen on another release). Runs on an ABAP session of its own; its result comes in the call. With background true the call gives a run_handle at once, and the result is read later under it. An ATC run's status is read in the call, on the instance's connection."
+        "HandlerRun": "Runs an ABAP classrun, runs an ABAP report, schedules an ABAP profiler trace for a later profiled run, with the parameters given, runs the ABAP Unit tests of chosen test classes, of a repository object or of every object in a package, giving the run's id at once or the finished result of the test classes, runs ATC checks on the active version of objects and packages.",
+        "HandlerTest": "[read-only] Checks the syntax of a repository object, reads the status of an ABAP Unit test run by its id, reads the result of an ABAP Unit test run by its id, reads the status of a CDS unit test run by its id, reads the result of a CDS unit test run by its id, reads the status of an ATC run, reads an ATC run's findings, reads the stored ATC results, reads one stored ATC result with its findings, reads the system's ATC customizing with the check variant a run uses by default, lists the ATC check variants by a name pattern, reads the ATC checks a check variant can hold, the named ones with their parameters. Read a result only after its run has finished. The findings carry SAP's long texts where the worklist the result is loaded into holds them (SAP keeps that worklist seven days); otherwise the answer says first that the texts are short, and why. A finding can already be fixed. Place a finding by its message and statement: its position can be that of a later run (seen on another release). Runs on an ABAP session of its own; its result comes in the call. With background true the call gives a run_handle at once, and the result is read later under it. An ATC run's status is read in the call, on the instance's connection."
       },
       "properties": {
         "HandlerRead": [
@@ -1178,11 +1200,14 @@
           "display_id",
           "from",
           "count",
+          "name",
+          "check_names",
           "object_type",
           "object_name",
           "parent_name",
           "version",
           "run_id",
+          "max_results",
           "detail",
           "background"
         ]
@@ -1309,6 +1334,8 @@
         "DiscardReadEnvelope",
         "DiscardResource",
         "ExecuteReadEnvelope",
+        "GetATCChecks",
+        "GetATCCustomizing",
         "GetATCFindings",
         "GetATCResult",
         "GetATCRunStatus",
@@ -1425,6 +1452,7 @@
         "ListATCResults",
         "ListAbapGitRepos",
         "ListBackgroundRuns",
+        "ListCheckVariants",
         "ListClassMethods",
         "ListFunctionGroupIncludes",
         "ListFunctionModules",
@@ -1662,6 +1690,8 @@
         "DiscardReadEnvelope",
         "DiscardResource",
         "ExecuteReadEnvelope",
+        "GetATCChecks",
+        "GetATCCustomizing",
         "GetATCFindings",
         "GetATCResult",
         "GetATCRunStatus",
@@ -1777,6 +1807,7 @@
         "ListATCResults",
         "ListAbapGitRepos",
         "ListBackgroundRuns",
+        "ListCheckVariants",
         "ListClassMethods",
         "ListFunctionGroupIncludes",
         "ListFunctionModules",
@@ -2002,8 +2033,8 @@
       },
       "descriptions": {
         "HandlerRead": "[read-only] Reads a repository object of the type object_type names, or the part of it asked, reads the active enhancement bindings of a repository object, reads whether a repository object holds an unactivated change, and whose, reads the outline of a source object, or chosen elements of it, reads an object's historical versions, one of them, or the difference of two, reads a repository object's tree, lists the ABAP profiler traces recorded in the system, reads or analyzes a view of a profiler trace. Runs on an ABAP session of its own; its result comes in the call. With background true the call gives a run_handle at once, and the result is read later under it.",
-        "HandlerRun": "Runs an ABAP classrun, schedules an ABAP profiler trace for a later profiled run, with the parameters given, runs the ABAP Unit tests of chosen test classes, of a repository object or of every object in a package, giving the run's id at once or the finished result of the test classes, runs ATC checks on objects and packages.",
-        "HandlerTest": "[read-only] Checks the syntax of a repository object, reads the status of an ABAP Unit test run by its id, reads the result of an ABAP Unit test run by its id, reads the status of a CDS unit test run by its id, reads the result of a CDS unit test run by its id, reads the status of an ATC run, reads an ATC run's findings, reads the stored ATC results, reads one stored ATC result with its findings. Read a result only after its run has finished. The findings carry SAP's long texts where the worklist the result is loaded into holds them (SAP keeps that worklist seven days); otherwise the answer says first that the texts are short, and why. A finding can already be fixed. Place a finding by its message and statement: its position can be that of a later run (seen on another release). Runs on an ABAP session of its own; its result comes in the call. With background true the call gives a run_handle at once, and the result is read later under it. An ATC run's status is read in the call, on the instance's connection."
+        "HandlerRun": "Runs an ABAP classrun, schedules an ABAP profiler trace for a later profiled run, with the parameters given, runs the ABAP Unit tests of chosen test classes, of a repository object or of every object in a package, giving the run's id at once or the finished result of the test classes, runs ATC checks on the active version of objects and packages.",
+        "HandlerTest": "[read-only] Checks the syntax of a repository object, reads the status of an ABAP Unit test run by its id, reads the result of an ABAP Unit test run by its id, reads the status of a CDS unit test run by its id, reads the result of a CDS unit test run by its id, reads the status of an ATC run, reads an ATC run's findings, reads the stored ATC results, reads one stored ATC result with its findings, reads the system's ATC customizing with the check variant a run uses by default, lists the ATC check variants by a name pattern, reads the ATC checks a check variant can hold, the named ones with their parameters. Read a result only after its run has finished. The findings carry SAP's long texts where the worklist the result is loaded into holds them (SAP keeps that worklist seven days); otherwise the answer says first that the texts are short, and why. A finding can already be fixed. Place a finding by its message and statement: its position can be that of a later run (seen on another release). Runs on an ABAP session of its own; its result comes in the call. With background true the call gives a run_handle at once, and the result is read later under it. An ATC run's status is read in the call, on the instance's connection."
       },
       "properties": {
         "HandlerRead": [
@@ -2111,11 +2142,14 @@
           "display_id",
           "from",
           "count",
+          "name",
+          "check_names",
           "object_type",
           "object_name",
           "parent_name",
           "version",
           "run_id",
+          "max_results",
           "detail",
           "background"
         ]
@@ -2205,8 +2239,8 @@
       },
       "descriptions": {
         "HandlerRead": "[read-only] Reads a repository object of the type object_type names, or the part of it asked, reads the active enhancement bindings of a repository object, reads whether a repository object holds an unactivated change, and whose, reads the outline of a source object, or chosen elements of it, reads an object's historical versions, one of them, or the difference of two, reads a repository object's tree, lists the ABAP profiler traces recorded in the system, reads or analyzes a view of a profiler trace. Runs on an ABAP session of its own; its result comes in the call. With background true the call gives a run_handle at once, and the result is read later under it.",
-        "HandlerRun": "Runs an ABAP classrun, schedules an ABAP profiler trace for a later profiled run, with the parameters given, runs the ABAP Unit tests of chosen test classes, of a repository object or of every object in a package, giving the run's id at once or the finished result of the test classes, runs ATC checks on objects and packages.",
-        "HandlerTest": "[read-only] Checks the syntax of a repository object, reads the status of an ABAP Unit test run by its id, reads the result of an ABAP Unit test run by its id, reads the status of a CDS unit test run by its id, reads the result of a CDS unit test run by its id, reads the status of an ATC run, reads an ATC run's findings, reads the stored ATC results, reads one stored ATC result with its findings. Read a result only after its run has finished. The findings carry SAP's long texts where the worklist the result is loaded into holds them (SAP keeps that worklist seven days); otherwise the answer says first that the texts are short, and why. A finding can already be fixed. Place a finding by its message and statement: its position can be that of a later run (seen on another release). Runs on an ABAP session of its own; its result comes in the call. With background true the call gives a run_handle at once, and the result is read later under it. An ATC run's status is read in the call, on the instance's connection."
+        "HandlerRun": "Runs an ABAP classrun, schedules an ABAP profiler trace for a later profiled run, with the parameters given, runs the ABAP Unit tests of chosen test classes, of a repository object or of every object in a package, giving the run's id at once or the finished result of the test classes, runs ATC checks on the active version of objects and packages.",
+        "HandlerTest": "[read-only] Checks the syntax of a repository object, reads the status of an ABAP Unit test run by its id, reads the result of an ABAP Unit test run by its id, reads the status of a CDS unit test run by its id, reads the result of a CDS unit test run by its id, reads the status of an ATC run, reads an ATC run's findings, reads the stored ATC results, reads one stored ATC result with its findings, reads the system's ATC customizing with the check variant a run uses by default, lists the ATC check variants by a name pattern, reads the ATC checks a check variant can hold, the named ones with their parameters. Read a result only after its run has finished. The findings carry SAP's long texts where the worklist the result is loaded into holds them (SAP keeps that worklist seven days); otherwise the answer says first that the texts are short, and why. A finding can already be fixed. Place a finding by its message and statement: its position can be that of a later run (seen on another release). Runs on an ABAP session of its own; its result comes in the call. With background true the call gives a run_handle at once, and the result is read later under it. An ATC run's status is read in the call, on the instance's connection."
       },
       "properties": {
         "HandlerRead": [
@@ -2314,11 +2348,14 @@
           "display_id",
           "from",
           "count",
+          "name",
+          "check_names",
           "object_type",
           "object_name",
           "parent_name",
           "version",
           "run_id",
+          "max_results",
           "detail",
           "background"
         ]

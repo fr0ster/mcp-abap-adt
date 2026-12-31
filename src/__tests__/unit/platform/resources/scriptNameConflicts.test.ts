@@ -19,21 +19,21 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import { launcherResourceProviders } from '../../../../server-runtime/src/resourceProviders';
-import { standaloneResourceStore } from '../../../../server-runtime/src/resourceStore';
-import { BaseMcpServer } from '../../../embeddable/BaseMcpServer';
-import { resetProcessLatchForTests } from '../../../lib/activeTools';
-import { noopLogger } from '../../../lib/handlerLogger';
-import { registerFreshConnectionFactory } from '../../../lib/packageSessions';
-import type { IResourceStore } from '../../../lib/resources';
-import { ScriptRunOwner } from '../../../lib/scriptRuns/owner';
-import { toolSets } from '../../helpers/servedTools';
-import { registryOf } from '../../helpers/tinySets';
+import { launcherResourceProviders } from '../../../../../server-runtime/src/resourceProviders';
+import { standaloneResourceStore } from '../../../../../server-runtime/src/resourceStore';
+import { BaseMcpServer } from '../../../../embeddable/BaseMcpServer';
+import { resetProcessLatchForTests } from '../../../../lib/activeTools';
+import { noopLogger } from '../../../../lib/handlerLogger';
+import { registerFreshConnectionFactory } from '../../../../lib/packageSessions';
+import type { IResourceStore } from '../../../../lib/resources';
+import { ScriptRunOwner } from '../../../../lib/scriptRuns/owner';
+import { toolSets } from '../../../helpers/servedTools';
+import { registryOf } from '../../../helpers/tinySets';
 import {
   RecordingStore,
   realRunner,
   sapConnection,
-} from '../scriptRuns/runHarness';
+} from '../../scriptRuns/runHarness';
 
 type Family = 'core' | 'compact';
 

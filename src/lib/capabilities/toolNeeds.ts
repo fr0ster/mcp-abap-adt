@@ -10,7 +10,7 @@
  * the client library it sends through — never a guess from a release:
  *
  * - a delete goes through the deletion framework (`deletion/delete`), but a
- *   metadata extension's, a type group's and an Adobe form's delete and the
+ *   metadata extension's, a type group's, an Adobe form's and a check variant's delete and the
  *   deletes that are an update (a local section, a test class, a message)
  *   do not;
  * - the run tools go to the class run and the program run;
@@ -19,7 +19,8 @@
  *   the long-text read (`STXH`, `STXL`) and the application-log read (`BALHDR`, `BALDAT`, `T100`);
  * - the ABAP debugger's tools to the debugger, the AMDP debugger's to its
  *   own collection, the memory snapshots and the profiler to theirs;
- * - an ATC run and its status to the ATC runs;
+ * - an ATC run and its status to the ATC runs, the customizing, the list
+ *   and the check variants to a collection of their own each;
  * - the abapGit tools to the abapGit repositories;
  * - a class's and an interface's own reads and writes to their
  *   collections.
@@ -51,6 +52,9 @@ const NOTHING: Needs = Object.freeze([]);
 const ABAPGIT: Needs = Object.freeze(['abapgit/repos']);
 const AMDP_DEBUGGER: Needs = Object.freeze(['amdp/debugger/main']);
 const ATC: Needs = Object.freeze(['atc/runs']);
+const ATC_CHECKVARIANTS: Needs = Object.freeze(['atc/checkvariants']);
+const ATC_CUSTOMIZING: Needs = Object.freeze(['atc/customizing']);
+const ATC_VARIANTS: Needs = Object.freeze(['atc/variants']);
 const CLASSES: Needs = Object.freeze(['oo/classes']);
 const CLASSRUN: Needs = Object.freeze(['oo/classrun']);
 const DEBUGGER: Needs = Object.freeze(['debugger']);
@@ -116,6 +120,8 @@ const OBJECT_TYPE_NEEDS: { readonly [T in CompactObjectType]: Needs } = {
   APPLICATION_LOG: FREESTYLE,
   // Read from VARID/VARIT/VARI through the data preview, as GetProgramVariant does.
   PROGRAM_VARIANT: FREESTYLE,
+  // As GetCheckVariant: a classic one is read without the collection.
+  CHECK_VARIANT: NOTHING,
   // HandlerRead's transaction code and its two history-only kinds.
   TRANSACTION: NOTHING,
   TRANSFORMATION: NOTHING,
@@ -126,7 +132,7 @@ const OBJECT_TYPE_NEEDS: { readonly [T in CompactObjectType]: Needs } = {
  * What `HandlerWrite` delete needs per object type, keyed by its routes
  * (`COMPACT_DELETE_ROUTES`), so a new route does not compile without its
  * row: the deletion framework for every delete but a metadata extension's,
- * a type group's and an Adobe form's, none for those that are an update; a
+ * a type group's, an Adobe form's and a check variant's, none for those that are an update; a
  * class's and an interface's also their own collection, as `DeleteClass` and
  * `DeleteInterface` need.
  */
@@ -148,6 +154,7 @@ const DELETE_NEEDS: {
   INCLUDE: DELETION,
   TYPE_GROUP: NOTHING,
   ADOBE_FORM: NOTHING,
+  CHECK_VARIANT: NOTHING,
   INTERFACE: [...INTERFACES, ...DELETION],
   FUNCTION_GROUP: DELETION,
   FUNCTION_MODULE: DELETION,
@@ -200,6 +207,20 @@ function handlerRead(args: ToolArgs): Needs {
     part === 'version_diff'
     ? NOTHING
     : compactObject(args);
+}
+
+/** `HandlerTest`: a read of the ATC setup its collection, as the core tool it is; the rest nothing. */
+function handlerTest(args: ToolArgs): Needs {
+  switch (args.action) {
+    case 'atc_customizing':
+      return ATC_CUSTOMIZING;
+    case 'atc_variants':
+      return ATC_VARIANTS;
+    case 'atc_checks':
+      return ATC_CHECKVARIANTS;
+    default:
+      return NOTHING;
+  }
 }
 
 /**
@@ -315,6 +336,7 @@ export const SERVED_TOOLS = [
   'CreateBehaviorDefinition',
   'CreateBehaviorImplementation',
   'CreateCdsUnitTest',
+  'CreateCheckVariant',
   'CreateClass',
   'CreateDataElement',
   'CreateDdl',
@@ -368,6 +390,7 @@ export const SERVED_TOOLS = [
   'DeleteBehaviorDefinition',
   'DeleteBehaviorImplementation',
   'DeleteCdsUnitTest',
+  'DeleteCheckVariant',
   'DeleteClass',
   'DeleteDataElement',
   'DeleteDdl',
@@ -408,6 +431,8 @@ export const SERVED_TOOLS = [
   'GetAbapKeywordDocumentation',
   'GetAdobeForm',
   'GetAdtTypes',
+  'GetATCChecks',
+  'GetATCCustomizing',
   'GetATCFindings',
   'GetATCResult',
   'GetATCRunStatus',
@@ -420,6 +445,7 @@ export const SERVED_TOOLS = [
   'GetCdsUnitTest',
   'GetCdsUnitTestResult',
   'GetCdsUnitTestStatus',
+  'GetCheckVariant',
   'GetClass',
   'GetClassDefinition',
   'GetClassVersionDiff',
@@ -533,6 +559,7 @@ export const SERVED_TOOLS = [
   'ListAbapGitRepos',
   'ListATCResults',
   'ListBackgroundRuns',
+  'ListCheckVariants',
   'ListClassMethods',
   'ListFunctionGroupIncludes',
   'ListFunctionModules',
@@ -586,6 +613,7 @@ export const SERVED_TOOLS = [
   'UpdateBehaviorDefinition',
   'UpdateBehaviorImplementation',
   'UpdateCdsUnitTest',
+  'UpdateCheckVariant',
   'UpdateClass',
   'UpdateDataElement',
   'UpdateDdl',
@@ -674,6 +702,7 @@ export const TOOL_NEEDS: { readonly [T in ServedTool]: ToolNeed } = {
   CreateBehaviorDefinition: NOTHING,
   CreateBehaviorImplementation: NOTHING,
   CreateCdsUnitTest: NOTHING,
+  CreateCheckVariant: NOTHING,
   CreateClass: CLASSES,
   CreateDataElement: NOTHING,
   CreateDdl: NOTHING,
@@ -727,6 +756,7 @@ export const TOOL_NEEDS: { readonly [T in ServedTool]: ToolNeed } = {
   DeleteBehaviorDefinition: DELETION,
   DeleteBehaviorImplementation: DELETION,
   DeleteCdsUnitTest: DELETION,
+  DeleteCheckVariant: NOTHING,
   DeleteClass: [...CLASSES, ...DELETION],
   DeleteDataElement: DELETION,
   DeleteDdl: DELETION,
@@ -767,6 +797,8 @@ export const TOOL_NEEDS: { readonly [T in ServedTool]: ToolNeed } = {
   GetAbapKeywordDocumentation: NOTHING,
   GetAdobeForm: NOTHING,
   GetAdtTypes: NOTHING,
+  GetATCChecks: ATC_CHECKVARIANTS,
+  GetATCCustomizing: ATC_CUSTOMIZING,
   GetATCFindings: NOTHING,
   GetATCResult: NOTHING,
   GetATCRunStatus: ATC,
@@ -779,6 +811,9 @@ export const TOOL_NEEDS: { readonly [T in ServedTool]: ToolNeed } = {
   GetCdsUnitTest: NOTHING,
   GetCdsUnitTestResult: NOTHING,
   GetCdsUnitTestStatus: NOTHING,
+  // A system without the collection still has its classic variants, which
+  // the read takes from their tables when ADT answers that nothing is there.
+  GetCheckVariant: NOTHING,
   GetClass: CLASSES,
   GetClassDefinition: NOTHING,
   GetClassVersionDiff: NOTHING,
@@ -885,13 +920,14 @@ export const TOOL_NEEDS: { readonly [T in ServedTool]: ToolNeed } = {
   HandlerScript: NOTHING,
   HandlerSearch: NOTHING,
   HandlerSession: NOTHING,
-  HandlerTest: NOTHING,
+  HandlerTest: handlerTest,
   HandlerTransport: NOTHING,
   HandlerWrite: handlerWrite,
   LinkAbapGitRepo: ABAPGIT,
   ListAbapGitRepos: ABAPGIT,
   ListATCResults: NOTHING,
   ListBackgroundRuns: NOTHING,
+  ListCheckVariants: ATC_VARIANTS,
   ListClassMethods: NOTHING,
   ListFunctionGroupIncludes: NOTHING,
   ListFunctionModules: NOTHING,
@@ -945,6 +981,7 @@ export const TOOL_NEEDS: { readonly [T in ServedTool]: ToolNeed } = {
   UpdateBehaviorDefinition: NOTHING,
   UpdateBehaviorImplementation: NOTHING,
   UpdateCdsUnitTest: NOTHING,
+  UpdateCheckVariant: NOTHING,
   UpdateClass: CLASSES,
   UpdateDataElement: NOTHING,
   UpdateDdl: NOTHING,

@@ -79,6 +79,7 @@ const OBJECT_ROOTS = [
   '/sap/bc/adt/acm/dcl/sources/',
   '/sap/bc/adt/textelements/',
   '/sap/bc/adt/formobjects/',
+  '/sap/bc/adt/atc/checkvariants/',
 ];
 
 /**
@@ -96,6 +97,9 @@ const NOT_A_READ = [
   '/mainprograms',
   // The stored ATC results: check results, not an object's source.
   '/atc/results',
+  // The ATC check catalogue and a check's defaults, under the check
+  // variants' address: no variant is read.
+  '/checkvariants/formtemplate',
   // A structure's element info: the resolved field list, an address with no
   // version of its own (adt-clients' getStructureElementInfo sends none).
   '/ddic/elementinfo',
@@ -131,6 +135,9 @@ const NO_OBJECT_READ: Readonly<Record<string, string>> = {
   GetMainPrograms: "lists an include's main programs (no version to state)",
   GetDdicFields: 'reads the element info (no version to state)',
   ListATCResults: 'lists the stored ATC results',
+  GetATCCustomizing: 'reads the ATC customizing (no version to state)',
+  ListCheckVariants: 'lists the check variants',
+  GetATCChecks: 'reads the ATC check catalogue (no version to state)',
   AddTransportObject: 'works on transport requests',
   CheckBehaviorDefinition: 'runs a syntax check',
   CheckClass: 'runs a syntax check',
@@ -163,6 +170,7 @@ const NO_OBJECT_READ: Readonly<Record<string, string>> = {
   CreateServiceDefinition: 'creates',
   CreateStructure: 'creates',
   CreateTable: 'creates',
+  CreateCheckVariant: 'creates',
   CreateTransport: 'works on transport requests',
   CreateTypeGroup: 'creates',
   CreateTransportTask: 'works on transport requests',
@@ -410,6 +418,10 @@ const SAMPLES: Readonly<Record<string, Sample>> = {
     args: { table_name: 'TABL_A', data_class: 'APPL0', activate: false },
   },
   CreateDomain: { args: { domain_name: 'DOM_A', package_name: 'PKG_A' } },
+  // A change to make: the variant is read, and whose it is, before the lock.
+  UpdateCheckVariant: {
+    args: { check_variant_name: 'CHKV_A', description: 'New' },
+  },
   // A layout to write: the window reads the metadata and the source under
   // the lock, each at the version it names.
   UpdateAdobeForm: { args: { adobe_form_name: 'SFPF_A', layout: '<xdp/>' } },

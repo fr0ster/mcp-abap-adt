@@ -125,3 +125,16 @@ for a package only for a linked repository, so the run links the package, reads,
 link it made; decide whether that is acceptable before running it. The branches and the access
 mode alone come from `CheckAbapGitExternalRepo` (compact: `HandlerAbapGit` `external_repo`), which
 reads the remote alone. ABAP Cloud only.
+
+## read-atc-setup
+
+Answers: how ATC is set up on the system — the check variant a run uses by default and its checks,
+which findings block a transport release, what pseudo comments do, the priorities changed from their
+defaults and the exemption policy. It only reads: the settings are changed by their
+administrator, in transaction ATC.
+
+## atc-variant-usage
+
+Answers: where a check variant is used — the ATC configurations and run series that name it, the
+inspections of the Code Inspector, and how many results were made with it, the latest named. Use it
+before a variant is changed or deleted.

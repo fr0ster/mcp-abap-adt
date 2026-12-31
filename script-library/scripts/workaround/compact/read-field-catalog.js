@@ -14,7 +14,7 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "{ summary, data }. summary: unread first, only where something was not read — each { object, what, why, how? }: what was not read of that object, why, and how to get it (the option or configuration that opens a route); then objects, each { name, kind?, description?, fields, routes } (fields the number of fields in data, routes the routes that gave it something: adt, sql, rfc, temporary-class) or { name, missing } for an object DDIF_FIELDINFO_GET raised NOT_FOUND for, or { name, not_read } for one no route read, with the evidence it has; and class_name, deleted and delete_failed? where a helper class was created: deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. data: per object found, { name, object_type?, description?, fields, includes? }, each field { name, key?, data_element?, type?, length?, decimals?, text?, level?, position?, offset?, domain?, check_table?, internal_type?, internal_length?, output_length?, reference?, conversion_exit?, lowercase?, labels?, fixed_values? } in the list's order, a component of a substructure right after it, named PARENT-COMPONENT with its level; labels { short?, medium?, long?, heading? }; fixed values each { low, high?, text? }. A fact is absent where its object's unread names it, or where the dictionary holds none for the field.",
+ *   "description": "{ summary, data }. summary: unread first, only where something was not read — each { object, what, why, how? }: what was not read of that object, why, and how to get it (the option or configuration that opens a route); then routes, those that gave something, and objects, each { name, kind?, description?, fields, routes } (fields the number of fields in data, routes the routes that gave it something: adt, sql, rfc, temporary-class) or { name, missing } for an object DDIF_FIELDINFO_GET raised NOT_FOUND for, or { name, not_read } for one no route read, with the evidence it has; and class_name, deleted and delete_failed? where a helper class was created: deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. data: per object found, { name, object_type?, description?, fields, includes? }, each field { name, key?, data_element?, type?, length?, decimals?, text?, level?, position?, offset?, domain?, check_table?, internal_type?, internal_length?, output_length?, reference?, conversion_exit?, lowercase?, labels?, fixed_values? } in the list's order, a component of a substructure right after it, named PARENT-COMPONENT with its level; labels { short?, medium?, long?, heading? }; fixed values each { low, high?, text? }. A fact is absent where its object's unread names it, or where the dictionary holds none for the field.",
  *   "properties": {
  *     "summary": {"type": "object"},
  *     "data": {"type": "array"}
@@ -27,9 +27,9 @@
  * @calls [HandlerWrite]
  * @calls [HandlerRun]
  * @rfc [DDIF_FIELDINFO_GET]
- * @route sql: tool HandlerRead, tool HandlerGetData; when the components with their positions, domains, check tables, internal types and lengths, conversion exits, labels and fixed values
- * @route rfc: tool HandlerRead, rfc DDIF_FIELDINFO_GET; when the offsets, and what the SQL read leaves open
- * @route temporary-class: tool HandlerRead, temporary-class; when the offsets, and what the routes before it leave open
+ * @route adt+sql: tool HandlerRead, tool HandlerGetData; when the components with their positions, domains, check tables, internal types and lengths, conversion exits, labels and fixed values
+ * @route adt+rfc: tool HandlerRead, rfc DDIF_FIELDINFO_GET; when the offsets, and what the SQL read leaves open
+ * @route adt+temporary-class: tool HandlerRead, temporary-class; when the offsets, and what the routes before it leave open
  * @tables DD03L, DD03T, DD04L, DD04T, DD07L, DD07T
  * @kind onprem
  * @set compact
@@ -843,6 +843,7 @@ for (const object of objects) {
 return {
   summary: {
     ...(unread.length > 0 ? { unread } : {}),
+    routes: [...new Set(summaryObjects.flatMap((each) => each.routes ?? []))],
     objects: summaryObjects,
     ...helper,
   },

@@ -100,7 +100,7 @@ export const TOOL_DEFINITION = {
       runParts({
         tag: 'read-only',
         purpose: purpose(
-          'Runs the ABAP Test Cockpit checks of a check variant over ABAP objects and packages, recording their findings in a new worklist.',
+          'Runs the ABAP Test Cockpit checks of a check variant over the active version of ABAP objects and packages, recording their findings in a new worklist.',
         ),
       }),
     ),

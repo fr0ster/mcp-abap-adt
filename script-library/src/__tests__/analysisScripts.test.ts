@@ -411,6 +411,7 @@ for (const set of SETS) {
         'not_in_edges',
         'overview_uri',
         'resources',
+        'routes',
         'stored_in',
       ]);
       // The overview first, then the graph, each said in one line what it holds.
@@ -1342,6 +1343,7 @@ for (const set of SETS) {
         'lines',
         'next',
         'resources',
+        'routes',
         'stored_in',
       ]);
       assert.deepEqual(listOf(answer.next), [

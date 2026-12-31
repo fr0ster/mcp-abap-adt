@@ -44,6 +44,9 @@ mock.method(clients, 'createAdtClient', () => fakeClient);
  * the active one. adt-clients reads `status === 'active' ? 'active' :
  * 'inactive'`, so a missing status checked the inactive version, and a sound
  * object with no inactive version reported syntax errors that were not there.
+ * A program and a function group are the exception (#498): several parts, each
+ * active or inactive on its own, so without `version` none is named and SAP
+ * takes each part as the caller has it.
  */
 
 const DOCUMENT = corpusBody('check-ddlx-active-version--01-checkrun');
@@ -60,7 +63,7 @@ const asking = (asked: unknown[]) => {
     asked.push(version);
     return okResponse(reading(parseStructure(DOCUMENT), DOCUMENT, 200));
   };
-  // A program or a function group asked for `inactive`: no version (#498).
+  // A program or a function group not asked for `active`: no version (#498).
   const checkWorkingArea = async () => {
     asked.push(NO_VERSION);
     return okResponse(reading(parseStructure(DOCUMENT), DOCUMENT, 200));
@@ -132,10 +135,18 @@ const OF_SEVERAL_OBJECTS: ReadonlySet<string> = new Set([
 
 for (const [_name, handler, base] of cases) {
   describe(format('%s', _name), () => {
-    it('checks the active version when no version is given', async () => {
+    const byDefault = OF_SEVERAL_OBJECTS.has(_name) ? NO_VERSION : 'active';
+    it(format('checks %s when no version is given', byDefault), async () => {
       const asked: unknown[] = [];
       fakeClient = asking(asked);
       await handler(context, base);
+      assert.deepStrictEqual(asked, [byDefault]);
+    });
+
+    it('checks the active version when it is asked for', async () => {
+      const asked: unknown[] = [];
+      fakeClient = asking(asked);
+      await handler(context, { ...base, version: 'active' });
       assert.deepStrictEqual(asked, ['active']);
     });
 

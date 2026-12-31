@@ -16,6 +16,7 @@
  *   "type": "object",
  *   "description": "The result, JSON { objects: [{ object_type, object, changes: [{ part_type, part, element_type?, element?, operation, main_program?, include?, user, date, time, request?, attributes? }], note_corrections }], absent?, note_corrections, without_request, incomplete? }: each changed object with the changes logged for it, by date and time, and the number of SAP note corrections logged for it, counted apart (operation NOTE); part_type and part name the part changed (REPS an include, METH a method, DYNP a screen …), element_type and element what in it (PU a form, MODL a module of a screen's flow logic …); operation as SAP logs it (MOD a change made with the Modification Assistant, ALL the whole part, NEW, IMP …); request is absent where the log holds none, and without_request counts those changes; attributes holds the log's other columns that carry a value (prot_only X: only logged, without upgrade support; inactive; spau …), as SAP names them in lower case; absent names each object, package or request asked for with no row in the log; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each object a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
  *   "properties": {
+ *     "routes": {"type": "array", "items": {"enum": ["sql"]}},
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
  *     "next": {"type": "array"},
@@ -27,7 +28,7 @@
  *     "without_request": {"type": "integer"},
  *     "incomplete": {"type": "array"}
  *   },
- *   "required": ["stored_in", "resources", "next", "counts", "stored", "note_corrections", "without_request"]
+ *   "required": ["routes", "stored_in", "resources", "next", "counts", "stored", "note_corrections", "without_request"]
  * }
  * @purpose Reads SAP's modification log (SMODILOG): which objects are changed, in which part, by whom and in which transport.
  * @calls GetSqlQuery
@@ -61,7 +62,7 @@ const UNITS = {
  * whole field) a session resource of its own, so a broad read is never
  * refused whole by the store's bound of one resource; and an index of the
  * units, each with its resource's URI and a line saying what it holds. The
- * model is answered the index, the counts and the run's facts (its route,
+ * model is answered the index, the counts and the run's facts (its routes,
  * the helper class). A unit the store refuses alone is named in `refused`
  * with the store's words, and the others are stored; an index the store
  * refuses whole is stored in halves until each part is taken.
@@ -379,4 +380,5 @@ return stored({
   note_corrections: objects.reduce((sum, object) => sum + object.note_corrections, 0),
   without_request: objects.reduce((sum, object) => sum + object.changes.filter((change) => change.request === undefined).length, 0),
   ...(short.length === 0 ? {} : { incomplete: short }),
+  routes: ['sql'],
 });

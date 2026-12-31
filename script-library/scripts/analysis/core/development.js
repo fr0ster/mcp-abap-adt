@@ -25,11 +25,12 @@
  *     "markers": {"type": "object"},
  *     "dropped_requests": {"type": "integer"},
  *     "gaps": {"type": "integer"},
+ *     "routes": {"type": "array", "items": {"enum": ["adt"]}},
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
  *     "next": {"type": "array"}
  *   },
- *   "required": ["development_uri", "members", "boundary", "markers", "dropped_requests", "gaps", "stored_in", "resources", "next"]
+ *   "required": ["development_uri", "members", "boundary", "markers", "dropped_requests", "gaps", "routes", "stored_in", "resources", "next"]
  * }
  * @purpose Computes a development from a root or packages: its packages, namespace, transports and members, modifications included.
  * @calls GetPackageContents
@@ -45,6 +46,7 @@
  * @calls [CreateReadEnvelope]
  * @calls [ExecuteReadEnvelope]
  * @stores development
+ * @route adt
  * @set core
  * @group analysis
  */
@@ -1122,6 +1124,7 @@ return {
   markers,
   dropped_requests: droppedRequests.length,
   gaps: gaps.length,
+  routes: ['adt'],
   stored_in: `Stored in 1 resources of this session; read ${saved.uri} first.`,
   resources: [
     {

@@ -96,6 +96,8 @@ export function inactiveEntry(row: IAdtStillInactive): InactiveEntry {
 /** What the activations of one call named, and how the list is read. */
 export interface NotedActivations {
   readonly named: string[];
+  /** The addresses of the classes parts of which it named ({@link noteClasses}). */
+  readonly classes: string[];
   read?: InactiveListRead;
   /** The list the last activation's own verdict read after it. */
   listed?: IAdtResponse<IAdtWireResponse, IAdtError> | undefined;
@@ -128,9 +130,24 @@ export function noteActivation(
   scope.listed = listed;
 }
 
+/** The address SAP lists a class under, and as the parent of its parts. */
+const classAddress = (name: string): string => buildObjectUri(name, CLASS_CODE);
+
+/**
+ * Notes the classes parts of which the call activates: its answer names
+ * everything the list still holds for them, not the named parts alone.
+ */
+export function noteClasses(names: readonly string[]): void {
+  noted.getStore()?.classes.push(...names.map(classAddress));
+}
+
 /** What the list says of the activated objects, or why it says nothing. */
 export type ActivationsLeft =
-  | { readonly entries: readonly InactiveEntry[] }
+  | {
+      readonly entries: readonly InactiveEntry[];
+      /** What the entries alone do not say. */
+      readonly note?: string;
+    }
   | { readonly failed: IAdtError }
   | { readonly thrown: unknown };
 
@@ -156,13 +173,23 @@ export async function activationsLeft(
   }
   if (!answered.ok) return { failed: answered.getError() };
   const wire = answered.getResult().value;
-  const rows = stillInactiveAmong(scope.named, wire);
+  const rows = stillInactiveAmong([...scope.named, ...scope.classes], wire);
   if (rows === null) {
     return {
       failed: { origin: 'refusal', message: NO_INACTIVE_LIST, response: wire },
     };
   }
-  return { entries: rows.map(inactiveEntry) };
+  const entries = rows.map(inactiveEntry);
+  const asked = new Set(
+    stillInactiveAmong(scope.named, wire)?.map((row) => row.uri),
+  );
+  const notes = [
+    ...(entries.some(isOwnEntry) ? [OWN_ENTRY_WORDS] : []),
+    ...(rows.some((row) => !asked.has(row.uri) && !isOwnEntry(row))
+      ? [NOT_NAMED_WORDS]
+      : []),
+  ];
+  return notes.length === 0 ? { entries } : { entries, note: notes.join(' ') };
 }
 
 /**
@@ -179,9 +206,13 @@ const LISTED_WITH_PARTS: ReadonlySet<string> = new Set([
 export const OWN_ENTRY_WORDS =
   "SAP keeps the entry of a class, a function group or a program while any part of it is inactive: the entry alone does not say that the object's own source is inactive.";
 
-/** Whether `entries` holds one {@link OWN_ENTRY_WORDS} is about. */
-export function holdsOwnEntry(entries: readonly InactiveEntry[]): boolean {
-  return entries.some((entry) => LISTED_WITH_PARTS.has(entry.type));
+/** What tells the class's other parts from the named ones. */
+export const NOT_NAMED_WORDS =
+  'still_inactive names all SAP lists for the class, the parts this call did not name included: those are no failure of this activation.';
+
+/** Whether an entry is one {@link OWN_ENTRY_WORDS} is about. */
+function isOwnEntry(entry: { readonly type: string }): boolean {
+  return LISTED_WITH_PARTS.has(entry.type);
 }
 
 // ---------------------------------------------------------------------------
@@ -240,9 +271,7 @@ export function partsListed(
   }
   if (missing.length === 0) return { references };
   // By the class's own address: an object of another type may bear its name.
-  const classes = missing.map((part) =>
-    buildObjectUri(part.parentName, CLASS_CODE),
-  );
+  const classes = missing.map((part) => classAddress(part.parentName));
   const listed = (stillInactiveAmong(classes, wire) ?? []).map(inactiveEntry);
   return { missing, listed };
 }

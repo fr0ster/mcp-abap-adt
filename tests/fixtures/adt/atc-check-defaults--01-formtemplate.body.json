@@ -1,0 +1,21 @@
+{
+  "checkName": "CI_ANALYZE_WHERE",
+  "parameters": [
+    {
+      "name": "NoWhereCondition",
+      "value": "true"
+    },
+    {
+      "name": "NoIndexInWhereCondition",
+      "value": "true"
+    },
+    {
+      "name": "NoFirstIndexFieldInWhereCondition",
+      "value": "true"
+    },
+    {
+      "name": "ClientSpecifiedWithoutMandt",
+      "value": "false"
+    }
+  ]
+}

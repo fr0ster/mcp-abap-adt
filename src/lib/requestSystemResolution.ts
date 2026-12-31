@@ -41,6 +41,8 @@ import type { AbapSystemKind } from './systemKind';
 export type ResolvedSystemContext = {
   responsible?: string | undefined;
   masterSystem?: string | undefined;
+  /** The user the session is logged on as (`parametersOf`); absent: not known. */
+  user?: string | undefined;
 } | null;
 
 /**
@@ -168,7 +170,8 @@ export interface MadeParameters {
 /**
  * A connection's parameters from its lookup: the rules' (kept), else the
  * information (kept), else none (not kept: the next call asks again). A
- * refusal of the rules is thrown.
+ * refusal of the rules is thrown. With them goes the user the session is
+ * logged on as: the one the information names, else the login stated.
  */
 export function parametersOf(
   lookup: SystemLookup,
@@ -176,14 +179,31 @@ export function parametersOf(
   call: () => SystemCall,
 ): MadeParameters {
   if (rules) {
+    const stated = call();
     return {
-      parameters: rules.parametersFor(lookup, call()),
+      parameters: withSessionUser(
+        rules.parametersFor(lookup, stated),
+        lookup.system?.responsible ?? stated.login,
+      ),
       kept: true,
       lookup,
     };
   }
-  return { parameters: lookup.system, kept: lookup.system !== null, lookup };
+  return {
+    parameters: withSessionUser(lookup.system, lookup.system?.responsible),
+    kept: lookup.system !== null,
+    lookup,
+  };
 }
+
+/** `parameters` with the user the session is logged on as, when one is known. */
+const withSessionUser = (
+  parameters: ResolvedSystemContext,
+  user: string | undefined,
+): ResolvedSystemContext =>
+  parameters === null || user === undefined
+    ? parameters
+    : { ...parameters, user };
 
 const memo = new WeakMap<
   SystemContextResolver,
@@ -357,6 +377,16 @@ export function statedCallOf(
 }
 
 /**
+ * The user a call on `connection` is logged on as, as this server knows him:
+ * the one its parameters were made with (the user the system named at logon),
+ * else the login stated (`statedUserOf`), which may be an alias; `undefined`
+ * when none is known. Nothing is asked of SAP.
+ */
+export const loggedOnUser = (connection: object): string | undefined =>
+  getRequestContext()?.user ??
+  statedUserOf(connection, getRequestContext()?.login);
+
+/**
  * Run `fn` with the responsible person and master system of the
  * connection's parameters (`parametersOnce`). `fn` runs unchanged when there
  * is no resolver (nothing is looked up), no connection, or the context was
@@ -407,6 +437,7 @@ function applyResolved<T>(
     {
       ...getRequestContext(),
       login: undefined,
+      user: resolved.user,
       responsible: resolved.responsible,
       masterSystem: resolved.masterSystem,
       // The stated value, not the scope's: inside a scope it IS the

@@ -22,15 +22,17 @@
  *     "nodes": {"type": "integer"},
  *     "edges": {"type": "integer"},
  *     "gaps": {"type": "integer"},
+ *     "routes": {"type": "array", "items": {"enum": ["library"]}},
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
  *     "next": {"type": "array"}
  *   },
- *   "required": ["overview_uri", "nodes", "edges", "gaps", "stored_in", "resources", "next"]
+ *   "required": ["overview_uri", "nodes", "edges", "gaps", "routes", "stored_in", "resources", "next"]
  * }
  * @purpose Builds the dependency graph of a corpus: which object uses which, from the code of its units and their declarations.
  * @calls HandlerResource read
  * @calls HandlerResource write
+ * @route library
  * @set compact
  * @group analysis
  */
@@ -918,6 +920,7 @@ return {
   nodes: graph.nodes.length,
   edges: graph.edges.length,
   gaps: gaps.length,
+  routes: ['library'],
   stored_in: `Stored in ${saved.uri === undefined ? 1 : 2} resources of this session and a slice of each object; read ${overview.uri} first.`,
   resources: [
     {

@@ -250,6 +250,7 @@ const VALUES: Readonly<Record<string, string>> = {
   enhancement_spot: 'ZENHS_A',
   type_group_name: 'ZTG_A',
   adobe_form_name: 'ZAF_A',
+  check_variant_name: 'ZCHKV_A',
   table_type_name: 'ZTTYP_A',
   interface_name: 'ZIF_A',
   function_group_name: 'ZFG_A',
@@ -511,6 +512,8 @@ const WALKS: Readonly<Record<string, Walk>> = {
           : {}),
         // An Adobe form's metadata part: the document as read back.
         ...(value === 'ADOBE_FORM' ? { source_code: 'X' } : {}),
+        // A check variant's update states what changes.
+        ...(value === 'CHECK_VARIANT' ? { description: 'New' } : {}),
         // The message types' writes take their own locks.
         lock_handle: isMessageClassType(value) ? undefined : 'LOCKHANDLE',
         object_type: value,

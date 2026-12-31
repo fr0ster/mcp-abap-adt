@@ -523,3 +523,48 @@ export function skipProblems(
   }
   return problems;
 }
+
+/**
+ * What is wrong with the `routes` a run answered (at the top, or in its
+ * summary), against its calls: none stated, a name no `@route` declares, a
+ * route none of whose calls was made, or a route that gave data for a key
+ * the run asked for and is not named, where `every` says the script names
+ * each such route.
+ */
+export function answeredProblems(
+  answered: readonly string[],
+  calls: readonly Classified[],
+  keys: readonly string[],
+  routes: readonly LibraryRoute[],
+): string[] {
+  if (answered.length === 0) return ['the answer names no route'];
+  const classOf = (name: string): Route | undefined =>
+    ROUTE_ORDER.find((each) => each === name) ??
+    routes
+      .find((route) => route.name === name)
+      ?.needs.map(routeOfMeans)
+      .at(-1);
+  const declared = routes.flatMap((route) => route.name.split('+'));
+  const problems: string[] = [];
+  for (const name of answered) {
+    if (!declared.includes(name)) {
+      problems.push(`the answer names ${name}, which no @route declares`);
+    } else if (!calls.some((call) => call.route === classOf(name))) {
+      problems.push(`the answer names ${name}, and no call took it`);
+    }
+  }
+  const named = answered.map(classOf);
+  for (const key of keys) {
+    for (const call of calls) {
+      if (call.route === 'neutral' || !call.withData || !ofCase(call, key)) {
+        continue;
+      }
+      if (!named.includes(call.route)) {
+        problems.push(
+          `${call.what} (${call.route}) gave data for ${key}, and the answer does not name it`,
+        );
+      }
+    }
+  }
+  return [...new Set(problems)];
+}

@@ -3361,7 +3361,7 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
     name: 'fix-findings',
     title: 'Correct what a check reports',
     group: 'development',
-    task: 'Correct what a check reports: the findings of ATC, from a new run over objects or a package or from a stored result, and the errors that keep changed objects inactive. The cause is corrected in the code, the view, the behavior definition or the table; objects that depend on each other are activated together, and a new check shows what is left. No tool asks for an exemption from an ATC finding or grants one.',
+    task: 'Correct what a check reports: the findings of ATC, from a new run over objects or a package or from a stored result, and the errors that keep changed objects inactive. The cause is corrected in the code, the view, the behavior definition or the table; objects that depend on each other are activated together, and a new check shows what is left. An ATC run checks the active version, so a change is activated before it. A run with chosen checks alone takes a check variant of your own: created, given its checks, activated and named to the run; another user’s is only read and run. No tool asks for an exemption from an ATC finding or grants one.',
     guides: [READING_MUCH],
     arguments: [
       {
@@ -3408,6 +3408,36 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
       {
         tool: 'GetATCResult',
         args: { display_id: '<display_id from the list>' },
+      },
+      { tool: 'GetATCCustomizing', args: {} },
+      { tool: 'ListCheckVariants', args: { name: '*' } },
+      {
+        tool: 'GetCheckVariant',
+        args: { check_variant_name: 'ZDEMO' },
+        system: 'onprem',
+      },
+      { tool: 'GetATCChecks', args: {} },
+      {
+        tool: 'CreateCheckVariant',
+        args: {
+          check_variant_name: 'ZDEMO_CHECKS',
+          package_name: '$TMP',
+          description: 'Demo checks',
+        },
+        system: 'onprem',
+      },
+      {
+        tool: 'UpdateCheckVariant',
+        args: {
+          check_variant_name: 'ZDEMO_CHECKS',
+          checks: [
+            {
+              check: '<check from the list of checks>',
+              parameters: [{ name: '<parameter>', value: '<value>' }],
+            },
+          ],
+        },
+        system: 'onprem',
       },
       { tool: 'GetInactiveObjects', args: {} },
       {
@@ -3522,6 +3552,64 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
           action: 'atc_result',
           display_id: '<display_id from the list>',
         },
+      },
+      { tool: 'HandlerTest', args: { action: 'atc_customizing' } },
+      { tool: 'HandlerTest', args: { action: 'atc_variants', name: '*' } },
+      {
+        tool: 'HandlerRead',
+        args: { object_type: 'CHECK_VARIANT', object_name: 'ZDEMO' },
+        system: 'onprem',
+      },
+      { tool: 'HandlerTest', args: { action: 'atc_checks' } },
+      {
+        tool: 'HandlerWrite',
+        args: {
+          action: 'create',
+          object_type: 'CHECK_VARIANT',
+          object_name: 'ZDEMO_CHECKS',
+          package_name: '$TMP',
+          description: 'Demo checks',
+        },
+        system: 'onprem',
+      },
+      {
+        tool: 'HandlerWrite',
+        args: {
+          action: 'lock',
+          object_type: 'CHECK_VARIANT',
+          object_name: 'ZDEMO_CHECKS',
+        },
+        system: 'onprem',
+      },
+      {
+        tool: 'HandlerWrite',
+        args: {
+          action: 'update',
+          object_type: 'CHECK_VARIANT',
+          object_name: 'ZDEMO_CHECKS',
+          checks: [{ check: '<check from the list of checks>' }],
+          lock_handle: '<lock_handle>',
+        },
+        system: 'onprem',
+      },
+      {
+        tool: 'HandlerWrite',
+        args: {
+          action: 'unlock',
+          object_type: 'CHECK_VARIANT',
+          object_name: 'ZDEMO_CHECKS',
+          lock_handle: '<lock_handle>',
+        },
+        system: 'onprem',
+      },
+      {
+        tool: 'HandlerWrite',
+        args: {
+          action: 'activate',
+          object_type: 'CHECK_VARIANT',
+          object_name: 'ZDEMO_CHECKS',
+        },
+        system: 'onprem',
       },
       { tool: 'HandlerSearch', args: { action: 'inactive_objects' } },
       {

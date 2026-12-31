@@ -107,6 +107,7 @@
  *     "system": {
  *       "type": "string"
  *     },
+ *     "routes": {"type": "array", "items": {"enum": ["library"]}},
  *     "stored_in": {
  *       "type": "string"
  *     },
@@ -122,6 +123,7 @@
  *     "counts",
  *     "gaps",
  *     "runs_uri",
+ *     "routes",
  *     "stored_in",
  *     "resources",
  *     "next"
@@ -134,6 +136,7 @@
  * @runs analysis/code-facts
  * @stores corpus-index
  * @stores development
+ * @route library
  * @set core
  * @group analysis
  */
@@ -316,6 +319,7 @@ return {
   gaps,
   runs_uri: record,
   ...(system === undefined ? {} : { system }),
+  routes: ['library'],
   stored_in: `Stored in ${resources.length} resources of this session; read ${first} first.`,
   resources,
   next,

@@ -111,6 +111,10 @@
   "GetATCFindings",
   "ListATCResults",
   "GetATCResult",
+  "GetATCCustomizing",
+  "ListCheckVariants",
+  "GetATCChecks",
+  "GetCheckVariant",
   "RuntimeAnalyzeProfilerTrace",
   "RuntimeListFeeds",
   "GetAbapKeywordDocumentation",
@@ -294,7 +298,7 @@
   },
   "GetObjectVersions": {
    "description": "3f15ccfa178347c97422dbdbeecfb79b3388e11f0234e39eb47870989effe770",
-   "inputSchema": "45e79608b39a4d6db4c1625b37bd0464d9af39f0dec9e4ccb2d2dbe9355921e3",
+   "inputSchema": "8af0d26ac27b409c1d83a53b8146a047bab01670d016a73a291d4cfc2932ca7b",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "GetObjectDraft": {
@@ -304,12 +308,12 @@
   },
   "GetObjectVersionSource": {
    "description": "ee8dea2df8c18a2ed31c9e29affea23ca0161cd4f6bb3b2b30e72a084642b894",
-   "inputSchema": "438ac67d519f14d5691d77ddcd6484a02d88845bc58c7024de4d80cf963a951a",
+   "inputSchema": "7d1298b26ec986a141f14948e95c012558631af21d61abd1a7afdb8a5e4ae5a1",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "GetObjectVersionDiff": {
    "description": "5733d5196d68a4e962147d1b6637907c59fc9b408fd9ed95010ac64207a64b9b",
-   "inputSchema": "7e60e469b25fed152847529dbe460d8843fc6421fde400dee9ede0f16ba43c48",
+   "inputSchema": "60690ac6a3f10fc58dcf97139113682df623dca27511ae3bca2108351e97b3dc",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "ListFunctionGroupIncludes": {
@@ -509,7 +513,7 @@
   },
   "CheckFunctionGroup": {
    "description": "0d257955b7cdeae3e78b0919100d25f03ef4df91f061f02327ce18bfe3e36c30",
-   "inputSchema": "4228f53fabcef8ba7ad92bc84a2eb66aa60f59b48d8b94b82f8ffa3c408bd235",
+   "inputSchema": "ba356a63737e65ea05e7c9d571eb5b66b706aef0bdd6bc09c42fc06d6a9e9a3b",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "CheckFunctionModule": {
@@ -529,7 +533,7 @@
   },
   "CheckProgram": {
    "description": "2b881fda0fd640239c92478df9419b54eab2b0fb75e3e0d86fffdd73ce290f45",
-   "inputSchema": "4edb6e49807ea1f85401bbc0db706d744184bf1154b00e51b68eb25c6d08c396",
+   "inputSchema": "5e0e1a80921ec730f5c23389f29c9c70ec43b789c30560b909f8a51ae23819c7",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "CheckStructure": {
@@ -743,7 +747,7 @@
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "RunATC": {
-   "description": "4b13cc698eb9605537b81b24a8d0c20c21a548d6bfa57cde70ef606719472ac1",
+   "description": "69b63a8dd2fc34ae7b38fc66bb92b5dc9fab73e4d9c9a7decc653bfe5de633b3",
    "inputSchema": "69ab0f7c0b754827db47e0b47986266e56ab4e8f23237da16443d09d1aeca8e0",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
@@ -765,6 +769,26 @@
   "GetATCResult": {
    "description": "3774de20e90e54a14cc1ad276cd98589f802152fe969e6f86ad31a5c7b5536cf",
    "inputSchema": "2ff28a6cddcdd46643eb34e48fef5dee93b573cc03df9b14978274bdabb5f774",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "GetATCCustomizing": {
+   "description": "b773de58c713f3f83687c1e0e49fb592e93ebfc5f9301a9eca1cd3537b2ce799",
+   "inputSchema": "fb7ce7b31f38c34b466607be321fa87bc3e3b5582ad6d361fc1bf3ecfe00130d",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "ListCheckVariants": {
+   "description": "3374c0014935e0d51fcb7afcf83d1a1bda1886363e809e48fa33b69338acd44c",
+   "inputSchema": "9e61ac6f82c3a6bdcfbbec78065eb278e283b22960678989cdf16cd5ee7673aa",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "GetATCChecks": {
+   "description": "499de4ff0f47877496eb16e27db38eeb2f3631f769e1e618a4124f7fec14b9b7",
+   "inputSchema": "d2c9a5ee6c87a440d8a700015d18dc12fb5aa6ca9df5b145881be8f79dc77f4b",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "GetCheckVariant": {
+   "description": "4d669406fc69f2113b2c35f23c4728afeeafa9e1fde782133735427e3f1945f2",
+   "inputSchema": "524c74c88b5cde33e04e1c3feea3c713dfd8a8bf7f3f986452843cf33c094ee9",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "RuntimeAnalyzeProfilerTrace": {

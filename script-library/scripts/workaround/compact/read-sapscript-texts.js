@@ -13,7 +13,7 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "{ summary, data }. summary: unread first, only where something was not read — each { what, texts?, why, how? }: what was not read, the texts it concerns (OBJECT NAME ID LANGUAGE, * for every language), why, and how to get it (the option or the allow list entry that opens a route); then texts (the number of texts in data), lines (their lines in all), absent (each text asked for by its whole key that was not found, { object, name, id, language, why }), routes, each { route, gave, texts }: the route (sql; rfc-table where the server serves no SQL read; rfc; temporary-class), what it gave and for how many texts; and class_name, deleted and delete_failed? where a temporary class was created: deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. data: each text found { object, name, id, language, title?, style?, form?, created_on?, created_by?, changed_on?, changed_by?, pages?, windows?, lines, lines_unread? } in the order of object, name, id and language: title, style, form, creation and last change (YYYY-MM-DD and the user) from STXH, absent where the text has none or where unread names them; for a form (object FORM), pages (each { name, next?, description?, windows: [{ window, index?, left, top, width, height }] }) and windows (each { name, type?, paragraph?, description? }) read from its control commands (/: PAGE, /: WINDOW), the lines kept as they are; lines each the paragraph format (two characters) and the text; lines_unread, where its lines were not read, says why (lines is then absent).",
+ *   "description": "{ summary, data }. summary: unread first, only where something was not read — each { what, texts?, why, how? }: what was not read, the texts it concerns (OBJECT NAME ID LANGUAGE, * for every language), why, and how to get it (the option or the allow list entry that opens a route); then texts (the number of texts in data), lines (their lines in all), absent (each text asked for by its whole key that was not found, { object, name, id, language, why }), routes, those that gave something, and by_route, each { route, gave, texts }: the route (sql; rfc-table where the server serves no SQL read; rfc; temporary-class), what it gave and for how many texts; and class_name, deleted and delete_failed? where a temporary class was created: deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. data: each text found { object, name, id, language, title?, style?, form?, created_on?, created_by?, changed_on?, changed_by?, pages?, windows?, lines, lines_unread? } in the order of object, name, id and language: title, style, form, creation and last change (YYYY-MM-DD and the user) from STXH, absent where the text has none or where unread names them; for a form (object FORM), pages (each { name, next?, description?, windows: [{ window, index?, left, top, width, height }] }) and windows (each { name, type?, paragraph?, description? }) read from its control commands (/: PAGE, /: WINDOW), the lines kept as they are; lines each the paragraph format (two characters) and the text; lines_unread, where its lines were not read, says why (lines is then absent).",
  *   "properties": {
  *     "summary": {"type": "object"},
  *     "data": {"type": "array"}
@@ -835,11 +835,11 @@ function formLayout(lines) {
 // ---- the answer ------------------------------------------------------------------
 
 /** What each route gave, in the order they gave it: `{ route, gave, texts }`. */
-const routes = [];
+const byRoute = [];
 
 /** Records that `route` gave `what` for `count` texts; nothing for none. */
 function gave(route, what, count) {
-  if (count > 0) routes.push({ route, gave: what, texts: count });
+  if (count > 0) byRoute.push({ route, gave: what, texts: count });
 }
 
 /** What was not read, said first: `{ what, texts?, why, how }`. */
@@ -1175,7 +1175,8 @@ const summary = {
   texts: data.length,
   lines: data.reduce((sum, text) => sum + (text.lines?.length ?? 0), 0),
   ...(absent.length > 0 ? { absent } : {}),
-  routes,
+  routes: [...new Set(byRoute.map((each) => each.route))],
+  by_route: byRoute,
   ...helper,
 };
 return { summary, data };

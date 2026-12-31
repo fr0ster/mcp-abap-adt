@@ -78,6 +78,9 @@ export const GROUP_FACTS = {
     atc_findings: READ,
     atc_results: READ,
     atc_result: READ,
+    atc_customizing: READ,
+    atc_variants: READ,
+    atc_checks: READ,
   },
   // Every run (the run split, 2026-12-27): a run is no read, even where
   // the set is `ro`, so the tool carries no read-only hint.

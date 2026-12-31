@@ -190,7 +190,9 @@ describe('ActivateObjects and the text elements', () => {
       system(SILENT, CLASS_TEXTS_INACTIVE),
     );
     assert.equal('isError' in result && result.isError, true);
+    // The class's own entry too: its text elements are a part of it.
     assert.deepEqual(payloadOf(result).still_inactive, [
+      { name: 'ZCL_MCP_TV70D2', type: 'CLAS/OC' },
       {
         name: 'ZCL_MCP_TV70D2================CP',
         type: 'PROG/PX',

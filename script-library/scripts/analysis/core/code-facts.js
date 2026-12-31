@@ -32,11 +32,12 @@
  *     "gaps_uri": {"type": "string"},
  *     "counts": {"type": "object"},
  *     "gaps": {"type": "integer"},
+ *     "routes": {"type": "array", "items": {"enum": ["adt", "library"]}},
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
  *     "next": {"type": "array"}
  *   },
- *   "required": ["evidence", "overview_uri", "facts_uri", "counts", "gaps", "stored_in", "resources", "next"]
+ *   "required": ["evidence", "overview_uri", "facts_uri", "counts", "gaps", "routes", "stored_in", "resources", "next"]
  * }
  * @purpose Determines from a corpus's code what it asks for, reads, writes, checks, calls and puts out: one table of each, everything with its place.
  * @calls ReadResource
@@ -47,6 +48,8 @@
  * @calls [GetClass]
  * @calls [CreateReadEnvelope]
  * @calls [ExecuteReadEnvelope]
+ * @route adt
+ * @route library
  * @set core
  * @group analysis
  */
@@ -3138,6 +3141,7 @@ return {
   ...(gapsUri === undefined ? {} : { gaps_uri: gapsUri }),
   counts,
   gaps: gaps.length,
+  routes: reads.length === 0 ? ['library'] : ['adt', 'library'],
   stored_in: `Stored in ${tables.length + 2 + (gapsUri === undefined ? 0 : 1)} resources of this session; read ${overviewUri} first.`,
   resources: [
     { uri: overviewUri, holds: overviewHolds },

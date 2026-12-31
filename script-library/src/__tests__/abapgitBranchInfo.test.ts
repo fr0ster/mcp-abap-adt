@@ -139,6 +139,7 @@ for (const set of SETS) {
       assert.deepEqual(server.unlinked, [KEY]);
       assert.deepEqual(answer, {
         summary: {
+          routes: ['adt'],
           url: URL,
           branch: BRANCH,
           package_name: PACKAGE,

@@ -600,6 +600,10 @@ describe('the ATC tools', () => {
     'GetATCFindings',
     'ListATCResults',
     'GetATCResult',
+    'GetATCCustomizing',
+    'ListCheckVariants',
+    'GetATCChecks',
+    'GetCheckVariant',
   ];
   const transports: ServedTransport[] = ['stdio', 'http'];
 

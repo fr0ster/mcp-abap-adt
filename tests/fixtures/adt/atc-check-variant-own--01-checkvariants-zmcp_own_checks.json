@@ -1,0 +1,25 @@
+{
+  "case": "atc-check-variant-own",
+  "step": 1,
+  "stepTag": "checkvariants-zmcp_own_checks",
+  "request": {
+    "method": "GET",
+    "url": "/sap/bc/adt/atc/checkvariants/zmcp_own_checks?version=workingArea",
+    "params": null,
+    "effectiveUrl": "/sap/bc/adt/atc/checkvariants/zmcp_own_checks?version=workingArea",
+    "headers": {
+      "Accept": "application/vnd.sap.adt.chkvv4+xml"
+    },
+    "body": null,
+    "headersNote": "Caller-supplied headers only. The body was taken by a direct call on premise, BASIS 816, 2026-12-30. Not taken by the capture script. The user, the system and the variant's name and description are replaced."
+  },
+  "response": {
+    "status": 200,
+    "statusText": "OK",
+    "headersNote": "The response headers were not recorded. The content-type shown is the one SAP answered.",
+    "headers": {
+      "content-type": "application/vnd.sap.adt.chkvv4+xml; charset=utf-8"
+    },
+    "bodyFile": "atc-check-variant-own--01-checkvariants-zmcp_own_checks.body.xml"
+  }
+}

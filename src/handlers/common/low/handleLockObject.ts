@@ -15,6 +15,7 @@ import * as z from 'zod';
 import {
   adobeFormDocuments,
   behaviorDefinitionDocuments,
+  checkVariantDocuments,
   classDocuments,
   dataElementDocuments,
   ddlDocuments,
@@ -230,6 +231,11 @@ export function lockRequest(
           return createOnPremAdtClient(connection, logger)
             .getAdobeForm(resultsFor(adobeFormDocuments))
             .lock({ adobeFormName: objectName }, { analyse: analyseLock });
+        case 'check_variant':
+          // A check variant is locked on premise only (`ADT_TYPES_ONPREM`).
+          return createOnPremAdtClient(connection, logger)
+            .getCheckVariant(resultsFor(checkVariantDocuments))
+            .lock({ checkVariantName: objectName }, { analyse: analyseLock });
         case 'table_type':
           return client
             .getTableType(resultsFor(tableTypeDocuments))

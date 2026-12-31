@@ -375,7 +375,7 @@ for (const set of SETS) {
         {
           enhancements: ['ZENH_X'],
           includes: OUTPUT_INCLUDES,
-          route: 'helper-class',
+          routes: ['temporary-class'],
           class_name: undefined,
           deleted: true,
         },
@@ -622,7 +622,7 @@ for (const set of SETS) {
             events: 1,
             interfaces: 2,
           },
-          route: 'helper-class',
+          routes: ['temporary-class'],
           class_name: undefined,
           deleted: true,
         },
@@ -1646,7 +1646,7 @@ for (const set of SETS) {
             missing: 'no such document',
           },
         ],
-        route: 'sql',
+        routes: ['sql'],
       });
       assert.deepEqual(classSteps(server), []);
       // The versions read asked for 3 rows, found 4, and read again for all of them.
@@ -1711,7 +1711,7 @@ for (const set of SETS) {
             { id: 'DE', object: 'ZX', language: 'D', missing },
             { id: 'NA', object: 'SY002', language: 'E', missing },
           ],
-          route: 'helper-class',
+          routes: ['temporary-class'],
           class_name: undefined,
           deleted: true,
         },
@@ -1977,7 +1977,8 @@ for (const set of SETS) {
         statuses: { finished: 1 },
         lines: 4,
         language: 'E',
-        routes: [JOBS_BY_SQL(1), LOGS_BY_SQL(1)],
+        routes: ['sql'],
+        by_route: [JOBS_BY_SQL(1), LOGS_BY_SQL(1)],
       });
       const read = server.statements.find((each) =>
         each.includes('FROM tbtcjoblog9'),
@@ -2108,7 +2109,8 @@ for (const set of SETS) {
         jobs: 2,
         statuses: { finished: 2 },
         lines: 0,
-        routes: [JOBS_BY_SQL(2)],
+        routes: ['sql'],
+        by_route: [JOBS_BY_SQL(2)],
       });
       const statement = server.statements[0] ?? '';
       for (const fragment of [
@@ -2149,7 +2151,7 @@ for (const set of SETS) {
         IN_TABLE_ANSWERED,
         { ...ANSWERED, log: [PROTOCOL_LINE] },
       ]);
-      assert.deepEqual(summary.routes, [
+      assert.deepEqual(summary.by_route, [
         JOBS_BY_SQL(2),
         LOGS_BY_SQL(1),
         LOGS_BY_RFC(1),
@@ -2197,7 +2199,7 @@ for (const set of SETS) {
             how,
           },
         ]);
-        assert.deepEqual(summary.routes, [JOBS_BY_SQL(2), LOGS_BY_SQL(1)]);
+        assert.deepEqual(summary.by_route, [JOBS_BY_SQL(2), LOGS_BY_SQL(1)]);
         assert.deepEqual(rfc?.calls ?? [], []);
         assert.deepEqual(calledTools(server), [SQL_TOOL[set]]);
       }
@@ -2257,7 +2259,7 @@ for (const set of SETS) {
       );
       assert.deepEqual(overRfc.data[0]?.log, [PROTOCOL_LINE]);
       assert.equal(overRfc.summary.unread, undefined);
-      assert.deepEqual(overRfc.summary.routes, [
+      assert.deepEqual(overRfc.summary.by_route, [
         JOBS_BY_SQL(1),
         LOGS_BY_RFC(1),
       ]);
@@ -2335,7 +2337,8 @@ for (const set of SETS) {
         action: 'list',
         jobs: 300,
         statuses: { cancelled: 100, finished: 200 },
-        routes: [JOBS_BY_SQL(300)],
+        routes: ['sql'],
+        by_route: [JOBS_BY_SQL(300)],
       });
       assert.deepEqual(calledTools(server), [SQL_TOOL[set]]);
     });
@@ -2349,6 +2352,7 @@ for (const set of SETS) {
           statuses: {},
           lines: 0,
           routes: [],
+          by_route: [],
         },
         data: [],
       });
@@ -2474,7 +2478,8 @@ for (const set of SETS) {
         action: 'list',
         jobs: 1,
         statuses: { finished: 1 },
-        routes: [
+        routes: ['rfc'],
+        by_route: [
           { route: 'rfc', gave: 'the jobs (BAPI_XBP_JOB_SELECT)', jobs: 1 },
         ],
       });
@@ -2518,8 +2523,8 @@ for (const set of SETS) {
         );
         assert.equal(data[0]?.client, '100');
         assert.ok(
-          objectsOf(summary.routes).every((route) => route.route === 'sql'),
-          JSON.stringify(summary.routes),
+          objectsOf(summary.by_route).every((route) => route.route === 'sql'),
+          JSON.stringify(summary.by_route),
         );
         assert.deepEqual(rfc.calls, []);
       }
@@ -2588,7 +2593,7 @@ for (const set of SETS) {
       assert.deepEqual(summary.absent, [
         { name: 'ZGONE', count: '00000001', why: 'no such job' },
       ]);
-      assert.deepEqual(summary.routes, [
+      assert.deepEqual(summary.by_route, [
         { route: 'rfc', gave: 'the jobs (BAPI_XBP_JOB_SELECT)', jobs: 1 },
         LOGS_BY_RFC(1),
       ]);
@@ -2654,7 +2659,7 @@ for (const set of SETS) {
         why: refusedLog,
       });
       assert.equal(summary.statuses, undefined);
-      assert.deepEqual(summary.routes, [LOGS_BY_RFC(1)]);
+      assert.deepEqual(summary.by_route, [LOGS_BY_RFC(1)]);
     });
 
     it('a selection SAP answers with no job is no job; one asked for by name and count is absent', async () => {
@@ -2701,7 +2706,8 @@ for (const set of SETS) {
         action: 'status',
         jobs: 2,
         statuses: { finished: 2 },
-        routes: [
+        routes: ['rfc-read'],
+        by_route: [
           {
             route: 'rfc-read',
             gave: 'the status (BAPI_XBP_JOB_STATUS_GET)',
@@ -3026,7 +3032,8 @@ for (const set of SETS) {
           statuses: { finished: 1 },
           lines: 4,
           language: 'E',
-          routes: [
+          routes: ['rfc-table'],
+          by_route: [
             { route: 'rfc-table', gave: 'the jobs (TBTCO)', jobs: 1 },
             {
               route: 'rfc-table',
@@ -3277,7 +3284,7 @@ for (const set of SETS) {
       assert.deepEqual(data, [
         { name: 'Z_JOB', count: '12345678', status: 'cancelled' },
       ]);
-      assert.deepEqual(summary.routes, [
+      assert.deepEqual(summary.by_route, [
         { route: 'rfc-table', gave: 'the status (TBTCO)', jobs: 1 },
       ]);
       assert.deepEqual(modulesOf(rfc), ['RFC_READ_TABLE']);
@@ -3303,7 +3310,7 @@ for (const set of SETS) {
         server,
         { rfc },
       );
-      assert.deepEqual(summary.routes, [
+      assert.deepEqual(summary.by_route, [
         { route: 'rfc', gave: 'the jobs (BAPI_XBP_JOB_SELECT)', jobs: 1 },
       ]);
       assert.ok(!modulesOf(rfc).includes('RFC_READ_TABLE'));
@@ -3321,7 +3328,7 @@ for (const set of SETS) {
         server,
         { rfc },
       );
-      assert.deepEqual(summary.routes, [
+      assert.deepEqual(summary.by_route, [
         { route: 'rfc', gave: 'the jobs (BAPI_XBP_JOB_SELECT)', jobs: 1 },
       ]);
       assert.deepEqual(modulesOf(rfc), [
@@ -3374,7 +3381,7 @@ for (const set of SETS) {
         { rfc },
       );
       assert.deepEqual(data, [{ ...ANSWERED, log: [PROTOCOL_LINE] }]);
-      assert.deepEqual(summary.routes, [
+      assert.deepEqual(summary.by_route, [
         { route: 'rfc-table', gave: 'the jobs (TBTCO)', jobs: 1 },
         LOGS_BY_RFC(1),
       ]);
@@ -3416,7 +3423,8 @@ for (const set of SETS) {
         jobs: 1,
         statuses: { finished: 1 },
         absent: [{ name: 'ZGONE', count: '00000001', why: 'no such job' }],
-        routes: [{ route: 'sql', gave: 'the status (TBTCO)', jobs: 1 }],
+        routes: ['sql'],
+        by_route: [{ route: 'sql', gave: 'the status (TBTCO)', jobs: 1 }],
       });
       assert.deepEqual(rfc.calls, []);
       const read = server.statements[0] ?? '';
@@ -3471,7 +3479,8 @@ for (const set of SETS) {
             action: 'read',
             job: { name: 'Z_JOB', count: '12345678' },
             steps: 1,
-            routes: [
+            routes: ['rfc-read'],
+            by_route: [
               {
                 route: 'rfc-read',
                 gave: 'the header and the steps (BAPI_XBP_JOB_READ)',
@@ -3532,7 +3541,8 @@ for (const set of SETS) {
         job: { name: 'Z_JOB', count: '12345678' },
         step: 1,
         lines: 2,
-        routes: [
+        routes: ['rfc-read'],
+        by_route: [
           {
             route: 'rfc-read',
             gave: 'the spool list (BAPI_XBP_JOB_SPOOLLIST_READ_20)',
@@ -3593,7 +3603,7 @@ for (const set of SETS) {
           writes: false,
         });
         assert.equal(summary.action, args.action);
-        assert.equal(objectsOf(summary.routes)[0]?.route, 'rfc-write');
+        assert.equal(objectsOf(summary.by_route)[0]?.route, 'rfc-write');
         assert.equal(typeof summary.done, 'string');
         assert.deepEqual(data, []);
         assert.equal(modulesOf(rfc)[0], first);
@@ -3647,7 +3657,8 @@ for (const set of SETS) {
             job: { name: 'ZBENCH_XBP_1', count: '22000001' },
             step: 1,
             done: 'created, scheduled: it runs once started',
-            routes: [
+            routes: ['rfc-write'],
+            by_route: [
               {
                 route: 'rfc-write',
                 gave: 'the job created (BAPI_XBP_JOB_OPEN, BAPI_XBP_JOB_ADD_ABAP_STEP, BAPI_XBP_JOB_CLOSE)',
@@ -3772,7 +3783,8 @@ for (const set of SETS) {
               action: extra.action,
               job,
               done,
-              routes: [
+              routes: ['rfc-write'],
+              by_route: [
                 { route: 'rfc-write', gave: `the job ${done} (${module})` },
               ],
             },
@@ -3807,7 +3819,8 @@ for (const set of SETS) {
             job,
             copy: { name: 'ZBENCH_COPY', count: '22000002' },
             done: 'copied as job ZBENCH_COPY 22000002, scheduled',
-            routes: [
+            routes: ['rfc-write'],
+            by_route: [
               { route: 'rfc-write', gave: 'the copy (BAPI_XBP_JOB_COPY)' },
             ],
           },
@@ -3891,7 +3904,7 @@ for (const set of SETS) {
               ],
             },
           ],
-          route: 'sql+helper-class',
+          routes: ['sql', 'temporary-class'],
           class_name: undefined,
           deleted: true,
         },
@@ -3939,7 +3952,7 @@ for (const set of SETS) {
           messages: [{ type: 'I', message: 'ZMSG/003', text: 'only' }],
         },
       ]);
-      assert.equal(answer.route, 'helper-class');
+      assert.deepEqual(answer.routes, ['temporary-class']);
       const source = server.sources[0] ?? '';
       for (const fragment of [
         'FROM balhdr',
@@ -4073,7 +4086,7 @@ for (const set of SETS) {
       const none = new WorkaroundServer(set, undefined, '', () => []);
       assert.deepEqual(
         answerObject(await runStored(code(), { object: 'ZOBJ' }, none)),
-        { logs: [], route: 'sql' },
+        { logs: [], routes: ['sql'] },
       );
       assert.deepEqual(classSteps(none), []);
       const refusals: Array<[JsonObject, RegExp]> = [
@@ -4521,6 +4534,7 @@ for (const set of SETS) {
       );
       assert.deepEqual(Object.keys(answer), ['summary', 'data']);
       assert.deepEqual(answer.summary, {
+        routes: ['adt', 'sql', 'rfc'],
         unread: [UNREAD_KIND, UNREAD_ZNONE('rfc')],
         objects: summaryObjects('rfc'),
       });
@@ -4588,6 +4602,7 @@ for (const set of SETS) {
         className,
       );
       assert.deepEqual(summary, {
+        routes: ['adt', 'sql', 'temporary-class'],
         unread: [UNREAD_KIND, UNREAD_ZNONE('temporary-class')],
         objects: summaryObjects('temporary-class'),
         class_name: className,
@@ -4633,6 +4648,7 @@ for (const set of SETS) {
       const how =
         'an RFC destination (--connection-type=rfc) whose rfc.allow lists DDIF_FIELDINFO_GET, or start the server with --allow-workaround';
       assert.deepEqual(summary, {
+        routes: ['adt', 'sql'],
         unread: [
           { object: 'T1', what: 'the offsets', why, how },
           UNREAD_KIND,
@@ -5223,7 +5239,7 @@ for (const set of SETS) {
           },
           { request: 'K999999', missing: 'no such request or task' },
         ],
-        route: 'sql',
+        routes: ['sql'],
       });
       assert.deepEqual(classSteps(server), []);
       assert.ok(
@@ -5253,7 +5269,7 @@ for (const set of SETS) {
         { ...answer, class_name: undefined },
         {
           requests: [{ request: 'K900001', keys: KEYS }],
-          route: 'helper-class',
+          routes: ['temporary-class'],
           class_name: undefined,
           deleted: true,
         },
@@ -5430,7 +5446,8 @@ for (const set of SETS) {
             why: 'no such text',
           },
         ],
-        routes: [
+        routes: ['sql', 'rfc'],
+        by_route: [
           { route: 'sql', gave: 'the headers (STXH)', texts: 2 },
           { route: 'rfc', gave: 'the lines (RFC_READ_TEXT)', texts: 2 },
         ],
@@ -5576,7 +5593,8 @@ for (const set of SETS) {
             why: 'no such text',
           },
         ],
-        routes: [
+        routes: ['sql', 'temporary-class'],
+        by_route: [
           { route: 'sql', gave: 'the headers (STXH)', texts: 2 },
           {
             route: 'temporary-class',
@@ -5630,7 +5648,7 @@ for (const set of SETS) {
         { ...A2_HEAD, lines: ['*  two'] },
         { ...A2_HEAD, name: 'Z_A3', lines: [] },
       ]);
-      assert.deepEqual(summary.routes, [
+      assert.deepEqual(summary.by_route, [
         { route: 'sql', gave: 'the headers (STXH)', texts: 3 },
         { route: 'rfc', gave: 'the lines (RFC_READ_TEXT)', texts: 1 },
         { route: 'temporary-class', gave: 'the lines (READ_TEXT)', texts: 1 },
@@ -5810,7 +5828,7 @@ for (const set of SETS) {
           { ...A1_HEAD, lines: ['*  one'] },
           { ...A2_HEAD, lines: ['*  two'] },
         ]);
-        assert.deepEqual(summary.routes, [
+        assert.deepEqual(summary.by_route, [
           { route: 'rfc-table', gave: 'the headers (STXH)', texts: 2 },
           { route: 'rfc', gave: 'the lines (RFC_READ_TEXT)', texts: 2 },
         ]);
@@ -5971,7 +5989,10 @@ for (const set of SETS) {
         ],
         texts: 1,
         lines: 2,
-        routes: [{ route: 'rfc', gave: 'the lines (RFC_READ_TEXT)', texts: 1 }],
+        routes: ['rfc'],
+        by_route: [
+          { route: 'rfc', gave: 'the lines (RFC_READ_TEXT)', texts: 1 },
+        ],
       });
       assert.deepEqual(
         rfc.calls.map((each) => each.module),
@@ -6015,7 +6036,7 @@ for (const set of SETS) {
           why: 'no such text',
         },
       ]);
-      assert.deepEqual(summary.routes, [
+      assert.deepEqual(summary.by_route, [
         { route: 'temporary-class', gave: 'the headers (STXH)', texts: 1 },
         { route: 'temporary-class', gave: 'the lines (READ_TEXT)', texts: 1 },
       ]);
@@ -6049,7 +6070,7 @@ for (const set of SETS) {
         { rfc },
       );
       assert.deepEqual(data, [{ ...A1_HEAD, name: 'ZT', lines: ['*  text'] }]);
-      assert.deepEqual(summary.routes, [
+      assert.deepEqual(summary.by_route, [
         { route: 'rfc', gave: 'the lines (RFC_READ_TEXT)', texts: 1 },
         { route: 'temporary-class', gave: 'the headers (STXH)', texts: 1 },
       ]);
@@ -6077,7 +6098,7 @@ for (const set of SETS) {
         { ...A1_HEAD, lines: ['*  hello'] },
         { ...A2_HEAD, name: 'Z_A3', lines: [] },
       ]);
-      assert.deepEqual(summary.routes, [
+      assert.deepEqual(summary.by_route, [
         { route: 'temporary-class', gave: 'the headers (STXH)', texts: 2 },
         { route: 'temporary-class', gave: 'the lines (READ_TEXT)', texts: 1 },
       ]);
@@ -6189,7 +6210,7 @@ for (const set of SETS) {
           JSON.stringify(entry),
         );
       }
-      assert.deepEqual(summary.routes, [
+      assert.deepEqual(summary.by_route, [
         { route: 'rfc', gave: 'the lines (RFC_READ_TEXT)', texts: 1 },
       ]);
       assert.equal(
@@ -6456,7 +6477,7 @@ for (const set of SETS) {
               lines: ['METHOD m.'],
             },
           ],
-          route: 'helper-class',
+          routes: ['sql', 'temporary-class'],
           class_name: undefined,
           deleted: true,
         },
@@ -6900,7 +6921,7 @@ for (const set of SETS) {
       assert.deepEqual(summary.absent, [
         { name: 'ZGONE', count: '00000009', why: `not found, but ${said}` },
       ]);
-      assert.equal(objectsOf(summary.routes)[0]?.route, 'sql');
+      assert.equal(objectsOf(summary.by_route)[0]?.route, 'sql');
     });
 
     it('read-application-logs: headers fewer than SAP counts are said as incomplete, also when none was served', async () => {
@@ -7294,7 +7315,7 @@ for (const set of SETS) {
           server,
         ),
       );
-      assert.equal(answer.route, 'sql');
+      assert.deepEqual(answer.routes, ['sql']);
       assert.equal(server.sources.length, 0);
       const said =
         'the requests (E070): the read was refused: no authorization for E070';
@@ -7334,7 +7355,7 @@ for (const set of SETS) {
           server,
         ),
       );
-      assert.equal(answer.route, 'sql');
+      assert.deepEqual(answer.routes, ['sql']);
       const said =
         'the documents (DOKHL): the read was refused: no authorization for DOKHL';
       assert.deepEqual(answer.incomplete, [said]);
@@ -7365,7 +7386,7 @@ for (const set of SETS) {
         const answer = objectOf(
           await runStored(codeOf(set, script), args, server),
         );
-        assert.equal(answer.route, 'helper-class', script);
+        assert.deepEqual(answer.routes, ['temporary-class'], script);
       }
     });
   });
@@ -7469,7 +7490,7 @@ for (const set of SETS) {
           { temporary: NO_TEMPORARY, rfc },
         ),
       );
-      assert.equal(answer.route, 'sql+rfc');
+      assert.deepEqual(answer.routes, ['sql', 'rfc']);
       const [log] = objectsOf(answer.logs as JsonValue);
       assert.deepEqual(log?.messages, [
         {
@@ -7555,7 +7576,7 @@ for (const set of SETS) {
           { temporary: NO_TEMPORARY, rfc },
         );
       const answer = answerObject(await run(2));
-      assert.equal(answer.route, 'sql+rfc');
+      assert.deepEqual(answer.routes, ['sql', 'rfc']);
       assert.deepEqual(answer.versions, [
         {
           version: 0,
@@ -7602,7 +7623,7 @@ for (const set of SETS) {
           { temporary: NO_TEMPORARY },
         ),
       );
-      assert.equal(answer.route, 'sql');
+      assert.deepEqual(answer.routes, ['sql']);
       assert.deepEqual(answer.versions, []);
       assert.deepEqual(classSteps(server), []);
     });
@@ -7805,6 +7826,7 @@ for (const set of SETS) {
       assert.deepEqual(
         { ...summary, class_name: undefined },
         {
+          routes: ['sql', 'temporary-class'],
           unread: [UNREAD_0200],
           screens: [
             {
@@ -7957,7 +7979,7 @@ for (const set of SETS) {
         ),
       );
       assert.deepEqual(answer, {
-        summary: { screens: [], absent: ['ZNONE'] },
+        summary: { routes: [], screens: [], absent: ['ZNONE'] },
         data: [],
       });
       assert.deepEqual(classSteps(server), []);
@@ -8187,6 +8209,7 @@ for (const set of SETS) {
       assert.deepEqual(
         { ...summary, class_name: undefined },
         {
+          routes: ['temporary-class-write'],
           written: { program: 'ZPROG', screen: '0100', created: true },
           transport: 'K900001',
           generated: true,
@@ -8437,7 +8460,7 @@ for (const set of SETS) {
             missing: 'RPY_PROGRAM_READ found no such include (NOT_FOUND)',
           },
         ],
-        route: 'rfc',
+        routes: ['sql', 'rfc'],
       });
       assert.deepEqual(
         rfc.calls.map((call) => call.parameters),
@@ -8496,7 +8519,7 @@ for (const set of SETS) {
           includeOf('ZENH_X', 'M003'),
         ],
       );
-      assert.equal(answer.route, 'rfc');
+      assert.deepEqual(answer.routes, ['rfc']);
       assert.deepEqual(classSteps(server), []);
     });
 
@@ -8571,7 +8594,7 @@ for (const set of SETS) {
       );
       assert.equal(answer.found_by, 'where-used');
       assert.deepEqual(answer.enhancements, ['ZENH_B']);
-      assert.equal(answer.route, 'rfc');
+      assert.deepEqual(answer.routes, ['adt', 'sql', 'rfc']);
       await assert.rejects(
         runStored(
           code(),
@@ -8652,7 +8675,7 @@ for (const set of SETS) {
             lines: ['METHOD m.'],
           },
         ],
-        route: 'rfc',
+        routes: ['adt', 'rfc'],
       });
       // The module is asked only about the class enhancements the list names.
       assert.deepEqual(
@@ -8692,7 +8715,7 @@ for (const set of SETS) {
         enhancements: [],
         note: 'the class has no active class enhancement',
         includes: [],
-        route: 'rfc',
+        routes: ['adt'],
         incomplete: [
           'the where-used list of ZCL_X: SAP counts 3 usages, its list holds 1',
         ],
@@ -8718,7 +8741,7 @@ for (const set of SETS) {
           rfc: fakeRfc([], () => ({ outputs: {} })),
         }),
       );
-      assert.equal(answer.route, 'helper-class');
+      assert.deepEqual(answer.routes, ['temporary-class']);
       assert.deepEqual(answer.includes, OUTPUT_INCLUDES);
     });
   });
@@ -8802,6 +8825,7 @@ for (const set of SETS) {
         ),
       );
       assert.deepEqual(answer, {
+        routes: ['sql'],
         objects: [
           {
             object_type: 'PROG',
@@ -9061,6 +9085,7 @@ for (const set of SETS) {
         ),
       );
       assert.deepEqual(answer, {
+        routes: ['sql'],
         programs: [
           {
             program: 'SAPMV45A',
@@ -9188,6 +9213,7 @@ for (const set of SETS) {
         ),
       );
       assert.deepEqual(answer, {
+        routes: ['sql'],
         callers_from: EXIT_CALLERS_FROM(['EXIT_SAPMM06E_012']),
         modules: [
           {
@@ -9248,6 +9274,7 @@ for (const set of SETS) {
         ),
       );
       assert.deepEqual(answer, {
+        routes: ['sql'],
         callers_from: EXIT_CALLERS_FROM(['EXIT_SAPMM06E_012']),
         modules: [
           {
@@ -9326,6 +9353,7 @@ for (const set of SETS) {
       );
       assert.deepEqual(answer, {
         callers_from: EXIT_CALLERS_FROM(['EXIT_SAPMV45A_002']),
+        routes: ['sql'],
         modules: [{ module: 'EXIT_SAPMV45A_002', callers: [] }],
         absent: ['EXIT_SAPMV45A_002'],
       });
@@ -9353,6 +9381,7 @@ for (const set of SETS) {
         ),
       );
       assert.deepEqual(answer, {
+        routes: ['sql'],
         messages: [{ class: 'FE', number: '001', callers: [] }],
         absent: ['FE 001'],
       });
@@ -9767,7 +9796,7 @@ const noneUnread = (set: SetName): JsonObject => ({
   message: `its inactive implementations are not known: BADI_IMPL holds only the active ones, and ADT, which lists them all, did not read it: its interface is not known: the spot ZSPOT_NONE was not read: ${set === 'core' ? 'GetEnhancementSpot' : 'HandlerRead'}: not found; give it as { name, interface }`,
 });
 
-/** What ADT and the tables give together, on route sql and helper-class alike. */
+/** What ADT and the tables give together, on route sql and temporary-class alike. */
 const TABLE_ANSWER = {
   badis: [
     {
@@ -9880,6 +9909,7 @@ for (const set of SETS) {
         ),
       );
       assert.deepEqual(answer, {
+        routes: ['adt'],
         exits: [
           {
             exit: 'EXIT_SAPMV45A_002',
@@ -10004,7 +10034,7 @@ for (const set of SETS) {
       );
       assert.equal(Object.keys(sql)[0], 'callers_from', JSON.stringify(sql));
       assert.equal(sql.callers_from, EXIT_CALLERS_FROM(['EXIT_SAPMV45A_001']));
-      assert.equal(sql.route, 'sql');
+      assert.deepEqual(sql.routes, ['adt', 'sql']);
       assert.deepEqual(bySql.searches, []);
       const byAdt = new EnhancementServer(set, undefined, ENHANCEMENT_ADT);
       byAdt.sourceAnswers['PROG/P SAPMV45A'] = hits;
@@ -10017,7 +10047,7 @@ for (const set of SETS) {
           { temporary: NO_TEMPORARY },
         ),
       );
-      assert.equal(adt.route, 'adt');
+      assert.deepEqual(adt.routes, ['adt']);
       assert.equal(
         adt.callers_from,
         EXIT_CALLERS_UNREAD(['EXIT_SAPMV45A_001']),
@@ -10039,7 +10069,7 @@ for (const set of SETS) {
         }),
       );
       assert.deepEqual(answer, {
-        route: 'sql',
+        routes: ['adt', 'sql'],
         ...TABLE_ANSWER,
         gaps: [noneUnread(set)],
       });
@@ -10122,7 +10152,7 @@ for (const set of SETS) {
       assert.equal(both.gaps, undefined);
     });
 
-    it('route helper-class: without the SQL read, after ADT one temporary class selects the same tables and the answer is that of route sql; the class is deleted', async () => {
+    it('route temporary-class: without the SQL read, after ADT one temporary class selects the same tables and the answer is that of route sql; the class is deleted', async () => {
       const server = new EnhancementServer(set, undefined, ENHANCEMENT_ADT, {
         output: helperOutput(ENHANCEMENT_TABLES),
       });
@@ -10130,7 +10160,7 @@ for (const set of SETS) {
       const { class_name: className, ...rest } = answer;
       assert.match(String(className), /^ZCL_TMP_RSE_[0-9A-F]{8}$/);
       assert.deepEqual(rest, {
-        route: 'helper-class',
+        routes: ['adt', 'temporary-class'],
         ...TABLE_ANSWER,
         gaps: [noneUnread(set)],
         deleted: true,
@@ -10231,7 +10261,7 @@ for (const set of SETS) {
         ),
       );
       assert.deepEqual(answer, {
-        route: 'adt',
+        routes: ['adt'],
         badis: [
           {
             badi: 'ZBADI',

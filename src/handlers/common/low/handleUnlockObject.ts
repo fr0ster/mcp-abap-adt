@@ -17,6 +17,7 @@ import { groupMemberOf } from './groupMember';
 import {
   adobeFormDocuments,
   behaviorDefinitionDocuments,
+  checkVariantDocuments,
   classDocuments,
   dataElementDocuments,
   ddlDocuments,
@@ -235,6 +236,13 @@ export async function unlockObject(
         return createOnPremAdtClient(connection, logger)
           .getAdobeForm(resultsFor(adobeFormDocuments))
           .unlock({ adobeFormName: objectName }, lock_handle, {
+            analyse: analyseException,
+          });
+      case 'check_variant':
+        // A check variant is unlocked on premise only (`ADT_TYPES_ONPREM`).
+        return createOnPremAdtClient(connection, logger)
+          .getCheckVariant(resultsFor(checkVariantDocuments))
+          .unlock({ checkVariantName: objectName }, lock_handle, {
             analyse: analyseException,
           });
       case 'table_type':

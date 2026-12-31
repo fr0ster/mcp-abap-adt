@@ -204,7 +204,11 @@ liveSuite(
       const result = await ran(started, ENHANCEMENTS_URI, {
         functions: [EXIT],
       });
-      assert.equal(member(result, 'route'), 'sql', JSON.stringify(result));
+      assert.deepEqual(
+        member(result, 'routes'),
+        ['adt', 'sql'],
+        JSON.stringify(result),
+      );
       const read = await units(started, result);
       const [exit] = read.functions ?? [];
       assert.equal(member(exit, 'function'), EXIT);

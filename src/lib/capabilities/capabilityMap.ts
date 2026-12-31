@@ -23,8 +23,9 @@
  * Measured on the recorded discoveries
  * (`src/lib/readings/__tests__/fixtures/corpus/discovery/`): S/4HANA 2025 and
  * the ABAP cloud serve every capability below; a 7.40 discovery lists the
- * `Programs`, `Classes and Interfaces` and `Activation` workspaces without
- * `programs/programrun`, `oo/classrun` and `activation/runs`, and does not
+ * `Programs`, `Classes and Interfaces`, `Activation` and `ABAP Test Cockpit`
+ * workspaces without `programs/programrun`, `oo/classrun`,
+ * `activation/runs`, `atc/checkvariants` and `atc/variants`, and does not
  * list the `Deletion`, `Data Preview`, `abapGit Repositories`, `AMDP
  * Debugger for ADT` or `Runtime Memory Analysis` workspaces at all. Each
  * lists `docu/abap/langu`; S/4HANA 2025 and the ABAP cloud with `query`
@@ -46,7 +47,10 @@ export const CAPABILITY_NAMES = [
   'abapgit/repos',
   'activation/runs',
   'amdp/debugger/main',
+  'atc/checkvariants',
+  'atc/customizing',
   'atc/runs',
+  'atc/variants',
   'datapreview/ddic',
   'datapreview/freestyle',
   'debugger',
@@ -69,7 +73,10 @@ const WORKSPACES: { readonly [C in Capability]: string } = {
   'abapgit/repos': 'abapGit Repositories',
   'activation/runs': 'Activation',
   'amdp/debugger/main': 'AMDP Debugger for ADT',
+  'atc/checkvariants': 'ABAP Test Cockpit',
+  'atc/customizing': 'ABAP Test Cockpit',
   'atc/runs': 'ABAP Test Cockpit',
+  'atc/variants': 'ABAP Test Cockpit',
   'datapreview/ddic': 'Data Preview',
   'datapreview/freestyle': 'Data Preview',
   debugger: 'Debugger',
@@ -144,7 +151,10 @@ export function capabilityMap(
     'abapgit/repos': read('abapgit/repos'),
     'activation/runs': read('activation/runs'),
     'amdp/debugger/main': read('amdp/debugger/main'),
+    'atc/checkvariants': read('atc/checkvariants'),
+    'atc/customizing': read('atc/customizing'),
     'atc/runs': read('atc/runs'),
+    'atc/variants': read('atc/variants'),
     'datapreview/ddic': read('datapreview/ddic'),
     'datapreview/freestyle': read('datapreview/freestyle'),
     debugger: read('debugger'),

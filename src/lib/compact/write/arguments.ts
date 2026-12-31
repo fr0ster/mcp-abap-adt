@@ -36,6 +36,7 @@ export type WriteNameField =
   | 'include_name'
   | 'type_group_name'
   | 'adobe_form_name'
+  | 'check_variant_name'
   | 'interface_name'
   | 'function_group_name'
   | 'function_module_name'
@@ -82,6 +83,7 @@ const CREATE_NAMES: { readonly [T in CreateType]: WritePlacement } = {
   INCLUDE: named('include_name'),
   TYPE_GROUP: named('type_group_name'),
   ADOBE_FORM: named('adobe_form_name'),
+  CHECK_VARIANT: named('check_variant_name'),
   INTERFACE: named('interface_name'),
   FUNCTION_GROUP: named('function_group_name'),
   FUNCTION_MODULE: named('function_module_name', 'function_group_name'),
@@ -118,6 +120,7 @@ const UPDATE_NAMES: {
   INCLUDE: named('include_name'),
   TYPE_GROUP: named('type_group_name'),
   ADOBE_FORM: named('adobe_form_name'),
+  CHECK_VARIANT: named('check_variant_name'),
   INTERFACE: named('interface_name'),
   FUNCTION_MODULE: named('function_module_name', 'function_group_name'),
   BEHAVIOR_DEFINITION: named('name'),
@@ -151,6 +154,7 @@ const DELETE_NAMES: {
   INCLUDE: named('include_name'),
   TYPE_GROUP: named('type_group_name'),
   ADOBE_FORM: named('adobe_form_name'),
+  CHECK_VARIANT: named('check_variant_name'),
   INTERFACE: named('interface_name'),
   FUNCTION_GROUP: named('function_group_name'),
   FUNCTION_MODULE: named('function_module_name', 'function_group_name'),

@@ -33,6 +33,7 @@ import type { McpResult } from '../../lib/answer';
 import { createAbapConnection } from '../../lib/connectionFactory';
 import { credentialFromDestination } from '../../lib/credentialSources';
 import type { HandlerEntry, ToolArgs } from '../../lib/handlers/interfaces';
+import { runWithRequestContext } from '../../lib/requestContext';
 import { GUIDE_TOOL_NAMES } from '../../lib/resources/guideTools';
 import { declareSystemKind } from '../../lib/systemKind';
 import { endTestConnection } from '../integration/helpers/openConnections';
@@ -146,6 +147,8 @@ function timesOf(matcher: MatchedRequest): number {
 export interface PinCase {
   tool: string;
   variant: SystemKind;
+  /** The user the case is logged on as, for a tool that asks whose an object is. */
+  login?: string;
   stand: 'recording' | 'adtStandIn' | 'server';
   setup?: PinSetup;
   args: ToolArgs;
@@ -898,7 +901,10 @@ export function pinCases(
 ): void {
   for (const c of cases) {
     it(`${pinKey(c)} (${c.variant}) sends the pinned requests`, async () => {
-      await runPinCase(c, options);
+      const run = () => runPinCase(c, options);
+      await (c.login === undefined
+        ? run()
+        : runWithRequestContext({ login: c.login }, run));
     });
   }
 }

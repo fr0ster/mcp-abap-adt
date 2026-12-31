@@ -69,6 +69,8 @@ import {
   handlerWriteDefinitionOf,
   keptWriteActions,
   WRITE_CONTRACT,
+  writeContract,
+  writeTypesOn,
 } from '../../lib/compact/write/definitions';
 
 /** What the launchers' store offers with no directory configured: its session scope. */
@@ -166,6 +168,11 @@ export const MOVED_CONTRACTS: ReadonlyMap<CompactGroup, MovedGroup> = new Map([
       contract: WRITE_CONTRACT,
       schemaOf: (open) =>
         handlerWriteDefinitionOf(keptWriteActions(open)).inputSchema,
+      // The checks of a check variant are on premise alone.
+      kinds: {
+        onprem: writeContract(writeTypesOn('onprem')),
+        cloud: writeContract(writeTypesOn('cloud')),
+      },
     },
   ],
   [

@@ -33,6 +33,8 @@ export interface BatchEntryCase {
   chained?: true;
   /** For a chained call: `METHOD path` (lower case, no query) → the corpus exchange SAP answers it with. */
   corpus?: Readonly<Record<string, string>>;
+  /** For a chained call: the user the request states it is logged on as, where the call reads whose the object is. */
+  login?: string;
 }
 
 const LOCK_HANDLE = 'LOCK_HANDLE_PLACEHOLDER';
@@ -86,6 +88,23 @@ const INACTIVE_OBJECTS =
 const OBJECT_STRUCTURE =
   '<?xml version="1.0" encoding="utf-8"?><projectexplorer:objectstructure xmlns:projectexplorer="http://www.sap.com/adt/projectexplorer"/>';
 /** A node level with objects and child nodes: a reader that walked them would send more. */
+/** The check catalogue, one read: the defaults are asked only of a check with parameters. */
+const ATC_CHECKS_CORPUS: Readonly<Record<string, string>> = {
+  'GET /sap/bc/adt/atc/checkvariants/formtemplate':
+    'atc-check-catalogue--01-formtemplate',
+};
+/** A repository check variant ADT serves. */
+const CHECK_VARIANT_CORPUS: Readonly<Record<string, string>> = {
+  'GET /sap/bc/adt/atc/checkvariants/sap_cp_readiness':
+    'atc-check-variant-repository--01-checkvariants-sap_cp_readiness',
+};
+
+/** A check variant of the stand's user, written under the lock given. */
+const OWN_CHECK_VARIANT_CORPUS: Readonly<Record<string, string>> = {
+  'GET /sap/bc/adt/atc/checkvariants/zmcp_own_checks':
+    'atc-check-variant-own--01-checkvariants-zmcp_own_checks',
+};
+
 const NODE_LEVEL = corpusBody(
   'read-package-contents-structure--01-nodestructure',
 );
@@ -294,6 +313,28 @@ const FULL: BatchEntryCase[] = [
     args: { display_id: ATC_RESULT_ID },
     corpus: ATC_RESULT_CORPUS,
   },
+  {
+    tool: 'GetATCCustomizing',
+    args: {},
+    body: corpusBody('atc-customizing--01-customizing'),
+  },
+  {
+    tool: 'ListCheckVariants',
+    args: { name: 'SAP_CP*' },
+    body: corpusBody('atc-check-variants-list--01-variants'),
+  },
+  {
+    chained: true,
+    tool: 'GetATCChecks',
+    args: { check_names: ['SYCM_USAGE_OF_APIS'], detail: 'full' },
+    corpus: ATC_CHECKS_CORPUS,
+  },
+  {
+    chained: true,
+    tool: 'GetCheckVariant',
+    args: { check_variant_name: 'SAP_CP_READINESS' },
+    corpus: CHECK_VARIANT_CORPUS,
+  },
   { tool: 'RuntimeListProfilerTraceFiles', args: {} },
   ...['hitlist', 'statements', 'db_accesses'].map((view) => ({
     tool: 'RuntimeGetProfilerTraceData',
@@ -384,6 +425,7 @@ const LOCKED_TYPES: Array<[string, string]> = [
   ['INCLUDE', 'INCL_A'],
   ['TYPE_GROUP', 'TG_A'],
   ['ADOBE_FORM', 'AF_A'],
+  ['CHECK_VARIANT', 'CHKV_A'],
   ['TABLE_TYPE', 'TTYP_A'],
   ['INTERFACE', 'INTF_A'],
   ['FUNCTION_GROUP', 'FUGR_A'],
@@ -605,6 +647,36 @@ const COMPACT: BatchEntryCase[] = [
     tool: 'HandlerTest',
     args: { action: 'atc_result', display_id: ATC_RESULT_ID },
     corpus: ATC_RESULT_CORPUS,
+  },
+  {
+    tool: 'HandlerTest',
+    args: { action: 'atc_customizing' },
+    body: corpusBody('atc-customizing--01-customizing'),
+  },
+  {
+    tool: 'HandlerTest',
+    args: { action: 'atc_variants', name: 'SAP_CP*' },
+    body: corpusBody('atc-check-variants-list--01-variants'),
+  },
+  {
+    chained: true,
+    tool: 'HandlerTest',
+    args: {
+      action: 'atc_checks',
+      check_names: ['SYCM_USAGE_OF_APIS'],
+      detail: 'full',
+    },
+    corpus: ATC_CHECKS_CORPUS,
+  },
+  {
+    chained: true,
+    tool: 'HandlerRead',
+    args: {
+      object_type: 'CHECK_VARIANT',
+      object_name: 'SAP_CP_READINESS',
+      part: 'metadata',
+    },
+    corpus: CHECK_VARIANT_CORPUS,
   },
   {
     tool: 'HandlerGetData',
@@ -974,6 +1046,7 @@ const WRITES: BatchEntryCase[] = [
     'INCLUDE',
     'TYPE_GROUP',
     'ADOBE_FORM',
+    'CHECK_VARIANT',
     'TABLE_TYPE',
     'PROGRAM_TEXT_ELEMENTS',
     'FUNCTION_GROUP_TEXT_ELEMENTS',
@@ -1482,6 +1555,47 @@ export const CHAIN_CASES: readonly BatchEntryCase[] = [
       object_type: 'MESSAGE_CLASS',
       object_name: 'ZMSG_A',
     },
+  },
+  // A check variant's writes: whose it is, is read before the write; its
+  // create's name is validated first.
+  {
+    chained: true,
+    tool: 'HandlerWrite',
+    args: {
+      action: 'create',
+      object_type: 'CHECK_VARIANT',
+      object_name: 'CHKV_A',
+      package_name: 'PKG_A',
+      description: 'Checks',
+      transport_request: TRANSPORT,
+    },
+  },
+  {
+    chained: true,
+    tool: 'HandlerWrite',
+    args: {
+      action: 'update',
+      object_type: 'CHECK_VARIANT',
+      object_name: 'ZMCP_OWN_CHECKS',
+      description: 'Checks',
+      // The handle the stand holds (`LOCK_HANDLE_OF_XML`).
+      lock_handle: 'B92E65858E83454C783181344F429D4BFD8E395D',
+    },
+    corpus: OWN_CHECK_VARIANT_CORPUS,
+    login: 'SAPUSER01',
+  },
+  {
+    chained: true,
+    tool: 'HandlerWrite',
+    args: {
+      action: 'delete',
+      object_type: 'CHECK_VARIANT',
+      object_name: 'ZMCP_OWN_CHECKS',
+      // The handle the stand holds (`LOCK_HANDLE_OF_XML`).
+      lock_handle: 'B92E65858E83454C783181344F429D4BFD8E395D',
+    },
+    corpus: OWN_CHECK_VARIANT_CORPUS,
+    login: 'SAPUSER01',
   },
   {
     chained: true,

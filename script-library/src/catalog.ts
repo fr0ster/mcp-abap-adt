@@ -497,13 +497,14 @@ function neededRoutes(routes: readonly LibraryRoute[]): string {
  * serves every case — a later one never runs —, each saying whether it
  * reads only or creates a temporary class; with none given, what the
  * server would have to give. `undefined` for a script that declares no
- * route.
+ * route, or none that needs more than the tools it calls.
  */
 export function hereWords(
   routes: readonly LibraryRoute[],
   view: ProviderView,
 ): string | undefined {
-  if (routes.length === 0) return undefined;
+  // A route that needs nothing but the tools @calls names says nothing of this server.
+  if (routes.every((route) => route.needs.length === 0)) return undefined;
   const given = routes.filter((route) =>
     route.needs.every((means) => gives(means, view)),
   );

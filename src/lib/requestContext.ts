@@ -34,6 +34,12 @@ export interface RequestContext {
    */
   login?: string | undefined;
   /**
+   * The user the call's session is logged on as, entered with the
+   * connection's parameters: the one the system named (`systeminformation`),
+   * else the login stated. Never the responsible stated.
+   */
+  user?: string | undefined;
+  /**
    * Master system for created objects (adtcore:masterSystem), e.g. from
    * `x-sap-master-system`. Same presence rule as `responsible`. When none is
    * known it is left out of the request.

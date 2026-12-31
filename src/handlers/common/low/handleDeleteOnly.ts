@@ -22,6 +22,10 @@
  *   `lock_handle` (SAP lists no deletion check for it; measured on premise,
  *   2026-12-25: the `DELETE` `200`, the form then read `404`).
  *
+ * - An ATC check variant (CHECK_VARIANT): the same `DELETE`, sent once the
+ *   variant's document, read under that lock, says it is the logged-on
+ *   user's own (`checkVariantWrites.ts`).
+ *
  * CDS_UNIT_TEST's deletion removes its test class (`deletionTargets.ts`).
  * The full sets' `Delete<Type>` tools keep their chains.
  */
@@ -62,6 +66,7 @@ import { atStep } from '../../../lib/strategies/step';
 import type { ToolResultLike } from '../../../lib/toolResult';
 import { return_error } from '../../../lib/utils';
 import type { XmlRead } from '../../../lib/xml/tree';
+import { answeredOwnWrite, deleteVariant } from '../../atc/checkVariantWrites';
 import { DELETION_TARGETS } from './deletionTargets';
 import { CLASS_INCLUDES } from './handleUpdateUnderLock';
 
@@ -211,6 +216,27 @@ export async function handleDeleteOnly(
           ),
         )(),
       project('terse', terseWrite),
+    );
+  }
+
+  if (member === 'CHECK_VARIANT') {
+    const lockHandle = text(args.lock_handle);
+    if (lockHandle === undefined) {
+      return return_error(
+        new Error(
+          'lock_handle is required: the check variant is deleted under its own lock handle.',
+        ),
+      );
+    }
+    if (!lockHeldHere(context.heldLocks, lockHandle)) {
+      return return_error(new Error(lockNotHeldWords(context.heldLocks)));
+    }
+    const name = text(args.check_variant_name)?.toUpperCase();
+    if (name === undefined) {
+      return return_error(new Error('check_variant_name is required'));
+    }
+    return answeredOwnWrite(context, ANSWER, name, () =>
+      deleteVariant(context, { name, transportRequest }, lockHandle),
     );
   }
 

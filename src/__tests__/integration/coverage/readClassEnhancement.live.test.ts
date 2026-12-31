@@ -4,7 +4,7 @@
  * each route the test system serves (`workaroundScripts.ts`), read the code
  * of the SAP class enhancement `EI_TRM_SW_CHECK_C18S03`:
  *
- * - route helper-class (`--allow-workaround` alone): its includes
+ * - route temporary-class (`--allow-workaround` alone): its includes
  *   are the ones TRDIR lists under its name (`GetSqlQuery`), and each
  *   include's lines are the source `GetInclude` reads (ADT reads an include
  *   name over 30 characters through its version history);
@@ -128,7 +128,7 @@ const answers = new Map<string, unknown[]>();
 
 function cases(
   binary: Binary,
-  route: 'sql' | 'helper-class',
+  route: 'sql' | 'temporary-class',
   facts: (started: ScriptServer) => Promise<Expected>,
 ): void {
   const server = serverFor(binary, ROUTE_FLAGS[route]);
@@ -144,13 +144,13 @@ function cases(
     return { result, units, want };
   });
 
-  if (route === 'helper-class') {
-    it(`${binary}, route helper-class: the includes are TRDIR's, each GetInclude's lines`, async () => {
+  if (route === 'temporary-class') {
+    it(`${binary}, route temporary-class: the includes are TRDIR's, each GetInclude's lines`, async () => {
       const ran = await run();
       if (ran === undefined) return;
-      assert.equal(
-        member(ran.result, 'route'),
-        'helper-class',
+      assert.deepEqual(
+        member(ran.result, 'routes'),
+        ['temporary-class'],
         JSON.stringify(ran.result),
       );
       assertHelperDeleted(ran.result, 'ZCL_TMP_RCE_');
@@ -169,14 +169,14 @@ function cases(
     });
   }
 
-  it(`${binary}, ${route === 'sql' ? 'SQL read' : 'route helper-class'}: the small answer carries the includes inline`, async () => {
+  it(`${binary}, ${route === 'sql' ? 'SQL read' : 'route temporary-class'}: the small answer carries the includes inline`, async () => {
     const ran = await run();
     if (ran === undefined) return;
     assertCarriedInline(ran.result, 'includes', ran.units);
   });
 
   if (binary === 'compact') {
-    it(`compact, ${route === 'sql' ? 'SQL read' : 'route helper-class'}: the same includes as core`, async () => {
+    it(`compact, ${route === 'sql' ? 'SQL read' : 'route temporary-class'}: the same includes as core`, async () => {
       const ran = await run();
       if (ran === undefined) return;
       const core = answers.get(`core ${route}`);
@@ -195,10 +195,10 @@ liveSuite(
       cases('core', 'sql', expectedOn));
     describe('compact, the SQL read alone', () =>
       cases('compact', 'sql', readFacts));
-    describe('core, route helper-class', () =>
-      cases('core', 'helper-class', readFacts));
-    describe('compact, route helper-class', () =>
-      cases('compact', 'helper-class', readFacts));
+    describe('core, route temporary-class', () =>
+      cases('core', 'temporary-class', readFacts));
+    describe('compact, route temporary-class', () =>
+      cases('compact', 'temporary-class', readFacts));
     describe('route rfc', () => {
       for (const binary of ['core', 'compact'] as const) {
         it(`${binary}, route rfc: the includes over RFC`, async () => {
@@ -216,9 +216,9 @@ liveSuite(
             const result = await finished(started, SCRIPT, {
               enhancement: ENHANCEMENT,
             });
-            assert.equal(
-              member(result, 'route'),
-              'rfc',
+            assert.deepEqual(
+              member(result, 'routes'),
+              ['rfc'],
               JSON.stringify(result),
             );
             assertIncludes(

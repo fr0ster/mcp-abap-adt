@@ -1,7 +1,8 @@
 /**
  * `HandlerTest` (spec §7, §12; the run split of 2026-12-27): the syntax
  * check, the status and result reads of the ABAP Unit and CDS unit test
- * runs, and an ATC run's status, findings and stored results — each the call
+ * runs, an ATC run's status, findings and stored results, and the ATC setup
+ * (customizing, check variants, checks) — each the call
  * of today's read. Every action is a read; the runs are HandlerRun's
  * (`@mcp-abap-adt/compact-modify`).
  *
@@ -35,6 +36,8 @@ import {
 } from '@mcp-abap-adt/lib/handlers';
 import {
   checkObject,
+  handleGetATCChecks,
+  handleGetATCCustomizing,
   handleGetATCFindings,
   handleGetATCResult,
   handleGetATCRunStatus,
@@ -43,6 +46,7 @@ import {
   handleGetUnitTestResultOnce,
   handleGetUnitTestStatus,
   handleListATCResults,
+  handleListCheckVariants,
   READ_DEFINITIONS,
 } from '@mcp-abap-adt/lib/handlers/read';
 
@@ -54,6 +58,9 @@ const ATC_ENTRIES = {
   atc_findings: defineTool(D.GetATCFindings, handleGetATCFindings),
   atc_results: defineTool(D.ListATCResults, handleListATCResults),
   atc_result: defineTool(D.GetATCResult, handleGetATCResult),
+  atc_customizing: defineTool(D.GetATCCustomizing, handleGetATCCustomizing),
+  atc_variants: defineTool(D.ListCheckVariants, handleListCheckVariants),
+  atc_checks: defineTool(D.GetATCChecks, handleGetATCChecks),
 } as const satisfies Readonly<Record<string, HandlerEntry>>;
 
 export const TOOL_DEFINITION = {
@@ -103,7 +110,7 @@ async function syntaxCheck(context: HandlerContext, args: HandlerTestArgs) {
     object_name:
       args.parent_name === undefined ? name : `${args.parent_name}|${name}`,
     object_type: COMPACT_CHECK_KINDS[member],
-    version: args.version ?? 'active',
+    version: args.version,
     source_code: args.source_code,
   });
 }
@@ -123,6 +130,12 @@ async function atcCall(
       return ATC_ENTRIES.atc_results.call(context, given);
     case 'atc_result':
       return ATC_ENTRIES.atc_result.call(context, given);
+    case 'atc_customizing':
+      return ATC_ENTRIES.atc_customizing.call(context, given);
+    case 'atc_variants':
+      return ATC_ENTRIES.atc_variants.call(context, given);
+    case 'atc_checks':
+      return ATC_ENTRIES.atc_checks.call(context, given);
     default:
       throw new Error(`${HANDLER_TEST}: no ATC action ${action}`);
   }
@@ -174,6 +187,9 @@ export async function handleHandlerTest(
     case 'atc_findings':
     case 'atc_results':
     case 'atc_result':
+    case 'atc_customizing':
+    case 'atc_variants':
+    case 'atc_checks':
       return compactAnswer(await atcCall(context, args), args.action, false);
     default:
       throw new Error(`${HANDLER_TEST}: no action ${args.action}`);

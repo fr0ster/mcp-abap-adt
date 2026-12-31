@@ -160,8 +160,10 @@ describe("lib's read and write handler barrels", () => {
     // read, for `HandlerGet` `APPLICATION_LOG` (115). The program-variant
     // read, for `HandlerGet` `PROGRAM_VARIANT` (116). The Adobe form's
     // read, for `HandlerGet` `ADOBE_FORM` (117). GetIncludesList removed
-    // (2026-12-25, 116).
-    assert.equal(read.length, 116);
+    // (2026-12-25, 116). The ATC customizing's, the check variant list's and
+    // the check catalogue's reads, for `HandlerTest`, and the check variant's,
+    // for `HandlerRead` `CHECK_VARIANT` (2026-12-30, 120).
+    assert.equal(read.length, 120);
     // 78 handlers plus TYPE_TO_FAMILY, the activation family map. 15.0.0
     // added the eight unit-test tools per carrier (report, function group,
     // module, CDS run) and the compact facade's run start. 19.0.0 deleted the
@@ -210,8 +212,8 @@ describe("lib's read and write handler barrels", () => {
     // The message class's and one message's create, update and delete, for
     // compact's CRUD tools, which hold the same critical section (123).
     // 26.6.0: the Adobe form writes, `CreateAdobeForm`, `UpdateAdobeForm`
-    // and `DeleteAdobeForm` (126).
-    assert.equal(write.length, 126);
+    // and `DeleteAdobeForm` (126). The check variant's three (129).
+    assert.equal(write.length, 129);
   });
 
   it('share not one symbol', () => {

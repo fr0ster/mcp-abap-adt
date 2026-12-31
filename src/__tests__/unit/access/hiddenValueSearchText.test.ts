@@ -154,6 +154,7 @@ const HANDLER_WRITE_KEYWORDS = [
   'check before create',
   'activation run status',
   'activation results',
+  'ATC check variant',
 ];
 
 const HANDLER_WRITE_SEMANTIC =

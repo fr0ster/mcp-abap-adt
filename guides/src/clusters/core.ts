@@ -96,6 +96,11 @@ export const CORE_CLUSTERS: FamilyClusters = {
       members: ['RunATC', 'GetATCRunStatus', 'GetATCFindings'],
     },
     { name: 'stored-atc-results', members: ['ListATCResults', 'GetATCResult'] },
+    // What a run can check: the system's variant, the variants, the checks.
+    {
+      name: 'atc-setup',
+      members: ['GetATCCustomizing', 'ListCheckVariants', 'GetATCChecks'],
+    },
     { name: 'run-unit-tests', members: ['RunAbapUnit', 'GetUnitTestResult'] },
     // A CDS view's unit tests: written, run and read as one (owner,
     // 2026-12-26); deleting one goes by script, as every deletion does.
@@ -323,6 +328,8 @@ export const CORE_CLUSTERS: FamilyClusters = {
     'GetApplicationLog',
     // Program variants: decoded values, nothing else reads them.
     'GetProgramVariant',
+    // ATC check variants with their checks, on premise.
+    'GetCheckVariant',
     // Creating.
     'CreateClass',
     'CreateInterface',
@@ -333,6 +340,7 @@ export const CORE_CLUSTERS: FamilyClusters = {
     'CreateFunctionInclude',
     'CreateTypeGroup',
     'CreateAdobeForm',
+    'CreateCheckVariant',
     'CreateDdl',
     'CreateMetadataExtension',
     'CreateBehaviorDefinition',
@@ -360,6 +368,7 @@ export const CORE_CLUSTERS: FamilyClusters = {
     'UpdateFunctionGroup',
     'UpdateTypeGroup',
     'UpdateAdobeForm',
+    'UpdateCheckVariant',
     'UpdateTextElements',
     'UpdateBehaviorImplementation',
     'UpdateServiceDefinition',
@@ -401,6 +410,7 @@ export const CORE_CLUSTERS: FamilyClusters = {
     'DeleteFunctionInclude',
     'DeleteTypeGroup',
     'DeleteAdobeForm',
+    'DeleteCheckVariant',
     'DeleteDdl',
     'DeleteMetadataExtension',
     'DeleteBehaviorDefinition',

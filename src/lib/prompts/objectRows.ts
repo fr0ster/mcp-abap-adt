@@ -193,6 +193,8 @@ export type ONE_FAMILY_TYPES =
   | 'APPLICATION_LOG'
   // Program variants: one core tool (GetProgramVariant).
   | 'PROGRAM_VARIANT'
+  // ATC check variants: tools of their own, no prompt's object.
+  | 'CHECK_VARIANT'
   // Compact HandlerRead's alone (no prompt names them): a transaction
   // code, and two kinds read through their history parts only.
   | 'TRANSACTION'
@@ -766,6 +768,7 @@ function inVocabulary<T extends CompactObjectType>(
     type !== 'LONG_TEXT' &&
     type !== 'APPLICATION_LOG' &&
     type !== 'PROGRAM_VARIANT' &&
+    type !== 'CHECK_VARIANT' &&
     type !== 'TRANSACTION' &&
     type !== 'TRANSFORMATION' &&
     type !== 'ACCESS_CONTROL'

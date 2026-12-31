@@ -141,17 +141,17 @@
   },
   "GetObjectVersions": {
    "description": "3f15ccfa178347c97422dbdbeecfb79b3388e11f0234e39eb47870989effe770",
-   "inputSchema": "45e79608b39a4d6db4c1625b37bd0464d9af39f0dec9e4ccb2d2dbe9355921e3",
+   "inputSchema": "8af0d26ac27b409c1d83a53b8146a047bab01670d016a73a291d4cfc2932ca7b",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "GetObjectVersionSource": {
    "description": "ee8dea2df8c18a2ed31c9e29affea23ca0161cd4f6bb3b2b30e72a084642b894",
-   "inputSchema": "438ac67d519f14d5691d77ddcd6484a02d88845bc58c7024de4d80cf963a951a",
+   "inputSchema": "7d1298b26ec986a141f14948e95c012558631af21d61abd1a7afdb8a5e4ae5a1",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "GetObjectVersionDiff": {
    "description": "5733d5196d68a4e962147d1b6637907c59fc9b408fd9ed95010ac64207a64b9b",
-   "inputSchema": "7e60e469b25fed152847529dbe460d8843fc6421fde400dee9ede0f16ba43c48",
+   "inputSchema": "60690ac6a3f10fc58dcf97139113682df623dca27511ae3bca2108351e97b3dc",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "GetDdicFields": {

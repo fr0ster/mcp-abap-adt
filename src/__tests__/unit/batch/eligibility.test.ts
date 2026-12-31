@@ -99,6 +99,9 @@ describe('eligible', () => {
           atc_findings: test({ action: 'atc_findings', worklist_id: 'W' }),
           atc_results: test({ action: 'atc_results', created_by: '*' }),
           atc_result: test({ action: 'atc_result', display_id: 'D' }),
+          atc_customizing: test({ action: 'atc_customizing' }),
+          atc_variants: test({ action: 'atc_variants', name: 'Z*' }),
+          atc_checks: test({ action: 'atc_checks' }),
           atc_run: test({
             action: 'atc_run',
             atc_objects: [{ object_type: 'CLASS', object_name: 'ZCL_A' }],
@@ -108,6 +111,9 @@ describe('eligible', () => {
           atc_findings: { ok: true },
           atc_results: { ok: true },
           atc_result: { ok: true },
+          atc_customizing: { ok: true },
+          atc_variants: { ok: true },
+          atc_checks: { ok: true },
           atc_run: no,
         },
       );

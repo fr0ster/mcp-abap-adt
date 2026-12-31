@@ -1,0 +1,25 @@
+{
+  "case": "atc-check-variant-nowhere",
+  "step": 1,
+  "stepTag": "checkvariants-not_there_x",
+  "request": {
+    "method": "GET",
+    "url": "/sap/bc/adt/atc/checkvariants/NOT_THERE_X?version=active",
+    "params": null,
+    "effectiveUrl": "/sap/bc/adt/atc/checkvariants/NOT_THERE_X?version=active",
+    "headers": {
+      "Accept": "application/vnd.sap.adt.chkvv4+xml"
+    },
+    "body": null,
+    "headersNote": "Caller-supplied headers only. The body was taken by a direct call on premise, BASIS 816, 2026-12-30. Not taken by the capture script."
+  },
+  "response": {
+    "status": 404,
+    "statusText": "Not Found",
+    "headersNote": "The response headers were not recorded. The content-type shown is the one SAP answered.",
+    "headers": {
+      "content-type": "application/xml"
+    },
+    "bodyFile": "atc-check-variant-nowhere--01-checkvariants-not_there_x.body.xml"
+  }
+}

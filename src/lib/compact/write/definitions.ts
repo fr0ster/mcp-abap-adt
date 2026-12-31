@@ -19,6 +19,7 @@
 
 import type { AdtTypeCode } from '@mcp-abap-adt/interfaces-adt';
 import * as z from 'zod';
+import { checksField } from '../../../handlers/atc/checkVariantFields';
 import {
   ACTIVATION_CODES,
   COMPACT_ACTIVATE,
@@ -337,6 +338,11 @@ export function writeContract(
       },
       data_provider: { schema: z.string(), text: TEXTS.data_provider },
       layout: { schema: z.string(), text: TEXTS.layout },
+      checks: { schema: checksField(TEXTS.check_words), text: TEXTS.checks },
+      remove_checks: {
+        schema: U.remove_checks.unwrap(),
+        text: TEXTS.remove_checks,
+      },
       data_class: { schema: U.data_class.unwrap(), text: TEXTS.data_class },
       size_category: {
         schema: U.size_category.unwrap(),
@@ -463,6 +469,10 @@ export function writeContract(
           'test_class_source',
           'data_provider',
           'layout',
+          // Check variants are written on premise only: no cloud listing pays for them.
+          ...(types.includes('CHECK_VARIANT')
+            ? (['checks', 'remove_checks'] as const)
+            : []),
           'service_name',
           'service_version',
           'binding_variant',

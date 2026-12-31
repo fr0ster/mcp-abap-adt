@@ -86,7 +86,7 @@
       {
         "name": "GetObjectVersions",
         "description": "[read-only] Reads the version history of an ABAP class (CLAS), program (PROG), function module (FUGR), table (TABL), CDS view (DDLS), enhancement or other versioned object. When object_type is any value but function_module, enhancement; or object_type is one of function_module, enhancement, with envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
-        "schema": "3882e21c68bed98f603bbb6398c753cf40e59f9275de2a64dc01423324b4c719"
+        "schema": "968bd489e35992601d3227deaa7a430a8972654312911c83eccce9a18cd520cd"
       },
       {
         "name": "GetObjectDraft",
@@ -96,12 +96,12 @@
       {
         "name": "GetObjectVersionSource",
         "description": "[read-only] Reads an older version of the source code of an ABAP class (CLAS), program (PROG), function module (FUGR), CDS view (DDLS), enhancement or other versioned object from its version history. When object_type is any value but domain, data_element, with envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
-        "schema": "798db939e34154065c9d42f7bb26e09004a7fd2a4bddaf4113f402f145278272"
+        "schema": "f902746db0c5f406aebd42d716c5bc9d636acc0ebbced5137337a93dac643722"
       },
       {
         "name": "GetObjectVersionDiff",
         "description": "[read-only] Reads two versions of a class (CLAS), program (PROG), CDS view (DDLS) or other source object from its version history and compares them. When object_type is any value but domain, data_element, with envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
-        "schema": "4748ae4f4107479e59841941e5b8110cd9ea6a5ac7f3142cd7ea8ab95f00c0f7"
+        "schema": "5b6f18a68ba8047d7810abeb9daf09bafc0329518601dcc14c4838ca3c6f9dd7"
       },
       {
         "name": "ListFunctionGroupIncludes",
@@ -165,7 +165,7 @@
       },
       {
         "name": "RunATC",
-        "description": "[read-only] Runs the ABAP Test Cockpit checks of a check variant over ABAP objects and packages (DEVC), recording their findings in a new worklist.",
+        "description": "[read-only] Runs the ABAP Test Cockpit checks of a check variant over the active version of ABAP objects and packages (DEVC), recording their findings in a new worklist.",
         "schema": "fcd5ca3a76887a05e251c11a954dc5673b95e1941d19e08e4494647a9718cba8"
       },
       {
@@ -187,6 +187,26 @@
         "name": "GetATCResult",
         "description": "[read-only] Reads a stored ATC result by its display ID: its findings with SAP's long texts, and the counts per priority. Read a result only after its run has finished. The findings carry SAP's long texts where the worklist the result is loaded into holds them (SAP keeps that worklist seven days); otherwise the answer says first that the texts are short, and why. A finding can already be fixed. Place a finding by its message and statement: its position can be that of a later run (seen on another release). Runs on an ABAP session of its own and answers its result in the call. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
         "schema": "7656457889e3e99e96245c83f6930e7d7f3eb7a23b0115deab12afe993f8151c"
+      },
+      {
+        "name": "GetATCCustomizing",
+        "description": "[read-only] Reads the system's ATC customizing: the check variant a run uses by default, and the reasons and validities an exemption may name. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
+        "schema": "e5f040fbe38d9a6d3c9ff1c52b9a073409d664d31a5fe00860ab67e44ac760f2"
+      },
+      {
+        "name": "ListCheckVariants",
+        "description": "[read-only] Lists the ATC check variants whose name matches a pattern, repository and classic (Code Inspector) ones alike. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
+        "schema": "96eeba4f74f06ac7c9c504252364c79090bf9eec80737b4a4146b9477caf5684"
+      },
+      {
+        "name": "GetATCChecks",
+        "description": "[read-only] Reads the ATC checks a check variant can hold: all of them by category, or the named ones with their class (CLAS), parameters and default values. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
+        "schema": "b811f4b1d41f7ea6ac0f937eebb15d91dac2bcf66e94831b42568fca9008e4bc"
+      },
+      {
+        "name": "GetCheckVariant",
+        "description": "[read-only] Reads an ATC check variant, repository or classic (Code Inspector): its checks and their parameter values; what of them stays unread comes first. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
+        "schema": "fb4fe558a9d73b940223f67f6f32341046251b719b2570bb0b3450a22746e23f"
       },
       {
         "name": "RuntimeAnalyzeProfilerTrace",
@@ -336,7 +356,7 @@
       {
         "name": "ActivateObjects",
         "description": "Activates several ABAP repository objects of any type together in one activation, such as domains (DOMA), data elements (DTEL) and tables (TABL) at once.",
-        "schema": "8438fed77fe3e24df0d671547d90e9acf696fedbd83494240975d6475bc12612"
+        "schema": "059bfb983ea0cad02c1c84422181d5a45e5e7366652edbe29049035952cde83d"
       },
       {
         "name": "ActivateDomain",
@@ -939,6 +959,21 @@
         "schema": "dd032fadc84c539d310d54b71cb1bbd237f68e0b643afde02544654839b0c67d"
       },
       {
+        "name": "CreateCheckVariant",
+        "description": "Creates an ATC check variant of your own, inactive and empty: its checks are set by an update, recorded in the transport given.",
+        "schema": "bf2bbacb40238708e79d36761d0d20ab888960ff18c719fa7ed1d4eba3ae104d"
+      },
+      {
+        "name": "UpdateCheckVariant",
+        "description": "Updates the description and the checks of an ATC check variant of your own, keeping those unnamed; inactive until activated, recorded in the transport given.",
+        "schema": "927164fa45c7fecc94d5482ece0c9612c82c386255a5349c856b75c340da43ba"
+      },
+      {
+        "name": "DeleteCheckVariant",
+        "description": "Deletes an ATC check variant of your own, recorded in the transport given.",
+        "schema": "1bf692231a7aff6702409731404b2bf704c8976d5aec961d7118bcc9d1f34561"
+      },
+      {
         "name": "CreateProgram",
         "description": "Creates an executable ABAP program (PROG) or report, with its description and application area, recorded in the transport given.",
         "schema": "57a109787f0941b72a67353f8905d92d7b5a75da207958e16b90be667e0d9663"
@@ -1116,7 +1151,7 @@
       {
         "name": "CheckFunctionGroup",
         "description": "[read-only] Checks the syntax of an ABAP function group (FUGR).",
-        "schema": "65adb0bf8c69247a8d576ff615af11b9082fef133df84c8f783132d2f275ab82"
+        "schema": "4a70eb6d4a8fbbfbc15703a63c91f26a539f49093b592015cda09cb2e3874d0a"
       },
       {
         "name": "CheckFunctionModule",
@@ -1141,7 +1176,7 @@
       {
         "name": "CheckProgram",
         "description": "[read-only] Checks the syntax of an ABAP program (PROG) or report.",
-        "schema": "5355d0182b3c800c42b514f17c09910324c35aa62b65fbd6afdc9539738802b7"
+        "schema": "58a76adbcf04a17f46a995876af3a07f51c1230137743eabea9113381d44429f"
       },
       {
         "name": "CheckStructure",
@@ -1753,6 +1788,18 @@
       {
         "uri": "mcp-abap://library/analysis/read-sapscript-form.js",
         "description": "read-sapscript-form(form: string, language?: string) → { summary, data } — Reads a SAPscript form whole — header, pages, windows with their placement, paragraphs, each window's elements and INCLUDEs — and the texts its INCLUDEs name; returns { summary, data }. Does not look for where the form is used."
+      },
+      {
+        "uri": "mcp-abap://library/development",
+        "description": "Script library development: activate-inactive-parts, create-check-variant — what each does, its args, what a run does on this server and how to run it."
+      },
+      {
+        "uri": "mcp-abap://library/development/activate-inactive-parts.js",
+        "description": "activate-inactive-parts(type: string, name: string) → { still_inactive, activated, refused: string, messages, note: string, routes } — Activates everything of one object that is inactive: SAP's list of inactive objects gives its parts, one activation takes them all together, and the answer says what became active and what stays inactive."
+      },
+      {
+        "uri": "mcp-abap://library/development/create-check-variant.js",
+        "description": "create-check-variant(name, package, description, transport?, checks?: {…}[], copy_from?, write?: boolean) → { written: boolean, version: string, missing, not_taken, name: string, package: string, description: string, transport: string, copied_from: string, checks, routes, note: string } — Creates an ATC check variant of your own, from chosen checks or as a copy of another variant's, and activates it. Without write it writes nothing and answers the plan."
       }
     ],
     "prompts": [
@@ -1925,7 +1972,7 @@
       {
         "name": "HandlerRead",
         "description": "[read-only] Reads a repository object of the type object_type names, or the part of it asked, reads the active enhancement bindings of a repository object, reads whether a repository object holds an unactivated change, and whose, reads the outline of a source object, or chosen elements of it, reads an object's historical versions, one of them, or the difference of two, reads a repository object's tree, lists the ABAP profiler traces recorded in the system, reads or analyzes a view of a profiler trace. Runs on an ABAP session of its own and answers its result in the call.",
-        "schema": "d5eeb501f8b0284703d391cf110d56693645925f58239278a822dd577a35174e"
+        "schema": "fdf75a580e19528e19170bcafa25c8d6e474b92405b07fc429b93bfebd35fd8d"
       },
       {
         "name": "HandlerSearch",
@@ -1934,8 +1981,8 @@
       },
       {
         "name": "HandlerTest",
-        "description": "[read-only] Checks the syntax of a repository object, reads the status of an ABAP Unit test run by its id, reads the result of an ABAP Unit test run by its id, reads the status of a CDS unit test run by its id, reads the result of a CDS unit test run by its id, reads the status of an ATC run, reads an ATC run's findings, reads the stored ATC results, reads one stored ATC result with its findings. Read a result only after its run has finished. The findings carry SAP's long texts where the worklist the result is loaded into holds them (SAP keeps that worklist seven days); otherwise the answer says first that the texts are short, and why. A finding can already be fixed. Place a finding by its message and statement: its position can be that of a later run (seen on another release). Runs on an ABAP session of its own and answers its result in the call. An ATC run's status is read in the call, on the instance's connection.",
-        "schema": "d6da21ce2ee0e1f0205fd4b07dad60d34aa16fbfca7818a509745e389964143e"
+        "description": "[read-only] Checks the syntax of a repository object, reads the status of an ABAP Unit test run by its id, reads the result of an ABAP Unit test run by its id, reads the status of a CDS unit test run by its id, reads the result of a CDS unit test run by its id, reads the status of an ATC run, reads an ATC run's findings, reads the stored ATC results, reads one stored ATC result with its findings, reads the system's ATC customizing with the check variant a run uses by default, lists the ATC check variants by a name pattern, reads the ATC checks a check variant can hold, the named ones with their parameters. Read a result only after its run has finished. The findings carry SAP's long texts where the worklist the result is loaded into holds them (SAP keeps that worklist seven days); otherwise the answer says first that the texts are short, and why. A finding can already be fixed. Place a finding by its message and statement: its position can be that of a later run (seen on another release). Runs on an ABAP session of its own and answers its result in the call. An ATC run's status is read in the call, on the instance's connection.",
+        "schema": "f46ac15acb77247f181c81cfaf7045e7a5018a27397226699383043777a5f72c"
       },
       {
         "name": "HandlerFeed",
@@ -1945,7 +1992,7 @@
       {
         "name": "HandlerWrite",
         "description": "Creates a repository object, writes a repository object under its lock, deletes a repository object, checks whether a repository object can be deleted, locks a repository object for editing, releases a lock, activates repository objects, validates a new repository object's name, lists the OData binding types the system offers, reads an activation run's status, reads an activation run's results. Over Streamable HTTP a lock is taken inside a long session, and a lock that gives a non-empty lock_handle gives the state_handle of that session: send it as the state_handle argument of every call under the lock, the lock itself included (or in the x-mcp-state-handle header). Over Streamable HTTP it runs under the lock's state_handle: send it as the state_handle argument of every call under the lock (or in the x-mcp-state-handle header). Over Streamable HTTP an unlock runs under the state_handle the lock gave: send it as the state_handle argument (or in the x-mcp-state-handle header). With part edits, send the source_hash and the first_line/last_line the source-part read gave; for inactive use the last update's hash; reread on source_changed. A diff holds the bare code: the read's numbers are left out.",
-        "schema": "9c7fe553d424c2e07e07de8b4c49a47efbcbff44994e0a8c25e5420b5516f044"
+        "schema": "04c8f2338333976c95359e5dcfa3aebe94ba34a35ba620fc2641fd1a4a2a439b"
       },
       {
         "name": "HandlerTransport",
@@ -1954,7 +2001,7 @@
       },
       {
         "name": "HandlerRun",
-        "description": "Runs an ABAP classrun, runs an ABAP report, schedules an ABAP profiler trace for a later profiled run, with the parameters given, runs the ABAP Unit tests of chosen test classes, of a repository object or of every object in a package, giving the run's id at once or the finished result of the test classes, runs ATC checks on objects and packages.",
+        "description": "Runs an ABAP classrun, runs an ABAP report, schedules an ABAP profiler trace for a later profiled run, with the parameters given, runs the ABAP Unit tests of chosen test classes, of a repository object or of every object in a package, giving the run's id at once or the finished result of the test classes, runs ATC checks on the active version of objects and packages.",
         "schema": "24becbc2036c36af66b770500c50d3c7fe768f74a5981c88f3d178a0d584045f"
       },
       {
@@ -1990,7 +2037,7 @@
       {
         "name": "HandlerHelp",
         "description": "[read-only] Finds the tools this server serves by task, object or a few words of the task, with each tool's purpose and tool hint, and a script-only tool's call, finds the guidance for a multi-step task — tool hints, workarounds and ready library scripts this server offers — from words of the task, reads one guide page this server offers: a tool hint, a workaround, a library catalog, a script-only tool's schema or the user's own guide.",
-        "schema": "c7227fd017615c8b63ff64de37572dbd6c64bc2ed26cbe8dca239b6b5b67a083"
+        "schema": "5111a7d675eb273629df2214b8c13cbc86f63b28a8b3417f9cebab0baedf657b"
       }
     ],
     "resources": [
@@ -2001,6 +2048,18 @@
       {
         "uri": "mcp-abap://library/analysis/read-sapscript-form.js",
         "description": "read-sapscript-form(form: string, language?: string) → { summary, data } — Reads a SAPscript form whole — header, pages, windows with their placement, paragraphs, each window's elements and INCLUDEs — and the texts its INCLUDEs name; returns { summary, data }. Does not look for where the form is used."
+      },
+      {
+        "uri": "mcp-abap://library/development",
+        "description": "Script library development: activate-inactive-parts, create-check-variant — what each does, its args, what a run does on this server and how to run it."
+      },
+      {
+        "uri": "mcp-abap://library/development/activate-inactive-parts.js",
+        "description": "activate-inactive-parts(type: string, name: string) → { still_inactive, activated, refused: string, messages, note: string, routes } — Activates everything of one object that is inactive: SAP's list of inactive objects gives its parts, one activation takes them all together, and the answer says what became active and what stays inactive."
+      },
+      {
+        "uri": "mcp-abap://library/development/create-check-variant.js",
+        "description": "create-check-variant(name, package, description, transport?, checks?: {…}[], copy_from?, write?: boolean) → { written: boolean, version: string, missing, not_taken, name: string, package: string, description: string, transport: string, copied_from: string, checks, routes, note: string } — Creates an ATC check variant of your own, from chosen checks or as a copy of another variant's, and activates it. Without write it writes nothing and answers the plan."
       }
     ],
     "prompts": [

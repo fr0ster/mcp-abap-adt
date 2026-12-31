@@ -21,7 +21,9 @@ import type { AdtReading } from '../../../lib/strategies/reading';
  * reads it (`HandlerRead` part `metadata`), changes it and passes all of it
  * back. `part` is taken by INCLUDE and ADOBE_FORM alone (`UPDATE_PARTS`);
  * any other type given one is refused before anything is sent. An
- * ADOBE_FORM names the part it writes (`updateAdobeFormPart`).
+ * ADOBE_FORM names the part it writes (`updateAdobeFormPart`). A
+ * CHECK_VARIANT is read, changed and written back
+ * (`updateCheckVariantUnderLock`).
  *
  * Arguments arrive in the compact update's names and are translated here.
  */
@@ -71,6 +73,7 @@ import {
   type AdobeFormPartWrite,
   writeAdobeFormPart,
 } from '../../adobe_form/low/adobeFormPartUnderLock';
+import { updateCheckVariantUnderLock } from '../../atc/low/updateCheckVariantUnderLock';
 import {
   handleUpdateBehaviorDefinition,
   TOOL_DEFINITION as UpdateBehaviorDefinition_Tool,
@@ -133,6 +136,7 @@ export const UNDER_LOCK_TYPES = [
   'INCLUDE',
   'TYPE_GROUP',
   'ADOBE_FORM',
+  'CHECK_VARIANT',
   'INTERFACE',
   'FUNCTION_MODULE',
   'BEHAVIOR_DEFINITION',
@@ -535,6 +539,8 @@ export async function handleUpdateUnderLock(
     }
     case 'ADOBE_FORM':
       return updateAdobeFormPart(context, args, lockHandle);
+    case 'CHECK_VARIANT':
+      return updateCheckVariantUnderLock(context, args, lockHandle);
     case 'SERVICE_DEFINITION': {
       const missing = required(
         'service_definition_name',

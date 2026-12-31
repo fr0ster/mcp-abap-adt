@@ -5,10 +5,9 @@ import { DETAIL_SHAPE } from '../../../lib/strategies/detail';
  *
  * Uses AdtClient.getFunctionGroup().check from @mcp-abap-adt/adt-clients 19.
  *
- * The shipped `check(config, status, options)` reads `status === 'active' ?
- * 'active' : 'inactive'`, so the handler names the version itself: active
- * unless `version` is `inactive` (#181). Verified against
- * `AdtFunctionGroup.js`.
+ * `active` names the version to SAP; `inactive` and no `version` are
+ * `checkWorkingArea`, one check run that names no version (`partsCheck.ts`,
+ * #498).
  */
 
 import { functionGroupDocuments } from '@mcp-abap-adt/adt-clients';
@@ -19,7 +18,12 @@ import { checkTool } from '../../../lib/description';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { analyseCheckTool } from '../../../lib/strategies/checkRun';
 import { detailOf } from '../../../lib/strategies/detail';
-import { project, terseCheck } from '../../../lib/strategies/projections';
+import {
+  namesNoVersion,
+  PARTS_VERSION_TEXT,
+  terseCheckOf,
+} from '../../../lib/strategies/partsCheck';
+import { project } from '../../../lib/strategies/projections';
 import { resultsFor } from '../../../lib/strategies/resultSets';
 import { return_error } from '../../../lib/utils';
 
@@ -35,9 +39,7 @@ export const TOOL_DEFINITION = {
     version: z
       .enum(['active', 'inactive'])
       .optional()
-      .describe(
-        'Which version of the main program to check: "active" (default), or "inactive" where it has one. Your other inactive parts are always checked too.',
-      ),
+      .describe(PARTS_VERSION_TEXT),
     ...DETAIL_SHAPE,
   }),
 } as const;
@@ -64,7 +66,7 @@ export async function handleCheckFunctionGroup(
       const group = createAdtClient(connection, logger).getFunctionGroup(
         resultsFor(functionGroupDocuments),
       );
-      return args.version === 'inactive'
+      return namesNoVersion(args.version)
         ? withAdtHeaders(context, 'functionGroup.checkWorkingArea', (headers) =>
             group.checkWorkingArea(
               { functionGroupName },
@@ -78,6 +80,6 @@ export async function handleCheckFunctionGroup(
             }),
           );
     },
-    project(detail, terseCheck),
+    project(detail, terseCheckOf(args.version)),
   );
 }

@@ -130,6 +130,12 @@
       "onprem": "src/__tests__/integration/coverage/adobeForms.live.test.ts"
     }
   },
+  "CreateCheckVariant": {
+    "unit": "src/__tests__/unit/pins/checkVariantWrites.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/checkVariantWrites.live.test.ts"
+    }
+  },
   "CreateMessageClass": {
     "unit": "src/__tests__/unit/pins/messageClass.pins.test.ts",
     "live": {
@@ -240,6 +246,12 @@
       "onprem": "src/__tests__/integration/coverage/adobeForms.live.test.ts"
     }
   },
+  "DeleteCheckVariant": {
+    "unit": "src/__tests__/unit/pins/checkVariantWrites.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/checkVariantWrites.live.test.ts"
+    }
+  },
   "DeleteMessageClass": {
     "unit": "src/__tests__/unit/pins/messageClass.pins.test.ts",
     "live": {
@@ -307,6 +319,24 @@
     "live": {
       "onprem": "src/__tests__/integration/coverage/guideTools.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/guideTools.live.test.ts"
+    }
+  },
+  "GetATCChecks": {
+    "unit": "src/__tests__/unit/pins/checkVariants.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/checkVariants.live.test.ts",
+      "cloud": {
+        "reason": "not measured on ABAP Cloud: the cloud system is not available until January 2027; whether it serves the ATC setup reads is measured there first"
+      }
+    }
+  },
+  "GetATCCustomizing": {
+    "unit": "src/__tests__/unit/pins/checkVariants.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/checkVariants.live.test.ts",
+      "cloud": {
+        "reason": "not measured on ABAP Cloud: the cloud system is not available until January 2027; whether it serves the ATC setup reads is measured there first"
+      }
     }
   },
   "GetAbapGitErrorLog": {
@@ -450,6 +480,12 @@
     "live": {
       "onprem": "src/__tests__/integration/coverage/unitTests.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/unitTests.live.test.ts"
+    }
+  },
+  "GetCheckVariant": {
+    "unit": "src/__tests__/unit/pins/checkVariants.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/checkVariants.live.test.ts"
     }
   },
   "GetClass#metadata": {
@@ -977,6 +1013,12 @@
       "cloud": "src/__tests__/integration/coverage/objectVersionKinds.live.test.ts"
     }
   },
+  "GetObjectVersionDiff#check_variant": {
+    "unit": "src/__tests__/unit/pins/checkVariantWrites.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/checkVariantWrites.live.test.ts"
+    }
+  },
   "GetObjectVersionDiff#data_element": {
     "unit": "src/__tests__/unit/pins/versionKinds.pins.test.ts",
     "live": {
@@ -1042,6 +1084,12 @@
       "cloud": "src/__tests__/integration/coverage/objectVersionKinds.live.test.ts"
     }
   },
+  "GetObjectVersionSource#check_variant": {
+    "unit": "src/__tests__/unit/pins/checkVariantWrites.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/checkVariantWrites.live.test.ts"
+    }
+  },
   "GetObjectVersionSource#data_element": {
     "unit": "src/__tests__/unit/pins/versionKinds.pins.test.ts",
     "live": {
@@ -1105,6 +1153,12 @@
     "live": {
       "onprem": "src/__tests__/integration/coverage/objectVersionKinds.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/objectVersionKinds.live.test.ts"
+    }
+  },
+  "GetObjectVersions#check_variant": {
+    "unit": "src/__tests__/unit/pins/checkVariantWrites.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/checkVariantWrites.live.test.ts"
     }
   },
   "GetObjectVersions#data_element": {
@@ -1673,6 +1727,30 @@
     "live": {
       "onprem": "src/__tests__/integration/coverage/sourceParts.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/sourceParts.live.test.ts"
+    }
+  },
+  "HandlerRead#CHECK_VARIANT#metadata": {
+    "unit": "src/__tests__/unit/pins/checkVariants.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/checkVariants.live.test.ts"
+    }
+  },
+  "HandlerRead#CHECK_VARIANT#version_diff": {
+    "unit": "src/__tests__/unit/pins/checkVariantWrites.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/checkVariantWrites.live.test.ts"
+    }
+  },
+  "HandlerRead#CHECK_VARIANT#version_source": {
+    "unit": "src/__tests__/unit/pins/checkVariantWrites.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/checkVariantWrites.live.test.ts"
+    }
+  },
+  "HandlerRead#CHECK_VARIANT#versions": {
+    "unit": "src/__tests__/unit/pins/checkVariantWrites.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/checkVariantWrites.live.test.ts"
     }
   },
   "HandlerRead#CLASS#draft": {
@@ -2390,6 +2468,24 @@
       "cloud": "src/__tests__/integration/coverage/leftoverSessions.live.test.ts"
     }
   },
+  "HandlerTest#atc_checks": {
+    "unit": "src/__tests__/unit/pins/checkVariants.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/checkVariants.live.test.ts",
+      "cloud": {
+        "reason": "not measured on ABAP Cloud: the cloud system is not available until January 2027; whether it serves the ATC setup reads is measured there first"
+      }
+    }
+  },
+  "HandlerTest#atc_customizing": {
+    "unit": "src/__tests__/unit/pins/checkVariants.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/checkVariants.live.test.ts",
+      "cloud": {
+        "reason": "not measured on ABAP Cloud: the cloud system is not available until January 2027; whether it serves the ATC setup reads is measured there first"
+      }
+    }
+  },
   "HandlerTest#atc_findings": {
     "unit": "src/__tests__/unit/pins/handlerSearch.pins.test.ts",
     "live": {
@@ -2416,6 +2512,15 @@
     "live": {
       "onprem": "src/__tests__/integration/coverage/atc.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/atc.live.test.ts"
+    }
+  },
+  "HandlerTest#atc_variants": {
+    "unit": "src/__tests__/unit/pins/checkVariants.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/checkVariants.live.test.ts",
+      "cloud": {
+        "reason": "not measured on ABAP Cloud: the cloud system is not available until January 2027; whether it serves the ATC setup reads is measured there first"
+      }
     }
   },
   "HandlerTest#cds_result": {
@@ -2581,6 +2686,48 @@
     "live": {
       "onprem": "src/__tests__/integration/coverage/cdsUnitTestCompact.live.test.ts",
       "cloud": "src/__tests__/integration/coverage/cdsUnitTestCompact.live.test.ts"
+    }
+  },
+  "HandlerWrite#CHECK_VARIANT#-#activate": {
+    "unit": "src/__tests__/unit/pins/checkVariantWrites.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/checkVariantWrites.live.test.ts"
+    }
+  },
+  "HandlerWrite#CHECK_VARIANT#-#create": {
+    "unit": "src/__tests__/unit/pins/checkVariantWrites.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/checkVariantWrites.live.test.ts"
+    }
+  },
+  "HandlerWrite#CHECK_VARIANT#-#delete": {
+    "unit": "src/__tests__/unit/pins/checkVariantWrites.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/checkVariantWrites.live.test.ts"
+    }
+  },
+  "HandlerWrite#CHECK_VARIANT#-#lock": {
+    "unit": "src/__tests__/unit/pins/checkVariantWrites.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/checkVariantWrites.live.test.ts"
+    }
+  },
+  "HandlerWrite#CHECK_VARIANT#-#unlock": {
+    "unit": "src/__tests__/unit/pins/checkVariantWrites.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/checkVariantWrites.live.test.ts"
+    }
+  },
+  "HandlerWrite#CHECK_VARIANT#-#update": {
+    "unit": "src/__tests__/unit/pins/checkVariantWrites.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/checkVariantWrites.live.test.ts"
+    }
+  },
+  "HandlerWrite#CHECK_VARIANT#-#validate": {
+    "unit": "src/__tests__/unit/pins/checkVariantWrites.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/checkVariantWrites.live.test.ts"
     }
   },
   "HandlerWrite#CLASS#edits#update": {
@@ -2858,6 +3005,15 @@
       "cloud": "src/__tests__/integration/coverage/backgroundRuns.live.test.ts"
     }
   },
+  "ListCheckVariants": {
+    "unit": "src/__tests__/unit/pins/checkVariants.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/checkVariants.live.test.ts",
+      "cloud": {
+        "reason": "not measured on ABAP Cloud: the cloud system is not available until January 2027; whether it serves the ATC setup reads is measured there first"
+      }
+    }
+  },
   "ListClassMethods": {
     "unit": "src/__tests__/unit/pins/granularReads.pins.test.ts",
     "live": {
@@ -3031,6 +3187,12 @@
     "unit": "src/__tests__/unit/pins/adobeFormWrite.pins.test.ts",
     "live": {
       "onprem": "src/__tests__/integration/coverage/adobeForms.live.test.ts"
+    }
+  },
+  "UpdateCheckVariant": {
+    "unit": "src/__tests__/unit/pins/checkVariantWrites.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/checkVariantWrites.live.test.ts"
     }
   },
   "UpdateMessageClass": {

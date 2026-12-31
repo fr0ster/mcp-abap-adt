@@ -385,6 +385,11 @@ describe('the thirteen checks: analyseCheckTool, and terseCheck fields', () => {
             seen.push(o.analyse);
             return okResponse(reading(parseStructure(document), document, 200));
           },
+          // A program and a function group without `version` (#498).
+          checkWorkingArea: async (_c: unknown, o: any) => {
+            seen.push(o.analyse);
+            return okResponse(reading(parseStructure(document), document, 200));
+          },
         });
         const result: any = await (handler as any)(context as any, args);
         assert.deepStrictEqual(seen, [analyseCheckTool]);

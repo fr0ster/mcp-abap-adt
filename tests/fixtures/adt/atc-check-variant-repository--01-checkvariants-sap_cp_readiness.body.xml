@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="utf-8"?><chkv:checkvariant abapsource:fixPointArithmetic="false" abapsource:activeUnicodeCheck="false" adtcore:responsible="SAP" adtcore:masterLanguage="EN" adtcore:masterSystem="SAP" adtcore:abapLanguageVersion="standard" adtcore:name="SAP_CP_READINESS" adtcore:type="CHKV/TYP" adtcore:changedAt="2021-08-16T09:37:37Z" adtcore:version="active" adtcore:createdAt="2021-02-15T16:25:49Z" adtcore:changedBy="SAP" adtcore:createdBy="SAP" adtcore:description="Checks for SAP Cloud Platform Readiness" adtcore:language="EN" xmlns:chkv="http://www.sap.com/wbobj/atc/chkv" xmlns:abapsource="http://www.sap.com/adt/abapsource" xmlns:adtcore="http://www.sap.com/adt/core"><atom:link href="versions" rel="http://www.sap.com/adt/relations/versions" title="Historic versions" xmlns:atom="http://www.w3.org/2005/Atom"/><atom:link href="/sap/bc/adt/repository/informationsystem/abaplanguageversions?uri=%2Fsap%2Fbc%2Fadt%2Fatc%2Fcheckvariants%2Fsap_cp_readiness" rel="http://www.sap.com/adt/relations/informationsystem/abaplanguageversions" type="application/vnd.sap.adt.nameditems.v1+xml" title="Allowed ABAP language versions" xmlns:atom="http://www.w3.org/2005/Atom"/><atom:link href="./sap_cp_readiness/versions" rel="http://www.sap.com/adt/relations/versions" title="Historic versions" xmlns:atom="http://www.w3.org/2005/Atom"/><atom:link href="./sap_cp_readiness" rel="http://www.sap.com/adt/relations/source" type="text/html" title="Landing Page (HTML)" xmlns:atom="http://www.w3.org/2005/Atom"/><adtcore:packageRef adtcore:uri="/sap/bc/adt/packages/s_code_inspector_tests_cr" adtcore:type="DEVC/K" adtcore:name="S_CODE_INSPECTOR_TESTS_CR" adtcore:description="Tests for cloud readiness"/><abapsource:syntaxConfiguration><abapsource:language><abapsource:version/><atom:link href="/sap/bc/adt/abapsource/parsers/rnd/grammar" rel="http://www.sap.com/adt/relations/abapsource/parser" type="text/plain" etag="816" xmlns:atom="http://www.w3.org/2005/Atom"/></abapsource:language></abapsource:syntaxConfiguration><chkv:content><chkv:name>SAP_CP_READINESS</chkv:name><chkv:remoteEnabled>false</chkv:remoteEnabled><chkv:referencedVariant/><chkvcheck:check xmlns:chkvcheck="http://www.sap.com/wbobj/atc/chkvCheck"><chko:checkObject adtcore:name="SYCM_CLOUD_ALLOWED_OBJCT_TYPES" xmlns:chko="http://www.sap.com/wbobj/atc/chko"><chko:content/></chko:checkObject><chkvcheck:parameterValueXml>{
+  "checkName": "SYCM_CLOUD_ALLOWED_OBJCT_TYPES"
+}</chkvcheck:parameterValueXml></chkvcheck:check><chkvcheck:check xmlns:chkvcheck="http://www.sap.com/wbobj/atc/chkvCheck"><chko:checkObject adtcore:name="SYCM_CLOUD_RELEASED_OBJECTS" xmlns:chko="http://www.sap.com/wbobj/atc/chko"><chko:content/></chko:checkObject><chkvcheck:parameterValueXml>{
+  "checkName": "SYCM_CLOUD_RELEASED_OBJECTS",
+  "parameters": [
+    {
+      "name": "ABAPLanguageVersion",
+      "value": "1"
+    }
+  ]
+}</chkvcheck:parameterValueXml></chkvcheck:check><chkvcheck:check xmlns:chkvcheck="http://www.sap.com/wbobj/atc/chkvCheck"><chko:checkObject adtcore:name="CI_NO_ORDER_BY" xmlns:chko="http://www.sap.com/wbobj/atc/chko"><chko:content/></chko:checkObject><chkvcheck:parameterValueXml>{
+  "checkName": "CI_NO_ORDER_BY",
+  "parameters": [
+    {
+      "name": "AnalyzeOnlyLocalProcedures",
+      "value": "false"
+    },
+    {
+      "name": "ReportPoolClusterTables",
+      "value": "true"
+    },
+    {
+      "name": "NonLocalAnalysisDepth",
+      "value": "2"
+    }
+  ]
+}</chkvcheck:parameterValueXml></chkvcheck:check><chkvcheck:check xmlns:chkvcheck="http://www.sap.com/wbobj/atc/chkvCheck"><chko:checkObject adtcore:name="CI_SEARCH_DB_OPS_IN_PC" xmlns:chko="http://www.sap.com/wbobj/atc/chko"><chko:content/></chko:checkObject><chkvcheck:parameterValueXml>{
+  "checkName": "CI_SEARCH_DB_OPS_IN_PC"
+}</chkvcheck:parameterValueXml></chkvcheck:check><chkvcheck:check xmlns:chkvcheck="http://www.sap.com/wbobj/atc/chkvCheck"><chko:checkObject adtcore:name="CI_CRITICAL_STATEMENTS" xmlns:chko="http://www.sap.com/wbobj/atc/chko"><chko:content/></chko:checkObject><chkvcheck:parameterValueXml>{
+  "checkName": "CI_CRITICAL_STATEMENTS",
+  "parameters": [
+    {
+      "name": "CCalls",
+      "value": "false"
+    },
+    {
+      "name": "SystemCalls",
+      "value": "false"
+    },
+    {
+      "name": "EditorCalls",
+      "value": "false"
+    },
+    {
+      "name": "Submits",
+      "value": "false"
+    },
+    {
+      "name": "CallTransaction",
+      "value": "false"
+    },
+    {
+      "name": "Rollbacks",
+      "value": "false"
+    },
+    {
+      "name": "ExecSQL",
+      "value": "true"
+    },
+    {
+      "name": "Hints",
+      "value": "true"
+    },
+    {
+      "name": "Generate",
+      "value": "false"
+    },
+    {
+      "name": "ReadReport",
+      "value": "false"
+    },
+    {
+      "name": "InsertReport",
+      "value": "false"
+    },
+    {
+      "name": "ImportDynpro",
+      "value": "false"
+    },
+    {
+      "name": "ExportDynpro",
+      "value": "false"
+    },
+    {
+      "name": "ImportNametab",
+      "value": "false"
+    },
+    {
+      "name": "ExportNametab",
+      "value": "false"
+    }
+  ]
+}</chkvcheck:parameterValueXml></chkvcheck:check><chkvcheck:check xmlns:chkvcheck="http://www.sap.com/wbobj/atc/chkvCheck"><chko:checkObject adtcore:name="CI_FIND_DYN_SQL" xmlns:chko="http://www.sap.com/wbobj/atc/chko"><chko:content/></chko:checkObject><chkvcheck:parameterValueXml>{
+  "checkName": "CI_FIND_DYN_SQL",
+  "parameters": [
+    {
+      "name": "UsageOfADBCClasses",
+      "value": "true"
+    },
+    {
+      "name": "UsageOfClasses",
+      "value": ""
+    },
+    {
+      "name": "FindingGranularity",
+      "value": "3"
+    }
+  ]
+}</chkvcheck:parameterValueXml></chkvcheck:check><chkvcheck:check xmlns:chkvcheck="http://www.sap.com/wbobj/atc/chkvCheck"><chko:checkObject adtcore:name="CI_SEARCH_ABAP_PATTERN" xmlns:chko="http://www.sap.com/wbobj/atc/chko"><chko:content/></chko:checkObject><chkvcheck:parameterValueXml>{
+  "checkName": "CI_SEARCH_ABAP_PATTERN",
+  "parameters": [
+    {
+      "name": "StatementPattern",
+      "valueList": [
+        "CALL FUNCTION 'DB_EXISTS_INDEX' *",
+        "CALL FUNCTION 'DD_INDEX_NAME' *"
+      ]
+    },
+    {
+      "name": "FindingSeverity",
+      "value": "E"
+    }
+  ]
+}</chkvcheck:parameterValueXml></chkvcheck:check><chkvcheck:check xmlns:chkvcheck="http://www.sap.com/wbobj/atc/chkvCheck"><chko:checkObject adtcore:name="SLIN_VERS" xmlns:chko="http://www.sap.com/wbobj/atc/chko"><chko:content/></chko:checkObject><chkvcheck:parameterValueXml>{
+  "checkName": "SLIN_VERS",
+  "parameters": [
+    {
+      "name": "ABAPLanguageVersion",
+      "value": "4"
+    }
+  ]
+}</chkvcheck:parameterValueXml></chkvcheck:check></chkv:content></chkv:checkvariant>

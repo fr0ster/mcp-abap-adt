@@ -944,6 +944,19 @@
     ],
     "semantic": "Create a new Adobe form on premise in a package, with its data provider (a service definition) and its layout (XDP) when given, activated when asked."
   },
+  "CreateCheckVariant": {
+    "keywords": [
+      "create",
+      "new",
+      "generate",
+      "make",
+      "ATC check variant",
+      "Code Inspector variant",
+      "CHKV",
+      "SCI"
+    ],
+    "semantic": "Create a new, empty ABAP Test Cockpit (ATC) check variant of your own on premise, to run chosen checks."
+  },
   "CreateTransport": {
     "keywords": [
       "new transport request",
@@ -1518,6 +1531,19 @@
     ],
     "semantic": "Delete an Adobe form on premise, under its lock, recorded on a transport request where its package needs one."
   },
+  "DeleteCheckVariant": {
+    "keywords": [
+      "delete",
+      "drop",
+      "erase",
+      "get rid of",
+      "ATC check variant",
+      "Code Inspector variant",
+      "CHKV",
+      "SCI"
+    ],
+    "semantic": "Delete an ATC check variant of your own on premise, under its lock."
+  },
   "DeleteUnitTest": {
     "keywords": [
       "delete unit tests",
@@ -1546,6 +1572,51 @@
       "remove result"
     ],
     "semantic": "Discard the kept result of a finished background run."
+  },
+  "GetATCChecks": {
+    "keywords": [
+      "ATC checks",
+      "check catalogue",
+      "check parameters",
+      "default values",
+      "check class",
+      "Code Inspector",
+      "test cockpit"
+    ],
+    "semantic": "Show which checks ABAP Test Cockpit (ATC) offers, and a check's class, parameters and default values."
+  },
+  "GetATCCustomizing": {
+    "keywords": [
+      "ATC customizing",
+      "ATC settings",
+      "system check variant",
+      "default variant",
+      "exemption reasons",
+      "test cockpit"
+    ],
+    "semantic": "Show the system's ABAP Test Cockpit (ATC) settings: its check variant and what an exemption may name."
+  },
+  "GetCheckVariant": {
+    "keywords": [
+      "check variant",
+      "ATC variant",
+      "Code Inspector variant",
+      "checks",
+      "check parameters",
+      "CHKV",
+      "SCI"
+    ],
+    "semantic": "Show what an ABAP Test Cockpit (ATC) check variant checks: its checks and their parameter values."
+  },
+  "ListCheckVariants": {
+    "keywords": [
+      "check variants",
+      "ATC variants",
+      "Code Inspector variants",
+      "find a variant",
+      "test cockpit"
+    ],
+    "semantic": "Find ABAP Test Cockpit (ATC) check variants by a name pattern."
   },
   "GetATCFindings": {
     "keywords": [
@@ -3253,7 +3324,13 @@
       "ABAP Test Cockpit",
       "ATC run status",
       "ATC findings",
-      "ATC results"
+      "ATC results",
+      "ATC customizing",
+      "ATC settings",
+      "ATC check variants",
+      "Code Inspector variants",
+      "ATC checks",
+      "check catalogue"
     ],
     "members": {
       "syntax": [
@@ -3270,7 +3347,10 @@
       "atc_status": ["ABAP Test Cockpit", "ATC run status"],
       "atc_findings": ["ATC findings"],
       "atc_results": ["ATC results"],
-      "atc_result": ["ATC results"]
+      "atc_result": ["ATC results"],
+      "atc_customizing": ["ATC customizing", "ATC settings"],
+      "atc_variants": ["ATC check variants", "Code Inspector variants"],
+      "atc_checks": ["ATC checks", "check catalogue"]
     },
     "semantic": {
       "before": "Checks and test results by action: ",
@@ -3291,6 +3371,10 @@
         {
           "members": ["atc_findings", "atc_results", "atc_result"],
           "text": "read ATC findings and results"
+        },
+        {
+          "members": ["atc_customizing", "atc_variants", "atc_checks"],
+          "text": "read the ATC settings, check variants and checks"
         }
       ],
       "join": "and",
@@ -4680,6 +4764,22 @@
     ],
     "semantic": "Change an existing Adobe form's data provider or layout (XDP) on premise, each checked against what SAP kept, activated when asked."
   },
+  "UpdateCheckVariant": {
+    "keywords": [
+      "update",
+      "change",
+      "modify",
+      "edit",
+      "add a check",
+      "remove a check",
+      "check parameters",
+      "ATC check variant",
+      "Code Inspector variant",
+      "CHKV",
+      "SCI"
+    ],
+    "semantic": "Set which checks an ATC check variant of your own holds, their parameter values and its description, on premise."
+  },
   "UpdateUnitTest": {
     "keywords": [
       "change unit tests",
@@ -5464,6 +5564,8 @@
       "program variant",
       "selection variant",
       "VARI",
+      "ATC check variant",
+      "Code Inspector variant",
       "application log",
       "SLG1",
       "log messages",
@@ -5617,6 +5719,7 @@
       "LONG_TEXT": ["long text", "document text", "STXH", "STXL"],
       "APPLICATION_LOG": ["application log", "SLG1", "BALHDR", "log messages"],
       "PROGRAM_VARIANT": ["program variant", "selection variant", "VARI"],
+      "CHECK_VARIANT": ["ATC check variant", "Code Inspector variant"],
       "TRANSACTION": ["transaction code properties"],
       "RUNTIME_PROFILE": [
         "profiler traces",
@@ -5708,7 +5811,8 @@
       "validate service binding",
       "check before create",
       "activation run status",
-      "activation results"
+      "activation results",
+      "ATC check variant"
     ],
     "members": {
       "create": ["create", "new", "add", "generate"],
@@ -5776,6 +5880,7 @@
       "SERVICE_BINDING": ["service binding"],
       "FUNCTION_MODULE": ["function module", "BAPI"],
       "MESSAGE_CLASS": ["message class", "MSAG", "T100"],
+      "CHECK_VARIANT": ["ATC check variant"],
       "MESSAGE_CLASS_MESSAGE": ["message text", "message number"]
     },
     "semantic": {

@@ -310,7 +310,7 @@ export const FIELD_TEXTS = {
         'schedules an ABAP profiler trace for a later profiled run, with the parameters given',
       unit_run:
         "runs the ABAP Unit tests of chosen test classes, of a repository object or of every object in a package, giving the run's id at once or the finished result of the test classes",
-      atc_run: 'runs ATC checks on objects and packages',
+      atc_run: 'runs ATC checks on the active version of objects and packages',
     },
     profiler_id:
       'The profiler id of a scheduled trace. Given, the run goes under that trace; absent, the run is plain.',
@@ -402,7 +402,7 @@ export const FIELD_TEXTS = {
       update:
         'update sends its write under it (a class include under the lock of its class; a message class and a message take their own locks and need none).',
       delete:
-        'delete empties an include or deletes a type group or a form under it.',
+        'delete empties an include or deletes a type group, a form or a check variant under it.',
       unlock: 'unlock releases it.',
     },
     transport_request:
@@ -452,6 +452,17 @@ export const FIELD_TEXTS = {
       "The service definition the form reads its data from (its leading entity supports #OUTPUT_FORM_DATA_PROVIDER): a form's part source, set in the inactive source.",
     layout:
       "The layout, a whole XDP document (UTF-8): a form's part layout, replacing the form's.",
+    checks:
+      'Checks of a check variant to add, or to set values of where it holds them; every other check stays.',
+    /** The words inside `checks`. */
+    check_words: {
+      check: 'Check name.',
+      parameters:
+        "Values to set; the check's other parameters keep theirs, or their defaults in an added check.",
+      parameter_name: 'Parameter name.',
+      parameter_value: 'Its value, or its whole list of values.',
+    },
+    remove_checks: 'Checks to remove from a check variant.',
     data_class:
       'Data class. The value help lists APPL0 (master data), APPL1 (transaction data), APPL2 (organization and customizing) and DDIM, DFACT, DODS; SAP checks the value when the table is activated.',
     size_category: 'Size category, a digit from 0 to 9.',
@@ -991,6 +1002,9 @@ export const FIELD_TEXTS = {
       atc_findings: 'atc_findings (the findings of an ATC run)',
       atc_results: 'atc_results (the stored ATC results)',
       atc_result: 'atc_result (one stored ATC result)',
+      atc_customizing: 'atc_customizing (the ATC customizing)',
+      atc_variants: 'atc_variants (the ATC check variants)',
+      atc_checks: 'atc_checks (the ATC checks)',
     },
     pairs: {
       syntax: 'checks the syntax of a repository object',
@@ -1002,9 +1016,14 @@ export const FIELD_TEXTS = {
       atc_findings: "reads an ATC run's findings",
       atc_results: 'reads the stored ATC results',
       atc_result: 'reads one stored ATC result with its findings',
+      atc_customizing:
+        "reads the system's ATC customizing with the check variant a run uses by default",
+      atc_variants: 'lists the ATC check variants by a name pattern',
+      atc_checks:
+        'reads the ATC checks a check variant can hold, the named ones with their parameters',
     },
     version_of_main:
-      "Of a program or a function group it selects the main program's version only: your other inactive parts are always checked too.",
+      'Of a program or a function group, omitted or "inactive" is each part as you have it, a part without an inactive version checked as active; "active" is the active main program, your other inactive parts checked too. Of any other type:',
     source_code:
       'Source to check instead of the saved one; nothing is saved. A type whose check reads only the saved source refuses it.',
     with_long_polling: 'Use long polling while waiting for completion.',
@@ -1019,6 +1038,9 @@ export const FIELD_TEXTS = {
     display_id: 'The display ID of a stored ATC result.',
     from: 'The first finding of the stored ATC result to answer, from 1. With from or count, only that range, the total first; without both, every finding.',
     count: 'How many findings to answer from from; without it, to the last.',
+    name: 'Check variant name, or a pattern with *; * alone names every variant.',
+    check_names:
+      'Checks to read with their parameters; absent, every check without parameters.',
   },
 };
 

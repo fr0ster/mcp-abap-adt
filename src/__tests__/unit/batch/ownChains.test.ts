@@ -24,6 +24,7 @@ import {
 } from '../../../lib/batch/eligibility';
 import { InstanceEnvelopes } from '../../../lib/batch/InstanceEnvelopes';
 import * as connectionFactory from '../../../lib/connectionFactory';
+import { runWithRequestContext } from '../../../lib/requestContext';
 import { corpusBody, corpusSidecar } from '../../helpers/adtCorpus';
 import {
   BATCH_ENTRY_CASES,
@@ -227,8 +228,17 @@ describe('a call with its own chain, in and out of batch mode', () => {
         name,
       ),
       async () => {
-        const alone = await outside(c);
-        const batched = await inBatch(c);
+        const scope = c.login === undefined ? {} : { login: c.login };
+        const alone = await runWithRequestContext(scope, () => outside(c));
+        const batched = await runWithRequestContext(scope, () => inBatch(c));
+        // A call that names its user is that user's own: answered, not refused.
+        if (c.login !== undefined) {
+          assert.notEqual(
+            alone.answer.isError,
+            true,
+            JSON.stringify(alone.answer),
+          );
+        }
         // How many requests go out may differ (a long read outside batch
         // mode opens a session of its own and reads what it needs there);
         // the answer may not.

@@ -14,7 +14,7 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "{ summary, data }. summary: reads (what was read and what was not looked for), unparsed? (how many lines no rule reads; data.unparsed names each), unread? (each { what, why, how? }), form ({ name, description, language, languages, style, start_page, default_paragraph, settings?, created_on, created_by, changed_on, changed_by, package }), pages ({ name, next, description, settings? }), windows ({ name, type (as the definition states it, MAIN for the main window, else not stated), paragraph, description, placed: [{ page, left, top, width, height }] or not_placed: true, settings?, elements: [names] }), paragraphs and character_formats (names), includes ({ window, element, line, name, object, id, language?, paragraph?, new_paragraph?, conditions? (the IF/CASE lines it stands under), state: read | not-in-language | not-in-system | filled-at-run-time (symbols names which of name, object, id, language is a symbol) | unread, languages? (held), language_note?, why? }). data: elements ({ window, element, lines: [[format, text]] as stored, without trailing blanks }, element '' the window's text before its first element), paragraphs and character_formats ({ name, description, attributes }), texts (each included text read: { object, name, id, language, title, style, form, created_on, created_by, changed_on, changed_by, lines }), unparsed? ({ part, line, format, text, why }).",
+ *   "description": "{ summary, data }. summary: routes (adt; sql where it gave the package), reads (what was read and what was not looked for), unparsed? (how many lines no rule reads; data.unparsed names each), unread? (each { what, why, how? }), form ({ name, description, language, languages, style, start_page, default_paragraph, settings?, created_on, created_by, changed_on, changed_by, package }), pages ({ name, next, description, settings? }), windows ({ name, type (as the definition states it, MAIN for the main window, else not stated), paragraph, description, placed: [{ page, left, top, width, height }] or not_placed: true, settings?, elements: [names] }), paragraphs and character_formats (names), includes ({ window, element, line, name, object, id, language?, paragraph?, new_paragraph?, conditions? (the IF/CASE lines it stands under), state: read | not-in-language | not-in-system | filled-at-run-time (symbols names which of name, object, id, language is a symbol) | unread, languages? (held), language_note?, why? }). data: elements ({ window, element, lines: [[format, text]] as stored, without trailing blanks }, element '' the window's text before its first element), paragraphs and character_formats ({ name, description, attributes }), texts (each included text read: { object, name, id, language, title, style, form, created_on, created_by, changed_on, changed_by, lines }), unparsed? ({ part, line, format, text, why }).",
  *   "properties": {
  *     "summary": {"type": "object"},
  *     "data": {"type": "object"}
@@ -29,6 +29,8 @@
  * @calls [HandlerGetData]
  * @needs datapreview/freestyle
  * @tables TADIR
+ * @route adt
+ * @route sql
  * @kind onprem
  * @set compact
  * @group analysis
@@ -490,6 +492,7 @@ const windows = windowNames.map((name) => {
 });
 
 const summary = {
+  routes: pkg === undefined || pkg === '' ? ['adt'] : ['adt', 'sql'],
   reads: `The form ${formName}: its definition and texts, and the texts its INCLUDEs name. It does not look for where the form is used: a form's name is a text value, held in programs and in configuration, so no read can name every user.`,
   ...(unparsed.length === 0 ? {} : { unparsed: `${unparsed.length} line(s) no rule of this script reads: data.unparsed names each` }),
   ...(unread.length === 0 ? {} : { unread }),

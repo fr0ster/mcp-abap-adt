@@ -182,6 +182,7 @@ const ACTION_BESIDES: Readonly<
     atc_findings: () => ({ worklist_id: 'ZX' }),
     atc_results: () => ({ created_by: 'ZX' }),
     atc_result: () => ({ display_id: 'ZX' }),
+    atc_variants: () => ({ name: 'ZX' }),
   },
 };
 

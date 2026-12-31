@@ -1111,7 +1111,7 @@ the reverse graph name their own includes and lines.
 
 ### development
 
-Two scripts, each in a core and a compact version: `create-check-variant` and
+Scripts, each in a core and a compact version: `create-check-variant` and
 `activate-inactive-parts`. They write, so a server that serves no write (`--set ro`) does not list
 them. `mcp-abap://library/development` carries the text below.
 

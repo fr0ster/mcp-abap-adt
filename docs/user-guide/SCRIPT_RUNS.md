@@ -643,6 +643,29 @@ Precisely:
   settled and nothing is left to run or to answer, the run ends.
 - Jobs and calls the value's conversion schedules (its getters, `toJSON`) are discarded.
 
+### Writing your own
+
+Write a script for the work your team repeats: your own scripts come first, and the library's scripts are
+ready to run and serve as examples to start from (`ReadResource` with a script's URI answers its code).
+
+- **Give it a typed header** ([below](#a-scripts-typed-header)). The header is what the script is found by and
+  described from: its name, what it does, its arguments and what it returns. Without one a model sees only the
+  description it was saved with, and has to read the code to learn how to call it.
+- **Take the objects as arguments.** A script names no object of one task in its code, and its description says
+  what it does in general, not one use of it or a list of cases.
+- **Log the progress of a long script** with `console.log`. When you ask about a run started in the background
+  (`wait: false`), its `log` holds the lines so far: that is how you learn how far it is.
+
+  ```js
+  for (const [index, name] of args.programs.entries()) {
+    console.log(`${index + 1} of ${args.programs.length}: ${name}`);
+    // … the reads of one program
+  }
+  ```
+
+- **Return `{ summary, data }`** when the answer can be large: the server then gives the summary and places the
+  data in session resources ([a large answer](#a-large-answer)). Say in the summary first what was not read.
+
 ### A script's typed header
 
 A script may declare its interface in a typed header: a `/** … */` block at the very top of the

@@ -83,7 +83,7 @@ generated pages list the tools of each set: [core](AVAILABLE_TOOLS.md), [core un
    - `HandlerWrite` `activate`
    - `HandlerWrite` `lock`
    - `HandlerWrite` `delete_check`
-   - `HandlerTest` — the checks and the test results by `action`, each a read: `syntax`, `unit_status`, `unit_result`, `cds_status`, `cds_result`, `atc_status`, `atc_findings`, `atc_results`, `atc_result`
+   - `HandlerTest` — the checks and the test results by `action`, each a read: `syntax`, `unit_status`, `unit_result`, `cds_status`, `cds_result`, `atc_status`, `atc_findings`, `atc_results`, `atc_result`, `atc_customizing`, `atc_variants`, `atc_checks`
    - `HandlerRun` — the runs by `action`: `run` (a class or a program, plainly or under a scheduled trace), `schedule` (a trace for the next run), `unit_run` (ABAP Unit tests), `atc_run` (an ATC run)
    - `HandlerRead` with `object_type: RUNTIME_PROFILE` — the profiler traces: part `traces` (the list), `hitlist`, `statements` or `db_accesses` (one trace's view, raw or analysed)
    - `HandlerFeed` — the runtime feeds by `action`: `list` (one page of the dumps, system messages or SAP Gateway errors), `view` (one dump or Gateway error by its link)
@@ -152,7 +152,7 @@ generated pages list the tools of each set: [core](AVAILABLE_TOOLS.md), [core un
    - Inactive objects
    - Transactions
    - ATC runs and their findings (`RunATC`, `GetATCRunStatus`, `GetATCFindings`), and the
-     stored ATC results (`ListATCResults`, `GetATCResult`)
+     stored ATC results (`ListATCResults`, `GetATCResult`); the ATC setup ([ATC](ATC.md))
    - Class and program runs (`RuntimeRunClass`, `RuntimeRunProgram`) and the profiler trace
      parameters they run under (`RuntimeCreateProfilerTraceParameters`), in
      `RuntimeRunHandlersGroup`, and beside them their background runs: `GetBackgroundRun`,

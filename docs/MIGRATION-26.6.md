@@ -482,17 +482,19 @@ script's answer in code; a model reads the answer as it comes and needs nothing.
 
 | Earlier build | 26.6.0 |
 |---|---|
-| the fields of every analysis script (`development`, `corpus`, `dependency-graph`, `call-graph`, `code-facts`, `excerpt`, `impact`, `classes`, `explain-development`, `examine-change`, `write-specification`) at the top of its answer | the same fields in `summary`: `index_uri` is `summary.index_uri`. The URIs work as before, in the same run and in a later one |
+| `analysis/write-specification.js` | `analysis/collect-facts.js`: it collects facts, it writes no specification |
+| `analysis/explain-development.js` | `analysis/development-overview.js` |
+| the fields of every analysis script (`development`, `corpus`, `dependency-graph`, `call-graph`, `code-facts`, `excerpt`, `impact`, `classes`, `development-overview`, `examine-change`, `collect-facts`) at the top of its answer | the same fields in `summary`: `index_uri` is `summary.index_uri`. The URIs work as before, in the same run and in a later one |
 | `stored_in` of these scripts | gone: `summary.next[0].read` is the resource to read first |
-| nothing of the result in the answer | `data`: `{ objects }` (`corpus`, `explain-development`), `{ uses }` (`dependency-graph`, `impact`, `examine-change`), `{ calls }` (`call-graph`), the rows of each table by its name (`code-facts`), `{ members, boundary }` (`development`), `{ excerpts }` (`excerpt`), `{ classes }` (`classes`), `objects` and the rows of each table by its name (`write-specification`). Above `--script-answer-max-kb` the run answers `summary` and `data_stored` |
+| nothing of the result in the answer | `data`: `{ objects }` (`corpus`, `development-overview`), `{ uses }` (`dependency-graph`, `impact`, `examine-change`), `{ calls }` (`call-graph`), the rows of each table by its name (`code-facts`), `{ members, boundary }` (`development`), `{ excerpts }` (`excerpt`), `{ classes }` (`classes`), `objects` and the rows of each table by its name (`collect-facts`). Above `--script-answer-max-kb` the run answers `summary` and `data_stored` |
 | what was not read counted in `gaps` alone | `summary.unread`, the first member, only where something is missing: `{ what, why }` each, one entry for each kind of gap; `gaps` still counts them |
 | `unread` of `corpus`, a number | `summary.objects_unread` |
 | `unread` of `classes`, each `{ class, error }` | `summary.unread`, each `{ what, why }`; it also names interfaces and parts of a class that were not read |
-| `facts.not_known.gaps` of `explain-development`, `examine-change` and `write-specification` | `summary.unread` |
-| `facts.enhanced_by` of `explain-development` and `write-specification` with a `root`: a list, empty where the plug-ins were not read | a list where all was read, else `{ known, not_known }`; with `packages` or `transport` it has `not_known`, `{ objects, why }`, beside `objects` |
-| the record of the runs of `explain-development`, `examine-change` and `write-specification` (`runs_uri`): each run's answer | each run's `summary` |
+| `facts.not_known.gaps` of `development-overview`, `examine-change` and `collect-facts` | `summary.unread` |
+| `facts.enhanced_by` of `development-overview` and `collect-facts` with a `root`: a list, empty where the plug-ins were not read | a list where all was read, else `{ known, not_known }`; with `packages` or `transport` it has `not_known`, `{ objects, why }`, beside `objects` |
+| the record of the runs of `development-overview`, `examine-change` and `collect-facts` (`runs_uri`): each run's answer | each run's `summary` |
 | the gap `include_enhancements_unread`: the number of includes in its `message` | in its `includes`; the message is the same for every object |
-| `corpus` with `root` alone read the changes of the root's whole development | it reads those of what the root reaches; the others are named in the index, `changes_elsewhere`, and by `explain-development` in `facts.changes_elsewhere`. Give `packages` or `transports` to read them |
+| `corpus` with `root` alone read the changes of the root's whole development | it reads those of what the root reaches; the others are named in the index, `changes_elsewhere`, and by `development-overview` in `facts.changes_elsewhere`. Give `packages` or `transports` to read them |
 | `route: "<one>"` | `routes: ["<each way that gave something>"]`, in every library script |
 | `helper-class` | `temporary-class` |
 | `temporary-link` (`abapgit-branch-info`) | `adt` |

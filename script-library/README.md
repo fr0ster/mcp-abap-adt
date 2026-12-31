@@ -98,9 +98,15 @@ Each script answers what its header declares: `@output` is the JSON Schema of it
 `@output`, that it returns nothing. Nothing is stored by rule: a script may store nothing and may
 return nothing.
 
+What it returns depends on the script. One that collects facts answers them as data. One that prepares
+a document (a specification, a report to hand on) writes the document into a session resource with
+`WriteResource` and answers its URI: the document is the result. The name and the `@description` say
+what the script itself does, which facts it gives and how it gets them, never the task its answer is
+used for.
+
 The analysis group ships, beside its single scripts (`development`, `corpus`, `call-graph`,
 `dependency-graph`, `code-facts`, `impact`, `excerpt`, `classes`, `read-sapscript-form`), one composing script per use case —
-`explain-development` and `examine-change`. Each runs the scripts
+`development-overview` and `examine-change`. Each runs the scripts
 it composes by their URI, one level down (`RunScript`, compact `HandlerScript` `run`), declares them
 with `@runs`, writes the record of its runs to one resource and answers every URI the runs gave
 with their counts; a run that fails ends it with that run's error as JSON naming the inner script

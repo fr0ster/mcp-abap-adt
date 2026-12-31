@@ -1,5 +1,5 @@
 /**
- * `analysis/explain-development.js`, live, on premise: the stdio binaries
+ * `analysis/development-overview.js`, live, on premise: the stdio binaries
  * of core and compact, each started from the build with `--set=rw
  * --profile=analysis` alone (`analysisScripts.ts`), explain the report
  * `PROG ZZAA_R_ADOBE_FORM` given as `root` with `depth: 1` (the script
@@ -48,7 +48,7 @@ import {
   temporaryClassesUnchanged,
 } from './workaroundScripts';
 
-const SCRIPT = 'explain-development';
+const SCRIPT = 'development-overview';
 
 const answers = new Map<Binary, Explained>();
 
@@ -91,7 +91,7 @@ function explainCases(
   }
 }
 
-liveSuite(['onprem'], 'analysis: explain-development of a root', () => {
+liveSuite(['onprem'], 'analysis: development-overview of a root', () => {
   temporaryClassesUnchanged(`analysis ${SCRIPT}`);
   const facts = serverFor('core', ROUTE_FLAGS.sql);
   describe('core', () => explainCases('core', facts));

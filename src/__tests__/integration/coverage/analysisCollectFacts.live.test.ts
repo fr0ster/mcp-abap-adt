@@ -1,13 +1,13 @@
 /**
- * `analysis/write-specification.js`, live, on premise: the stdio binaries
+ * `analysis/collect-facts.js`, live, on premise: the stdio binaries
  * of core and compact, each started from the build with `--set=rw
  * --profile=analysis` alone (`analysisScripts.ts`), write the specification
  * of the report `PROG ZZAA_R_ADOBE_FORM` given as `root` with `depth: 1`
- * (the script runs explain-development, then code-facts on its corpus).
+ * (the script runs development-overview, then code-facts on its corpus).
  * Each fact is checked against a direct read of a core server with the
  * data tools:
  *
- * - what explain-development must hold (`explanationCases`): its sources
+ * - what development-overview must hold (`explanationCases`): its sources
  *   and line counts, its units, the function groups it uses outside, what
  *   enhances it (not known where the plug-ins of its includes were not
  *   read), a corpus of only what the root reaches within depth 1, its gaps
@@ -48,7 +48,7 @@ import {
   temporaryClassesUnchanged,
 } from './workaroundScripts';
 
-const SCRIPT = 'write-specification';
+const SCRIPT = 'collect-facts';
 
 const answers = new Map<Binary, Explained>();
 
@@ -108,7 +108,7 @@ function specificationCases(
   }
 }
 
-liveSuite(['onprem'], 'analysis: write-specification of a root', () => {
+liveSuite(['onprem'], 'analysis: collect-facts of a root', () => {
   temporaryClassesUnchanged(`analysis ${SCRIPT}`);
   const facts = serverFor('core', ROUTE_FLAGS.sql);
   describe('core', () => specificationCases('core', facts));

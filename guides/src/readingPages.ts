@@ -64,7 +64,7 @@ export const READING_PAGES: readonly Page[] = [
         text: 'A library script first, run by its URI; one of your own where none does the task.',
         needs: [{ library: true }, RUN_SCRIPT, { codeRuns: true }],
         see: [
-          { script: 'analysis/explain-development' },
+          { script: 'analysis/development-overview' },
           { script: 'analysis/examine-change' },
           { script: 'analysis/corpus' },
           { script: 'analysis/classes' },

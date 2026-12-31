@@ -668,6 +668,9 @@ ready to run and serve as examples to start from (`ReadResource` with a script's
   }
   ```
 
+- **Name it by what it does and gives.** A script that collects facts answers them as data, and its description
+  says which facts and how it gets them. A script that prepares a document writes the document into a session
+  resource (`WriteResource`) and answers its URI.
 - **Return `{ summary, data }`** when the answer can be large: the server then gives the summary and places the
   data in session resources ([a large answer](#a-large-answer)). Say in the summary first what was not read.
 

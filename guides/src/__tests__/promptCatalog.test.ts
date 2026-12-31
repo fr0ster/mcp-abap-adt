@@ -341,7 +341,7 @@ describe('the prompt catalog', () => {
   });
 
   it('analysis-write-specification-script: listed at the default nesting depth and wherever its script runs a composing one (2), naming and running the script, then the writing', async () => {
-    const uri = 'mcp-abap://library/analysis/write-specification.js';
+    const uri = 'mcp-abap://library/analysis/collect-facts.js';
     for (const [set, run] of [
       [fullToolSet, 'RunScript'],
       [compactSet, 'HandlerScript'],
@@ -441,7 +441,7 @@ describe('the prompt catalog', () => {
           step?.arguments,
           runArguments(
             run,
-            'mcp-abap://library/analysis/explain-development.js',
+            'mcp-abap://library/analysis/development-overview.js',
             { root: { type: 'PROG', name: 'ZREPORT' } },
           ),
         );

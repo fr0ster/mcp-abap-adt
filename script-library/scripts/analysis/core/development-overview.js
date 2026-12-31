@@ -1,11 +1,15 @@
 /**
- * @script explain-development
- * @description Explains an object or documents packages or a transport in one run.
- * Answers what it is, what it consists of, what it uses and what is not known; stores
- * the corpus, both graphs and the record of its runs in session resources.
+ * @script development-overview
+ * @description Gives the overview of an object, of packages or of a transport in one run: what it
+ * is, what it consists of (units by kind, sources, the standard objects it modifies), its entry
+ * points, what it uses inside its development and outside, what enhances it, and what was not read.
+ * How: reads the code from SAP once, from an object along its references hop by hop, of packages or a
+ * transport object by object, and builds the call and the dependency graph from it. It takes no
+ * statement apart: what the code reads, checks and puts out is collect-facts'; stores what it read
+ * in session resources.
  * @input {
  *   "type": "object",
- *   "description": "Give one scope: a root for a report, class or function module, packages for development documentation, or a transport for its object inventory. Runs corpus and both graphs. The result names an excerpt run with its index filled in. With packages the script runs development and passes its inventory to corpus; a transport goes to corpus directly. A run that fails leaves the others' results standing: failed names it, and next has the step that runs it again.",
+ *   "description": "Give one scope: a root for a report, class or function module, packages for a development, or a transport for its objects. Runs corpus and both graphs. The result names an excerpt run with its index filled in. With packages the script runs development and passes its inventory to corpus; a transport goes to corpus directly. A run that fails leaves the others' results standing: failed names it, and next has the step that runs it again.",
  *   "properties": {
  *     "root": {
  *       "type": "object",
@@ -43,7 +47,7 @@
  *     },
  *     "transport": {
  *       "type": "string",
- *       "description": "One transport request whose objects to document, instead of a root or packages."
+ *       "description": "One transport request whose objects to read, instead of a root or packages."
  *     }
  *   },
  *   "anyOf": [{"required": ["root"]}, {"required": ["packages"]}, {"required": ["transport"]}]
@@ -81,10 +85,10 @@
  *   },
  *   "required": ["summary", "data"]
  * }
- * @purpose Explains an object, packages or a transport in one run: what it is, what it consists of and uses, and what is unknown.
- * @calls HandlerScript run
- * @calls HandlerResource read
- * @calls HandlerResource write
+ * @purpose Gives the overview of an object, packages or a transport: what it is, consists of and uses, where it starts, what enhances it, and what is unknown.
+ * @calls RunScript
+ * @calls ReadResource
+ * @calls WriteResource
  * @runs analysis/development
  * @runs analysis/corpus
  * @runs analysis/call-graph
@@ -92,14 +96,14 @@
  * @stores corpus-index
  * @stores development
  * @route library
- * @set compact
+ * @set core
  * @group analysis
  */
 
 /** The analysis library: the scripts this one runs, and those its answer names. */
 const LIBRARY = 'mcp-abap://library/analysis/';
 /** The tool that runs a script of this set. */
-const RUN_TOOL = 'HandlerScript';
+const RUN_TOOL = 'RunScript';
 
 function textOf(answer) {
   return answer.content
@@ -127,11 +131,11 @@ const parallel = mcp.parallelCalls;
  */
 async function started(name, input, key) {
   const script = `${LIBRARY}${name}.js`;
-  const answer = await mcp.call(RUN_TOOL, { action: 'run', runs: [{ script_uri: script, args: input }] }, { session: key });
+  const answer = await mcp.call(RUN_TOOL, { script_uri: script, args: input }, { session: key });
   if (answer.isError) {
     return { script, args: input, failure: { state: 'refused', error: { message: textOf(answer) } } };
   }
-  const [ran] = JSON.parse(textOf(answer)).runs;
+  const ran = JSON.parse(textOf(answer));
   if (ran.state !== 'finished') {
     return {
       script,
@@ -205,8 +209,8 @@ function countsOf(result) {
 
 /** The JSON of a resource of this session. */
 async function stored(uri) {
-  const read = await mcp.call('HandlerResource', { action: 'read', uri }, { session: 0 });
-  if (read.isError) throw new Error(`HandlerResource read: ${textOf(read)}`);
+  const read = await mcp.call('ReadResource', { uri }, { session: 0 });
+  if (read.isError) throw new Error(`ReadResource: ${textOf(read)}`);
   return JSON.parse(JSON.parse(textOf(read)).text);
 }
 
@@ -512,14 +516,13 @@ function unreadOfRuns(runs) {
  * failed run to make again, then excerpt on `index` where a corpus was read. `first`: the resource to read first.
  */
 async function answer({ label, first, index, uris, facts }) {
-  const written = await mcp.call('HandlerResource', {
-    action: 'write',
+  const written = await mcp.call('WriteResource', {
     kind: 'transfer',
-    text: JSON.stringify({ use_case: 'explain-development', runs: made, ...(failed.length > 0 ? { failed } : {}) }),
+    text: JSON.stringify({ use_case: 'development-overview', runs: made, ...(failed.length > 0 ? { failed } : {}) }),
     description: label,
     mime_type: 'application/json',
   });
-  if (written.isError) throw new Error(`HandlerResource write: ${textOf(written)}`);
+  if (written.isError) throw new Error(`WriteResource: ${textOf(written)}`);
   const record = JSON.parse(textOf(written)).uri;
   const resources = [];
   const reads = [];

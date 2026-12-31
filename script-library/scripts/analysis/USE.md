@@ -98,7 +98,7 @@ analysed from what was stored, one read from SAP. Use it to understand or compar
 handful that work together, say); for a whole package, a development or everything one object
 reaches, use `corpus`.
 
-## explain-development
+## development-overview
 
 Give one scope. For a report, class or function module, give its `root` to read the
 object and what it reaches; `depth` (with `root` only) bounds the hops as `corpus` takes it, and
@@ -113,12 +113,14 @@ Give `root` and optionally `depth` to run `corpus` on an object, then run `impac
 its index. Read first what the answer names first — the overview of the uses, or the uses of the one
 object —, then the graph where a script needs it whole, and use `excerpt` on the index for evidence.
 
-## write-specification
+## collect-facts
 
-Use it to write a specification of an existing development. Give one scope, as `explain-development`
+Answers: the facts the code shows — what the object is and uses, and a table each of its inputs,
+database tables, messages, authorization checks, calls, outputs, events, conditions and screens, every
+row with its include and line. The conclusions are yours. Give one scope, as `development-overview`
 takes it: `root` for a report, class, function group or function module, `packages` (with
 `transports` optionally) for a development, or `transport` for the objects of one request. The script
-runs `explain-development`, then `code-facts` on the corpus index it answered, and answers both. It
+runs `development-overview`, then `code-facts` on the corpus index it answered, and answers both. It
 also answers one question about an object in one run, as where a report puts something out: with
 `root`, give `depth: 1` or more to take in what it calls.
 
@@ -130,13 +132,13 @@ lines and INCLUDEs — and the texts it includes, each read, named absent or nam
 time; every line outside its rules is named; in one run, `{ summary, data }`. Where the form is
 used is left to the development's analysis.
 
-## composition: write-specification, explain-development, code-facts
+## composition: collect-facts, development-overview, code-facts
 
-`write-specification` passes its scope to `explain-development` as given, with `root` its `depth`
+`collect-facts` passes its scope to `development-overview` as given, with `root` its `depth`
 (0 when not given), then the corpus index
-`explain-development` answered (`index_uri`) to `code-facts`.
+`development-overview` answered (`index_uri`) to `code-facts`.
 
-## composition: explain-development, development, corpus, call-graph, dependency-graph
+## composition: development-overview, development, corpus, call-graph, dependency-graph
 
 The package branch passes the development inventory URI to the corpus. All scopes
 pass the corpus index URI to both graphs.

@@ -1,13 +1,17 @@
 /**
- * @script write-specification
- * @description Reads the code of an object, packages or a transport in one run and
- * answers what it is, what it consists of and uses, the tables of its code facts (inputs, database
- * tables, messages, authorization checks, calls and outputs, each with its place) and what is not
- * known; stores the corpus, both graphs, the tables and the
- * record of its runs in session resources.
+ * @script collect-facts
+ * @description Collects the facts that the code of an object, of packages or of a transport shows,
+ * in one run. What it is: type, package, what it consists of, its entry points, what it uses, what
+ * enhances it. What its code does, one table each: inputs (selection screen fields, parameters,
+ * files read), database tables with their access and the fields named, messages, authorization
+ * checks, external calls, calls of function modules and of enhancements, outputs with the calls that
+ * lead to them, events, conditions, screens; every row with its object, include and line. How: reads
+ * the code from SAP once, builds the call and the dependency graph, takes each statement
+ * apart, and reads the texts, messages and table fields the rows need. It concludes nothing, and
+ * names what it did not read; stores what it read in session resources.
  * @input {
  *   "type": "object",
- *   "description": "Give one scope, as explain-development takes it: a root for a report, class, function group or function module, packages for a development, or a transport for its objects. Runs explain-development, then code-facts on its corpus index. The purpose and the business rules are yours to conclude from the code: the answer holds the facts. With root, depth defaults to 0: the object with its includes alone; packages and transport read as explain-development reads them. The script only reads SAP. Take the lines each claim rests on with excerpt. A stage that fails leaves the other's results standing: failed names it with its error, and next has the step that runs it again.",
+ *   "description": "Give one scope, as development-overview takes it: a root for a report, class, function group or function module, packages for a development, or a transport for its objects. Runs development-overview, then code-facts on its corpus index. The purpose and the business rules are yours to conclude from the code: the answer holds the facts. With root, depth defaults to 0: the object with its includes alone; packages and transport read as development-overview reads them. The script only reads SAP. Take the lines each claim rests on with excerpt. A stage that fails leaves the other's results standing: failed names it with its error, and next has the step that runs it again.",
  *   "properties": {
  *     "root": {
  *       "type": "object",
@@ -23,7 +27,7 @@
  *         "type",
  *         "name"
  *       ],
- *       "description": "With root: the object to specify, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module), read whole with its includes; how far beyond is depth."
+ *       "description": "With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module), read whole with its includes; how far beyond is depth."
  *     },
  *     "depth": {
  *       "type": "integer",
@@ -45,20 +49,20 @@
  *     },
  *     "transport": {
  *       "type": "string",
- *       "description": "One transport request whose objects to specify, instead of a root or packages."
+ *       "description": "One transport request whose objects to read, instead of a root or packages."
  *     }
  *   },
  *   "anyOf": [{"required": ["root"]}, {"required": ["packages"]}, {"required": ["transport"]}]
  * }
  * @output {
  *   "type": "object",
- *   "description": "{ summary, data }. data: objects, those of the corpus by role, and beside it the rows of each table of facts that has any, by the table's name. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. What a specification is written from. facts, the overview explain-development answers (what it is, what it consists of, its entry points, what it uses, its enhancements, what is not known); tables, the code facts — their overview_uri to read first, facts_uri, gaps_uri, the rows by table and the evidence of how far they go; the URIs of the corpus and both graphs; runs (how many stages finished), counts and gaps by stage, failed (each stage that failed with its error: its URIs are absent, the others' stand; where explain-development fails, its error is the whole answer; code-facts with state not run where explain-development read no corpus index) and runs_uri, the record of the runs; system, the SAP system the runs reached. The source stays in the corpus's resources, and the conclusions — purpose, business rules — are the reader's. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on.",
+ *   "description": "{ summary, data }. data: objects, those of the corpus by role, and beside it the rows of each table of facts that has any, by the table's name. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. facts, the overview development-overview answers (what it is, what it consists of, its entry points, what it uses, its enhancements, what is not known); tables, the code facts — their overview_uri to read first, facts_uri, gaps_uri, the rows by table and the evidence of how far they go; the URIs of the corpus and both graphs; runs (how many stages finished), counts and gaps by stage, failed (each stage that failed with its error: its URIs are absent, the others' stand; where development-overview fails, its error is the whole answer; code-facts with state not run where development-overview read no corpus index) and runs_uri, the record of the runs; system, the SAP system the runs reached. The source stays in the corpus's resources, and the conclusions — purpose, business rules — are the reader's. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on.",
  *   "properties": {
  *     "summary": {
  *       "type": "object",
  *       "properties": {
  *         "unread": {"type": "array"},
- *         "facts": {"type": "object", "description": "The facts explain-development answers, as it answers them."},
+ *         "facts": {"type": "object", "description": "The facts development-overview answers, as it answers them."},
  *         "tables": {"type": "object", "description": "The code facts: overview_uri, facts_uri, gaps_uri where something is missing, rows (the rows by table) and evidence (what the run established and where its knowledge ends)."},
  *         "index_uri": {"type": "string"},
  *         "overview_uri": {"type": "string"},
@@ -84,10 +88,10 @@
  *   },
  *   "required": ["summary", "data"]
  * }
- * @purpose Reads the code of an object, packages or a transport and tells what it is, uses, asks for, reads, writes, checks, calls and puts out.
+ * @purpose Collects the facts the code of an object, packages or a transport shows: what it is, uses, asks for, reads, writes, checks, calls and puts out.
  * @calls HandlerScript run
  * @calls HandlerResource write
- * @runs analysis/explain-development
+ * @runs analysis/development-overview
  * @runs analysis/code-facts
  * @stores corpus-index
  * @stores development
@@ -161,7 +165,7 @@ function countsOf(result) {
   return counts;
 }
 
-/** The URIs of explain-development's answer this one passes on. */
+/** The URIs of development-overview's answer this one passes on. */
 const EXPLAIN_URIS = [
   'development_uri',
   'index_uri',
@@ -185,12 +189,12 @@ if (args.depth !== undefined && args.root === undefined) {
 const scope = args.root !== undefined ? { root: args.root, depth: args.depth ?? 0 } : args.packages !== undefined ? { packages: args.packages, ...(args.transports === undefined ? {} : { transports: args.transports }) } : { transport: args.transport };
 const label =
   args.root !== undefined
-    ? `${args.root.type} ${args.root.name} / specification facts`
+    ? `${args.root.type} ${args.root.name} / facts`
     : args.packages !== undefined
-      ? `DEVC ${args.packages[0]} / specification facts`
-      : `TRANSPORT ${args.transport} / specification facts`;
+      ? `DEVC ${args.packages[0]} / facts`
+      : `TRANSPORT ${args.transport} / facts`;
 
-const explained = await run('explain-development', scope);
+const explained = await run('development-overview', scope);
 if (explained === undefined) {
   // Nothing finished: there is no result to answer, only the stage's error.
   const { args: _given, ...error } = failed[0];
@@ -207,21 +211,21 @@ if (explained.index_uri === undefined) {
     script: `${LIBRARY}code-facts.js`,
     args: {},
     state: 'not run',
-    error: { message: 'no corpus index was read: explain-development answered none' },
+    error: { message: 'no corpus index was read: development-overview answered none' },
   });
 }
 
 const written = await mcp.call('HandlerResource', {
   action: 'write',
   kind: 'transfer',
-  text: JSON.stringify({ use_case: 'write-specification', runs: made, ...(failed.length > 0 ? { failed } : {}) }),
+  text: JSON.stringify({ use_case: 'collect-facts', runs: made, ...(failed.length > 0 ? { failed } : {}) }),
   description: label,
   mime_type: 'application/json',
 });
 if (written.isError) throw new Error(`HandlerResource write: ${textOf(written)}`);
 const record = JSON.parse(textOf(written)).uri;
 
-/** The resource to read first: the tables' overview, else what explain-development names first. */
+/** The resource to read first: the tables' overview, else what development-overview names first. */
 const first = facts?.overview_uri ?? explained.overview_uri ?? explained.development_uri ?? explained.runs_uri;
 
 const resources = [];
@@ -233,7 +237,7 @@ for (const each of [...explained.resources, ...(facts?.resources ?? [])]) {
 }
 resources.push({
   uri: record,
-  holds: `the record of the ${made.length} runs of this specification: each script with its args and the summary of its answer${failed.length > 0 ? `, and of the ${failed.length} that failed, with the error` : ''}`,
+  holds: `the record of the ${made.length} runs of this collection: each script with its args and the summary of its answer${failed.length > 0 ? `, and of the ${failed.length} that failed, with the error` : ''}`,
 });
 
 const next = [];
@@ -249,7 +253,7 @@ for (const { script, args: input, state } of failed) {
   if (state === 'not run') continue;
   next.push({ run: script, args: input, for: `the part this answer lacks: its run ended ${state}` });
 }
-next.push({ read: record, for: 'the runs of this specification, each script with its args and the summary of its answer' });
+next.push({ read: record, for: 'the runs of this collection, each script with its args and the summary of its answer' });
 
 const counts = { ...explained.counts };
 const gaps = { ...explained.gaps };

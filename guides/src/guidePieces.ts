@@ -755,8 +755,8 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             see: [
               {
                 kind: 'script',
-                name: '`mcp-abap://library/analysis/explain-development.js`',
-                uri: 'mcp-abap://library/analysis/explain-development.js',
+                name: '`mcp-abap://library/analysis/development-overview.js`',
+                uri: 'mcp-abap://library/analysis/development-overview.js',
                 catalog: 'mcp-abap://library/analysis',
               },
               {
@@ -6435,7 +6435,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
       {
         name: 'analysis-explain-development-script',
         description:
-          'Explain a report, class, function module, CDS or RAP object, or document the objects in a package or transport. One run of the library script explain-development.js.',
+          'Explain a report, class, function module, CDS or RAP object, or document the objects in a package or transport. One run of the library script development-overview.js.',
         lead: 'The use case "Understand a development", for ',
         group: 'analysis',
         subgroup: 'scripts',
@@ -6459,7 +6459,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           },
           { kind: 'nestedRuns' },
         ],
-        script: 'mcp-abap://library/analysis/explain-development.js',
+        script: 'mcp-abap://library/analysis/development-overview.js',
         arguments: [],
         after: [
           {
@@ -6527,13 +6527,13 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
       {
         name: 'analysis-write-specification-script',
         description:
-          'Collect the facts of an object, package or transport for a specification: data, checks, messages, outputs. One run of the library script write-specification.js.',
-        lead: 'The use case "Collect the facts of a specification", for ',
+          'Write a specification of an object, package or transport from collected data, checks, messages and outputs. One run of the library script collect-facts.js.',
+        lead: 'The use case "Write a specification from collected facts", for ',
         group: 'analysis',
         subgroup: 'scripts',
         sets: ['core', 'tiny'],
         page: {
-          title: 'Collect the facts of a specification',
+          title: 'Write a specification from collected facts',
           requires: [],
           steps: [],
         },
@@ -6555,7 +6555,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           },
           { kind: 'nestedRuns' },
         ],
-        script: 'mcp-abap://library/analysis/write-specification.js',
+        script: 'mcp-abap://library/analysis/collect-facts.js',
         arguments: [],
         after: [
           {
@@ -8331,8 +8331,8 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             see: [
               {
                 kind: 'script',
-                name: '`mcp-abap://library/analysis/explain-development.js`',
-                uri: 'mcp-abap://library/analysis/explain-development.js',
+                name: '`mcp-abap://library/analysis/development-overview.js`',
+                uri: 'mcp-abap://library/analysis/development-overview.js',
                 catalog: 'mcp-abap://library/analysis',
               },
               {
@@ -13497,7 +13497,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
       {
         name: 'analysis-explain-development-script',
         description:
-          'Explain a report, class, function module, CDS or RAP object, or document the objects in a package or transport. One run of the library script explain-development.js.',
+          'Explain a report, class, function module, CDS or RAP object, or document the objects in a package or transport. One run of the library script development-overview.js.',
         lead: 'The use case "Understand a development", for ',
         group: 'analysis',
         subgroup: 'scripts',
@@ -13527,7 +13527,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           },
           { kind: 'nestedRuns' },
         ],
-        script: 'mcp-abap://library/analysis/explain-development.js',
+        script: 'mcp-abap://library/analysis/development-overview.js',
         arguments: [],
         after: [
           {
@@ -13606,13 +13606,13 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
       {
         name: 'analysis-write-specification-script',
         description:
-          'Collect the facts of an object, package or transport for a specification: data, checks, messages, outputs. One run of the library script write-specification.js.',
-        lead: 'The use case "Collect the facts of a specification", for ',
+          'Write a specification of an object, package or transport from collected data, checks, messages and outputs. One run of the library script collect-facts.js.',
+        lead: 'The use case "Write a specification from collected facts", for ',
         group: 'analysis',
         subgroup: 'scripts',
         sets: ['compact'],
         page: {
-          title: 'Collect the facts of a specification',
+          title: 'Write a specification from collected facts',
           requires: [],
           steps: [],
         },
@@ -13640,7 +13640,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           },
           { kind: 'nestedRuns' },
         ],
-        script: 'mcp-abap://library/analysis/write-specification.js',
+        script: 'mcp-abap://library/analysis/collect-facts.js',
         arguments: [],
         after: [
           {

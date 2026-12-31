@@ -1,5 +1,5 @@
 /**
- * The facts `analysis/explain-development.js` and `analysis/examine-change.js`
+ * The facts `analysis/development-overview.js` and `analysis/examine-change.js`
  * answer, in both families: what an object is, what it consists of and uses,
  * who uses it, and what is not known — from what the runs stored, with no
  * read of SAP more.
@@ -321,7 +321,7 @@ for (const set of SETS) {
   describe(`analysis/${set}: the facts of the composing scripts`, () => {
     it('a root: what it is, its units, what it uses, the enhancements of the others counted, the gaps in words', async () => {
       const server = new RunningCorpus(set);
-      const answer = await answerOn(set, server, 'explain-development', {
+      const answer = await answerOn(set, server, 'development-overview', {
         root: { type: 'PROG', name: 'ZROOT' },
       });
       const {
@@ -411,7 +411,7 @@ for (const set of SETS) {
 
     it('a class: its superclass, interfaces and public methods, none private and none of a local class', async () => {
       const server = new RunningWorld(set, [CLASS]);
-      const facts = await factsOn(set, server, 'explain-development', {
+      const facts = await factsOn(set, server, 'development-overview', {
         root: { type: 'CLAS', name: 'ZCL_FACTS' },
       });
       assert.deepEqual(
@@ -426,7 +426,7 @@ for (const set of SETS) {
       const other = await factsOn(
         set,
         new RunningWorld(set, [INTERFACE]),
-        'explain-development',
+        'development-overview',
         { root: { type: 'INTF', name: 'ZIF_FACTS' } },
       );
       assert.deepEqual(
@@ -439,7 +439,7 @@ for (const set of SETS) {
       const facts = await factsOn(
         set,
         new RunningWorld(set, [IMPLEMENTING]),
-        'explain-development',
+        'development-overview',
         { root: { type: 'CLAS', name: 'ZCL_RULE' } },
       );
       assert.deepEqual(facts.entry_points, {
@@ -452,7 +452,7 @@ for (const set of SETS) {
 
     it('a program: its own include is no use outside it; the plug-in that hooks into it is named', async () => {
       const server = new RunningWorld(set, [HOST]);
-      const facts = await factsOn(set, server, 'explain-development', {
+      const facts = await factsOn(set, server, 'development-overview', {
         root: { type: 'PROG', name: 'ZHOST' },
       });
       const uses = objectOf(facts.uses);
@@ -479,7 +479,7 @@ for (const set of SETS) {
 
     it('packages: the objects whose enhancements were not all listed are counted, with why', async () => {
       const server = new UnlistedCorpus(set);
-      const answer = await answerOn(set, server, 'explain-development', {
+      const answer = await answerOn(set, server, 'development-overview', {
         packages: ['ZFIX_PKG', 'ZFIX_SUB'],
       });
       const index = objectOf(
@@ -498,7 +498,7 @@ for (const set of SETS) {
 
     it('packages and a transport: objects, entry points and uses counted by type and package', async () => {
       const server = new RunningCorpus(set);
-      const held = await factsOn(set, server, 'explain-development', {
+      const held = await factsOn(set, server, 'development-overview', {
         packages: [PACKAGE],
       });
       assert.deepEqual(withoutUris(server, held.of ?? null), {
@@ -508,7 +508,7 @@ for (const set of SETS) {
       const facts = objectOf(
         withoutUris(
           server,
-          await factsOn(set, server, 'explain-development', {
+          await factsOn(set, server, 'development-overview', {
             transport: TRANSPORT,
           }),
         ),
@@ -540,7 +540,7 @@ for (const set of SETS) {
               await factsOn(
                 set,
                 new RunningCorpus(set),
-                'explain-development',
+                'development-overview',
                 {
                   transport,
                 },
@@ -630,7 +630,7 @@ for (const set of SETS) {
     it('a package of enhancements alone: each is an object of it', async () => {
       const answer = summaryOf(
         await runScript(
-          codeOf(set, 'explain-development'),
+          codeOf(set, 'development-overview'),
           { packages: ['ZFIX_SUB'] },
           new RunningCorpus(set),
         ),
@@ -647,7 +647,7 @@ for (const set of SETS) {
 
     it('a root SAP refuses to read: why, in SAP’s words, the exception document in no part of the answer', async () => {
       for (const [script, part] of [
-        ['explain-development', 'object'],
+        ['development-overview', 'object'],
         ['examine-change', 'change'],
       ] as const) {
         const answer = await answerOn(

@@ -811,7 +811,7 @@ for (const [label, start] of [
     it('refuses a use case or a workaround as a profile, naming those there are', async () => {
       for (const name of [
         'workaround/class-enhancement',
-        'analysis/explain-development',
+        'analysis/development-overview',
         'workaround',
       ]) {
         const refused = stopped(await start(CORE, [`--profile=${name}`]));

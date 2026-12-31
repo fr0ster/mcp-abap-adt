@@ -627,7 +627,7 @@ export const EVENT_KEYWORDS = [
   'END-OF-PAGE',
 ] as const;
 
-// ---- the explanation of a root: explain-development, write-specification
+// ---- the explanation of a root: development-overview, collect-facts
 
 /** What the direct reads say of the root. */
 export interface RootFacts {

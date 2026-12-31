@@ -740,7 +740,7 @@ for (const set of SETS) {
         { root: { type: 'PROG', name: 'ZROOT' } },
       ]) {
         const server = new ChangesServer(set, [REPORT, root], [REP_ENTRY]);
-        const answer = await run(set, 'explain-development', server, args);
+        const answer = await run(set, 'development-overview', server, args);
         const facts = objectOf(answer.facts);
         // The root alone does not reach the modified object: it is named apart, its code not read.
         const beyond = args.root !== undefined;
@@ -887,7 +887,7 @@ for (const set of SETS) {
 
   describe(`analysis/${set}: a root that was not read`, () => {
     it('the reports name the root asked for and why it was not read', async () => {
-      for (const name of ['examine-change', 'explain-development']) {
+      for (const name of ['examine-change', 'development-overview']) {
         const server = new ChangesServer(set, [CALLER], []);
         server.outlineRefused = 'ZCALLER';
         const answer = await run(set, name, server, {

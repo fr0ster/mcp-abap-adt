@@ -61,7 +61,7 @@ describe('the guide on reading much', () => {
       'CreateReadEnvelope(',
       'ExecuteReadEnvelope(',
       '`RunScript`',
-      'mcp-abap://library/analysis/explain-development.js',
+      'mcp-abap://library/analysis/development-overview.js',
       'mcp-abap://guide/scripts',
     ]) {
       assert.ok(core.includes(named), `${named}\n${core}`);

@@ -711,7 +711,7 @@ for (const set of SETS) {
     }
 
     for (const args of [{ root: ROOT }, { transport: TRANSPORT }]) {
-      it(`explain-development (${Object.keys(args)[0]}): the same facts from the overview and slices as from the whole graph, slices in pieces too`, async () => {
+      it(`development-overview (${Object.keys(args)[0]}): the same facts from the overview and slices as from the whole graph, slices in pieces too`, async () => {
         const answers = [];
         for (const [bounded, pieces] of [
           [false, false],
@@ -721,7 +721,7 @@ for (const set of SETS) {
           const server = new GraphServer(set, bounded);
           server.pieces = pieces;
           answers.push(
-            await scriptOn(set, server, 'explain-development', args),
+            await scriptOn(set, server, 'development-overview', args),
           );
         }
         const [whole, refused, pieced] = answers;

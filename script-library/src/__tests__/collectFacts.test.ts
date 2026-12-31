@@ -1,9 +1,9 @@
 /**
- * `analysis/write-specification.js` in each set, run in QuickJS through
+ * `analysis/collect-facts.js` in each set, run in QuickJS through
  * script-runs' job pump against the fixture corpus
  * (`fixtures/analysisCorpus.ts`): the fake answers the run tool by running
  * the named library script in QuickJS on the same fake, as a nested run
- * does — so explain-development runs its own scripts below it. The runs
+ * does — so development-overview runs its own scripts below it. The runs
  * made and their order, the answer holding what each stage gave, a failed
  * stage named with the others kept, nothing created, and the catalog
  * listing it only where its runs reach two levels down.
@@ -34,7 +34,7 @@ const SETS = ['core', 'compact'] as const;
 type SetName = (typeof SETS)[number];
 
 const LIBRARY = 'mcp-abap://library/analysis/';
-const URI = `${LIBRARY}write-specification.js`;
+const URI = `${LIBRARY}collect-facts.js`;
 const SYSTEM = 'FIX';
 const ROOT = { type: 'PROG', name: 'ZROOT' };
 
@@ -141,7 +141,7 @@ function resultOf(server: RunningServer, name: string): JsonObject {
   return found.result;
 }
 
-/** Runs write-specification in `set` with `args` on a fresh running server. */
+/** Runs collect-facts in `set` with `args` on a fresh running server. */
 async function specify(
   set: SetName,
   args: JsonObject,
@@ -149,7 +149,7 @@ async function specify(
 ): Promise<{ answer: JsonObject; server: RunningServer }> {
   const server = new RunningServer(set, failing);
   const answer = summaryOf(
-    await runScript(codeOf(set, 'write-specification'), args, server),
+    await runScript(codeOf(set, 'collect-facts'), args, server),
   );
   return { answer, server };
 }
@@ -176,12 +176,12 @@ function creates(tool: string): boolean {
 }
 
 for (const set of SETS) {
-  describe(`analysis/${set}: write-specification`, () => {
-    it('declares in @runs explain-development and code-facts, and calls the run tool and WriteResource alone', () => {
-      const header = parseHeader(codeOf(set, 'write-specification'));
+  describe(`analysis/${set}: collect-facts`, () => {
+    it('declares in @runs development-overview and code-facts, and calls the run tool and WriteResource alone', () => {
+      const header = parseHeader(codeOf(set, 'collect-facts'));
       assert.ok(!('problems' in header), JSON.stringify(header));
       assert.deepEqual(header.runs, [
-        'analysis/explain-development',
+        'analysis/development-overview',
         'analysis/code-facts',
       ]);
       assert.deepEqual(
@@ -193,19 +193,19 @@ for (const set of SETS) {
       );
     });
 
-    it('runs explain-development with the scope, its scripts below it, then code-facts on its corpus index; answers what both gave', async () => {
+    it('runs development-overview with the scope, its scripts below it, then code-facts on its corpus index; answers what both gave', async () => {
       const { answer, server } = await specify(set, { root: ROOT });
       const corpus = resultOf(server, 'corpus');
       const index = stringOf(corpus.index_uri);
       // A root without depth reads the object with its includes: depth 0.
       assert.deepEqual(runsAsked(set, server), [
-        [`${LIBRARY}explain-development.js`, { root: ROOT, depth: 0 }],
+        [`${LIBRARY}development-overview.js`, { root: ROOT, depth: 0 }],
         [`${LIBRARY}corpus.js`, { root: ROOT, depth: 0 }],
         [`${LIBRARY}call-graph.js`, { index }],
         [`${LIBRARY}dependency-graph.js`, { index }],
         [`${LIBRARY}code-facts.js`, { index }],
       ]);
-      const explained = resultOf(server, 'explain-development');
+      const explained = resultOf(server, 'development-overview');
       const facts = resultOf(server, 'code-facts');
       assert.deepEqual(answer.facts, explained.facts);
       assert.deepEqual(answer.tables, {
@@ -249,7 +249,7 @@ for (const set of SETS) {
         listOf(objectOf(JSON.parse(record.text)).runs).map(
           (each) => objectOf(each).script,
         ),
-        [`${LIBRARY}explain-development.js`, `${LIBRARY}code-facts.js`],
+        [`${LIBRARY}development-overview.js`, `${LIBRARY}code-facts.js`],
       );
       // No unit's code is in the answer: it stays in the corpus's resources.
       const text = JSON.stringify(answer);
@@ -261,11 +261,11 @@ for (const set of SETS) {
       }
     });
 
-    it('a root with depth passes it to explain-development and the corpus as given', async () => {
+    it('a root with depth passes it to development-overview and the corpus as given', async () => {
       for (const depth of [1, 3]) {
         const { server } = await specify(set, { root: ROOT, depth });
         assert.deepEqual(runsAsked(set, server).slice(0, 2), [
-          [`${LIBRARY}explain-development.js`, { root: ROOT, depth }],
+          [`${LIBRARY}development-overview.js`, { root: ROOT, depth }],
           [`${LIBRARY}corpus.js`, { root: ROOT, depth }],
         ]);
       }
@@ -278,20 +278,20 @@ for (const set of SETS) {
       ]) {
         const server = new RunningServer(set);
         await assert.rejects(
-          runScript(codeOf(set, 'write-specification'), scope, server),
+          runScript(codeOf(set, 'collect-facts'), scope, server),
           { message: 'the script failed: depth: only applies with root' },
         );
         assert.deepEqual(server.calls, []);
       }
     });
 
-    it('passes packages with their transports, or a transport, to explain-development as given, with no depth', async () => {
+    it('passes packages with their transports, or a transport, to development-overview as given, with no depth', async () => {
       const packages = await specify(set, {
         packages: [PACKAGE],
         transports: [DEVELOPMENT_TRANSPORT],
       });
       assert.deepEqual(runsAsked(set, packages.server)[0], [
-        `${LIBRARY}explain-development.js`,
+        `${LIBRARY}development-overview.js`,
         { packages: [PACKAGE], transports: [DEVELOPMENT_TRANSPORT] },
       ]);
       assert.equal(
@@ -317,7 +317,7 @@ for (const set of SETS) {
       });
       assert.deepEqual(runsAsked(set, transport.server).slice(0, 2), [
         [
-          `${LIBRARY}explain-development.js`,
+          `${LIBRARY}development-overview.js`,
           { transport: DEVELOPMENT_TRANSPORT },
         ],
         [`${LIBRARY}corpus.js`, { transport: DEVELOPMENT_TRANSPORT }],
@@ -328,7 +328,7 @@ for (const set of SETS) {
       const server = new RunningServer(set);
       await assert.rejects(
         runScript(
-          codeOf(set, 'write-specification'),
+          codeOf(set, 'collect-facts'),
           { root: ROOT, transport: DEVELOPMENT_TRANSPORT },
           server,
         ),
@@ -362,13 +362,13 @@ for (const set of SETS) {
       }
     });
 
-    it('a failed code-facts keeps what explain-development gave and names the stage with the step to run it again', async () => {
+    it('a failed code-facts keeps what development-overview gave and names the stage with the step to run it again', async () => {
       const { answer, server } = await specify(
         set,
         { root: ROOT },
         'code-facts',
       );
-      const explained = resultOf(server, 'explain-development');
+      const explained = resultOf(server, 'development-overview');
       assert.deepEqual(answer.facts, explained.facts);
       assert.equal(answer.index_uri, explained.index_uri);
       assert.equal(answer.tables, undefined);
@@ -394,7 +394,7 @@ for (const set of SETS) {
       );
     });
 
-    it('a failed stage inside explain-development is named, and code-facts still reads the corpus', async () => {
+    it('a failed stage inside development-overview is named, and code-facts still reads the corpus', async () => {
       const { answer, server } = await specify(
         set,
         { root: ROOT },
@@ -411,7 +411,7 @@ for (const set of SETS) {
       assert.equal(answer.call_overview_uri, undefined);
     });
 
-    it('where explain-development reads no corpus index, code-facts is named not run beside the failed corpus', async () => {
+    it('where development-overview reads no corpus index, code-facts is named not run beside the failed corpus', async () => {
       const { answer, server } = await specify(
         set,
         { packages: [PACKAGE] },
@@ -440,18 +440,18 @@ for (const set of SETS) {
       assert.equal(answer.tables, undefined);
     });
 
-    it('a failed explain-development ends it with that stage’s error: nothing else runs, nothing is written', async () => {
-      const server = new RunningServer(set, 'explain-development');
+    it('a failed development-overview ends it with that stage’s error: nothing else runs, nothing is written', async () => {
+      const server = new RunningServer(set, 'development-overview');
       const failed = assert.rejects(
-        runScript(codeOf(set, 'write-specification'), { root: ROOT }, server),
+        runScript(codeOf(set, 'collect-facts'), { root: ROOT }, server),
         (thrown: unknown) => {
           assert.ok(thrown instanceof Error);
           const prefix = 'the script failed: ';
           assert.ok(thrown.message.startsWith(prefix), thrown.message);
           assert.deepEqual(JSON.parse(thrown.message.slice(prefix.length)), {
-            script: `${LIBRARY}explain-development.js`,
+            script: `${LIBRARY}development-overview.js`,
             state: 'failed',
-            error: { message: 'explain-development failed in the fixture' },
+            error: { message: 'development-overview failed in the fixture' },
           });
           return true;
         },
@@ -459,7 +459,7 @@ for (const set of SETS) {
       await failed;
       assert.deepEqual(
         runsAsked(set, server).map(([uri]) => uri),
-        [`${LIBRARY}explain-development.js`],
+        [`${LIBRARY}development-overview.js`],
       );
       assert.equal(
         server.calls.some((call) => isStoreCall(call.name, call.args, 'write')),
@@ -469,15 +469,15 @@ for (const set of SETS) {
   });
 }
 
-describe('write-specification in the catalog', () => {
+describe('collect-facts in the catalog', () => {
   for (const served of [{}, { set: compactSet }]) {
-    it(`listed where its runs reach two levels down, not at depth 1, where explain-development is (${served.set === undefined ? 'core' : 'compact'})`, async () => {
+    it(`listed where its runs reach two levels down, not at depth 1, where development-overview is (${served.set === undefined ? 'core' : 'compact'})`, async () => {
       const library = scriptLibraryProvider();
       const uris = async (nestingDepth: number): Promise<string[]> =>
         library
           .list(await viewOf({ ...served, nestingDepth }))
           .map((entry) => entry.uri);
-      const explain = `${LIBRARY}explain-development.js`;
+      const explain = `${LIBRARY}development-overview.js`;
       assert.ok((await uris(1)).includes(explain));
       assert.equal((await uris(1)).includes(URI), false);
       assert.ok((await uris(2)).includes(URI));
@@ -491,10 +491,10 @@ describe('write-specification in the catalog', () => {
       const deep = await viewOf({ ...served, nestingDepth: 2 });
       const catalog = library.read('mcp-abap://library/analysis', deep);
       assert.ok(catalog !== undefined);
-      assert.ok(catalog.text.includes('\n## write-specification\n'));
+      assert.ok(catalog.text.includes('\n## collect-facts\n'));
       assert.ok(
         catalog.text.includes(
-          '## composition: write-specification, explain-development, code-facts\n',
+          '## composition: collect-facts, development-overview, code-facts\n',
         ),
       );
       assert.ok(

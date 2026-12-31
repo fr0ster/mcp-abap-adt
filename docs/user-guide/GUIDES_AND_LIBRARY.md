@@ -267,10 +267,10 @@ another script's result declares the kind it takes with `"dataKind"` in `@input`
 declares each kind it stores with `@stores <kind>` ([the tags](../../script-library/README.md#the-header));
 its catalog block names those (`- Stores: \`corpus-index\``). Kinds are short kebab-case names; one
 may name a part of that data (`code-facts.enhancement_calls`) where an arg takes only that. Two kinds
-today: `development` (`development_uri`), stored by `development`, `explain-development` and
-`write-specification`, taken by the `development` arg of `corpus`, `call-graph`, `dependency-graph`
+today: `development` (`development_uri`), stored by `development`, `development-overview` and
+`collect-facts`, taken by the `development` arg of `corpus`, `call-graph`, `dependency-graph`
 and `impact`; and `corpus-index` (`index_uri`), stored by `corpus`, `examine-change`,
-`explain-development` and `write-specification`, taken by the `index` arg of `call-graph`,
+`development-overview` and `collect-facts`, taken by the `index` arg of `call-graph`,
 `code-facts`, `dependency-graph`, `excerpt` and `impact` — in core and compact. Data of a kind not
 yet at hand comes from a script that stores it, in an earlier call. Nothing checks a kind at a run:
 it is words for the model. A test of the library fails where an arg that takes another script's
@@ -329,9 +329,9 @@ needs no further read. Four of the workaround scripts (`read-callers`, `read-enh
 
 Nine scripts: `development`, `corpus`, `dependency-graph`, `call-graph`, `code-facts`, `excerpt`, `impact`, `classes` and `read-sapscript-form` (a SAPscript form whole and the texts it includes, answered `{ summary, data }`), each in a core and a compact version
 (the compact `corpus` reads through `HandlerSearch` `package_tree` and `HandlerRead`), and one composing script per use
-case that runs them in one run — `explain-development` and `examine-change` —, listed only where a
-script may run a script (a nesting depth of at least 1), and `write-specification`, which runs
-`explain-development` and `code-facts` and is listed where the nesting depth is at least 2 (the default is 3). The catalog
+case that runs them in one run — `development-overview` and `examine-change` —, listed only where a
+script may run a script (a nesting depth of at least 1), and `collect-facts`, which runs
+`development-overview` and `code-facts` and is listed where the nesting depth is at least 2 (the default is 3). The catalog
 `mcp-abap://library/analysis` carries the text below.
 
 Scripts that analyse ABAP code without bringing it into the conversation. Each reads what it needs,
@@ -996,7 +996,7 @@ without one), the last two with the
 `user` and the addresses of its `usages`; and the gaps of the corpus index or the development it was
 given, as they state them.
 
-#### explain-development
+#### development-overview
 
 Give one scope. For a report, class or function module, give its `root` to read the
 object and what it reaches; `depth` (with `root` only) bounds the hops as `corpus` takes it, and
@@ -1062,25 +1062,27 @@ gaps say which lines are missing.
 
 Every answer has its counts and `runs_uri`, and the reverse graph URI (`graph_uri`) where `impact`
 finished — its parts (`graph_parts`) where the store refused it whole; the facts are the same. The root branch also returns the corpus URIs; where `impact` fails, they stand without a
-`graph_uri`, with `failed` and `gaps` as `explain-development` has them.
+`graph_uri`, with `failed` and `gaps` as `development-overview` has them.
 
-#### write-specification
+#### collect-facts
 
-Use it to write a specification of an existing development. Give one scope, as `explain-development`
+It collects the facts the code shows and writes no document: what the object is and uses, and a table
+each of its inputs, database tables, messages, authorization checks, calls, outputs, events, conditions
+and screens, every row with its include and line. Give one scope, as `development-overview`
 takes it: `root` for a report, class, function group or function module, `packages` (with
 `transports` optionally) for a development, or `transport` for the objects of one request. The script
-runs `explain-development`, then `code-facts` on the corpus index it answered, and answers both.
+runs `development-overview`, then `code-facts` on the corpus index it answered, and answers both.
 
 With `root`, `depth` defaults to 0: the object with its includes, not the development around it. Give
 `depth: 1` to read what the root calls as well, more for further hops: what a report puts out, reads
 or checks inside the function modules, classes and programs it calls is found from 1 on. So one start
 with `root` and `depth: 1` answers where a report shows a list or an ALV: the table `outputs` (see
-`code-facts`), its URI in `resources`. `depth` applies with `root` only. `packages` and `transport` read as `explain-development` reads them.
+`code-facts`), its URI in `resources`. `depth` applies with `root` only. `packages` and `transport` read as `development-overview` reads them.
 
 Its `data` is `objects`, those of the corpus, and beside it the rows of each table, by its name. Its `summary`
 opens with `unread`, what neither stage read, and has:
 
-- `facts`, the overview `explain-development` answers — what it is, what it consists of, its entry
+- `facts`, the overview `development-overview` answers — what it is, what it consists of, its entry
   points, what it uses, its enhancements and what is not known;
 - `tables`, the code facts — `overview_uri` to read first, `facts_uri`, `gaps_uri` where something
   is missing, `rows` by table and `evidence`, how far they go;
@@ -1092,17 +1094,17 @@ are yours: conclude them from the tables, and take the lines each claim rests on
 The script creates nothing in SAP.
 
 A stage that fails does not take the other's results with it: `failed` names it with its error, and
-`next` has the step that runs it again. Where `explain-development` reads no corpus index,
-`code-facts` is named in `failed` with the state `not run`. Where `explain-development` fails, the
+`next` has the step that runs it again. Where `development-overview` reads no corpus index,
+`code-facts` is named in `failed` with the state `not run`. Where `development-overview` fails, the
 script ends with its error.
 
-#### composition: write-specification, explain-development, code-facts
+#### composition: collect-facts, development-overview, code-facts
 
-`write-specification` passes its scope to `explain-development` as given, with `root` its `depth`
+`collect-facts` passes its scope to `development-overview` as given, with `root` its `depth`
 (0 when not given), then the corpus index
-`explain-development` answered (`index_uri`) to `code-facts`.
+`development-overview` answered (`index_uri`) to `code-facts`.
 
-#### composition: explain-development, development, corpus, call-graph, dependency-graph
+#### composition: development-overview, development, corpus, call-graph, dependency-graph
 
 The package branch passes the development inventory URI to the corpus. All scopes
 pass the corpus index URI to both graphs.
@@ -2088,7 +2090,7 @@ and no library script for something the server does not serve:
   launches the run and reads what it stored;
 - **a nesting depth of 0**: neither `analysis-explain-development-script` nor `analysis-examine-change-script` (their composing
   script runs scripts by URI); the eight per-script prompts stay;
-- **a nesting depth below 2**: no `analysis-write-specification-script` (its script runs `explain-development`, which runs
+- **a nesting depth below 2**: no `analysis-write-specification-script` (its script runs `development-overview`, which runs
   scripts in turn);
 - **`cloud`, or no system kind stated**: no `customizing`, `logs`, `texts`, `field-catalog`,
   `transport-keys` or `version-history` prompt (function modules checked on premise only), and no

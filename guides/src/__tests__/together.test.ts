@@ -94,7 +94,7 @@ describe('running together: the instructions say it, the pages hold no paragraph
           .filter((line) => line.startsWith('- Stores: '));
       assert.deepEqual(stores('corpus'), ['- Stores: `corpus-index`']);
       assert.deepEqual(stores('development'), ['- Stores: `development`']);
-      assert.deepEqual(stores('explain-development'), [
+      assert.deepEqual(stores('development-overview'), [
         '- Stores: `corpus-index`, `development`',
       ]);
       assert.deepEqual(stores('excerpt'), []);

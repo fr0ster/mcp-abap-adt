@@ -232,7 +232,7 @@ export const PROMPT_ROWS: readonly PromptRow[] = [
   scriptsRow(
     'analysis',
     'explain-development',
-    'analysis/explain-development',
+    'analysis/development-overview',
     [NESTED],
     [EXCERPT_AFTER],
   ),
@@ -246,7 +246,7 @@ export const PROMPT_ROWS: readonly PromptRow[] = [
   scriptsRow(
     'analysis',
     'write-specification',
-    'analysis/write-specification',
+    'analysis/collect-facts',
     [NESTED],
     [SPECIFICATION_AFTER, EXCERPT_AFTER],
   ),

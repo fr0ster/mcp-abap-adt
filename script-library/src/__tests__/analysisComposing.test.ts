@@ -184,7 +184,7 @@ const USE_CASES: readonly {
   readonly runs: readonly string[];
 }[] = [
   {
-    name: 'explain-development',
+    name: 'development-overview',
     args: { packages: [PACKAGE] },
     runs: ['development', 'corpus', 'call-graph', 'dependency-graph'],
   },
@@ -198,7 +198,7 @@ const USE_CASES: readonly {
 for (const set of SETS) {
   describe(`analysis/${set}: the composing scripts`, () => {
     it('understanding a root runs corpus from the root, then call-graph and dependency-graph on its index', async () => {
-      const { answer, server } = await useCase(set, 'explain-development', {
+      const { answer, server } = await useCase(set, 'development-overview', {
         root: ROOT,
       });
       const corpus = resultOf(server, 'corpus');
@@ -245,7 +245,7 @@ for (const set of SETS) {
 
     it('understanding a root with depth passes the depth to corpus; without it, corpus gets none', async () => {
       for (const depth of [0, 2]) {
-        const { server } = await useCase(set, 'explain-development', {
+        const { server } = await useCase(set, 'development-overview', {
           root: ROOT,
           depth,
         });
@@ -298,7 +298,7 @@ for (const set of SETS) {
     });
 
     it('documenting a package runs development, corpus on it, then call-graph and dependency-graph on its index', async () => {
-      const { answer, server } = await useCase(set, 'explain-development', {
+      const { answer, server } = await useCase(set, 'development-overview', {
         packages: [PACKAGE],
       });
       const development = stringOf(
@@ -317,7 +317,7 @@ for (const set of SETS) {
       assert.equal(answer.runs, 4);
       holdsNoSource(answer);
       // Transports given: passed on as they are.
-      const given = await useCase(set, 'explain-development', {
+      const given = await useCase(set, 'development-overview', {
         packages: [PACKAGE],
         transports: [DEVELOPMENT_TRANSPORT],
       });
@@ -328,7 +328,7 @@ for (const set of SETS) {
     });
 
     it('documents a transport without requiring packages', async () => {
-      const { answer, server } = await useCase(set, 'explain-development', {
+      const { answer, server } = await useCase(set, 'development-overview', {
         transport: DEVELOPMENT_TRANSPORT,
       });
       assert.deepEqual(runsAsked(set, server)[0], [
@@ -341,17 +341,17 @@ for (const set of SETS) {
 
     for (const { name, args, message } of [
       {
-        name: 'explain-development',
+        name: 'development-overview',
         args: { root: ROOT, packages: [PACKAGE] },
         message: 'Give one of root, packages or transport.',
       },
       {
-        name: 'explain-development',
+        name: 'development-overview',
         args: { packages: [PACKAGE], depth: 0 },
         message: 'depth: only applies with root',
       },
       {
-        name: 'explain-development',
+        name: 'development-overview',
         args: { transport: 'K900001', depth: 1 },
         message: 'depth: only applies with root',
       },
@@ -491,12 +491,12 @@ for (const set of SETS) {
 
     for (const { name, args, label } of [
       {
-        name: 'explain-development',
+        name: 'development-overview',
         args: { root: ROOT },
         label: 'PROG ZROOT / object explanation',
       },
       {
-        name: 'explain-development',
+        name: 'development-overview',
         args: { packages: [PACKAGE] },
         label: `DEVC ${PACKAGE} / development documentation`,
       },

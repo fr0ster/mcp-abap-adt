@@ -513,10 +513,7 @@ describe('RuntimeListFeeds — dumps', () => {
     const answered = body(result);
     assert.equal(answered.count, 120);
     assert.equal(answered.next_to, 'T2');
-    assert.deepStrictEqual(answered.entries[0], {
-      dump_id: 'ID0%20X',
-      id: entryId(0),
-    });
+    assert.deepStrictEqual(answered.entries[0], { dump_id: 'ID0%20X' });
   });
 
   it('refuses a dumps filter on another feed rather than dropping it', async () => {

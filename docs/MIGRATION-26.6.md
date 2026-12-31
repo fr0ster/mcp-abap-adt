@@ -573,7 +573,11 @@ more columns, `service` and `program`); otherwise the answer opens with `# parti
 service's technical name.
 
 A dumps row answers `dump_id`, `updated`, `runtime_error`, `program` (the terminated program), `user` and `title`.
-The dumps entries at `medium` and `full` (`RuntimeListFeeds`, `HandlerFeed` `list`) changed keys: `author` is now
+The list of dumps (`RuntimeListFeeds`, `HandlerFeed` `list`) answers a line for each dump at `medium`, as at `terse`;
+JSON entries come at `full`. There `id` and `link` are gone: both held the `dump_id` inside an address, and `dump_id` is
+what reads a dump. An empty `content` is left out.
+
+The dumps entries at `full` changed keys: `author` is now
 `user` and `category` is now `runtime_error` — the same values, the old keys gone — and `program` is new (the
 feed's second category). A consumer that read `author` or `category` of a dumps entry reads `user` and
 `runtime_error` instead; the list of every category term is not answered. The other feeds' entries keep `author`

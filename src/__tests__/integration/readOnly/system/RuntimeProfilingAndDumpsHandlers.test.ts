@@ -63,14 +63,8 @@ function parseTextPayload(result: any): any {
 }
 
 function extractDumpIdFromFeedEntry(entry: any): string {
-  // The dump id lives in the feed entry `id` (the `link` field is empty in the
-  // runtime-dumps feed). The path is `/runtime/dumps/<id>` (plural). The id
-  // segment is URL-encoded (trailing/embedded spaces as %20) and contains no
-  // "/", so it is passed as-is — NOT decoded — to RuntimeGetDumpById, which
-  // reads `/runtime/dump/<id>` (singular) and rejects ids containing "/".
-  const source = String(entry?.id ?? entry?.link ?? '');
-  const match = source.match(/\/runtime\/dumps\/(.+)$/);
-  return match ? match[1] : '';
+  // `dump_id` is what RuntimeGetDumpById takes, URL-encoded as SAP sent it.
+  return String(entry?.dump_id ?? '');
 }
 
 function extractDumpIdsFromFeedEntries(entries: any[]): string[] {

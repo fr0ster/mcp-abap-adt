@@ -784,11 +784,13 @@ export const TOOL_DEFINITION = {
  * A dump entry as the dumps feed answers it: the entry, its id, and what its
  * categories and author name — the runtime error, the terminated program
  * (`IFeedEntry.terms`, in SAP's order) and the user. The entry's `author`
- * and `category` are those values again, so they are answered once, by
- * these names.
+ * and `category` are those values again, and its `id` and `link` the address
+ * its `dump_id` ends, so each is answered once, by these names; its `content`
+ * is empty in the feed and answered only where it is not.
  */
-interface DumpEntry extends Omit<IFeedEntry, 'terms' | 'author' | 'category'> {
+interface DumpEntry extends Pick<IFeedEntry, 'title' | 'updated'> {
   readonly dump_id: string;
+  readonly content?: string | undefined;
   readonly runtime_error?: string | undefined;
   readonly program?: string | undefined;
   readonly user?: string | undefined;
@@ -796,14 +798,15 @@ interface DumpEntry extends Omit<IFeedEntry, 'terms' | 'author' | 'category'> {
 
 /** A dumps feed entry as answered: its id, runtime error, terminated program and user beside it. */
 function dumpEntryOf(entry: IFeedEntry): DumpEntry {
-  const { terms, author: _author, category: _category, ...rest } = entry;
-  const [runtimeError, program] = terms ?? [];
+  const [runtimeError, program] = entry.terms ?? [];
   return {
     dump_id: dumpIdOf(entry.id),
     ...(runtimeError === undefined ? {} : { runtime_error: runtimeError }),
     ...(program === undefined ? {} : { program }),
     ...(entry.author === undefined ? {} : { user: entry.author }),
-    ...rest,
+    title: entry.title,
+    updated: entry.updated,
+    ...(entry.content === '' ? {} : { content: entry.content }),
   };
 }
 
@@ -882,9 +885,10 @@ export function terseFeedText(shown: FeedShown): Written<string> {
 const FEED_ANSWERS: ListAnswerTable<FeedShown, string | object> = {
   terse: terseFeedText,
   // The feed's answer whole, as it is: complete by construction — the
-  // Gateway errors one line each, as at terse; full holds every field read.
+  // Gateway errors and the dumps one line each, as at terse; full holds every
+  // field read.
   medium: (shown) =>
-    shown.feed === 'gateway_errors'
+    shown.feed === 'gateway_errors' || shown.feed === 'dumps'
       ? terseFeedText(shown)
       : writeWhole(shown.answered),
   full: (shown) => shown.answered,

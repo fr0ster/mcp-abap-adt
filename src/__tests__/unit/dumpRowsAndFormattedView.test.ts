@@ -159,7 +159,27 @@ describe('a dumps feed row', () => {
         ],
       ],
     );
-    assert.equal(body.entries[0].terms, undefined);
+    // Its id once: neither the entry's `id` nor its `link`, the id again.
+    assert.deepStrictEqual(Object.keys(body.entries[0]), [
+      'dump_id',
+      'runtime_error',
+      'program',
+      'user',
+      'title',
+      'updated',
+    ]);
+  });
+
+  it('is one line at medium too, as at terse', async () => {
+    const listed = async (detail: 'terse' | 'medium') =>
+      textOf(
+        await handleRuntimeListFeedPage(
+          connectionOf().context,
+          { feed_type: 'dumps', top: 3, detail },
+          'HandlerFeed',
+        ),
+      );
+    assert.equal(await listed('medium'), await listed('terse'));
   });
 });
 

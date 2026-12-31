@@ -224,8 +224,8 @@ const FIELDS_IN_CALL = {
     takes: ['display_id', 'from', 'count', 'detail'],
     needs: ['display_id'],
   },
-  // Read whole at every level, so no detail.
-  atc_customizing: { takes: [], needs: [] },
+  // Read whole at every level; the shared `detail` is taken and changes nothing.
+  atc_customizing: { takes: ['detail'], needs: [] },
   atc_variants: {
     takes: ['name', 'max_results', 'detail'],
     needs: ['name'],

@@ -208,7 +208,7 @@ function cases(binary: Binary): void {
       variant: name,
       configurations: [],
       run_series: 0,
-      results: { count: 0 },
+      results: { count: 0, users: 0 },
       worklists: { count: 0 },
       inspections: 0,
       stands_for: [],

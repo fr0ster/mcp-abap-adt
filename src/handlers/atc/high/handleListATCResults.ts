@@ -84,7 +84,19 @@ export const ATC_RESULTS_LISTS: RowSchemas<AtcResultListReading> = {
 };
 
 /** The head the result listing opens with. */
-export const ATC_RESULTS_HEADS = [headShape('count', 'how many there are')];
+export const ATC_RESULTS_HEADS = [
+  headShape('window', 'which results are listed, where no age was given'),
+  headShape('count', 'how many there are'),
+];
+
+/**
+ * What a list asked with neither age says first: SAP then lists today alone
+ * (measured on premise, 2026-12-31: 139 results, the same as with `age_max`
+ * 0, where 805 stood within a year), so a result not in it may still exist.
+ * With `age_min` alone it lists every older one.
+ */
+const SAP_WINDOW =
+  "today's results only, SAP's default; older ones: give age_max, in days";
 
 /**
  * The ATC results the system holds, newest first as SAP sends them.
@@ -137,7 +149,9 @@ export const TOOL_DEFINITION = {
       .int({ error: AGE_MAX_WORDS })
       .min(0, { error: AGE_MAX_WORDS })
       .optional()
-      .describe('Oldest age to list, in days.'),
+      .describe(
+        "Oldest age to list, in days; with neither age SAP lists today's results only.",
+      ),
     ...DETAIL_SHAPE,
   }),
 } as const;
@@ -165,8 +179,23 @@ export async function handleListATCResults(
         analyse: analyseException,
       }),
     (document) =>
-      listAnswerAt(RESULTS_ANSWERS, levelOf(args))(String(document ?? '')),
+      listAnswerAt(
+        RESULTS_ANSWERS,
+        levelOf(args),
+      )({
+        document: String(document ?? ''),
+        window:
+          args.age_min === undefined && args.age_max === undefined
+            ? SAP_WINDOW
+            : undefined,
+      }),
   );
+}
+
+/** SAP's document, and the window it chose itself; `undefined` where the call gave one. */
+interface ListedResults {
+  readonly document: string;
+  readonly window: string | undefined;
 }
 
 /**
@@ -174,23 +203,33 @@ export async function handleListATCResults(
  * per result, written by the listing writer; medium and full every field
  * read, as JSON; raw the document as SAP sent it.
  */
-const RESULTS_ANSWERS: ListAnswerTable<string, string | object> = {
-  terse: (document) => {
+const RESULTS_ANSWERS: ListAnswerTable<ListedResults, string | object> = {
+  terse: ({ document, window }) => {
     const reading = parseAtcResultList(document);
     return writeListing({
       declaration: TOOL_DEFINITION.listing[declared],
-      heads: [{ head: 'count', value: String(reading.results.length) }],
+      heads: [
+        ...(window === undefined
+          ? []
+          : [{ head: 'window' as const, value: window }]),
+        { head: 'count' as const, value: String(reading.results.length) },
+      ],
       reading,
     });
   },
   // The reading whole, as full gives it: complete by construction.
-  medium: (document) => writeWhole(atcResultListAnswer(document)),
+  medium: (listed) => writeWhole(atcResultListAnswer(listed)),
   full: atcResultListAnswer,
-  raw: (document) => document,
+  raw: ({ document }) => document,
 };
 
-/** What the list answers: how many results, and each result. */
-export function atcResultListAnswer(document: string) {
+/** What the list answers: the window SAP chose, how many results, and each result. */
+function atcResultListAnswer({ document, window }: ListedResults) {
   const { results } = parseAtcResultList(document);
-  return { success: true, result_count: results.length, results };
+  return {
+    success: true,
+    ...(window === undefined ? {} : { window }),
+    result_count: results.length,
+    results,
+  };
 }

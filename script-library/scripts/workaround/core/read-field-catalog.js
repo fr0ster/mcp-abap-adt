@@ -5,10 +5,11 @@
  * not read said first in the summary.
  * @input {
  *   "type": "object",
- *   "description": "Reads the field catalog of tables, structures and database views: each field's position, offset, domain, check table, internal type and lengths, conversion exit, lowercase flag, labels and fixed values, added to the resolved field list of GetDdicFields. Each object is read by the routes in this order, each only for what the ones before it did not give: the field list by GetDdicFields, read for every object side by side; then the dictionary tables by the SQL read where the server serves it (--enable-data-tools): DD03L joined with DD04L, DD04T and DD03T in one read for every object (positions, domains, check tables, internal types and lengths, references, output lengths, conversion exits, lowercase flags, labels), and DD07L with DD07T in one more for the fixed values; then, for what is still unread — the offsets always, which no table holds —, DDIF_FIELDINFO_GET (ALL_TYPES and DO_NOT_WRITE: it writes nothing) over RFC where the run's RFC destination allows it (one call per object, and one per field for fixed values the SQL read did not give); else the same module inside one temporary helper class for every object still lacking, only where the server allows temporary objects (--allow-workaround): created in the package and under the name the server gives (the server's prefix, RFD_ and 8 hex digits), run as the user, its result read from its console output, and deleted at the end, also when a step failed. Without language the labels are read in the logon language: the SQL read finds it by matching the field list's texts in DD04T. A route refused for one object or one kind of fact leaves the others read.",
+ *   "description": "Reads the field catalog of tables, structures and database views: each field's position, offset, domain, check table, internal type and lengths, conversion exit, lowercase flag, labels and fixed values, added to the resolved field list of GetDdicFields. Each object is read by the routes in this order, each only for what the ones before it did not give: the field list by GetDdicFields, read for every object side by side; then the dictionary tables by the SQL read where the server serves it (--enable-data-tools): DD03L joined with DD04L, DD04T and DD03T in one read for every object (positions, domains, check tables, internal types and lengths, references, output lengths, conversion exits, lowercase flags, labels), and DD07L with DD07T in one more for the fixed values; then, for what is still unread — the offsets always, which no table holds —, DDIF_FIELDINFO_GET (ALL_TYPES and DO_NOT_WRITE: it writes nothing) over RFC where the run's RFC destination allows it (one call per object, and one per field for fixed values the SQL read did not give); else the same module inside one temporary helper class, only where the server allows temporary objects (--allow-workaround), for every object whose offsets are asked with offsets: true or whose catalog the SQL read did not give: created in the package and under the name the server gives (the server's prefix, RFD_ and 8 hex digits), run as the user, its result read from its console output, and deleted at the end, also when a step failed. Without language the labels are read in the logon language: the SQL read finds it by matching the field list's texts in DD04T. A route refused for one object or one kind of fact leaves the others read.",
  *   "properties": {
  *     "objects": {"type": "array", "items": {"type": "string"}, "description": "The tables, structures or database views."},
- *     "language": {"type": "string", "description": "The one-letter SAP language key of the labels and fixed value texts (default the logon language)."}
+ *     "language": {"type": "string", "description": "The one-letter SAP language key of the labels and fixed value texts (default the logon language)."},
+ *     "offsets": {"type": "boolean", "description": "true: read the offsets also where only a temporary helper class gives them (default false: then they are read over RFC, else said unread)."}
  *   },
  *   "required": ["objects"]
  * }
@@ -32,7 +33,7 @@
  * @rfc [DDIF_FIELDINFO_GET]
  * @route adt+sql: tool GetDdicFields, tool GetSqlQuery; when the components with their positions, domains, check tables, internal types and lengths, conversion exits, labels and fixed values
  * @route adt+rfc: tool GetDdicFields, rfc DDIF_FIELDINFO_GET; when the offsets, and what the SQL read leaves open
- * @route adt+temporary-class: tool GetDdicFields, temporary-class; when the offsets, and what the routes before it leave open
+ * @route adt+temporary-class: tool GetDdicFields, temporary-class; when the offsets asked with offsets: true, and a catalog the routes before it leave open
  * @tables DD03L, DD03T, DD04L, DD04T, DD07L, DD07T
  * @kind onprem
  * @set core
@@ -84,11 +85,27 @@ if (args.language !== undefined) {
   if (language.length !== 1 || language === "'" || language < ' ') throw new Error('language must be a one-letter SAP language key (E, D, …)');
 }
 
+/** Whether the offsets are worth a temporary class: only where the caller says so. */
+const offsetsAsked = args.offsets === true;
+
 /** Where and under which name a temporary helper class may be created: the server's rule (`mcp.temporaryObjects`). */
 const temporary = mcp.temporaryObjects;
 
 /** The module that reads the catalog, over RFC or inside the helper class. */
 const MODULE = 'DDIF_FIELDINFO_GET';
+
+/** The internal types that hold characters: two bytes each. */
+const CHARACTER_TYPES = ['C', 'N', 'D', 'T'];
+
+/**
+ * The internal length in bytes, of a DD03L row. DD03L keeps it in characters
+ * for a table last activated before Unicode (measured on premise, 2026-12-31:
+ * 9 of 1063 fields), so a character field's comes from its length.
+ */
+function bytesOf(row) {
+  const stored = cell(row, 'INTLEN');
+  return CHARACTER_TYPES.includes(cell(row, 'INTTYPE')) ? String(numberOf(cell(row, 'LENG')) * 2) : stored;
+}
 
 /** Whether the module can be called over RFC here: an RFC destination whose allow list holds it. */
 const overRfc = mcp.rfc.connected && mcp.rfc.modules.includes(MODULE);
@@ -281,17 +298,21 @@ async function logonLanguage(lists) {
     }
   }
   if (pairs.length === 0) return { why: 'no field list shows a data element with its text, from which the logon language is told' };
-  const conditions = pairs.map((pair) => `( rollname = ${literal(pair.element)} AND ddtext = ${literal(pair.text)} )`).join(' OR ');
-  const read = await sqlRows(`SELECT rollname, ddlanguage FROM dd04t WHERE as4local = 'A' AND ( ${conditions} )`, pairs.length * 4, 0, 'the logon language (DD04T)');
+  // The texts are compared here, not in the statement: SAP refuses a longer statement with texts of several words in it (measured, 2026-12-31).
+  const elements = pairs.map((pair) => literal(pair.element)).join(', ');
+  const read = await sqlRows(`SELECT rollname, ddlanguage, ddtext FROM dd04t WHERE as4local = 'A' AND rollname IN ( ${elements} )`, pairs.length * 40, 0, 'the logon language (DD04T)');
   if (read.refused !== undefined) return { refused: read.refused };
   const languages = new Map();
   for (const row of read.rows) {
+    const element = cell(row, 'ROLLNAME');
+    const text = cell(row, 'DDTEXT');
+    if (!pairs.some((pair) => pair.element === element && pair.text.trimEnd() === text)) continue;
     const key = cell(row, 'DDLANGUAGE');
-    const elements = languages.get(key) ?? new Set();
-    elements.add(cell(row, 'ROLLNAME'));
-    languages.set(key, elements);
+    const found = languages.get(key) ?? new Set();
+    found.add(element);
+    languages.set(key, found);
   }
-  const matching = [...languages.entries()].filter(([, elements]) => elements.size === pairs.length).map(([key]) => key);
+  const matching = [...languages.entries()].filter(([, found]) => found.size === pairs.length).map(([key]) => key);
   if (matching.length === 1) return { language: matching[0] };
   return { why: matching.length === 0 ? 'DD04T holds the field list texts in no one language' : `the field list texts are in DD04T in several languages (${matching.join(', ')})` };
 }
@@ -337,7 +358,7 @@ async function dictionaryFields(labelLanguage, expected) {
       open.length = level + 1;
       const raw = {
         position: cell(row, 'POSITION'), keyflag: cell(row, 'KEYFLAG'), rollname: cell(row, 'ROLLNAME'), domname: cell(row, 'DOMNAME'),
-        checktable: cell(row, 'CHECKTABLE'), inttype: cell(row, 'INTTYPE'), intlen: cell(row, 'INTLEN'), reftable: cell(row, 'REFTABLE'),
+        checktable: cell(row, 'CHECKTABLE'), inttype: cell(row, 'INTTYPE'), intlen: bytesOf(row), reftable: cell(row, 'REFTABLE'),
         reffield: cell(row, 'REFFIELD'), datatype: cell(row, 'DATATYPE'), leng: cell(row, 'LENG'), decimals: cell(row, 'DECIMALS'),
         outputlen: cell(row, 'OUTPUTLEN'), convexit: cell(row, 'CONVEXIT'), lowercase: cell(row, 'LOWERCASE'),
         scrtext_s: cell(row, 'SCRTEXT_S'), scrtext_m: cell(row, 'SCRTEXT_M'), scrtext_l: cell(row, 'SCRTEXT_L'), reptext: cell(row, 'REPTEXT'),
@@ -629,6 +650,7 @@ const HOW = {
   sql: `start the server with --enable-data-tools (and, where restrictions.allowed-tables is set, allow DD03L, DD03T, DD04L, DD04T, DD07L and DD07T)`,
   rfc: `an RFC destination (--connection-type=rfc) whose rfc.allow lists ${MODULE}`,
   temporary: 'start the server with --allow-workaround',
+  ask: 'run it with offsets: true, which creates one temporary helper class and deletes it',
 };
 
 /** Why the RFC route is not there, in words. */
@@ -636,6 +658,9 @@ const noRfc = !mcp.rfc.connected ? `${MODULE} over RFC: the run's connection is 
 
 /** Why the class route is not there, in words. */
 const noClass = 'a temporary helper class: the server allows no temporary objects';
+
+/** Why no class was made where the server allows one, in words. */
+const notAsked = 'a temporary helper class: made for them only with offsets: true';
 
 const lists = await fieldLists();
 const objects = names.map((name, at) => ({ name, ...lists[at], routes: lists[at].list === undefined ? [] : ['adt'], unread: [] }));
@@ -695,10 +720,19 @@ for (const object of later) {
 let helper = {};
 // An object no earlier route found and DDIF_FIELDINFO_GET over RFC raised NOT_FOUND for is proven absent: the class would answer the same.
 const lacking = later.filter((object) => object.dfies === undefined && !(object.notFound && !object.exists));
-if (lacking.length > 0 && temporary.allowed) {
-  const ran = await catalogsInClass(lacking.map((object) => ({ name: object.name, values: object.needs.values })));
+// The class is made for the offsets only where they are asked; else for what the tables could not say of an object: its catalog, its labels or its fixed values.
+const byClass = temporary.allowed
+  ? lacking.filter((object) => offsetsAsked || sqlWhy !== undefined || (object.exists && (object.needs.catalog || object.needs.labels || object.needs.values)))
+  : [];
+for (const object of lacking) {
+  if (byClass.includes(object)) continue;
+  object.laterWhy.push(temporary.allowed ? notAsked : noClass);
+  object.askable = temporary.allowed;
+}
+if (byClass.length > 0) {
+  const ran = await catalogsInClass(byClass.map((object) => ({ name: object.name, values: object.needs.values })));
   helper = ran.helper;
-  for (const [at, object] of lacking.entries()) {
+  for (const [at, object] of byClass.entries()) {
     const catalog = ran.catalogs?.[at];
     if (catalog === undefined) object.laterWhy.push(ran.failed);
     else if (catalog.seen !== true) object.laterWhy.push(`${MODULE} in the helper class: its output names nothing of it`);
@@ -711,15 +745,14 @@ if (lacking.length > 0 && temporary.allowed) {
       object.routes.push('temporary-class');
     }
   }
-} else {
-  for (const object of lacking) object.laterWhy.push(noClass);
 }
 
-/** How the later routes are opened, for what only they give: those not there. */
-function laterHow() {
+/** How the later routes are opened for `object`, for what only they give: those not there. */
+function laterHow(object) {
   const ways = [];
   if (!overRfc) ways.push(HOW.rfc);
   if (!temporary.allowed) ways.push(HOW.temporary);
+  if (object.askable) ways.push(HOW.ask);
   return ways.length === 0 ? undefined : ways.join(', or ');
 }
 
@@ -795,7 +828,7 @@ for (const object of objects) {
     }
     const notRead = why.join('; ');
     summaryObjects.push({ name: object.name, not_read: notRead });
-    const ways = [sqlWhy === undefined ? undefined : HOW.sql, laterHow()].filter((each) => each !== undefined);
+    const ways = [sqlWhy === undefined ? undefined : HOW.sql, laterHow(object)].filter((each) => each !== undefined);
     unread.push({ object: object.name, ...gap('the object', notRead, ways.length === 0 ? undefined : ways.join(', or ')) });
     continue;
   }
@@ -804,14 +837,14 @@ for (const object of objects) {
   const laterWhy = (object.laterWhy ?? []).join('; ');
   if (object.list === undefined) object.unread.unshift(gap('the kind and the description', `the field list: ${object.failed}`));
   if (!ddif) {
-    object.unread.push(gap('the offsets', `no table holds them; ${laterWhy}`, laterHow()));
-    if (object.needs.catalog) object.unread.push(gap('positions, domains, check tables, internal types and lengths, output lengths, conversion exits, lowercase flags, labels and fixed values', `${sqlWhy ?? 'DD03L holds no active field of it'}; ${laterWhy}`, sqlWhy === undefined ? laterHow() : [HOW.sql, laterHow()].filter((each) => each !== undefined).join(', or ')));
+    object.unread.push(gap('the offsets', `no table holds them; ${laterWhy}`, laterHow(object)));
+    if (object.needs.catalog) object.unread.push(gap('positions, domains, check tables, internal types and lengths, output lengths, conversion exits, lowercase flags, labels and fixed values', `${sqlWhy ?? 'DD03L holds no active field of it'}; ${laterWhy}`, sqlWhy === undefined ? laterHow(object) : [HOW.sql, laterHow(object)].filter((each) => each !== undefined).join(', or ')));
     else {
-      if (object.needs.labels) object.unread.push(gap('the labels and the fixed value texts', `the SQL read cannot tell the logon language: ${languageWhy}; ${laterWhy}`, ['give language', laterHow()].filter((each) => each !== undefined).join(', or ')));
-      if (values.values === undefined) object.unread.push(gap('the fixed values', `${valuesWhy}; ${laterWhy}`, [HOW.sql, laterHow()].filter((each) => each !== undefined).join(', or ')));
+      if (object.needs.labels) object.unread.push(gap('the labels and the fixed value texts', `the SQL read cannot tell the logon language: ${languageWhy}; ${laterWhy}`, ['give language', laterHow(object)].filter((each) => each !== undefined).join(', or ')));
+      if (values.values === undefined) object.unread.push(gap('the fixed values', `${valuesWhy}; ${laterWhy}`, [HOW.sql, laterHow(object)].filter((each) => each !== undefined).join(', or ')));
       // DD03L leaves a substructure's and a deep component's internal type and length empty, and no table holds the output length of a field typed without a data element.
       const unsized = fields.filter((field) => field.internal_type === undefined || field.internal_length === undefined || field.output_length === undefined).map((field) => field.name);
-      if (unsized.length > 0) object.unread.push(gap(`the internal type, internal length or output length of ${unsized.length} field(s) (${unsized.join(', ')})`, `no table holds them for a substructure, a deep component or a field typed without a data element; ${laterWhy}`, laterHow()));
+      if (unsized.length > 0) object.unread.push(gap(`the internal type, internal length or output length of ${unsized.length} field(s) (${unsized.join(', ')})`, `no table holds them for a substructure, a deep component or a field typed without a data element; ${laterWhy}`, laterHow(object)));
     }
   }
   const catalog = { name: object.name };

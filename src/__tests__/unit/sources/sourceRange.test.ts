@@ -14,8 +14,10 @@
  *   in the source (`2: `; a whole source is bare), joined by LF, with no
  *   line end after the last: SAP's CRLF text is answered with LF line ends,
  *   whole or cut, and its line count is the same.
- * - Refused after the one GET: a range outside the source, whose length is
- *   known only from the answer; the refusal names the source's line count.
+ * - An end past the source ends at its last line, named with the source's
+ *   line count.
+ * - Refused after the one GET: a range that starts past the source, whose
+ *   length is known only from the answer; the refusal names its line count.
  *
  * Each case runs the served entry on `recordingConnection`: the schema
  * parse and the real adt-clients request are part of it.
@@ -193,11 +195,26 @@ for (const { tool, args, first = [] } of READERS) {
       });
     }
 
-    it('a range outside the source is refused after the one GET, naming its line count', async () => {
+    it('an end past the source answers to its last line, the same as that range', async () => {
+      const past = await read(
+        tool,
+        { ...args, start_line: 3, end_line: 6 },
+        first,
+      );
+      const exact = await read(
+        tool,
+        { ...args, start_line: 3, end_line: 5 },
+        first,
+      );
+      assert.notEqual(past.isError, true);
+      assert.equal(past.text, exact.text);
+    });
+
+    it('a range that starts past the source is refused after the one GET, naming its line count', async () => {
       const whole = await read(tool, args, first);
       const outside = await read(
         tool,
-        { ...args, start_line: 3, end_line: 6 },
+        { ...args, start_line: 6, end_line: 7 },
         first,
       );
       assert.deepStrictEqual(outside.requests, whole.requests);
@@ -228,7 +245,7 @@ it('a source ending in a line break has as many lines as it has line breaks', as
     tool: 'GetClass',
     variant: 'onprem',
     stand: 'recording',
-    args: { class_name: 'ZCL_PIN', start_line: 2, end_line: 3 },
+    args: { class_name: 'ZCL_PIN', start_line: 3 },
     answers: [{ status: 200, data: 'one\ntwo\n' }],
     expected: 'none',
   };

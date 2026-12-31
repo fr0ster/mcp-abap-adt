@@ -1034,13 +1034,14 @@ export const FIELD_TEXTS = {
     created_by: 'Whose results: a user name, or * for every user.',
     central_only: 'true lists central results only.',
     age_min: 'Youngest age to list, in days.',
-    age_max: 'Oldest age to list, in days.',
+    age_max:
+      "Oldest age to list, in days; with neither age SAP lists today's results only.",
     display_id: 'The display ID of a stored ATC result.',
     from: 'The first finding of the stored ATC result to answer, from 1. With from or count, only that range, the total first; without both, every finding.',
     count: 'How many findings to answer from from; without it, to the last.',
     name: 'Check variant name, or a pattern with *; * alone names every variant.',
     check_names:
-      'Checks to read with their parameters; absent, every check without parameters.',
+      'Checks to read with their parameters, by name or class; absent, every check without parameters.',
   },
 };
 

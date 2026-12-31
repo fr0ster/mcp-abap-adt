@@ -324,7 +324,7 @@
   },
   "ListATCResults": {
    "description": "c925ced7fd0193e4501680322815d68077c3958b506043fe0ba4f019a5814894",
-   "inputSchema": "dfa46b5b9a6aa3383d04e4e7d35b44a1a2680c156ca57f4c661491faa9d2c9d3",
+   "inputSchema": "58f56a3929c8cac315d7fefd146c9b3cbd2ab9c8c27ce50a72540aa6bacbf584",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "GetATCResult": {
@@ -344,7 +344,7 @@
   },
   "GetATCChecks": {
    "description": "499de4ff0f47877496eb16e27db38eeb2f3631f769e1e618a4124f7fec14b9b7",
-   "inputSchema": "d2c9a5ee6c87a440d8a700015d18dc12fb5aa6ca9df5b145881be8f79dc77f4b",
+   "inputSchema": "f81099a16f13007d8dcfc3216e803b687e766881199fa419b2db92e3fcfe527e",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "GetCheckVariant": {

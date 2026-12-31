@@ -455,6 +455,7 @@ Read what the resolved field list of a table, a structure or a view does not sta
 - `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
 - `objects` (required): The tables, structures or database views.
 - `language`: The one-letter SAP language key of the labels and fixed value texts (default the logon language).
+- `offsets`: true: read the offsets also where only a temporary helper class gives them (default false: then they are read over RFC, else said unread).
 
 #### `workaround-transport-keys-script`
 

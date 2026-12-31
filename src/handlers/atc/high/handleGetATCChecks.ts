@@ -169,7 +169,7 @@ export const TOOL_DEFINITION = {
       .array(z.string())
       .optional()
       .describe(
-        'Checks to read with their parameters; absent: every check, without parameters.',
+        'Checks to read with their parameters, by name or class; absent: every check, without parameters.',
       ),
     ...ASSEMBLED_DETAIL_SHAPE,
   }),
@@ -229,22 +229,29 @@ async function readChecks(
       checks: all.map(({ parameters: _, ...listed }) => listed),
     });
   }
-  const byName = new Map(all.map((each) => [each.check, each]));
+  // A check variant names its checks by their classes, so a class finds its
+  // check too.
+  const found = new Map(
+    names.map((name) => [
+      name,
+      all.filter((each) => each.check === name || each.class === name),
+    ]),
+  );
   const asked: AskedCheck[] = [];
-  for (const name of names) {
-    const check = byName.get(name);
-    if (check === undefined) continue;
+  for (const check of new Set([...found.values()].flat())) {
     if (check.parameters.length === 0) {
       asked.push(check);
       continue;
     }
-    const read = await catalogue.readCheckDefaults(name, {
+    const read = await catalogue.readCheckDefaults(check.check, {
       analyse: analyseException,
     });
     if (!read.ok) return read;
     const defaults = checkParametersOf(read.getResult().value);
     if (defaults === undefined) {
-      throw new Error(`The default values of ${name} are not a JSON document.`);
+      throw new Error(
+        `The default values of ${check.check} are not a JSON document.`,
+      );
     }
     const values = new Map(defaults.map((each) => [each.name, each.value]));
     asked.push({
@@ -259,7 +266,7 @@ async function readChecks(
     });
   }
   return succeeded({
-    unknown: names.filter((name) => !byName.has(name)),
+    unknown: names.filter((name) => found.get(name)?.length === 0),
     asked,
   });
 }

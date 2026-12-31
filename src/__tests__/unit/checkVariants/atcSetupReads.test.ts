@@ -189,6 +189,23 @@ describe('GetATCChecks', () => {
     );
   });
 
+  it('a check named by its class, as a check variant names it: the same check, once', async () => {
+    const { answer, sent } = await read({
+      check_names: ['CL_CI_TEST_SELECT_TAW_A', 'CI_ANALYZE_WHERE'],
+      detail: 'medium',
+    });
+    assert.deepEqual(
+      sent.map((each) => `${each.method} ${each.url}`),
+      [TEMPLATE, DEFAULTS],
+    );
+    const { checks, unknown } = jsonOf(answer);
+    assert.equal(unknown, undefined);
+    assert.deepEqual(
+      checks.map((each: { check: string }) => each.check),
+      ['CI_ANALYZE_WHERE'],
+    );
+  });
+
   it('a name the catalogue does not hold comes first; a check without parameters costs no read more', async () => {
     const { answer, sent } = await read({
       check_names: ['NOT_THERE_X', 'SYCM_ALLOWED_ENH_TECHNOLOGY'],

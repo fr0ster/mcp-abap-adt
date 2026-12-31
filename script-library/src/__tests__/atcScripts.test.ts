@@ -27,7 +27,9 @@ const tables =
     const from = statementOf(args).split(' FROM ')[1]?.split(' ')[0] ?? '';
     const found = rows[from] ?? [];
     // SAP counts the rows a COUNT( * ) went over, not the one it answers.
-    const counted = Number(found[0]?.MADE ?? found.length);
+    const counted = statementOf(args).includes(' GROUP BY ')
+      ? found.length
+      : Number(found[0]?.MADE ?? found.length);
     return answered({ total_rows: counted, rows: found });
   };
 
@@ -266,7 +268,10 @@ for (const set of SETS) {
           CHANGED_ON: '20260502124607',
         },
       ],
-      satc_ac_resulth: [{ MADE: '22', LATEST: '20261230114915' }],
+      satc_ac_resulth: [
+        { SCHEDULED_BY: 'SAPUSER01', MADE: '5', LATEST: '20261230114915' },
+        { SCHEDULED_BY: 'SAPUSER02', MADE: '17', LATEST: '20261224080000' },
+      ],
       satc_wl_head: [{ MADE: '0', LATEST: null }],
       sciins_inf: [
         {
@@ -288,12 +293,28 @@ for (const set of SETS) {
           variant: "ZOWN'",
           configurations: ['DEFAULT_GENERATED'],
           run_series: 1,
-          results: { count: 22, latest: '2026-12-30 11:49:15 UTC' },
+          results: {
+            count: 22,
+            users: 2,
+            latest: '2026-12-30 11:49:15 UTC',
+          },
           worklists: { count: 0 },
           inspections: 1,
           stands_for: ['DEFAULT'],
         },
         data: {
+          results_by: [
+            {
+              user: 'SAPUSER02',
+              count: 17,
+              latest: '2026-12-24 08:00:00 UTC',
+            },
+            {
+              user: 'SAPUSER01',
+              count: 5,
+              latest: '2026-12-30 11:49:15 UTC',
+            },
+          ],
           run_series: [
             {
               name: 'NIGHTLY',

@@ -19,6 +19,7 @@ const EMPTY = corpusBody('atc-results-list-empty--01-results');
 async function listed(
   document: string,
   detail?: DetailLevel,
+  ages: { age_min?: number; age_max?: number } = { age_max: 30 },
 ): Promise<{ isError: boolean; text: string }> {
   const result = await handleListATCResults(
     {
@@ -27,6 +28,7 @@ async function listed(
     },
     {
       created_by: '*',
+      ...ages,
       ...(detail === undefined ? {} : { detail }),
     },
   );
@@ -134,6 +136,20 @@ describe('ListATCResults answers at each detail', () => {
       });
     });
   }
+
+  it('with neither age it says first that SAP listed today alone, and how to list further back', async () => {
+    const terse = await listed(LIST, 'terse', {});
+    assert.deepEqual(terse.text.split('\n').slice(0, 2), [
+      "# window today's results only, SAP's default; older ones: give age_max, in days",
+      '# count 6',
+    ]);
+    const json = JSON.parse((await listed(LIST, 'medium', {})).text);
+    assert.deepEqual(Object.keys(json).slice(0, 2), ['success', 'window']);
+    for (const ages of [{ age_max: 30 }, { age_min: 1 }]) {
+      const asked = JSON.parse((await listed(LIST, 'medium', ages)).text);
+      assert.equal('window' in asked, false);
+    }
+  });
 
   it('raw: the document as SAP sent it', async () => {
     const raw = await listed(LIST, 'raw');

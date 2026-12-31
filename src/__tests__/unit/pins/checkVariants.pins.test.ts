@@ -100,7 +100,7 @@ describe('onprem', () => {
       tool: 'HandlerTest',
       variant: 'onprem',
       stand: 'recording',
-      args: { action: 'atc_customizing' },
+      args: { action: 'atc_customizing', detail: 'terse' },
       answers: customizing,
       expected: [
         {

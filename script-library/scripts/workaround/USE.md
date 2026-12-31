@@ -56,7 +56,7 @@ Answers: what the resolved field list of a table, a structure or a database view
 field's position, offset, domain, check table, internal type and lengths, conversion exit, labels
 and fixed values — added to that list, for several objects in one run; what this server leaves
 unread (the offsets, which only DDIF_FIELDINFO_GET gives) comes first in the answer, with how to get
-it.
+it. The run reads; a temporary class is made for the offsets only with `offsets: true`.
 
 ## read-transport-keys
 
@@ -139,5 +139,5 @@ administrator, in transaction ATC.
 ## atc-variant-usage
 
 Answers: where a check variant is used — the ATC configurations and run series that name it, the
-inspections of the Code Inspector, and how many results were made with it, the latest named. Use it
+inspections of the Code Inspector, and how many results were made with it, by whom and when last. Use it
 before a variant is changed or deleted.

@@ -230,19 +230,19 @@ per request.
 - `created_by` — atc_results: required. Whose results: a user name, or * for every user.
 - `central_only` — atc_results: true lists central results only.
 - `age_min` — atc_results: Youngest age to list, in days.
-- `age_max` — atc_results: Oldest age to list, in days.
+- `age_max` — atc_results: Oldest age to list, in days; with neither age SAP lists today's results only.
 - `display_id` — atc_result: required. The display ID of a stored ATC result.
 - `from` — atc_result: The first finding of the stored ATC result to answer, from 1. With from or count, only that range, the total first; without both, every finding.
 - `count` — atc_result: How many findings to answer from from; without it, to the last.
 - `name` — atc_variants: required. Check variant name, or a pattern with *; * alone names every variant.
-- `check_names` — atc_checks: Checks to read with their parameters; absent, every check without parameters.
+- `check_names` — atc_checks: Checks to read with their parameters, by name or class; absent, every check without parameters.
 - `object_type` — syntax: required. The object's type.
 - `object_name` — syntax: required. The exact name of the object.
 - `parent_name` — syntax: The name of the object that holds it: the function group of a function module or include, the message class of a message, the program of a variant, the owner of text elements.
 - `version` — syntax: Of a program or a function group, omitted or "inactive" is each part as you have it, a part without an inactive version checked as active; "active" is the active main program, your other inactive parts checked too. Of any other type: "active" (default) activated, "inactive" saved, not activated.
 - `run_id` — unit_status, unit_result, cds_status, cds_result, atc_status: required. The id the run action answered.
 - `max_results` — atc_variants: The most results to answer.
-- `detail` — unit_result, cds_result, atc_findings, atc_results, atc_result, atc_variants, atc_checks: "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
+- `detail` — unit_result, cds_result, atc_findings, atc_results, atc_result, atc_customizing, atc_variants, atc_checks: "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
 - `background` — atc_findings, atc_results, atc_result: Default false: the result comes in the call, however long it takes. true: the read goes on in the background and the call answers a run_handle at once; HandlerScript run_get answers its result once, run_discard cancels the background run while it runs. Over Streamable HTTP, true needs the state_handle of a long session.
 
 ### HandlerFeed

@@ -490,7 +490,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 **Source:** `src/handlers/atc/high/handleGetATCChecks.ts`
 
 **Parameters:**
-- `check_names` (array, optional) - Checks to read with their parameters; absent: every check, without parameters.
+- `check_names` (array, optional) - Checks to read with their parameters, by name or class; absent: every check, without parameters.
 - `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
 - `envelope_handle` (string, optional) - Open read envelope handle.
 
@@ -569,7 +569,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 **Source:** `src/handlers/atc/high/handleListATCResults.ts`
 
 **Parameters:**
-- `age_max` (integer, optional) - Oldest age to list, in days.
+- `age_max` (integer, optional) - Oldest age to list, in days; with neither age SAP lists today's results only.
 - `age_min` (integer, optional) - Youngest age to list, in days.
 - `background` (boolean, optional) - false (default): the result comes in the call, however long the read takes. true: the read goes on in the background and the call answers a run_handle at once; GetBackgroundRun answers its result once, DiscardBackgroundRun cancels it while it runs. Over Streamable HTTP, true without a long session's state_handle is refused.
 - `central_only` (boolean, optional) - true lists central results only; absent lists every kind.

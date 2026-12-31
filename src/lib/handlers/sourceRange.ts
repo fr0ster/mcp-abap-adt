@@ -118,7 +118,11 @@ export function lineCountOf(source: string): number {
   return source === '' ? 0 : linesOf(source).length;
 }
 
-/** The lines of `source` that `range` names, or the refusal when it lies outside. */
+/**
+ * The lines of `source` that `range` names. An end past the source ends at
+ * its last line, which the answer names with the source's line count; a
+ * range that starts past it is refused.
+ */
 export function cutSource(
   source: string,
   range: SourceRange,
@@ -126,10 +130,10 @@ export function cutSource(
   const lines = linesOf(source);
   const count = lineCountOf(source);
   const start = range.start ?? 1;
-  const end = range.end ?? count;
-  if (start > count || end > count) {
+  const end = Math.min(range.end ?? count, count);
+  if (start > count) {
     return new Error(
-      `the range ${start}-${end} lies outside the source: the source has ${count} lines`,
+      `line ${start} lies outside the source: the source has ${count} lines`,
     );
   }
   const text = lines.slice(start - 1, end).join('\n');

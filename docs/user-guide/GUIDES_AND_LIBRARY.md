@@ -1566,8 +1566,9 @@ a route refused for one object or one kind of fact leaves the rest read:
    `DDIF_FIELDINFO_GET` (`ALL_TYPES = 'X'`, `DO_NOT_WRITE = 'X'`: it writes nothing) where the run's
    RFC destination allows it (`rfc.allow`), one call per object, and one per field for fixed values
    the SQL read did not give;
-4. **a temporary class** (`--allow-workaround`): the same module in one class for every
-   object still lacking (the server's prefix, `RFD_` and 8 hex digits), deleted at the end, also
+4. **a temporary class** (`--allow-workaround`): the same module in one class, for the offsets only
+   with `offsets: true`, and for an object whose catalog, labels or fixed values the SQL read did not
+   give (the server's prefix, `RFD_` and 8 hex digits), deleted at the end, also
    when a step failed.
 
 `ALL_TYPES = 'X'` is what lets the module read a structure with a substructure: without it SAP
@@ -1580,10 +1581,12 @@ temporary class): with the field list alone it would do no more than `GetDdicFie
 
 - **`objects`**: the tables, structures or database views.
 - **`language`** (optional): the one-letter SAP language key of the labels and fixed value texts.
+- **`offsets`** (optional): `true` reads the offsets also where only a temporary class gives them;
+  without it they are read over RFC, else said unread.
 - Example: `{ objects: ['ZMY_TABLE', 'ZMY_STRUCTURE'] }`.
 
 It returns `{ summary, data }` ([A large answer](SCRIPT_RUNS.md#a-large-answer)). `summary` opens with
-`unread` where something was not read — each `{ object, what, why, how? }`, `how` the option or
+`unread` where something was not read — each `{ object, what, why, how? }`, `how` the argument, option or
 configuration that opens a route —, then `routes`, those of all the objects, and `objects`, each `{ name, kind?, description?, fields,
 routes }`, `{ name, missing }` or `{ name, not_read }`, and `class_name`, `deleted`, `delete_failed?` where a helper class
 was created. `data` holds, per object found, `{ name, object_type?, description?, fields, includes? }`,
@@ -1966,8 +1969,8 @@ named_by, exemption_reasons, exemption_validities, changed_priorities, exemption
 #### atc-variant-usage
 
 Answers: where a check variant is used, before it is changed or deleted — the ATC configurations and
-run series that name it, the Code Inspector inspections on it, how many ATC results and worklists
-were made with it and when the latest was, and the variants it stands for (`SCICHKV_ALTER`).
+run series that name it, the Code Inspector inspections on it, how many ATC results were made with
+it, by whom and when last, how many worklists, and the variants it stands for (`SCICHKV_ALTER`).
 
 It reads with the SQL read alone (`--enable-data-tools`); without it, it is not listed. A tool that
 names the variant on each run shows only in the results it made.
@@ -1975,8 +1978,9 @@ names the variant on each run shows only in the results it made.
 - **`variant`**: the check variant's name. Example: `{ variant: 'ZMY_CHECKS' }`.
 
 It returns `{ summary, data }`: `summary` `{ unread?, routes, variant, configurations, run_series,
-results: { count, latest? }, worklists: { count, latest? }, inspections, stands_for }`; `data` the
-run series and the inspections, one by one. On premise only.
+results: { count, users, latest? }, worklists: { count, latest? }, inspections, stands_for }`; `data`
+`results_by`, each user with the count of their results and the latest, and the run series and the
+inspections, one by one. On premise only.
 
 ## On our binaries
 

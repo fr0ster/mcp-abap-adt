@@ -4183,7 +4183,8 @@ for (const set of SETS) {
         ROLLNAME: 'DE_NR',
         DOMNAME: 'DOM_NR',
         INTTYPE: 'N',
-        INTLEN: '000004',
+        // In characters, as a table last activated before Unicode keeps it: the script gives bytes.
+        INTLEN: '000002',
         DATATYPE: 'NUMC',
         LENG: '000002',
         DEPTH: '01',
@@ -4621,9 +4622,27 @@ for (const set of SETS) {
       );
     });
 
-    it('without RFC, the offsets of every object in one helper class with ALL_TYPES, which is deleted; the tables give the rest', async () => {
+    it('without RFC, the offsets nobody asked for make no class: they are said first as unread, with the argument that reads them', async () => {
       const fake = server();
       const answer = objectOf(await runScript(code(), ARGS, fake));
+      const summary = objectOf(answer.summary);
+      assert.deepEqual(summary.routes, ['adt', 'sql']);
+      assert.equal(summary.class_name, undefined);
+      assert.deepEqual(classSteps(fake), []);
+      assert.deepEqual(objectsOf(summary.unread)[0], {
+        object: 'T1',
+        what: 'the offsets',
+        why: "no table holds them; DDIF_FIELDINFO_GET over RFC: the run's connection is no RFC one; a temporary helper class: made for them only with offsets: true",
+        how: 'an RFC destination (--connection-type=rfc) whose rfc.allow lists DDIF_FIELDINFO_GET, or run it with offsets: true, which creates one temporary helper class and deletes it',
+      });
+      assert.deepEqual(objectsOf(answer.data)[0]?.fields, T1_FIELDS);
+    });
+
+    it('without RFC, the offsets of every object, asked for, in one helper class with ALL_TYPES, which is deleted; the tables give the rest', async () => {
+      const fake = server();
+      const answer = objectOf(
+        await runScript(code(), { ...ARGS, offsets: true }, fake),
+      );
       const summary = objectOf(answer.summary);
       const className = String(summary.class_name);
       assert.ok(
@@ -4897,9 +4916,10 @@ for (const set of SETS) {
         undefined,
         '',
         tables([
-          { ROLLNAME: 'DE_K', DDLANGUAGE: 'E' },
-          { ROLLNAME: 'DE_K', DDLANGUAGE: 'D' },
-          { ROLLNAME: 'DE_V', DDLANGUAGE: 'E' },
+          { ROLLNAME: 'DE_K', DDLANGUAGE: 'E', DDTEXT: 'Key' },
+          { ROLLNAME: 'DE_K', DDLANGUAGE: 'D', DDTEXT: 'Key' },
+          { ROLLNAME: 'DE_V', DDLANGUAGE: 'E', DDTEXT: 'Value' },
+          { ROLLNAME: 'DE_V', DDLANGUAGE: 'D', DDTEXT: 'Wert' },
         ]),
         { T1: LIST },
       );
@@ -4911,7 +4931,7 @@ for (const set of SETS) {
       );
       assert.ok(
         found.statements[0]?.includes(
-          "( rollname = 'DE_K' AND ddtext = 'Key' ) OR ( rollname = 'DE_V' AND ddtext = 'Value' )",
+          "WHERE as4local = 'A' AND rollname IN ( 'DE_K', 'DE_V' )",
         ),
         found.statements[0],
       );
@@ -4929,10 +4949,10 @@ for (const set of SETS) {
         undefined,
         '',
         tables([
-          { ROLLNAME: 'DE_K', DDLANGUAGE: 'E' },
-          { ROLLNAME: 'DE_K', DDLANGUAGE: 'D' },
-          { ROLLNAME: 'DE_V', DDLANGUAGE: 'E' },
-          { ROLLNAME: 'DE_V', DDLANGUAGE: 'D' },
+          { ROLLNAME: 'DE_K', DDLANGUAGE: 'E', DDTEXT: 'Key' },
+          { ROLLNAME: 'DE_K', DDLANGUAGE: 'D', DDTEXT: 'Key' },
+          { ROLLNAME: 'DE_V', DDLANGUAGE: 'E', DDTEXT: 'Value' },
+          { ROLLNAME: 'DE_V', DDLANGUAGE: 'D', DDTEXT: 'Value' },
         ]),
         { T1: LIST },
       );
@@ -4978,10 +4998,10 @@ for (const set of SETS) {
             undefined,
             '',
             tables([
-              { ROLLNAME: 'DE_K', DDLANGUAGE: 'E' },
-              { ROLLNAME: 'DE_K', DDLANGUAGE: 'D' },
-              { ROLLNAME: 'DE_V', DDLANGUAGE: 'E' },
-              { ROLLNAME: 'DE_V', DDLANGUAGE: 'D' },
+              { ROLLNAME: 'DE_K', DDLANGUAGE: 'E', DDTEXT: 'Key' },
+              { ROLLNAME: 'DE_K', DDLANGUAGE: 'D', DDTEXT: 'Key' },
+              { ROLLNAME: 'DE_V', DDLANGUAGE: 'E', DDTEXT: 'Value' },
+              { ROLLNAME: 'DE_V', DDLANGUAGE: 'D', DDTEXT: 'Value' },
             ]),
             { T1: LIST },
           ),
@@ -5020,7 +5040,7 @@ for (const set of SETS) {
       const answer = objectOf(
         await runScript(
           code(),
-          { objects: ['T1'], language: 'E' },
+          { objects: ['T1'], language: 'E', offsets: true },
           fake,
           undefined,
           {
@@ -5057,7 +5077,9 @@ for (const set of SETS) {
         tables(),
         { T1: LIST },
       );
-      const answer = objectOf(await runScript(code(), ARGS, fake));
+      const answer = objectOf(
+        await runScript(code(), { ...ARGS, offsets: true }, fake),
+      );
       const summary = objectOf(answer.summary);
       assert.equal(summary.deleted, false);
       assert.equal(
@@ -5085,7 +5107,11 @@ for (const set of SETS) {
         T1: LIST,
       });
       const answer = objectOf(
-        await runScript(code(), { objects: ['T1'], language: 'E' }, fake),
+        await runScript(
+          code(),
+          { objects: ['T1'], language: 'E', offsets: true },
+          fake,
+        ),
       );
       const summary = objectOf(answer.summary);
       const className = String(summary.class_name);

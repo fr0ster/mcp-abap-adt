@@ -488,7 +488,7 @@
   },
   "ListATCResults": {
    "description": "c925ced7fd0193e4501680322815d68077c3958b506043fe0ba4f019a5814894",
-   "inputSchema": "26bde9ad78dfb9c420894c661d8937d32394af18d61ccf8fe370aa4306520194",
+   "inputSchema": "2f3df4be3867f52fd4a22ce9cf0e7319fd84e3b4225ba50dffd6bef6be71ad1f",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "GetATCResult": {
@@ -508,7 +508,7 @@
   },
   "GetATCChecks": {
    "description": "499de4ff0f47877496eb16e27db38eeb2f3631f769e1e618a4124f7fec14b9b7",
-   "inputSchema": "b811f4b1d41f7ea6ac0f937eebb15d91dac2bcf66e94831b42568fca9008e4bc",
+   "inputSchema": "460c1bb78dd96b571113742c5566a92404bff43274534224676df47b73768b03",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "RuntimeAnalyzeProfilerTrace": {

@@ -181,7 +181,7 @@
       {
         "name": "ListATCResults",
         "description": "[read-only] Lists the ATC results the system holds for a user or for every user, newest first, within an age range in days. Runs on an ABAP session of its own and answers its result in the call. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
-        "schema": "dd88dd3beed2e3411efce17c77c937b2eb0cc5d84cb6b3cfbe8f3ae86c225165"
+        "schema": "d43f949fc95222eecf7cccacfbd18ede81aa64d88e9bd904e03fdc340b662259"
       },
       {
         "name": "GetATCResult",
@@ -201,7 +201,7 @@
       {
         "name": "GetATCChecks",
         "description": "[read-only] Reads the ATC checks a check variant can hold: all of them by category, or the named ones with their class (CLAS), parameters and default values. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
-        "schema": "b811f4b1d41f7ea6ac0f937eebb15d91dac2bcf66e94831b42568fca9008e4bc"
+        "schema": "460c1bb78dd96b571113742c5566a92404bff43274534224676df47b73768b03"
       },
       {
         "name": "GetCheckVariant",
@@ -1982,7 +1982,7 @@
       {
         "name": "HandlerTest",
         "description": "[read-only] Checks the syntax of a repository object, reads the status of an ABAP Unit test run by its id, reads the result of an ABAP Unit test run by its id, reads the status of a CDS unit test run by its id, reads the result of a CDS unit test run by its id, reads the status of an ATC run, reads an ATC run's findings, reads the stored ATC results, reads one stored ATC result with its findings, reads the system's ATC customizing with the check variant a run uses by default, lists the ATC check variants by a name pattern, reads the ATC checks a check variant can hold, the named ones with their parameters. Read a result only after its run has finished. The findings carry SAP's long texts where the worklist the result is loaded into holds them (SAP keeps that worklist seven days); otherwise the answer says first that the texts are short, and why. A finding can already be fixed. Place a finding by its message and statement: its position can be that of a later run (seen on another release). Runs on an ABAP session of its own and answers its result in the call. An ATC run's status is read in the call, on the instance's connection.",
-        "schema": "f46ac15acb77247f181c81cfaf7045e7a5018a27397226699383043777a5f72c"
+        "schema": "2dd4ccd5c285291c244b9e54c736c6c51fccb6fa845b963b2f81fbe82e195cc9"
       },
       {
         "name": "HandlerFeed",

@@ -7307,7 +7307,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       script: {
         name: 'atc-variant-usage',
         description:
-          'Reads where a check variant is used: the ATC configurations and run series that name it, how many ATC results and worklists were made with it and when the latest was, the Code Inspector inspections that use it, and the variants it stands for.',
+          'Reads where a check variant is used: the ATC configurations and run series that name it, how many ATC results were made with it, by whom and when last, its worklists, the Code Inspector inspections that use it, and the variants it stands for.',
         input: {
           types: ['object'],
           properties: [
@@ -7343,12 +7343,12 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           ],
           required: ['summary', 'data'],
           description:
-            '{ summary, data }. summary: unread first, only where a table was not read — each { what, why, how? }; routes (sql), variant, configurations (the names of the ATC configurations that run it by default), run_series and inspections (their counts), results and worklists, each { count, latest? }, and stands_for, the variant names it is the replacement of. data: run_series, each { name, title, changed_by, changed_at }, and inspections, each { name, version, user, executed }.',
+            '{ summary, data }. summary: unread first, only where a table was not read — each { what, why, how? }; routes (sql), variant, configurations (the names of the ATC configurations that run it by default), run_series and inspections (their counts), results { count, users, latest? } (users: how many users made them), worklists { count, latest? }, and stands_for, the variant names it is the replacement of. data: results_by, each { user, count, latest }, the most results first; run_series, each { name, title, changed_by, changed_at }; and inspections, each { name, version, user, executed }.',
         },
         outputSource: {
           type: 'object',
           description:
-            '{ summary, data }. summary: unread first, only where a table was not read — each { what, why, how? }; routes (sql), variant, configurations (the names of the ATC configurations that run it by default), run_series and inspections (their counts), results and worklists, each { count, latest? }, and stands_for, the variant names it is the replacement of. data: run_series, each { name, title, changed_by, changed_at }, and inspections, each { name, version, user, executed }.',
+            '{ summary, data }. summary: unread first, only where a table was not read — each { what, why, how? }; routes (sql), variant, configurations (the names of the ATC configurations that run it by default), run_series and inspections (their counts), results { count, users, latest? } (users: how many users made them), worklists { count, latest? }, and stands_for, the variant names it is the replacement of. data: results_by, each { user, count, latest }, the most results first; run_series, each { name, title, changed_by, changed_at }; and inspections, each { name, version, user, executed }.',
           properties: { summary: { type: 'object' }, data: { type: 'object' } },
           required: ['summary', 'data'],
         },
@@ -7395,10 +7395,10 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
     pieces: {
       uri: 'mcp-abap://library/workaround/atc-variant-usage.js',
       signature:
-        'atc-variant-usage(variant: string) → { summary, data } — Reads where a check variant is used: the ATC configurations and run series that name it, how many ATC results and worklists were made with it and when the latest was, the Code Inspector inspections that use it, and the variants it stands for.',
-      bytes: 8305,
+        'atc-variant-usage(variant: string) → { summary, data } — Reads where a check variant is used: the ATC configurations and run series that name it, how many ATC results were made with it, by whom and when last, its worklists, the Code Inspector inspections that use it, and the variants it stands for.',
+      bytes: 9104,
       block:
-        '## atc-variant-usage\n\nReads where a check variant is used: ATC configurations, run series and inspections that name it, and its latest results.\n\nAnswers: where a check variant is used — the ATC configurations and run series that name it, the\ninspections of the Code Inspector, and how many results were made with it, the latest named. Use it\nbefore a variant is changed or deleted.\n\n- Args: variant: string',
+        '## atc-variant-usage\n\nReads where a check variant is used: ATC configurations, run series and inspections that name it, and its latest results.\n\nAnswers: where a check variant is used — the ATC configurations and run series that name it, the\ninspections of the Code Inspector, and how many results were made with it, by whom and when last. Use it\nbefore a variant is changed or deleted.\n\n- Args: variant: string',
       run: {
         model:
           "- Run: `RunScript({ script_uri: 'mcp-abap://library/workaround/atc-variant-usage.js', args: { variant } })`",
@@ -9232,15 +9232,23 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
                   'The one-letter SAP language key of the labels and fixed value texts (default the logon language).',
               },
             },
+            {
+              name: 'offsets',
+              schema: {
+                types: ['boolean'],
+                description:
+                  'true: read the offsets also where only a temporary helper class gives them (default false: then they are read over RFC, else said unread).',
+              },
+            },
           ],
           required: ['objects'],
           description:
-            "Reads the field catalog of tables, structures and database views: each field's position, offset, domain, check table, internal type and lengths, conversion exit, lowercase flag, labels and fixed values, added to the resolved field list of GetDdicFields. Each object is read by the routes in this order, each only for what the ones before it did not give: the field list by GetDdicFields, read for every object side by side; then the dictionary tables by the SQL read where the server serves it (--enable-data-tools): DD03L joined with DD04L, DD04T and DD03T in one read for every object (positions, domains, check tables, internal types and lengths, references, output lengths, conversion exits, lowercase flags, labels), and DD07L with DD07T in one more for the fixed values; then, for what is still unread — the offsets always, which no table holds —, DDIF_FIELDINFO_GET (ALL_TYPES and DO_NOT_WRITE: it writes nothing) over RFC where the run's RFC destination allows it (one call per object, and one per field for fixed values the SQL read did not give); else the same module inside one temporary helper class for every object still lacking, only where the server allows temporary objects (--allow-workaround): created in the package and under the name the server gives (the server's prefix, RFD_ and 8 hex digits), run as the user, its result read from its console output, and deleted at the end, also when a step failed. Without language the labels are read in the logon language: the SQL read finds it by matching the field list's texts in DD04T. A route refused for one object or one kind of fact leaves the others read.",
+            "Reads the field catalog of tables, structures and database views: each field's position, offset, domain, check table, internal type and lengths, conversion exit, lowercase flag, labels and fixed values, added to the resolved field list of GetDdicFields. Each object is read by the routes in this order, each only for what the ones before it did not give: the field list by GetDdicFields, read for every object side by side; then the dictionary tables by the SQL read where the server serves it (--enable-data-tools): DD03L joined with DD04L, DD04T and DD03T in one read for every object (positions, domains, check tables, internal types and lengths, references, output lengths, conversion exits, lowercase flags, labels), and DD07L with DD07T in one more for the fixed values; then, for what is still unread — the offsets always, which no table holds —, DDIF_FIELDINFO_GET (ALL_TYPES and DO_NOT_WRITE: it writes nothing) over RFC where the run's RFC destination allows it (one call per object, and one per field for fixed values the SQL read did not give); else the same module inside one temporary helper class, only where the server allows temporary objects (--allow-workaround), for every object whose offsets are asked with offsets: true or whose catalog the SQL read did not give: created in the package and under the name the server gives (the server's prefix, RFD_ and 8 hex digits), run as the user, its result read from its console output, and deleted at the end, also when a step failed. Without language the labels are read in the logon language: the SQL read finds it by matching the field list's texts in DD04T. A route refused for one object or one kind of fact leaves the others read.",
         },
         inputSource: {
           type: 'object',
           description:
-            "Reads the field catalog of tables, structures and database views: each field's position, offset, domain, check table, internal type and lengths, conversion exit, lowercase flag, labels and fixed values, added to the resolved field list of GetDdicFields. Each object is read by the routes in this order, each only for what the ones before it did not give: the field list by GetDdicFields, read for every object side by side; then the dictionary tables by the SQL read where the server serves it (--enable-data-tools): DD03L joined with DD04L, DD04T and DD03T in one read for every object (positions, domains, check tables, internal types and lengths, references, output lengths, conversion exits, lowercase flags, labels), and DD07L with DD07T in one more for the fixed values; then, for what is still unread — the offsets always, which no table holds —, DDIF_FIELDINFO_GET (ALL_TYPES and DO_NOT_WRITE: it writes nothing) over RFC where the run's RFC destination allows it (one call per object, and one per field for fixed values the SQL read did not give); else the same module inside one temporary helper class for every object still lacking, only where the server allows temporary objects (--allow-workaround): created in the package and under the name the server gives (the server's prefix, RFD_ and 8 hex digits), run as the user, its result read from its console output, and deleted at the end, also when a step failed. Without language the labels are read in the logon language: the SQL read finds it by matching the field list's texts in DD04T. A route refused for one object or one kind of fact leaves the others read.",
+            "Reads the field catalog of tables, structures and database views: each field's position, offset, domain, check table, internal type and lengths, conversion exit, lowercase flag, labels and fixed values, added to the resolved field list of GetDdicFields. Each object is read by the routes in this order, each only for what the ones before it did not give: the field list by GetDdicFields, read for every object side by side; then the dictionary tables by the SQL read where the server serves it (--enable-data-tools): DD03L joined with DD04L, DD04T and DD03T in one read for every object (positions, domains, check tables, internal types and lengths, references, output lengths, conversion exits, lowercase flags, labels), and DD07L with DD07T in one more for the fixed values; then, for what is still unread — the offsets always, which no table holds —, DDIF_FIELDINFO_GET (ALL_TYPES and DO_NOT_WRITE: it writes nothing) over RFC where the run's RFC destination allows it (one call per object, and one per field for fixed values the SQL read did not give); else the same module inside one temporary helper class, only where the server allows temporary objects (--allow-workaround), for every object whose offsets are asked with offsets: true or whose catalog the SQL read did not give: created in the package and under the name the server gives (the server's prefix, RFD_ and 8 hex digits), run as the user, its result read from its console output, and deleted at the end, also when a step failed. Without language the labels are read in the logon language: the SQL read finds it by matching the field list's texts in DD04T. A route refused for one object or one kind of fact leaves the others read.",
           properties: {
             objects: {
               type: 'array',
@@ -9251,6 +9259,11 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
               type: 'string',
               description:
                 'The one-letter SAP language key of the labels and fixed value texts (default the logon language).',
+            },
+            offsets: {
+              type: 'boolean',
+              description:
+                'true: read the offsets also where only a temporary helper class gives them (default false: then they are read over RFC, else said unread).',
             },
           },
           required: ['objects'],
@@ -9295,7 +9308,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           },
           {
             name: 'route',
-            text: 'adt+temporary-class: tool GetDdicFields, temporary-class; when the offsets, and what the routes before it leave open',
+            text: 'adt+temporary-class: tool GetDdicFields, temporary-class; when the offsets asked with offsets: true, and a catalog the routes before it leave open',
           },
           { name: 'tables', text: 'DD03L, DD03T, DD04L, DD04T, DD07L, DD07T' },
           { name: 'kind', text: 'onprem' },
@@ -9343,7 +9356,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
             { kind: 'tool', tool: 'GetDdicFields' },
             { kind: 'temporary-class', writes: false },
           ],
-          when: 'the offsets, and what the routes before it leave open',
+          when: 'the offsets asked with offsets: true, and a catalog the routes before it leave open',
         },
       ],
       needs: [],
@@ -9354,10 +9367,10 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
     pieces: {
       uri: 'mcp-abap://library/workaround/read-field-catalog.js',
       signature:
-        "read-field-catalog(objects: string[], language?: string) → { summary, data } — Reads the field catalog of tables, structures and views — each field's offset, domain, labels and fixed values beside its list facts —; returns { summary, data }, what was not read said first in the summary.",
-      bytes: 43171,
+        "read-field-catalog(objects: string[], language?: string, offsets?: boolean) → { summary, data } — Reads the field catalog of tables, structures and views — each field's offset, domain, labels and fixed values beside its list facts —; returns { summary, data }, what was not read said first in the summary.",
+      bytes: 45166,
       block:
-        "## read-field-catalog\n\nReads the dictionary facts of each component of tables, structures and views: offsets, domains, check tables, labels and fixed values.\n\nAnswers: what the resolved field list of a table, a structure or a database view leaves out — each\nfield's position, offset, domain, check table, internal type and lengths, conversion exit, labels\nand fixed values — added to that list, for several objects in one run; what this server leaves\nunread (the offsets, which only DDIF_FIELDINFO_GET gives) comes first in the answer, with how to get\nit.\n\n- Args: objects: string[], language?: string",
+        "## read-field-catalog\n\nReads the dictionary facts of each component of tables, structures and views: offsets, domains, check tables, labels and fixed values.\n\nAnswers: what the resolved field list of a table, a structure or a database view leaves out — each\nfield's position, offset, domain, check table, internal type and lengths, conversion exit, labels\nand fixed values — added to that list, for several objects in one run; what this server leaves\nunread (the offsets, which only DDIF_FIELDINFO_GET gives) comes first in the answer, with how to get\nit. The run reads; a temporary class is made for the offsets only with `offsets: true`.\n\n- Args: objects: string[], language?: string, offsets?: boolean",
       run: {
         model:
           "- Run: `RunScript({ script_uri: 'mcp-abap://library/workaround/read-field-catalog.js', args: { objects } })`",
@@ -11193,7 +11206,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       script: {
         name: 'atc-variant-usage',
         description:
-          'Reads where a check variant is used: the ATC configurations and run series that name it, how many ATC results and worklists were made with it and when the latest was, the Code Inspector inspections that use it, and the variants it stands for.',
+          'Reads where a check variant is used: the ATC configurations and run series that name it, how many ATC results were made with it, by whom and when last, its worklists, the Code Inspector inspections that use it, and the variants it stands for.',
         input: {
           types: ['object'],
           properties: [
@@ -11229,12 +11242,12 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           ],
           required: ['summary', 'data'],
           description:
-            '{ summary, data }. summary: unread first, only where a table was not read — each { what, why, how? }; routes (sql), variant, configurations (the names of the ATC configurations that run it by default), run_series and inspections (their counts), results and worklists, each { count, latest? }, and stands_for, the variant names it is the replacement of. data: run_series, each { name, title, changed_by, changed_at }, and inspections, each { name, version, user, executed }.',
+            '{ summary, data }. summary: unread first, only where a table was not read — each { what, why, how? }; routes (sql), variant, configurations (the names of the ATC configurations that run it by default), run_series and inspections (their counts), results { count, users, latest? } (users: how many users made them), worklists { count, latest? }, and stands_for, the variant names it is the replacement of. data: results_by, each { user, count, latest }, the most results first; run_series, each { name, title, changed_by, changed_at }; and inspections, each { name, version, user, executed }.',
         },
         outputSource: {
           type: 'object',
           description:
-            '{ summary, data }. summary: unread first, only where a table was not read — each { what, why, how? }; routes (sql), variant, configurations (the names of the ATC configurations that run it by default), run_series and inspections (their counts), results and worklists, each { count, latest? }, and stands_for, the variant names it is the replacement of. data: run_series, each { name, title, changed_by, changed_at }, and inspections, each { name, version, user, executed }.',
+            '{ summary, data }. summary: unread first, only where a table was not read — each { what, why, how? }; routes (sql), variant, configurations (the names of the ATC configurations that run it by default), run_series and inspections (their counts), results { count, users, latest? } (users: how many users made them), worklists { count, latest? }, and stands_for, the variant names it is the replacement of. data: results_by, each { user, count, latest }, the most results first; run_series, each { name, title, changed_by, changed_at }; and inspections, each { name, version, user, executed }.',
           properties: { summary: { type: 'object' }, data: { type: 'object' } },
           required: ['summary', 'data'],
         },
@@ -11283,10 +11296,10 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
     pieces: {
       uri: 'mcp-abap://library/workaround/atc-variant-usage.js',
       signature:
-        'atc-variant-usage(variant: string) → { summary, data } — Reads where a check variant is used: the ATC configurations and run series that name it, how many ATC results and worklists were made with it and when the latest was, the Code Inspector inspections that use it, and the variants it stands for.',
-      bytes: 8315,
+        'atc-variant-usage(variant: string) → { summary, data } — Reads where a check variant is used: the ATC configurations and run series that name it, how many ATC results were made with it, by whom and when last, its worklists, the Code Inspector inspections that use it, and the variants it stands for.',
+      bytes: 9114,
       block:
-        '## atc-variant-usage\n\nReads where a check variant is used: ATC configurations, run series and inspections that name it, and its latest results.\n\nAnswers: where a check variant is used — the ATC configurations and run series that name it, the\ninspections of the Code Inspector, and how many results were made with it, the latest named. Use it\nbefore a variant is changed or deleted.\n\n- Args: variant: string',
+        '## atc-variant-usage\n\nReads where a check variant is used: ATC configurations, run series and inspections that name it, and its latest results.\n\nAnswers: where a check variant is used — the ATC configurations and run series that name it, the\ninspections of the Code Inspector, and how many results were made with it, by whom and when last. Use it\nbefore a variant is changed or deleted.\n\n- Args: variant: string',
       run: {
         model:
           "- Run: `HandlerScript({ action: 'run', runs: [{ script_uri: 'mcp-abap://library/workaround/atc-variant-usage.js', args: { variant } }] })`",
@@ -13087,15 +13100,23 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
                   'The one-letter SAP language key of the labels and fixed value texts (default the logon language).',
               },
             },
+            {
+              name: 'offsets',
+              schema: {
+                types: ['boolean'],
+                description:
+                  'true: read the offsets also where only a temporary helper class gives them (default false: then they are read over RFC, else said unread).',
+              },
+            },
           ],
           required: ['objects'],
           description:
-            "Reads the field catalog of tables, structures and database views: each field's position, offset, domain, check table, internal type and lengths, conversion exit, lowercase flag, labels and fixed values, added to the resolved field list of HandlerRead (part fields). Each object is read by the routes in this order, each only for what the ones before it did not give: the field list by HandlerRead (part fields), read for every object side by side; then the dictionary tables by the SQL read where the server serves it (--enable-data-tools): DD03L joined with DD04L, DD04T and DD03T in one read for every object (positions, domains, check tables, internal types and lengths, references, output lengths, conversion exits, lowercase flags, labels), and DD07L with DD07T in one more for the fixed values; then, for what is still unread — the offsets always, which no table holds —, DDIF_FIELDINFO_GET (ALL_TYPES and DO_NOT_WRITE: it writes nothing) over RFC where the run's RFC destination allows it (one call per object, and one per field for fixed values the SQL read did not give); else the same module inside one temporary helper class for every object still lacking, only where the server allows temporary objects (--allow-workaround): created in the package and under the name the server gives (the server's prefix, RFD_ and 8 hex digits), run as the user, its result read from its console output, and deleted at the end, also when a step failed. Without language the labels are read in the logon language: the SQL read finds it by matching the field list's texts in DD04T. A route refused for one object or one kind of fact leaves the others read.",
+            "Reads the field catalog of tables, structures and database views: each field's position, offset, domain, check table, internal type and lengths, conversion exit, lowercase flag, labels and fixed values, added to the resolved field list of HandlerRead (part fields). Each object is read by the routes in this order, each only for what the ones before it did not give: the field list by HandlerRead (part fields), read for every object side by side; then the dictionary tables by the SQL read where the server serves it (--enable-data-tools): DD03L joined with DD04L, DD04T and DD03T in one read for every object (positions, domains, check tables, internal types and lengths, references, output lengths, conversion exits, lowercase flags, labels), and DD07L with DD07T in one more for the fixed values; then, for what is still unread — the offsets always, which no table holds —, DDIF_FIELDINFO_GET (ALL_TYPES and DO_NOT_WRITE: it writes nothing) over RFC where the run's RFC destination allows it (one call per object, and one per field for fixed values the SQL read did not give); else the same module inside one temporary helper class, only where the server allows temporary objects (--allow-workaround), for every object whose offsets are asked with offsets: true or whose catalog the SQL read did not give: created in the package and under the name the server gives (the server's prefix, RFD_ and 8 hex digits), run as the user, its result read from its console output, and deleted at the end, also when a step failed. Without language the labels are read in the logon language: the SQL read finds it by matching the field list's texts in DD04T. A route refused for one object or one kind of fact leaves the others read.",
         },
         inputSource: {
           type: 'object',
           description:
-            "Reads the field catalog of tables, structures and database views: each field's position, offset, domain, check table, internal type and lengths, conversion exit, lowercase flag, labels and fixed values, added to the resolved field list of HandlerRead (part fields). Each object is read by the routes in this order, each only for what the ones before it did not give: the field list by HandlerRead (part fields), read for every object side by side; then the dictionary tables by the SQL read where the server serves it (--enable-data-tools): DD03L joined with DD04L, DD04T and DD03T in one read for every object (positions, domains, check tables, internal types and lengths, references, output lengths, conversion exits, lowercase flags, labels), and DD07L with DD07T in one more for the fixed values; then, for what is still unread — the offsets always, which no table holds —, DDIF_FIELDINFO_GET (ALL_TYPES and DO_NOT_WRITE: it writes nothing) over RFC where the run's RFC destination allows it (one call per object, and one per field for fixed values the SQL read did not give); else the same module inside one temporary helper class for every object still lacking, only where the server allows temporary objects (--allow-workaround): created in the package and under the name the server gives (the server's prefix, RFD_ and 8 hex digits), run as the user, its result read from its console output, and deleted at the end, also when a step failed. Without language the labels are read in the logon language: the SQL read finds it by matching the field list's texts in DD04T. A route refused for one object or one kind of fact leaves the others read.",
+            "Reads the field catalog of tables, structures and database views: each field's position, offset, domain, check table, internal type and lengths, conversion exit, lowercase flag, labels and fixed values, added to the resolved field list of HandlerRead (part fields). Each object is read by the routes in this order, each only for what the ones before it did not give: the field list by HandlerRead (part fields), read for every object side by side; then the dictionary tables by the SQL read where the server serves it (--enable-data-tools): DD03L joined with DD04L, DD04T and DD03T in one read for every object (positions, domains, check tables, internal types and lengths, references, output lengths, conversion exits, lowercase flags, labels), and DD07L with DD07T in one more for the fixed values; then, for what is still unread — the offsets always, which no table holds —, DDIF_FIELDINFO_GET (ALL_TYPES and DO_NOT_WRITE: it writes nothing) over RFC where the run's RFC destination allows it (one call per object, and one per field for fixed values the SQL read did not give); else the same module inside one temporary helper class, only where the server allows temporary objects (--allow-workaround), for every object whose offsets are asked with offsets: true or whose catalog the SQL read did not give: created in the package and under the name the server gives (the server's prefix, RFD_ and 8 hex digits), run as the user, its result read from its console output, and deleted at the end, also when a step failed. Without language the labels are read in the logon language: the SQL read finds it by matching the field list's texts in DD04T. A route refused for one object or one kind of fact leaves the others read.",
           properties: {
             objects: {
               type: 'array',
@@ -13106,6 +13127,11 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
               type: 'string',
               description:
                 'The one-letter SAP language key of the labels and fixed value texts (default the logon language).',
+            },
+            offsets: {
+              type: 'boolean',
+              description:
+                'true: read the offsets also where only a temporary helper class gives them (default false: then they are read over RFC, else said unread).',
             },
           },
           required: ['objects'],
@@ -13147,7 +13173,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           },
           {
             name: 'route',
-            text: 'adt+temporary-class: tool HandlerRead, temporary-class; when the offsets, and what the routes before it leave open',
+            text: 'adt+temporary-class: tool HandlerRead, temporary-class; when the offsets asked with offsets: true, and a catalog the routes before it leave open',
           },
           { name: 'tables', text: 'DD03L, DD03T, DD04L, DD04T, DD07L, DD07T' },
           { name: 'kind', text: 'onprem' },
@@ -13188,7 +13214,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
             { kind: 'tool', tool: 'HandlerRead' },
             { kind: 'temporary-class', writes: false },
           ],
-          when: 'the offsets, and what the routes before it leave open',
+          when: 'the offsets asked with offsets: true, and a catalog the routes before it leave open',
         },
       ],
       needs: [],
@@ -13199,10 +13225,10 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
     pieces: {
       uri: 'mcp-abap://library/workaround/read-field-catalog.js',
       signature:
-        "read-field-catalog(objects: string[], language?: string) → { summary, data } — Reads the field catalog of tables, structures and views — each field's offset, domain, labels and fixed values beside its list facts —; returns { summary, data }, what was not read said first in the summary.",
-      bytes: 44017,
+        "read-field-catalog(objects: string[], language?: string, offsets?: boolean) → { summary, data } — Reads the field catalog of tables, structures and views — each field's offset, domain, labels and fixed values beside its list facts —; returns { summary, data }, what was not read said first in the summary.",
+      bytes: 46012,
       block:
-        "## read-field-catalog\n\nReads the dictionary facts of each component of tables, structures and views: offsets, domains, check tables, labels and fixed values.\n\nAnswers: what the resolved field list of a table, a structure or a database view leaves out — each\nfield's position, offset, domain, check table, internal type and lengths, conversion exit, labels\nand fixed values — added to that list, for several objects in one run; what this server leaves\nunread (the offsets, which only DDIF_FIELDINFO_GET gives) comes first in the answer, with how to get\nit.\n\n- Args: objects: string[], language?: string",
+        "## read-field-catalog\n\nReads the dictionary facts of each component of tables, structures and views: offsets, domains, check tables, labels and fixed values.\n\nAnswers: what the resolved field list of a table, a structure or a database view leaves out — each\nfield's position, offset, domain, check table, internal type and lengths, conversion exit, labels\nand fixed values — added to that list, for several objects in one run; what this server leaves\nunread (the offsets, which only DDIF_FIELDINFO_GET gives) comes first in the answer, with how to get\nit. The run reads; a temporary class is made for the offsets only with `offsets: true`.\n\n- Args: objects: string[], language?: string, offsets?: boolean",
       run: {
         model:
           "- Run: `HandlerScript({ action: 'run', runs: [{ script_uri: 'mcp-abap://library/workaround/read-field-catalog.js', args: { objects } }] })`",

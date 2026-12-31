@@ -205,7 +205,11 @@ async function ran(
     ...(route === SQL_ALONE
       ? { script: scriptText(binary, 'read-field-catalog') }
       : { script_uri: SCRIPT_URI }),
-    args: { objects: [object] },
+    // The class is made for the offsets only where they are asked for.
+    args: {
+      objects: [object],
+      ...(route.endsWith('temporary-class') ? { offsets: true } : {}),
+    },
   });
   const run: unknown = oneRun(
     binary,

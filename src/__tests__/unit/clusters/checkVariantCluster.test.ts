@@ -153,6 +153,61 @@ describe('the checks of a check variant, from its cluster', () => {
   });
 });
 
+/** A check whose first parameter is a structure (marker `02`), as SAP stores it (on premise, 2026-12-31). */
+const CHECK_WITH_STRUCTURE = Buffer.from(
+  [
+    'bc0000003c43004c005f00430049005f0054004500530054005f005000520045',
+    '005400540059005f005000520049004e00540020002000200020002000200020',
+    '00bdca000000aeff060201010280003431303300000000020e000000000a0000',
+    '00690400000000000000000000000000000000000000004300410053004500ab',
+    '0e000000000aaa000000000002aa000000000002aa000000000002aa00000000',
+    '0002aa000000000002ac0e000000000abc0000000a20002000200020005800bd',
+    '0100000000000200000034060000000000000000000000000000000000000000',
+    '49004e00440045004e005400bc000000025800bd04cbbc000000083000300030',
+    '000000bd',
+  ].join(''),
+  'hex',
+);
+
+/** A variant of one check: the `PARAMETER` table's measured header, one row declared, `check`, and the ends. */
+function variantOf(check: Buffer): Buffer {
+  const data = dataOf(READ);
+  const header = data.subarray(0, data.indexOf(0xbe) + 5);
+  return Buffer.concat([
+    header,
+    Buffer.from([0, 0, 0, 1]),
+    check,
+    Buffer.from([0xbf, 0x04]),
+  ]);
+}
+
+describe('a parameter that is a structure', () => {
+  it('its values are answered in their order, and the parameters after it', () => {
+    const content = contentOf([rowOf(variantOf(CHECK_WITH_STRUCTURE))]);
+    assert.deepEqual(content.unread, []);
+    assert.deepEqual(content.checks, [
+      {
+        class: 'CL_CI_TEST_PRETTY_PRINT',
+        parameters: [
+          { name: 'CASE', value: ['', '', '', '', 'X'] },
+          { name: 'INDENT', value: 'X' },
+        ],
+      },
+    ]);
+  });
+
+  it('a structure as long as its fields are not is refused, named with its check', () => {
+    const check = Buffer.from(CHECK_WITH_STRUCTURE);
+    // The first field's length: 4 bytes for the 2 that are there.
+    check[check.indexOf(Buffer.from('aa000000000002', 'hex')) + 6] = 4;
+    const content = contentOf([rowOf(variantOf(check))]);
+    assert.deepEqual(
+      content.unread.map((each) => [each.class, each.reason]),
+      [['CL_CI_TEST_PRETTY_PRINT', 'row-length-mismatch']],
+    );
+  });
+});
+
 describe('another layout is refused with its reason', () => {
   it('a descriptor that was not measured', () => {
     const data = dataOf(READ);

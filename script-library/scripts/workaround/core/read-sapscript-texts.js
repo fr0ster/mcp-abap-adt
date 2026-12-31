@@ -387,22 +387,45 @@ function matches(wanted, text) {
 const literal = (text) => `'${String(text).split("'").join("''")}'`;
 
 /**
+ * `value` as an SQL expression with no blank inside a quoted text: its words
+ * joined by concat_with_space, each run of blanks as its length. SAP makes a
+ * run of blanks in a quoted text one, and cuts a longer statement at a blank
+ * or a > inside it (measured, 2026-12-31).
+ */
+function spacedText(value) {
+  const [first, ...rest] = value.trimEnd().split(' ');
+  let text = literal(rest.length > 0 && first === '' ? ' ' : first);
+  let blanks = 1;
+  for (const word of rest) {
+    if (word === '') {
+      blanks += 1;
+      continue;
+    }
+    text = `concat_with_space( ${text}, ${literal(word)}, ${blanks} )`;
+    blanks = 1;
+  }
+  return text;
+}
+
+/**
  * `column LIKE` for a value where * stands for any characters: a _ or a %
  * of the value is itself, not a wildcard of LIKE, behind the escape
- * character. With `bySql`, for the SQL read, a blank is written as _: SAP
- * makes a run of blanks in a quoted text one, and cuts a longer statement at
- * a blank inside it (measured, 2026-12-31). What LIKE finds besides is left
- * out by the exact comparison of the rows.
+ * character. With `bySql`, for the SQL read, a blank or a > is written as _,
+ * as spacedText says why; what that finds besides is left out by the exact
+ * comparison of the rows.
  */
 function likePattern(column, value, bySql) {
-  const blank = bySql ? '_' : ' ';
-  if (!value.includes('_') && !value.includes('%')) return `${column} LIKE ${literal(value.split('*').join('%').split(' ').join(blank))}`;
-  const pattern = [...value].map((character) => (character === '*' ? '%' : character === ' ' ? blank : '_%#'.includes(character) ? `#${character}` : character));
+  const sent = (character) => (bySql && (character === ' ' || character === '>') ? '_' : character);
+  if (!value.includes('_') && !value.includes('%')) return `${column} LIKE ${literal([...value].map((character) => (character === '*' ? '%' : sent(character))).join(''))}`;
+  const pattern = [...value].map((character) => (character === '*' ? '%' : '_%#'.includes(character) ? `#${character}` : sent(character)));
   return `${column} LIKE ${literal(pattern.join(''))} ESCAPE '#'`;
 }
 
-/** `column` is `value`: with `bySql`, a value with blanks as {@link likePattern} writes it. */
-const equals = (column, value, bySql) => (bySql && value.includes(' ') ? likePattern(column, value, true) : `${column} = ${literal(value)}`);
+/** `column` is `value`: with `bySql`, no blank inside a quoted text, and one with a > as {@link likePattern} writes it. */
+function equals(column, value, bySql) {
+  if (bySql && value.includes('>')) return likePattern(column, value, true);
+  return `${column} = ${bySql ? spacedText(value) : literal(value)}`;
+}
 
 /**
  * The header table's condition for `of`, the same in the SQL read, in

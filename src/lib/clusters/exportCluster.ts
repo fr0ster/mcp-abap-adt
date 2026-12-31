@@ -32,7 +32,8 @@
  *    first, its first two bits give how many more bits to skip; after
  *    `2 + that` bits it is plain raw DEFLATE, inflated by node's zlib.
  * 4. **The objects**, one after another until `04` ends the cluster. Each
- *    opens with its kind — `01` a single field, `03` a table, `06` a deep
+ *    opens with its kind — `01` a single field, `02` a flat structure (its
+ *    fields, then one row as a single field has), `03` a table, `06` a deep
  *    table — its type, decimals and length, and its name (version 6: a
  *    32-byte header, the name's length at +11, the name in UTF-16 after it;
  *    version 5: 15 bytes, the length at +6, the name in Latin-1). Then its
@@ -356,7 +357,7 @@ export interface ClusterField {
 }
 
 /** What an object of a cluster is. */
-export type ClusterObjectKind = 'field' | 'table' | 'deep-table';
+export type ClusterObjectKind = 'field' | 'structure' | 'table' | 'deep-table';
 
 /** One object of a cluster: its kind, name, declared fields and rows. */
 export interface ClusterObject {
@@ -377,6 +378,7 @@ export interface ClusterObjects {
 /** The object markers measured. */
 const OBJECT_KINDS: ReadonlyMap<number, ClusterObjectKind> = new Map([
   [0x01, 'field'],
+  [0x02, 'structure'],
   [0x03, 'table'],
   [0x06, 'deep-table'],
 ]);
@@ -522,10 +524,12 @@ function objectAt(
     p += layout.descriptor;
   }
   if (kind === 'field' && fields.length === 0) fields.push(headerField);
+  /** One row, neither declared nor ended: a field and a structure. */
+  const single = kind === 'field' || kind === 'structure';
   let rowLength = 0;
   for (const field of fields) rowLength += field.length;
   let rowCount: number | undefined;
-  if (layout.framed && kind !== 'field') {
+  if (layout.framed && !single) {
     if (data[p] !== ROWS_DECLARED)
       return refused('record-out-of-order', p, name);
     if (!holds(data, p, 9)) return refused('record-truncated', p, name);
@@ -564,11 +568,11 @@ function objectAt(
       break;
     }
   }
-  // A single field holds exactly one row (measured: one `BC`, no `BE`/`BF`).
-  if (kind === 'field' && rows.length !== 1) {
+  // A single field or structure holds exactly one row (measured: one `BC`, no `BE`/`BF`).
+  if (single && rows.length !== 1) {
     return refused('field-rows-not-one', p, name);
   }
-  if (layout.framed && kind !== 'field') {
+  if (layout.framed && !single) {
     if (p >= data.length) return refused('no-end', p, name);
     if (data[p] !== TABLE_END) return refused('record-out-of-order', p, name);
     if (rows.length !== rowCount) {

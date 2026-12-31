@@ -7884,7 +7884,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/workaround/background-jobs.js',
       signature:
         'background-jobs(action: "list"|"log"|"read"|"status"|"spool"|"create"|"start"|"abort"|"deschedule"|"delete"|"copy", jobs?: {…}[], name?, count?, from?, to?, user?, status?, step?: integer, first_page?: integer, last_page?: integer, program?, variant?, language?, job_class?: "A"|"B"|"C", target_server?, when?: "immediately"|"asap", target_name?) → { summary, data } — Background jobs (SM37), which ADT does not serve: lists jobs and reads their logs from SAP\'s tables first and over RFC with the XBP interface for what the tables leave open, and over RFC also reads, starts, stops, copies and deletes them; returns { summary, data }, what was not read said first in the summary.',
-      bytes: 63087,
+      bytes: 63807,
       block:
         '## background-jobs\n\nLists background jobs (SM37) and reads their logs; over RFC through XBP it also reads, starts, stops, copies and deletes them.\n\nAnswers: background jobs (SM37) — lists them, reads their status and their logs, from SAP\'s\ntables first (by the SQL read, or by RFC_READ_TABLE where the release lacks the data preview) and over\nRFC for what they leave open, and over RFC, through the XBP interface, also reads, starts, stops,\ncopies and deletes them, taking the XMI logon where the allow list holds it; its summary names\nfirst what is left unread. Job control is bound by the RFC allow list, module by module, whatever\nthe server\'s set.\n\n- Args: action: "list"|"log"|"read"|"status"|"spool"|"create"|"start"|"abort"|"deschedule"|"delete"|"copy", jobs?: { name: string, count: string }[], name?: string, count?: string, from?: string, to?: string, user?: string, status?: string, step?: integer, first_page?: integer, last_page?: integer, program?: string, variant?: string, language?: string, job_class?: "A"|"B"|"C", target_server?: string, when?: "immediately"|"asap", target_name?: string',
       run: {
@@ -8152,7 +8152,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/workaround/read-application-logs.js',
       signature:
         'read-application-logs(lognumbers?: string[], object?, subobject?, external_id?, from?, to?, user?, language?; give lognumbers, or object) → { summary: { unread, routes, class_name: string, deleted: boolean, delete_failed: string, incomplete, detail_refused: string, logs: integer }, data } — Reads application logs (SLG1), which ADT does not serve, with their messages; returns { summary, data }, the logs the data.',
-      bytes: 28086,
+      bytes: 29163,
       block:
         '## read-application-logs\n\nReads application logs (SLG1) with their messages, by log number or by log object, subobject, external number, date and user.\n\nAnswers: application logs (SLG1) with their messages, which SAP stores compressed.\n\n- Args: lognumbers?: string[], object?: string, subobject?: string, external_id?: string, from?: string, to?: string, user?: string, language?: string; give lognumbers, or object',
       run: {
@@ -8911,7 +8911,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/workaround/read-documentation.js',
       signature:
         'read-documentation(documents?: {…}[], messages?: {…}[], language; give documents, or messages) → { summary: { unread, routes, class_name: string, deleted: boolean, delete_failed: string, incomplete, documents: integer }, data } — Reads object documentation and message long texts (SE61), which ADT does not serve; returns { summary, data }, the documents the data.',
-      bytes: 25925,
+      bytes: 26514,
       block:
         "## read-documentation\n\nReads object documentation and message long texts (SE61), the newest active version of each.\n\nAnswers: object documentation and message long texts — SE61 documents such as a data element's, a\nfunction module's or a class's documentation, and a message's long text — each document's newest\nactive version, in SAP's ITF.\n\n- Args: documents?: { id: string, object: string, language?: string, type?: \"E\"|\"T\" }[], messages?: { class: string, number: integer|string, language?: string }[], language: string; give documents, or messages",
       run: {
@@ -9903,7 +9903,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/workaround/read-sapscript-texts.js',
       signature:
         'read-sapscript-texts(texts: { object, name, id, language? }[]) → { summary, data } — Reads SAPscript texts, which ADT does not serve: their headers from STXH and their lines over RFC or inside a temporary class, by key or by name pattern; returns { summary, data }, what was not read said first in the summary.',
-      bytes: 56410,
+      bytes: 57130,
       block:
         "## read-sapscript-texts\n\nReads SAPscript texts, standard texts (SO10) and the long texts of business objects, by key or by name pattern.\n\nAnswers: SAPscript texts — standard texts (SO10) and the long texts of documents and master data —\nby key or by name pattern: each text's title, style, form, creation and last change, and its lines,\nwhich SAP stores compressed; for a form, its pages and windows read from its definition. What stayed unread comes first in the answer, with how to get it.\n\n- Args: texts: { object: string, name: string, id: string, language?: string }[]",
       run: {
@@ -11786,7 +11786,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/workaround/background-jobs.js',
       signature:
         'background-jobs(action: "list"|"log"|"read"|"status"|"spool"|"create"|"start"|"abort"|"deschedule"|"delete"|"copy", jobs?: {…}[], name?, count?, from?, to?, user?, status?, step?: integer, first_page?: integer, last_page?: integer, program?, variant?, language?, job_class?: "A"|"B"|"C", target_server?, when?: "immediately"|"asap", target_name?) → { summary, data } — Background jobs (SM37), which ADT does not serve: lists jobs and reads their logs from SAP\'s tables first and over RFC with the XBP interface for what the tables leave open, and over RFC also reads, starts, stops, copies and deletes them; returns { summary, data }, what was not read said first in the summary.',
-      bytes: 63100,
+      bytes: 63820,
       block:
         '## background-jobs\n\nLists background jobs (SM37) and reads their logs; over RFC through XBP it also reads, starts, stops, copies and deletes them.\n\nAnswers: background jobs (SM37) — lists them, reads their status and their logs, from SAP\'s\ntables first (by the SQL read, or by RFC_READ_TABLE where the release lacks the data preview) and over\nRFC for what they leave open, and over RFC, through the XBP interface, also reads, starts, stops,\ncopies and deletes them, taking the XMI logon where the allow list holds it; its summary names\nfirst what is left unread. Job control is bound by the RFC allow list, module by module, whatever\nthe server\'s set.\n\n- Args: action: "list"|"log"|"read"|"status"|"spool"|"create"|"start"|"abort"|"deschedule"|"delete"|"copy", jobs?: { name: string, count: string }[], name?: string, count?: string, from?: string, to?: string, user?: string, status?: string, step?: integer, first_page?: integer, last_page?: integer, program?: string, variant?: string, language?: string, job_class?: "A"|"B"|"C", target_server?: string, when?: "immediately"|"asap", target_name?: string',
       run: {
@@ -12045,7 +12045,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/workaround/read-application-logs.js',
       signature:
         'read-application-logs(lognumbers?: string[], object?, subobject?, external_id?, from?, to?, user?, language?; give lognumbers, or object) → { summary: { unread, routes, class_name: string, deleted: boolean, delete_failed: string, incomplete, detail_refused: string, logs: integer }, data } — Reads application logs (SLG1), which ADT does not serve, with their messages; returns { summary, data }, the logs the data.',
-      bytes: 28957,
+      bytes: 30034,
       block:
         '## read-application-logs\n\nReads application logs (SLG1) with their messages, by log number or by log object, subobject, external number, date and user.\n\nAnswers: application logs (SLG1) with their messages, which SAP stores compressed.\n\n- Args: lognumbers?: string[], object?: string, subobject?: string, external_id?: string, from?: string, to?: string, user?: string, language?: string; give lognumbers, or object',
       run: {
@@ -12794,7 +12794,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/workaround/read-documentation.js',
       signature:
         'read-documentation(documents?: {…}[], messages?: {…}[], language; give documents, or messages) → { summary: { unread, routes, class_name: string, deleted: boolean, delete_failed: string, incomplete, documents: integer }, data } — Reads object documentation and message long texts (SE61), which ADT does not serve; returns { summary, data }, the documents the data.',
-      bytes: 26793,
+      bytes: 27382,
       block:
         "## read-documentation\n\nReads object documentation and message long texts (SE61), the newest active version of each.\n\nAnswers: object documentation and message long texts — SE61 documents such as a data element's, a\nfunction module's or a class's documentation, and a message's long text — each document's newest\nactive version, in SAP's ITF.\n\n- Args: documents?: { id: string, object: string, language?: string, type?: \"E\"|\"T\" }[], messages?: { class: string, number: integer|string, language?: string }[], language: string; give documents, or messages",
       run: {
@@ -13760,7 +13760,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/workaround/read-sapscript-texts.js',
       signature:
         'read-sapscript-texts(texts: { object, name, id, language? }[]) → { summary, data } — Reads SAPscript texts, which ADT does not serve: their headers from STXH and their lines over RFC or inside a temporary class, by key or by name pattern; returns { summary, data }, what was not read said first in the summary.',
-      bytes: 57207,
+      bytes: 57927,
       block:
         "## read-sapscript-texts\n\nReads SAPscript texts, standard texts (SO10) and the long texts of business objects, by key or by name pattern.\n\nAnswers: SAPscript texts — standard texts (SO10) and the long texts of documents and master data —\nby key or by name pattern: each text's title, style, form, creation and last change, and its lines,\nwhich SAP stores compressed; for a form, its pages and windows read from its definition. What stayed unread comes first in the answer, with how to get it.\n\n- Args: texts: { object: string, name: string, id: string, language?: string }[]",
       run: {

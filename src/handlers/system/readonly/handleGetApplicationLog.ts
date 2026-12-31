@@ -42,6 +42,7 @@ import { purpose, toolDescription } from '../../../lib/description';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import type { JsonValue } from '../../../lib/json';
 import { analyseException } from '../../../lib/readings';
+import { sqlLiteral, sqlNameCondition } from '../../../lib/sqlName';
 import { ourUtils } from '../../../lib/strategies/resultSets';
 import type { SqlPreview } from '../../../lib/strategies/sqlPreview';
 import { LARGEST_ROW_COUNT, matchesPattern } from './handleGetLongText';
@@ -204,20 +205,6 @@ interface Selection {
   readonly messages: boolean;
 }
 
-/** `value` as an ABAP SQL literal: quoted, a quote inside doubled. */
-function literal(value: string): string {
-  let quoted = "'";
-  for (const char of value) quoted += char === "'" ? "''" : char;
-  return `${quoted}'`;
-}
-
-/** `pattern` as a `LIKE` pattern: each `*` a `%`. */
-function likePattern(pattern: string): string {
-  let like = '';
-  for (const char of pattern) like += char === '*' ? '%' : char;
-  return like;
-}
-
 /** The conditions of the selection on `BALHDR`, each column under `prefix`. */
 function conditions(selection: Selection, prefix: string): string[] {
   const lines: string[] = [];
@@ -225,16 +212,16 @@ function conditions(selection: Selection, prefix: string): string[] {
     const value = selection.criteria.get(argument);
     if (value === undefined) continue;
     lines.push(
-      pattern && value.includes('*')
-        ? `${prefix}${column} LIKE ${literal(likePattern(value))}`
-        : `${prefix}${column} = ${literal(value)}`,
+      pattern
+        ? sqlNameCondition(`${prefix}${column}`, value)
+        : `${prefix}${column} = ${sqlLiteral(value)}`,
     );
   }
   if (selection.dateFrom !== undefined) {
-    lines.push(`${prefix}ALDATE >= ${literal(selection.dateFrom)}`);
+    lines.push(`${prefix}ALDATE >= ${sqlLiteral(selection.dateFrom)}`);
   }
   if (selection.dateTo !== undefined) {
-    lines.push(`${prefix}ALDATE <= ${literal(selection.dateTo)}`);
+    lines.push(`${prefix}ALDATE <= ${sqlLiteral(selection.dateTo)}`);
   }
   return lines;
 }
@@ -253,7 +240,7 @@ export function messagesQuery(selection: Selection): string {
   return [
     `SELECT ${MESSAGE_COLUMNS.map((column) => `BALDAT~${column}`).join(', ')}`,
     'FROM BALDAT INNER JOIN BALHDR ON BALHDR~LOG_HANDLE = BALDAT~LOG_HANDLE',
-    `WHERE BALDAT~RELID = ${literal(LOG_AREA)}`,
+    `WHERE BALDAT~RELID = ${sqlLiteral(LOG_AREA)}`,
     `AND ${conditions(selection, 'BALHDR~').join('\nAND ')}`,
   ].join('\n');
 }
@@ -265,14 +252,14 @@ export function textsQuery(
 ): string {
   const classes = [...keys].map(
     ([messageClass, numbers]) =>
-      `( ARBGB = ${literal(messageClass)} AND MSGNR IN (${[...numbers]
-        .map(literal)
+      `( ARBGB = ${sqlLiteral(messageClass)} AND MSGNR IN (${[...numbers]
+        .map(sqlLiteral)
         .join(', ')}) )`,
   );
   return [
     'SELECT ARBGB, MSGNR, TEXT',
     'FROM T100',
-    `WHERE SPRSL = ${literal(language)}`,
+    `WHERE SPRSL = ${sqlLiteral(language)}`,
     `AND ( ${classes.join('\nOR ')} )`,
   ].join('\n');
 }

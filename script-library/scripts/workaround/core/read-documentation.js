@@ -292,14 +292,33 @@ function itfLine(format, text) {
 const literal = (text) => `'${String(text).split("'").join("''")}'`;
 
 /**
- * `column` is `value`: a value with blanks as a LIKE with _ for each. SAP
- * makes a run of blanks in a quoted text one, and cuts a longer statement at
- * a blank inside it (measured, 2026-12-31). What LIKE finds besides is left
- * out by `rowOf`.
+ * `value` as an SQL expression with no blank inside a quoted text: its words
+ * joined by concat_with_space, each run of blanks as its length. SAP makes a
+ * run of blanks in a quoted text one, and cuts a longer statement at a blank
+ * or a > inside it (measured, 2026-12-31).
+ */
+function spacedText(value) {
+  const [first, ...rest] = value.trimEnd().split(' ');
+  let text = literal(rest.length > 0 && first === '' ? ' ' : first);
+  let blanks = 1;
+  for (const word of rest) {
+    if (word === '') {
+      blanks += 1;
+      continue;
+    }
+    text = `concat_with_space( ${text}, ${literal(word)}, ${blanks} )`;
+    blanks = 1;
+  }
+  return text;
+}
+
+/**
+ * `column` is `value`. One with a > is a LIKE with _ for each > and blank, as
+ * LIKE takes no expression; what it finds besides is left out by `rowOf`.
  */
 function equals(column, value) {
-  if (!value.includes(' ')) return `${column} = ${literal(value)}`;
-  const pattern = [...value].map((character) => (character === ' ' ? '_' : '_%#'.includes(character) ? `#${character}` : character));
+  if (!value.includes('>')) return `${column} = ${spacedText(value)}`;
+  const pattern = [...value].map((character) => (character === ' ' || character === '>' ? '_' : '_%#'.includes(character) ? `#${character}` : character));
   return `${column} LIKE ${literal(pattern.join(''))} ESCAPE '#'`;
 }
 

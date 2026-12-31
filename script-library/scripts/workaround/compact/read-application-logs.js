@@ -308,19 +308,43 @@ function matches(wanted, text) {
 const literal = (text) => `'${String(text).split("'").join("''")}'`;
 
 /**
+ * `value` as an SQL expression with no blank inside a quoted text: its words
+ * joined by concat_with_space, each run of blanks as its length. SAP makes a
+ * run of blanks in a quoted text one, and cuts a longer statement at a blank
+ * or a > inside it (measured, 2026-12-31).
+ */
+function spacedText(value) {
+  const [first, ...rest] = value.trimEnd().split(' ');
+  let text = literal(rest.length > 0 && first === '' ? ' ' : first);
+  let blanks = 1;
+  for (const word of rest) {
+    if (word === '') {
+      blanks += 1;
+      continue;
+    }
+    text = `concat_with_space( ${text}, ${literal(word)}, ${blanks} )`;
+    blanks = 1;
+  }
+  return text;
+}
+
+/**
  * `column LIKE` for a value where * stands for any characters: a _ or a %
  * of the value is itself, not a wildcard of LIKE, behind the escape
- * character.
+ * character. With `bySql`, for the SQL read, a blank or a > is written as _,
+ * as spacedText says why; `wanted` drops what that finds besides.
  */
-function likePattern(column, value) {
-  if (!value.includes('_') && !value.includes('%')) return `${column} LIKE ${literal(value.split('*').join('%'))}`;
-  const pattern = [...value].map((character) => (character === '*' ? '%' : '_%#'.includes(character) ? `#${character}` : character));
+function likePattern(column, value, bySql) {
+  const sent = (character) => (bySql && (character === ' ' || character === '>') ? '_' : character);
+  if (!value.includes('_') && !value.includes('%')) return `${column} LIKE ${literal([...value].map((character) => (character === '*' ? '%' : sent(character))).join(''))}`;
+  const pattern = [...value].map((character) => (character === '*' ? '%' : '_%#'.includes(character) ? `#${character}` : sent(character)));
   return `${column} LIKE ${literal(pattern.join(''))} ESCAPE '#'`;
 }
 
 /** `column = 'value'`, or `column LIKE 'pattern'` for a value with *. */
-function equalOrLike(column, value) {
-  return value.includes('*') ? likePattern(column, value) : `${column} = ${literal(value)}`;
+function equalOrLike(column, value, bySql) {
+  if (value.includes('*') || (bySql && value.includes('>'))) return likePattern(column, value, bySql);
+  return `${column} = ${bySql ? spacedText(value) : literal(value)}`;
 }
 
 /**
@@ -328,7 +352,7 @@ function equalOrLike(column, value) {
  * its parts: joined with blanks it is one condition, and in the helper
  * class each part is a line of its own, so no source line grows long.
  */
-function conditionParts() {
+function conditionParts(bySql) {
   const parts = [];
   if (numbers.length > 0) {
     numbers.forEach((number, at) => {
@@ -339,8 +363,8 @@ function conditionParts() {
   }
   const and = () => (parts.length === 0 ? '' : 'AND ');
   if (object !== undefined) parts.push(`${and()}object = ${literal(object)}`);
-  if (subobject !== undefined) parts.push(`${and()}${equalOrLike('subobject', subobject)}`);
-  if (externalId !== undefined) parts.push(`${and()}${equalOrLike('extnumber', externalId)}`);
+  if (subobject !== undefined) parts.push(`${and()}${equalOrLike('subobject', subobject, bySql)}`);
+  if (externalId !== undefined) parts.push(`${and()}${equalOrLike('extnumber', externalId, bySql)}`);
   if (from !== undefined) parts.push(`${and()}aldate >= ${literal(from)}`);
   if (to !== undefined) parts.push(`${and()}aldate <= ${literal(to)}`);
   if (user !== undefined) parts.push(`${and()}aluser = ${literal(user)}`);
@@ -396,7 +420,7 @@ function helperSource(className, listed) {
       ? [
           `    SELECT ${COLUMNS} FROM balhdr`,
           '      WHERE',
-          ...conditionParts().map((part) => `        ${part}`),
+          ...conditionParts(false).map((part) => `        ${part}`),
           '      INTO CORRESPONDING FIELDS OF TABLE @headers.',
           '    LOOP AT headers INTO header.',
           `      out->write( |${MARK}H{ header-lognumber };{ header-aldate };{ header-altime };{ header-msg_cnt_al };{ header-aluser };{ header-object };{ header-subobject };{ header-altcode };{ header-alprog };{ header-extnumber }| ).`,
@@ -553,7 +577,7 @@ function answered(logs, refused, helper, routes, incomplete) {
   });
 }
 
-const read = await sqlRows(`SELECT ${COLUMNS} FROM balhdr WHERE ${conditionParts().join(' ')}`, Math.max(numbers.length, 1), 0, 'the log headers (BALHDR)');
+const read = await sqlRows(`SELECT ${COLUMNS} FROM balhdr WHERE ${conditionParts(true).join(' ')}`, Math.max(numbers.length, 1), 0, 'the log headers (BALHDR)');
 const className = helperName('RAL');
 if (read.refused !== undefined) {
   if (!temporary.allowed) throw lacking('the log headers (BALHDR)', ['the SQL read (HandlerGetData: start the server with --enable-data-tools)', HELPER_WAY]);

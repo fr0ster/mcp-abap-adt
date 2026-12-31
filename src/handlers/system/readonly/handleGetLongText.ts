@@ -49,6 +49,7 @@ import {
   presetObject,
 } from '../../../lib/longTexts/kinds';
 import { analyseException } from '../../../lib/readings';
+import { sqlLiteral, sqlNameCondition } from '../../../lib/sqlName';
 import type { AdtReading } from '../../../lib/strategies/reading';
 import { ourUtils } from '../../../lib/strategies/resultSets';
 import type { SqlPreview } from '../../../lib/strategies/sqlPreview';
@@ -159,20 +160,6 @@ interface Selection {
   readonly language?: string | undefined;
 }
 
-/** `value` as an ABAP SQL literal: quoted, a quote inside doubled. */
-function literal(value: string): string {
-  let quoted = "'";
-  for (const char of value) quoted += char === "'" ? "''" : char;
-  return `${quoted}'`;
-}
-
-/** `pattern` as a `LIKE` pattern: each `*` a `%`. */
-function likePattern(pattern: string): string {
-  let like = '';
-  for (const char of pattern) like += char === '*' ? '%' : char;
-  return like;
-}
-
 /** Whether `name` matches `pattern`, whose `*` stands for any characters and nothing else is special. */
 export function matchesPattern(name: string, pattern: string): boolean {
   const parts = pattern.split('*');
@@ -192,14 +179,13 @@ export function matchesPattern(name: string, pattern: string): boolean {
 /** The conditions of the selection, one per line. */
 function conditions(selection: Selection): string[] {
   const lines = [
-    `TDOBJECT = ${literal(selection.object)}`,
-    selection.name.includes('*')
-      ? `TDNAME LIKE ${literal(likePattern(selection.name))}`
-      : `TDNAME = ${literal(selection.name)}`,
+    `TDOBJECT = ${sqlLiteral(selection.object)}`,
+    sqlNameCondition('TDNAME', selection.name),
   ];
-  if (selection.id !== undefined) lines.push(`TDID = ${literal(selection.id)}`);
+  if (selection.id !== undefined)
+    lines.push(`TDID = ${sqlLiteral(selection.id)}`);
   if (selection.language !== undefined) {
-    lines.push(`TDSPRAS = ${literal(selection.language)}`);
+    lines.push(`TDSPRAS = ${sqlLiteral(selection.language)}`);
   }
   return lines;
 }
@@ -218,7 +204,7 @@ export function linesQuery(selection: Selection): string {
   return [
     `SELECT ${LINE_COLUMNS.join(', ')}`,
     'FROM STXL',
-    `WHERE RELID = ${literal(TEXT_AREA)}`,
+    `WHERE RELID = ${sqlLiteral(TEXT_AREA)}`,
     `AND ${conditions(selection).join('\nAND ')}`,
   ].join('\n');
 }

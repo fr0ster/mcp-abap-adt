@@ -39,6 +39,7 @@ import { purpose, toolDescription } from '../../../lib/description';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import type { JsonValue } from '../../../lib/json';
 import { analyseException } from '../../../lib/readings';
+import { sqlLiteral, sqlNameCondition } from '../../../lib/sqlName';
 import { ourUtils } from '../../../lib/strategies/resultSets';
 import type { SqlPreview } from '../../../lib/strategies/sqlPreview';
 import { LARGEST_ROW_COUNT, matchesPattern } from './handleGetLongText';
@@ -122,30 +123,12 @@ interface Selection {
   readonly values: boolean;
 }
 
-/** `value` as an ABAP SQL literal: quoted, a quote inside doubled. */
-function literal(value: string): string {
-  let quoted = "'";
-  for (const char of value) quoted += char === "'" ? "''" : char;
-  return `${quoted}'`;
-}
-
-/** `pattern` as a `LIKE` pattern: each `*` a `%`. */
-function likePattern(pattern: string): string {
-  let like = '';
-  for (const char of pattern) like += char === '*' ? '%' : char;
-  return like;
-}
-
 /** The program's and variant's conditions. */
 function conditions(selection: Selection): string[] {
-  const lines = [`REPORT = ${literal(selection.program)}`];
+  const lines = [`REPORT = ${sqlLiteral(selection.program)}`];
   const variant = selection.variant;
   if (variant !== undefined) {
-    lines.push(
-      variant.includes('*')
-        ? `VARIANT LIKE ${literal(likePattern(variant))}`
-        : `VARIANT = ${literal(variant)}`,
-    );
+    lines.push(sqlNameCondition('VARIANT', variant));
   }
   return lines;
 }
@@ -164,7 +147,7 @@ function textsQuery(selection: Selection, language: string): string {
   return [
     'SELECT VARIANT, VTEXT',
     'FROM VARIT',
-    `WHERE LANGU = ${literal(language)}`,
+    `WHERE LANGU = ${sqlLiteral(language)}`,
     `AND ${conditions(selection).join('\nAND ')}`,
   ].join('\n');
 }
@@ -174,7 +157,7 @@ function valuesQuery(selection: Selection): string {
   return [
     'SELECT VARIANT, SRTF2, CLUSTR, CLUSTD',
     'FROM VARI',
-    `WHERE RELID = ${literal(VALUES_AREA)}`,
+    `WHERE RELID = ${sqlLiteral(VALUES_AREA)}`,
     `AND ${conditions(selection).join('\nAND ')}`,
   ].join('\n');
 }
@@ -193,7 +176,7 @@ function selectedHeaders(selection: Selection, headers: SqlPreview) {
     .filter(
       (row) =>
         pattern === undefined ||
-        !pattern.includes('*') ||
+        (!pattern.includes('*') && !pattern.includes('>')) ||
         matchesPattern(cell(row, 'VARIANT'), pattern),
     )
     .sort((a, b) => {

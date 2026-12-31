@@ -194,6 +194,8 @@ function parameterValue(object: ClusterObject): Decoded<ClassicParameterValue> {
     const [first = []] = rows;
     return { ok: true, value: first.length === 1 ? (first[0] ?? '') : first };
   }
+  // A structure's fields have no names in the cluster: its values, in order.
+  if (object.kind === 'structure') return { ok: true, value: rows[0] ?? [] };
   if (isSelectOption(object)) {
     return {
       ok: true,

@@ -67,6 +67,23 @@ class RunningCorpus extends FixtureServer {
   }
 }
 
+/** A corpus whose objects' enhancements SAP refuses to list, each. */
+class UnlistedCorpus extends RunningCorpus {
+  override async answer(name: string, args: JsonValue): Promise<McpResult> {
+    const { objects, part } = objectOf(args);
+    if (name !== 'GetEnhancements' && part !== 'enhancements') {
+      return super.answer(name, args);
+    }
+    const refused = listOf(objects).map((each) => ({
+      ...objectOf(each),
+      error: 'no list today',
+    }));
+    return {
+      content: [{ type: 'text', text: JSON.stringify(refused) }],
+    };
+  }
+}
+
 class RunningWorld extends WorldServer {
   constructor(
     private readonly set: SetName,
@@ -441,8 +458,16 @@ for (const set of SETS) {
       const uses = objectOf(facts.uses);
       assert.deepEqual([uses.in_development, uses.outside], [{}, {}]);
       assert.deepEqual(
-        listOf(facts.enhanced_by).map((each) => objectOf(each).name),
+        listOf(objectOf(facts.enhanced_by).known).map(
+          (each) => objectOf(each).name,
+        ),
         ['ZENH_IN'],
+      );
+      // The plug-ins of its include were not asked for: more may hook in.
+      assert.ok(
+        String(listOf(objectOf(facts.enhanced_by).not_known)[0]).startsWith(
+          'whether source code plug-ins hook into its includes',
+        ),
       );
       assert.deepEqual(
         listOf(objectOf(facts.consists_of).sources).map(
@@ -450,6 +475,25 @@ for (const set of SETS) {
         ),
         ['ZHOST', 'ZHOST_F01'],
       );
+    });
+
+    it('packages: the objects whose enhancements were not all listed are counted, with why', async () => {
+      const server = new UnlistedCorpus(set);
+      const answer = await answerOn(set, server, 'explain-development', {
+        packages: ['ZFIX_PKG', 'ZFIX_SUB'],
+      });
+      const index = objectOf(
+        JSON.parse(server.resources.get(String(answer.index_uri))?.text ?? ''),
+      );
+      const unread = listOf(index.gaps)
+        .map(objectOf)
+        .filter((gap) => String(gap.code).endsWith('enhancements_unread'));
+      assert.ok(unread.length > 0, JSON.stringify(index.gaps));
+      const { objects, why } = objectOf(
+        objectOf(objectOf(answer.facts).enhanced_by).not_known,
+      );
+      assert.equal(objects, new Set(unread.map((gap) => gap.object_name)).size);
+      assert.deepEqual(why, [...new Set(unread.map((gap) => gap.message))]);
     });
 
     it('packages and a transport: objects, entry points and uses counted by type and package', async () => {

@@ -1020,13 +1020,15 @@ more:
   and its sources with their lines; `modifications`, below), the `superclass` and `interfaces` of a class, `entry_points`,
   `uses` (the objects its code names outside itself, by type, those in the development apart;
   `by_what_it_reaches` counts those of the other objects) and `enhanced_by` (the enhancements that hook
-  into it);
+  into it; `{ known, not_known }` where SAP's list of them was not read for all its code, `not_known`
+  saying why: an empty `known` is then no "none");
 - `consists_of.modifications`: each standard object the development modifies, with its `blocks`
   counted, their `requests` and the `uri` that says which units hold them;
 - for a `root` that was not read: `object`, `{ asked_for, unread }`, what was asked for and why it
   was not read;
 - for `packages` or a `transport`: `of`, `consists_of` (its own enhancements too), `entry_points`,
-  `uses_outside` and `enhanced_by`, counted by type and package. A transport has no description there: no run reads it;
+  `uses_outside` and `enhanced_by`, counted by type and package (`not_known`: of how many objects such a
+  list was not read, and why). A transport has no description there: no run reads it;
 - `other_enhancements`, those of the other objects, counted;
 - `not_known`: the names no search found, and how many calls have a target only a run knows.
 

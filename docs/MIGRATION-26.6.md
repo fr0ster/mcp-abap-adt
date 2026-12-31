@@ -489,6 +489,7 @@ script's answer in code; a model reads the answer as it comes and needs nothing.
 | `unread` of `corpus`, a number | `summary.objects_unread` |
 | `unread` of `classes`, each `{ class, error }` | `summary.unread`, each `{ what, why }`; it also names interfaces and parts of a class that were not read |
 | `facts.not_known.gaps` of `explain-development`, `examine-change` and `write-specification` | `summary.unread` |
+| `facts.enhanced_by` of `explain-development` and `write-specification` with a `root`: a list, empty where the plug-ins were not read | a list where all was read, else `{ known, not_known }`; with `packages` or `transport` it has `not_known`, `{ objects, why }`, beside `objects` |
 | the record of the runs of `explain-development`, `examine-change` and `write-specification` (`runs_uri`): each run's answer | each run's `summary` |
 | the gap `include_enhancements_unread`: the number of includes in its `message` | in its `includes`; the message is the same for every object |
 | `corpus` with `root` alone read the changes of the root's whole development | it reads those of what the root reaches; the others are named in the index, `changes_elsewhere`, and by `explain-development` in `facts.changes_elsewhere`. Give `packages` or `transports` to read them |

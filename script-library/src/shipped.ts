@@ -29580,6 +29580,8 @@ const notTaken = [];
 /** The variant copied from: its checks by ADT's names, their values where ADT gives them. */
 async function copied() {
   const variant = await call(TOOLS.variant(source, 'active'));
+  if (variant.remote_variant !== undefined && variant.checks === undefined) throw new Error(\`\${source} stands for the check variant \${variant.remote_variant} of a remote check system, which keeps the checks: there is nothing to copy here\`);
+  if (variant.remote_variant !== undefined) notTaken.push({ why: \`\${source} is kept as \${variant.remote_variant} in a remote check system: only the checks held here are copied\` });
   if (variant.referenced_variant !== undefined) notTaken.push({ why: \`\${source} refers to the check variant \${variant.referenced_variant}: the reference is not copied\` });
   if (variant.kind !== 'classic') {
     for (const check of variant.parameters_unread ?? []) notTaken.push({ check, why: 'its parameter values were not read: the defaults apply' });
@@ -29979,6 +29981,8 @@ const notTaken = [];
 /** The variant copied from: its checks by ADT's names, their values where ADT gives them. */
 async function copied() {
   const variant = await call(TOOLS.variant(source, 'active'));
+  if (variant.remote_variant !== undefined && variant.checks === undefined) throw new Error(\`\${source} stands for the check variant \${variant.remote_variant} of a remote check system, which keeps the checks: there is nothing to copy here\`);
+  if (variant.remote_variant !== undefined) notTaken.push({ why: \`\${source} is kept as \${variant.remote_variant} in a remote check system: only the checks held here are copied\` });
   if (variant.referenced_variant !== undefined) notTaken.push({ why: \`\${source} refers to the check variant \${variant.referenced_variant}: the reference is not copied\` });
   if (variant.kind !== 'classic') {
     for (const check of variant.parameters_unread ?? []) notTaken.push({ check, why: 'its parameter values were not read: the defaults apply' });
@@ -32143,8 +32147,9 @@ return answered(result.logs, result.refused, helper, ['sql', 'temporary-class'],
     code: `/**
  * @script read-atc-setup
  * @description Reads how ATC is set up on the system: the check variant a run uses by default
- * and its checks, what a finding does to a transport release, what pseudo comments do, the
- * priorities changed from their defaults and the exemption policy. It changes no setting.
+ * and its checks, which transports are checked at release and which findings block it, what
+ * pseudo comments do, the priorities changed from their defaults and the exemption policy. It
+ * changes no setting.
  * @input {
  *   "type": "object",
  *   "description": "Reads the system-wide ATC setup and changes none of it. ADT gives the default check variant, its checks and what an exemption may name; the rest ADT serves nowhere, so it is read from SAP's tables by the SQL read: the configuration, each setting with SAP's own words for its value, the priorities that differ from their defaults and the exemption policy. Without the SQL read the answer opens with what stays unread.",
@@ -32152,14 +32157,14 @@ return answered(result.logs, result.refused, helper, ['sql', 'temporary-class'],
  * }
  * @output {
  *   "type": "object",
- *   "description": "{ summary, data }. summary: unread first, only where something was not read — each { what, why, how? }; routes (adt, sql: those that gave something), system_variant, configurations, each { name, check_variant, blocks_release, informs_at_release, release_check, pseudo_comments, changed_at, changed_by }, the settings as { value, means } with SAP's words; counts { checks, changed_priorities, exemption_policy }. data: checks (the names, named_by says by what), exemption_reasons and exemption_validities, changed_priorities, each { class, code, message, default_priority, priority, changed_by }, and exemption_policy, SAP's rows.",
+ *   "description": "{ summary, data }. summary: unread first, only where something was not read — each { what, why, how? }; routes (adt, sql: those that gave something), system_variant, configurations, each { name, check_variant, checked_at_release (which transports ATC checks at release, in words: only for those do blocks_release and informs_at_release count), release_check_flags { check_tasks, check_requests, check_tocs }, blocks_release, informs_at_release, release_check, pseudo_comments, changed_at, changed_by }, the settings as { value, means } with SAP's words; counts { checks, changed_priorities, exemption_policy }. data: checks (the names, named_by says by what), exemption_reasons and exemption_validities, changed_priorities, each { class, code, message, default_priority, priority, changed_by }, and exemption_policy, SAP's rows.",
  *   "properties": {
  *     "summary": {"type": "object"},
  *     "data": {"type": "object"}
  *   },
  *   "required": ["summary", "data"]
  * }
- * @purpose Reads the system-wide ATC setup: the default check variant, what blocks a transport release, changed priorities and the exemption policy.
+ * @purpose Reads the system-wide ATC setup: the default check variant, what is checked and blocked at transport release, changed priorities and the exemption policy.
  * @calls GetATCCustomizing
  * @calls GetCheckVariant
  * @calls [GetSqlQuery]
@@ -32274,6 +32279,10 @@ const customizing = await byAdt('the default check variant, and what an exemptio
 const systemVariant = customizing?.system_variant;
 const variant = systemVariant === undefined ? undefined : await byAdt(\`the checks of \${systemVariant}\`, TOOLS.variant(systemVariant));
 
+if (variant?.remote_variant !== undefined) {
+  unread.push({ what: \`the checks of \${systemVariant}\`, why: \`it stands for the check variant \${variant.remote_variant} of a remote check system, which keeps the checks\` });
+}
+
 // ---- what only the tables give ------------------------------------------------
 
 /** The settings of a configuration by their fields: how the answer names each, and the data element whose values say what it means. */
@@ -32314,9 +32323,38 @@ function settingOf(row, field) {
   return { value, ...(words === undefined ? {} : { means: cell(words, 'DDTEXT') }) };
 }
 
+/** The kinds of transport a policy names by a flag of its own. */
+const TRANSPORTS = { CHECK_TASKS: 'tasks', CHECK_REQUESTS: 'requests', CHECK_TOCS: 'transports of copies' };
+
+/**
+ * What is checked at release, as SAP decides it (CL_SATC_AC_TRANSPORT_CHECK,
+ * _SHOULD_CHECK_TRANSPORT): of a correction transport (attribute SAPCORR) its
+ * tasks alone, whatever the settings; else, with the policy C, the kinds
+ * whose flag is set, with G, what the Transport Organizer's global setting
+ * says. Without a check no finding blocks or informs.
+ */
+function checkedAtRelease(row) {
+  const policy = cell(row, 'TRANSPORT_CHECK_POLICY');
+  const correction = 'of a correction transport (attribute SAPCORR) the tasks alone';
+  if (policy === 'G') {
+    const what = "what the Transport Organizer's global setting says";
+    unread.push({
+      what: \`\${what}: which transports are checked at release (\${cell(row, 'CONF_NAME')})\`,
+      why: 'the policy G leaves it to that setting, which this script does not read',
+      how: 'an administrator reads it in SAP GUI, in the global customizing of the Transport Organizer (transaction SE03)',
+    });
+    return \`\${what}, which is not read here; \${correction}\`;
+  }
+  const kinds = policy === 'C' ? Object.keys(TRANSPORTS).filter((flag) => cell(row, flag) === 'X').map((flag) => TRANSPORTS[flag]) : [];
+  if (kinds.length === 0) return 'nothing but the tasks of a correction transport (attribute SAPCORR): for any other transport blocks_release and informs_at_release have no effect';
+  return \`\${kinds.join(', ')}; \${correction}\`;
+}
+
 const configurations = configurationRows?.map((row) => ({
   name: cell(row, 'CONF_NAME'),
   check_variant: cell(row, 'CHECKVARIANT'),
+  checked_at_release: checkedAtRelease(row),
+  release_check_flags: Object.fromEntries(Object.keys(TRANSPORTS).map((flag) => [flag.toLowerCase(), cell(row, flag) === 'X'])),
   ...Object.fromEntries(Object.keys(SETTINGS).map((field) => [SETTINGS[field].name, settingOf(row, field)])),
   changed_at: timeOf(row.LAST_CHANGED_AT),
   changed_by: cell(row, 'LAST_CHANGED_BY'),
@@ -32337,13 +32375,13 @@ return {
     ...(customizing === undefined ? {} : { system_variant: systemVariant ?? 'none is named' }),
     ...(configurations === undefined ? {} : { configurations }),
     counts: {
-      ...(variant === undefined ? {} : { checks: variant.check_count }),
+      ...(variant?.check_count === undefined ? {} : { checks: variant.check_count }),
       ...(changedPriorities === undefined ? {} : { changed_priorities: changedPriorities.length }),
       ...(policyRows === undefined ? {} : { exemption_policy: policyRows.length }),
     },
   },
   data: {
-    ...(variant === undefined ? {} : { checks: variant.checks, named_by: variant.named_by ?? 'check' }),
+    ...(variant?.checks === undefined ? {} : { checks: variant.checks, named_by: variant.named_by ?? 'check' }),
     ...(customizing === undefined ? {} : { exemption_reasons: customizing.reasons, exemption_validities: customizing.validities }),
     ...(changedPriorities === undefined ? {} : { changed_priorities: changedPriorities }),
     ...(policyRows === undefined ? {} : { exemption_policy: policyRows }),
@@ -42048,8 +42086,9 @@ return answered(result.logs, result.refused, helper, ['sql', 'temporary-class'],
     code: `/**
  * @script read-atc-setup
  * @description Reads how ATC is set up on the system: the check variant a run uses by default
- * and its checks, what a finding does to a transport release, what pseudo comments do, the
- * priorities changed from their defaults and the exemption policy. It changes no setting.
+ * and its checks, which transports are checked at release and which findings block it, what
+ * pseudo comments do, the priorities changed from their defaults and the exemption policy. It
+ * changes no setting.
  * @input {
  *   "type": "object",
  *   "description": "Reads the system-wide ATC setup and changes none of it. ADT gives the default check variant, its checks and what an exemption may name; the rest ADT serves nowhere, so it is read from SAP's tables by the SQL read: the configuration, each setting with SAP's own words for its value, the priorities that differ from their defaults and the exemption policy. Without the SQL read the answer opens with what stays unread.",
@@ -42057,14 +42096,14 @@ return answered(result.logs, result.refused, helper, ['sql', 'temporary-class'],
  * }
  * @output {
  *   "type": "object",
- *   "description": "{ summary, data }. summary: unread first, only where something was not read — each { what, why, how? }; routes (adt, sql: those that gave something), system_variant, configurations, each { name, check_variant, blocks_release, informs_at_release, release_check, pseudo_comments, changed_at, changed_by }, the settings as { value, means } with SAP's words; counts { checks, changed_priorities, exemption_policy }. data: checks (the names, named_by says by what), exemption_reasons and exemption_validities, changed_priorities, each { class, code, message, default_priority, priority, changed_by }, and exemption_policy, SAP's rows.",
+ *   "description": "{ summary, data }. summary: unread first, only where something was not read — each { what, why, how? }; routes (adt, sql: those that gave something), system_variant, configurations, each { name, check_variant, checked_at_release (which transports ATC checks at release, in words: only for those do blocks_release and informs_at_release count), release_check_flags { check_tasks, check_requests, check_tocs }, blocks_release, informs_at_release, release_check, pseudo_comments, changed_at, changed_by }, the settings as { value, means } with SAP's words; counts { checks, changed_priorities, exemption_policy }. data: checks (the names, named_by says by what), exemption_reasons and exemption_validities, changed_priorities, each { class, code, message, default_priority, priority, changed_by }, and exemption_policy, SAP's rows.",
  *   "properties": {
  *     "summary": {"type": "object"},
  *     "data": {"type": "object"}
  *   },
  *   "required": ["summary", "data"]
  * }
- * @purpose Reads the system-wide ATC setup: the default check variant, what blocks a transport release, changed priorities and the exemption policy.
+ * @purpose Reads the system-wide ATC setup: the default check variant, what is checked and blocked at transport release, changed priorities and the exemption policy.
  * @calls HandlerTest atc_customizing
  * @calls HandlerRead CHECK_VARIANT
  * @calls [HandlerGetData]
@@ -42179,6 +42218,10 @@ const customizing = await byAdt('the default check variant, and what an exemptio
 const systemVariant = customizing?.system_variant;
 const variant = systemVariant === undefined ? undefined : await byAdt(\`the checks of \${systemVariant}\`, TOOLS.variant(systemVariant));
 
+if (variant?.remote_variant !== undefined) {
+  unread.push({ what: \`the checks of \${systemVariant}\`, why: \`it stands for the check variant \${variant.remote_variant} of a remote check system, which keeps the checks\` });
+}
+
 // ---- what only the tables give ------------------------------------------------
 
 /** The settings of a configuration by their fields: how the answer names each, and the data element whose values say what it means. */
@@ -42219,9 +42262,38 @@ function settingOf(row, field) {
   return { value, ...(words === undefined ? {} : { means: cell(words, 'DDTEXT') }) };
 }
 
+/** The kinds of transport a policy names by a flag of its own. */
+const TRANSPORTS = { CHECK_TASKS: 'tasks', CHECK_REQUESTS: 'requests', CHECK_TOCS: 'transports of copies' };
+
+/**
+ * What is checked at release, as SAP decides it (CL_SATC_AC_TRANSPORT_CHECK,
+ * _SHOULD_CHECK_TRANSPORT): of a correction transport (attribute SAPCORR) its
+ * tasks alone, whatever the settings; else, with the policy C, the kinds
+ * whose flag is set, with G, what the Transport Organizer's global setting
+ * says. Without a check no finding blocks or informs.
+ */
+function checkedAtRelease(row) {
+  const policy = cell(row, 'TRANSPORT_CHECK_POLICY');
+  const correction = 'of a correction transport (attribute SAPCORR) the tasks alone';
+  if (policy === 'G') {
+    const what = "what the Transport Organizer's global setting says";
+    unread.push({
+      what: \`\${what}: which transports are checked at release (\${cell(row, 'CONF_NAME')})\`,
+      why: 'the policy G leaves it to that setting, which this script does not read',
+      how: 'an administrator reads it in SAP GUI, in the global customizing of the Transport Organizer (transaction SE03)',
+    });
+    return \`\${what}, which is not read here; \${correction}\`;
+  }
+  const kinds = policy === 'C' ? Object.keys(TRANSPORTS).filter((flag) => cell(row, flag) === 'X').map((flag) => TRANSPORTS[flag]) : [];
+  if (kinds.length === 0) return 'nothing but the tasks of a correction transport (attribute SAPCORR): for any other transport blocks_release and informs_at_release have no effect';
+  return \`\${kinds.join(', ')}; \${correction}\`;
+}
+
 const configurations = configurationRows?.map((row) => ({
   name: cell(row, 'CONF_NAME'),
   check_variant: cell(row, 'CHECKVARIANT'),
+  checked_at_release: checkedAtRelease(row),
+  release_check_flags: Object.fromEntries(Object.keys(TRANSPORTS).map((flag) => [flag.toLowerCase(), cell(row, flag) === 'X'])),
   ...Object.fromEntries(Object.keys(SETTINGS).map((field) => [SETTINGS[field].name, settingOf(row, field)])),
   changed_at: timeOf(row.LAST_CHANGED_AT),
   changed_by: cell(row, 'LAST_CHANGED_BY'),
@@ -42242,13 +42314,13 @@ return {
     ...(customizing === undefined ? {} : { system_variant: systemVariant ?? 'none is named' }),
     ...(configurations === undefined ? {} : { configurations }),
     counts: {
-      ...(variant === undefined ? {} : { checks: variant.check_count }),
+      ...(variant?.check_count === undefined ? {} : { checks: variant.check_count }),
       ...(changedPriorities === undefined ? {} : { changed_priorities: changedPriorities.length }),
       ...(policyRows === undefined ? {} : { exemption_policy: policyRows.length }),
     },
   },
   data: {
-    ...(variant === undefined ? {} : { checks: variant.checks, named_by: variant.named_by ?? 'check' }),
+    ...(variant?.checks === undefined ? {} : { checks: variant.checks, named_by: variant.named_by ?? 'check' }),
     ...(customizing === undefined ? {} : { exemption_reasons: customizing.reasons, exemption_validities: customizing.validities }),
     ...(changedPriorities === undefined ? {} : { changed_priorities: changedPriorities }),
     ...(policyRows === undefined ? {} : { exemption_policy: policyRows }),
@@ -50323,7 +50395,7 @@ reads the remote alone. ABAP Cloud only.
 ## read-atc-setup
 
 Answers: how ATC is set up on the system — the check variant a run uses by default and its checks,
-which findings block a transport release, what pseudo comments do, the priorities changed from their
+which transports are checked at release and which findings block it, what pseudo comments do, the priorities changed from their
 defaults and the exemption policy. It only reads: the settings are changed by their
 administrator, in transaction ATC.
 

@@ -123,6 +123,8 @@ const notTaken = [];
 /** The variant copied from: its checks by ADT's names, their values where ADT gives them. */
 async function copied() {
   const variant = await call(TOOLS.variant(source, 'active'));
+  if (variant.remote_variant !== undefined && variant.checks === undefined) throw new Error(`${source} stands for the check variant ${variant.remote_variant} of a remote check system, which keeps the checks: there is nothing to copy here`);
+  if (variant.remote_variant !== undefined) notTaken.push({ why: `${source} is kept as ${variant.remote_variant} in a remote check system: only the checks held here are copied` });
   if (variant.referenced_variant !== undefined) notTaken.push({ why: `${source} refers to the check variant ${variant.referenced_variant}: the reference is not copied` });
   if (variant.kind !== 'classic') {
     for (const check of variant.parameters_unread ?? []) notTaken.push({ check, why: 'its parameter values were not read: the defaults apply' });

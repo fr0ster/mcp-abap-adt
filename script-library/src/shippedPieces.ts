@@ -5795,7 +5795,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/development/create-check-variant.js',
       signature:
         "create-check-variant(name, package, description, transport?, checks?: {…}[], copy_from?, write?: boolean) → { written: boolean, version: string, missing, not_taken, name: string, package: string, description: string, transport: string, copied_from: string, checks, routes, note: string } — Creates an ATC check variant of your own, from chosen checks or as a copy of another variant's, and activates it. Without write it writes nothing and answers the plan.",
-      bytes: 11768,
+      bytes: 12190,
       block:
         '## create-check-variant\n\nCreates and activates a new ATC check variant from chosen checks or the checks of another variant.\n\nAnswers: a new ATC check variant of your own, with chosen checks or with those of an existing\nvariant, activated and ready for an ATC run to name. Call it first with `write` left out and show\nthe plan: which checks it gets and what is left out of a copy. With `write: true` it creates the\nvariant. A variant in use stays as it is: a name that exists is refused.\n\n- Args: name: string, package: string, description: string, transport?: string, checks?: { check: string, parameters?: { name: string, value: any }[] }[], copy_from?: string, write?: boolean',
       run: {
@@ -6174,7 +6174,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/development/create-check-variant.js',
       signature:
         "create-check-variant(name, package, description, transport?, checks?: {…}[], copy_from?, write?: boolean) → { written: boolean, version: string, missing, not_taken, name: string, package: string, description: string, transport: string, copied_from: string, checks, routes, note: string } — Creates an ATC check variant of your own, from chosen checks or as a copy of another variant's, and activates it. Without write it writes nothing and answers the plan.",
-      bytes: 13677,
+      bytes: 14099,
       block:
         '## create-check-variant\n\nCreates and activates a new ATC check variant from chosen checks or the checks of another variant.\n\nAnswers: a new ATC check variant of your own, with chosen checks or with those of an existing\nvariant, activated and ready for an ATC run to name. Call it first with `write` left out and show\nthe plan: which checks it gets and what is left out of a copy. With `write: true` it creates the\nvariant. A variant in use stays as it is: a name that exists is refused.\n\n- Args: name: string, package: string, description: string, transport?: string, checks?: { check: string, parameters?: { name: string, value: any }[] }[], copy_from?: string, write?: boolean',
       run: {
@@ -7231,7 +7231,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       script: {
         name: 'read-atc-setup',
         description:
-          'Reads how ATC is set up on the system: the check variant a run uses by default and its checks, what a finding does to a transport release, what pseudo comments do, the priorities changed from their defaults and the exemption policy. It changes no setting.',
+          'Reads how ATC is set up on the system: the check variant a run uses by default and its checks, which transports are checked at release and which findings block it, what pseudo comments do, the priorities changed from their defaults and the exemption policy. It changes no setting.',
         input: {
           types: ['object'],
           properties: [],
@@ -7252,19 +7252,19 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           ],
           required: ['summary', 'data'],
           description:
-            "{ summary, data }. summary: unread first, only where something was not read — each { what, why, how? }; routes (adt, sql: those that gave something), system_variant, configurations, each { name, check_variant, blocks_release, informs_at_release, release_check, pseudo_comments, changed_at, changed_by }, the settings as { value, means } with SAP's words; counts { checks, changed_priorities, exemption_policy }. data: checks (the names, named_by says by what), exemption_reasons and exemption_validities, changed_priorities, each { class, code, message, default_priority, priority, changed_by }, and exemption_policy, SAP's rows.",
+            "{ summary, data }. summary: unread first, only where something was not read — each { what, why, how? }; routes (adt, sql: those that gave something), system_variant, configurations, each { name, check_variant, checked_at_release (which transports ATC checks at release, in words: only for those do blocks_release and informs_at_release count), release_check_flags { check_tasks, check_requests, check_tocs }, blocks_release, informs_at_release, release_check, pseudo_comments, changed_at, changed_by }, the settings as { value, means } with SAP's words; counts { checks, changed_priorities, exemption_policy }. data: checks (the names, named_by says by what), exemption_reasons and exemption_validities, changed_priorities, each { class, code, message, default_priority, priority, changed_by }, and exemption_policy, SAP's rows.",
         },
         outputSource: {
           type: 'object',
           description:
-            "{ summary, data }. summary: unread first, only where something was not read — each { what, why, how? }; routes (adt, sql: those that gave something), system_variant, configurations, each { name, check_variant, blocks_release, informs_at_release, release_check, pseudo_comments, changed_at, changed_by }, the settings as { value, means } with SAP's words; counts { checks, changed_priorities, exemption_policy }. data: checks (the names, named_by says by what), exemption_reasons and exemption_validities, changed_priorities, each { class, code, message, default_priority, priority, changed_by }, and exemption_policy, SAP's rows.",
+            "{ summary, data }. summary: unread first, only where something was not read — each { what, why, how? }; routes (adt, sql: those that gave something), system_variant, configurations, each { name, check_variant, checked_at_release (which transports ATC checks at release, in words: only for those do blocks_release and informs_at_release count), release_check_flags { check_tasks, check_requests, check_tocs }, blocks_release, informs_at_release, release_check, pseudo_comments, changed_at, changed_by }, the settings as { value, means } with SAP's words; counts { checks, changed_priorities, exemption_policy }. data: checks (the names, named_by says by what), exemption_reasons and exemption_validities, changed_priorities, each { class, code, message, default_priority, priority, changed_by }, and exemption_policy, SAP's rows.",
           properties: { summary: { type: 'object' }, data: { type: 'object' } },
           required: ['summary', 'data'],
         },
         tags: [
           {
             name: 'purpose',
-            text: 'Reads the system-wide ATC setup: the default check variant, what blocks a transport release, changed priorities and the exemption policy.',
+            text: 'Reads the system-wide ATC setup: the default check variant, what is checked and blocked at transport release, changed priorities and the exemption policy.',
           },
           { name: 'calls', text: 'GetATCCustomizing' },
           { name: 'calls', text: 'GetCheckVariant' },
@@ -7301,7 +7301,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         'SATC_CI_CHECK_POLICY',
       ],
       purpose:
-        'Reads the system-wide ATC setup: the default check variant, what blocks a transport release, changed priorities and the exemption policy.',
+        'Reads the system-wide ATC setup: the default check variant, what is checked and blocked at transport release, changed priorities and the exemption policy.',
       routes: [
         {
           name: 'adt',
@@ -7325,10 +7325,10 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
     pieces: {
       uri: 'mcp-abap://library/workaround/read-atc-setup.js',
       signature:
-        'read-atc-setup() → { summary, data } — Reads how ATC is set up on the system: the check variant a run uses by default and its checks, what a finding does to a transport release, what pseudo comments do, the priorities changed from their defaults and the exemption policy. It changes no setting.',
-      bytes: 9987,
+        'read-atc-setup() → { summary, data } — Reads how ATC is set up on the system: the check variant a run uses by default and its checks, which transports are checked at release and which findings block it, what pseudo comments do, the priorities changed from their defaults and the exemption policy. It changes no setting.',
+      bytes: 12225,
       block:
-        '## read-atc-setup\n\nReads the system-wide ATC setup: the default check variant, what blocks a transport release, changed priorities and the exemption policy.\n\nAnswers: how ATC is set up on the system — the check variant a run uses by default and its checks,\nwhich findings block a transport release, what pseudo comments do, the priorities changed from their\ndefaults and the exemption policy. It only reads: the settings are changed by their\nadministrator, in transaction ATC.\n\n- Args: none',
+        '## read-atc-setup\n\nReads the system-wide ATC setup: the default check variant, what is checked and blocked at transport release, changed priorities and the exemption policy.\n\nAnswers: how ATC is set up on the system — the check variant a run uses by default and its checks,\nwhich transports are checked at release and which findings block it, what pseudo comments do, the priorities changed from their\ndefaults and the exemption policy. It only reads: the settings are changed by their\nadministrator, in transaction ATC.\n\n- Args: none',
       run: {
         model:
           "- Run: `RunScript({ script_uri: 'mcp-abap://library/workaround/read-atc-setup.js', args: {} })`",
@@ -10750,7 +10750,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       script: {
         name: 'read-atc-setup',
         description:
-          'Reads how ATC is set up on the system: the check variant a run uses by default and its checks, what a finding does to a transport release, what pseudo comments do, the priorities changed from their defaults and the exemption policy. It changes no setting.',
+          'Reads how ATC is set up on the system: the check variant a run uses by default and its checks, which transports are checked at release and which findings block it, what pseudo comments do, the priorities changed from their defaults and the exemption policy. It changes no setting.',
         input: {
           types: ['object'],
           properties: [],
@@ -10771,19 +10771,19 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           ],
           required: ['summary', 'data'],
           description:
-            "{ summary, data }. summary: unread first, only where something was not read — each { what, why, how? }; routes (adt, sql: those that gave something), system_variant, configurations, each { name, check_variant, blocks_release, informs_at_release, release_check, pseudo_comments, changed_at, changed_by }, the settings as { value, means } with SAP's words; counts { checks, changed_priorities, exemption_policy }. data: checks (the names, named_by says by what), exemption_reasons and exemption_validities, changed_priorities, each { class, code, message, default_priority, priority, changed_by }, and exemption_policy, SAP's rows.",
+            "{ summary, data }. summary: unread first, only where something was not read — each { what, why, how? }; routes (adt, sql: those that gave something), system_variant, configurations, each { name, check_variant, checked_at_release (which transports ATC checks at release, in words: only for those do blocks_release and informs_at_release count), release_check_flags { check_tasks, check_requests, check_tocs }, blocks_release, informs_at_release, release_check, pseudo_comments, changed_at, changed_by }, the settings as { value, means } with SAP's words; counts { checks, changed_priorities, exemption_policy }. data: checks (the names, named_by says by what), exemption_reasons and exemption_validities, changed_priorities, each { class, code, message, default_priority, priority, changed_by }, and exemption_policy, SAP's rows.",
         },
         outputSource: {
           type: 'object',
           description:
-            "{ summary, data }. summary: unread first, only where something was not read — each { what, why, how? }; routes (adt, sql: those that gave something), system_variant, configurations, each { name, check_variant, blocks_release, informs_at_release, release_check, pseudo_comments, changed_at, changed_by }, the settings as { value, means } with SAP's words; counts { checks, changed_priorities, exemption_policy }. data: checks (the names, named_by says by what), exemption_reasons and exemption_validities, changed_priorities, each { class, code, message, default_priority, priority, changed_by }, and exemption_policy, SAP's rows.",
+            "{ summary, data }. summary: unread first, only where something was not read — each { what, why, how? }; routes (adt, sql: those that gave something), system_variant, configurations, each { name, check_variant, checked_at_release (which transports ATC checks at release, in words: only for those do blocks_release and informs_at_release count), release_check_flags { check_tasks, check_requests, check_tocs }, blocks_release, informs_at_release, release_check, pseudo_comments, changed_at, changed_by }, the settings as { value, means } with SAP's words; counts { checks, changed_priorities, exemption_policy }. data: checks (the names, named_by says by what), exemption_reasons and exemption_validities, changed_priorities, each { class, code, message, default_priority, priority, changed_by }, and exemption_policy, SAP's rows.",
           properties: { summary: { type: 'object' }, data: { type: 'object' } },
           required: ['summary', 'data'],
         },
         tags: [
           {
             name: 'purpose',
-            text: 'Reads the system-wide ATC setup: the default check variant, what blocks a transport release, changed priorities and the exemption policy.',
+            text: 'Reads the system-wide ATC setup: the default check variant, what is checked and blocked at transport release, changed priorities and the exemption policy.',
           },
           { name: 'calls', text: 'HandlerTest atc_customizing' },
           { name: 'calls', text: 'HandlerRead CHECK_VARIANT' },
@@ -10823,7 +10823,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         'SATC_CI_CHECK_POLICY',
       ],
       purpose:
-        'Reads the system-wide ATC setup: the default check variant, what blocks a transport release, changed priorities and the exemption policy.',
+        'Reads the system-wide ATC setup: the default check variant, what is checked and blocked at transport release, changed priorities and the exemption policy.',
       routes: [
         {
           name: 'adt',
@@ -10847,10 +10847,10 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
     pieces: {
       uri: 'mcp-abap://library/workaround/read-atc-setup.js',
       signature:
-        'read-atc-setup() → { summary, data } — Reads how ATC is set up on the system: the check variant a run uses by default and its checks, what a finding does to a transport release, what pseudo comments do, the priorities changed from their defaults and the exemption policy. It changes no setting.',
-      bytes: 10065,
+        'read-atc-setup() → { summary, data } — Reads how ATC is set up on the system: the check variant a run uses by default and its checks, which transports are checked at release and which findings block it, what pseudo comments do, the priorities changed from their defaults and the exemption policy. It changes no setting.',
+      bytes: 12303,
       block:
-        '## read-atc-setup\n\nReads the system-wide ATC setup: the default check variant, what blocks a transport release, changed priorities and the exemption policy.\n\nAnswers: how ATC is set up on the system — the check variant a run uses by default and its checks,\nwhich findings block a transport release, what pseudo comments do, the priorities changed from their\ndefaults and the exemption policy. It only reads: the settings are changed by their\nadministrator, in transaction ATC.\n\n- Args: none',
+        '## read-atc-setup\n\nReads the system-wide ATC setup: the default check variant, what is checked and blocked at transport release, changed priorities and the exemption policy.\n\nAnswers: how ATC is set up on the system — the check variant a run uses by default and its checks,\nwhich transports are checked at release and which findings block it, what pseudo comments do, the priorities changed from their\ndefaults and the exemption policy. It only reads: the settings are changed by their\nadministrator, in transaction ATC.\n\n- Args: none',
       run: {
         model:
           "- Run: `HandlerScript({ action: 'run', runs: [{ script_uri: 'mcp-abap://library/workaround/read-atc-setup.js', args: {} }] })`",

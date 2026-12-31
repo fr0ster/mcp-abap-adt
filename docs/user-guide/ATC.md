@@ -99,13 +99,32 @@ A **classic** variant (Code Inspector) is no repository object. `GetCheckVariant
 tables where the server may read them; it is never written. What of its parameters cannot be decoded
 is named first, never guessed.
 
+A classic variant may also name a variant of a remote check system: the answer gives it as
+`remote_variant`, with a `note`. Checks kept only there are not read here, so the answer then has no
+`checks` and no count. That does not mean the variant is without checks.
+
+## What is checked at transport release
+
+`read-atc-setup` says it per configuration in `checked_at_release`. Read that first: a finding can
+block a release (`blocks_release`) or be told at it (`informs_at_release`) only for a transport that
+is checked at all. SAP decides it by the configuration's release check:
+
+- **C, the ATC's own setting**: the kinds whose flag is set — tasks, requests, transports of copies
+  (`release_check_flags`). With no flag set, nothing is checked.
+- **G, the Transport Organizer's global setting** decides. The script does not read it and says so in
+  `unread`; an administrator sees it in SAP GUI, transaction `SE03`.
+- **Any other value**: nothing is checked.
+
+Of a correction transport (request attribute `SAPCORR`) the tasks alone are checked, whatever the
+settings.
+
 ## The library's scripts
 
 | Script | What it does | Needs |
 |---|---|---|
 | `development/create-check-variant` | creates and activates a new variant from chosen checks or another variant's | `--set rw` |
 | `development/activate-inactive-parts` | activates one object with every inactive part of it, and says what stays inactive | `--set rw` |
-| `workaround/read-atc-setup` | reads the system-wide setup: the default variant, what a finding does to a transport release, changed priorities, the exemption policy | `--allow-workaround`; `--enable-data-tools` for what ADT does not serve |
+| `workaround/read-atc-setup` | reads the system-wide setup: the default variant, which transports are checked at release and which findings block it, changed priorities, the exemption policy | `--allow-workaround`; `--enable-data-tools` for what ADT does not serve |
 | `workaround/atc-variant-usage` | reads where a variant is used | `--allow-workaround`, `--enable-data-tools` |
 
 See [Guides and the script library](GUIDES_AND_LIBRARY.md).
@@ -114,8 +133,8 @@ See [Guides and the script library](GUIDES_AND_LIBRARY.md).
 
 **Not offered, by design**
 
-- **Changing the system's ATC settings** — the default variant, what a finding does to a transport
-  release, priorities, the exemption policy. They hold for every developer of the system, so no tool
+- **Changing the system's ATC settings** — the default variant, which transports are checked at
+  release and which findings block it, priorities, the exemption policy. They hold for every developer of the system, so no tool
   and no script changes them; `read-atc-setup` reads them. An administrator changes them in SAP GUI,
   transaction `ATC`.
 - **Changing somebody else's variant, or a classic one.** Copy its checks into one of your own.

@@ -121,6 +121,12 @@ function cases(binary: Binary): void {
       typeof member(member(configurations[0], 'blocks_release'), 'means'),
       'string',
     );
+    for (const each of configurations) {
+      assert.match(
+        String(member(each, 'checked_at_release')),
+        /a correction transport \(attribute SAPCORR\)/,
+      );
+    }
     const checks = member(read.data, 'checks');
     assert.ok(Array.isArray(checks) && checks.length > 0);
   });

@@ -8,7 +8,7 @@
  "digests": {
   "HandlerScript": {
    "description": "6cb7b6d23719423da5b9840ff13e6868a3d5d00cb29cb84acf9c29ab9b2d35cc",
-   "inputSchema": "77fe2bdf7e06f5fb1d2d372ad7852cb9c97b393bb4c4bdf8eb5ad57bfe3a0e46",
+   "inputSchema": "2f5f90dc3de23a60d6a217800d2d53883f8b66be964dacb35a9fc31c89d796be",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
   "HandlerSession": {

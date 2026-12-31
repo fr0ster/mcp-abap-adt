@@ -47,7 +47,7 @@ describe('the answer threshold rule', () => {
     assert.equal(SCRIPT_ANSWER_MAX_KB_CLI, '--script-answer-max-kb');
     assert.equal(SCRIPT_ANSWER_MAX_KB_ENV, 'MCP_SCRIPT_ANSWER_MAX_KB');
     assert.equal(SCRIPT_ANSWER_MAX_KB_YAML, 'script-runs.answer-max-kb');
-    assert.equal(DEFAULT_SCRIPT_ANSWER_MAX_KB, 64);
+    assert.equal(DEFAULT_SCRIPT_ANSWER_MAX_KB, 32);
     assert.equal(SCRIPT_ANSWER_MAX_KB_ROW.key, 'scriptAnswerMaxKb');
   });
 
@@ -82,8 +82,8 @@ describe('the answer threshold rule', () => {
 });
 
 describe('ScriptRunOwner answerMaxKb', () => {
-  it('absent: 64 KiB', () => {
-    assert.equal(ownerOf().answerMaxBytes, 64 * 1024);
+  it('absent: 32 KiB', () => {
+    assert.equal(ownerOf().answerMaxBytes, 32 * 1024);
   });
 
   it('10 KiB: 10240 bytes', () => {
@@ -109,16 +109,16 @@ const READERS = [
 
 for (const [name, read] of READERS) {
   describe(`${name}: --script-answer-max-kb is read`, () => {
-    it('64 when not given, blank or YAML null', () => {
-      assert.equal(read([], {}, null).scriptAnswerMaxKb, 64);
+    it('32 when not given, blank or YAML null', () => {
+      assert.equal(read([], {}, null).scriptAnswerMaxKb, 32);
       assert.equal(
         read([], { MCP_SCRIPT_ANSWER_MAX_KB: '' }, null).scriptAnswerMaxKb,
-        64,
+        32,
       );
       assert.equal(
         read([], {}, { 'script-runs': { 'answer-max-kb': null } })
           .scriptAnswerMaxKb,
-        64,
+        32,
       );
     });
 

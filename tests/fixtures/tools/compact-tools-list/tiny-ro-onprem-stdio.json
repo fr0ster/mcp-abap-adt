@@ -7,7 +7,7 @@
  "digests": {
   "HandlerScript": {
    "description": "6cb7b6d23719423da5b9840ff13e6868a3d5d00cb29cb84acf9c29ab9b2d35cc",
-   "inputSchema": "75a5e5d2a76dedb6bcb41161a019737c2c893b79be90393bdbfb31dc67429185",
+   "inputSchema": "1b33d45824079cb9150ef2004dc692a81f9fe3a37c6f4563c6c77a79010bfb10",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
   "HandlerResource": {

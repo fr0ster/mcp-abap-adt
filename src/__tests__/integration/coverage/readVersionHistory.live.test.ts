@@ -40,6 +40,7 @@ import {
   type Binary,
   call,
   closeScriptServer,
+  factsOf,
   finished,
   masked,
   NO_RFC_DESTINATION,
@@ -170,12 +171,27 @@ function routeCases(
       const ran = await run();
       if (ran === undefined) return;
       assert.deepEqual(
-        member(ran.result, 'routes'),
+        member(factsOf(ran.result), 'routes'),
         route.split('+'),
         JSON.stringify(ran.result),
       );
       const adt = ran.want.versions.get(name) ?? [];
-      assert.deepEqual(directoryOf(ran.versions, adt), adt);
+      // The table holds the stored versions alone: the answer says first
+      // that the active one is not in it, and lists every other.
+      const listed =
+        route === 'sql' ? adt.filter((line) => !line.startsWith('0|')) : adt;
+      assert.ok(listed.length > 0, JSON.stringify(adt));
+      assert.deepEqual(directoryOf(ran.versions, adt), listed);
+      if (route !== 'sql') return;
+      assert.equal(listed.length, adt.length - 1, JSON.stringify(adt));
+      const facts_ = factsOf(ran.result);
+      assert.equal(Object.keys(facts_ as object)[0], 'unread');
+      const unread = member(facts_, 'unread');
+      assert.ok(Array.isArray(unread), JSON.stringify(facts_));
+      assert.ok(
+        String(member(unread[0], 'what')).startsWith('the active version (0)'),
+        JSON.stringify(unread),
+      );
     });
 
     it(`${binary}, route ${route}: the small directory of ${name} is carried inline`, async () => {
@@ -223,6 +239,27 @@ function routeCases(
     });
     const code = await unitsOf(started, result, 'code');
     return { result, code, want };
+  });
+
+  it(`${binary}, route temporary-class: the program's newest stored version is read by the number the directory gives it`, async () => {
+    const started = server();
+    if (started === undefined) return;
+    const want = await facts(started);
+    const numbers = (want.versions.get('ZZAA_R_ADBC') ?? []).map((line) =>
+      Number(line.split('|')[0]),
+    );
+    const newest = Math.max(...numbers);
+    assert.ok(newest > 0, `no stored version: ${numbers.join(', ')}`);
+    const result = await finished(started, SCRIPT, {
+      name: 'ZZAA_R_ADBC',
+      type: 'REPS',
+      version: newest,
+    });
+    assertHelperDeleted(result, 'ZCL_TMP_RVH_');
+    const [code] = await unitsOf(started, result, 'code');
+    assert.equal(member(code, 'version'), newest, JSON.stringify(code));
+    const lines = member(code, 'lines');
+    assert.ok(Array.isArray(lines) && lines.length > 0, JSON.stringify(code));
   });
 
   it(`${binary}, route temporary-class: version 0 of the domain names ADT's active author`, async () => {
@@ -285,7 +322,7 @@ liveSuite(
               version: 0,
             });
             assert.deepEqual(
-              member(result, 'routes'),
+              member(factsOf(result), 'routes'),
               ['sql', 'rfc'],
               JSON.stringify(result),
             );

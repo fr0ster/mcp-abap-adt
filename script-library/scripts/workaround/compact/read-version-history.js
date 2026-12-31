@@ -1,7 +1,7 @@
 /**
  * @script read-version-history
  * @description Reads the version history ADT does not serve from SAP's version directory
- * and, on request, one version's code; stores it in session resources, returns the index.
+ * and, on request, one version's code; returns { summary, data }.
  * @input {
  *   "type": "object",
  *   "description": "Reads the version history ADT does not serve (a package, a view, a message class, an enhancement implementation, a data element or a domain where the version tools list none, …): the version directory lists the versions (SVRS_GET_VERSION_DIRECTORY_46 in the helper class) and, when asked, one version's code is read — a program include (REPS) with SVRS_GET_REPS_FROM_OBJECT; an enhancement implementation (ENHO), any version, the way SAP's own version compare reads it (CL_ENH_FACTORY=>GET_ENHANCEMENT with that versno, then GET_DATA): a class enhancement's E and EIMP includes and a summary of what it adds, a hook implementation's sources by position, a BAdI implementation's BAdIs, classes, flags and filter values, an interface enhancement's methods, attributes and events, a function group enhancement's parameters per function module, a Web Dynpro enhancement's controllers, new code and views; a data element (DTED) or a domain (DOMD), any version, with SVRS_GET_VERSION_DTED_40 / SVRS_GET_VERSION_DOMD_40, rendered as text: a data element's domain, type, length, decimals and texts by language (description, short, medium, long and heading labels), a domain's type, length, decimals, conversion exit, value table, descriptions and fixed values with their texts. The version directory is read with the SQL read where the server serves it (VRSD), and a program include's version over the run's RFC destination with SVRS_GET_VERSION_REPS_40 where allowed: then no class is created. Everything else runs inside a temporary helper class, only where the server allows temporary objects (--allow-workaround; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. The executable form of the version-history workaround. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RVH_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there. In the helper class, SVRS_GET_REPS_FROM_OBJECT reads a REPS version. An ENHO version gives, by its tool: a class enhancement its E include (built by CL_ENH_TOOL_CLASS=>GET_ENHINCINX_AND_EINCLUDE, which writes nothing), its EIMP include and a summary; a hook implementation each implementation's spot, position and source; a BAdI implementation its spot and each implementation's BAdI definition, implementing class, active and is_default flags and filter values; an interface enhancement its added attributes, methods with their parameters, and events; a function group enhancement each function module with the parameters it adds, by kind (importing, exporting, changing, tables); a Web Dynpro enhancement its controllers with their new code (code_body) and its views; these rows come component by component (RTTI), a table as its row count (<name>_count); any other tool (a Web Dynpro configuration enhancement) is named alone. A DTED or DOMD version (0 the active one, read from the dictionary) is written row by row of DD04V and DD04TV, or DD01V, DD01TV, DD07V and DD07TV: a data element's domain, type, length, decimals, output length, the flags that are set (conversion exit, value table, parameter ID, search help, change document, original language), who changed it last and its texts per language with their lengths; a domain's type, length, decimals, output length, conversion exit, value table and other set flags, who changed it last, its descriptions per language and its fixed values, each a value or an interval with its texts per language. Both modules only read. A definition is missing where SAP keeps no such version, the object has only inactive or deleted forms, or SAP stored the version empty. A directory that lists none is an empty list with a note, and a version asked for is read all the same.",
@@ -14,29 +14,31 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], enhancement?, definition?: { version, lines } or { version, missing }, routes, class_name?, deleted?, delete_failed? }: the versions as the directory lists them (0 the active one), with a plain note when there is none; a version asked for is read also then; code holds a REPS include's lines, a class enhancement's E and EIMP includes, or a hook implementation's sources ({ hook, spot, position, version, lines }); enhancement says the ENHO's tool and, for a class enhancement, its summary (class, attributes, pre_methods, post_methods, overwrite_methods, new_methods, types, events, interfaces), and for the other rendered tools their rows field by field; definition is a data element's or domain's version as lines of text, or why it is missing; routes are those it was read by: sql the versions, rfc a version of an include, temporary-class where the helper class read it; class_name is the helper class, where one was made, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, the version list, each code entry, the enhancement and the definition a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+ *   "description": "JSON { summary: { unread?, name, type, note?, routes, class_name?, deleted?, delete_failed?, versions }, data: { versions: [{ version, request, author, date, time }], code?: [{ include, version, lines } or { include, version, missing }], enhancement?, definition?: { version, lines } or { version, missing } } }: the versions as the directory lists them, 0 the active one, with a plain note when there is none (read by SQL the table holds the stored versions alone, and unread says so); a version asked for is read also then; code holds a REPS include's lines, a class enhancement's E and EIMP includes, or a hook implementation's sources ({ hook, spot, position, version, lines }); enhancement says the ENHO's tool and, for a class enhancement, its summary (class, attributes, pre_methods, post_methods, overwrite_methods, new_methods, types, events, interfaces), and for the other rendered tools their rows field by field; definition is a data element's or domain's version as lines of text, or why it is missing; routes are those it was read by: sql the versions, rfc a version of an include, temporary-class where the helper class read it; class_name is the helper class, where one was made, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. unread names, first, what was not read, with why; versions in the summary is the number of versions listed.",
  *   "properties": {
- *     "stored_in": {"type": "string"},
- *     "resources": {"type": "array"},
- *     "next": {"type": "array"},
- *     "counts": {"type": "object"},
- *     "stored": {"type": "integer"},
- *     "refused": {"type": "array"},
- *     "name": {"type": "string"},
- *     "type": {"type": "string"},
- *     "routes": {"type": "array", "items": {"enum": ["sql", "rfc", "temporary-class"]}},
- *     "class_name": {"type": "string"},
- *     "deleted": {"type": "boolean"},
- *     "delete_failed": {"type": "string"},
- *     "note": {"type": "string"}
+ *     "summary": {
+ *       "type": "object",
+ *       "properties": {
+ *         "unread": {"type": "array"},
+ *         "name": {"type": "string"},
+ *         "type": {"type": "string"},
+ *         "routes": {"type": "array", "items": {"enum": ["sql", "rfc", "temporary-class"]}},
+ *         "class_name": {"type": "string"},
+ *         "deleted": {"type": "boolean"},
+ *         "delete_failed": {"type": "string"},
+ *         "note": {"type": "string"},
+ *         "versions": {"type": "integer"}
+ *       },
+ *       "required": ["routes", "name", "type", "versions"]
+ *     },
+ *     "data": {"type": "object"}
  *   },
- *   "required": ["routes", "stored_in", "resources", "next", "counts", "stored", "name", "type"]
+ *   "required": ["summary", "data"]
  * }
  * @purpose Reads the version history of objects the version tools leave out, and one version's code or definition when asked.
  * @calls [HandlerWrite]
  * @calls [HandlerRun]
  * @calls [HandlerGetData]
- * @calls HandlerResource write
  * @rfc [SVRS_GET_VERSION_REPS_40]
  * @route sql: tool HandlerGetData; when the version directory alone
  * @route sql+rfc: tool HandlerGetData, rfc SVRS_GET_VERSION_REPS_40; when a version of a program include (REPS)
@@ -49,124 +51,33 @@
 
 // ---- the answer ------------------------------------------------------------
 
-/** The script, as its resources' descriptions name it. */
-const SCRIPT = 'read-version-history';
-
-/** The units the result is stored in: the version directory, each code read, the enhancement, the definition. */
-const UNITS = {
-  versions: {
-    list: false,
-    unit: () => 'versions',
-    holds: (versions) => `the ${versions.length} versions the version directory lists`,
-  },
-  code: {
-    list: true,
-    unit: (code) => (code.include === undefined ? `hook ${code.hook} ${code.position ?? ''}`.trimEnd() : `include ${code.include}`),
-    holds: (code) =>
-      `${code.include === undefined ? `hook implementation ${code.hook}` : `include ${code.include}`}, version ${code.version}: ${code.lines === undefined ? `missing, ${oneLine(code.missing ?? 'not read')}` : `${code.lines.length} lines`}`,
-  },
-  enhancement: {
-    list: false,
-    unit: () => 'enhancement',
-    holds: (enhancement) => `what the enhancement implementation holds (${oneLine(enhancement.tool ?? 'its tool')})${enhancement.missing === undefined ? '' : `: missing, ${oneLine(enhancement.missing ?? 'not read')}`}`,
-  },
-  definition: {
-    list: false,
-    unit: () => 'definition',
-    holds: (definition) => `the definition of version ${definition.version}: ${definition.lines === undefined ? `missing, ${oneLine(definition.missing ?? 'not read')}` : `${definition.lines.length} lines of text`}`,
-  },
-};
-
 /**
- * The answer (the library README, "What a script answers"): the result
- * stored unit by unit, each unit of `UNITS` (a member of a list field, or a
- * whole field) a session resource of its own, so a broad read is never
- * refused whole by the store's bound of one resource; and an index of the
- * units, each with its resource's URI and a line saying what it holds. The
- * model is answered the index, the counts and the run's facts (its routes,
- * the helper class). A unit the store refuses alone is named in `refused`
- * with the store's words, and the others are stored; an index the store
- * refuses whole is stored in halves until each part is taken.
+ * The answer (the library README, "What a script answers"): `data`, the
+ * versions and the content read, and `summary`, what was not read first —
+ * `unread` names it with why —, then the run's `facts` and the number of
+ * versions. The run places it by its size.
  */
-async function stored(result) {
-  const facts = {};
-  const counts = {};
-  const units = [];
-  for (const [field, value] of Object.entries(result)) {
-    const kind = UNITS[field];
-    if (kind === undefined) {
-      if (value !== undefined) facts[field] = value;
-    } else if (kind.list) {
-      counts[field] = value.length;
-      for (const member of value) units.push({ of: field, unit: kind.unit(member), holds: kind.holds(member), value: member });
-    } else if (value !== undefined) {
-      units.push({ of: field, unit: kind.unit(value), holds: kind.holds(value), value });
-    }
-  }
-  const entries = new Array(units.length);
-  let next = 0;
-  const lane = async (key) => {
-    while (next < units.length) {
-      const at = next;
-      next += 1;
-      const unit = units[at];
-      const written = await writeResource(JSON.stringify(unit.value), `${SCRIPT} / ${unit.holds}`, key);
-      entries[at] = { of: unit.of, unit: unit.unit, holds: unit.holds, ...written };
-    }
-  };
-  const lanes = [];
-  for (let key = 0; key < Math.min(mcp.parallelCalls, units.length); key += 1) lanes.push(lane(key));
-  await Promise.all(lanes);
-  const refused = entries.filter((entry) => entry.refused !== undefined).map((entry) => ({ of: entry.of, unit: entry.unit, refused: entry.refused }));
-  const parts = await indexParts(entries, { script: SCRIPT, ...facts, counts });
+function answered({ versions, code, enhancement, definition, ...named }, facts, unread = []) {
+  const content = [
+    ...(code ?? []).map((read) => ({ what: read.include === undefined ? `hook implementation ${read.hook}` : `include ${read.include}, version ${read.version}`, why: read.missing })),
+    { what: 'the enhancement implementation', why: enhancement?.missing },
+    { what: `the definition of version ${definition?.version}`, why: definition?.missing },
+  ];
+  const all = [...content.filter((read) => read.why !== undefined), ...unread];
   return {
-    ...facts,
-    counts,
-    stored: entries.length - refused.length,
-    ...(refused.length > 0 ? { refused } : {}),
-    stored_in: `Stored in ${entries.length - refused.length + parts.length} resources of this session; read ${parts[0].uri} first.`,
-    resources: parts,
-    next: parts.map((part) => ({ read: part.uri, for: `the units it lists, each with the URI of the resource holding it: read the ones you need with HandlerResource read` })),
+    summary: {
+      ...(all.length === 0 ? {} : { unread: all }),
+      ...named,
+      ...facts,
+      versions: versions.length,
+    },
+    data: {
+      versions,
+      ...(code === undefined ? {} : { code }),
+      ...(enhancement === undefined ? {} : { enhancement }),
+      ...(definition === undefined ? {} : { definition }),
+    },
   };
-}
-
-/**
- * Writes the index of `entries` with `head` as one resource, or, when the
- * store refuses it whole, its two halves the same way: the parts in order,
- * each `{ uri, holds }`. A single entry the store refuses is an error.
- */
-async function indexParts(entries, head, first = 0) {
-  const last = first + entries.length;
-  const span = entries.length === 0 ? 'no unit' : `units ${first + 1} to ${last}`;
-  const holds = `the index of ${SCRIPT}'s result, ${span}: each unit with what it holds and the URI of its resource, or why the store refused it`;
-  const written = await writeResource(JSON.stringify({ ...head, first: first + 1, last, units: entries }), `${SCRIPT} / ${holds}`, 0);
-  if (written.uri !== undefined) return [{ uri: written.uri, holds }];
-  if (entries.length < 2) throw new Error(`HandlerResource write refused the index of ${SCRIPT}'s result: ${written.refused}`);
-  const half = Math.ceil(entries.length / 2);
-  return [...(await indexParts(entries.slice(0, half), head, first)), ...(await indexParts(entries.slice(half), head, first + half))];
-}
-
-/**
- * Writes `text` as a session resource: `{ uri }`, or `{ refused }` with the
- * store's words when the store refuses it for its bound of one resource
- * (`resource_too_large`, the consumer's to raise). Any other refusal is an
- * error.
- */
-async function writeResource(text, description, key) {
-  const answer = await mcp.call('HandlerResource', { action: 'write', kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
-  const words = answer.content
-    .filter((entry) => entry.type === 'text')
-    .map((entry) => entry.text)
-    .join('\n');
-  if (!answer.isError) return { uri: JSON.parse(words).uri };
-  const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
-  if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
-  throw new Error(`HandlerResource write: ${words}`);
-}
-
-/** `text` on one line: its line breaks as blanks. */
-function oneLine(text) {
-  return String(text).split('\r').join(' ').split('\n').join(' ');
 }
 
 /** The TADIR types taken for their version object type. */
@@ -923,13 +834,45 @@ function definitionOf(dictionary) {
 /** The module that reads one version of a program include over RFC where allowed. */
 const REPS_READER = 'SVRS_GET_VERSION_REPS_40';
 
+/** What VRSD does not hold, as the answer says it first. */
+const NOT_IN_TABLE = {
+  what: 'the active version (0), a version being changed, and versions kept in old source objects',
+  why: 'VRSD, the table the SQL read takes, holds only the stored versions',
+  how: 'HandlerRead (part versions) lists the active one for the object types it takes',
+};
+
+/**
+ * The stored versions of the rows of VRSD, under the numbers SAP's own list
+ * gives them (function group SVRL, form ADJUST_VERSION_LIST): the row
+ * numbered 0 is not the active version but the newest stored one, listed as
+ * LASTVERSNO + 1; where its LOEKZ is I (imported), the highest of the
+ * others is the active object itself and is left out.
+ */
+function numbered(rows, field) {
+  const entries = rows.map((row) => ({
+    number: Number(field(row, 'VERSNO')),
+    imported: field(row, 'LOEKZ') === 'I',
+    last: Number(field(row, 'LASTVERSNO')),
+    request: field(row, 'KORRNUM'),
+    author: field(row, 'AUTHOR'),
+    date: field(row, 'DATUM'),
+    time: field(row, 'ZEIT'),
+  }));
+  const newest = entries.find((entry) => entry.number === 0);
+  if (newest === undefined) return entries;
+  const others = entries.filter((entry) => entry !== newest);
+  const highest = Math.max(...others.map((entry) => entry.number));
+  const kept = newest.imported ? others.filter((entry) => entry.number !== highest) : others;
+  return [...kept, { ...newest, number: newest.last + 1 }];
+}
+
 /**
  * The versions the version directory (VRSD) lists, by the SQL read, in the
  * order of their numbers; undefined where the server serves no SQL read or
  * refuses it. It reads again for all rows when SAP counts more than came.
  */
 async function versionsBySql() {
-  const sql = `SELECT versno, korrnum, author, datum, zeit FROM vrsd WHERE objtype = ${literal(type)} AND objname = ${literal(name)}`;
+  const sql = `SELECT versno, korrnum, author, datum, zeit, loekz, lastversno FROM vrsd WHERE objtype = ${literal(type)} AND objname = ${literal(name)}`;
   let rows = 1000;
   for (;;) {
     const answer = await mcp.call('HandlerGetData', { sql_query: sql, max_rows: rows, detail: 'medium' });
@@ -944,8 +887,8 @@ async function versionsBySql() {
       continue;
     }
     const field = (row, column) => String(row?.[column] ?? row?.[column.toLowerCase()] ?? '').trim();
-    return listed
-      .map((row) => versionEntry(field(row, 'VERSNO'), field(row, 'KORRNUM'), field(row, 'AUTHOR'), field(row, 'DATUM'), field(row, 'ZEIT')))
+    return numbered(listed, field)
+      .map((row) => versionEntry(row.number, row.request, row.author, row.date, row.time))
       .sort((first, second) => first.version - second.version);
   }
 }
@@ -965,7 +908,7 @@ const directory = await versionsBySql();
 const codeOverRfc = type === 'REPS' && version !== undefined && callable(REPS_READER);
 if (directory !== undefined && (version === undefined || codeOverRfc)) {
   const code = codeOverRfc ? await codeByRfc() : [];
-  return stored({ ...answerOf(directory, code, undefined, undefined), routes: codeOverRfc ? ['sql', 'rfc'] : ['sql'] });
+  return answered(answerOf(directory, code, undefined, undefined), { routes: codeOverRfc ? ['sql', 'rfc'] : ['sql'] }, [NOT_IN_TABLE]);
 }
 if (!temporary.allowed) {
   const ways = [];
@@ -1030,4 +973,4 @@ if (failure !== undefined) {
 }
 // What was read is answered also when the class could not be deleted, with its name and why.
 const deletion = deleteFailure === undefined ? { deleted: true } : { deleted: false, delete_failed: String(deleteFailure?.message ?? deleteFailure) };
-return stored({ ...answerOf(read.versions, read.code, read.enhancement, read.definition), routes: ['temporary-class'], class_name: className, ...deletion });
+return answered(answerOf(read.versions, read.code, read.enhancement, read.definition), { routes: ['temporary-class'], class_name: className, ...deletion });

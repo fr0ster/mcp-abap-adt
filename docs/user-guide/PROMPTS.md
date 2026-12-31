@@ -382,7 +382,7 @@ Read the versions of an object whose history ADT does not serve (a package, a vi
 
 #### `workaround-class-enhancement`
 
-Read the code of a class enhancement (an enhancement implementation of a class), or of each active one of a class, which ADT does not serve: its includes read through a helper class. Step by step, with this server's tools.
+Read the code of a class enhancement (an enhancement implementation of a class), or of each active one of a class, which ADT does not serve as one object: it is read include by include. Step by step, with this server's tools.
 
 - `object` (required): The class enhancement to read, by its name; or the class whose active class enhancements are read.
 
@@ -475,7 +475,7 @@ Read the versions of an object whose history ADT does not serve (a package, a vi
 
 #### `workaround-class-enhancement-script`
 
-Read the code of a class enhancement (an enhancement implementation of a class), or of each active one of a class, which ADT does not serve: its includes read through a helper class. One run of the library script read-class-enhancement.js.
+Read the code of a class enhancement (an enhancement implementation of a class), or of each active one of a class, which ADT does not serve as one object: it is read include by include. One run of the library script read-class-enhancement.js.
 
 - `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
 - `enhancement`: With enhancement: the class enhancement's name (an enhancement implementation of a class); all its includes are read.

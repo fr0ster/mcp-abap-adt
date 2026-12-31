@@ -113,7 +113,8 @@ key beside them. The run measures the answer against the server's threshold
 the `summary` and `data_stored`, the URIs of session resources that hold the `data`, read with
 `ReadResource` (a result of any other shape is stored whole and the model gets its shape). A script
 stores a resource itself only for what another script reads next — a chain passes its URIs on. The
-analysis and workaround scripts shipped before the handler still keep what they read out of the
+analysis scripts and four of the workaround scripts (`read-callers`, `read-enhancements`,
+`read-program-enhancements`, `search-exit-callers-in-source`) still keep what they read out of the
 model's context by that route: they store their results in session resources (`WriteResource`), say
 so in their description, and declare in `@output`
 

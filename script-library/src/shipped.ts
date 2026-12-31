@@ -33707,7 +33707,7 @@ return logon === undefined ? answer : { summary: { ...answer.summary, logon }, d
     code: `/**
  * @script read-application-logs
  * @description Reads application logs (SLG1), which ADT does not serve, with their
- * messages; stores each in a session resource, returns the index and counts.
+ * messages; returns { summary, data }, the logs the data.
  * @input {
  *   "type": "object",
  *   "description": "Reads application logs (SLG1), which ADT does not serve: the log headers from the log table BALHDR, by log object, subobject, external number (a * pattern), date and user, or by log number; then all their messages with one call of BAPI_APPLICATIONLOG_GETDETAIL for the whole list, inside a temporary helper class, only where the server allows temporary objects (--allow-workaround; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Where the run's RFC destination allows BAPI_APPLICATIONLOG_GETDETAIL, the messages are read with it directly, no class created. The headers are read with the SQL read where the server serves it (no class is created when no log matches), else by the helper class itself. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RAL_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there.",
@@ -33725,22 +33725,25 @@ return logon === undefined ? answer : { summary: { ...answer.summary, logon }, d
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { logs: [{ number, object, subobject, external_id, time, user, transaction, program, message_count, messages: [{ type, message, text, variables? }], unread? } or { number, missing }], routes, class_name?, deleted?, delete_failed?, incomplete?, detail_refused? }: the logs found, each with its messages in order (the message type, the message as ID/number, its text; variables, the message's four variables, where the module answered no text); unread says that fewer messages came than the log's header counts; a log asked for in lognumbers that was not found is { number, missing }; detail_refused is the refusal of BAPI_APPLICATIONLOG_GETDETAIL, the logs that came answered beside it; routes are those the logs were read by: sql their headers and, without a class, rfc their messages; temporary-class the rest; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each application log with its messages a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+ *   "description": "JSON { summary: { unread?, incomplete?, detail_refused?, routes, class_name?, deleted?, delete_failed?, logs }, data: [{ number, object, subobject, external_id, time, user, transaction, program, message_count, messages: [{ type, message, text, variables? }], unread? } or { number, missing }] }: the logs found, each with its messages in order (the message type, the message as ID/number, its text; variables, the message's four variables, where the module answered no text); unread says that fewer messages came than the log's header counts; a log asked for in lognumbers that was not found is { number, missing }; detail_refused is the refusal of BAPI_APPLICATIONLOG_GETDETAIL, the logs that came answered beside it; routes are those the logs were read by: sql their headers and, without a class, rfc their messages; temporary-class the rest; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. logs in the summary is the number of entries in data; unread names, first, each entry that was not read or not whole, with why.",
  *   "properties": {
- *     "stored_in": {"type": "string"},
- *     "resources": {"type": "array"},
- *     "next": {"type": "array"},
- *     "counts": {"type": "object"},
- *     "stored": {"type": "integer"},
- *     "refused": {"type": "array"},
- *     "routes": {"type": "array", "items": {"enum": ["sql", "rfc", "temporary-class"]}},
- *     "class_name": {"type": "string"},
- *     "deleted": {"type": "boolean"},
- *     "delete_failed": {"type": "string"},
- *     "incomplete": {"type": "array"},
- *     "detail_refused": {"type": "string"}
+ *     "summary": {
+ *       "type": "object",
+ *       "properties": {
+ *         "unread": {"type": "array"},
+ *         "routes": {"type": "array", "items": {"enum": ["sql", "rfc", "temporary-class"]}},
+ *         "class_name": {"type": "string"},
+ *         "deleted": {"type": "boolean"},
+ *         "delete_failed": {"type": "string"},
+ *         "incomplete": {"type": "array"},
+ *         "detail_refused": {"type": "string"},
+ *         "logs": {"type": "integer"}
+ *       },
+ *       "required": ["routes", "logs"]
+ *     },
+ *     "data": {"type": "array"}
  *   },
- *   "required": ["routes", "stored_in", "resources", "next", "counts", "stored"]
+ *   "required": ["summary", "data"]
  * }
  * @purpose Reads application logs (SLG1) with their messages, by log number or by log object, subobject, external number, date and user.
  * @calls [CreateClass]
@@ -33749,7 +33752,6 @@ return logon === undefined ? answer : { summary: { ...answer.summary, logon }, d
  * @calls [RuntimeRunClass]
  * @calls [DeleteClass]
  * @calls [GetSqlQuery]
- * @calls WriteResource
  * @rfc [BAPI_APPLICATIONLOG_GETDETAIL]
  * @route sql+rfc: tool GetSqlQuery, rfc BAPI_APPLICATIONLOG_GETDETAIL
  * @route sql+temporary-class: tool GetSqlQuery, temporary-class
@@ -33762,111 +33764,30 @@ return logon === undefined ? answer : { summary: { ...answer.summary, logon }, d
 
 // ---- the answer ------------------------------------------------------------
 
-/** The script, as its resources' descriptions name it. */
+/** The script, as its refusals name it. */
 const SCRIPT = 'read-application-logs';
 
-/** The units the result is stored in: one application log with its messages, each. */
-const UNITS = {
-  logs: {
-    list: true,
-    unit: (log) => \`log \${log.number}\`,
-    holds: (log) =>
-      log.messages === undefined
-        ? \`application log \${log.number}: missing, \${oneLine(log.missing ?? 'not read')}\`
-        : \`application log \${log.number}, object \${log.object}\${log.subobject === '' ? '' : \` / \${log.subobject}\`}, \${log.time}: \${log.messages.length} messages\${log.unread === undefined ? '' : \`, not all read: \${log.unread}\`}\`,
-  },
-};
-
 /**
- * The answer (the library README, "What a script answers"): the result
- * stored unit by unit, each unit of \`UNITS\` (a member of a list field, or a
- * whole field) a session resource of its own, so a broad read is never
- * refused whole by the store's bound of one resource; and an index of the
- * units, each with its resource's URI and a line saying what it holds. The
- * model is answered the index, the counts and the run's facts (its routes,
- * the helper class). A unit the store refuses alone is named in \`refused\`
- * with the store's words, and the others are stored; an index the store
- * refuses whole is stored in halves until each part is taken.
+ * The answer (the library README, "What a script answers"): \`data\`, each application log with its messages;
+ * and \`summary\`: what was not read first —
+ * \`unread\` names each entry not read, or not whole, with why —,
+ * then the run's facts and the number of logs. The run places it by its size.
  */
-async function stored(result) {
-  const facts = {};
-  const counts = {};
-  const units = [];
-  for (const [field, value] of Object.entries(result)) {
-    const kind = UNITS[field];
-    if (kind === undefined) {
-      if (value !== undefined) facts[field] = value;
-    } else if (kind.list) {
-      counts[field] = value.length;
-      for (const member of value) units.push({ of: field, unit: kind.unit(member), holds: kind.holds(member), value: member });
-    } else if (value !== undefined) {
-      units.push({ of: field, unit: kind.unit(value), holds: kind.holds(value), value });
-    }
-  }
-  const entries = new Array(units.length);
-  let next = 0;
-  const lane = async (key) => {
-    while (next < units.length) {
-      const at = next;
-      next += 1;
-      const unit = units[at];
-      const written = await writeResource(JSON.stringify(unit.value), \`\${SCRIPT} / \${unit.holds}\`, key);
-      entries[at] = { of: unit.of, unit: unit.unit, holds: unit.holds, ...written };
-    }
-  };
-  const lanes = [];
-  for (let key = 0; key < Math.min(mcp.parallelCalls, units.length); key += 1) lanes.push(lane(key));
-  await Promise.all(lanes);
-  const refused = entries.filter((entry) => entry.refused !== undefined).map((entry) => ({ of: entry.of, unit: entry.unit, refused: entry.refused }));
-  const parts = await indexParts(entries, { script: SCRIPT, ...facts, counts });
+function answerOf({ logs: data, incomplete, detail_refused, ...facts }) {
+  const unread = data.flatMap((log) => {
+    const why = log.missing ?? log.incomplete ?? log.unread;
+    return why === undefined ? [] : [{ what: log.number, why }];
+  });
   return {
-    ...facts,
-    counts,
-    stored: entries.length - refused.length,
-    ...(refused.length > 0 ? { refused } : {}),
-    stored_in: \`Stored in \${entries.length - refused.length + parts.length} resources of this session; read \${parts[0].uri} first.\`,
-    resources: parts,
-    next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: ReadResource the ones you need\` })),
+    summary: {
+      ...(unread.length === 0 ? {} : { unread }),
+      ...(incomplete === undefined ? {} : { incomplete }),
+      ...(detail_refused === undefined ? {} : { detail_refused }),
+      ...facts,
+      logs: data.length,
+    },
+    data,
   };
-}
-
-/**
- * Writes the index of \`entries\` with \`head\` as one resource, or, when the
- * store refuses it whole, its two halves the same way: the parts in order,
- * each \`{ uri, holds }\`. A single entry the store refuses is an error.
- */
-async function indexParts(entries, head, first = 0) {
-  const last = first + entries.length;
-  const span = entries.length === 0 ? 'no unit' : \`units \${first + 1} to \${last}\`;
-  const holds = \`the index of \${SCRIPT}'s result, \${span}: each unit with what it holds and the URI of its resource, or why the store refused it\`;
-  const written = await writeResource(JSON.stringify({ ...head, first: first + 1, last, units: entries }), \`\${SCRIPT} / \${holds}\`, 0);
-  if (written.uri !== undefined) return [{ uri: written.uri, holds }];
-  if (entries.length < 2) throw new Error(\`WriteResource refused the index of \${SCRIPT}'s result: \${written.refused}\`);
-  const half = Math.ceil(entries.length / 2);
-  return [...(await indexParts(entries.slice(0, half), head, first)), ...(await indexParts(entries.slice(half), head, first + half))];
-}
-
-/**
- * Writes \`text\` as a session resource: \`{ uri }\`, or \`{ refused }\` with the
- * store's words when the store refuses it for its bound of one resource
- * (\`resource_too_large\`, the consumer's to raise). Any other refusal is an
- * error.
- */
-async function writeResource(text, description, key) {
-  const answer = await mcp.call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
-  const words = answer.content
-    .filter((entry) => entry.type === 'text')
-    .map((entry) => entry.text)
-    .join('\\n');
-  if (!answer.isError) return { uri: JSON.parse(words).uri };
-  const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
-  if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
-  throw new Error(\`WriteResource: \${words}\`);
-}
-
-/** \`text\` on one line: its line breaks as blanks. */
-function oneLine(text) {
-  return String(text).split('\\r').join(' ').split('\\n').join(' ');
 }
 
 /** Whether \`text\` can stand inside a quoted literal: no quote, no control character, not empty, at most \`most\`. */
@@ -34318,7 +34239,7 @@ function withMissing(logs, incomplete) {
 
 /** The answer: the logs found and those missing, what was not read whole, the helper class. */
 function answered(logs, refused, helper, routes, incomplete) {
-  return stored({
+  return answerOf({
     logs: withMissing(logs, incomplete),
     routes,
     ...(incomplete === undefined ? {} : { incomplete: [incomplete] }),
@@ -34955,12 +34876,12 @@ return stored({
     name: 'read-class-enhancement',
     code: `/**
  * @script read-class-enhancement
- * @description Reads the code of class enhancements, which ADT does not serve — every
- * include of each: E, EIMP and each EMnnn — by enhancement or by the class
- * they enhance; stores each include in a session resource, returns the index.
+ * @description Reads the code of class enhancements — every include of each: E, EIMP and
+ * each EMnnn — by enhancement or by the class they enhance; returns
+ * { summary, data }, the includes the data.
  * @input {
  *   "type": "object",
- *   "description": "Reads the code of class enhancements — which ADT does not serve. Where the run's RFC destination allows RPY_PROGRAM_READ, each include is read with it, no class created: the includes listed in TRDIR by the SQL read where it is served, else E, EIMP and EM001, EM002, … in turn until one is not found. Else through a temporary helper class, only where the server allows temporary objects (--allow-workaround; else it says so and creates nothing): creates it in the package and under the name the server gives, writes its main method to find the includes of each enhancement (TRDIR: the include named after it, padded with = to 30 characters and followed by E, and every one whose name continues it — EIMP, EM001, EM002, …) and READ REPORT each, writing every line out; activates it, runs it, takes the lines from its console output, and deletes it at the end, also when a step failed. Given a class, it first finds the class's active class enhancements (ENHOBJ with ENHHEADER, tool CLASENH): over RFC, by the class's where-used list (each class enhancement it names whose E include RPY_PROGRAM_READ finds and whose EIMP makes it a friend of the class); else by SQL where the SQL read is served; else inside the helper class. The worked example of the helper-class workaround. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RCE_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there. Over RFC the module's exception NOT_FOUND ends the EMnnn includes; any other failure of the module is an error. An enhancement given by name with no include is an error.",
+ *   "description": "Reads the code of class enhancements: of each, its E and EIMP includes and every method include (EMnnn) they name in an INCLUDE statement. ADT refuses these includes by name for their length but serves their version history, and the active source is read from it, no class created; given a class, its class enhancements are those its where-used list names whose includes say they enhance it; where the includes name no class, ENHOBJ decides by the SQL read, and where that is not served the enhancement is read and named as open. Where ADT does not give them, the includes are read with RPY_PROGRAM_READ where the run's RFC destination allows it, the same way; else through a temporary helper class, only where the server allows temporary objects (--allow-workaround; else it says so and creates nothing): created in the package and under the name the server gives, it finds the includes in TRDIR and, given a class, the class's active class enhancements (ENHOBJ with ENHHEADER, tool CLASENH; by the SQL read where that is served) and reads each with READ REPORT; it is deleted at the end, also when a step failed. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RCE_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there. An enhancement given by name with no include is an error.",
  *   "properties": {
  *     "enhancement": {"type": "string", "description": "With enhancement: the class enhancement's name (an enhancement implementation of a class); all its includes are read."},
  *     "class": {"type": "string", "description": "With class: the enhanced class; each of its active class enhancements is found and all its includes read."}
@@ -34969,26 +34890,29 @@ return stored({
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { class?, found_by?, enhancements, absent?, includes: [{ enhancement, include, lines } or { enhancement, include, missing }], routes, class_name?, deleted?, delete_failed?, incomplete? }: with class, the class and how its enhancements were found (sql, where-used or class); enhancements the class enhancements read, in name order; absent those with no include; each include in name order (E, EIMP, EM001, …) with its lines as READ REPORT or RPY_PROGRAM_READ read them, or why it was missing; routes are those taken, in their order: adt (the class's where-used list), sql (the enhancements or the includes listed), rfc (RPY_PROGRAM_READ) or temporary-class (the helper class) the code; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is; no class_name (absent when SQL found no class enhancement and no class was created). It is stored unit by unit, each include a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the number of includes, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+ *   "description": "JSON { summary: { unread?, incomplete?, absent?, class?, found_by?, enhancements, routes, class_name?, deleted?, delete_failed?, includes }, data: [{ enhancement, include, lines } or { enhancement, include, missing }] }: with class, the class and how its enhancements were found (sql, where-used or class); enhancements the class enhancements read, in name order; absent those with no include; each include in name order (E, EIMP, EM001, …) with its lines, or why it was missing; routes are those taken, in their order: adt (the class's where-used list, the includes), sql (the enhancements listed), rfc (RPY_PROGRAM_READ) or temporary-class (the helper class) the code; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is; no class_name (absent when SQL found no class enhancement and no class was created). includes in the summary is the number of entries in data; unread names, first, each entry that was not read or not whole, with why.",
  *   "properties": {
- *     "stored_in": {"type": "string"},
- *     "resources": {"type": "array"},
- *     "next": {"type": "array"},
- *     "counts": {"type": "object"},
- *     "stored": {"type": "integer"},
- *     "refused": {"type": "array"},
- *     "class": {"type": "string"},
- *     "found_by": {"enum": ["sql", "where-used", "class"]},
- *     "enhancements": {"type": "array"},
- *     "absent": {"type": "array"},
- *     "note": {"type": "string"},
- *     "routes": {"type": "array", "items": {"enum": ["adt", "sql", "rfc", "temporary-class"]}},
- *     "class_name": {"type": "string"},
- *     "deleted": {"type": "boolean"},
- *     "delete_failed": {"type": "string"},
- *     "incomplete": {"type": "array"}
+ *     "summary": {
+ *       "type": "object",
+ *       "properties": {
+ *         "unread": {"type": "array"},
+ *         "class": {"type": "string"},
+ *         "found_by": {"enum": ["sql", "where-used", "class"]},
+ *         "enhancements": {"type": "array"},
+ *         "absent": {"type": "array"},
+ *         "note": {"type": "string"},
+ *         "routes": {"type": "array", "items": {"enum": ["adt", "sql", "rfc", "temporary-class"]}},
+ *         "class_name": {"type": "string"},
+ *         "deleted": {"type": "boolean"},
+ *         "delete_failed": {"type": "string"},
+ *         "incomplete": {"type": "array"},
+ *         "includes": {"type": "integer"}
+ *       },
+ *       "required": ["routes", "enhancements", "includes"]
+ *     },
+ *     "data": {"type": "array"}
  *   },
- *   "required": ["routes", "stored_in", "resources", "next", "counts", "stored", "enhancements"]
+ *   "required": ["summary", "data"]
  * }
  * @purpose Reads the code of class enhancements, every include of each, by enhancement or by the class they enhance.
  * @calls [CreateClass]
@@ -34997,9 +34921,11 @@ return stored({
  * @calls [RuntimeRunClass]
  * @calls [DeleteClass]
  * @calls [GetSqlQuery]
+ * @calls [GetObjectVersions]
+ * @calls [GetObjectVersionSource]
  * @calls GetWhereUsed
- * @calls WriteResource
  * @rfc [RPY_PROGRAM_READ]
+ * @route adt: tool GetObjectVersions, tool GetObjectVersionSource, tool GetWhereUsed
  * @route rfc: rfc RPY_PROGRAM_READ
  * @route adt+rfc: tool GetWhereUsed, rfc RPY_PROGRAM_READ; when the enhancements of a class
  * @route temporary-class: temporary-class
@@ -35012,109 +34938,27 @@ return stored({
 
 // ---- the answer ------------------------------------------------------------
 
-/** The script, as its resources' descriptions name it. */
-const SCRIPT = 'read-class-enhancement';
-
-/** What read the includes, as each unit says: READ REPORT in the helper class, or the RFC module. */
-let reader = 'READ REPORT';
-
-/** The units the result is stored in: each include. */
-const UNITS = {
-  includes: {
-    list: true,
-    unit: (include) => include.include,
-    holds: (include) =>
-      include.missing === undefined
-        ? \`the \${include.lines.length} lines of include \${include.include} of class enhancement \${include.enhancement}, as \${reader} read them\`
-        : \`why include \${include.include} of class enhancement \${include.enhancement} was not read\`,
-  },
-};
-
 /**
- * The answer (the library README, "What a script answers"): the result
- * stored unit by unit, each unit of \`UNITS\` (a member of a list field, or a
- * whole field) a session resource of its own, so a broad read is never
- * refused whole by the store's bound of one resource; and an index of the
- * units, each with its resource's URI and a line saying what it holds. The
- * model is answered the index, the counts and the run's facts (its routes,
- * the helper class). A unit the store refuses alone is named in \`refused\`
- * with the store's words, and the others are stored; an index the store
- * refuses whole is stored in halves until each part is taken.
+ * The answer (the library README, "What a script answers"): \`data\`, each include with its lines;
+ * and \`summary\`: what was not read first —
+ * \`unread\` names each entry not read, and what stays open, with why —,
+ * then the run's facts and the number of includes. The run places it by its size.
  */
-async function stored(result) {
-  const facts = {};
-  const counts = {};
-  const units = [];
-  for (const [field, value] of Object.entries(result)) {
-    const kind = UNITS[field];
-    if (kind === undefined) {
-      if (value !== undefined) facts[field] = value;
-    } else if (kind.list) {
-      counts[field] = value.length;
-      for (const member of value) units.push({ of: field, unit: kind.unit(member), holds: kind.holds(member), value: member });
-    } else if (value !== undefined) {
-      units.push({ of: field, unit: kind.unit(value), holds: kind.holds(value), value });
-    }
-  }
-  const entries = new Array(units.length);
-  let next = 0;
-  const lane = async (key) => {
-    while (next < units.length) {
-      const at = next;
-      next += 1;
-      const unit = units[at];
-      const written = await writeResource(JSON.stringify(unit.value), \`\${SCRIPT} / \${unit.holds}\`, key);
-      entries[at] = { of: unit.of, unit: unit.unit, holds: unit.holds, ...written };
-    }
-  };
-  const lanes = [];
-  for (let key = 0; key < Math.min(mcp.parallelCalls, units.length); key += 1) lanes.push(lane(key));
-  await Promise.all(lanes);
-  const refused = entries.filter((entry) => entry.refused !== undefined).map((entry) => ({ of: entry.of, unit: entry.unit, refused: entry.refused }));
-  const parts = await indexParts(entries, { script: SCRIPT, ...facts, counts });
+function answerOf({ includes: data, incomplete, absent, open = [], ...facts }) {
+  const unread = [...open, ...data.flatMap((include) => {
+    const why = include.missing ?? include.incomplete ?? include.unread;
+    return why === undefined ? [] : [{ what: include.include, why }];
+  })];
   return {
-    ...facts,
-    counts,
-    stored: entries.length - refused.length,
-    ...(refused.length > 0 ? { refused } : {}),
-    stored_in: \`Stored in \${entries.length - refused.length + parts.length} resources of this session; read \${parts[0].uri} first.\`,
-    resources: parts,
-    next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: ReadResource the ones you need\` })),
+    summary: {
+      ...(unread.length === 0 ? {} : { unread }),
+      ...(incomplete === undefined ? {} : { incomplete }),
+      ...(absent === undefined ? {} : { absent }),
+      ...facts,
+      includes: data.length,
+    },
+    data,
   };
-}
-
-/**
- * Writes the index of \`entries\` with \`head\` as one resource, or, when the
- * store refuses it whole, its two halves the same way: the parts in order,
- * each \`{ uri, holds }\`. A single entry the store refuses is an error.
- */
-async function indexParts(entries, head, first = 0) {
-  const last = first + entries.length;
-  const span = entries.length === 0 ? 'no unit' : \`units \${first + 1} to \${last}\`;
-  const holds = \`the index of \${SCRIPT}'s result, \${span}: each unit with what it holds and the URI of its resource, or why the store refused it\`;
-  const written = await writeResource(JSON.stringify({ ...head, first: first + 1, last, units: entries }), \`\${SCRIPT} / \${holds}\`, 0);
-  if (written.uri !== undefined) return [{ uri: written.uri, holds }];
-  if (entries.length < 2) throw new Error(\`WriteResource refused the index of \${SCRIPT}'s result: \${written.refused}\`);
-  const half = Math.ceil(entries.length / 2);
-  return [...(await indexParts(entries.slice(0, half), head, first)), ...(await indexParts(entries.slice(half), head, first + half))];
-}
-
-/**
- * Writes \`text\` as a session resource: \`{ uri }\`, or \`{ refused }\` with the
- * store's words when the store refuses it for its bound of one resource
- * (\`resource_too_large\`, the consumer's to raise). Any other refusal is an
- * error.
- */
-async function writeResource(text, description, key) {
-  const answer = await mcp.call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
-  const words = answer.content
-    .filter((entry) => entry.type === 'text')
-    .map((entry) => entry.text)
-    .join('\\n');
-  if (!answer.isError) return { uri: JSON.parse(words).uri };
-  const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
-  if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
-  throw new Error(\`WriteResource: \${words}\`);
 }
 
 /** Whether \`text\` holds only upper-case letters, digits, \`_\` and \`/\`, and is not empty or longer than 30. */
@@ -35364,20 +35208,44 @@ function readOutput(output) {
   return { enhancements, includes };
 }
 
-// ---- the includes over RFC ---------------------------------------------------
+// ---- the includes over ADT, or over RFC ----------------------------------------
+
+/**
+ * The ADT reads of an include. ADT refuses a source read by a name over 30
+ * characters, as every class enhancement's include has, but serves the
+ * include's version history, whose version 0 is the active source.
+ */
+const ADT = {
+  versions: (include) => ['GetObjectVersions', { object_type: 'include', object_name: include, detail: 'full' }],
+  content: (uri) => ['GetObjectVersionSource', { object_type: 'include', content_uri: uri, detail: 'medium' }],
+};
+
+/** The code of the version history's answer for an include that is not on the system. */
+const ABSENT = 'ADT_OBJECT_NOT_FOUND';
+
+/** The source lines of \`include\` over ADT, or undefined where it is not on the system or not active; any other failure is an error. */
+async function sourceByAdt(include) {
+  const [tool, input] = ADT.versions(include);
+  const answer = await mcp.call(tool, input);
+  const text = textOf(answer);
+  if (answer.isError) {
+    if (text.startsWith('{') && JSON.parse(text).code === ABSENT) return undefined;
+    throw new Error(\`\${include}: \${tool}: \${text}\`);
+  }
+  const listed = text.startsWith('{') ? JSON.parse(text).versions : undefined;
+  if (!Array.isArray(listed)) throw new Error(\`\${include}: \${tool} listed no versions\`);
+  const active = listed.find((version) => Number(version.versionId) === 0);
+  if (active === undefined) return undefined;
+  const content = await call(...ADT.content(active.contentUri));
+  if (typeof content.source !== 'string') throw new Error(\`\${include}: \${tool} gave no source of the active version\`);
+  took('adt');
+  return content.source.split('\\n').map((line) => line.trimEnd());
+}
 
 /** The module that reads an include over RFC where allowed: its source lines, no class. */
 const READER = 'RPY_PROGRAM_READ';
 
-/** The tool that lists the class's users: its where-used list. */
-const WHERE_USED = 'GetWhereUsed';
-const WHERE_USED_ACTION = {};
-
-/**
- * The source lines of \`include\` read with the module, or undefined where
- * it answers that there is no such include (its exception NOT_FOUND); any
- * other failure is an error.
- */
+/** The source lines of \`include\` read with the module, or undefined where it answers that there is no such include (its exception NOT_FOUND); any other failure is an error. */
 async function sourceByRfc(include) {
   try {
     took('rfc');
@@ -35389,42 +35257,52 @@ async function sourceByRfc(include) {
   }
 }
 
+/** The includes \`lines\` name in an INCLUDE statement, upper case. */
+function includedBy(lines) {
+  const names = [];
+  for (const line of lines) {
+    const [statement, name] = line.trim().toUpperCase().split('.')[0].split(' ').filter((part) => part !== '');
+    if (statement === 'INCLUDE' && name !== undefined) names.push(name);
+  }
+  return names;
+}
+
 /**
- * The includes of each enhancement in \`names\`, read with the module: those
- * TRDIR holds under the E include's name (by the SQL read where it is
- * served; a name LIKE matched beyond it is skipped), each read, one the
- * module does not find missing; else E and EIMP where found, then EM001,
- * EM002, … until one is not found.
+ * The includes of each enhancement in \`names\`, each read with \`sourceOf\`, in
+ * name order: its E and EIMP where found, and every one an INCLUDE statement
+ * of those names — the method includes, whose numbers may have gaps
+ * (measured on premise 2026-12-31: 7 of 50 enhancements; the statements
+ * named the includes TRDIR holds for all 50). One named but not found is
+ * missing.
  */
-async function includesByRfc(names) {
+async function includesBy(sourceOf, names) {
   const includes = [];
-  const incomplete = [];
   for (const name of names) {
     const head = \`\${name.padEnd(30, '=')}E\`;
-    const listed = await sqlRows(\`SELECT name FROM trdir WHERE name LIKE \${literal(\`\${head}%\`)} ORDER BY name\`, 20, \`the includes of \${name} (TRDIR)\`);
-    if (listed.refused === undefined) {
-      if (listed.incomplete !== undefined) incomplete.push(listed.incomplete);
-      const own = listed.rows.map((row) => cell(row, 'NAME')).filter((include) => include.slice(0, 31) === head);
-      for (const include of own) {
-        const lines = await sourceByRfc(include);
-        includes.push(lines === undefined ? { enhancement: name, include, missing: \`\${READER} found no such include (NOT_FOUND)\` } : { enhancement: name, include, lines });
+    const own = [];
+    const asked = [head, \`\${head}IMP\`];
+    const named = new Set();
+    for (const include of asked) {
+      const lines = await sourceOf(include);
+      if (lines === undefined) {
+        own.push({ enhancement: name, include, missing: 'named by an INCLUDE statement, but there is no such active include' });
+        continue;
       }
-      continue;
+      own.push({ enhancement: name, include, lines });
+      for (const each of includedBy(lines)) {
+        if (!each.startsWith(head)) continue;
+        named.add(each);
+        if (!asked.includes(each)) asked.push(each);
+      }
     }
-    for (const include of [head, \`\${head}IMP\`]) {
-      const lines = await sourceByRfc(include);
-      if (lines !== undefined) includes.push({ enhancement: name, include, lines });
-    }
-    // The method includes are numbered with three digits: EM001 to EM999.
-    for (let method = 1; method <= 999; method += 1) {
-      const include = \`\${head}M\${String(method).padStart(3, '0')}\`;
-      const lines = await sourceByRfc(include);
-      if (lines === undefined) break;
-      includes.push({ enhancement: name, include, lines });
-    }
+    includes.push(...own.filter((each) => each.lines !== undefined || named.has(each.include)).sort((first, second) => (first.include < second.include ? -1 : 1)));
   }
-  return { includes, incomplete };
+  return includes;
 }
+
+/** The tool that lists the class's users: its where-used list. */
+const WHERE_USED = 'GetWhereUsed';
+const WHERE_USED_ACTION = {};
 
 // ---- the class enhancements by where-used ------------------------------------
 
@@ -35432,12 +35310,17 @@ async function includesByRfc(names) {
 const CLASS_ENHANCEMENT = 'ENHO/XH';
 
 /**
- * With class, over RFC: the class enhancements the class's where-used
+ * With class: the class enhancements the class's where-used
  * list names (each user of type ENHO/XH, once, in name order), and a line
  * where SAP counts more usages than its list holds. A list that is not read
- * is an error.
+ * is an error. Asked once: a later route takes the list already read.
  */
+let usedBy;
 async function enhancementsByWhereUsed() {
+  if (usedBy !== undefined) {
+    took('adt');
+    return usedBy;
+  }
   const answer = await call(WHERE_USED, { ...WHERE_USED_ACTION, objects: [{ object_type: 'CLAS/OC', object_name: enhanced }], detail: 'full' });
   const query = answer.queries?.[0];
   const errors = query?.errors ?? [];
@@ -35450,76 +35333,90 @@ async function enhancementsByWhereUsed() {
   const names = [...new Set(users.map((item) => String(item.object_name ?? '').toUpperCase()).filter((name) => name !== ''))].sort();
   const counted = query.totals?.references_sap ?? 0;
   const returned = query.totals?.references_returned ?? 0;
-  return { names, incomplete: counted > returned ? [\`the where-used list of \${enhanced}: SAP counts \${counted} usages, its list holds \${returned}\`] : [] };
-}
-
-/** \`line\` in lower case, its words split by single blanks. */
-function words(line) {
-  return line
-    .toLowerCase()
-    .split(' ')
-    .filter((part) => part !== '')
-    .join(' ');
+  usedBy = { names, incomplete: counted > returned ? [\`the where-used list of \${enhanced}: SAP counts \${counted} usages, its list holds \${returned}\`] : [] };
+  return usedBy;
 }
 
 /**
- * Whether the includes read of \`name\` make it a class enhancement of the
- * class: its E include is there, and its EIMP makes its local class a
- * friend of the class (\`CLASS <class> DEFINITION LOCAL FRIENDS …\`), as SAP
- * writes it for a class enhancement.
+ * The class the includes read of \`name\` say it enhances, or undefined where
+ * they name none, as an enhancement that only adds methods: the type of
+ * CORE_OBJECT in the local class SAP writes for its pre-, post- and
+ * overwrite methods, or the class that local class is made a friend of.
  */
-function enhancesTheClass(name, includes) {
-  const head = \`\${name.padEnd(30, '=')}E\`;
-  const own = includes.filter((include) => include.enhancement === name && include.lines !== undefined);
-  const friends = \`class \${enhanced.toLowerCase()} definition local friends \`;
-  return own.some((include) => include.include === head) && own.some((include) => include.include === \`\${head}IMP\` && include.lines.some((line) => words(line).startsWith(friends)));
+function enhancedClass(name, includes) {
+  for (const include of includes) {
+    if (include.enhancement !== name) continue;
+    for (const line of include.lines ?? []) {
+      const words = line.toUpperCase().split('.')[0].split(' ').filter((part) => part !== '');
+      const core = words.indexOf('CORE_OBJECT');
+      if (core !== -1 && words.slice(core + 1, core + 4).join(' ') === 'TYPE REF TO' && words[core + 4] !== undefined) return words[core + 4];
+      if (words[0] === 'CLASS' && words.slice(2, 5).join(' ') === 'DEFINITION LOCAL FRIENDS') return words[1];
+    }
+  }
+  return undefined;
 }
 
-// The routes in the library's order (ADT, tables, RFC, the class): with
-// class, its where-used list first where the module can check its users
-// over RFC; the SQL read (ENHOBJ) only for the class route, whose class
-// then reads only the enhancements it names.
-const byWhereUsed = enhanced !== undefined && callable(READER);
-const found = byWhereUsed ? undefined : await enhancementsBySql();
-if (found !== undefined && found.names.length === 0) {
-  // SQL served no class enhancement: nothing to read, no class created.
-  const none = found.short.incomplete === undefined ? { note: 'the class has no active class enhancement' } : found.short;
-  return stored({ class: enhanced, found_by: 'sql', enhancements: [], includes: [], routes, ...none });
-}
-let names = given !== undefined ? [given] : found?.names;
-let foundBy = 'sql';
-const listShort = [];
-if (byWhereUsed) {
+/**
+ * The answer read with \`sourceOf\`, no class created: the includes of the
+ * enhancement given, or of the class's: those its where-used list names —
+ * every class enhancement that enhances the class or only uses it — and
+ * whose includes say they enhance it. Where they name no class, ENHOBJ
+ * decides by the SQL read; where that is not served, it is kept and named as
+ * open. Undefined where the enhancement given has no include.
+ */
+async function withoutClass(sourceOf) {
+  if (given !== undefined) {
+    const includes = await includesBy(sourceOf, [given]);
+    return includes.length === 0 ? undefined : answerOf({ enhancements: [given], includes, routes });
+  }
   const listed = await enhancementsByWhereUsed();
-  names = listed.names;
-  foundBy = 'where-used';
-  listShort.push(...listed.incomplete);
+  const read = await includesBy(sourceOf, listed.names);
+  const said = new Map(listed.names.map((name) => [name, enhancedClass(name, read)]));
+  const silent = listed.names.filter((name) => said.get(name) === undefined);
+  const table = silent.length === 0 ? undefined : await enhancementsBySql();
+  const whole = table !== undefined && table.short.incomplete === undefined;
+  const kept = listed.names.filter((name) => (said.get(name) === undefined ? !whole || table.names.includes(name) : said.get(name) === enhanced));
+  const open = whole ? [] : silent.filter((name) => !(table?.names ?? []).includes(name));
+  return answerOf({
+    class: enhanced,
+    found_by: 'where-used',
+    enhancements: kept,
+    ...(kept.length === 0 ? { note: 'the class has no active class enhancement' } : {}),
+    includes: read.filter((include) => kept.includes(include.enhancement)),
+    routes,
+    open: open.map((name) => ({ what: \`whether \${name} enhances \${enhanced} or only uses it\`, why: 'its includes name no class, and the SQL read of ENHOBJ, which tells it, did not', how: 'start the server with --enable-data-tools' })),
+    ...(listed.incomplete.length === 0 ? {} : { incomplete: listed.incomplete }),
+  });
 }
 
-if (names !== undefined && callable(READER)) {
-  reader = READER;
-  const read = await includesByRfc(names);
-  if (given !== undefined && read.includes.length === 0) throw new Error(\`\${given}: no include of this class enhancement found (\${READER} found no \${given.padEnd(30, '=')}E)\`);
-  // A user the where-used list names is one of the class's enhancements only where its includes say so.
-  const kept = foundBy === 'where-used' ? names.filter((name) => enhancesTheClass(name, read.includes)) : names;
-  const includes = read.includes.filter((include) => kept.includes(include.enhancement));
-  const notFound = kept.filter((name) => !includes.some((include) => include.enhancement === name));
-  const incomplete = [...(found?.short.incomplete ?? []), ...listShort, ...read.incomplete];
-  return stored({
-    ...(enhanced === undefined ? {} : { class: enhanced, found_by: foundBy }),
-    enhancements: kept,
-    ...(notFound.length > 0 ? { absent: notFound } : {}),
-    ...(enhanced !== undefined && kept.length === 0 ? { note: 'the class has no active class enhancement' } : {}),
-    includes,
-    routes,
-    ...(incomplete.length === 0 ? {} : { incomplete }),
-  });
+// The routes in the library's order: ADT, the module over RFC, the class.
+// A later one is taken only where the one before could not read.
+let adtFailed;
+let direct;
+try {
+  direct = { read: await withoutClass(sourceByAdt) };
+} catch (error) {
+  adtFailed = String(error?.message ?? error);
+  routes.length = 0;
+}
+if (direct === undefined && callable(READER)) direct = { read: await withoutClass(sourceByRfc) };
+if (direct !== undefined) {
+  if (direct.read === undefined) throw new Error(\`\${given}: no include of this class enhancement found (there is no active \${given.padEnd(30, '=')}E)\`);
+  return direct.read;
 }
 
 if (!temporary.allowed) {
   const rfcWay = \`\${READER} over RFC (an RFC destination whose allow list holds it)\`;
-  throw lacking('the code of a class enhancement (its includes)', [rfcWay, HELPER_WAY]);
+  throw new Error(\`\${lacking('the code of a class enhancement (its includes)', [rfcWay, HELPER_WAY]).message}; ADT did not give it: \${adtFailed}\`);
 }
+// Only for the class: its enhancements by the SQL read where it is served, else found inside it.
+const found = await enhancementsBySql();
+if (found !== undefined && found.names.length === 0) {
+  // SQL served no class enhancement: nothing to read, no class created.
+  const none = found.short.incomplete === undefined ? { note: 'the class has no active class enhancement' } : found.short;
+  return answerOf({ class: enhanced, found_by: 'sql', enhancements: [], includes: [], routes, ...none });
+}
+const names = given !== undefined ? [given] : found?.names;
 let created = false;
 let failure;
 let read;
@@ -35557,7 +35454,7 @@ if (failure !== undefined) {
   throw new Error(\`\${failure?.message ?? failure}\${left}\`);
 }
 const notFound = read.enhancements.filter((name) => !read.includes.some((include) => include.enhancement === name));
-return stored({
+return answerOf({
   ...(enhanced === undefined ? {} : { class: enhanced, found_by: found === undefined ? 'class' : 'sql', ...found?.short }),
   enhancements: read.enhancements,
   ...(notFound.length > 0 ? { absent: notFound } : {}),
@@ -35576,7 +35473,7 @@ return stored({
     code: `/**
  * @script read-documentation
  * @description Reads object documentation and message long texts (SE61), which ADT does
- * not serve; stores each in a session resource, returns the index and counts.
+ * not serve; returns { summary, data }, the documents the data.
  * @input {
  *   "type": "object",
  *   "description": "Reads object documentation and message long texts (SE61 documents: a data element's, a function module's, a class's, a message's long text, …), which ADT does not serve: each document's newest active version, line by line in SAP's ITF. With the SQL read served it reads the document tables (DOKHL, DOKTL) and creates nothing; else it calls DOCU_GET for each document inside a temporary helper class, only where the server allows temporary objects (--allow-workaround; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RDO_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there.",
@@ -35590,21 +35487,24 @@ return stored({
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { documents: [{ id, object, language, type, version, state?, lines, incomplete? } or { id, object, language, missing }], routes, class_name?, deleted?, delete_failed?, incomplete? }: each document as asked, in order, one asked for twice once; lines are its ITF lines, each the paragraph format (two characters) and the text; missing says why there is none (no document, or no active version and the newest one's state, or none among the rows served); incomplete says that not all of its lines may be there, or that the newest active version could not be established, and state is absent where the version's header was not read; routes is sql or temporary-class, and class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each document a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+ *   "description": "JSON { summary: { unread?, incomplete?, routes, class_name?, deleted?, delete_failed?, documents }, data: [{ id, object, language, type, version, state?, lines, incomplete? } or { id, object, language, missing }] }: each document as asked, in order, one asked for twice once; lines are its ITF lines, each the paragraph format (two characters) and the text; missing says why there is none (no document, or no active version and the newest one's state, or none among the rows served); incomplete says that not all of its lines may be there, or that the newest active version could not be established, and state is absent where the version's header was not read; routes is sql or temporary-class, and class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. documents in the summary is the number of entries in data; unread names, first, each entry that was not read or not whole, with why.",
  *   "properties": {
- *     "stored_in": {"type": "string"},
- *     "resources": {"type": "array"},
- *     "next": {"type": "array"},
- *     "counts": {"type": "object"},
- *     "stored": {"type": "integer"},
- *     "refused": {"type": "array"},
- *     "routes": {"type": "array", "items": {"enum": ["sql", "temporary-class"]}},
- *     "class_name": {"type": "string"},
- *     "deleted": {"type": "boolean"},
- *     "delete_failed": {"type": "string"},
- *     "incomplete": {"type": "array"}
+ *     "summary": {
+ *       "type": "object",
+ *       "properties": {
+ *         "unread": {"type": "array"},
+ *         "routes": {"type": "array", "items": {"enum": ["sql", "temporary-class"]}},
+ *         "class_name": {"type": "string"},
+ *         "deleted": {"type": "boolean"},
+ *         "delete_failed": {"type": "string"},
+ *         "incomplete": {"type": "array"},
+ *         "documents": {"type": "integer"}
+ *       },
+ *       "required": ["routes", "documents"]
+ *     },
+ *     "data": {"type": "array"}
  *   },
- *   "required": ["routes", "stored_in", "resources", "next", "counts", "stored"]
+ *   "required": ["summary", "data"]
  * }
  * @purpose Reads object documentation and message long texts (SE61), the newest active version of each.
  * @calls [CreateClass]
@@ -35613,7 +35513,6 @@ return stored({
  * @calls [RuntimeRunClass]
  * @calls [DeleteClass]
  * @calls [GetSqlQuery]
- * @calls WriteResource
  * @route sql: tool GetSqlQuery
  * @route temporary-class: temporary-class
  * @kind onprem
@@ -35624,108 +35523,29 @@ return stored({
 
 // ---- the answer ------------------------------------------------------------
 
-/** The script, as its resources' descriptions name it. */
+/** The script, as its refusals name it. */
 const SCRIPT = 'read-documentation';
 
-/** The units the result is stored in: one document, each. */
-const UNITS = {
-  documents: {
-    list: true,
-    unit: (document) => \`\${document.id} \${document.object} \${document.language}\`,
-    holds: (document) => \`document \${document.id} \${document.object}, language \${document.language}: \${document.lines === undefined ? \`missing, \${oneLine(document.missing ?? 'not read')}\` : \`\${document.lines.length} ITF lines\${document.incomplete === undefined ? '' : \`, incomplete: \${document.incomplete}\`}\`}\`,
-  },
-};
-
 /**
- * The answer (the library README, "What a script answers"): the result
- * stored unit by unit, each unit of \`UNITS\` (a member of a list field, or a
- * whole field) a session resource of its own, so a broad read is never
- * refused whole by the store's bound of one resource; and an index of the
- * units, each with its resource's URI and a line saying what it holds. The
- * model is answered the index, the counts and the run's facts (its routes,
- * the helper class). A unit the store refuses alone is named in \`refused\`
- * with the store's words, and the others are stored; an index the store
- * refuses whole is stored in halves until each part is taken.
+ * The answer (the library README, "What a script answers"): \`data\`, one document each;
+ * and \`summary\`: what was not read first —
+ * \`unread\` names each entry not read, or not whole, with why —,
+ * then the run's facts and the number of documents. The run places it by its size.
  */
-async function stored(result) {
-  const facts = {};
-  const counts = {};
-  const units = [];
-  for (const [field, value] of Object.entries(result)) {
-    const kind = UNITS[field];
-    if (kind === undefined) {
-      if (value !== undefined) facts[field] = value;
-    } else if (kind.list) {
-      counts[field] = value.length;
-      for (const member of value) units.push({ of: field, unit: kind.unit(member), holds: kind.holds(member), value: member });
-    } else if (value !== undefined) {
-      units.push({ of: field, unit: kind.unit(value), holds: kind.holds(value), value });
-    }
-  }
-  const entries = new Array(units.length);
-  let next = 0;
-  const lane = async (key) => {
-    while (next < units.length) {
-      const at = next;
-      next += 1;
-      const unit = units[at];
-      const written = await writeResource(JSON.stringify(unit.value), \`\${SCRIPT} / \${unit.holds}\`, key);
-      entries[at] = { of: unit.of, unit: unit.unit, holds: unit.holds, ...written };
-    }
-  };
-  const lanes = [];
-  for (let key = 0; key < Math.min(mcp.parallelCalls, units.length); key += 1) lanes.push(lane(key));
-  await Promise.all(lanes);
-  const refused = entries.filter((entry) => entry.refused !== undefined).map((entry) => ({ of: entry.of, unit: entry.unit, refused: entry.refused }));
-  const parts = await indexParts(entries, { script: SCRIPT, ...facts, counts });
+function answerOf({ documents: data, incomplete, ...facts }) {
+  const unread = data.flatMap((document) => {
+    const why = document.missing ?? document.incomplete ?? document.unread;
+    return why === undefined ? [] : [{ what: \`\${document.id} \${document.object}, language \${document.language}\`, why }];
+  });
   return {
-    ...facts,
-    counts,
-    stored: entries.length - refused.length,
-    ...(refused.length > 0 ? { refused } : {}),
-    stored_in: \`Stored in \${entries.length - refused.length + parts.length} resources of this session; read \${parts[0].uri} first.\`,
-    resources: parts,
-    next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: ReadResource the ones you need\` })),
+    summary: {
+      ...(unread.length === 0 ? {} : { unread }),
+      ...(incomplete === undefined ? {} : { incomplete }),
+      ...facts,
+      documents: data.length,
+    },
+    data,
   };
-}
-
-/**
- * Writes the index of \`entries\` with \`head\` as one resource, or, when the
- * store refuses it whole, its two halves the same way: the parts in order,
- * each \`{ uri, holds }\`. A single entry the store refuses is an error.
- */
-async function indexParts(entries, head, first = 0) {
-  const last = first + entries.length;
-  const span = entries.length === 0 ? 'no unit' : \`units \${first + 1} to \${last}\`;
-  const holds = \`the index of \${SCRIPT}'s result, \${span}: each unit with what it holds and the URI of its resource, or why the store refused it\`;
-  const written = await writeResource(JSON.stringify({ ...head, first: first + 1, last, units: entries }), \`\${SCRIPT} / \${holds}\`, 0);
-  if (written.uri !== undefined) return [{ uri: written.uri, holds }];
-  if (entries.length < 2) throw new Error(\`WriteResource refused the index of \${SCRIPT}'s result: \${written.refused}\`);
-  const half = Math.ceil(entries.length / 2);
-  return [...(await indexParts(entries.slice(0, half), head, first)), ...(await indexParts(entries.slice(half), head, first + half))];
-}
-
-/**
- * Writes \`text\` as a session resource: \`{ uri }\`, or \`{ refused }\` with the
- * store's words when the store refuses it for its bound of one resource
- * (\`resource_too_large\`, the consumer's to raise). Any other refusal is an
- * error.
- */
-async function writeResource(text, description, key) {
-  const answer = await mcp.call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
-  const words = answer.content
-    .filter((entry) => entry.type === 'text')
-    .map((entry) => entry.text)
-    .join('\\n');
-  if (!answer.isError) return { uri: JSON.parse(words).uri };
-  const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
-  if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
-  throw new Error(\`WriteResource: \${words}\`);
-}
-
-/** \`text\` on one line: its line breaks as blanks. */
-function oneLine(text) {
-  return String(text).split('\\r').join(' ').split('\\n').join(' ');
 }
 
 /** Whether \`character\` is an upper-case letter or a digit. */
@@ -35984,7 +35804,7 @@ async function bySql() {
     const same = (first, second) => cell(first, 'TYP') === cell(second, 'TYP') && cell(first, 'DOKVERSION') === cell(second, 'DOKVERSION');
     const unheaded = texts.rows.filter((row) => rowOf(document, row) && !read.some((header) => same(header, row)));
     const active = [...read, ...unheaded];
-    if (mine.length === 0 && active.length === 0) return { ...base, missing: versions.incomplete === undefined ? 'no such document' : \`not found, but \${versions.incomplete}\` };
+    if (mine.length === 0 && active.length === 0) return { ...base, missing: versions.incomplete === undefined ? \`no document in language \${document.language}\` : \`not found, but \${versions.incomplete}\` };
     if (active.length === 0) {
       const newest = mine.reduce((best, row) => (Number(cell(row, 'DOKVERSION')) > Number(cell(best, 'DOKVERSION')) ? row : best));
       return { ...base, missing: \`no active version\${versions.incomplete === undefined ? '' : ' among those read'}: the newest, \${Number(cell(newest, 'DOKVERSION'))}, has the state \${cell(newest, 'DOKSTATE') || 'blank'}\${versions.incomplete === undefined ? '' : \`; \${versions.incomplete}\`}\` };
@@ -36101,11 +35921,11 @@ function readOutput(output) {
 }
 
 const read = await bySql();
-if (read !== undefined) return stored(read);
+if (read !== undefined) return answerOf(read);
 if (!temporary.allowed) throw lacking('the documents', ['the SQL read (GetSqlQuery: start the server with --enable-data-tools)', HELPER_WAY]);
 const className = helperName('RDO');
 const { result: documents, helper } = await inHelperClass(className, helperSource(className), 'Temporary: reads documentation', readOutput);
-return stored({ documents, routes: ['temporary-class'], ...helper });
+return answerOf({ documents, routes: ['temporary-class'], ...helper });
 `,
   },
   {
@@ -37972,38 +37792,40 @@ return {
     code: `/**
  * @script read-modifications
  * @description Reads SAP's log of modifications (SMODILOG), which ADT does not serve: which
- * objects are changed, in which part, by whom and by which request; stores each object in a session resource, returns the index and counts.
+ * objects are changed, in which part, by whom and by which request; returns
+ * { summary, data }, the changed objects the data.
  * @input {
  *   "type": "object",
- *   "description": "Reads the log of modifications SAP keeps (SMODILOG), which ADT does not serve, with the SQL read where the server serves it (--enable-data-tools; else it says so): for objects, the objects of packages, or transport requests, each changed object with its changes — the part changed (a form, a method, a screen, a module of its flow logic …), the operation, the main program and include, the user, the date and time and the request. It also finds changes made without the Modification Assistant, which leave no mark in the source, and changes outside the code, screens included. Corrections of SAP notes (operation NOTE) are counted apart. Creates nothing. Measured on premise on a user exit include changed outside the Modification Assistant: operation ALL with prot_only X, and the source carries the change with no mark.",
+ *   "description": "Reads the log of modifications SAP keeps (SMODILOG), which ADT does not serve, with the SQL read where the server serves it (--enable-data-tools; else it says so): for objects, the objects of packages and transport requests, each alone or together, each changed object with its changes — the part changed (a form, a method, a screen, a module of its flow logic …), the operation, the main program and include, the user, the date and time and the request. It also finds changes made without the Modification Assistant, which leave no mark in the source, and changes outside the code, screens included. Corrections of SAP notes (operation NOTE) are counted apart. Creates nothing. Measured on premise on a user exit include changed outside the Modification Assistant: operation ALL with prot_only X, and the source carries the change with no mark.",
  *   "properties": {
- *     "objects": {"type": "array", "items": {"type": "string"}, "description": "With objects: the changed objects, each a name in the object directory (a program, a function group, a class, a table …); a program also finds the changes logged for its includes."},
- *     "packages": {"type": "array", "items": {"type": "string"}, "description": "With packages: the packages whose objects are read."},
- *     "requests": {"type": "array", "items": {"type": "string"}, "description": "With requests: the transport requests or tasks whose logged changes are read (a task is read as its request)."}
+ *     "objects": {"type": "array", "items": {"type": "string"}, "description": "The changed objects, each a name in the object directory (a program, a function group, a class, a table …); a program also finds the changes logged for its includes."},
+ *     "packages": {"type": "array", "items": {"type": "string"}, "description": "The packages whose objects are read."},
+ *     "requests": {"type": "array", "items": {"type": "string"}, "description": "The transport requests or tasks whose logged changes are read (a task is read as its request)."}
  *   },
  *   "anyOf": [{"required": ["objects"]}, {"required": ["packages"]}, {"required": ["requests"]}]
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { objects: [{ object_type, object, changes: [{ part_type, part, element_type?, element?, operation, main_program?, include?, user, date, time, request?, attributes? }], note_corrections }], absent?, note_corrections, without_request, incomplete? }: each changed object with the changes logged for it, by date and time, and the number of SAP note corrections logged for it, counted apart (operation NOTE); part_type and part name the part changed (REPS an include, METH a method, DYNP a screen …), element_type and element what in it (PU a form, MODL a module of a screen's flow logic …); operation as SAP logs it (MOD a change made with the Modification Assistant, ALL the whole part, NEW, IMP …); request is absent where the log holds none, and without_request counts those changes; attributes holds the log's other columns that carry a value (prot_only X: only logged, without upgrade support; inactive; spau …), as SAP names them in lower case; absent names each object, package or request asked for with no row in the log; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each object a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+ *   "description": "JSON { summary: { incomplete?, absent?, note_corrections, without_request, routes, objects }, data: [{ object_type, object, changes: [{ part_type, part, element_type?, element?, operation, main_program?, include?, user, date, time, request?, attributes? }], note_corrections }] }: each changed object with the changes logged for it, by date and time, and the number of SAP note corrections logged for it, counted apart (operation NOTE); part_type and part name the part changed (REPS an include, METH a method, DYNP a screen …), element_type and element what in it (PU a form, MODL a module of a screen's flow logic …); operation as SAP logs it (MOD a change made with the Modification Assistant, ALL the whole part, NEW, IMP …); request is absent where the log holds none, and without_request counts those changes; attributes holds the log's other columns that carry a value (prot_only X: only logged, without upgrade support; inactive; spau …), as SAP names them in lower case; absent names each object, package or request asked for with no row in the log; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. objects in the summary is the number of entries in data.",
  *   "properties": {
- *     "routes": {"type": "array", "items": {"enum": ["sql"]}},
- *     "stored_in": {"type": "string"},
- *     "resources": {"type": "array"},
- *     "next": {"type": "array"},
- *     "counts": {"type": "object"},
- *     "stored": {"type": "integer"},
- *     "refused": {"type": "array"},
- *     "absent": {"type": "array"},
- *     "note_corrections": {"type": "integer"},
- *     "without_request": {"type": "integer"},
- *     "incomplete": {"type": "array"}
+ *     "summary": {
+ *       "type": "object",
+ *       "properties": {
+ *         "routes": {"type": "array", "items": {"enum": ["sql"]}},
+ *         "absent": {"type": "array"},
+ *         "note_corrections": {"type": "integer"},
+ *         "without_request": {"type": "integer"},
+ *         "incomplete": {"type": "array"},
+ *         "objects": {"type": "integer"}
+ *       },
+ *       "required": ["routes", "note_corrections", "without_request", "objects"]
+ *     },
+ *     "data": {"type": "array"}
  *   },
- *   "required": ["routes", "stored_in", "resources", "next", "counts", "stored", "note_corrections", "without_request"]
+ *   "required": ["summary", "data"]
  * }
  * @purpose Reads SAP's modification log (SMODILOG): which objects are changed, in which part, by whom and in which transport.
  * @calls GetSqlQuery
- * @calls WriteResource
  * @route sql: tool GetSqlQuery
  * @kind onprem
  * @needs datapreview/freestyle
@@ -38014,109 +37836,21 @@ return {
 
 // ---- the answer ------------------------------------------------------------
 
-/** The script, as its resources' descriptions name it. */
-const SCRIPT = 'read-modifications';
-
-/** The units the result is stored in: one changed object, each. */
-const UNITS = {
-  objects: {
-    list: true,
-    unit: (object) => \`\${object.object_type} \${object.object}\`,
-    holds: (object) => \`the modifications of \${object.object_type} \${object.object}: \${object.changes.length} changes, \${object.note_corrections} SAP note corrections\`,
-  },
-};
-
-
 /**
- * The answer (the library README, "What a script answers"): the result
- * stored unit by unit, each unit of \`UNITS\` (a member of a list field, or a
- * whole field) a session resource of its own, so a broad read is never
- * refused whole by the store's bound of one resource; and an index of the
- * units, each with its resource's URI and a line saying what it holds. The
- * model is answered the index, the counts and the run's facts (its routes,
- * the helper class). A unit the store refuses alone is named in \`refused\`
- * with the store's words, and the others are stored; an index the store
- * refuses whole is stored in halves until each part is taken.
+ * The answer (the library README, "What a script answers"): \`data\`, each changed object with its changes;
+ * and \`summary\`: what was not read whole first,
+ * then the run's facts and the number of objects. The run places it by its size.
  */
-async function stored(result) {
-  const facts = {};
-  const counts = {};
-  const units = [];
-  for (const [field, value] of Object.entries(result)) {
-    const kind = UNITS[field];
-    if (kind === undefined) {
-      if (value !== undefined) facts[field] = value;
-    } else if (kind.list) {
-      counts[field] = value.length;
-      for (const member of value) units.push({ of: field, unit: kind.unit(member), holds: kind.holds(member), value: member });
-    } else if (value !== undefined) {
-      units.push({ of: field, unit: kind.unit(value), holds: kind.holds(value), value });
-    }
-  }
-  const entries = new Array(units.length);
-  let next = 0;
-  const lane = async (key) => {
-    while (next < units.length) {
-      const at = next;
-      next += 1;
-      const unit = units[at];
-      const written = await writeResource(JSON.stringify(unit.value), \`\${SCRIPT} / \${unit.holds}\`, key);
-      entries[at] = { of: unit.of, unit: unit.unit, holds: unit.holds, ...written };
-    }
-  };
-  const lanes = [];
-  for (let key = 0; key < Math.min(mcp.parallelCalls, units.length); key += 1) lanes.push(lane(key));
-  await Promise.all(lanes);
-  const refused = entries.filter((entry) => entry.refused !== undefined).map((entry) => ({ of: entry.of, unit: entry.unit, refused: entry.refused }));
-  const parts = await indexParts(entries, { script: SCRIPT, ...facts, counts });
+function answerOf({ objects: data, incomplete, absent, ...facts }) {
   return {
-    ...facts,
-    counts,
-    stored: entries.length - refused.length,
-    ...(refused.length > 0 ? { refused } : {}),
-    stored_in: \`Stored in \${entries.length - refused.length + parts.length} resources of this session; read \${parts[0].uri} first.\`,
-    resources: parts,
-    next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: ReadResource the ones you need\` })),
+    summary: {
+      ...(incomplete === undefined ? {} : { incomplete }),
+      ...(absent === undefined ? {} : { absent }),
+      ...facts,
+      objects: data.length,
+    },
+    data,
   };
-}
-
-/**
- * Writes the index of \`entries\` with \`head\` as one resource, or, when the
- * store refuses it whole, its two halves the same way: the parts in order,
- * each \`{ uri, holds }\`. A single entry the store refuses is an error.
- */
-async function indexParts(entries, head, first = 0) {
-  const last = first + entries.length;
-  const span = entries.length === 0 ? 'no unit' : \`units \${first + 1} to \${last}\`;
-  const holds = \`the index of \${SCRIPT}'s result, \${span}: each unit with what it holds and the URI of its resource, or why the store refused it\`;
-  const written = await writeResource(JSON.stringify({ ...head, first: first + 1, last, units: entries }), \`\${SCRIPT} / \${holds}\`, 0);
-  if (written.uri !== undefined) return [{ uri: written.uri, holds }];
-  if (entries.length < 2) throw new Error(\`WriteResource refused the index of \${SCRIPT}'s result: \${written.refused}\`);
-  const half = Math.ceil(entries.length / 2);
-  return [...(await indexParts(entries.slice(0, half), head, first)), ...(await indexParts(entries.slice(half), head, first + half))];
-}
-
-/**
- * Writes \`text\` as a session resource: \`{ uri }\`, or \`{ refused }\` with the
- * store's words when the store refuses it for its bound of one resource
- * (\`resource_too_large\`, the consumer's to raise). Any other refusal is an
- * error.
- */
-async function writeResource(text, description, key) {
-  const answer = await mcp.call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
-  const words = answer.content
-    .filter((entry) => entry.type === 'text')
-    .map((entry) => entry.text)
-    .join('\\n');
-  if (!answer.isError) return { uri: JSON.parse(words).uri };
-  const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
-  if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
-  throw new Error(\`WriteResource: \${words}\`);
-}
-
-/** \`text\` on one line: its line breaks as blanks. */
-function oneLine(text) {
-  return String(text).split('\\r').join(' ').split('\\n').join(' ');
 }
 
 
@@ -38142,13 +37876,16 @@ function namesOf(field, most, what) {
   return names;
 }
 
-const given = ['objects', 'packages', 'requests'].filter((field) => args[field] !== undefined);
-if (given.length !== 1) throw new Error('give one of objects, packages or requests');
-const mode = given[0];
 const LENGTHS = { objects: 40, packages: 30, requests: 20 };
 const WHAT = { objects: 'an object name', packages: 'a package name', requests: 'a transport request or task' };
-const names = namesOf(mode, LENGTHS[mode], WHAT[mode]);
-if (names.length === 0) throw new Error(\`\${mode} must name one, at least\`);
+/** What is asked for: the names of each argument given; the answer holds what any of them finds. */
+const asked = {};
+for (const field of ['objects', 'packages', 'requests']) {
+  if (args[field] === undefined) continue;
+  asked[field] = namesOf(field, LENGTHS[field], WHAT[field]);
+  if (asked[field].length === 0) throw new Error(\`\${field} must name one, at least\`);
+}
+if (Object.keys(asked).length === 0) throw new Error('give objects, packages or requests');
 
 /** The error of a read with no way here: what it needs, and each way it could take. */
 function lacking(need, ways) {
@@ -38303,49 +38040,55 @@ function objectsOf(rows) {
  * The requests the log is read for: for each request asked for, the one
  * the log names — itself, or for a task its request (E070).
  */
-async function requestsOf() {
+async function requestsOf(names) {
   const read = await sqlRows(\`SELECT trkorr, strkorr FROM e070 WHERE trkorr IN ( \${listOf(names)} )\`, names.length, 0, 'the requests (E070)');
   if (read.refused !== undefined) return read;
-  const asked = new Map();
+  const logged = new Map();
   for (const name of names) {
     const row = read.rows.find((each) => cell(each, 'TRKORR') === name);
     const parent = row === undefined ? '' : cell(row, 'STRKORR');
-    asked.set(name, parent === '' ? name : parent);
+    logged.set(name, parent === '' ? name : parent);
   }
-  return { asked, incomplete: read.incomplete };
+  return { logged, incomplete: read.incomplete };
 }
 
 const LOG = 'the modification log (SMODILOG)';
 const short = [];
-let read;
-let asked;
-if (mode === 'objects') {
-  read = await sqlRows(\`\${selectOf('')} FROM smodilog WHERE obj_name IN ( \${listOf(names)} ) OR main_prog IN ( \${listOf(names)} )\`, names.length * 20, 0, LOG);
-} else if (mode === 'packages') {
+const rows = [];
+/** The names asked for that a read shows no row of; where that read is short, a name without a row may still have one. */
+const absent = [];
+
+/** Takes one read of the log for \`names\`: its rows not taken yet, and the names \`holds\` finds in none of them. */
+function take(read, names, holds) {
+  if (read.refused !== undefined) throw lacking(LOG, [\`the SQL read (GetSqlQuery: start the server with --enable-data-tools; \${read.refused})\`]);
+  if (read.incomplete !== undefined) short.push(read.incomplete);
+  else absent.push(...names.filter((name) => !read.rows.some((row) => holds(row, name))));
+  rows.push(...read.rows);
+}
+
+if (asked.objects !== undefined) {
+  const names = asked.objects;
+  const read = await sqlRows(\`\${selectOf('')} FROM smodilog WHERE obj_name IN ( \${listOf(names)} ) OR main_prog IN ( \${listOf(names)} )\`, names.length * 20, 0, LOG);
+  take(read, names, (row, name) => cell(row, 'OBJ_NAME') === name || cell(row, 'MAIN_PROG') === name);
+}
+if (asked.packages !== undefined) {
+  const names = asked.packages;
   const join = "FROM smodilog AS s INNER JOIN tadir AS t ON t~pgmid = 'R3TR' AND t~object = s~obj_type AND t~obj_name = s~obj_name";
-  read = await sqlRows(\`\${selectOf('s~')}, t~devclass \${join} WHERE t~devclass IN ( \${listOf(names)} )\`, names.length * 50, 0, LOG);
-} else {
-  const requests = await requestsOf();
-  if (requests.refused === undefined) {
-    asked = requests.asked;
-    if (requests.incomplete !== undefined) short.push(requests.incomplete);
-    read = await sqlRows(\`\${selectOf('')} FROM smodilog WHERE trkorr IN ( \${listOf([...new Set(asked.values())])} )\`, names.length * 20, 0, LOG);
-  } else {
-    read = requests;
-  }
+  const read = await sqlRows(\`\${selectOf('s~')}, t~devclass \${join} WHERE t~devclass IN ( \${listOf(names)} )\`, names.length * 50, 0, LOG);
+  take(read, names, (row, name) => cell(row, 'DEVCLASS') === name);
 }
-if (read.refused !== undefined) throw lacking(LOG, [\`the SQL read (GetSqlQuery: start the server with --enable-data-tools; \${read.refused})\`]);
-if (read.incomplete !== undefined) short.push(read.incomplete);
-const objects = objectsOf(read.rows);
-/** Whether the log holds a row for \`name\`, as it was asked for. */
-function found(name) {
-  if (mode === 'objects') return read.rows.some((row) => cell(row, 'OBJ_NAME') === name || cell(row, 'MAIN_PROG') === name);
-  if (mode === 'packages') return read.rows.some((row) => cell(row, 'DEVCLASS') === name);
-  return read.rows.some((row) => cell(row, 'TRKORR') === asked.get(name));
+if (asked.requests !== undefined) {
+  const names = asked.requests;
+  const requests = await requestsOf(names);
+  if (requests.refused !== undefined) take(requests, names, () => false);
+  const read = await sqlRows(\`\${selectOf('')} FROM smodilog WHERE trkorr IN ( \${listOf([...new Set(requests.logged.values())])} )\`, names.length * 20, 0, LOG);
+  // A request E070 was read short for may be a task whose request is not known.
+  take(requests.incomplete === undefined ? read : { ...read, incomplete: [requests.incomplete, read.incomplete].filter((each) => each !== undefined).join('; ') }, names, (row, name) => cell(row, 'TRKORR') === requests.logged.get(name));
 }
-// Where a read is short, a name without a row may still have one.
-const absent = short.length === 0 ? names.filter((name) => !found(name)) : [];
-return stored({
+/** The log's rows, each once: a change two arguments find is one change. */
+const once = new Map(rows.map((row) => [JSON.stringify([...COLUMNS, ...ATTRIBUTES].map((column) => cell(row, column))), row]));
+const objects = objectsOf([...once.values()]);
+return answerOf({
   objects,
   ...(absent.length === 0 ? {} : { absent }),
   note_corrections: objects.reduce((sum, object) => sum + object.note_corrections, 0),
@@ -39896,7 +39639,7 @@ return { summary, data };
     code: `/**
  * @script read-transport-keys
  * @description Reads the table keys (E071K) of transport requests and tasks, which ADT
- * does not serve; stores them in session resources, returns the index and counts.
+ * does not serve; returns { summary, data }, the requests the data.
  * @input {
  *   "type": "object",
  *   "description": "Reads the table keys of transport requests (E071K: which entries of a table, a view or a customizing object a request carries), which ADT does not serve — the transport tools name such an entry, never its keys. A request is read with its tasks. With the SQL read served it reads the request tables (E070, E071K) and creates nothing; else the same SELECT runs inside a temporary helper class, only where the server allows temporary objects (--allow-workaround; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RTK_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there.",
@@ -39907,21 +39650,24 @@ return { summary, data };
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { requests: [{ request, keys: [{ task?, pgmid, object, name, master_type, master_name, view?, function?, language?, key }], incomplete? } or { request, missing }], routes, class_name?, deleted?, delete_failed?, incomplete? }: each request as asked, with the keys of itself and its tasks (task names the task a key sits in; key is the table key, * a generic one); missing says it is not in the system; incomplete says that not all of its keys may be there, or that the request itself was not among the rows served; routes is sql or temporary-class, and class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each request's keys a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+ *   "description": "JSON { summary: { unread?, incomplete?, routes, class_name?, deleted?, delete_failed?, requests }, data: [{ request, keys: [{ task?, pgmid, object, name, master_type, master_name, view?, function?, language?, key }], incomplete? } or { request, missing }] }: each request as asked, with the keys of itself and its tasks (task names the task a key sits in; key is the table key, * a generic one); missing says it is not in the system; incomplete says that not all of its keys may be there, or that the request itself was not among the rows served; routes is sql or temporary-class, and class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. requests in the summary is the number of entries in data; unread names, first, each entry that was not read or not whole, with why.",
  *   "properties": {
- *     "stored_in": {"type": "string"},
- *     "resources": {"type": "array"},
- *     "next": {"type": "array"},
- *     "counts": {"type": "object"},
- *     "stored": {"type": "integer"},
- *     "refused": {"type": "array"},
- *     "routes": {"type": "array", "items": {"enum": ["sql", "temporary-class"]}},
- *     "class_name": {"type": "string"},
- *     "deleted": {"type": "boolean"},
- *     "delete_failed": {"type": "string"},
- *     "incomplete": {"type": "array"}
+ *     "summary": {
+ *       "type": "object",
+ *       "properties": {
+ *         "unread": {"type": "array"},
+ *         "routes": {"type": "array", "items": {"enum": ["sql", "temporary-class"]}},
+ *         "class_name": {"type": "string"},
+ *         "deleted": {"type": "boolean"},
+ *         "delete_failed": {"type": "string"},
+ *         "incomplete": {"type": "array"},
+ *         "requests": {"type": "integer"}
+ *       },
+ *       "required": ["routes", "requests"]
+ *     },
+ *     "data": {"type": "array"}
  *   },
- *   "required": ["routes", "stored_in", "resources", "next", "counts", "stored"]
+ *   "required": ["summary", "data"]
  * }
  * @purpose Reads the table keys (E071K) that transports and their tasks carry for tables, views and customizing objects.
  * @calls [CreateClass]
@@ -39930,7 +39676,6 @@ return { summary, data };
  * @calls [RuntimeRunClass]
  * @calls [DeleteClass]
  * @calls [GetSqlQuery]
- * @calls WriteResource
  * @route sql: tool GetSqlQuery
  * @route temporary-class: temporary-class
  * @kind onprem
@@ -39941,108 +39686,29 @@ return { summary, data };
 
 // ---- the answer ------------------------------------------------------------
 
-/** The script, as its resources' descriptions name it. */
+/** The script, as its refusals name it. */
 const SCRIPT = 'read-transport-keys';
 
-/** The units the result is stored in: one request's table keys, each. */
-const UNITS = {
-  requests: {
-    list: true,
-    unit: (request) => \`request \${request.request}\`,
-    holds: (request) => \`the table keys of request \${request.request}: \${request.keys === undefined ? \`missing, \${oneLine(request.missing ?? 'not read')}\` : \`\${request.keys.length} keys\${request.incomplete === undefined ? '' : \`, incomplete: \${request.incomplete}\`}\`}\`,
-  },
-};
-
 /**
- * The answer (the library README, "What a script answers"): the result
- * stored unit by unit, each unit of \`UNITS\` (a member of a list field, or a
- * whole field) a session resource of its own, so a broad read is never
- * refused whole by the store's bound of one resource; and an index of the
- * units, each with its resource's URI and a line saying what it holds. The
- * model is answered the index, the counts and the run's facts (its routes,
- * the helper class). A unit the store refuses alone is named in \`refused\`
- * with the store's words, and the others are stored; an index the store
- * refuses whole is stored in halves until each part is taken.
+ * The answer (the library README, "What a script answers"): \`data\`, each request with its table keys;
+ * and \`summary\`: what was not read first —
+ * \`unread\` names each entry not read, or not whole, with why —,
+ * then the run's facts and the number of requests. The run places it by its size.
  */
-async function stored(result) {
-  const facts = {};
-  const counts = {};
-  const units = [];
-  for (const [field, value] of Object.entries(result)) {
-    const kind = UNITS[field];
-    if (kind === undefined) {
-      if (value !== undefined) facts[field] = value;
-    } else if (kind.list) {
-      counts[field] = value.length;
-      for (const member of value) units.push({ of: field, unit: kind.unit(member), holds: kind.holds(member), value: member });
-    } else if (value !== undefined) {
-      units.push({ of: field, unit: kind.unit(value), holds: kind.holds(value), value });
-    }
-  }
-  const entries = new Array(units.length);
-  let next = 0;
-  const lane = async (key) => {
-    while (next < units.length) {
-      const at = next;
-      next += 1;
-      const unit = units[at];
-      const written = await writeResource(JSON.stringify(unit.value), \`\${SCRIPT} / \${unit.holds}\`, key);
-      entries[at] = { of: unit.of, unit: unit.unit, holds: unit.holds, ...written };
-    }
-  };
-  const lanes = [];
-  for (let key = 0; key < Math.min(mcp.parallelCalls, units.length); key += 1) lanes.push(lane(key));
-  await Promise.all(lanes);
-  const refused = entries.filter((entry) => entry.refused !== undefined).map((entry) => ({ of: entry.of, unit: entry.unit, refused: entry.refused }));
-  const parts = await indexParts(entries, { script: SCRIPT, ...facts, counts });
+function answerOf({ requests: data, incomplete, ...facts }) {
+  const unread = data.flatMap((request) => {
+    const why = request.missing ?? request.incomplete ?? request.unread;
+    return why === undefined ? [] : [{ what: request.request, why }];
+  });
   return {
-    ...facts,
-    counts,
-    stored: entries.length - refused.length,
-    ...(refused.length > 0 ? { refused } : {}),
-    stored_in: \`Stored in \${entries.length - refused.length + parts.length} resources of this session; read \${parts[0].uri} first.\`,
-    resources: parts,
-    next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: ReadResource the ones you need\` })),
+    summary: {
+      ...(unread.length === 0 ? {} : { unread }),
+      ...(incomplete === undefined ? {} : { incomplete }),
+      ...facts,
+      requests: data.length,
+    },
+    data,
   };
-}
-
-/**
- * Writes the index of \`entries\` with \`head\` as one resource, or, when the
- * store refuses it whole, its two halves the same way: the parts in order,
- * each \`{ uri, holds }\`. A single entry the store refuses is an error.
- */
-async function indexParts(entries, head, first = 0) {
-  const last = first + entries.length;
-  const span = entries.length === 0 ? 'no unit' : \`units \${first + 1} to \${last}\`;
-  const holds = \`the index of \${SCRIPT}'s result, \${span}: each unit with what it holds and the URI of its resource, or why the store refused it\`;
-  const written = await writeResource(JSON.stringify({ ...head, first: first + 1, last, units: entries }), \`\${SCRIPT} / \${holds}\`, 0);
-  if (written.uri !== undefined) return [{ uri: written.uri, holds }];
-  if (entries.length < 2) throw new Error(\`WriteResource refused the index of \${SCRIPT}'s result: \${written.refused}\`);
-  const half = Math.ceil(entries.length / 2);
-  return [...(await indexParts(entries.slice(0, half), head, first)), ...(await indexParts(entries.slice(half), head, first + half))];
-}
-
-/**
- * Writes \`text\` as a session resource: \`{ uri }\`, or \`{ refused }\` with the
- * store's words when the store refuses it for its bound of one resource
- * (\`resource_too_large\`, the consumer's to raise). Any other refusal is an
- * error.
- */
-async function writeResource(text, description, key) {
-  const answer = await mcp.call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
-  const words = answer.content
-    .filter((entry) => entry.type === 'text')
-    .map((entry) => entry.text)
-    .join('\\n');
-  if (!answer.isError) return { uri: JSON.parse(words).uri };
-  const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
-  if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
-  throw new Error(\`WriteResource: \${words}\`);
-}
-
-/** \`text\` on one line: its line breaks as blanks. */
-function oneLine(text) {
-  return String(text).split('\\r').join(' ').split('\\n').join(' ');
 }
 
 /** Whether \`text\` holds only upper-case letters and digits, and is not empty. */
@@ -40359,11 +40025,11 @@ function readOutput(output) {
 }
 
 const read = await bySql();
-if (read !== undefined) return stored(read);
+if (read !== undefined) return answerOf(read);
 if (!temporary.allowed) throw lacking('the table keys (E071K)', ['the SQL read (GetSqlQuery: start the server with --enable-data-tools)', HELPER_WAY]);
 const className = helperName('RTK');
 const { result: answers, helper } = await inHelperClass(className, helperSource(className), 'Temporary: reads transport keys', readOutput);
-return stored({ requests: answers, routes: ['temporary-class'], ...helper });
+return answerOf({ requests: answers, routes: ['temporary-class'], ...helper });
 `,
   },
   {
@@ -40373,7 +40039,7 @@ return stored({ requests: answers, routes: ['temporary-class'], ...helper });
     code: `/**
  * @script read-version-history
  * @description Reads the version history ADT does not serve from SAP's version directory
- * and, on request, one version's code; stores it in session resources, returns the index.
+ * and, on request, one version's code; returns { summary, data }.
  * @input {
  *   "type": "object",
  *   "description": "Reads the version history ADT does not serve (a package, a view, a message class, an enhancement implementation, a data element or a domain where the version tools list none, …): the version directory lists the versions (SVRS_GET_VERSION_DIRECTORY_46 in the helper class) and, when asked, one version's code is read — a program include (REPS) with SVRS_GET_REPS_FROM_OBJECT; an enhancement implementation (ENHO), any version, the way SAP's own version compare reads it (CL_ENH_FACTORY=>GET_ENHANCEMENT with that versno, then GET_DATA): a class enhancement's E and EIMP includes and a summary of what it adds, a hook implementation's sources by position, a BAdI implementation's BAdIs, classes, flags and filter values, an interface enhancement's methods, attributes and events, a function group enhancement's parameters per function module, a Web Dynpro enhancement's controllers, new code and views; a data element (DTED) or a domain (DOMD), any version, with SVRS_GET_VERSION_DTED_40 / SVRS_GET_VERSION_DOMD_40, rendered as text: a data element's domain, type, length, decimals and texts by language (description, short, medium, long and heading labels), a domain's type, length, decimals, conversion exit, value table, descriptions and fixed values with their texts. The version directory is read with the SQL read where the server serves it (VRSD), and a program include's version over the run's RFC destination with SVRS_GET_VERSION_REPS_40 where allowed: then no class is created. Everything else runs inside a temporary helper class, only where the server allows temporary objects (--allow-workaround; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. The executable form of the version-history workaround. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RVH_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there. In the helper class, SVRS_GET_REPS_FROM_OBJECT reads a REPS version. An ENHO version gives, by its tool: a class enhancement its E include (built by CL_ENH_TOOL_CLASS=>GET_ENHINCINX_AND_EINCLUDE, which writes nothing), its EIMP include and a summary; a hook implementation each implementation's spot, position and source; a BAdI implementation its spot and each implementation's BAdI definition, implementing class, active and is_default flags and filter values; an interface enhancement its added attributes, methods with their parameters, and events; a function group enhancement each function module with the parameters it adds, by kind (importing, exporting, changing, tables); a Web Dynpro enhancement its controllers with their new code (code_body) and its views; these rows come component by component (RTTI), a table as its row count (<name>_count); any other tool (a Web Dynpro configuration enhancement) is named alone. A DTED or DOMD version (0 the active one, read from the dictionary) is written row by row of DD04V and DD04TV, or DD01V, DD01TV, DD07V and DD07TV: a data element's domain, type, length, decimals, output length, the flags that are set (conversion exit, value table, parameter ID, search help, change document, original language), who changed it last and its texts per language with their lengths; a domain's type, length, decimals, output length, conversion exit, value table and other set flags, who changed it last, its descriptions per language and its fixed values, each a value or an interval with its texts per language. Both modules only read. A definition is missing where SAP keeps no such version, the object has only inactive or deleted forms, or SAP stored the version empty. A directory that lists none is an empty list with a note, and a version asked for is read all the same.",
@@ -40386,23 +40052,26 @@ return stored({ requests: answers, routes: ['temporary-class'], ...helper });
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], enhancement?, definition?: { version, lines } or { version, missing }, routes, class_name?, deleted?, delete_failed? }: the versions as the directory lists them (0 the active one), with a plain note when there is none; a version asked for is read also then; code holds a REPS include's lines, a class enhancement's E and EIMP includes, or a hook implementation's sources ({ hook, spot, position, version, lines }); enhancement says the ENHO's tool and, for a class enhancement, its summary (class, attributes, pre_methods, post_methods, overwrite_methods, new_methods, types, events, interfaces), and for the other rendered tools their rows field by field; definition is a data element's or domain's version as lines of text, or why it is missing; routes are those it was read by: sql the versions, rfc a version of an include, temporary-class where the helper class read it; class_name is the helper class, where one was made, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, the version list, each code entry, the enhancement and the definition a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+ *   "description": "JSON { summary: { unread?, name, type, note?, routes, class_name?, deleted?, delete_failed?, versions }, data: { versions: [{ version, request, author, date, time }], code?: [{ include, version, lines } or { include, version, missing }], enhancement?, definition?: { version, lines } or { version, missing } } }: the versions as the directory lists them, 0 the active one, with a plain note when there is none (read by SQL the table holds the stored versions alone, and unread says so); a version asked for is read also then; code holds a REPS include's lines, a class enhancement's E and EIMP includes, or a hook implementation's sources ({ hook, spot, position, version, lines }); enhancement says the ENHO's tool and, for a class enhancement, its summary (class, attributes, pre_methods, post_methods, overwrite_methods, new_methods, types, events, interfaces), and for the other rendered tools their rows field by field; definition is a data element's or domain's version as lines of text, or why it is missing; routes are those it was read by: sql the versions, rfc a version of an include, temporary-class where the helper class read it; class_name is the helper class, where one was made, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. unread names, first, what was not read, with why; versions in the summary is the number of versions listed.",
  *   "properties": {
- *     "stored_in": {"type": "string"},
- *     "resources": {"type": "array"},
- *     "next": {"type": "array"},
- *     "counts": {"type": "object"},
- *     "stored": {"type": "integer"},
- *     "refused": {"type": "array"},
- *     "name": {"type": "string"},
- *     "type": {"type": "string"},
- *     "routes": {"type": "array", "items": {"enum": ["sql", "rfc", "temporary-class"]}},
- *     "class_name": {"type": "string"},
- *     "deleted": {"type": "boolean"},
- *     "delete_failed": {"type": "string"},
- *     "note": {"type": "string"}
+ *     "summary": {
+ *       "type": "object",
+ *       "properties": {
+ *         "unread": {"type": "array"},
+ *         "name": {"type": "string"},
+ *         "type": {"type": "string"},
+ *         "routes": {"type": "array", "items": {"enum": ["sql", "rfc", "temporary-class"]}},
+ *         "class_name": {"type": "string"},
+ *         "deleted": {"type": "boolean"},
+ *         "delete_failed": {"type": "string"},
+ *         "note": {"type": "string"},
+ *         "versions": {"type": "integer"}
+ *       },
+ *       "required": ["routes", "name", "type", "versions"]
+ *     },
+ *     "data": {"type": "object"}
  *   },
- *   "required": ["routes", "stored_in", "resources", "next", "counts", "stored", "name", "type"]
+ *   "required": ["summary", "data"]
  * }
  * @purpose Reads the version history of objects the version tools leave out, and one version's code or definition when asked.
  * @calls [CreateClass]
@@ -40411,7 +40080,6 @@ return stored({ requests: answers, routes: ['temporary-class'], ...helper });
  * @calls [RuntimeRunClass]
  * @calls [DeleteClass]
  * @calls [GetSqlQuery]
- * @calls WriteResource
  * @rfc [SVRS_GET_VERSION_REPS_40]
  * @route sql: tool GetSqlQuery; when the version directory alone
  * @route sql+rfc: tool GetSqlQuery, rfc SVRS_GET_VERSION_REPS_40; when a version of a program include (REPS)
@@ -40424,124 +40092,33 @@ return stored({ requests: answers, routes: ['temporary-class'], ...helper });
 
 // ---- the answer ------------------------------------------------------------
 
-/** The script, as its resources' descriptions name it. */
-const SCRIPT = 'read-version-history';
-
-/** The units the result is stored in: the version directory, each code read, the enhancement, the definition. */
-const UNITS = {
-  versions: {
-    list: false,
-    unit: () => 'versions',
-    holds: (versions) => \`the \${versions.length} versions the version directory lists\`,
-  },
-  code: {
-    list: true,
-    unit: (code) => (code.include === undefined ? \`hook \${code.hook} \${code.position ?? ''}\`.trimEnd() : \`include \${code.include}\`),
-    holds: (code) =>
-      \`\${code.include === undefined ? \`hook implementation \${code.hook}\` : \`include \${code.include}\`}, version \${code.version}: \${code.lines === undefined ? \`missing, \${oneLine(code.missing ?? 'not read')}\` : \`\${code.lines.length} lines\`}\`,
-  },
-  enhancement: {
-    list: false,
-    unit: () => 'enhancement',
-    holds: (enhancement) => \`what the enhancement implementation holds (\${oneLine(enhancement.tool ?? 'its tool')})\${enhancement.missing === undefined ? '' : \`: missing, \${oneLine(enhancement.missing ?? 'not read')}\`}\`,
-  },
-  definition: {
-    list: false,
-    unit: () => 'definition',
-    holds: (definition) => \`the definition of version \${definition.version}: \${definition.lines === undefined ? \`missing, \${oneLine(definition.missing ?? 'not read')}\` : \`\${definition.lines.length} lines of text\`}\`,
-  },
-};
-
 /**
- * The answer (the library README, "What a script answers"): the result
- * stored unit by unit, each unit of \`UNITS\` (a member of a list field, or a
- * whole field) a session resource of its own, so a broad read is never
- * refused whole by the store's bound of one resource; and an index of the
- * units, each with its resource's URI and a line saying what it holds. The
- * model is answered the index, the counts and the run's facts (its routes,
- * the helper class). A unit the store refuses alone is named in \`refused\`
- * with the store's words, and the others are stored; an index the store
- * refuses whole is stored in halves until each part is taken.
+ * The answer (the library README, "What a script answers"): \`data\`, the
+ * versions and the content read, and \`summary\`, what was not read first —
+ * \`unread\` names it with why —, then the run's \`facts\` and the number of
+ * versions. The run places it by its size.
  */
-async function stored(result) {
-  const facts = {};
-  const counts = {};
-  const units = [];
-  for (const [field, value] of Object.entries(result)) {
-    const kind = UNITS[field];
-    if (kind === undefined) {
-      if (value !== undefined) facts[field] = value;
-    } else if (kind.list) {
-      counts[field] = value.length;
-      for (const member of value) units.push({ of: field, unit: kind.unit(member), holds: kind.holds(member), value: member });
-    } else if (value !== undefined) {
-      units.push({ of: field, unit: kind.unit(value), holds: kind.holds(value), value });
-    }
-  }
-  const entries = new Array(units.length);
-  let next = 0;
-  const lane = async (key) => {
-    while (next < units.length) {
-      const at = next;
-      next += 1;
-      const unit = units[at];
-      const written = await writeResource(JSON.stringify(unit.value), \`\${SCRIPT} / \${unit.holds}\`, key);
-      entries[at] = { of: unit.of, unit: unit.unit, holds: unit.holds, ...written };
-    }
-  };
-  const lanes = [];
-  for (let key = 0; key < Math.min(mcp.parallelCalls, units.length); key += 1) lanes.push(lane(key));
-  await Promise.all(lanes);
-  const refused = entries.filter((entry) => entry.refused !== undefined).map((entry) => ({ of: entry.of, unit: entry.unit, refused: entry.refused }));
-  const parts = await indexParts(entries, { script: SCRIPT, ...facts, counts });
+function answered({ versions, code, enhancement, definition, ...named }, facts, unread = []) {
+  const content = [
+    ...(code ?? []).map((read) => ({ what: read.include === undefined ? \`hook implementation \${read.hook}\` : \`include \${read.include}, version \${read.version}\`, why: read.missing })),
+    { what: 'the enhancement implementation', why: enhancement?.missing },
+    { what: \`the definition of version \${definition?.version}\`, why: definition?.missing },
+  ];
+  const all = [...content.filter((read) => read.why !== undefined), ...unread];
   return {
-    ...facts,
-    counts,
-    stored: entries.length - refused.length,
-    ...(refused.length > 0 ? { refused } : {}),
-    stored_in: \`Stored in \${entries.length - refused.length + parts.length} resources of this session; read \${parts[0].uri} first.\`,
-    resources: parts,
-    next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: ReadResource the ones you need\` })),
+    summary: {
+      ...(all.length === 0 ? {} : { unread: all }),
+      ...named,
+      ...facts,
+      versions: versions.length,
+    },
+    data: {
+      versions,
+      ...(code === undefined ? {} : { code }),
+      ...(enhancement === undefined ? {} : { enhancement }),
+      ...(definition === undefined ? {} : { definition }),
+    },
   };
-}
-
-/**
- * Writes the index of \`entries\` with \`head\` as one resource, or, when the
- * store refuses it whole, its two halves the same way: the parts in order,
- * each \`{ uri, holds }\`. A single entry the store refuses is an error.
- */
-async function indexParts(entries, head, first = 0) {
-  const last = first + entries.length;
-  const span = entries.length === 0 ? 'no unit' : \`units \${first + 1} to \${last}\`;
-  const holds = \`the index of \${SCRIPT}'s result, \${span}: each unit with what it holds and the URI of its resource, or why the store refused it\`;
-  const written = await writeResource(JSON.stringify({ ...head, first: first + 1, last, units: entries }), \`\${SCRIPT} / \${holds}\`, 0);
-  if (written.uri !== undefined) return [{ uri: written.uri, holds }];
-  if (entries.length < 2) throw new Error(\`WriteResource refused the index of \${SCRIPT}'s result: \${written.refused}\`);
-  const half = Math.ceil(entries.length / 2);
-  return [...(await indexParts(entries.slice(0, half), head, first)), ...(await indexParts(entries.slice(half), head, first + half))];
-}
-
-/**
- * Writes \`text\` as a session resource: \`{ uri }\`, or \`{ refused }\` with the
- * store's words when the store refuses it for its bound of one resource
- * (\`resource_too_large\`, the consumer's to raise). Any other refusal is an
- * error.
- */
-async function writeResource(text, description, key) {
-  const answer = await mcp.call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
-  const words = answer.content
-    .filter((entry) => entry.type === 'text')
-    .map((entry) => entry.text)
-    .join('\\n');
-  if (!answer.isError) return { uri: JSON.parse(words).uri };
-  const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
-  if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
-  throw new Error(\`WriteResource: \${words}\`);
-}
-
-/** \`text\` on one line: its line breaks as blanks. */
-function oneLine(text) {
-  return String(text).split('\\r').join(' ').split('\\n').join(' ');
 }
 
 /** The TADIR types taken for their version object type. */
@@ -41298,13 +40875,45 @@ function definitionOf(dictionary) {
 /** The module that reads one version of a program include over RFC where allowed. */
 const REPS_READER = 'SVRS_GET_VERSION_REPS_40';
 
+/** What VRSD does not hold, as the answer says it first. */
+const NOT_IN_TABLE = {
+  what: 'the active version (0), a version being changed, and versions kept in old source objects',
+  why: 'VRSD, the table the SQL read takes, holds only the stored versions',
+  how: 'GetObjectVersions lists the active one for the object types it takes',
+};
+
+/**
+ * The stored versions of the rows of VRSD, under the numbers SAP's own list
+ * gives them (function group SVRL, form ADJUST_VERSION_LIST): the row
+ * numbered 0 is not the active version but the newest stored one, listed as
+ * LASTVERSNO + 1; where its LOEKZ is I (imported), the highest of the
+ * others is the active object itself and is left out.
+ */
+function numbered(rows, field) {
+  const entries = rows.map((row) => ({
+    number: Number(field(row, 'VERSNO')),
+    imported: field(row, 'LOEKZ') === 'I',
+    last: Number(field(row, 'LASTVERSNO')),
+    request: field(row, 'KORRNUM'),
+    author: field(row, 'AUTHOR'),
+    date: field(row, 'DATUM'),
+    time: field(row, 'ZEIT'),
+  }));
+  const newest = entries.find((entry) => entry.number === 0);
+  if (newest === undefined) return entries;
+  const others = entries.filter((entry) => entry !== newest);
+  const highest = Math.max(...others.map((entry) => entry.number));
+  const kept = newest.imported ? others.filter((entry) => entry.number !== highest) : others;
+  return [...kept, { ...newest, number: newest.last + 1 }];
+}
+
 /**
  * The versions the version directory (VRSD) lists, by the SQL read, in the
  * order of their numbers; undefined where the server serves no SQL read or
  * refuses it. It reads again for all rows when SAP counts more than came.
  */
 async function versionsBySql() {
-  const sql = \`SELECT versno, korrnum, author, datum, zeit FROM vrsd WHERE objtype = \${literal(type)} AND objname = \${literal(name)}\`;
+  const sql = \`SELECT versno, korrnum, author, datum, zeit, loekz, lastversno FROM vrsd WHERE objtype = \${literal(type)} AND objname = \${literal(name)}\`;
   let rows = 1000;
   for (;;) {
     const answer = await mcp.call('GetSqlQuery', { sql_query: sql, row_number: rows, detail: 'medium' });
@@ -41319,8 +40928,8 @@ async function versionsBySql() {
       continue;
     }
     const field = (row, column) => String(row?.[column] ?? row?.[column.toLowerCase()] ?? '').trim();
-    return listed
-      .map((row) => versionEntry(field(row, 'VERSNO'), field(row, 'KORRNUM'), field(row, 'AUTHOR'), field(row, 'DATUM'), field(row, 'ZEIT')))
+    return numbered(listed, field)
+      .map((row) => versionEntry(row.number, row.request, row.author, row.date, row.time))
       .sort((first, second) => first.version - second.version);
   }
 }
@@ -41340,7 +40949,7 @@ const directory = await versionsBySql();
 const codeOverRfc = type === 'REPS' && version !== undefined && callable(REPS_READER);
 if (directory !== undefined && (version === undefined || codeOverRfc)) {
   const code = codeOverRfc ? await codeByRfc() : [];
-  return stored({ ...answerOf(directory, code, undefined, undefined), routes: codeOverRfc ? ['sql', 'rfc'] : ['sql'] });
+  return answered(answerOf(directory, code, undefined, undefined), { routes: codeOverRfc ? ['sql', 'rfc'] : ['sql'] }, [NOT_IN_TABLE]);
 }
 if (!temporary.allowed) {
   const ways = [];
@@ -41384,7 +40993,7 @@ if (failure !== undefined) {
 }
 // What was read is answered also when the class could not be deleted, with its name and why.
 const deletion = deleteFailure === undefined ? { deleted: true } : { deleted: false, delete_failed: String(deleteFailure?.message ?? deleteFailure) };
-return stored({ ...answerOf(read.versions, read.code, read.enhancement, read.definition), routes: ['temporary-class'], class_name: className, ...deletion });
+return answered(answerOf(read.versions, read.code, read.enhancement, read.definition), { routes: ['temporary-class'], class_name: className, ...deletion });
 `,
   },
   {
@@ -44800,7 +44409,7 @@ return logon === undefined ? answer : { summary: { ...answer.summary, logon }, d
     code: `/**
  * @script read-application-logs
  * @description Reads application logs (SLG1), which ADT does not serve, with their
- * messages; stores each in a session resource, returns the index and counts.
+ * messages; returns { summary, data }, the logs the data.
  * @input {
  *   "type": "object",
  *   "description": "Reads application logs (SLG1), which ADT does not serve: the log headers from the log table BALHDR, by log object, subobject, external number (a * pattern), date and user, or by log number; then all their messages with one call of BAPI_APPLICATIONLOG_GETDETAIL for the whole list, inside a temporary helper class, only where the server allows temporary objects (--allow-workaround; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Where the run's RFC destination allows BAPI_APPLICATIONLOG_GETDETAIL, the messages are read with it directly, no class created. The headers are read with the SQL read where the server serves it (no class is created when no log matches), else by the helper class itself. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RAL_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there.",
@@ -44818,28 +44427,30 @@ return logon === undefined ? answer : { summary: { ...answer.summary, logon }, d
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { logs: [{ number, object, subobject, external_id, time, user, transaction, program, message_count, messages: [{ type, message, text, variables? }], unread? } or { number, missing }], routes, class_name?, deleted?, delete_failed?, incomplete?, detail_refused? }: the logs found, each with its messages in order (the message type, the message as ID/number, its text; variables, the message's four variables, where the module answered no text); unread says that fewer messages came than the log's header counts; a log asked for in lognumbers that was not found is { number, missing }; detail_refused is the refusal of BAPI_APPLICATIONLOG_GETDETAIL, the logs that came answered beside it; routes are those the logs were read by: sql their headers and, without a class, rfc their messages; temporary-class the rest; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each application log with its messages a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+ *   "description": "JSON { summary: { unread?, incomplete?, detail_refused?, routes, class_name?, deleted?, delete_failed?, logs }, data: [{ number, object, subobject, external_id, time, user, transaction, program, message_count, messages: [{ type, message, text, variables? }], unread? } or { number, missing }] }: the logs found, each with its messages in order (the message type, the message as ID/number, its text; variables, the message's four variables, where the module answered no text); unread says that fewer messages came than the log's header counts; a log asked for in lognumbers that was not found is { number, missing }; detail_refused is the refusal of BAPI_APPLICATIONLOG_GETDETAIL, the logs that came answered beside it; routes are those the logs were read by: sql their headers and, without a class, rfc their messages; temporary-class the rest; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. logs in the summary is the number of entries in data; unread names, first, each entry that was not read or not whole, with why.",
  *   "properties": {
- *     "stored_in": {"type": "string"},
- *     "resources": {"type": "array"},
- *     "next": {"type": "array"},
- *     "counts": {"type": "object"},
- *     "stored": {"type": "integer"},
- *     "refused": {"type": "array"},
- *     "routes": {"type": "array", "items": {"enum": ["sql", "rfc", "temporary-class"]}},
- *     "class_name": {"type": "string"},
- *     "deleted": {"type": "boolean"},
- *     "delete_failed": {"type": "string"},
- *     "incomplete": {"type": "array"},
- *     "detail_refused": {"type": "string"}
+ *     "summary": {
+ *       "type": "object",
+ *       "properties": {
+ *         "unread": {"type": "array"},
+ *         "routes": {"type": "array", "items": {"enum": ["sql", "rfc", "temporary-class"]}},
+ *         "class_name": {"type": "string"},
+ *         "deleted": {"type": "boolean"},
+ *         "delete_failed": {"type": "string"},
+ *         "incomplete": {"type": "array"},
+ *         "detail_refused": {"type": "string"},
+ *         "logs": {"type": "integer"}
+ *       },
+ *       "required": ["routes", "logs"]
+ *     },
+ *     "data": {"type": "array"}
  *   },
- *   "required": ["routes", "stored_in", "resources", "next", "counts", "stored"]
+ *   "required": ["summary", "data"]
  * }
  * @purpose Reads application logs (SLG1) with their messages, by log number or by log object, subobject, external number, date and user.
  * @calls [HandlerWrite]
  * @calls [HandlerRun]
  * @calls [HandlerGetData]
- * @calls HandlerResource write
  * @rfc [BAPI_APPLICATIONLOG_GETDETAIL]
  * @route sql+rfc: tool HandlerGetData, rfc BAPI_APPLICATIONLOG_GETDETAIL
  * @route sql+temporary-class: tool HandlerGetData, temporary-class
@@ -44852,111 +44463,30 @@ return logon === undefined ? answer : { summary: { ...answer.summary, logon }, d
 
 // ---- the answer ------------------------------------------------------------
 
-/** The script, as its resources' descriptions name it. */
+/** The script, as its refusals name it. */
 const SCRIPT = 'read-application-logs';
 
-/** The units the result is stored in: one application log with its messages, each. */
-const UNITS = {
-  logs: {
-    list: true,
-    unit: (log) => \`log \${log.number}\`,
-    holds: (log) =>
-      log.messages === undefined
-        ? \`application log \${log.number}: missing, \${oneLine(log.missing ?? 'not read')}\`
-        : \`application log \${log.number}, object \${log.object}\${log.subobject === '' ? '' : \` / \${log.subobject}\`}, \${log.time}: \${log.messages.length} messages\${log.unread === undefined ? '' : \`, not all read: \${log.unread}\`}\`,
-  },
-};
-
 /**
- * The answer (the library README, "What a script answers"): the result
- * stored unit by unit, each unit of \`UNITS\` (a member of a list field, or a
- * whole field) a session resource of its own, so a broad read is never
- * refused whole by the store's bound of one resource; and an index of the
- * units, each with its resource's URI and a line saying what it holds. The
- * model is answered the index, the counts and the run's facts (its routes,
- * the helper class). A unit the store refuses alone is named in \`refused\`
- * with the store's words, and the others are stored; an index the store
- * refuses whole is stored in halves until each part is taken.
+ * The answer (the library README, "What a script answers"): \`data\`, each application log with its messages;
+ * and \`summary\`: what was not read first —
+ * \`unread\` names each entry not read, or not whole, with why —,
+ * then the run's facts and the number of logs. The run places it by its size.
  */
-async function stored(result) {
-  const facts = {};
-  const counts = {};
-  const units = [];
-  for (const [field, value] of Object.entries(result)) {
-    const kind = UNITS[field];
-    if (kind === undefined) {
-      if (value !== undefined) facts[field] = value;
-    } else if (kind.list) {
-      counts[field] = value.length;
-      for (const member of value) units.push({ of: field, unit: kind.unit(member), holds: kind.holds(member), value: member });
-    } else if (value !== undefined) {
-      units.push({ of: field, unit: kind.unit(value), holds: kind.holds(value), value });
-    }
-  }
-  const entries = new Array(units.length);
-  let next = 0;
-  const lane = async (key) => {
-    while (next < units.length) {
-      const at = next;
-      next += 1;
-      const unit = units[at];
-      const written = await writeResource(JSON.stringify(unit.value), \`\${SCRIPT} / \${unit.holds}\`, key);
-      entries[at] = { of: unit.of, unit: unit.unit, holds: unit.holds, ...written };
-    }
-  };
-  const lanes = [];
-  for (let key = 0; key < Math.min(mcp.parallelCalls, units.length); key += 1) lanes.push(lane(key));
-  await Promise.all(lanes);
-  const refused = entries.filter((entry) => entry.refused !== undefined).map((entry) => ({ of: entry.of, unit: entry.unit, refused: entry.refused }));
-  const parts = await indexParts(entries, { script: SCRIPT, ...facts, counts });
+function answerOf({ logs: data, incomplete, detail_refused, ...facts }) {
+  const unread = data.flatMap((log) => {
+    const why = log.missing ?? log.incomplete ?? log.unread;
+    return why === undefined ? [] : [{ what: log.number, why }];
+  });
   return {
-    ...facts,
-    counts,
-    stored: entries.length - refused.length,
-    ...(refused.length > 0 ? { refused } : {}),
-    stored_in: \`Stored in \${entries.length - refused.length + parts.length} resources of this session; read \${parts[0].uri} first.\`,
-    resources: parts,
-    next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: read the ones you need with HandlerResource read\` })),
+    summary: {
+      ...(unread.length === 0 ? {} : { unread }),
+      ...(incomplete === undefined ? {} : { incomplete }),
+      ...(detail_refused === undefined ? {} : { detail_refused }),
+      ...facts,
+      logs: data.length,
+    },
+    data,
   };
-}
-
-/**
- * Writes the index of \`entries\` with \`head\` as one resource, or, when the
- * store refuses it whole, its two halves the same way: the parts in order,
- * each \`{ uri, holds }\`. A single entry the store refuses is an error.
- */
-async function indexParts(entries, head, first = 0) {
-  const last = first + entries.length;
-  const span = entries.length === 0 ? 'no unit' : \`units \${first + 1} to \${last}\`;
-  const holds = \`the index of \${SCRIPT}'s result, \${span}: each unit with what it holds and the URI of its resource, or why the store refused it\`;
-  const written = await writeResource(JSON.stringify({ ...head, first: first + 1, last, units: entries }), \`\${SCRIPT} / \${holds}\`, 0);
-  if (written.uri !== undefined) return [{ uri: written.uri, holds }];
-  if (entries.length < 2) throw new Error(\`HandlerResource write refused the index of \${SCRIPT}'s result: \${written.refused}\`);
-  const half = Math.ceil(entries.length / 2);
-  return [...(await indexParts(entries.slice(0, half), head, first)), ...(await indexParts(entries.slice(half), head, first + half))];
-}
-
-/**
- * Writes \`text\` as a session resource: \`{ uri }\`, or \`{ refused }\` with the
- * store's words when the store refuses it for its bound of one resource
- * (\`resource_too_large\`, the consumer's to raise). Any other refusal is an
- * error.
- */
-async function writeResource(text, description, key) {
-  const answer = await mcp.call('HandlerResource', { action: 'write', kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
-  const words = answer.content
-    .filter((entry) => entry.type === 'text')
-    .map((entry) => entry.text)
-    .join('\\n');
-  if (!answer.isError) return { uri: JSON.parse(words).uri };
-  const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
-  if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
-  throw new Error(\`HandlerResource write: \${words}\`);
-}
-
-/** \`text\` on one line: its line breaks as blanks. */
-function oneLine(text) {
-  return String(text).split('\\r').join(' ').split('\\n').join(' ');
 }
 
 /** Whether \`text\` can stand inside a quoted literal: no quote, no control character, not empty, at most \`most\`. */
@@ -45422,7 +44952,7 @@ function withMissing(logs, incomplete) {
 
 /** The answer: the logs found and those missing, what was not read whole, the helper class. */
 function answered(logs, refused, helper, routes, incomplete) {
-  return stored({
+  return answerOf({
     logs: withMissing(logs, incomplete),
     routes,
     ...(incomplete === undefined ? {} : { incomplete: [incomplete] }),
@@ -46059,12 +45589,12 @@ return stored({
     name: 'read-class-enhancement',
     code: `/**
  * @script read-class-enhancement
- * @description Reads the code of class enhancements, which ADT does not serve — every
- * include of each: E, EIMP and each EMnnn — by enhancement or by the class
- * they enhance; stores each include in a session resource, returns the index.
+ * @description Reads the code of class enhancements — every include of each: E, EIMP and
+ * each EMnnn — by enhancement or by the class they enhance; returns
+ * { summary, data }, the includes the data.
  * @input {
  *   "type": "object",
- *   "description": "Reads the code of class enhancements — which ADT does not serve. Where the run's RFC destination allows RPY_PROGRAM_READ, each include is read with it, no class created: the includes listed in TRDIR by the SQL read where it is served, else E, EIMP and EM001, EM002, … in turn until one is not found. Else through a temporary helper class, only where the server allows temporary objects (--allow-workaround; else it says so and creates nothing): creates it in the package and under the name the server gives, writes its main method to find the includes of each enhancement (TRDIR: the include named after it, padded with = to 30 characters and followed by E, and every one whose name continues it — EIMP, EM001, EM002, …) and READ REPORT each, writing every line out; activates it, runs it, takes the lines from its console output, and deletes it at the end, also when a step failed. Given a class, it first finds the class's active class enhancements (ENHOBJ with ENHHEADER, tool CLASENH): over RFC, by the class's where-used list (each class enhancement it names whose E include RPY_PROGRAM_READ finds and whose EIMP makes it a friend of the class); else by SQL where the SQL read is served; else inside the helper class. The worked example of the helper-class workaround. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RCE_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there. Over RFC the module's exception NOT_FOUND ends the EMnnn includes; any other failure of the module is an error. An enhancement given by name with no include is an error.",
+ *   "description": "Reads the code of class enhancements: of each, its E and EIMP includes and every method include (EMnnn) they name in an INCLUDE statement. ADT refuses these includes by name for their length but serves their version history, and the active source is read from it, no class created; given a class, its class enhancements are those its where-used list names whose includes say they enhance it; where the includes name no class, ENHOBJ decides by the SQL read, and where that is not served the enhancement is read and named as open. Where ADT does not give them, the includes are read with RPY_PROGRAM_READ where the run's RFC destination allows it, the same way; else through a temporary helper class, only where the server allows temporary objects (--allow-workaround; else it says so and creates nothing): created in the package and under the name the server gives, it finds the includes in TRDIR and, given a class, the class's active class enhancements (ENHOBJ with ENHHEADER, tool CLASENH; by the SQL read where that is served) and reads each with READ REPORT; it is deleted at the end, also when a step failed. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RCE_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there. An enhancement given by name with no include is an error.",
  *   "properties": {
  *     "enhancement": {"type": "string", "description": "With enhancement: the class enhancement's name (an enhancement implementation of a class); all its includes are read."},
  *     "class": {"type": "string", "description": "With class: the enhanced class; each of its active class enhancements is found and all its includes read."}
@@ -46073,34 +45603,38 @@ return stored({
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { class?, found_by?, enhancements, absent?, includes: [{ enhancement, include, lines } or { enhancement, include, missing }], routes, class_name?, deleted?, delete_failed?, incomplete? }: with class, the class and how its enhancements were found (sql, where-used or class); enhancements the class enhancements read, in name order; absent those with no include; each include in name order (E, EIMP, EM001, …) with its lines as READ REPORT or RPY_PROGRAM_READ read them, or why it was missing; routes are those taken, in their order: adt (the class's where-used list), sql (the enhancements or the includes listed), rfc (RPY_PROGRAM_READ) or temporary-class (the helper class) the code; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is; no class_name (absent when SQL found no class enhancement and no class was created). It is stored unit by unit, each include a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the number of includes, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+ *   "description": "JSON { summary: { unread?, incomplete?, absent?, class?, found_by?, enhancements, routes, class_name?, deleted?, delete_failed?, includes }, data: [{ enhancement, include, lines } or { enhancement, include, missing }] }: with class, the class and how its enhancements were found (sql, where-used or class); enhancements the class enhancements read, in name order; absent those with no include; each include in name order (E, EIMP, EM001, …) with its lines, or why it was missing; routes are those taken, in their order: adt (the class's where-used list, the includes), sql (the enhancements listed), rfc (RPY_PROGRAM_READ) or temporary-class (the helper class) the code; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is; no class_name (absent when SQL found no class enhancement and no class was created). includes in the summary is the number of entries in data; unread names, first, each entry that was not read or not whole, with why.",
  *   "properties": {
- *     "stored_in": {"type": "string"},
- *     "resources": {"type": "array"},
- *     "next": {"type": "array"},
- *     "counts": {"type": "object"},
- *     "stored": {"type": "integer"},
- *     "refused": {"type": "array"},
- *     "class": {"type": "string"},
- *     "found_by": {"enum": ["sql", "where-used", "class"]},
- *     "enhancements": {"type": "array"},
- *     "absent": {"type": "array"},
- *     "note": {"type": "string"},
- *     "routes": {"type": "array", "items": {"enum": ["adt", "sql", "rfc", "temporary-class"]}},
- *     "class_name": {"type": "string"},
- *     "deleted": {"type": "boolean"},
- *     "delete_failed": {"type": "string"},
- *     "incomplete": {"type": "array"}
+ *     "summary": {
+ *       "type": "object",
+ *       "properties": {
+ *         "unread": {"type": "array"},
+ *         "class": {"type": "string"},
+ *         "found_by": {"enum": ["sql", "where-used", "class"]},
+ *         "enhancements": {"type": "array"},
+ *         "absent": {"type": "array"},
+ *         "note": {"type": "string"},
+ *         "routes": {"type": "array", "items": {"enum": ["adt", "sql", "rfc", "temporary-class"]}},
+ *         "class_name": {"type": "string"},
+ *         "deleted": {"type": "boolean"},
+ *         "delete_failed": {"type": "string"},
+ *         "incomplete": {"type": "array"},
+ *         "includes": {"type": "integer"}
+ *       },
+ *       "required": ["routes", "enhancements", "includes"]
+ *     },
+ *     "data": {"type": "array"}
  *   },
- *   "required": ["routes", "stored_in", "resources", "next", "counts", "stored", "enhancements"]
+ *   "required": ["summary", "data"]
  * }
  * @purpose Reads the code of class enhancements, every include of each, by enhancement or by the class they enhance.
  * @calls [HandlerWrite]
  * @calls [HandlerRun]
  * @calls [HandlerGetData]
+ * @calls [HandlerRead]
  * @calls HandlerSearch where_used
- * @calls HandlerResource write
  * @rfc [RPY_PROGRAM_READ]
+ * @route adt: tool HandlerRead, tool HandlerSearch
  * @route rfc: rfc RPY_PROGRAM_READ
  * @route adt+rfc: tool HandlerSearch, rfc RPY_PROGRAM_READ; when the enhancements of a class
  * @route temporary-class: temporary-class
@@ -46113,109 +45647,27 @@ return stored({
 
 // ---- the answer ------------------------------------------------------------
 
-/** The script, as its resources' descriptions name it. */
-const SCRIPT = 'read-class-enhancement';
-
-/** What read the includes, as each unit says: READ REPORT in the helper class, or the RFC module. */
-let reader = 'READ REPORT';
-
-/** The units the result is stored in: each include. */
-const UNITS = {
-  includes: {
-    list: true,
-    unit: (include) => include.include,
-    holds: (include) =>
-      include.missing === undefined
-        ? \`the \${include.lines.length} lines of include \${include.include} of class enhancement \${include.enhancement}, as \${reader} read them\`
-        : \`why include \${include.include} of class enhancement \${include.enhancement} was not read\`,
-  },
-};
-
 /**
- * The answer (the library README, "What a script answers"): the result
- * stored unit by unit, each unit of \`UNITS\` (a member of a list field, or a
- * whole field) a session resource of its own, so a broad read is never
- * refused whole by the store's bound of one resource; and an index of the
- * units, each with its resource's URI and a line saying what it holds. The
- * model is answered the index, the counts and the run's facts (its routes,
- * the helper class). A unit the store refuses alone is named in \`refused\`
- * with the store's words, and the others are stored; an index the store
- * refuses whole is stored in halves until each part is taken.
+ * The answer (the library README, "What a script answers"): \`data\`, each include with its lines;
+ * and \`summary\`: what was not read first —
+ * \`unread\` names each entry not read, and what stays open, with why —,
+ * then the run's facts and the number of includes. The run places it by its size.
  */
-async function stored(result) {
-  const facts = {};
-  const counts = {};
-  const units = [];
-  for (const [field, value] of Object.entries(result)) {
-    const kind = UNITS[field];
-    if (kind === undefined) {
-      if (value !== undefined) facts[field] = value;
-    } else if (kind.list) {
-      counts[field] = value.length;
-      for (const member of value) units.push({ of: field, unit: kind.unit(member), holds: kind.holds(member), value: member });
-    } else if (value !== undefined) {
-      units.push({ of: field, unit: kind.unit(value), holds: kind.holds(value), value });
-    }
-  }
-  const entries = new Array(units.length);
-  let next = 0;
-  const lane = async (key) => {
-    while (next < units.length) {
-      const at = next;
-      next += 1;
-      const unit = units[at];
-      const written = await writeResource(JSON.stringify(unit.value), \`\${SCRIPT} / \${unit.holds}\`, key);
-      entries[at] = { of: unit.of, unit: unit.unit, holds: unit.holds, ...written };
-    }
-  };
-  const lanes = [];
-  for (let key = 0; key < Math.min(mcp.parallelCalls, units.length); key += 1) lanes.push(lane(key));
-  await Promise.all(lanes);
-  const refused = entries.filter((entry) => entry.refused !== undefined).map((entry) => ({ of: entry.of, unit: entry.unit, refused: entry.refused }));
-  const parts = await indexParts(entries, { script: SCRIPT, ...facts, counts });
+function answerOf({ includes: data, incomplete, absent, open = [], ...facts }) {
+  const unread = [...open, ...data.flatMap((include) => {
+    const why = include.missing ?? include.incomplete ?? include.unread;
+    return why === undefined ? [] : [{ what: include.include, why }];
+  })];
   return {
-    ...facts,
-    counts,
-    stored: entries.length - refused.length,
-    ...(refused.length > 0 ? { refused } : {}),
-    stored_in: \`Stored in \${entries.length - refused.length + parts.length} resources of this session; read \${parts[0].uri} first.\`,
-    resources: parts,
-    next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: read the ones you need with HandlerResource read\` })),
+    summary: {
+      ...(unread.length === 0 ? {} : { unread }),
+      ...(incomplete === undefined ? {} : { incomplete }),
+      ...(absent === undefined ? {} : { absent }),
+      ...facts,
+      includes: data.length,
+    },
+    data,
   };
-}
-
-/**
- * Writes the index of \`entries\` with \`head\` as one resource, or, when the
- * store refuses it whole, its two halves the same way: the parts in order,
- * each \`{ uri, holds }\`. A single entry the store refuses is an error.
- */
-async function indexParts(entries, head, first = 0) {
-  const last = first + entries.length;
-  const span = entries.length === 0 ? 'no unit' : \`units \${first + 1} to \${last}\`;
-  const holds = \`the index of \${SCRIPT}'s result, \${span}: each unit with what it holds and the URI of its resource, or why the store refused it\`;
-  const written = await writeResource(JSON.stringify({ ...head, first: first + 1, last, units: entries }), \`\${SCRIPT} / \${holds}\`, 0);
-  if (written.uri !== undefined) return [{ uri: written.uri, holds }];
-  if (entries.length < 2) throw new Error(\`HandlerResource write refused the index of \${SCRIPT}'s result: \${written.refused}\`);
-  const half = Math.ceil(entries.length / 2);
-  return [...(await indexParts(entries.slice(0, half), head, first)), ...(await indexParts(entries.slice(half), head, first + half))];
-}
-
-/**
- * Writes \`text\` as a session resource: \`{ uri }\`, or \`{ refused }\` with the
- * store's words when the store refuses it for its bound of one resource
- * (\`resource_too_large\`, the consumer's to raise). Any other refusal is an
- * error.
- */
-async function writeResource(text, description, key) {
-  const answer = await mcp.call('HandlerResource', { action: 'write', kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
-  const words = answer.content
-    .filter((entry) => entry.type === 'text')
-    .map((entry) => entry.text)
-    .join('\\n');
-  if (!answer.isError) return { uri: JSON.parse(words).uri };
-  const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
-  if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
-  throw new Error(\`HandlerResource write: \${words}\`);
 }
 
 /** Whether \`text\` holds only upper-case letters, digits, \`_\` and \`/\`, and is not empty or longer than 30. */
@@ -46465,20 +45917,44 @@ function readOutput(output) {
   return { enhancements, includes };
 }
 
-// ---- the includes over RFC ---------------------------------------------------
+// ---- the includes over ADT, or over RFC ----------------------------------------
+
+/**
+ * The ADT reads of an include. ADT refuses a source read by a name over 30
+ * characters, as every class enhancement's include has, but serves the
+ * include's version history, whose version 0 is the active source.
+ */
+const ADT = {
+  versions: (include) => ['HandlerRead', { object_type: 'INCLUDE', object_name: include, part: 'versions', detail: 'full' }],
+  content: (uri) => ['HandlerRead', { object_type: 'INCLUDE', part: 'version_source', content_uri: uri, detail: 'terse' }],
+};
+
+/** The code of the version history's answer for an include that is not on the system. */
+const ABSENT = 'ADT_OBJECT_NOT_FOUND';
+
+/** The source lines of \`include\` over ADT, or undefined where it is not on the system or not active; any other failure is an error. */
+async function sourceByAdt(include) {
+  const [tool, input] = ADT.versions(include);
+  const answer = await mcp.call(tool, input);
+  const text = textOf(answer);
+  if (answer.isError) {
+    if (text.startsWith('{') && JSON.parse(text).code === ABSENT) return undefined;
+    throw new Error(\`\${include}: \${tool}: \${text}\`);
+  }
+  const listed = text.startsWith('{') ? JSON.parse(text).versions : undefined;
+  if (!Array.isArray(listed)) throw new Error(\`\${include}: \${tool} listed no versions\`);
+  const active = listed.find((version) => Number(version.versionId) === 0);
+  if (active === undefined) return undefined;
+  const content = await call(...ADT.content(active.contentUri));
+  if (typeof content.source !== 'string') throw new Error(\`\${include}: \${tool} gave no source of the active version\`);
+  took('adt');
+  return content.source.split('\\n').map((line) => line.trimEnd());
+}
 
 /** The module that reads an include over RFC where allowed: its source lines, no class. */
 const READER = 'RPY_PROGRAM_READ';
 
-/** The tool that lists the class's users: its where-used list. */
-const WHERE_USED = 'HandlerSearch';
-const WHERE_USED_ACTION = { action: 'where_used' };
-
-/**
- * The source lines of \`include\` read with the module, or undefined where
- * it answers that there is no such include (its exception NOT_FOUND); any
- * other failure is an error.
- */
+/** The source lines of \`include\` read with the module, or undefined where it answers that there is no such include (its exception NOT_FOUND); any other failure is an error. */
 async function sourceByRfc(include) {
   try {
     took('rfc');
@@ -46490,42 +45966,52 @@ async function sourceByRfc(include) {
   }
 }
 
+/** The includes \`lines\` name in an INCLUDE statement, upper case. */
+function includedBy(lines) {
+  const names = [];
+  for (const line of lines) {
+    const [statement, name] = line.trim().toUpperCase().split('.')[0].split(' ').filter((part) => part !== '');
+    if (statement === 'INCLUDE' && name !== undefined) names.push(name);
+  }
+  return names;
+}
+
 /**
- * The includes of each enhancement in \`names\`, read with the module: those
- * TRDIR holds under the E include's name (by the SQL read where it is
- * served; a name LIKE matched beyond it is skipped), each read, one the
- * module does not find missing; else E and EIMP where found, then EM001,
- * EM002, … until one is not found.
+ * The includes of each enhancement in \`names\`, each read with \`sourceOf\`, in
+ * name order: its E and EIMP where found, and every one an INCLUDE statement
+ * of those names — the method includes, whose numbers may have gaps
+ * (measured on premise 2026-12-31: 7 of 50 enhancements; the statements
+ * named the includes TRDIR holds for all 50). One named but not found is
+ * missing.
  */
-async function includesByRfc(names) {
+async function includesBy(sourceOf, names) {
   const includes = [];
-  const incomplete = [];
   for (const name of names) {
     const head = \`\${name.padEnd(30, '=')}E\`;
-    const listed = await sqlRows(\`SELECT name FROM trdir WHERE name LIKE \${literal(\`\${head}%\`)} ORDER BY name\`, 20, \`the includes of \${name} (TRDIR)\`);
-    if (listed.refused === undefined) {
-      if (listed.incomplete !== undefined) incomplete.push(listed.incomplete);
-      const own = listed.rows.map((row) => cell(row, 'NAME')).filter((include) => include.slice(0, 31) === head);
-      for (const include of own) {
-        const lines = await sourceByRfc(include);
-        includes.push(lines === undefined ? { enhancement: name, include, missing: \`\${READER} found no such include (NOT_FOUND)\` } : { enhancement: name, include, lines });
+    const own = [];
+    const asked = [head, \`\${head}IMP\`];
+    const named = new Set();
+    for (const include of asked) {
+      const lines = await sourceOf(include);
+      if (lines === undefined) {
+        own.push({ enhancement: name, include, missing: 'named by an INCLUDE statement, but there is no such active include' });
+        continue;
       }
-      continue;
+      own.push({ enhancement: name, include, lines });
+      for (const each of includedBy(lines)) {
+        if (!each.startsWith(head)) continue;
+        named.add(each);
+        if (!asked.includes(each)) asked.push(each);
+      }
     }
-    for (const include of [head, \`\${head}IMP\`]) {
-      const lines = await sourceByRfc(include);
-      if (lines !== undefined) includes.push({ enhancement: name, include, lines });
-    }
-    // The method includes are numbered with three digits: EM001 to EM999.
-    for (let method = 1; method <= 999; method += 1) {
-      const include = \`\${head}M\${String(method).padStart(3, '0')}\`;
-      const lines = await sourceByRfc(include);
-      if (lines === undefined) break;
-      includes.push({ enhancement: name, include, lines });
-    }
+    includes.push(...own.filter((each) => each.lines !== undefined || named.has(each.include)).sort((first, second) => (first.include < second.include ? -1 : 1)));
   }
-  return { includes, incomplete };
+  return includes;
 }
+
+/** The tool that lists the class's users: its where-used list. */
+const WHERE_USED = 'HandlerSearch';
+const WHERE_USED_ACTION = { action: 'where_used' };
 
 // ---- the class enhancements by where-used ------------------------------------
 
@@ -46533,12 +46019,17 @@ async function includesByRfc(names) {
 const CLASS_ENHANCEMENT = 'ENHO/XH';
 
 /**
- * With class, over RFC: the class enhancements the class's where-used
+ * With class: the class enhancements the class's where-used
  * list names (each user of type ENHO/XH, once, in name order), and a line
  * where SAP counts more usages than its list holds. A list that is not read
- * is an error.
+ * is an error. Asked once: a later route takes the list already read.
  */
+let usedBy;
 async function enhancementsByWhereUsed() {
+  if (usedBy !== undefined) {
+    took('adt');
+    return usedBy;
+  }
   const answer = await call(WHERE_USED, { ...WHERE_USED_ACTION, objects: [{ object_type: 'CLAS/OC', object_name: enhanced }], detail: 'full' });
   const query = answer.queries?.[0];
   const errors = query?.errors ?? [];
@@ -46551,76 +46042,90 @@ async function enhancementsByWhereUsed() {
   const names = [...new Set(users.map((item) => String(item.object_name ?? '').toUpperCase()).filter((name) => name !== ''))].sort();
   const counted = query.totals?.references_sap ?? 0;
   const returned = query.totals?.references_returned ?? 0;
-  return { names, incomplete: counted > returned ? [\`the where-used list of \${enhanced}: SAP counts \${counted} usages, its list holds \${returned}\`] : [] };
-}
-
-/** \`line\` in lower case, its words split by single blanks. */
-function words(line) {
-  return line
-    .toLowerCase()
-    .split(' ')
-    .filter((part) => part !== '')
-    .join(' ');
+  usedBy = { names, incomplete: counted > returned ? [\`the where-used list of \${enhanced}: SAP counts \${counted} usages, its list holds \${returned}\`] : [] };
+  return usedBy;
 }
 
 /**
- * Whether the includes read of \`name\` make it a class enhancement of the
- * class: its E include is there, and its EIMP makes its local class a
- * friend of the class (\`CLASS <class> DEFINITION LOCAL FRIENDS …\`), as SAP
- * writes it for a class enhancement.
+ * The class the includes read of \`name\` say it enhances, or undefined where
+ * they name none, as an enhancement that only adds methods: the type of
+ * CORE_OBJECT in the local class SAP writes for its pre-, post- and
+ * overwrite methods, or the class that local class is made a friend of.
  */
-function enhancesTheClass(name, includes) {
-  const head = \`\${name.padEnd(30, '=')}E\`;
-  const own = includes.filter((include) => include.enhancement === name && include.lines !== undefined);
-  const friends = \`class \${enhanced.toLowerCase()} definition local friends \`;
-  return own.some((include) => include.include === head) && own.some((include) => include.include === \`\${head}IMP\` && include.lines.some((line) => words(line).startsWith(friends)));
+function enhancedClass(name, includes) {
+  for (const include of includes) {
+    if (include.enhancement !== name) continue;
+    for (const line of include.lines ?? []) {
+      const words = line.toUpperCase().split('.')[0].split(' ').filter((part) => part !== '');
+      const core = words.indexOf('CORE_OBJECT');
+      if (core !== -1 && words.slice(core + 1, core + 4).join(' ') === 'TYPE REF TO' && words[core + 4] !== undefined) return words[core + 4];
+      if (words[0] === 'CLASS' && words.slice(2, 5).join(' ') === 'DEFINITION LOCAL FRIENDS') return words[1];
+    }
+  }
+  return undefined;
 }
 
-// The routes in the library's order (ADT, tables, RFC, the class): with
-// class, its where-used list first where the module can check its users
-// over RFC; the SQL read (ENHOBJ) only for the class route, whose class
-// then reads only the enhancements it names.
-const byWhereUsed = enhanced !== undefined && callable(READER);
-const found = byWhereUsed ? undefined : await enhancementsBySql();
-if (found !== undefined && found.names.length === 0) {
-  // SQL served no class enhancement: nothing to read, no class created.
-  const none = found.short.incomplete === undefined ? { note: 'the class has no active class enhancement' } : found.short;
-  return stored({ class: enhanced, found_by: 'sql', enhancements: [], includes: [], routes, ...none });
-}
-let names = given !== undefined ? [given] : found?.names;
-let foundBy = 'sql';
-const listShort = [];
-if (byWhereUsed) {
+/**
+ * The answer read with \`sourceOf\`, no class created: the includes of the
+ * enhancement given, or of the class's: those its where-used list names —
+ * every class enhancement that enhances the class or only uses it — and
+ * whose includes say they enhance it. Where they name no class, ENHOBJ
+ * decides by the SQL read; where that is not served, it is kept and named as
+ * open. Undefined where the enhancement given has no include.
+ */
+async function withoutClass(sourceOf) {
+  if (given !== undefined) {
+    const includes = await includesBy(sourceOf, [given]);
+    return includes.length === 0 ? undefined : answerOf({ enhancements: [given], includes, routes });
+  }
   const listed = await enhancementsByWhereUsed();
-  names = listed.names;
-  foundBy = 'where-used';
-  listShort.push(...listed.incomplete);
+  const read = await includesBy(sourceOf, listed.names);
+  const said = new Map(listed.names.map((name) => [name, enhancedClass(name, read)]));
+  const silent = listed.names.filter((name) => said.get(name) === undefined);
+  const table = silent.length === 0 ? undefined : await enhancementsBySql();
+  const whole = table !== undefined && table.short.incomplete === undefined;
+  const kept = listed.names.filter((name) => (said.get(name) === undefined ? !whole || table.names.includes(name) : said.get(name) === enhanced));
+  const open = whole ? [] : silent.filter((name) => !(table?.names ?? []).includes(name));
+  return answerOf({
+    class: enhanced,
+    found_by: 'where-used',
+    enhancements: kept,
+    ...(kept.length === 0 ? { note: 'the class has no active class enhancement' } : {}),
+    includes: read.filter((include) => kept.includes(include.enhancement)),
+    routes,
+    open: open.map((name) => ({ what: \`whether \${name} enhances \${enhanced} or only uses it\`, why: 'its includes name no class, and the SQL read of ENHOBJ, which tells it, did not', how: 'start the server with --enable-data-tools' })),
+    ...(listed.incomplete.length === 0 ? {} : { incomplete: listed.incomplete }),
+  });
 }
 
-if (names !== undefined && callable(READER)) {
-  reader = READER;
-  const read = await includesByRfc(names);
-  if (given !== undefined && read.includes.length === 0) throw new Error(\`\${given}: no include of this class enhancement found (\${READER} found no \${given.padEnd(30, '=')}E)\`);
-  // A user the where-used list names is one of the class's enhancements only where its includes say so.
-  const kept = foundBy === 'where-used' ? names.filter((name) => enhancesTheClass(name, read.includes)) : names;
-  const includes = read.includes.filter((include) => kept.includes(include.enhancement));
-  const notFound = kept.filter((name) => !includes.some((include) => include.enhancement === name));
-  const incomplete = [...(found?.short.incomplete ?? []), ...listShort, ...read.incomplete];
-  return stored({
-    ...(enhanced === undefined ? {} : { class: enhanced, found_by: foundBy }),
-    enhancements: kept,
-    ...(notFound.length > 0 ? { absent: notFound } : {}),
-    ...(enhanced !== undefined && kept.length === 0 ? { note: 'the class has no active class enhancement' } : {}),
-    includes,
-    routes,
-    ...(incomplete.length === 0 ? {} : { incomplete }),
-  });
+// The routes in the library's order: ADT, the module over RFC, the class.
+// A later one is taken only where the one before could not read.
+let adtFailed;
+let direct;
+try {
+  direct = { read: await withoutClass(sourceByAdt) };
+} catch (error) {
+  adtFailed = String(error?.message ?? error);
+  routes.length = 0;
+}
+if (direct === undefined && callable(READER)) direct = { read: await withoutClass(sourceByRfc) };
+if (direct !== undefined) {
+  if (direct.read === undefined) throw new Error(\`\${given}: no include of this class enhancement found (there is no active \${given.padEnd(30, '=')}E)\`);
+  return direct.read;
 }
 
 if (!temporary.allowed) {
   const rfcWay = \`\${READER} over RFC (an RFC destination whose allow list holds it)\`;
-  throw lacking('the code of a class enhancement (its includes)', [rfcWay, HELPER_WAY]);
+  throw new Error(\`\${lacking('the code of a class enhancement (its includes)', [rfcWay, HELPER_WAY]).message}; ADT did not give it: \${adtFailed}\`);
 }
+// Only for the class: its enhancements by the SQL read where it is served, else found inside it.
+const found = await enhancementsBySql();
+if (found !== undefined && found.names.length === 0) {
+  // SQL served no class enhancement: nothing to read, no class created.
+  const none = found.short.incomplete === undefined ? { note: 'the class has no active class enhancement' } : found.short;
+  return answerOf({ class: enhanced, found_by: 'sql', enhancements: [], includes: [], routes, ...none });
+}
+const names = given !== undefined ? [given] : found?.names;
 let created = false;
 let failure;
 let read;
@@ -46679,7 +46184,7 @@ if (failure !== undefined) {
   throw new Error(\`\${failure?.message ?? failure}\${left}\`);
 }
 const notFound = read.enhancements.filter((name) => !read.includes.some((include) => include.enhancement === name));
-return stored({
+return answerOf({
   ...(enhanced === undefined ? {} : { class: enhanced, found_by: found === undefined ? 'class' : 'sql', ...found?.short }),
   enhancements: read.enhancements,
   ...(notFound.length > 0 ? { absent: notFound } : {}),
@@ -46698,7 +46203,7 @@ return stored({
     code: `/**
  * @script read-documentation
  * @description Reads object documentation and message long texts (SE61), which ADT does
- * not serve; stores each in a session resource, returns the index and counts.
+ * not serve; returns { summary, data }, the documents the data.
  * @input {
  *   "type": "object",
  *   "description": "Reads object documentation and message long texts (SE61 documents: a data element's, a function module's, a class's, a message's long text, …), which ADT does not serve: each document's newest active version, line by line in SAP's ITF. With the SQL read served it reads the document tables (DOKHL, DOKTL) and creates nothing; else it calls DOCU_GET for each document inside a temporary helper class, only where the server allows temporary objects (--allow-workaround; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RDO_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there.",
@@ -46712,27 +46217,29 @@ return stored({
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { documents: [{ id, object, language, type, version, state?, lines, incomplete? } or { id, object, language, missing }], routes, class_name?, deleted?, delete_failed?, incomplete? }: each document as asked, in order, one asked for twice once; lines are its ITF lines, each the paragraph format (two characters) and the text; missing says why there is none (no document, or no active version and the newest one's state, or none among the rows served); incomplete says that not all of its lines may be there, or that the newest active version could not be established, and state is absent where the version's header was not read; routes is sql or temporary-class, and class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each document a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+ *   "description": "JSON { summary: { unread?, incomplete?, routes, class_name?, deleted?, delete_failed?, documents }, data: [{ id, object, language, type, version, state?, lines, incomplete? } or { id, object, language, missing }] }: each document as asked, in order, one asked for twice once; lines are its ITF lines, each the paragraph format (two characters) and the text; missing says why there is none (no document, or no active version and the newest one's state, or none among the rows served); incomplete says that not all of its lines may be there, or that the newest active version could not be established, and state is absent where the version's header was not read; routes is sql or temporary-class, and class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. documents in the summary is the number of entries in data; unread names, first, each entry that was not read or not whole, with why.",
  *   "properties": {
- *     "stored_in": {"type": "string"},
- *     "resources": {"type": "array"},
- *     "next": {"type": "array"},
- *     "counts": {"type": "object"},
- *     "stored": {"type": "integer"},
- *     "refused": {"type": "array"},
- *     "routes": {"type": "array", "items": {"enum": ["sql", "temporary-class"]}},
- *     "class_name": {"type": "string"},
- *     "deleted": {"type": "boolean"},
- *     "delete_failed": {"type": "string"},
- *     "incomplete": {"type": "array"}
+ *     "summary": {
+ *       "type": "object",
+ *       "properties": {
+ *         "unread": {"type": "array"},
+ *         "routes": {"type": "array", "items": {"enum": ["sql", "temporary-class"]}},
+ *         "class_name": {"type": "string"},
+ *         "deleted": {"type": "boolean"},
+ *         "delete_failed": {"type": "string"},
+ *         "incomplete": {"type": "array"},
+ *         "documents": {"type": "integer"}
+ *       },
+ *       "required": ["routes", "documents"]
+ *     },
+ *     "data": {"type": "array"}
  *   },
- *   "required": ["routes", "stored_in", "resources", "next", "counts", "stored"]
+ *   "required": ["summary", "data"]
  * }
  * @purpose Reads object documentation and message long texts (SE61), the newest active version of each.
  * @calls [HandlerWrite]
  * @calls [HandlerRun]
  * @calls [HandlerGetData]
- * @calls HandlerResource write
  * @route sql: tool HandlerGetData
  * @route temporary-class: temporary-class
  * @kind onprem
@@ -46743,108 +46250,29 @@ return stored({
 
 // ---- the answer ------------------------------------------------------------
 
-/** The script, as its resources' descriptions name it. */
+/** The script, as its refusals name it. */
 const SCRIPT = 'read-documentation';
 
-/** The units the result is stored in: one document, each. */
-const UNITS = {
-  documents: {
-    list: true,
-    unit: (document) => \`\${document.id} \${document.object} \${document.language}\`,
-    holds: (document) => \`document \${document.id} \${document.object}, language \${document.language}: \${document.lines === undefined ? \`missing, \${oneLine(document.missing ?? 'not read')}\` : \`\${document.lines.length} ITF lines\${document.incomplete === undefined ? '' : \`, incomplete: \${document.incomplete}\`}\`}\`,
-  },
-};
-
 /**
- * The answer (the library README, "What a script answers"): the result
- * stored unit by unit, each unit of \`UNITS\` (a member of a list field, or a
- * whole field) a session resource of its own, so a broad read is never
- * refused whole by the store's bound of one resource; and an index of the
- * units, each with its resource's URI and a line saying what it holds. The
- * model is answered the index, the counts and the run's facts (its routes,
- * the helper class). A unit the store refuses alone is named in \`refused\`
- * with the store's words, and the others are stored; an index the store
- * refuses whole is stored in halves until each part is taken.
+ * The answer (the library README, "What a script answers"): \`data\`, one document each;
+ * and \`summary\`: what was not read first —
+ * \`unread\` names each entry not read, or not whole, with why —,
+ * then the run's facts and the number of documents. The run places it by its size.
  */
-async function stored(result) {
-  const facts = {};
-  const counts = {};
-  const units = [];
-  for (const [field, value] of Object.entries(result)) {
-    const kind = UNITS[field];
-    if (kind === undefined) {
-      if (value !== undefined) facts[field] = value;
-    } else if (kind.list) {
-      counts[field] = value.length;
-      for (const member of value) units.push({ of: field, unit: kind.unit(member), holds: kind.holds(member), value: member });
-    } else if (value !== undefined) {
-      units.push({ of: field, unit: kind.unit(value), holds: kind.holds(value), value });
-    }
-  }
-  const entries = new Array(units.length);
-  let next = 0;
-  const lane = async (key) => {
-    while (next < units.length) {
-      const at = next;
-      next += 1;
-      const unit = units[at];
-      const written = await writeResource(JSON.stringify(unit.value), \`\${SCRIPT} / \${unit.holds}\`, key);
-      entries[at] = { of: unit.of, unit: unit.unit, holds: unit.holds, ...written };
-    }
-  };
-  const lanes = [];
-  for (let key = 0; key < Math.min(mcp.parallelCalls, units.length); key += 1) lanes.push(lane(key));
-  await Promise.all(lanes);
-  const refused = entries.filter((entry) => entry.refused !== undefined).map((entry) => ({ of: entry.of, unit: entry.unit, refused: entry.refused }));
-  const parts = await indexParts(entries, { script: SCRIPT, ...facts, counts });
+function answerOf({ documents: data, incomplete, ...facts }) {
+  const unread = data.flatMap((document) => {
+    const why = document.missing ?? document.incomplete ?? document.unread;
+    return why === undefined ? [] : [{ what: \`\${document.id} \${document.object}, language \${document.language}\`, why }];
+  });
   return {
-    ...facts,
-    counts,
-    stored: entries.length - refused.length,
-    ...(refused.length > 0 ? { refused } : {}),
-    stored_in: \`Stored in \${entries.length - refused.length + parts.length} resources of this session; read \${parts[0].uri} first.\`,
-    resources: parts,
-    next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: read the ones you need with HandlerResource read\` })),
+    summary: {
+      ...(unread.length === 0 ? {} : { unread }),
+      ...(incomplete === undefined ? {} : { incomplete }),
+      ...facts,
+      documents: data.length,
+    },
+    data,
   };
-}
-
-/**
- * Writes the index of \`entries\` with \`head\` as one resource, or, when the
- * store refuses it whole, its two halves the same way: the parts in order,
- * each \`{ uri, holds }\`. A single entry the store refuses is an error.
- */
-async function indexParts(entries, head, first = 0) {
-  const last = first + entries.length;
-  const span = entries.length === 0 ? 'no unit' : \`units \${first + 1} to \${last}\`;
-  const holds = \`the index of \${SCRIPT}'s result, \${span}: each unit with what it holds and the URI of its resource, or why the store refused it\`;
-  const written = await writeResource(JSON.stringify({ ...head, first: first + 1, last, units: entries }), \`\${SCRIPT} / \${holds}\`, 0);
-  if (written.uri !== undefined) return [{ uri: written.uri, holds }];
-  if (entries.length < 2) throw new Error(\`HandlerResource write refused the index of \${SCRIPT}'s result: \${written.refused}\`);
-  const half = Math.ceil(entries.length / 2);
-  return [...(await indexParts(entries.slice(0, half), head, first)), ...(await indexParts(entries.slice(half), head, first + half))];
-}
-
-/**
- * Writes \`text\` as a session resource: \`{ uri }\`, or \`{ refused }\` with the
- * store's words when the store refuses it for its bound of one resource
- * (\`resource_too_large\`, the consumer's to raise). Any other refusal is an
- * error.
- */
-async function writeResource(text, description, key) {
-  const answer = await mcp.call('HandlerResource', { action: 'write', kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
-  const words = answer.content
-    .filter((entry) => entry.type === 'text')
-    .map((entry) => entry.text)
-    .join('\\n');
-  if (!answer.isError) return { uri: JSON.parse(words).uri };
-  const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
-  if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
-  throw new Error(\`HandlerResource write: \${words}\`);
-}
-
-/** \`text\` on one line: its line breaks as blanks. */
-function oneLine(text) {
-  return String(text).split('\\r').join(' ').split('\\n').join(' ');
 }
 
 /** Whether \`character\` is an upper-case letter or a digit. */
@@ -47117,7 +46545,7 @@ async function bySql() {
     const same = (first, second) => cell(first, 'TYP') === cell(second, 'TYP') && cell(first, 'DOKVERSION') === cell(second, 'DOKVERSION');
     const unheaded = texts.rows.filter((row) => rowOf(document, row) && !read.some((header) => same(header, row)));
     const active = [...read, ...unheaded];
-    if (mine.length === 0 && active.length === 0) return { ...base, missing: versions.incomplete === undefined ? 'no such document' : \`not found, but \${versions.incomplete}\` };
+    if (mine.length === 0 && active.length === 0) return { ...base, missing: versions.incomplete === undefined ? \`no document in language \${document.language}\` : \`not found, but \${versions.incomplete}\` };
     if (active.length === 0) {
       const newest = mine.reduce((best, row) => (Number(cell(row, 'DOKVERSION')) > Number(cell(best, 'DOKVERSION')) ? row : best));
       return { ...base, missing: \`no active version\${versions.incomplete === undefined ? '' : ' among those read'}: the newest, \${Number(cell(newest, 'DOKVERSION'))}, has the state \${cell(newest, 'DOKSTATE') || 'blank'}\${versions.incomplete === undefined ? '' : \`; \${versions.incomplete}\`}\` };
@@ -47234,11 +46662,11 @@ function readOutput(output) {
 }
 
 const read = await bySql();
-if (read !== undefined) return stored(read);
+if (read !== undefined) return answerOf(read);
 if (!temporary.allowed) throw lacking('the documents', ['the SQL read (HandlerGetData: start the server with --enable-data-tools)', HELPER_WAY]);
 const className = helperName('RDO');
 const { result: documents, helper } = await inHelperClass(className, helperSource(className), 'Temporary: reads documentation', readOutput);
-return stored({ documents, routes: ['temporary-class'], ...helper });
+return answerOf({ documents, routes: ['temporary-class'], ...helper });
 `,
   },
   {
@@ -49127,38 +48555,40 @@ return {
     code: `/**
  * @script read-modifications
  * @description Reads SAP's log of modifications (SMODILOG), which ADT does not serve: which
- * objects are changed, in which part, by whom and by which request; stores each object in a session resource, returns the index and counts.
+ * objects are changed, in which part, by whom and by which request; returns
+ * { summary, data }, the changed objects the data.
  * @input {
  *   "type": "object",
- *   "description": "Reads the log of modifications SAP keeps (SMODILOG), which ADT does not serve, with the SQL read where the server serves it (--enable-data-tools; else it says so): for objects, the objects of packages, or transport requests, each changed object with its changes — the part changed (a form, a method, a screen, a module of its flow logic …), the operation, the main program and include, the user, the date and time and the request. It also finds changes made without the Modification Assistant, which leave no mark in the source, and changes outside the code, screens included. Corrections of SAP notes (operation NOTE) are counted apart. Creates nothing. Measured on premise on a user exit include changed outside the Modification Assistant: operation ALL with prot_only X, and the source carries the change with no mark.",
+ *   "description": "Reads the log of modifications SAP keeps (SMODILOG), which ADT does not serve, with the SQL read where the server serves it (--enable-data-tools; else it says so): for objects, the objects of packages and transport requests, each alone or together, each changed object with its changes — the part changed (a form, a method, a screen, a module of its flow logic …), the operation, the main program and include, the user, the date and time and the request. It also finds changes made without the Modification Assistant, which leave no mark in the source, and changes outside the code, screens included. Corrections of SAP notes (operation NOTE) are counted apart. Creates nothing. Measured on premise on a user exit include changed outside the Modification Assistant: operation ALL with prot_only X, and the source carries the change with no mark.",
  *   "properties": {
- *     "objects": {"type": "array", "items": {"type": "string"}, "description": "With objects: the changed objects, each a name in the object directory (a program, a function group, a class, a table …); a program also finds the changes logged for its includes."},
- *     "packages": {"type": "array", "items": {"type": "string"}, "description": "With packages: the packages whose objects are read."},
- *     "requests": {"type": "array", "items": {"type": "string"}, "description": "With requests: the transport requests or tasks whose logged changes are read (a task is read as its request)."}
+ *     "objects": {"type": "array", "items": {"type": "string"}, "description": "The changed objects, each a name in the object directory (a program, a function group, a class, a table …); a program also finds the changes logged for its includes."},
+ *     "packages": {"type": "array", "items": {"type": "string"}, "description": "The packages whose objects are read."},
+ *     "requests": {"type": "array", "items": {"type": "string"}, "description": "The transport requests or tasks whose logged changes are read (a task is read as its request)."}
  *   },
  *   "anyOf": [{"required": ["objects"]}, {"required": ["packages"]}, {"required": ["requests"]}]
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { objects: [{ object_type, object, changes: [{ part_type, part, element_type?, element?, operation, main_program?, include?, user, date, time, request?, attributes? }], note_corrections }], absent?, note_corrections, without_request, incomplete? }: each changed object with the changes logged for it, by date and time, and the number of SAP note corrections logged for it, counted apart (operation NOTE); part_type and part name the part changed (REPS an include, METH a method, DYNP a screen …), element_type and element what in it (PU a form, MODL a module of a screen's flow logic …); operation as SAP logs it (MOD a change made with the Modification Assistant, ALL the whole part, NEW, IMP …); request is absent where the log holds none, and without_request counts those changes; attributes holds the log's other columns that carry a value (prot_only X: only logged, without upgrade support; inactive; spau …), as SAP names them in lower case; absent names each object, package or request asked for with no row in the log; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each object a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+ *   "description": "JSON { summary: { incomplete?, absent?, note_corrections, without_request, routes, objects }, data: [{ object_type, object, changes: [{ part_type, part, element_type?, element?, operation, main_program?, include?, user, date, time, request?, attributes? }], note_corrections }] }: each changed object with the changes logged for it, by date and time, and the number of SAP note corrections logged for it, counted apart (operation NOTE); part_type and part name the part changed (REPS an include, METH a method, DYNP a screen …), element_type and element what in it (PU a form, MODL a module of a screen's flow logic …); operation as SAP logs it (MOD a change made with the Modification Assistant, ALL the whole part, NEW, IMP …); request is absent where the log holds none, and without_request counts those changes; attributes holds the log's other columns that carry a value (prot_only X: only logged, without upgrade support; inactive; spau …), as SAP names them in lower case; absent names each object, package or request asked for with no row in the log; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. objects in the summary is the number of entries in data.",
  *   "properties": {
- *     "routes": {"type": "array", "items": {"enum": ["sql"]}},
- *     "stored_in": {"type": "string"},
- *     "resources": {"type": "array"},
- *     "next": {"type": "array"},
- *     "counts": {"type": "object"},
- *     "stored": {"type": "integer"},
- *     "refused": {"type": "array"},
- *     "absent": {"type": "array"},
- *     "note_corrections": {"type": "integer"},
- *     "without_request": {"type": "integer"},
- *     "incomplete": {"type": "array"}
+ *     "summary": {
+ *       "type": "object",
+ *       "properties": {
+ *         "routes": {"type": "array", "items": {"enum": ["sql"]}},
+ *         "absent": {"type": "array"},
+ *         "note_corrections": {"type": "integer"},
+ *         "without_request": {"type": "integer"},
+ *         "incomplete": {"type": "array"},
+ *         "objects": {"type": "integer"}
+ *       },
+ *       "required": ["routes", "note_corrections", "without_request", "objects"]
+ *     },
+ *     "data": {"type": "array"}
  *   },
- *   "required": ["routes", "stored_in", "resources", "next", "counts", "stored", "note_corrections", "without_request"]
+ *   "required": ["summary", "data"]
  * }
  * @purpose Reads SAP's modification log (SMODILOG): which objects are changed, in which part, by whom and in which transport.
  * @calls HandlerGetData
- * @calls HandlerResource write
  * @route sql: tool HandlerGetData
  * @kind onprem
  * @needs datapreview/freestyle
@@ -49169,109 +48599,21 @@ return {
 
 // ---- the answer ------------------------------------------------------------
 
-/** The script, as its resources' descriptions name it. */
-const SCRIPT = 'read-modifications';
-
-/** The units the result is stored in: one changed object, each. */
-const UNITS = {
-  objects: {
-    list: true,
-    unit: (object) => \`\${object.object_type} \${object.object}\`,
-    holds: (object) => \`the modifications of \${object.object_type} \${object.object}: \${object.changes.length} changes, \${object.note_corrections} SAP note corrections\`,
-  },
-};
-
-
 /**
- * The answer (the library README, "What a script answers"): the result
- * stored unit by unit, each unit of \`UNITS\` (a member of a list field, or a
- * whole field) a session resource of its own, so a broad read is never
- * refused whole by the store's bound of one resource; and an index of the
- * units, each with its resource's URI and a line saying what it holds. The
- * model is answered the index, the counts and the run's facts (its routes,
- * the helper class). A unit the store refuses alone is named in \`refused\`
- * with the store's words, and the others are stored; an index the store
- * refuses whole is stored in halves until each part is taken.
+ * The answer (the library README, "What a script answers"): \`data\`, each changed object with its changes;
+ * and \`summary\`: what was not read whole first,
+ * then the run's facts and the number of objects. The run places it by its size.
  */
-async function stored(result) {
-  const facts = {};
-  const counts = {};
-  const units = [];
-  for (const [field, value] of Object.entries(result)) {
-    const kind = UNITS[field];
-    if (kind === undefined) {
-      if (value !== undefined) facts[field] = value;
-    } else if (kind.list) {
-      counts[field] = value.length;
-      for (const member of value) units.push({ of: field, unit: kind.unit(member), holds: kind.holds(member), value: member });
-    } else if (value !== undefined) {
-      units.push({ of: field, unit: kind.unit(value), holds: kind.holds(value), value });
-    }
-  }
-  const entries = new Array(units.length);
-  let next = 0;
-  const lane = async (key) => {
-    while (next < units.length) {
-      const at = next;
-      next += 1;
-      const unit = units[at];
-      const written = await writeResource(JSON.stringify(unit.value), \`\${SCRIPT} / \${unit.holds}\`, key);
-      entries[at] = { of: unit.of, unit: unit.unit, holds: unit.holds, ...written };
-    }
-  };
-  const lanes = [];
-  for (let key = 0; key < Math.min(mcp.parallelCalls, units.length); key += 1) lanes.push(lane(key));
-  await Promise.all(lanes);
-  const refused = entries.filter((entry) => entry.refused !== undefined).map((entry) => ({ of: entry.of, unit: entry.unit, refused: entry.refused }));
-  const parts = await indexParts(entries, { script: SCRIPT, ...facts, counts });
+function answerOf({ objects: data, incomplete, absent, ...facts }) {
   return {
-    ...facts,
-    counts,
-    stored: entries.length - refused.length,
-    ...(refused.length > 0 ? { refused } : {}),
-    stored_in: \`Stored in \${entries.length - refused.length + parts.length} resources of this session; read \${parts[0].uri} first.\`,
-    resources: parts,
-    next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: read the ones you need with HandlerResource read\` })),
+    summary: {
+      ...(incomplete === undefined ? {} : { incomplete }),
+      ...(absent === undefined ? {} : { absent }),
+      ...facts,
+      objects: data.length,
+    },
+    data,
   };
-}
-
-/**
- * Writes the index of \`entries\` with \`head\` as one resource, or, when the
- * store refuses it whole, its two halves the same way: the parts in order,
- * each \`{ uri, holds }\`. A single entry the store refuses is an error.
- */
-async function indexParts(entries, head, first = 0) {
-  const last = first + entries.length;
-  const span = entries.length === 0 ? 'no unit' : \`units \${first + 1} to \${last}\`;
-  const holds = \`the index of \${SCRIPT}'s result, \${span}: each unit with what it holds and the URI of its resource, or why the store refused it\`;
-  const written = await writeResource(JSON.stringify({ ...head, first: first + 1, last, units: entries }), \`\${SCRIPT} / \${holds}\`, 0);
-  if (written.uri !== undefined) return [{ uri: written.uri, holds }];
-  if (entries.length < 2) throw new Error(\`HandlerResource write refused the index of \${SCRIPT}'s result: \${written.refused}\`);
-  const half = Math.ceil(entries.length / 2);
-  return [...(await indexParts(entries.slice(0, half), head, first)), ...(await indexParts(entries.slice(half), head, first + half))];
-}
-
-/**
- * Writes \`text\` as a session resource: \`{ uri }\`, or \`{ refused }\` with the
- * store's words when the store refuses it for its bound of one resource
- * (\`resource_too_large\`, the consumer's to raise). Any other refusal is an
- * error.
- */
-async function writeResource(text, description, key) {
-  const answer = await mcp.call('HandlerResource', { action: 'write', kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
-  const words = answer.content
-    .filter((entry) => entry.type === 'text')
-    .map((entry) => entry.text)
-    .join('\\n');
-  if (!answer.isError) return { uri: JSON.parse(words).uri };
-  const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
-  if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
-  throw new Error(\`HandlerResource write: \${words}\`);
-}
-
-/** \`text\` on one line: its line breaks as blanks. */
-function oneLine(text) {
-  return String(text).split('\\r').join(' ').split('\\n').join(' ');
 }
 
 
@@ -49297,13 +48639,16 @@ function namesOf(field, most, what) {
   return names;
 }
 
-const given = ['objects', 'packages', 'requests'].filter((field) => args[field] !== undefined);
-if (given.length !== 1) throw new Error('give one of objects, packages or requests');
-const mode = given[0];
 const LENGTHS = { objects: 40, packages: 30, requests: 20 };
 const WHAT = { objects: 'an object name', packages: 'a package name', requests: 'a transport request or task' };
-const names = namesOf(mode, LENGTHS[mode], WHAT[mode]);
-if (names.length === 0) throw new Error(\`\${mode} must name one, at least\`);
+/** What is asked for: the names of each argument given; the answer holds what any of them finds. */
+const asked = {};
+for (const field of ['objects', 'packages', 'requests']) {
+  if (args[field] === undefined) continue;
+  asked[field] = namesOf(field, LENGTHS[field], WHAT[field]);
+  if (asked[field].length === 0) throw new Error(\`\${field} must name one, at least\`);
+}
+if (Object.keys(asked).length === 0) throw new Error('give objects, packages or requests');
 
 /** The error of a read with no way here: what it needs, and each way it could take. */
 function lacking(need, ways) {
@@ -49458,49 +48803,55 @@ function objectsOf(rows) {
  * The requests the log is read for: for each request asked for, the one
  * the log names — itself, or for a task its request (E070).
  */
-async function requestsOf() {
+async function requestsOf(names) {
   const read = await sqlRows(\`SELECT trkorr, strkorr FROM e070 WHERE trkorr IN ( \${listOf(names)} )\`, names.length, 0, 'the requests (E070)');
   if (read.refused !== undefined) return read;
-  const asked = new Map();
+  const logged = new Map();
   for (const name of names) {
     const row = read.rows.find((each) => cell(each, 'TRKORR') === name);
     const parent = row === undefined ? '' : cell(row, 'STRKORR');
-    asked.set(name, parent === '' ? name : parent);
+    logged.set(name, parent === '' ? name : parent);
   }
-  return { asked, incomplete: read.incomplete };
+  return { logged, incomplete: read.incomplete };
 }
 
 const LOG = 'the modification log (SMODILOG)';
 const short = [];
-let read;
-let asked;
-if (mode === 'objects') {
-  read = await sqlRows(\`\${selectOf('')} FROM smodilog WHERE obj_name IN ( \${listOf(names)} ) OR main_prog IN ( \${listOf(names)} )\`, names.length * 20, 0, LOG);
-} else if (mode === 'packages') {
+const rows = [];
+/** The names asked for that a read shows no row of; where that read is short, a name without a row may still have one. */
+const absent = [];
+
+/** Takes one read of the log for \`names\`: its rows not taken yet, and the names \`holds\` finds in none of them. */
+function take(read, names, holds) {
+  if (read.refused !== undefined) throw lacking(LOG, [\`the SQL read (HandlerGetData: start the server with --enable-data-tools; \${read.refused})\`]);
+  if (read.incomplete !== undefined) short.push(read.incomplete);
+  else absent.push(...names.filter((name) => !read.rows.some((row) => holds(row, name))));
+  rows.push(...read.rows);
+}
+
+if (asked.objects !== undefined) {
+  const names = asked.objects;
+  const read = await sqlRows(\`\${selectOf('')} FROM smodilog WHERE obj_name IN ( \${listOf(names)} ) OR main_prog IN ( \${listOf(names)} )\`, names.length * 20, 0, LOG);
+  take(read, names, (row, name) => cell(row, 'OBJ_NAME') === name || cell(row, 'MAIN_PROG') === name);
+}
+if (asked.packages !== undefined) {
+  const names = asked.packages;
   const join = "FROM smodilog AS s INNER JOIN tadir AS t ON t~pgmid = 'R3TR' AND t~object = s~obj_type AND t~obj_name = s~obj_name";
-  read = await sqlRows(\`\${selectOf('s~')}, t~devclass \${join} WHERE t~devclass IN ( \${listOf(names)} )\`, names.length * 50, 0, LOG);
-} else {
-  const requests = await requestsOf();
-  if (requests.refused === undefined) {
-    asked = requests.asked;
-    if (requests.incomplete !== undefined) short.push(requests.incomplete);
-    read = await sqlRows(\`\${selectOf('')} FROM smodilog WHERE trkorr IN ( \${listOf([...new Set(asked.values())])} )\`, names.length * 20, 0, LOG);
-  } else {
-    read = requests;
-  }
+  const read = await sqlRows(\`\${selectOf('s~')}, t~devclass \${join} WHERE t~devclass IN ( \${listOf(names)} )\`, names.length * 50, 0, LOG);
+  take(read, names, (row, name) => cell(row, 'DEVCLASS') === name);
 }
-if (read.refused !== undefined) throw lacking(LOG, [\`the SQL read (HandlerGetData: start the server with --enable-data-tools; \${read.refused})\`]);
-if (read.incomplete !== undefined) short.push(read.incomplete);
-const objects = objectsOf(read.rows);
-/** Whether the log holds a row for \`name\`, as it was asked for. */
-function found(name) {
-  if (mode === 'objects') return read.rows.some((row) => cell(row, 'OBJ_NAME') === name || cell(row, 'MAIN_PROG') === name);
-  if (mode === 'packages') return read.rows.some((row) => cell(row, 'DEVCLASS') === name);
-  return read.rows.some((row) => cell(row, 'TRKORR') === asked.get(name));
+if (asked.requests !== undefined) {
+  const names = asked.requests;
+  const requests = await requestsOf(names);
+  if (requests.refused !== undefined) take(requests, names, () => false);
+  const read = await sqlRows(\`\${selectOf('')} FROM smodilog WHERE trkorr IN ( \${listOf([...new Set(requests.logged.values())])} )\`, names.length * 20, 0, LOG);
+  // A request E070 was read short for may be a task whose request is not known.
+  take(requests.incomplete === undefined ? read : { ...read, incomplete: [requests.incomplete, read.incomplete].filter((each) => each !== undefined).join('; ') }, names, (row, name) => cell(row, 'TRKORR') === requests.logged.get(name));
 }
-// Where a read is short, a name without a row may still have one.
-const absent = short.length === 0 ? names.filter((name) => !found(name)) : [];
-return stored({
+/** The log's rows, each once: a change two arguments find is one change. */
+const once = new Map(rows.map((row) => [JSON.stringify([...COLUMNS, ...ATTRIBUTES].map((column) => cell(row, column))), row]));
+const objects = objectsOf([...once.values()]);
+return answerOf({
   objects,
   ...(absent.length === 0 ? {} : { absent }),
   note_corrections: objects.reduce((sum, object) => sum + object.note_corrections, 0),
@@ -51062,7 +50413,7 @@ return { summary, data };
     code: `/**
  * @script read-transport-keys
  * @description Reads the table keys (E071K) of transport requests and tasks, which ADT
- * does not serve; stores them in session resources, returns the index and counts.
+ * does not serve; returns { summary, data }, the requests the data.
  * @input {
  *   "type": "object",
  *   "description": "Reads the table keys of transport requests (E071K: which entries of a table, a view or a customizing object a request carries), which ADT does not serve — the transport tools name such an entry, never its keys. A request is read with its tasks. With the SQL read served it reads the request tables (E070, E071K) and creates nothing; else the same SELECT runs inside a temporary helper class, only where the server allows temporary objects (--allow-workaround; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RTK_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there.",
@@ -51073,27 +50424,29 @@ return { summary, data };
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { requests: [{ request, keys: [{ task?, pgmid, object, name, master_type, master_name, view?, function?, language?, key }], incomplete? } or { request, missing }], routes, class_name?, deleted?, delete_failed?, incomplete? }: each request as asked, with the keys of itself and its tasks (task names the task a key sits in; key is the table key, * a generic one); missing says it is not in the system; incomplete says that not all of its keys may be there, or that the request itself was not among the rows served; routes is sql or temporary-class, and class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each request's keys a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+ *   "description": "JSON { summary: { unread?, incomplete?, routes, class_name?, deleted?, delete_failed?, requests }, data: [{ request, keys: [{ task?, pgmid, object, name, master_type, master_name, view?, function?, language?, key }], incomplete? } or { request, missing }] }: each request as asked, with the keys of itself and its tasks (task names the task a key sits in; key is the table key, * a generic one); missing says it is not in the system; incomplete says that not all of its keys may be there, or that the request itself was not among the rows served; routes is sql or temporary-class, and class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. requests in the summary is the number of entries in data; unread names, first, each entry that was not read or not whole, with why.",
  *   "properties": {
- *     "stored_in": {"type": "string"},
- *     "resources": {"type": "array"},
- *     "next": {"type": "array"},
- *     "counts": {"type": "object"},
- *     "stored": {"type": "integer"},
- *     "refused": {"type": "array"},
- *     "routes": {"type": "array", "items": {"enum": ["sql", "temporary-class"]}},
- *     "class_name": {"type": "string"},
- *     "deleted": {"type": "boolean"},
- *     "delete_failed": {"type": "string"},
- *     "incomplete": {"type": "array"}
+ *     "summary": {
+ *       "type": "object",
+ *       "properties": {
+ *         "unread": {"type": "array"},
+ *         "routes": {"type": "array", "items": {"enum": ["sql", "temporary-class"]}},
+ *         "class_name": {"type": "string"},
+ *         "deleted": {"type": "boolean"},
+ *         "delete_failed": {"type": "string"},
+ *         "incomplete": {"type": "array"},
+ *         "requests": {"type": "integer"}
+ *       },
+ *       "required": ["routes", "requests"]
+ *     },
+ *     "data": {"type": "array"}
  *   },
- *   "required": ["routes", "stored_in", "resources", "next", "counts", "stored"]
+ *   "required": ["summary", "data"]
  * }
  * @purpose Reads the table keys (E071K) that transports and their tasks carry for tables, views and customizing objects.
  * @calls [HandlerWrite]
  * @calls [HandlerRun]
  * @calls [HandlerGetData]
- * @calls HandlerResource write
  * @route sql: tool HandlerGetData
  * @route temporary-class: temporary-class
  * @kind onprem
@@ -51104,108 +50457,29 @@ return { summary, data };
 
 // ---- the answer ------------------------------------------------------------
 
-/** The script, as its resources' descriptions name it. */
+/** The script, as its refusals name it. */
 const SCRIPT = 'read-transport-keys';
 
-/** The units the result is stored in: one request's table keys, each. */
-const UNITS = {
-  requests: {
-    list: true,
-    unit: (request) => \`request \${request.request}\`,
-    holds: (request) => \`the table keys of request \${request.request}: \${request.keys === undefined ? \`missing, \${oneLine(request.missing ?? 'not read')}\` : \`\${request.keys.length} keys\${request.incomplete === undefined ? '' : \`, incomplete: \${request.incomplete}\`}\`}\`,
-  },
-};
-
 /**
- * The answer (the library README, "What a script answers"): the result
- * stored unit by unit, each unit of \`UNITS\` (a member of a list field, or a
- * whole field) a session resource of its own, so a broad read is never
- * refused whole by the store's bound of one resource; and an index of the
- * units, each with its resource's URI and a line saying what it holds. The
- * model is answered the index, the counts and the run's facts (its routes,
- * the helper class). A unit the store refuses alone is named in \`refused\`
- * with the store's words, and the others are stored; an index the store
- * refuses whole is stored in halves until each part is taken.
+ * The answer (the library README, "What a script answers"): \`data\`, each request with its table keys;
+ * and \`summary\`: what was not read first —
+ * \`unread\` names each entry not read, or not whole, with why —,
+ * then the run's facts and the number of requests. The run places it by its size.
  */
-async function stored(result) {
-  const facts = {};
-  const counts = {};
-  const units = [];
-  for (const [field, value] of Object.entries(result)) {
-    const kind = UNITS[field];
-    if (kind === undefined) {
-      if (value !== undefined) facts[field] = value;
-    } else if (kind.list) {
-      counts[field] = value.length;
-      for (const member of value) units.push({ of: field, unit: kind.unit(member), holds: kind.holds(member), value: member });
-    } else if (value !== undefined) {
-      units.push({ of: field, unit: kind.unit(value), holds: kind.holds(value), value });
-    }
-  }
-  const entries = new Array(units.length);
-  let next = 0;
-  const lane = async (key) => {
-    while (next < units.length) {
-      const at = next;
-      next += 1;
-      const unit = units[at];
-      const written = await writeResource(JSON.stringify(unit.value), \`\${SCRIPT} / \${unit.holds}\`, key);
-      entries[at] = { of: unit.of, unit: unit.unit, holds: unit.holds, ...written };
-    }
-  };
-  const lanes = [];
-  for (let key = 0; key < Math.min(mcp.parallelCalls, units.length); key += 1) lanes.push(lane(key));
-  await Promise.all(lanes);
-  const refused = entries.filter((entry) => entry.refused !== undefined).map((entry) => ({ of: entry.of, unit: entry.unit, refused: entry.refused }));
-  const parts = await indexParts(entries, { script: SCRIPT, ...facts, counts });
+function answerOf({ requests: data, incomplete, ...facts }) {
+  const unread = data.flatMap((request) => {
+    const why = request.missing ?? request.incomplete ?? request.unread;
+    return why === undefined ? [] : [{ what: request.request, why }];
+  });
   return {
-    ...facts,
-    counts,
-    stored: entries.length - refused.length,
-    ...(refused.length > 0 ? { refused } : {}),
-    stored_in: \`Stored in \${entries.length - refused.length + parts.length} resources of this session; read \${parts[0].uri} first.\`,
-    resources: parts,
-    next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: read the ones you need with HandlerResource read\` })),
+    summary: {
+      ...(unread.length === 0 ? {} : { unread }),
+      ...(incomplete === undefined ? {} : { incomplete }),
+      ...facts,
+      requests: data.length,
+    },
+    data,
   };
-}
-
-/**
- * Writes the index of \`entries\` with \`head\` as one resource, or, when the
- * store refuses it whole, its two halves the same way: the parts in order,
- * each \`{ uri, holds }\`. A single entry the store refuses is an error.
- */
-async function indexParts(entries, head, first = 0) {
-  const last = first + entries.length;
-  const span = entries.length === 0 ? 'no unit' : \`units \${first + 1} to \${last}\`;
-  const holds = \`the index of \${SCRIPT}'s result, \${span}: each unit with what it holds and the URI of its resource, or why the store refused it\`;
-  const written = await writeResource(JSON.stringify({ ...head, first: first + 1, last, units: entries }), \`\${SCRIPT} / \${holds}\`, 0);
-  if (written.uri !== undefined) return [{ uri: written.uri, holds }];
-  if (entries.length < 2) throw new Error(\`HandlerResource write refused the index of \${SCRIPT}'s result: \${written.refused}\`);
-  const half = Math.ceil(entries.length / 2);
-  return [...(await indexParts(entries.slice(0, half), head, first)), ...(await indexParts(entries.slice(half), head, first + half))];
-}
-
-/**
- * Writes \`text\` as a session resource: \`{ uri }\`, or \`{ refused }\` with the
- * store's words when the store refuses it for its bound of one resource
- * (\`resource_too_large\`, the consumer's to raise). Any other refusal is an
- * error.
- */
-async function writeResource(text, description, key) {
-  const answer = await mcp.call('HandlerResource', { action: 'write', kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
-  const words = answer.content
-    .filter((entry) => entry.type === 'text')
-    .map((entry) => entry.text)
-    .join('\\n');
-  if (!answer.isError) return { uri: JSON.parse(words).uri };
-  const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
-  if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
-  throw new Error(\`HandlerResource write: \${words}\`);
-}
-
-/** \`text\` on one line: its line breaks as blanks. */
-function oneLine(text) {
-  return String(text).split('\\r').join(' ').split('\\n').join(' ');
 }
 
 /** Whether \`text\` holds only upper-case letters and digits, and is not empty. */
@@ -51536,11 +50810,11 @@ function readOutput(output) {
 }
 
 const read = await bySql();
-if (read !== undefined) return stored(read);
+if (read !== undefined) return answerOf(read);
 if (!temporary.allowed) throw lacking('the table keys (E071K)', ['the SQL read (HandlerGetData: start the server with --enable-data-tools)', HELPER_WAY]);
 const className = helperName('RTK');
 const { result: answers, helper } = await inHelperClass(className, helperSource(className), 'Temporary: reads transport keys', readOutput);
-return stored({ requests: answers, routes: ['temporary-class'], ...helper });
+return answerOf({ requests: answers, routes: ['temporary-class'], ...helper });
 `,
   },
   {
@@ -51550,7 +50824,7 @@ return stored({ requests: answers, routes: ['temporary-class'], ...helper });
     code: `/**
  * @script read-version-history
  * @description Reads the version history ADT does not serve from SAP's version directory
- * and, on request, one version's code; stores it in session resources, returns the index.
+ * and, on request, one version's code; returns { summary, data }.
  * @input {
  *   "type": "object",
  *   "description": "Reads the version history ADT does not serve (a package, a view, a message class, an enhancement implementation, a data element or a domain where the version tools list none, …): the version directory lists the versions (SVRS_GET_VERSION_DIRECTORY_46 in the helper class) and, when asked, one version's code is read — a program include (REPS) with SVRS_GET_REPS_FROM_OBJECT; an enhancement implementation (ENHO), any version, the way SAP's own version compare reads it (CL_ENH_FACTORY=>GET_ENHANCEMENT with that versno, then GET_DATA): a class enhancement's E and EIMP includes and a summary of what it adds, a hook implementation's sources by position, a BAdI implementation's BAdIs, classes, flags and filter values, an interface enhancement's methods, attributes and events, a function group enhancement's parameters per function module, a Web Dynpro enhancement's controllers, new code and views; a data element (DTED) or a domain (DOMD), any version, with SVRS_GET_VERSION_DTED_40 / SVRS_GET_VERSION_DOMD_40, rendered as text: a data element's domain, type, length, decimals and texts by language (description, short, medium, long and heading labels), a domain's type, length, decimals, conversion exit, value table, descriptions and fixed values with their texts. The version directory is read with the SQL read where the server serves it (VRSD), and a program include's version over the run's RFC destination with SVRS_GET_VERSION_REPS_40 where allowed: then no class is created. Everything else runs inside a temporary helper class, only where the server allows temporary objects (--allow-workaround; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. The executable form of the version-history workaround. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RVH_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there. In the helper class, SVRS_GET_REPS_FROM_OBJECT reads a REPS version. An ENHO version gives, by its tool: a class enhancement its E include (built by CL_ENH_TOOL_CLASS=>GET_ENHINCINX_AND_EINCLUDE, which writes nothing), its EIMP include and a summary; a hook implementation each implementation's spot, position and source; a BAdI implementation its spot and each implementation's BAdI definition, implementing class, active and is_default flags and filter values; an interface enhancement its added attributes, methods with their parameters, and events; a function group enhancement each function module with the parameters it adds, by kind (importing, exporting, changing, tables); a Web Dynpro enhancement its controllers with their new code (code_body) and its views; these rows come component by component (RTTI), a table as its row count (<name>_count); any other tool (a Web Dynpro configuration enhancement) is named alone. A DTED or DOMD version (0 the active one, read from the dictionary) is written row by row of DD04V and DD04TV, or DD01V, DD01TV, DD07V and DD07TV: a data element's domain, type, length, decimals, output length, the flags that are set (conversion exit, value table, parameter ID, search help, change document, original language), who changed it last and its texts per language with their lengths; a domain's type, length, decimals, output length, conversion exit, value table and other set flags, who changed it last, its descriptions per language and its fixed values, each a value or an interval with its texts per language. Both modules only read. A definition is missing where SAP keeps no such version, the object has only inactive or deleted forms, or SAP stored the version empty. A directory that lists none is an empty list with a note, and a version asked for is read all the same.",
@@ -51563,29 +50837,31 @@ return stored({ requests: answers, routes: ['temporary-class'], ...helper });
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], enhancement?, definition?: { version, lines } or { version, missing }, routes, class_name?, deleted?, delete_failed? }: the versions as the directory lists them (0 the active one), with a plain note when there is none; a version asked for is read also then; code holds a REPS include's lines, a class enhancement's E and EIMP includes, or a hook implementation's sources ({ hook, spot, position, version, lines }); enhancement says the ENHO's tool and, for a class enhancement, its summary (class, attributes, pre_methods, post_methods, overwrite_methods, new_methods, types, events, interfaces), and for the other rendered tools their rows field by field; definition is a data element's or domain's version as lines of text, or why it is missing; routes are those it was read by: sql the versions, rfc a version of an include, temporary-class where the helper class read it; class_name is the helper class, where one was made, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, the version list, each code entry, the enhancement and the definition a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+ *   "description": "JSON { summary: { unread?, name, type, note?, routes, class_name?, deleted?, delete_failed?, versions }, data: { versions: [{ version, request, author, date, time }], code?: [{ include, version, lines } or { include, version, missing }], enhancement?, definition?: { version, lines } or { version, missing } } }: the versions as the directory lists them, 0 the active one, with a plain note when there is none (read by SQL the table holds the stored versions alone, and unread says so); a version asked for is read also then; code holds a REPS include's lines, a class enhancement's E and EIMP includes, or a hook implementation's sources ({ hook, spot, position, version, lines }); enhancement says the ENHO's tool and, for a class enhancement, its summary (class, attributes, pre_methods, post_methods, overwrite_methods, new_methods, types, events, interfaces), and for the other rendered tools their rows field by field; definition is a data element's or domain's version as lines of text, or why it is missing; routes are those it was read by: sql the versions, rfc a version of an include, temporary-class where the helper class read it; class_name is the helper class, where one was made, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. unread names, first, what was not read, with why; versions in the summary is the number of versions listed.",
  *   "properties": {
- *     "stored_in": {"type": "string"},
- *     "resources": {"type": "array"},
- *     "next": {"type": "array"},
- *     "counts": {"type": "object"},
- *     "stored": {"type": "integer"},
- *     "refused": {"type": "array"},
- *     "name": {"type": "string"},
- *     "type": {"type": "string"},
- *     "routes": {"type": "array", "items": {"enum": ["sql", "rfc", "temporary-class"]}},
- *     "class_name": {"type": "string"},
- *     "deleted": {"type": "boolean"},
- *     "delete_failed": {"type": "string"},
- *     "note": {"type": "string"}
+ *     "summary": {
+ *       "type": "object",
+ *       "properties": {
+ *         "unread": {"type": "array"},
+ *         "name": {"type": "string"},
+ *         "type": {"type": "string"},
+ *         "routes": {"type": "array", "items": {"enum": ["sql", "rfc", "temporary-class"]}},
+ *         "class_name": {"type": "string"},
+ *         "deleted": {"type": "boolean"},
+ *         "delete_failed": {"type": "string"},
+ *         "note": {"type": "string"},
+ *         "versions": {"type": "integer"}
+ *       },
+ *       "required": ["routes", "name", "type", "versions"]
+ *     },
+ *     "data": {"type": "object"}
  *   },
- *   "required": ["routes", "stored_in", "resources", "next", "counts", "stored", "name", "type"]
+ *   "required": ["summary", "data"]
  * }
  * @purpose Reads the version history of objects the version tools leave out, and one version's code or definition when asked.
  * @calls [HandlerWrite]
  * @calls [HandlerRun]
  * @calls [HandlerGetData]
- * @calls HandlerResource write
  * @rfc [SVRS_GET_VERSION_REPS_40]
  * @route sql: tool HandlerGetData; when the version directory alone
  * @route sql+rfc: tool HandlerGetData, rfc SVRS_GET_VERSION_REPS_40; when a version of a program include (REPS)
@@ -51598,124 +50874,33 @@ return stored({ requests: answers, routes: ['temporary-class'], ...helper });
 
 // ---- the answer ------------------------------------------------------------
 
-/** The script, as its resources' descriptions name it. */
-const SCRIPT = 'read-version-history';
-
-/** The units the result is stored in: the version directory, each code read, the enhancement, the definition. */
-const UNITS = {
-  versions: {
-    list: false,
-    unit: () => 'versions',
-    holds: (versions) => \`the \${versions.length} versions the version directory lists\`,
-  },
-  code: {
-    list: true,
-    unit: (code) => (code.include === undefined ? \`hook \${code.hook} \${code.position ?? ''}\`.trimEnd() : \`include \${code.include}\`),
-    holds: (code) =>
-      \`\${code.include === undefined ? \`hook implementation \${code.hook}\` : \`include \${code.include}\`}, version \${code.version}: \${code.lines === undefined ? \`missing, \${oneLine(code.missing ?? 'not read')}\` : \`\${code.lines.length} lines\`}\`,
-  },
-  enhancement: {
-    list: false,
-    unit: () => 'enhancement',
-    holds: (enhancement) => \`what the enhancement implementation holds (\${oneLine(enhancement.tool ?? 'its tool')})\${enhancement.missing === undefined ? '' : \`: missing, \${oneLine(enhancement.missing ?? 'not read')}\`}\`,
-  },
-  definition: {
-    list: false,
-    unit: () => 'definition',
-    holds: (definition) => \`the definition of version \${definition.version}: \${definition.lines === undefined ? \`missing, \${oneLine(definition.missing ?? 'not read')}\` : \`\${definition.lines.length} lines of text\`}\`,
-  },
-};
-
 /**
- * The answer (the library README, "What a script answers"): the result
- * stored unit by unit, each unit of \`UNITS\` (a member of a list field, or a
- * whole field) a session resource of its own, so a broad read is never
- * refused whole by the store's bound of one resource; and an index of the
- * units, each with its resource's URI and a line saying what it holds. The
- * model is answered the index, the counts and the run's facts (its routes,
- * the helper class). A unit the store refuses alone is named in \`refused\`
- * with the store's words, and the others are stored; an index the store
- * refuses whole is stored in halves until each part is taken.
+ * The answer (the library README, "What a script answers"): \`data\`, the
+ * versions and the content read, and \`summary\`, what was not read first —
+ * \`unread\` names it with why —, then the run's \`facts\` and the number of
+ * versions. The run places it by its size.
  */
-async function stored(result) {
-  const facts = {};
-  const counts = {};
-  const units = [];
-  for (const [field, value] of Object.entries(result)) {
-    const kind = UNITS[field];
-    if (kind === undefined) {
-      if (value !== undefined) facts[field] = value;
-    } else if (kind.list) {
-      counts[field] = value.length;
-      for (const member of value) units.push({ of: field, unit: kind.unit(member), holds: kind.holds(member), value: member });
-    } else if (value !== undefined) {
-      units.push({ of: field, unit: kind.unit(value), holds: kind.holds(value), value });
-    }
-  }
-  const entries = new Array(units.length);
-  let next = 0;
-  const lane = async (key) => {
-    while (next < units.length) {
-      const at = next;
-      next += 1;
-      const unit = units[at];
-      const written = await writeResource(JSON.stringify(unit.value), \`\${SCRIPT} / \${unit.holds}\`, key);
-      entries[at] = { of: unit.of, unit: unit.unit, holds: unit.holds, ...written };
-    }
-  };
-  const lanes = [];
-  for (let key = 0; key < Math.min(mcp.parallelCalls, units.length); key += 1) lanes.push(lane(key));
-  await Promise.all(lanes);
-  const refused = entries.filter((entry) => entry.refused !== undefined).map((entry) => ({ of: entry.of, unit: entry.unit, refused: entry.refused }));
-  const parts = await indexParts(entries, { script: SCRIPT, ...facts, counts });
+function answered({ versions, code, enhancement, definition, ...named }, facts, unread = []) {
+  const content = [
+    ...(code ?? []).map((read) => ({ what: read.include === undefined ? \`hook implementation \${read.hook}\` : \`include \${read.include}, version \${read.version}\`, why: read.missing })),
+    { what: 'the enhancement implementation', why: enhancement?.missing },
+    { what: \`the definition of version \${definition?.version}\`, why: definition?.missing },
+  ];
+  const all = [...content.filter((read) => read.why !== undefined), ...unread];
   return {
-    ...facts,
-    counts,
-    stored: entries.length - refused.length,
-    ...(refused.length > 0 ? { refused } : {}),
-    stored_in: \`Stored in \${entries.length - refused.length + parts.length} resources of this session; read \${parts[0].uri} first.\`,
-    resources: parts,
-    next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: read the ones you need with HandlerResource read\` })),
+    summary: {
+      ...(all.length === 0 ? {} : { unread: all }),
+      ...named,
+      ...facts,
+      versions: versions.length,
+    },
+    data: {
+      versions,
+      ...(code === undefined ? {} : { code }),
+      ...(enhancement === undefined ? {} : { enhancement }),
+      ...(definition === undefined ? {} : { definition }),
+    },
   };
-}
-
-/**
- * Writes the index of \`entries\` with \`head\` as one resource, or, when the
- * store refuses it whole, its two halves the same way: the parts in order,
- * each \`{ uri, holds }\`. A single entry the store refuses is an error.
- */
-async function indexParts(entries, head, first = 0) {
-  const last = first + entries.length;
-  const span = entries.length === 0 ? 'no unit' : \`units \${first + 1} to \${last}\`;
-  const holds = \`the index of \${SCRIPT}'s result, \${span}: each unit with what it holds and the URI of its resource, or why the store refused it\`;
-  const written = await writeResource(JSON.stringify({ ...head, first: first + 1, last, units: entries }), \`\${SCRIPT} / \${holds}\`, 0);
-  if (written.uri !== undefined) return [{ uri: written.uri, holds }];
-  if (entries.length < 2) throw new Error(\`HandlerResource write refused the index of \${SCRIPT}'s result: \${written.refused}\`);
-  const half = Math.ceil(entries.length / 2);
-  return [...(await indexParts(entries.slice(0, half), head, first)), ...(await indexParts(entries.slice(half), head, first + half))];
-}
-
-/**
- * Writes \`text\` as a session resource: \`{ uri }\`, or \`{ refused }\` with the
- * store's words when the store refuses it for its bound of one resource
- * (\`resource_too_large\`, the consumer's to raise). Any other refusal is an
- * error.
- */
-async function writeResource(text, description, key) {
-  const answer = await mcp.call('HandlerResource', { action: 'write', kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
-  const words = answer.content
-    .filter((entry) => entry.type === 'text')
-    .map((entry) => entry.text)
-    .join('\\n');
-  if (!answer.isError) return { uri: JSON.parse(words).uri };
-  const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
-  if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
-  throw new Error(\`HandlerResource write: \${words}\`);
-}
-
-/** \`text\` on one line: its line breaks as blanks. */
-function oneLine(text) {
-  return String(text).split('\\r').join(' ').split('\\n').join(' ');
 }
 
 /** The TADIR types taken for their version object type. */
@@ -52472,13 +51657,45 @@ function definitionOf(dictionary) {
 /** The module that reads one version of a program include over RFC where allowed. */
 const REPS_READER = 'SVRS_GET_VERSION_REPS_40';
 
+/** What VRSD does not hold, as the answer says it first. */
+const NOT_IN_TABLE = {
+  what: 'the active version (0), a version being changed, and versions kept in old source objects',
+  why: 'VRSD, the table the SQL read takes, holds only the stored versions',
+  how: 'HandlerRead (part versions) lists the active one for the object types it takes',
+};
+
+/**
+ * The stored versions of the rows of VRSD, under the numbers SAP's own list
+ * gives them (function group SVRL, form ADJUST_VERSION_LIST): the row
+ * numbered 0 is not the active version but the newest stored one, listed as
+ * LASTVERSNO + 1; where its LOEKZ is I (imported), the highest of the
+ * others is the active object itself and is left out.
+ */
+function numbered(rows, field) {
+  const entries = rows.map((row) => ({
+    number: Number(field(row, 'VERSNO')),
+    imported: field(row, 'LOEKZ') === 'I',
+    last: Number(field(row, 'LASTVERSNO')),
+    request: field(row, 'KORRNUM'),
+    author: field(row, 'AUTHOR'),
+    date: field(row, 'DATUM'),
+    time: field(row, 'ZEIT'),
+  }));
+  const newest = entries.find((entry) => entry.number === 0);
+  if (newest === undefined) return entries;
+  const others = entries.filter((entry) => entry !== newest);
+  const highest = Math.max(...others.map((entry) => entry.number));
+  const kept = newest.imported ? others.filter((entry) => entry.number !== highest) : others;
+  return [...kept, { ...newest, number: newest.last + 1 }];
+}
+
 /**
  * The versions the version directory (VRSD) lists, by the SQL read, in the
  * order of their numbers; undefined where the server serves no SQL read or
  * refuses it. It reads again for all rows when SAP counts more than came.
  */
 async function versionsBySql() {
-  const sql = \`SELECT versno, korrnum, author, datum, zeit FROM vrsd WHERE objtype = \${literal(type)} AND objname = \${literal(name)}\`;
+  const sql = \`SELECT versno, korrnum, author, datum, zeit, loekz, lastversno FROM vrsd WHERE objtype = \${literal(type)} AND objname = \${literal(name)}\`;
   let rows = 1000;
   for (;;) {
     const answer = await mcp.call('HandlerGetData', { sql_query: sql, max_rows: rows, detail: 'medium' });
@@ -52493,8 +51710,8 @@ async function versionsBySql() {
       continue;
     }
     const field = (row, column) => String(row?.[column] ?? row?.[column.toLowerCase()] ?? '').trim();
-    return listed
-      .map((row) => versionEntry(field(row, 'VERSNO'), field(row, 'KORRNUM'), field(row, 'AUTHOR'), field(row, 'DATUM'), field(row, 'ZEIT')))
+    return numbered(listed, field)
+      .map((row) => versionEntry(row.number, row.request, row.author, row.date, row.time))
       .sort((first, second) => first.version - second.version);
   }
 }
@@ -52514,7 +51731,7 @@ const directory = await versionsBySql();
 const codeOverRfc = type === 'REPS' && version !== undefined && callable(REPS_READER);
 if (directory !== undefined && (version === undefined || codeOverRfc)) {
   const code = codeOverRfc ? await codeByRfc() : [];
-  return stored({ ...answerOf(directory, code, undefined, undefined), routes: codeOverRfc ? ['sql', 'rfc'] : ['sql'] });
+  return answered(answerOf(directory, code, undefined, undefined), { routes: codeOverRfc ? ['sql', 'rfc'] : ['sql'] }, [NOT_IN_TABLE]);
 }
 if (!temporary.allowed) {
   const ways = [];
@@ -52579,7 +51796,7 @@ if (failure !== undefined) {
 }
 // What was read is answered also when the class could not be deleted, with its name and why.
 const deletion = deleteFailure === undefined ? { deleted: true } : { deleted: false, delete_failed: String(deleteFailure?.message ?? deleteFailure) };
-return stored({ ...answerOf(read.versions, read.code, read.enhancement, read.definition), routes: ['temporary-class'], class_name: className, ...deletion });
+return answered(answerOf(read.versions, read.code, read.enhancement, read.definition), { routes: ['temporary-class'], class_name: className, ...deletion });
 `,
   },
   {
@@ -53931,16 +53148,19 @@ run's cleanup); where it names what the server would have to give, a run stops a
 says so. ABAP Cloud lacks a local package, so these scripts are listed on premise alone, but for
 \`abapgit-branch-info\`, which ABAP Cloud alone serves.
 
-Each stores its result unit by unit, each unit a resource of this session, and answers an index of
-the units: read it with \`ReadResource\` (compact: \`HandlerResource\` \`read\`), then the units you need. \`incomplete\` is there only where an
-SQL read served fewer rows than SAP counts: the result is then a part of what there is. Where a
-helper class stays after a failed delete, its name is in \`class_name\` with \`deleted: false\`.
+Most answer \`{ summary, data }\`: \`summary\` first names what stayed \`unread\` and why, and a large
+\`data\` is placed in resources of this session, which \`data_stored\` lists; read them with
+\`ReadResource\` (compact: \`HandlerResource\` \`read\`). One that answers \`resources\` and \`next\` stored
+its result unit by unit: read that index, then the units you need. \`incomplete\` is there only where an SQL read served fewer
+rows than SAP counts: the result is then a part of what there is. Where a helper class stays after a
+failed delete, its name is in \`class_name\` with \`deleted: false\`.
 
 ## read-class-enhancement
 
 Answers: the code of a class enhancement (an enhancement implementation of a class: its pre-,
-post- and overwrite methods, its added attributes and methods). Use it when an analysis needs that
-code; \`development\` and \`corpus\` list such an enhancement as the gap \`enhancement_unread\`.
+post- and overwrite methods, its added attributes and methods), by its name or by the class. Use it
+when an analysis needs that code; \`development\` and \`corpus\` list such an enhancement as the gap
+\`enhancement_unread\`.
 
 ## read-version-history
 

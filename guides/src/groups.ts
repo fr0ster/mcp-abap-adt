@@ -102,7 +102,7 @@ export const TOOL_HINTS: Readonly<Record<ToolGroup, HintText>> = {
     compact: compactClassInterface,
     extras: [
       {
-        text: "A class enhancement's code (its pre-, post- and overwrite methods, its added methods) is read by no tool: `mcp-abap://library/workaround/read-class-enhancement.js` reads every include of it, by the enhancement's name or by the class.",
+        text: "A class enhancement's code (its pre-, post- and overwrite methods, its added methods) is spread over its includes: `mcp-abap://library/workaround/read-class-enhancement.js` reads every include of it, by the enhancement's name or by the class.",
         needs: [],
         scripts: ['workaround/read-class-enhancement'],
       },

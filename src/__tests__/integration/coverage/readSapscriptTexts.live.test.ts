@@ -30,7 +30,8 @@
  *   - route rfc-table+rfc (no `--enable-data-tools`): the headers by
  *     `RFC_READ_TABLE`, the lines by `RFC_READ_TEXT`;
  *   - both with the same facts asserted as the class routes;
- *   - route rfc (`RFC_READ_TABLE` left commented): the text of the key with
+ *   - route rfc (`RFC_READ_TABLE` left commented, no `--allow-workaround`;
+ *     the script's text run as a script of one's own): the text of the key with
  *     its lines as `STXH` counts them and no header; the summary names first
  *     what stayed unread — the pattern's texts and the key's title, creation
  *     and change —, each with why and how;
@@ -41,7 +42,9 @@
  *   headers by RFC_READ_TABLE, no class; RFC_READ_TEXT and the class, no
  *   table read: the key's lines by RFC_READ_TEXT first, then one class for
  *   the headers and the pattern's lines;
- * - the SQL read alone gives no lines: the script is not served there;
+ * - the SQL read alone (`--enable-data-tools`; the script's text run as a
+ *   script of one's own, `scriptText`): every text with its header, the
+ *   lines said unread first, with why and how;
  * - where the system has no IF_OO_ADT_CLASSRUN (SEOCLASS read), the
  *   temporary-class route is said not served first; where SEOCLASS is not
  *   read and the class creation is refused for its content type, the
@@ -87,8 +90,10 @@ import {
   rfcDestination,
   type ScriptServer,
   SMALL_ANSWER_BYTES,
+  SQL_ALONE_FLAGS,
   scriptCall,
   scriptRunsHere,
+  scriptText,
   scriptUri,
   sorted,
   sqlRows,
@@ -307,10 +312,11 @@ async function ran(
   started: ScriptServer,
   label: string,
   args: Record<string, unknown>,
+  code: Record<string, string> = { script_uri: scriptUri(SCRIPT) },
 ): Promise<Ran> {
   const wireBefore = wireLines(started);
   const [tool, runArgs] = scriptCall(started.binary, {
-    script_uri: scriptUri(SCRIPT),
+    ...code,
     args,
   });
   const run = oneRun(
@@ -595,23 +601,56 @@ function assertNotServed(answer: Ran): void {
 }
 
 /**
- * The SQL read alone (no RFC, no class): no route of the script gives the
- * lines there, so the server serves no such script — the run is refused
- * as not available, nothing read.
+ * The SQL read alone (no RFC, no class), the script run as one's own: the
+ * headers are STXH's, and the lines, which no table read gives, are said
+ * unread first — for every text STXH counts lines of —, with why and how.
  */
 function sqlOnlyCases(binary: Binary): void {
-  const server = lazyServer(binary, ROUTE_FLAGS.sql);
-  it(`${binary}, the SQL read alone: no route gives the lines, the script is not served there, nothing read`, async () => {
+  const server = lazyServer(binary, SQL_ALONE_FLAGS);
+  it(`${binary}, the SQL read alone: STXH's texts with their headers, their lines said unread first, with why and how`, async () => {
     if (!scriptRunsHere()) return;
     const want = await facts();
     if (!want.sql) {
       skipRunningTest(NO_SQL);
       return;
     }
-    await assert.rejects(
-      ran(await server(), 'the SQL read alone', argsOf(want, true)),
-      /resource_not_available/,
+    const label = 'the SQL read alone';
+    const answer = await ran(await server(), label, argsOf(want, true), {
+      script: scriptText(binary, SCRIPT),
+    });
+    assert.deepEqual(
+      sorted(answer.data.map((text) => String(member(text, 'name')))),
+      namesOf(want, true),
     );
+    const lined: string[] = [];
+    for (const text of answer.data) {
+      const name = String(member(text, 'name'));
+      const header = want.headers.get(name);
+      assert.ok(header !== undefined, name);
+      assert.equal(headOf(text), header.head, JSON.stringify(text));
+      if (header.lines === 0) continue;
+      lined.push(`TEXT ${name} ST E`);
+      assert.equal(member(text, 'lines'), undefined, JSON.stringify(text));
+      assert.equal(typeof member(text, 'lines_unread'), 'string');
+    }
+    assert.equal(Object.keys(answer.summary as object)[0], 'unread');
+    const unread = member(answer.summary, 'unread');
+    assert.ok(Array.isArray(unread), JSON.stringify(answer.summary));
+    assert.equal(member(unread[0], 'what'), 'the lines');
+    assert.deepEqual(
+      sorted(member(unread[0], 'texts') as string[]),
+      sorted(lined),
+    );
+    assert.ok(
+      String(member(unread[0], 'why')).includes('no temporary objects'),
+      JSON.stringify(unread[0]),
+    );
+    assert.ok(
+      String(member(unread[0], 'how')).includes('--allow-workaround'),
+      JSON.stringify(unread[0]),
+    );
+    assert.deepEqual(member(answer.summary, 'routes'), ['sql']);
+    sameAsCore(binary, label, answer);
   });
 }
 
@@ -699,7 +738,9 @@ function formCase(
 function rfcCases(binary: Binary): void {
   const bySql = lazyServer(binary, ROUTE_FLAGS.sql, {});
   const byTable = lazyServer(binary, ROUTE_FLAGS.adt, {});
-  const alone = lazyServer(binary, ROUTE_FLAGS.adt, {
+  // The library's script always has the class too (`--allow-workaround`):
+  // RFC alone is its text run as a script of one's own.
+  const alone = lazyServer(binary, [], {
     without: ['RFC_READ_TABLE'],
   });
 
@@ -841,7 +882,9 @@ function rfcCases(binary: Binary): void {
   it(`${binary}, ${label}: no table read: the key by its lines alone, what stayed unread said first with why and how`, async () => {
     if (!rfcHere()) return;
     const want = await facts();
-    const answer = await ran(await alone(), label, argsOf(want, true));
+    const answer = await ran(await alone(), label, argsOf(want, true), {
+      script: scriptText(binary, SCRIPT),
+    });
     assertTexts(answer, want, false, false);
     assert.equal(Object.keys(answer.summary as object)[0], 'unread');
     const unread = member(answer.summary, 'unread');

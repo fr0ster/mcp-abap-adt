@@ -146,7 +146,7 @@ const CASES: Readonly<Record<string, readonly RouteCase[]>> = {
       title: 'an enhancement',
       args: { enhancement: 'ZENH_X' },
       keys: ['ZENH_X'],
-      routes: ['rfc', 'sql+temporary-class', 'temporary-class'],
+      routes: ['adt', 'rfc', 'temporary-class'],
     },
     { title: 'a class', args: { class: 'ZCL_X' }, keys: ['ZCL_X'] },
   ],

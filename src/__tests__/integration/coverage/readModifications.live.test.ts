@@ -13,8 +13,10 @@
  *   (`anyOf`): both are read, the objects of each as when asked alone — or,
  *   where the schema says `oneOf`, the run refuses it;
  * - the answer of these small reads carries its objects inline;
- * - without the SQL read (no `--enable-data-tools`) the answer says what it
- *   needs, as the script's description promises ("else it says so");
+ * - without the SQL read (no `--enable-data-tools`) the library script is
+ *   not served, as it has no other route; its text run as a script of one's
+ *   own (`scriptText`) says what it needs, as its description promises
+ *   ("else it says so");
  * - compact answers the same facts as core.
  *
  * The request is named by its number (`K900503`) and found in E070 with the
@@ -43,6 +45,7 @@ import {
   ROUTE_FLAGS,
   type ScriptServer,
   scriptCall,
+  scriptText,
   scriptUri,
   serverFor,
   sorted,
@@ -232,17 +235,23 @@ function cases(
   }
 }
 
-/** Without the SQL read: the answer names what the script needs. */
+/** Without the SQL read: the library script is not served; its text run as one's own names what it needs. */
 function withoutSql(binary: Binary): void {
   const server = serverFor(binary, ROUTE_FLAGS.adt);
   it(`${binary}, without --enable-data-tools: the answer says the SQL read is needed`, async () => {
     const started = server();
     if (started === undefined) return;
+    const args = { objects: [PROGRAM] };
+    const shipped = await call(
+      started,
+      ...scriptCall(binary, { script_uri: scriptUri(SCRIPT), args }),
+    );
+    assert.ok(shipped.isError, `the library script ran: ${shipped.text}`);
     const answer = await call(
       started,
       ...scriptCall(binary, {
-        script_uri: scriptUri(SCRIPT),
-        args: { objects: [PROGRAM] },
+        script: scriptText(binary, SCRIPT),
+        args,
       }),
     );
     assert.ok(

@@ -19,7 +19,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         head: "# Classes and interfaces\n\nRead before you change. A class keeps its definition, its method implementations and its local\nparts apart: its local definitions, local types, local macros and local test class are read and\nwritten as parts of their own. Know which part holds what you need before you read; read whole what\nyou must understand, one method where the question is about one method. The method list and\noutline name the units and their lines. Read the method you need by name. If you do not know\nwhich unit holds the text, search within the class and read around the matching lines.\n\nTo change a class: write the new source (whole, or one part), check it, then activate. A write of a\nclass takes its lock and releases it itself. Activate the class once, after its last write; an\ninterface whose method signatures changed is activated together with the classes that implement\nit.\n\nTests: the class's ABAP Unit tests live in its local test class; run them after the activation and\nread the result. ATC checks run on the activated version.\n\nPitfalls: a write replaces the whole source it is given; an inactive version is what you just wrote,\nnot what runs; read the inactive objects list when an activation fails on a dependency.\n",
         extras: [
           {
-            text: "A class enhancement's code (its pre-, post- and overwrite methods, its added methods) is read by no tool: `mcp-abap://library/workaround/read-class-enhancement.js` reads every include of it, by the enhancement's name or by the class.",
+            text: "A class enhancement's code (its pre-, post- and overwrite methods, its added methods) is spread over its includes: `mcp-abap://library/workaround/read-class-enhancement.js` reads every include of it, by the enhancement's name or by the class.",
             needs: [
               {
                 kind: 'script',
@@ -1399,7 +1399,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
       {
         name: 'workaround/class-enhancement',
         description:
-          'Workaround: Read the code of a class enhancement (an enhancement implementation of a class), or of each active one of a class, which ADT does not serve: its includes read through a helper class.',
+          'Workaround: Read the code of a class enhancement (an enhancement implementation of a class), or of each active one of a class, which ADT does not serve as one object: it is read include by include.',
         title: 'Read a class enhancement',
         requires: [
           {
@@ -1410,7 +1410,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         ],
         steps: [
           {
-            text: "ADT does not read a class enhancement's code. Its object (ENHO, subtype XH) is listed by the package, the where-used list and the object search, and its object properties answer; a read of the object itself fails (500, or 406 for every content type), it serves no source, and the enhancement list of the class answers none (measured on premise, 2026-12-16). Its code is in program includes named after it, padded with = to 30 characters: …E (its declarations and hooks), …EIMP (its method bodies) and one …EMnnn per method it adds.",
+            text: 'ADT does not read a class enhancement as an object. The object (ENHO, subtype XH) is listed by the package, the where-used list and the object search, and its object properties answer; a read of the object itself fails (500, or 406 for every content type), it serves no source of the whole, and the enhancement list of the class answers none (measured on premise, 2026-12-16). Its code is in program includes named after it, padded with = to 30 characters: …E (its declarations and hooks), …EIMP (its method bodies) and one …EMnnn per method it adds, each named by an INCLUDE statement of the first two; the numbers may have gaps. ADT refuses names of this length but serves the version history of each include, whose version 0 is the active source (measured on premise, 2026-12-31).',
             see: [
               {
                 kind: 'tool',
@@ -1423,7 +1423,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             callable: true,
           },
           {
-            text: 'A helper class finds the includes in TRDIR (the …E include and every one whose name continues it) and reads each with READ REPORT, writing every line out. To start from the class, its active class enhancements are rows of ENHOBJ (the class as the enhanced object) with ENHHEADER, tool CLASENH.',
+            text: 'Where ADT does not give them, a helper class finds the includes in TRDIR (the …E include and every one whose name continues it) and reads each with READ REPORT, writing every line out. To start from the class, its active class enhancements are rows of ENHOBJ (the class as the enhanced object) with ENHHEADER, tool CLASENH.',
             needs: [
               {
                 kind: 'workaround',
@@ -1434,7 +1434,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             callable: true,
           },
           {
-            text: 'All of this in one script, by the enhancement or by the class it enhances, which stores each include as a resource of its own and deletes its helper class at the end:',
+            text: 'All of this in one script, by the enhancement or by the class it enhances, which reads the includes over ADT and creates a helper class, deleted at the end, only where ADT does not give them:',
             needs: [
               {
                 kind: 'script',
@@ -6369,7 +6369,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
       {
         name: 'workaround-class-enhancement',
         description:
-          "Read the code of a class enhancement (an enhancement implementation of a class), or of each active one of a class, which ADT does not serve: its includes read through a helper class. Step by step, with this server's tools.",
+          "Read the code of a class enhancement (an enhancement implementation of a class), or of each active one of a class, which ADT does not serve as one object: it is read include by include. Step by step, with this server's tools.",
         lead: 'The use case "Read a class enhancement", for ',
         group: 'workaround',
         subgroup: 'tools',
@@ -6385,7 +6385,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           ],
           steps: [
             {
-              text: "ADT does not read a class enhancement's code. Its object (ENHO, subtype XH) is listed by the package, the where-used list and the object search, and its object properties answer; a read of the object itself fails (500, or 406 for every content type), it serves no source, and the enhancement list of the class answers none (measured on premise, 2026-12-16). Its code is in program includes named after it, padded with = to 30 characters: …E (its declarations and hooks), …EIMP (its method bodies) and one …EMnnn per method it adds.",
+              text: 'ADT does not read a class enhancement as an object. The object (ENHO, subtype XH) is listed by the package, the where-used list and the object search, and its object properties answer; a read of the object itself fails (500, or 406 for every content type), it serves no source of the whole, and the enhancement list of the class answers none (measured on premise, 2026-12-16). Its code is in program includes named after it, padded with = to 30 characters: …E (its declarations and hooks), …EIMP (its method bodies) and one …EMnnn per method it adds, each named by an INCLUDE statement of the first two; the numbers may have gaps. ADT refuses names of this length but serves the version history of each include, whose version 0 is the active source (measured on premise, 2026-12-31).',
               see: [
                 {
                   kind: 'tool',
@@ -6398,7 +6398,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               callable: true,
             },
             {
-              text: 'A helper class finds the includes in TRDIR (the …E include and every one whose name continues it) and reads each with READ REPORT, writing every line out. To start from the class, its active class enhancements are rows of ENHOBJ (the class as the enhanced object) with ENHHEADER, tool CLASENH.',
+              text: 'Where ADT does not give them, a helper class finds the includes in TRDIR (the …E include and every one whose name continues it) and reads each with READ REPORT, writing every line out. To start from the class, its active class enhancements are rows of ENHOBJ (the class as the enhanced object) with ENHHEADER, tool CLASENH.',
               needs: [
                 {
                   kind: 'workaround',
@@ -6409,7 +6409,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               callable: true,
             },
             {
-              text: 'All of this in one script, by the enhancement or by the class it enhances, which stores each include as a resource of its own and deletes its helper class at the end:',
+              text: 'All of this in one script, by the enhancement or by the class it enhances, which reads the includes over ADT and creates a helper class, deleted at the end, only where ADT does not give them:',
               needs: [
                 {
                   kind: 'script',
@@ -7241,7 +7241,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
       {
         name: 'workaround-class-enhancement-script',
         description:
-          'Read the code of a class enhancement (an enhancement implementation of a class), or of each active one of a class, which ADT does not serve: its includes read through a helper class. One run of the library script read-class-enhancement.js.',
+          'Read the code of a class enhancement (an enhancement implementation of a class), or of each active one of a class, which ADT does not serve as one object: it is read include by include. One run of the library script read-class-enhancement.js.',
         lead: 'The use case "Read a class enhancement", for ',
         group: 'workaround',
         subgroup: 'scripts',
@@ -7257,7 +7257,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           ],
           steps: [
             {
-              text: "ADT does not read a class enhancement's code. Its object (ENHO, subtype XH) is listed by the package, the where-used list and the object search, and its object properties answer; a read of the object itself fails (500, or 406 for every content type), it serves no source, and the enhancement list of the class answers none (measured on premise, 2026-12-16). Its code is in program includes named after it, padded with = to 30 characters: …E (its declarations and hooks), …EIMP (its method bodies) and one …EMnnn per method it adds.",
+              text: 'ADT does not read a class enhancement as an object. The object (ENHO, subtype XH) is listed by the package, the where-used list and the object search, and its object properties answer; a read of the object itself fails (500, or 406 for every content type), it serves no source of the whole, and the enhancement list of the class answers none (measured on premise, 2026-12-16). Its code is in program includes named after it, padded with = to 30 characters: …E (its declarations and hooks), …EIMP (its method bodies) and one …EMnnn per method it adds, each named by an INCLUDE statement of the first two; the numbers may have gaps. ADT refuses names of this length but serves the version history of each include, whose version 0 is the active source (measured on premise, 2026-12-31).',
               see: [
                 {
                   kind: 'tool',
@@ -7270,7 +7270,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               callable: true,
             },
             {
-              text: 'A helper class finds the includes in TRDIR (the …E include and every one whose name continues it) and reads each with READ REPORT, writing every line out. To start from the class, its active class enhancements are rows of ENHOBJ (the class as the enhanced object) with ENHHEADER, tool CLASENH.',
+              text: 'Where ADT does not give them, a helper class finds the includes in TRDIR (the …E include and every one whose name continues it) and reads each with READ REPORT, writing every line out. To start from the class, its active class enhancements are rows of ENHOBJ (the class as the enhanced object) with ENHHEADER, tool CLASENH.',
               needs: [
                 {
                   kind: 'workaround',
@@ -7281,7 +7281,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               callable: true,
             },
             {
-              text: 'All of this in one script, by the enhancement or by the class it enhances, which stores each include as a resource of its own and deletes its helper class at the end:',
+              text: 'All of this in one script, by the enhancement or by the class it enhances, which reads the includes over ADT and creates a helper class, deleted at the end, only where ADT does not give them:',
               needs: [
                 {
                   kind: 'script',
@@ -7536,7 +7536,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         head: "# Classes and interfaces\n\nObject types: `CLASS`, `INTERFACE` and a class's text symbols `CLASS_TEXT_ELEMENTS`. A class's\nlocal parts are `CLASS` with `include`: `definitions`, `implementations`, `macros` and\n`testclasses`, its local test classes, which hold its unit tests. A read of `CLASS` by lines\ntakes the include its lines count in as `include`.\n\nA class keeps its definition, its method implementations and its local parts apart. Know which part\nholds what you need before you read; read whole what you must understand, one method where the\nquestion is about one method. The method list and outline name the units and their lines. Read\nthe method you need by name. If you do not know which unit holds the text, search within the\nclass and read around the matching lines. A method is updated alone by an update with `part`\n`edits`: unified diffs of the include you read.\n\nOne lock for the class: its local parts and test class are written under the class's lock handle.\nActivate the class once, after its last write. An interface whose method signatures changed is\nactivated together with the classes that implement it.\n\nTests: a unit test run answers its id at once; read its status until it has ended, then its result.\nATC: read the findings of a run, or the results stored on the system.\n",
         extras: [
           {
-            text: "A class enhancement's code (its pre-, post- and overwrite methods, its added methods) is read by no tool: `mcp-abap://library/workaround/read-class-enhancement.js` reads every include of it, by the enhancement's name or by the class.",
+            text: "A class enhancement's code (its pre-, post- and overwrite methods, its added methods) is spread over its includes: `mcp-abap://library/workaround/read-class-enhancement.js` reads every include of it, by the enhancement's name or by the class.",
             needs: [
               {
                 kind: 'script',
@@ -9136,7 +9136,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
       {
         name: 'workaround/class-enhancement',
         description:
-          'Workaround: Read the code of a class enhancement (an enhancement implementation of a class), or of each active one of a class, which ADT does not serve: its includes read through a helper class.',
+          'Workaround: Read the code of a class enhancement (an enhancement implementation of a class), or of each active one of a class, which ADT does not serve as one object: it is read include by include.',
         title: 'Read a class enhancement',
         requires: [
           {
@@ -9147,7 +9147,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         ],
         steps: [
           {
-            text: "ADT does not read a class enhancement's code. Its object (ENHO, subtype XH) is listed by the package, the where-used list and the object search, and its object properties answer; a read of the object itself fails (500, or 406 for every content type), it serves no source, and the enhancement list of the class answers none (measured on premise, 2026-12-16). Its code is in program includes named after it, padded with = to 30 characters: …E (its declarations and hooks), …EIMP (its method bodies) and one …EMnnn per method it adds.",
+            text: 'ADT does not read a class enhancement as an object. The object (ENHO, subtype XH) is listed by the package, the where-used list and the object search, and its object properties answer; a read of the object itself fails (500, or 406 for every content type), it serves no source of the whole, and the enhancement list of the class answers none (measured on premise, 2026-12-16). Its code is in program includes named after it, padded with = to 30 characters: …E (its declarations and hooks), …EIMP (its method bodies) and one …EMnnn per method it adds, each named by an INCLUDE statement of the first two; the numbers may have gaps. ADT refuses names of this length but serves the version history of each include, whose version 0 is the active source (measured on premise, 2026-12-31).',
             see: [
               {
                 kind: 'tool',
@@ -9172,7 +9172,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             callable: true,
           },
           {
-            text: 'A helper class finds the includes in TRDIR (the …E include and every one whose name continues it) and reads each with READ REPORT, writing every line out. To start from the class, its active class enhancements are rows of ENHOBJ (the class as the enhanced object) with ENHHEADER, tool CLASENH.',
+            text: 'Where ADT does not give them, a helper class finds the includes in TRDIR (the …E include and every one whose name continues it) and reads each with READ REPORT, writing every line out. To start from the class, its active class enhancements are rows of ENHOBJ (the class as the enhanced object) with ENHHEADER, tool CLASENH.',
             needs: [
               {
                 kind: 'workaround',
@@ -9183,7 +9183,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             callable: true,
           },
           {
-            text: 'All of this in one script, by the enhancement or by the class it enhances, which stores each include as a resource of its own and deletes its helper class at the end:',
+            text: 'All of this in one script, by the enhancement or by the class it enhances, which reads the includes over ADT and creates a helper class, deleted at the end, only where ADT does not give them:',
             needs: [
               {
                 kind: 'script',
@@ -13419,7 +13419,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
       {
         name: 'workaround-class-enhancement',
         description:
-          "Read the code of a class enhancement (an enhancement implementation of a class), or of each active one of a class, which ADT does not serve: its includes read through a helper class. Step by step, with this server's tools.",
+          "Read the code of a class enhancement (an enhancement implementation of a class), or of each active one of a class, which ADT does not serve as one object: it is read include by include. Step by step, with this server's tools.",
         lead: 'The use case "Read a class enhancement", for ',
         group: 'workaround',
         subgroup: 'tools',
@@ -13435,7 +13435,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           ],
           steps: [
             {
-              text: "ADT does not read a class enhancement's code. Its object (ENHO, subtype XH) is listed by the package, the where-used list and the object search, and its object properties answer; a read of the object itself fails (500, or 406 for every content type), it serves no source, and the enhancement list of the class answers none (measured on premise, 2026-12-16). Its code is in program includes named after it, padded with = to 30 characters: …E (its declarations and hooks), …EIMP (its method bodies) and one …EMnnn per method it adds.",
+              text: 'ADT does not read a class enhancement as an object. The object (ENHO, subtype XH) is listed by the package, the where-used list and the object search, and its object properties answer; a read of the object itself fails (500, or 406 for every content type), it serves no source of the whole, and the enhancement list of the class answers none (measured on premise, 2026-12-16). Its code is in program includes named after it, padded with = to 30 characters: …E (its declarations and hooks), …EIMP (its method bodies) and one …EMnnn per method it adds, each named by an INCLUDE statement of the first two; the numbers may have gaps. ADT refuses names of this length but serves the version history of each include, whose version 0 is the active source (measured on premise, 2026-12-31).',
               see: [
                 {
                   kind: 'tool',
@@ -13460,7 +13460,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               callable: true,
             },
             {
-              text: 'A helper class finds the includes in TRDIR (the …E include and every one whose name continues it) and reads each with READ REPORT, writing every line out. To start from the class, its active class enhancements are rows of ENHOBJ (the class as the enhanced object) with ENHHEADER, tool CLASENH.',
+              text: 'Where ADT does not give them, a helper class finds the includes in TRDIR (the …E include and every one whose name continues it) and reads each with READ REPORT, writing every line out. To start from the class, its active class enhancements are rows of ENHOBJ (the class as the enhanced object) with ENHHEADER, tool CLASENH.',
               needs: [
                 {
                   kind: 'workaround',
@@ -13471,7 +13471,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               callable: true,
             },
             {
-              text: 'All of this in one script, by the enhancement or by the class it enhances, which stores each include as a resource of its own and deletes its helper class at the end:',
+              text: 'All of this in one script, by the enhancement or by the class it enhances, which reads the includes over ADT and creates a helper class, deleted at the end, only where ADT does not give them:',
               needs: [
                 {
                   kind: 'script',
@@ -14441,7 +14441,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
       {
         name: 'workaround-class-enhancement-script',
         description:
-          'Read the code of a class enhancement (an enhancement implementation of a class), or of each active one of a class, which ADT does not serve: its includes read through a helper class. One run of the library script read-class-enhancement.js.',
+          'Read the code of a class enhancement (an enhancement implementation of a class), or of each active one of a class, which ADT does not serve as one object: it is read include by include. One run of the library script read-class-enhancement.js.',
         lead: 'The use case "Read a class enhancement", for ',
         group: 'workaround',
         subgroup: 'scripts',
@@ -14457,7 +14457,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           ],
           steps: [
             {
-              text: "ADT does not read a class enhancement's code. Its object (ENHO, subtype XH) is listed by the package, the where-used list and the object search, and its object properties answer; a read of the object itself fails (500, or 406 for every content type), it serves no source, and the enhancement list of the class answers none (measured on premise, 2026-12-16). Its code is in program includes named after it, padded with = to 30 characters: …E (its declarations and hooks), …EIMP (its method bodies) and one …EMnnn per method it adds.",
+              text: 'ADT does not read a class enhancement as an object. The object (ENHO, subtype XH) is listed by the package, the where-used list and the object search, and its object properties answer; a read of the object itself fails (500, or 406 for every content type), it serves no source of the whole, and the enhancement list of the class answers none (measured on premise, 2026-12-16). Its code is in program includes named after it, padded with = to 30 characters: …E (its declarations and hooks), …EIMP (its method bodies) and one …EMnnn per method it adds, each named by an INCLUDE statement of the first two; the numbers may have gaps. ADT refuses names of this length but serves the version history of each include, whose version 0 is the active source (measured on premise, 2026-12-31).',
               see: [
                 {
                   kind: 'tool',
@@ -14482,7 +14482,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               callable: true,
             },
             {
-              text: 'A helper class finds the includes in TRDIR (the …E include and every one whose name continues it) and reads each with READ REPORT, writing every line out. To start from the class, its active class enhancements are rows of ENHOBJ (the class as the enhanced object) with ENHHEADER, tool CLASENH.',
+              text: 'Where ADT does not give them, a helper class finds the includes in TRDIR (the …E include and every one whose name continues it) and reads each with READ REPORT, writing every line out. To start from the class, its active class enhancements are rows of ENHOBJ (the class as the enhanced object) with ENHHEADER, tool CLASENH.',
               needs: [
                 {
                   kind: 'workaround',
@@ -14493,7 +14493,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               callable: true,
             },
             {
-              text: 'All of this in one script, by the enhancement or by the class it enhances, which stores each include as a resource of its own and deletes its helper class at the end:',
+              text: 'All of this in one script, by the enhancement or by the class it enhances, which reads the includes over ADT and creates a helper class, deleted at the end, only where ADT does not give them:',
               needs: [
                 {
                   kind: 'script',

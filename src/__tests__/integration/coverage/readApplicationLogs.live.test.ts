@@ -37,6 +37,7 @@ import {
   type Binary,
   closeScriptServer,
   col,
+  factsOf,
   finished,
   masked,
   NO_RFC_DESTINATION,
@@ -127,7 +128,7 @@ function routeCases(
     const ran = await run();
     if (ran === undefined) return;
     assert.deepEqual(
-      member(ran.result, 'routes'),
+      member(factsOf(ran.result), 'routes'),
       route.split('+'),
       JSON.stringify(ran.result),
     );
@@ -209,7 +210,7 @@ liveSuite(['onprem'], 'read-application-logs: application logs (SLG1)', () => {
             lognumbers: [want.number],
           });
           assert.deepEqual(
-            member(result, 'routes'),
+            member(factsOf(result), 'routes'),
             ['sql', 'rfc'],
             JSON.stringify(result),
           );

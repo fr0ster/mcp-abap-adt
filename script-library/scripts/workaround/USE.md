@@ -9,16 +9,19 @@ run's cleanup); where it names what the server would have to give, a run stops a
 says so. ABAP Cloud lacks a local package, so these scripts are listed on premise alone, but for
 `abapgit-branch-info`, which ABAP Cloud alone serves.
 
-Each stores its result unit by unit, each unit a resource of this session, and answers an index of
-the units: read it with `ReadResource` (compact: `HandlerResource` `read`), then the units you need. `incomplete` is there only where an
-SQL read served fewer rows than SAP counts: the result is then a part of what there is. Where a
-helper class stays after a failed delete, its name is in `class_name` with `deleted: false`.
+Most answer `{ summary, data }`: `summary` first names what stayed `unread` and why, and a large
+`data` is placed in resources of this session, which `data_stored` lists; read them with
+`ReadResource` (compact: `HandlerResource` `read`). One that answers `resources` and `next` stored
+its result unit by unit: read that index, then the units you need. `incomplete` is there only where an SQL read served fewer
+rows than SAP counts: the result is then a part of what there is. Where a helper class stays after a
+failed delete, its name is in `class_name` with `deleted: false`.
 
 ## read-class-enhancement
 
 Answers: the code of a class enhancement (an enhancement implementation of a class: its pre-,
-post- and overwrite methods, its added attributes and methods). Use it when an analysis needs that
-code; `development` and `corpus` list such an enhancement as the gap `enhancement_unread`.
+post- and overwrite methods, its added attributes and methods), by its name or by the class. Use it
+when an analysis needs that code; `development` and `corpus` list such an enhancement as the gap
+`enhancement_unread`.
 
 ## read-version-history
 

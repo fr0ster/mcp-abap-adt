@@ -1,7 +1,9 @@
 /**
  * @script search-exit-callers-in-source
- * @description Searches the source of a customer exit's program (EXIT_<program>_<number>), every include of it, for CALL CUSTOMER-FUNCTION '<number>', which SAP's cross-reference index can miss:
- * a heavy operation, minutes on a large program, run only after the user confirmed it; stores each exit in a session resource, returns the index and counts.
+ * @description Searches the source of a customer exit's program, every include of it, for the
+ * calls of the exit, which SAP's cross-reference index can miss: a heavy operation, minutes on a
+ * large program, run only after the user confirmed it; stores each exit in a session resource,
+ * returns the index and counts.
  * @input {
  *   "type": "object",
  *   "description": "A heavy operation: ask the user for confirmation before running it. It reads every include of each program, so a large program takes minutes (about five for SAPMM06E, measured on premise). For each customer exit (EXIT_<program>_<number>) it searches its program's source (SearchSource: the program, or a SAPL program's function group, with every include its source names) for CALL CUSTOMER-FUNCTION '<number>', one search per program, and answers each include whose statement names the exit's number, a comment left out. Use it where read-callers.js or read-enhancements.js, which read SAP's cross-reference index alone, answer no caller of an exit, or to check what the index answered: the index does not always record a CALL CUSTOMER-FUNCTION (measured on premise). Creates nothing.",

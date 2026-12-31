@@ -132,7 +132,7 @@ reads the remote alone. ABAP Cloud only.
 ## read-atc-setup
 
 Answers: how ATC is set up on the system — the check variant a run uses by default and its checks,
-which findings block a transport release, what pseudo comments do, the priorities changed from their
+which transports are checked at release and which findings block it, what pseudo comments do, the priorities changed from their
 defaults and the exemption policy. It only reads: the settings are changed by their
 administrator, in transaction ATC.
 

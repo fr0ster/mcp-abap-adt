@@ -31101,6 +31101,8 @@ const notTaken = [];
 /** The variant copied from: its checks by ADT's names, their values where ADT gives them. */
 async function copied() {
   const variant = await call(TOOLS.variant(source, 'active'));
+  if (variant.remote_variant !== undefined && variant.checks === undefined) throw new Error(\`\${source} stands for the check variant \${variant.remote_variant} of a remote check system, which keeps the checks: there is nothing to copy here\`);
+  if (variant.remote_variant !== undefined) notTaken.push({ why: \`\${source} is kept as \${variant.remote_variant} in a remote check system: only the checks held here are copied\` });
   if (variant.referenced_variant !== undefined) notTaken.push({ why: \`\${source} refers to the check variant \${variant.referenced_variant}: the reference is not copied\` });
   if (variant.kind !== 'classic') {
     for (const check of variant.parameters_unread ?? []) notTaken.push({ check, why: 'its parameter values were not read: the defaults apply' });
@@ -31500,6 +31502,8 @@ const notTaken = [];
 /** The variant copied from: its checks by ADT's names, their values where ADT gives them. */
 async function copied() {
   const variant = await call(TOOLS.variant(source, 'active'));
+  if (variant.remote_variant !== undefined && variant.checks === undefined) throw new Error(\`\${source} stands for the check variant \${variant.remote_variant} of a remote check system, which keeps the checks: there is nothing to copy here\`);
+  if (variant.remote_variant !== undefined) notTaken.push({ why: \`\${source} is kept as \${variant.remote_variant} in a remote check system: only the checks held here are copied\` });
   if (variant.referenced_variant !== undefined) notTaken.push({ why: \`\${source} refers to the check variant \${variant.referenced_variant}: the reference is not copied\` });
   if (variant.kind !== 'classic') {
     for (const check of variant.parameters_unread ?? []) notTaken.push({ check, why: 'its parameter values were not read: the defaults apply' });
@@ -34421,8 +34425,9 @@ return answered(result.logs, result.refused, helper, ['sql', 'temporary-class'],
     code: `/**
  * @script read-atc-setup
  * @description Reads how ATC is set up on the system: the check variant a run uses by default
- * and its checks, what a finding does to a transport release, what pseudo comments do, the
- * priorities changed from their defaults and the exemption policy. It changes no setting.
+ * and its checks, which transports are checked at release and which findings block it, what
+ * pseudo comments do, the priorities changed from their defaults and the exemption policy. It
+ * changes no setting.
  * @input {
  *   "type": "object",
  *   "description": "Reads the system-wide ATC setup and changes none of it. ADT gives the default check variant, its checks and what an exemption may name; the rest ADT serves nowhere, so it is read from SAP's tables by the SQL read: the configuration, each setting with SAP's own words for its value, the priorities that differ from their defaults and the exemption policy. Without the SQL read the answer opens with what stays unread.",
@@ -34430,14 +34435,14 @@ return answered(result.logs, result.refused, helper, ['sql', 'temporary-class'],
  * }
  * @output {
  *   "type": "object",
- *   "description": "{ summary, data }. summary: unread first, only where something was not read — each { what, why, how? }; routes (adt, sql: those that gave something), system_variant, configurations, each { name, check_variant, blocks_release, informs_at_release, release_check, pseudo_comments, changed_at, changed_by }, the settings as { value, means } with SAP's words; counts { checks, changed_priorities, exemption_policy }. data: checks (the names, named_by says by what), exemption_reasons and exemption_validities, changed_priorities, each { class, code, message, default_priority, priority, changed_by }, and exemption_policy, SAP's rows.",
+ *   "description": "{ summary, data }. summary: unread first, only where something was not read — each { what, why, how? }; routes (adt, sql: those that gave something), system_variant, configurations, each { name, check_variant, checked_at_release (which transports ATC checks at release, in words: only for those do blocks_release and informs_at_release count), release_check_flags { check_tasks, check_requests, check_tocs }, blocks_release, informs_at_release, release_check, pseudo_comments, changed_at, changed_by }, the settings as { value, means } with SAP's words; counts { checks, changed_priorities, exemption_policy }. data: checks (the names, named_by says by what), exemption_reasons and exemption_validities, changed_priorities, each { class, code, message, default_priority, priority, changed_by }, and exemption_policy, SAP's rows.",
  *   "properties": {
  *     "summary": {"type": "object"},
  *     "data": {"type": "object"}
  *   },
  *   "required": ["summary", "data"]
  * }
- * @purpose Reads the system-wide ATC setup: the default check variant, what blocks a transport release, changed priorities and the exemption policy.
+ * @purpose Reads the system-wide ATC setup: the default check variant, what is checked and blocked at transport release, changed priorities and the exemption policy.
  * @calls GetATCCustomizing
  * @calls GetCheckVariant
  * @calls [GetSqlQuery]
@@ -34552,6 +34557,10 @@ const customizing = await byAdt('the default check variant, and what an exemptio
 const systemVariant = customizing?.system_variant;
 const variant = systemVariant === undefined ? undefined : await byAdt(\`the checks of \${systemVariant}\`, TOOLS.variant(systemVariant));
 
+if (variant?.remote_variant !== undefined) {
+  unread.push({ what: \`the checks of \${systemVariant}\`, why: \`it stands for the check variant \${variant.remote_variant} of a remote check system, which keeps the checks\` });
+}
+
 // ---- what only the tables give ------------------------------------------------
 
 /** The settings of a configuration by their fields: how the answer names each, and the data element whose values say what it means. */
@@ -34592,9 +34601,38 @@ function settingOf(row, field) {
   return { value, ...(words === undefined ? {} : { means: cell(words, 'DDTEXT') }) };
 }
 
+/** The kinds of transport a policy names by a flag of its own. */
+const TRANSPORTS = { CHECK_TASKS: 'tasks', CHECK_REQUESTS: 'requests', CHECK_TOCS: 'transports of copies' };
+
+/**
+ * What is checked at release, as SAP decides it (CL_SATC_AC_TRANSPORT_CHECK,
+ * _SHOULD_CHECK_TRANSPORT): of a correction transport (attribute SAPCORR) its
+ * tasks alone, whatever the settings; else, with the policy C, the kinds
+ * whose flag is set, with G, what the Transport Organizer's global setting
+ * says. Without a check no finding blocks or informs.
+ */
+function checkedAtRelease(row) {
+  const policy = cell(row, 'TRANSPORT_CHECK_POLICY');
+  const correction = 'of a correction transport (attribute SAPCORR) the tasks alone';
+  if (policy === 'G') {
+    const what = "what the Transport Organizer's global setting says";
+    unread.push({
+      what: \`\${what}: which transports are checked at release (\${cell(row, 'CONF_NAME')})\`,
+      why: 'the policy G leaves it to that setting, which this script does not read',
+      how: 'an administrator reads it in SAP GUI, in the global customizing of the Transport Organizer (transaction SE03)',
+    });
+    return \`\${what}, which is not read here; \${correction}\`;
+  }
+  const kinds = policy === 'C' ? Object.keys(TRANSPORTS).filter((flag) => cell(row, flag) === 'X').map((flag) => TRANSPORTS[flag]) : [];
+  if (kinds.length === 0) return 'nothing but the tasks of a correction transport (attribute SAPCORR): for any other transport blocks_release and informs_at_release have no effect';
+  return \`\${kinds.join(', ')}; \${correction}\`;
+}
+
 const configurations = configurationRows?.map((row) => ({
   name: cell(row, 'CONF_NAME'),
   check_variant: cell(row, 'CHECKVARIANT'),
+  checked_at_release: checkedAtRelease(row),
+  release_check_flags: Object.fromEntries(Object.keys(TRANSPORTS).map((flag) => [flag.toLowerCase(), cell(row, flag) === 'X'])),
   ...Object.fromEntries(Object.keys(SETTINGS).map((field) => [SETTINGS[field].name, settingOf(row, field)])),
   changed_at: timeOf(row.LAST_CHANGED_AT),
   changed_by: cell(row, 'LAST_CHANGED_BY'),
@@ -34615,13 +34653,13 @@ return {
     ...(customizing === undefined ? {} : { system_variant: systemVariant ?? 'none is named' }),
     ...(configurations === undefined ? {} : { configurations }),
     counts: {
-      ...(variant === undefined ? {} : { checks: variant.check_count }),
+      ...(variant?.check_count === undefined ? {} : { checks: variant.check_count }),
       ...(changedPriorities === undefined ? {} : { changed_priorities: changedPriorities.length }),
       ...(policyRows === undefined ? {} : { exemption_policy: policyRows.length }),
     },
   },
   data: {
-    ...(variant === undefined ? {} : { checks: variant.checks, named_by: variant.named_by ?? 'check' }),
+    ...(variant?.checks === undefined ? {} : { checks: variant.checks, named_by: variant.named_by ?? 'check' }),
     ...(customizing === undefined ? {} : { exemption_reasons: customizing.reasons, exemption_validities: customizing.validities }),
     ...(changedPriorities === undefined ? {} : { changed_priorities: changedPriorities }),
     ...(policyRows === undefined ? {} : { exemption_policy: policyRows }),
@@ -34635,8 +34673,10 @@ return {
     name: 'read-callers',
     code: `/**
  * @script read-callers
- * @description Reads who calls function modules and customer exits (EXIT_<program>_<number>: CALL FUNCTION, CALL CUSTOMER-FUNCTION) and where messages are sent (MESSAGE <type><number>(<class>)),
- * from SAP's cross-reference index, where the where-used list refuses a customer exit, and beside the where-used list of one message (GetWhereUsed MSAG/NN): the callers, each include with its programs; stores each module and message in a session resource, returns the index and counts.
+ * @description Reads who calls function modules, customer exits included, and where messages are
+ * sent, from SAP's cross-reference index, which holds uses the where-used list does not answer:
+ * the callers, each include with its programs; stores each module and message in a session
+ * resource, returns the index and counts.
  * @input {
  *   "type": "object",
  *   "description": "Reads who calls function modules and where messages are sent, from SAP's cross-reference index (table CROSS: type F for CALL FUNCTION and CALL CUSTOMER-FUNCTION, type N for a MESSAGE statement), with the SQL read where the server serves it (--enable-data-tools; else it says so): each include that calls a module or sends a message, with the programs that include it (D010INC). Use it for the callers of a customer exit (EXIT_<program>_<number>), whose where-used list SAP refuses, and, beside the where-used list of one message (GetWhereUsed, MSAG/NN), for where a message is sent as the index records it. A call by a name held in a variable, and a message whose class or number is held in a variable, are uses the index does not name. No source is searched: the index can miss a customer exit's CALL CUSTOMER-FUNCTION, and the answer names the script that searches the source, workaround/search-exit-callers-in-source.js, a heavy operation. Creates nothing.",
@@ -36081,7 +36121,8 @@ return answerOf({ documents, routes: ['temporary-class'], ...helper });
     code: `/**
  * @script read-enhancements
  * @description Reads the implementations of BAdIs and customer exits, which ADT does not list:
- * for each its spot, interface, implementations with their classes and whether each is active; stores each in a session resource, returns the index and counts.
+ * for each its spot, interface, implementations with their classes and whether each is active;
+ * stores each in a session resource, returns the index and counts.
  * @input {
  *   "type": "object",
  *   "description": "Reads the implementations of enhancements, which ADT lists for none of them: each one by ADT first, then what only SAP's tables hold by the SQL read, else by a temporary helper class; routes names the ways that gave it. adt: a new BAdI's definition found by its exact name, its spot and interface read, the interface's where-used list naming its enhancement implementations, each read for its implementations, classes and active state; a classic BAdI's interface IF_EX_<name> (SAP's convention) and the classes its where-used list names, SAP's proxy left out; a customer exit's function, its group and the code of the includes it names. sql (--enable-data-tools) adds what only the tables hold: for a new BAdI BADI_MAIN (single use, default class), and where ADT could not read it BADI_SPOT and BADI_IMPL (its active implementations); for a classic BAdI SXS_ATTR, SXS_INTER and SXC_EXIT, SXC_ATTR, SXC_CLASS; for a customer exit function MODSAP, MODACT and MODATTR, and who calls it from SAP's cross-reference index (CROSS, type F: CALL FUNCTION and CALL CUSTOMER-FUNCTION) with the programs of each calling include (D010INC). temporary-class (--allow-workaround, no SQL read): the same tables read by a temporary helper class in the package and under the name the server gives, deleted at the end, also when a step failed. adt alone (neither): what only the tables hold (a customer exit's callers included) is a named gap. A customer exit's callers come from the index alone, no source is searched: the answer names the script that searches the source, workaround/search-exit-callers-in-source.js, a heavy operation. Takes the names, or the enhancement_calls table of a code-facts run. Creates nothing but the helper class.",
@@ -36114,7 +36155,7 @@ return answerOf({ documents, routes: ['temporary-class'], ...helper });
  *   },
  *   "required": ["routes", "stored_in", "resources", "next", "counts", "stored"]
  * }
- * @purpose Reads the implementations of BAdIs and customer exits: new and classic BAdIs, their classes, and the exits, projects and callers of customer exits.
+ * @purpose Reads the implementations of BAdIs and customer exits, each with its classes or its project and whether it is active.
  * @calls [CreateClass]
  * @calls [UpdateClass]
  * @calls [ActivateClass]
@@ -41956,8 +41997,10 @@ return action === 'read' ? readScreens() : writeScreen();
     name: 'search-exit-callers-in-source',
     code: `/**
  * @script search-exit-callers-in-source
- * @description Searches the source of a customer exit's program (EXIT_<program>_<number>), every include of it, for CALL CUSTOMER-FUNCTION '<number>', which SAP's cross-reference index can miss:
- * a heavy operation, minutes on a large program, run only after the user confirmed it; stores each exit in a session resource, returns the index and counts.
+ * @description Searches the source of a customer exit's program, every include of it, for the
+ * calls of the exit, which SAP's cross-reference index can miss: a heavy operation, minutes on a
+ * large program, run only after the user confirmed it; stores each exit in a session resource,
+ * returns the index and counts.
  * @input {
  *   "type": "object",
  *   "description": "A heavy operation: ask the user for confirmation before running it. It reads every include of each program, so a large program takes minutes (about five for SAPMM06E, measured on premise). For each customer exit (EXIT_<program>_<number>) it searches its program's source (SearchSource: the program, or a SAPL program's function group, with every include its source names) for CALL CUSTOMER-FUNCTION '<number>', one search per program, and answers each include whose statement names the exit's number, a comment left out. Use it where read-callers.js or read-enhancements.js, which read SAP's cross-reference index alone, answer no caller of an exit, or to check what the index answered: the index does not always record a CALL CUSTOMER-FUNCTION (measured on premise). Creates nothing.",
@@ -45134,8 +45177,9 @@ return answered(result.logs, result.refused, helper, ['sql', 'temporary-class'],
     code: `/**
  * @script read-atc-setup
  * @description Reads how ATC is set up on the system: the check variant a run uses by default
- * and its checks, what a finding does to a transport release, what pseudo comments do, the
- * priorities changed from their defaults and the exemption policy. It changes no setting.
+ * and its checks, which transports are checked at release and which findings block it, what
+ * pseudo comments do, the priorities changed from their defaults and the exemption policy. It
+ * changes no setting.
  * @input {
  *   "type": "object",
  *   "description": "Reads the system-wide ATC setup and changes none of it. ADT gives the default check variant, its checks and what an exemption may name; the rest ADT serves nowhere, so it is read from SAP's tables by the SQL read: the configuration, each setting with SAP's own words for its value, the priorities that differ from their defaults and the exemption policy. Without the SQL read the answer opens with what stays unread.",
@@ -45143,14 +45187,14 @@ return answered(result.logs, result.refused, helper, ['sql', 'temporary-class'],
  * }
  * @output {
  *   "type": "object",
- *   "description": "{ summary, data }. summary: unread first, only where something was not read — each { what, why, how? }; routes (adt, sql: those that gave something), system_variant, configurations, each { name, check_variant, blocks_release, informs_at_release, release_check, pseudo_comments, changed_at, changed_by }, the settings as { value, means } with SAP's words; counts { checks, changed_priorities, exemption_policy }. data: checks (the names, named_by says by what), exemption_reasons and exemption_validities, changed_priorities, each { class, code, message, default_priority, priority, changed_by }, and exemption_policy, SAP's rows.",
+ *   "description": "{ summary, data }. summary: unread first, only where something was not read — each { what, why, how? }; routes (adt, sql: those that gave something), system_variant, configurations, each { name, check_variant, checked_at_release (which transports ATC checks at release, in words: only for those do blocks_release and informs_at_release count), release_check_flags { check_tasks, check_requests, check_tocs }, blocks_release, informs_at_release, release_check, pseudo_comments, changed_at, changed_by }, the settings as { value, means } with SAP's words; counts { checks, changed_priorities, exemption_policy }. data: checks (the names, named_by says by what), exemption_reasons and exemption_validities, changed_priorities, each { class, code, message, default_priority, priority, changed_by }, and exemption_policy, SAP's rows.",
  *   "properties": {
  *     "summary": {"type": "object"},
  *     "data": {"type": "object"}
  *   },
  *   "required": ["summary", "data"]
  * }
- * @purpose Reads the system-wide ATC setup: the default check variant, what blocks a transport release, changed priorities and the exemption policy.
+ * @purpose Reads the system-wide ATC setup: the default check variant, what is checked and blocked at transport release, changed priorities and the exemption policy.
  * @calls HandlerTest atc_customizing
  * @calls HandlerRead CHECK_VARIANT
  * @calls [HandlerGetData]
@@ -45265,6 +45309,10 @@ const customizing = await byAdt('the default check variant, and what an exemptio
 const systemVariant = customizing?.system_variant;
 const variant = systemVariant === undefined ? undefined : await byAdt(\`the checks of \${systemVariant}\`, TOOLS.variant(systemVariant));
 
+if (variant?.remote_variant !== undefined) {
+  unread.push({ what: \`the checks of \${systemVariant}\`, why: \`it stands for the check variant \${variant.remote_variant} of a remote check system, which keeps the checks\` });
+}
+
 // ---- what only the tables give ------------------------------------------------
 
 /** The settings of a configuration by their fields: how the answer names each, and the data element whose values say what it means. */
@@ -45305,9 +45353,38 @@ function settingOf(row, field) {
   return { value, ...(words === undefined ? {} : { means: cell(words, 'DDTEXT') }) };
 }
 
+/** The kinds of transport a policy names by a flag of its own. */
+const TRANSPORTS = { CHECK_TASKS: 'tasks', CHECK_REQUESTS: 'requests', CHECK_TOCS: 'transports of copies' };
+
+/**
+ * What is checked at release, as SAP decides it (CL_SATC_AC_TRANSPORT_CHECK,
+ * _SHOULD_CHECK_TRANSPORT): of a correction transport (attribute SAPCORR) its
+ * tasks alone, whatever the settings; else, with the policy C, the kinds
+ * whose flag is set, with G, what the Transport Organizer's global setting
+ * says. Without a check no finding blocks or informs.
+ */
+function checkedAtRelease(row) {
+  const policy = cell(row, 'TRANSPORT_CHECK_POLICY');
+  const correction = 'of a correction transport (attribute SAPCORR) the tasks alone';
+  if (policy === 'G') {
+    const what = "what the Transport Organizer's global setting says";
+    unread.push({
+      what: \`\${what}: which transports are checked at release (\${cell(row, 'CONF_NAME')})\`,
+      why: 'the policy G leaves it to that setting, which this script does not read',
+      how: 'an administrator reads it in SAP GUI, in the global customizing of the Transport Organizer (transaction SE03)',
+    });
+    return \`\${what}, which is not read here; \${correction}\`;
+  }
+  const kinds = policy === 'C' ? Object.keys(TRANSPORTS).filter((flag) => cell(row, flag) === 'X').map((flag) => TRANSPORTS[flag]) : [];
+  if (kinds.length === 0) return 'nothing but the tasks of a correction transport (attribute SAPCORR): for any other transport blocks_release and informs_at_release have no effect';
+  return \`\${kinds.join(', ')}; \${correction}\`;
+}
+
 const configurations = configurationRows?.map((row) => ({
   name: cell(row, 'CONF_NAME'),
   check_variant: cell(row, 'CHECKVARIANT'),
+  checked_at_release: checkedAtRelease(row),
+  release_check_flags: Object.fromEntries(Object.keys(TRANSPORTS).map((flag) => [flag.toLowerCase(), cell(row, flag) === 'X'])),
   ...Object.fromEntries(Object.keys(SETTINGS).map((field) => [SETTINGS[field].name, settingOf(row, field)])),
   changed_at: timeOf(row.LAST_CHANGED_AT),
   changed_by: cell(row, 'LAST_CHANGED_BY'),
@@ -45328,13 +45405,13 @@ return {
     ...(customizing === undefined ? {} : { system_variant: systemVariant ?? 'none is named' }),
     ...(configurations === undefined ? {} : { configurations }),
     counts: {
-      ...(variant === undefined ? {} : { checks: variant.check_count }),
+      ...(variant?.check_count === undefined ? {} : { checks: variant.check_count }),
       ...(changedPriorities === undefined ? {} : { changed_priorities: changedPriorities.length }),
       ...(policyRows === undefined ? {} : { exemption_policy: policyRows.length }),
     },
   },
   data: {
-    ...(variant === undefined ? {} : { checks: variant.checks, named_by: variant.named_by ?? 'check' }),
+    ...(variant?.checks === undefined ? {} : { checks: variant.checks, named_by: variant.named_by ?? 'check' }),
     ...(customizing === undefined ? {} : { exemption_reasons: customizing.reasons, exemption_validities: customizing.validities }),
     ...(changedPriorities === undefined ? {} : { changed_priorities: changedPriorities }),
     ...(policyRows === undefined ? {} : { exemption_policy: policyRows }),
@@ -45348,8 +45425,10 @@ return {
     name: 'read-callers',
     code: `/**
  * @script read-callers
- * @description Reads who calls function modules and customer exits (EXIT_<program>_<number>: CALL FUNCTION, CALL CUSTOMER-FUNCTION) and where messages are sent (MESSAGE <type><number>(<class>)),
- * from SAP's cross-reference index, where the where-used list refuses a customer exit, and beside the where-used list of one message (HandlerSearch where_used, MSAG/NN): the callers, each include with its programs; stores each module and message in a session resource, returns the index and counts.
+ * @description Reads who calls function modules, customer exits included, and where messages are
+ * sent, from SAP's cross-reference index, which holds uses the where-used list does not answer:
+ * the callers, each include with its programs; stores each module and message in a session
+ * resource, returns the index and counts.
  * @input {
  *   "type": "object",
  *   "description": "Reads who calls function modules and where messages are sent, from SAP's cross-reference index (table CROSS: type F for CALL FUNCTION and CALL CUSTOMER-FUNCTION, type N for a MESSAGE statement), with the SQL read where the server serves it (--enable-data-tools; else it says so): each include that calls a module or sends a message, with the programs that include it (D010INC). Use it for the callers of a customer exit (EXIT_<program>_<number>), whose where-used list SAP refuses, and, beside the where-used list of one message (HandlerSearch where_used, MSAG/NN), for where a message is sent as the index records it. A call by a name held in a variable, and a message whose class or number is held in a variable, are uses the index does not name. No source is searched: the index can miss a customer exit's CALL CUSTOMER-FUNCTION, and the answer names the script that searches the source, workaround/search-exit-callers-in-source.js, a heavy operation. Creates nothing.",
@@ -46822,7 +46901,8 @@ return answerOf({ documents, routes: ['temporary-class'], ...helper });
     code: `/**
  * @script read-enhancements
  * @description Reads the implementations of BAdIs and customer exits, which ADT does not list:
- * for each its spot, interface, implementations with their classes and whether each is active; stores each in a session resource, returns the index and counts.
+ * for each its spot, interface, implementations with their classes and whether each is active;
+ * stores each in a session resource, returns the index and counts.
  * @input {
  *   "type": "object",
  *   "description": "Reads the implementations of enhancements, which ADT lists for none of them: each one by ADT first, then what only SAP's tables hold by the SQL read, else by a temporary helper class; routes names the ways that gave it. adt: a new BAdI's definition found by its exact name, its spot and interface read, the interface's where-used list naming its enhancement implementations, each read for its implementations, classes and active state; a classic BAdI's interface IF_EX_<name> (SAP's convention) and the classes its where-used list names, SAP's proxy left out; a customer exit's function, its group and the code of the includes it names. sql (--enable-data-tools) adds what only the tables hold: for a new BAdI BADI_MAIN (single use, default class), and where ADT could not read it BADI_SPOT and BADI_IMPL (its active implementations); for a classic BAdI SXS_ATTR, SXS_INTER and SXC_EXIT, SXC_ATTR, SXC_CLASS; for a customer exit function MODSAP, MODACT and MODATTR, and who calls it from SAP's cross-reference index (CROSS, type F: CALL FUNCTION and CALL CUSTOMER-FUNCTION) with the programs of each calling include (D010INC). temporary-class (--allow-workaround, no SQL read): the same tables read by a temporary helper class in the package and under the name the server gives, deleted at the end, also when a step failed. adt alone (neither): what only the tables hold (a customer exit's callers included) is a named gap. A customer exit's callers come from the index alone, no source is searched: the answer names the script that searches the source, workaround/search-exit-callers-in-source.js, a heavy operation. Takes the names, or the enhancement_calls table of a code-facts run. Creates nothing but the helper class.",
@@ -46855,7 +46935,7 @@ return answerOf({ documents, routes: ['temporary-class'], ...helper });
  *   },
  *   "required": ["routes", "stored_in", "resources", "next", "counts", "stored"]
  * }
- * @purpose Reads the implementations of BAdIs and customer exits: new and classic BAdIs, their classes, and the exits, projects and callers of customer exits.
+ * @purpose Reads the implementations of BAdIs and customer exits, each with its classes or its project and whether it is active.
  * @calls [HandlerWrite]
  * @calls [HandlerRun]
  * @calls [HandlerGetData]
@@ -52770,8 +52850,10 @@ return action === 'read' ? readScreens() : writeScreen();
     name: 'search-exit-callers-in-source',
     code: `/**
  * @script search-exit-callers-in-source
- * @description Searches the source of a customer exit's program (EXIT_<program>_<number>), every include of it, for CALL CUSTOMER-FUNCTION '<number>', which SAP's cross-reference index can miss:
- * a heavy operation, minutes on a large program, run only after the user confirmed it; stores each exit in a session resource, returns the index and counts.
+ * @description Searches the source of a customer exit's program, every include of it, for the
+ * calls of the exit, which SAP's cross-reference index can miss: a heavy operation, minutes on a
+ * large program, run only after the user confirmed it; stores each exit in a session resource,
+ * returns the index and counts.
  * @input {
  *   "type": "object",
  *   "description": "A heavy operation: ask the user for confirmation before running it. It reads every include of each program, so a large program takes minutes (about five for SAPMM06E, measured on premise). For each customer exit (EXIT_<program>_<number>) it searches its program's source (HandlerSearch search_source: the program, or a SAPL program's function group, with every include its source names) for CALL CUSTOMER-FUNCTION '<number>', one search per program, and answers each include whose statement names the exit's number, a comment left out. Use it where read-callers.js or read-enhancements.js, which read SAP's cross-reference index alone, answer no caller of an exit, or to check what the index answered: the index does not always record a CALL CUSTOMER-FUNCTION (measured on premise). Creates nothing.",
@@ -53417,7 +53499,7 @@ reads the remote alone. ABAP Cloud only.
 ## read-atc-setup
 
 Answers: how ATC is set up on the system — the check variant a run uses by default and its checks,
-which findings block a transport release, what pseudo comments do, the priorities changed from their
+which transports are checked at release and which findings block it, what pseudo comments do, the priorities changed from their
 defaults and the exemption policy. It only reads: the settings are changed by their
 administrator, in transaction ATC.
 

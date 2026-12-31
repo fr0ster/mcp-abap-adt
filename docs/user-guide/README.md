@@ -6,7 +6,7 @@ This directory contains documentation for end users of the MCP ABAP ADT Server.
 
 - **Read and analyse**: where-used, object and source search, every object's source and metadata (type groups new in 25.0.0), outlines, versions and diffs, the ABAP keyword documentation (new in 25.0.0) — [Read-only tools](AVAILABLE_TOOLS_READONLY.md)
 - **Develop and change**: create, update, delete, check and activate the ABAP, DDIC, CDS and RAP objects — [High-level tools](AVAILABLE_TOOLS_HIGH.md)
-- **Test and quality**: ATC runs and results, ABAP Unit per class, program, function group, CDS view or package — [ATC](AVAILABLE_TOOLS.md#high-level-atc), [Unit tests](AVAILABLE_TOOLS.md#high-level-unit-test)
+- **Test and quality**: ATC runs and results, the ATC setup and check variants of your own ([ATC](ATC.md)), ABAP Unit per class, program, function group, CDS view or package — [ATC tools](AVAILABLE_TOOLS.md#high-level-atc), [Unit tests](AVAILABLE_TOOLS.md#high-level-unit-test)
 - **Transports**: requests and tasks, their objects and logs, moving objects — [Transport tools](AVAILABLE_TOOLS.md#high-level-transport)
 - **Debugger**: ABAP and AMDP debug sessions, in both sets — [Debugger](DEBUGGER.md)
 - **abapGit**: link, pull, stage and push a package with a git host, full and compact — [abapGit](../../README.md#abapgit-the-git-loop-on-a-package), git credentials in [Authentication](AUTHENTICATION.md#abapgit-remotes-approved-endpoints)
@@ -82,6 +82,7 @@ mcp-abap-adt-http --port=3000 --system-type=<onprem|cloud>
 - **[ACCESS_RESTRICTIONS.md](ACCESS_RESTRICTIONS.md)** - Access restrictions: denied actions, allowed packages, requests and tables, the refusals, and `GetObjectDraft`
 - **[PROMPTS.md](PROMPTS.md)** - The MCP prompts per binary and kind: the prompts, their `object_type` values, how a client shows them, the refusal (auto-generated)
 - **[OWN_PROFILES_PROMPTS_GUIDES.md](OWN_PROFILES_PROMPTS_GUIDES.md)** - Your own tool profiles, prompts and guides kept in the server: the formats with ready examples, scopes, what is checked and when
+- **[ATC.md](ATC.md)** - ATC: the setup, checks, check variants of your own and runs, one example from choosing the checks to deleting the variant, and what is not offered
 - **[SCRIPT_RUNS.md](SCRIPT_RUNS.md)** - Run inline or saved scripts, pass data by resource URI, and check or stop a run.
 - **[BATCH_MODE.md](BATCH_MODE.md)** - Batch mode (the compact binaries, `HandlerBatch`) and the read envelopes (the core binaries, `CreateReadEnvelope` / `ExecuteReadEnvelope`): independent calls recorded, sent together, answered by number; which calls are recorded
 - **[SOURCE_PARTS.md](SOURCE_PARTS.md)** - Source code in parts: `part: "size"`, `GetObjectOutline`'s views, `GetSourcePart`, `HandlerRead` `outline` / `elements`, the partial update (`UpdateSourcePart`, `HandlerWrite` `update` with `part: "edits"`), and their refusals

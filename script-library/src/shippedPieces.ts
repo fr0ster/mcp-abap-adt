@@ -5797,7 +5797,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/development/create-check-variant.js',
       signature:
         "create-check-variant(name, package, description, transport?, checks?: {…}[], copy_from?, write?: boolean) → { written: boolean, version: string, missing, not_taken, name: string, package: string, description: string, transport: string, copied_from: string, checks, routes, note: string } — Creates an ATC check variant of your own, from chosen checks or as a copy of another variant's, and activates it. Without write it writes nothing and answers the plan.",
-      bytes: 11768,
+      bytes: 12190,
       block:
         '## create-check-variant\n\nCreates and activates a new ATC check variant from chosen checks or the checks of another variant.\n\nAnswers: a new ATC check variant of your own, with chosen checks or with those of an existing\nvariant, activated and ready for an ATC run to name. Call it first with `write` left out and show\nthe plan: which checks it gets and what is left out of a copy. With `write: true` it creates the\nvariant. A variant in use stays as it is: a name that exists is refused.\n\n- Args: name: string, package: string, description: string, transport?: string, checks?: { check: string, parameters?: { name: string, value: any }[] }[], copy_from?: string, write?: boolean',
       run: {
@@ -6176,7 +6176,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/development/create-check-variant.js',
       signature:
         "create-check-variant(name, package, description, transport?, checks?: {…}[], copy_from?, write?: boolean) → { written: boolean, version: string, missing, not_taken, name: string, package: string, description: string, transport: string, copied_from: string, checks, routes, note: string } — Creates an ATC check variant of your own, from chosen checks or as a copy of another variant's, and activates it. Without write it writes nothing and answers the plan.",
-      bytes: 13677,
+      bytes: 14099,
       block:
         '## create-check-variant\n\nCreates and activates a new ATC check variant from chosen checks or the checks of another variant.\n\nAnswers: a new ATC check variant of your own, with chosen checks or with those of an existing\nvariant, activated and ready for an ATC run to name. Call it first with `write` left out and show\nthe plan: which checks it gets and what is left out of a copy. With `write: true` it creates the\nvariant. A variant in use stays as it is: a name that exists is refused.\n\n- Args: name: string, package: string, description: string, transport?: string, checks?: { check: string, parameters?: { name: string, value: any }[] }[], copy_from?: string, write?: boolean',
       run: {
@@ -7608,7 +7608,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       script: {
         name: 'read-atc-setup',
         description:
-          'Reads how ATC is set up on the system: the check variant a run uses by default and its checks, what a finding does to a transport release, what pseudo comments do, the priorities changed from their defaults and the exemption policy. It changes no setting.',
+          'Reads how ATC is set up on the system: the check variant a run uses by default and its checks, which transports are checked at release and which findings block it, what pseudo comments do, the priorities changed from their defaults and the exemption policy. It changes no setting.',
         input: {
           types: ['object'],
           properties: [],
@@ -7629,19 +7629,19 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           ],
           required: ['summary', 'data'],
           description:
-            "{ summary, data }. summary: unread first, only where something was not read — each { what, why, how? }; routes (adt, sql: those that gave something), system_variant, configurations, each { name, check_variant, blocks_release, informs_at_release, release_check, pseudo_comments, changed_at, changed_by }, the settings as { value, means } with SAP's words; counts { checks, changed_priorities, exemption_policy }. data: checks (the names, named_by says by what), exemption_reasons and exemption_validities, changed_priorities, each { class, code, message, default_priority, priority, changed_by }, and exemption_policy, SAP's rows.",
+            "{ summary, data }. summary: unread first, only where something was not read — each { what, why, how? }; routes (adt, sql: those that gave something), system_variant, configurations, each { name, check_variant, checked_at_release (which transports ATC checks at release, in words: only for those do blocks_release and informs_at_release count), release_check_flags { check_tasks, check_requests, check_tocs }, blocks_release, informs_at_release, release_check, pseudo_comments, changed_at, changed_by }, the settings as { value, means } with SAP's words; counts { checks, changed_priorities, exemption_policy }. data: checks (the names, named_by says by what), exemption_reasons and exemption_validities, changed_priorities, each { class, code, message, default_priority, priority, changed_by }, and exemption_policy, SAP's rows.",
         },
         outputSource: {
           type: 'object',
           description:
-            "{ summary, data }. summary: unread first, only where something was not read — each { what, why, how? }; routes (adt, sql: those that gave something), system_variant, configurations, each { name, check_variant, blocks_release, informs_at_release, release_check, pseudo_comments, changed_at, changed_by }, the settings as { value, means } with SAP's words; counts { checks, changed_priorities, exemption_policy }. data: checks (the names, named_by says by what), exemption_reasons and exemption_validities, changed_priorities, each { class, code, message, default_priority, priority, changed_by }, and exemption_policy, SAP's rows.",
+            "{ summary, data }. summary: unread first, only where something was not read — each { what, why, how? }; routes (adt, sql: those that gave something), system_variant, configurations, each { name, check_variant, checked_at_release (which transports ATC checks at release, in words: only for those do blocks_release and informs_at_release count), release_check_flags { check_tasks, check_requests, check_tocs }, blocks_release, informs_at_release, release_check, pseudo_comments, changed_at, changed_by }, the settings as { value, means } with SAP's words; counts { checks, changed_priorities, exemption_policy }. data: checks (the names, named_by says by what), exemption_reasons and exemption_validities, changed_priorities, each { class, code, message, default_priority, priority, changed_by }, and exemption_policy, SAP's rows.",
           properties: { summary: { type: 'object' }, data: { type: 'object' } },
           required: ['summary', 'data'],
         },
         tags: [
           {
             name: 'purpose',
-            text: 'Reads the system-wide ATC setup: the default check variant, what blocks a transport release, changed priorities and the exemption policy.',
+            text: 'Reads the system-wide ATC setup: the default check variant, what is checked and blocked at transport release, changed priorities and the exemption policy.',
           },
           { name: 'calls', text: 'GetATCCustomizing' },
           { name: 'calls', text: 'GetCheckVariant' },
@@ -7678,7 +7678,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         'SATC_CI_CHECK_POLICY',
       ],
       purpose:
-        'Reads the system-wide ATC setup: the default check variant, what blocks a transport release, changed priorities and the exemption policy.',
+        'Reads the system-wide ATC setup: the default check variant, what is checked and blocked at transport release, changed priorities and the exemption policy.',
       routes: [
         {
           name: 'adt',
@@ -7702,10 +7702,10 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
     pieces: {
       uri: 'mcp-abap://library/workaround/read-atc-setup.js',
       signature:
-        'read-atc-setup() → { summary, data } — Reads how ATC is set up on the system: the check variant a run uses by default and its checks, what a finding does to a transport release, what pseudo comments do, the priorities changed from their defaults and the exemption policy. It changes no setting.',
-      bytes: 9987,
+        'read-atc-setup() → { summary, data } — Reads how ATC is set up on the system: the check variant a run uses by default and its checks, which transports are checked at release and which findings block it, what pseudo comments do, the priorities changed from their defaults and the exemption policy. It changes no setting.',
+      bytes: 12225,
       block:
-        '## read-atc-setup\n\nReads the system-wide ATC setup: the default check variant, what blocks a transport release, changed priorities and the exemption policy.\n\nAnswers: how ATC is set up on the system — the check variant a run uses by default and its checks,\nwhich findings block a transport release, what pseudo comments do, the priorities changed from their\ndefaults and the exemption policy. It only reads: the settings are changed by their\nadministrator, in transaction ATC.\n\n- Args: none',
+        '## read-atc-setup\n\nReads the system-wide ATC setup: the default check variant, what is checked and blocked at transport release, changed priorities and the exemption policy.\n\nAnswers: how ATC is set up on the system — the check variant a run uses by default and its checks,\nwhich transports are checked at release and which findings block it, what pseudo comments do, the priorities changed from their\ndefaults and the exemption policy. It only reads: the settings are changed by their\nadministrator, in transaction ATC.\n\n- Args: none',
       run: {
         model:
           "- Run: `RunScript({ script_uri: 'mcp-abap://library/workaround/read-atc-setup.js', args: {} })`",
@@ -7727,7 +7727,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       script: {
         name: 'read-callers',
         description:
-          "Reads who calls function modules and customer exits (EXIT_<program>_<number>: CALL FUNCTION, CALL CUSTOMER-FUNCTION) and where messages are sent (MESSAGE <type><number>(<class>)), from SAP's cross-reference index, where the where-used list refuses a customer exit, and beside the where-used list of one message (GetWhereUsed MSAG/NN): the callers, each include with its programs; stores each module and message in a session resource, returns the index and counts.",
+          "Reads who calls function modules, customer exits included, and where messages are sent, from SAP's cross-reference index, which holds uses the where-used list does not answer: the callers, each include with its programs; stores each module and message in a session resource, returns the index and counts.",
         input: {
           types: ['object'],
           properties: [
@@ -7878,8 +7878,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
     pieces: {
       uri: 'mcp-abap://library/workaround/read-callers.js',
       signature:
-        "read-callers(modules?: string[], messages?: { class, number }[]; give modules, or messages) → { callers_from: string, routes, stored_in: string, resources, next, counts, stored: integer, refused, absent, incomplete } — Reads who calls function modules and customer exits (EXIT_<program>_<number>: CALL FUNCTION, CALL CUSTOMER-FUNCTION) and where messages are sent (MESSAGE <type><number>(<class>)), from SAP's cross-reference index, where the where-used list refuses a customer exit, and beside the where-used list of one message (GetWhereUsed MSAG/NN): the callers, each include with its programs; stores each module and message in a session resource, returns the index and counts.",
-      bytes: 21926,
+        "read-callers(modules?: string[], messages?: { class, number }[]; give modules, or messages) → { callers_from: string, routes, stored_in: string, resources, next, counts, stored: integer, refused, absent, incomplete } — Reads who calls function modules, customer exits included, and where messages are sent, from SAP's cross-reference index, which holds uses the where-used list does not answer: the callers, each include with its programs; stores each module and message in a session resource, returns the index and counts.",
+      bytes: 21773,
       block:
         "## read-callers\n\nReads who calls function modules and customer exits, and where messages are sent, from SAP's cross-reference index: each include and its programs.\n\nAnswers: who calls function modules and where messages are sent — each calling include and the\nprograms that include it — from SAP's cross-reference index (`CROSS`). Use it for the callers of a\ncustomer exit (`EXIT_<program>_<number>`), whose where-used list SAP answers as unsupported, and,\nbeside the where-used list of one message (`GetWhereUsed`, `MSAG/NN`), for where a message is sent\nas the index records it. A customer exit's callers come from the index alone, which can miss a\ncall; the answer names `search-exit-callers-in-source`, which searches the program's source.\n\n- Args: modules?: string[] (with modules), messages?: { class: string, number: integer|string }[] (with messages); give modules, or messages",
       run: {
@@ -8522,7 +8522,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         tags: [
           {
             name: 'purpose',
-            text: 'Reads the implementations of BAdIs and customer exits: new and classic BAdIs, their classes, and the exits, projects and callers of customer exits.',
+            text: 'Reads the implementations of BAdIs and customer exits, each with its classes or its project and whether it is active.',
           },
           { name: 'calls', text: '[CreateClass]' },
           { name: 'calls', text: '[UpdateClass]' },
@@ -8592,7 +8592,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         'SXS_INTER',
       ],
       purpose:
-        'Reads the implementations of BAdIs and customer exits: new and classic BAdIs, their classes, and the exits, projects and callers of customer exits.',
+        'Reads the implementations of BAdIs and customer exits, each with its classes or its project and whether it is active.',
       routes: [
         {
           name: 'adt',
@@ -8620,9 +8620,9 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/workaround/read-enhancements.js',
       signature:
         'read-enhancements(badis?: (string|object)[], classic?: (string|object)[], functions?: string[], facts?; give badis, or classic, or functions, or facts) → { callers_from: string, stored_in: string, resources, next, counts, stored: integer, refused, routes, absent, gaps, incomplete, class_name: string, deleted: boolean, delete_failed: string } — Reads the implementations of BAdIs and customer exits, which ADT does not list: for each its spot, interface, implementations with their classes and whether each is active; stores each in a session resource, returns the index and counts.',
-      bytes: 54564,
+      bytes: 54537,
       block:
-        '## read-enhancements\n\nReads the implementations of BAdIs and customer exits: new and classic BAdIs, their classes, and the exits, projects and callers of customer exits.\n\n- Args: badis?: (string|object)[] (with badis), classic?: (string|object)[] (with classic), functions?: string[] (with functions), facts?: string (with facts); give badis, or classic, or functions, or facts',
+        '## read-enhancements\n\nReads the implementations of BAdIs and customer exits, each with its classes or its project and whether it is active.\n\n- Args: badis?: (string|object)[] (with badis), classic?: (string|object)[] (with classic), functions?: string[] (with functions), facts?: string (with facts); give badis, or classic, or functions, or facts',
       run: {
         model:
           "- Run: `RunScript({ script_uri: 'mcp-abap://library/workaround/read-enhancements.js', args: { badis } })`",
@@ -9965,7 +9965,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       script: {
         name: 'search-exit-callers-in-source',
         description:
-          "Searches the source of a customer exit's program (EXIT_<program>_<number>), every include of it, for CALL CUSTOMER-FUNCTION '<number>', which SAP's cross-reference index can miss: a heavy operation, minutes on a large program, run only after the user confirmed it; stores each exit in a session resource, returns the index and counts.",
+          "Searches the source of a customer exit's program, every include of it, for the calls of the exit, which SAP's cross-reference index can miss: a heavy operation, minutes on a large program, run only after the user confirmed it; stores each exit in a session resource, returns the index and counts.",
         input: {
           types: ['object'],
           properties: [
@@ -10082,8 +10082,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
     pieces: {
       uri: 'mcp-abap://library/workaround/search-exit-callers-in-source.js',
       signature:
-        "search-exit-callers-in-source(exits: string[]) → { routes, stored_in: string, resources, next, counts, stored: integer, refused, absent, incomplete } — Searches the source of a customer exit's program (EXIT_<program>_<number>), every include of it, for CALL CUSTOMER-FUNCTION '<number>', which SAP's cross-reference index can miss: a heavy operation, minutes on a large program, run only after the user confirmed it; stores each exit in a session resource, returns the index and counts.",
-      bytes: 14791,
+        "search-exit-callers-in-source(exits: string[]) → { routes, stored_in: string, resources, next, counts, stored: integer, refused, absent, incomplete } — Searches the source of a customer exit's program, every include of it, for the calls of the exit, which SAP's cross-reference index can miss: a heavy operation, minutes on a large program, run only after the user confirmed it; stores each exit in a session resource, returns the index and counts.",
+      bytes: 14759,
       block:
         "## search-exit-callers-in-source\n\nSearches a customer exit's program source, every include, for its CALL CUSTOMER-FUNCTION calls: a heavy operation, run only after asking the user.\n\nAnswers: a customer exit's callers from its program's source, each include whose\n`CALL CUSTOMER-FUNCTION` names the exit's number, where the index can miss them. A heavy operation:\nit reads every include of the program, minutes on a large program — ask the user for confirmation\nbefore running it.\n\n- Args: exits: string[]",
       run: {
@@ -11489,7 +11489,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       script: {
         name: 'read-atc-setup',
         description:
-          'Reads how ATC is set up on the system: the check variant a run uses by default and its checks, what a finding does to a transport release, what pseudo comments do, the priorities changed from their defaults and the exemption policy. It changes no setting.',
+          'Reads how ATC is set up on the system: the check variant a run uses by default and its checks, which transports are checked at release and which findings block it, what pseudo comments do, the priorities changed from their defaults and the exemption policy. It changes no setting.',
         input: {
           types: ['object'],
           properties: [],
@@ -11510,19 +11510,19 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           ],
           required: ['summary', 'data'],
           description:
-            "{ summary, data }. summary: unread first, only where something was not read — each { what, why, how? }; routes (adt, sql: those that gave something), system_variant, configurations, each { name, check_variant, blocks_release, informs_at_release, release_check, pseudo_comments, changed_at, changed_by }, the settings as { value, means } with SAP's words; counts { checks, changed_priorities, exemption_policy }. data: checks (the names, named_by says by what), exemption_reasons and exemption_validities, changed_priorities, each { class, code, message, default_priority, priority, changed_by }, and exemption_policy, SAP's rows.",
+            "{ summary, data }. summary: unread first, only where something was not read — each { what, why, how? }; routes (adt, sql: those that gave something), system_variant, configurations, each { name, check_variant, checked_at_release (which transports ATC checks at release, in words: only for those do blocks_release and informs_at_release count), release_check_flags { check_tasks, check_requests, check_tocs }, blocks_release, informs_at_release, release_check, pseudo_comments, changed_at, changed_by }, the settings as { value, means } with SAP's words; counts { checks, changed_priorities, exemption_policy }. data: checks (the names, named_by says by what), exemption_reasons and exemption_validities, changed_priorities, each { class, code, message, default_priority, priority, changed_by }, and exemption_policy, SAP's rows.",
         },
         outputSource: {
           type: 'object',
           description:
-            "{ summary, data }. summary: unread first, only where something was not read — each { what, why, how? }; routes (adt, sql: those that gave something), system_variant, configurations, each { name, check_variant, blocks_release, informs_at_release, release_check, pseudo_comments, changed_at, changed_by }, the settings as { value, means } with SAP's words; counts { checks, changed_priorities, exemption_policy }. data: checks (the names, named_by says by what), exemption_reasons and exemption_validities, changed_priorities, each { class, code, message, default_priority, priority, changed_by }, and exemption_policy, SAP's rows.",
+            "{ summary, data }. summary: unread first, only where something was not read — each { what, why, how? }; routes (adt, sql: those that gave something), system_variant, configurations, each { name, check_variant, checked_at_release (which transports ATC checks at release, in words: only for those do blocks_release and informs_at_release count), release_check_flags { check_tasks, check_requests, check_tocs }, blocks_release, informs_at_release, release_check, pseudo_comments, changed_at, changed_by }, the settings as { value, means } with SAP's words; counts { checks, changed_priorities, exemption_policy }. data: checks (the names, named_by says by what), exemption_reasons and exemption_validities, changed_priorities, each { class, code, message, default_priority, priority, changed_by }, and exemption_policy, SAP's rows.",
           properties: { summary: { type: 'object' }, data: { type: 'object' } },
           required: ['summary', 'data'],
         },
         tags: [
           {
             name: 'purpose',
-            text: 'Reads the system-wide ATC setup: the default check variant, what blocks a transport release, changed priorities and the exemption policy.',
+            text: 'Reads the system-wide ATC setup: the default check variant, what is checked and blocked at transport release, changed priorities and the exemption policy.',
           },
           { name: 'calls', text: 'HandlerTest atc_customizing' },
           { name: 'calls', text: 'HandlerRead CHECK_VARIANT' },
@@ -11562,7 +11562,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         'SATC_CI_CHECK_POLICY',
       ],
       purpose:
-        'Reads the system-wide ATC setup: the default check variant, what blocks a transport release, changed priorities and the exemption policy.',
+        'Reads the system-wide ATC setup: the default check variant, what is checked and blocked at transport release, changed priorities and the exemption policy.',
       routes: [
         {
           name: 'adt',
@@ -11586,10 +11586,10 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
     pieces: {
       uri: 'mcp-abap://library/workaround/read-atc-setup.js',
       signature:
-        'read-atc-setup() → { summary, data } — Reads how ATC is set up on the system: the check variant a run uses by default and its checks, what a finding does to a transport release, what pseudo comments do, the priorities changed from their defaults and the exemption policy. It changes no setting.',
-      bytes: 10065,
+        'read-atc-setup() → { summary, data } — Reads how ATC is set up on the system: the check variant a run uses by default and its checks, which transports are checked at release and which findings block it, what pseudo comments do, the priorities changed from their defaults and the exemption policy. It changes no setting.',
+      bytes: 12303,
       block:
-        '## read-atc-setup\n\nReads the system-wide ATC setup: the default check variant, what blocks a transport release, changed priorities and the exemption policy.\n\nAnswers: how ATC is set up on the system — the check variant a run uses by default and its checks,\nwhich findings block a transport release, what pseudo comments do, the priorities changed from their\ndefaults and the exemption policy. It only reads: the settings are changed by their\nadministrator, in transaction ATC.\n\n- Args: none',
+        '## read-atc-setup\n\nReads the system-wide ATC setup: the default check variant, what is checked and blocked at transport release, changed priorities and the exemption policy.\n\nAnswers: how ATC is set up on the system — the check variant a run uses by default and its checks,\nwhich transports are checked at release and which findings block it, what pseudo comments do, the priorities changed from their\ndefaults and the exemption policy. It only reads: the settings are changed by their\nadministrator, in transaction ATC.\n\n- Args: none',
       run: {
         model:
           "- Run: `HandlerScript({ action: 'run', runs: [{ script_uri: 'mcp-abap://library/workaround/read-atc-setup.js', args: {} }] })`",
@@ -11612,7 +11612,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       script: {
         name: 'read-callers',
         description:
-          "Reads who calls function modules and customer exits (EXIT_<program>_<number>: CALL FUNCTION, CALL CUSTOMER-FUNCTION) and where messages are sent (MESSAGE <type><number>(<class>)), from SAP's cross-reference index, where the where-used list refuses a customer exit, and beside the where-used list of one message (HandlerSearch where_used, MSAG/NN): the callers, each include with its programs; stores each module and message in a session resource, returns the index and counts.",
+          "Reads who calls function modules, customer exits included, and where messages are sent, from SAP's cross-reference index, which holds uses the where-used list does not answer: the callers, each include with its programs; stores each module and message in a session resource, returns the index and counts.",
         input: {
           types: ['object'],
           properties: [
@@ -11768,8 +11768,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
     pieces: {
       uri: 'mcp-abap://library/workaround/read-callers.js',
       signature:
-        "read-callers(modules?: string[], messages?: { class, number }[]; give modules, or messages) → { callers_from: string, routes, stored_in: string, resources, next, counts, stored: integer, refused, absent, incomplete } — Reads who calls function modules and customer exits (EXIT_<program>_<number>: CALL FUNCTION, CALL CUSTOMER-FUNCTION) and where messages are sent (MESSAGE <type><number>(<class>)), from SAP's cross-reference index, where the where-used list refuses a customer exit, and beside the where-used list of one message (HandlerSearch where_used, MSAG/NN): the callers, each include with its programs; stores each module and message in a session resource, returns the index and counts.",
-      bytes: 22033,
+        "read-callers(modules?: string[], messages?: { class, number }[]; give modules, or messages) → { callers_from: string, routes, stored_in: string, resources, next, counts, stored: integer, refused, absent, incomplete } — Reads who calls function modules, customer exits included, and where messages are sent, from SAP's cross-reference index, which holds uses the where-used list does not answer: the callers, each include with its programs; stores each module and message in a session resource, returns the index and counts.",
+      bytes: 21867,
       block:
         "## read-callers\n\nReads who calls function modules and customer exits, and where messages are sent, from SAP's cross-reference index: each include and its programs.\n\nAnswers: who calls function modules and where messages are sent — each calling include and the\nprograms that include it — from SAP's cross-reference index (`CROSS`). Use it for the callers of a\ncustomer exit (`EXIT_<program>_<number>`), whose where-used list SAP answers as unsupported, and,\nbeside the where-used list of one message (`GetWhereUsed`, `MSAG/NN`), for where a message is sent\nas the index records it. A customer exit's callers come from the index alone, which can miss a\ncall; the answer names `search-exit-callers-in-source`, which searches the program's source.\n\n- Args: modules?: string[] (with modules), messages?: { class: string, number: integer|string }[] (with messages); give modules, or messages",
       run: {
@@ -12393,7 +12393,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         tags: [
           {
             name: 'purpose',
-            text: 'Reads the implementations of BAdIs and customer exits: new and classic BAdIs, their classes, and the exits, projects and callers of customer exits.',
+            text: 'Reads the implementations of BAdIs and customer exits, each with its classes or its project and whether it is active.',
           },
           { name: 'calls', text: '[HandlerWrite]' },
           { name: 'calls', text: '[HandlerRun]' },
@@ -12450,7 +12450,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         'SXS_INTER',
       ],
       purpose:
-        'Reads the implementations of BAdIs and customer exits: new and classic BAdIs, their classes, and the exits, projects and callers of customer exits.',
+        'Reads the implementations of BAdIs and customer exits, each with its classes or its project and whether it is active.',
       routes: [
         {
           name: 'adt',
@@ -12474,9 +12474,9 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/workaround/read-enhancements.js',
       signature:
         'read-enhancements(badis?: (string|object)[], classic?: (string|object)[], functions?: string[], facts?; give badis, or classic, or functions, or facts) → { callers_from: string, stored_in: string, resources, next, counts, stored: integer, refused, routes, absent, gaps, incomplete, class_name: string, deleted: boolean, delete_failed: string } — Reads the implementations of BAdIs and customer exits, which ADT does not list: for each its spot, interface, implementations with their classes and whether each is active; stores each in a session resource, returns the index and counts.',
-      bytes: 55620,
+      bytes: 55593,
       block:
-        '## read-enhancements\n\nReads the implementations of BAdIs and customer exits: new and classic BAdIs, their classes, and the exits, projects and callers of customer exits.\n\n- Args: badis?: (string|object)[] (with badis), classic?: (string|object)[] (with classic), functions?: string[] (with functions), facts?: string (with facts); give badis, or classic, or functions, or facts',
+        '## read-enhancements\n\nReads the implementations of BAdIs and customer exits, each with its classes or its project and whether it is active.\n\n- Args: badis?: (string|object)[] (with badis), classic?: (string|object)[] (with classic), functions?: string[] (with functions), facts?: string (with facts); give badis, or classic, or functions, or facts',
       run: {
         model:
           "- Run: `HandlerScript({ action: 'run', runs: [{ script_uri: 'mcp-abap://library/workaround/read-enhancements.js', args: { badis } }] })`",
@@ -13783,7 +13783,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       script: {
         name: 'search-exit-callers-in-source',
         description:
-          "Searches the source of a customer exit's program (EXIT_<program>_<number>), every include of it, for CALL CUSTOMER-FUNCTION '<number>', which SAP's cross-reference index can miss: a heavy operation, minutes on a large program, run only after the user confirmed it; stores each exit in a session resource, returns the index and counts.",
+          "Searches the source of a customer exit's program, every include of it, for the calls of the exit, which SAP's cross-reference index can miss: a heavy operation, minutes on a large program, run only after the user confirmed it; stores each exit in a session resource, returns the index and counts.",
         input: {
           types: ['object'],
           properties: [
@@ -13903,8 +13903,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
     pieces: {
       uri: 'mcp-abap://library/workaround/search-exit-callers-in-source.js',
       signature:
-        "search-exit-callers-in-source(exits: string[]) → { routes, stored_in: string, resources, next, counts, stored: integer, refused, absent, incomplete } — Searches the source of a customer exit's program (EXIT_<program>_<number>), every include of it, for CALL CUSTOMER-FUNCTION '<number>', which SAP's cross-reference index can miss: a heavy operation, minutes on a large program, run only after the user confirmed it; stores each exit in a session resource, returns the index and counts.",
-      bytes: 15008,
+        "search-exit-callers-in-source(exits: string[]) → { routes, stored_in: string, resources, next, counts, stored: integer, refused, absent, incomplete } — Searches the source of a customer exit's program, every include of it, for the calls of the exit, which SAP's cross-reference index can miss: a heavy operation, minutes on a large program, run only after the user confirmed it; stores each exit in a session resource, returns the index and counts.",
+      bytes: 14976,
       block:
         "## search-exit-callers-in-source\n\nSearches a customer exit's program source, every include, for its CALL CUSTOMER-FUNCTION calls: a heavy operation, run only after asking the user.\n\nAnswers: a customer exit's callers from its program's source, each include whose\n`CALL CUSTOMER-FUNCTION` names the exit's number, where the index can miss them. A heavy operation:\nit reads every include of the program, minutes on a large program — ask the user for confirmation\nbefore running it.\n\n- Args: exits: string[]",
       run: {

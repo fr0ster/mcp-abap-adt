@@ -4,14 +4,14 @@
  * each route the test system serves (`workaroundScripts.ts`), read the code
  * of the SAP class enhancement `EI_TRM_SW_CHECK_C18S03`:
  *
- * - route temporary-class (`--allow-workaround` alone): its includes
- *   are the ones TRDIR lists under its name (`GetSqlQuery`), and each
- *   include's lines are the source `GetInclude` reads (ADT reads an include
- *   name over 30 characters through its version history);
- * - with the SQL read and no temporary objects (`--enable-data-tools`
- *   alone): ADT serves every include, so the script answers the same
- *   includes, no class created — rather than refusing for want of a helper
- *   class;
+ * - route temporary-class (`--allow-workaround`, the version source denied,
+ *   which closes the ADT way before it): its includes are the ones TRDIR
+ *   lists under its name (`GetSqlQuery`), and each include's lines are the
+ *   source `GetInclude` reads (ADT reads an include name over 30 characters
+ *   through its version history);
+ * - route adt: ADT serves every include through its version history, so the
+ *   script answers the same includes and creates no class, also where the
+ *   server allows one;
  * - route rfc needs the RFC allow list, which the test config does not
  *   name: the case skips saying so;
  * - the answer of this small read (two includes) carries the includes
@@ -40,6 +40,7 @@ import {
   call,
   closeScriptServer,
   col,
+  factsOf,
   finished,
   masked,
   NO_RFC_DESTINATION,
@@ -124,14 +125,28 @@ function assertIncludes(units: readonly unknown[], want: Expected): void {
   }
 }
 
+/**
+ * The restriction that closes the script's first way, ADT, as an operator
+ * may: the version source is not served, so the later ways read.
+ */
+const NO_VERSION_SOURCE: Readonly<Record<Binary, string>> = {
+  core: '--deny-actions=GetObjectVersionSource',
+  compact: '--deny-actions=HandlerRead.version_source',
+};
+
 const answers = new Map<string, unknown[]>();
 
 function cases(
   binary: Binary,
-  route: 'sql' | 'temporary-class',
+  route: 'adt' | 'temporary-class',
   facts: (started: ScriptServer) => Promise<Expected>,
 ): void {
-  const server = serverFor(binary, ROUTE_FLAGS[route]);
+  const server = serverFor(
+    binary,
+    route === 'adt'
+      ? ROUTE_FLAGS.sql
+      : [...ROUTE_FLAGS['temporary-class'], NO_VERSION_SOURCE[binary]],
+  );
   const run = once(async () => {
     const started = server();
     if (started === undefined) return undefined;
@@ -149,7 +164,7 @@ function cases(
       const ran = await run();
       if (ran === undefined) return;
       assert.deepEqual(
-        member(ran.result, 'routes'),
+        member(factsOf(ran.result), 'routes'),
         ['temporary-class'],
         JSON.stringify(ran.result),
       );
@@ -157,11 +172,12 @@ function cases(
       assertIncludes(ran.units, ran.want);
     });
   } else {
-    it(`${binary}, with the SQL read and no temporary objects: the includes read through ADT, no class created`, async () => {
+    it(`${binary}, route adt: the includes read through ADT, no class created`, async () => {
       const ran = await run();
       if (ran === undefined) return;
+      assert.deepEqual(member(factsOf(ran.result), 'routes'), ['adt']);
       assert.equal(
-        member(ran.result, 'class_name'),
+        member(factsOf(ran.result), 'class_name'),
         undefined,
         JSON.stringify(ran.result),
       );
@@ -169,14 +185,14 @@ function cases(
     });
   }
 
-  it(`${binary}, ${route === 'sql' ? 'SQL read' : 'route temporary-class'}: the small answer carries the includes inline`, async () => {
+  it(`${binary}, route ${route}: the small answer carries the includes inline`, async () => {
     const ran = await run();
     if (ran === undefined) return;
     assertCarriedInline(ran.result, 'includes', ran.units);
   });
 
   if (binary === 'compact') {
-    it(`compact, ${route === 'sql' ? 'SQL read' : 'route temporary-class'}: the same includes as core`, async () => {
+    it(`compact, route ${route}: the same includes as core`, async () => {
       const ran = await run();
       if (ran === undefined) return;
       const core = answers.get(`core ${route}`);
@@ -191,10 +207,8 @@ liveSuite(
   'read-class-enhancement: the code of class enhancements',
   () => {
     temporaryClassesUnchanged(SCRIPT);
-    describe('core, the SQL read alone', () =>
-      cases('core', 'sql', expectedOn));
-    describe('compact, the SQL read alone', () =>
-      cases('compact', 'sql', readFacts));
+    describe('core, route adt', () => cases('core', 'adt', expectedOn));
+    describe('compact, route adt', () => cases('compact', 'adt', readFacts));
     describe('core, route temporary-class', () =>
       cases('core', 'temporary-class', readFacts));
     describe('compact, route temporary-class', () =>
@@ -209,7 +223,7 @@ liveSuite(
           }
           const started = await startScriptServer(
             binary,
-            ROUTE_FLAGS.adt,
+            [...ROUTE_FLAGS.adt, NO_VERSION_SOURCE[binary]],
             SCRIPT,
           );
           try {
@@ -217,7 +231,7 @@ liveSuite(
               enhancement: ENHANCEMENT,
             });
             assert.deepEqual(
-              member(result, 'routes'),
+              member(factsOf(result), 'routes'),
               ['rfc'],
               JSON.stringify(result),
             );

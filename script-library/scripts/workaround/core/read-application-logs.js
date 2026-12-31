@@ -1,7 +1,7 @@
 /**
  * @script read-application-logs
  * @description Reads application logs (SLG1), which ADT does not serve, with their
- * messages; stores each in a session resource, returns the index and counts.
+ * messages; returns { summary, data }, the logs the data.
  * @input {
  *   "type": "object",
  *   "description": "Reads application logs (SLG1), which ADT does not serve: the log headers from the log table BALHDR, by log object, subobject, external number (a * pattern), date and user, or by log number; then all their messages with one call of BAPI_APPLICATIONLOG_GETDETAIL for the whole list, inside a temporary helper class, only where the server allows temporary objects (--allow-workaround; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Where the run's RFC destination allows BAPI_APPLICATIONLOG_GETDETAIL, the messages are read with it directly, no class created. The headers are read with the SQL read where the server serves it (no class is created when no log matches), else by the helper class itself. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RAL_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there.",
@@ -19,22 +19,25 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { logs: [{ number, object, subobject, external_id, time, user, transaction, program, message_count, messages: [{ type, message, text, variables? }], unread? } or { number, missing }], routes, class_name?, deleted?, delete_failed?, incomplete?, detail_refused? }: the logs found, each with its messages in order (the message type, the message as ID/number, its text; variables, the message's four variables, where the module answered no text); unread says that fewer messages came than the log's header counts; a log asked for in lognumbers that was not found is { number, missing }; detail_refused is the refusal of BAPI_APPLICATIONLOG_GETDETAIL, the logs that came answered beside it; routes are those the logs were read by: sql their headers and, without a class, rfc their messages; temporary-class the rest; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each application log with its messages a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+ *   "description": "JSON { summary: { unread?, incomplete?, detail_refused?, routes, class_name?, deleted?, delete_failed?, logs }, data: [{ number, object, subobject, external_id, time, user, transaction, program, message_count, messages: [{ type, message, text, variables? }], unread? } or { number, missing }] }: the logs found, each with its messages in order (the message type, the message as ID/number, its text; variables, the message's four variables, where the module answered no text); unread says that fewer messages came than the log's header counts; a log asked for in lognumbers that was not found is { number, missing }; detail_refused is the refusal of BAPI_APPLICATIONLOG_GETDETAIL, the logs that came answered beside it; routes are those the logs were read by: sql their headers and, without a class, rfc their messages; temporary-class the rest; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. logs in the summary is the number of entries in data; unread names, first, each entry that was not read or not whole, with why.",
  *   "properties": {
- *     "stored_in": {"type": "string"},
- *     "resources": {"type": "array"},
- *     "next": {"type": "array"},
- *     "counts": {"type": "object"},
- *     "stored": {"type": "integer"},
- *     "refused": {"type": "array"},
- *     "routes": {"type": "array", "items": {"enum": ["sql", "rfc", "temporary-class"]}},
- *     "class_name": {"type": "string"},
- *     "deleted": {"type": "boolean"},
- *     "delete_failed": {"type": "string"},
- *     "incomplete": {"type": "array"},
- *     "detail_refused": {"type": "string"}
+ *     "summary": {
+ *       "type": "object",
+ *       "properties": {
+ *         "unread": {"type": "array"},
+ *         "routes": {"type": "array", "items": {"enum": ["sql", "rfc", "temporary-class"]}},
+ *         "class_name": {"type": "string"},
+ *         "deleted": {"type": "boolean"},
+ *         "delete_failed": {"type": "string"},
+ *         "incomplete": {"type": "array"},
+ *         "detail_refused": {"type": "string"},
+ *         "logs": {"type": "integer"}
+ *       },
+ *       "required": ["routes", "logs"]
+ *     },
+ *     "data": {"type": "array"}
  *   },
- *   "required": ["routes", "stored_in", "resources", "next", "counts", "stored"]
+ *   "required": ["summary", "data"]
  * }
  * @purpose Reads application logs (SLG1) with their messages, by log number or by log object, subobject, external number, date and user.
  * @calls [CreateClass]
@@ -43,7 +46,6 @@
  * @calls [RuntimeRunClass]
  * @calls [DeleteClass]
  * @calls [GetSqlQuery]
- * @calls WriteResource
  * @rfc [BAPI_APPLICATIONLOG_GETDETAIL]
  * @route sql+rfc: tool GetSqlQuery, rfc BAPI_APPLICATIONLOG_GETDETAIL
  * @route sql+temporary-class: tool GetSqlQuery, temporary-class
@@ -56,111 +58,30 @@
 
 // ---- the answer ------------------------------------------------------------
 
-/** The script, as its resources' descriptions name it. */
+/** The script, as its refusals name it. */
 const SCRIPT = 'read-application-logs';
 
-/** The units the result is stored in: one application log with its messages, each. */
-const UNITS = {
-  logs: {
-    list: true,
-    unit: (log) => `log ${log.number}`,
-    holds: (log) =>
-      log.messages === undefined
-        ? `application log ${log.number}: missing, ${oneLine(log.missing ?? 'not read')}`
-        : `application log ${log.number}, object ${log.object}${log.subobject === '' ? '' : ` / ${log.subobject}`}, ${log.time}: ${log.messages.length} messages${log.unread === undefined ? '' : `, not all read: ${log.unread}`}`,
-  },
-};
-
 /**
- * The answer (the library README, "What a script answers"): the result
- * stored unit by unit, each unit of `UNITS` (a member of a list field, or a
- * whole field) a session resource of its own, so a broad read is never
- * refused whole by the store's bound of one resource; and an index of the
- * units, each with its resource's URI and a line saying what it holds. The
- * model is answered the index, the counts and the run's facts (its routes,
- * the helper class). A unit the store refuses alone is named in `refused`
- * with the store's words, and the others are stored; an index the store
- * refuses whole is stored in halves until each part is taken.
+ * The answer (the library README, "What a script answers"): `data`, each application log with its messages;
+ * and `summary`: what was not read first —
+ * `unread` names each entry not read, or not whole, with why —,
+ * then the run's facts and the number of logs. The run places it by its size.
  */
-async function stored(result) {
-  const facts = {};
-  const counts = {};
-  const units = [];
-  for (const [field, value] of Object.entries(result)) {
-    const kind = UNITS[field];
-    if (kind === undefined) {
-      if (value !== undefined) facts[field] = value;
-    } else if (kind.list) {
-      counts[field] = value.length;
-      for (const member of value) units.push({ of: field, unit: kind.unit(member), holds: kind.holds(member), value: member });
-    } else if (value !== undefined) {
-      units.push({ of: field, unit: kind.unit(value), holds: kind.holds(value), value });
-    }
-  }
-  const entries = new Array(units.length);
-  let next = 0;
-  const lane = async (key) => {
-    while (next < units.length) {
-      const at = next;
-      next += 1;
-      const unit = units[at];
-      const written = await writeResource(JSON.stringify(unit.value), `${SCRIPT} / ${unit.holds}`, key);
-      entries[at] = { of: unit.of, unit: unit.unit, holds: unit.holds, ...written };
-    }
-  };
-  const lanes = [];
-  for (let key = 0; key < Math.min(mcp.parallelCalls, units.length); key += 1) lanes.push(lane(key));
-  await Promise.all(lanes);
-  const refused = entries.filter((entry) => entry.refused !== undefined).map((entry) => ({ of: entry.of, unit: entry.unit, refused: entry.refused }));
-  const parts = await indexParts(entries, { script: SCRIPT, ...facts, counts });
+function answerOf({ logs: data, incomplete, detail_refused, ...facts }) {
+  const unread = data.flatMap((log) => {
+    const why = log.missing ?? log.incomplete ?? log.unread;
+    return why === undefined ? [] : [{ what: log.number, why }];
+  });
   return {
-    ...facts,
-    counts,
-    stored: entries.length - refused.length,
-    ...(refused.length > 0 ? { refused } : {}),
-    stored_in: `Stored in ${entries.length - refused.length + parts.length} resources of this session; read ${parts[0].uri} first.`,
-    resources: parts,
-    next: parts.map((part) => ({ read: part.uri, for: `the units it lists, each with the URI of the resource holding it: ReadResource the ones you need` })),
+    summary: {
+      ...(unread.length === 0 ? {} : { unread }),
+      ...(incomplete === undefined ? {} : { incomplete }),
+      ...(detail_refused === undefined ? {} : { detail_refused }),
+      ...facts,
+      logs: data.length,
+    },
+    data,
   };
-}
-
-/**
- * Writes the index of `entries` with `head` as one resource, or, when the
- * store refuses it whole, its two halves the same way: the parts in order,
- * each `{ uri, holds }`. A single entry the store refuses is an error.
- */
-async function indexParts(entries, head, first = 0) {
-  const last = first + entries.length;
-  const span = entries.length === 0 ? 'no unit' : `units ${first + 1} to ${last}`;
-  const holds = `the index of ${SCRIPT}'s result, ${span}: each unit with what it holds and the URI of its resource, or why the store refused it`;
-  const written = await writeResource(JSON.stringify({ ...head, first: first + 1, last, units: entries }), `${SCRIPT} / ${holds}`, 0);
-  if (written.uri !== undefined) return [{ uri: written.uri, holds }];
-  if (entries.length < 2) throw new Error(`WriteResource refused the index of ${SCRIPT}'s result: ${written.refused}`);
-  const half = Math.ceil(entries.length / 2);
-  return [...(await indexParts(entries.slice(0, half), head, first)), ...(await indexParts(entries.slice(half), head, first + half))];
-}
-
-/**
- * Writes `text` as a session resource: `{ uri }`, or `{ refused }` with the
- * store's words when the store refuses it for its bound of one resource
- * (`resource_too_large`, the consumer's to raise). Any other refusal is an
- * error.
- */
-async function writeResource(text, description, key) {
-  const answer = await mcp.call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
-  const words = answer.content
-    .filter((entry) => entry.type === 'text')
-    .map((entry) => entry.text)
-    .join('\n');
-  if (!answer.isError) return { uri: JSON.parse(words).uri };
-  const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
-  if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
-  throw new Error(`WriteResource: ${words}`);
-}
-
-/** `text` on one line: its line breaks as blanks. */
-function oneLine(text) {
-  return String(text).split('\r').join(' ').split('\n').join(' ');
 }
 
 /** Whether `text` can stand inside a quoted literal: no quote, no control character, not empty, at most `most`. */
@@ -612,7 +533,7 @@ function withMissing(logs, incomplete) {
 
 /** The answer: the logs found and those missing, what was not read whole, the helper class. */
 function answered(logs, refused, helper, routes, incomplete) {
-  return stored({
+  return answerOf({
     logs: withMissing(logs, incomplete),
     routes,
     ...(incomplete === undefined ? {} : { incomplete: [incomplete] }),

@@ -38,9 +38,11 @@ import {
   call,
   closeScriptServer,
   col,
-  runTool,
+  oneRun,
+  resourceRead,
   type ScriptServer,
   SMALL_ANSWER_BYTES,
+  scriptCall,
   scriptRunsHere,
   sorted,
   sqlRows,
@@ -107,12 +109,13 @@ export async function analysisRun(
   name: string,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
-  const run = answered(
-    `${runTool(started.binary)} ${name}`,
-    await call(started, runTool(started.binary), {
-      script_uri: analysisUri(name),
-      args,
-    }),
+  const [tool, runArgs] = scriptCall(started.binary, {
+    script_uri: analysisUri(name),
+    args,
+  });
+  const run = oneRun(
+    started.binary,
+    answered(`${tool} ${name}`, await call(started, tool, runArgs)),
   );
   if (member(run, 'state') !== 'finished') {
     throw new Error(
@@ -127,7 +130,7 @@ export async function analysisRun(
   return result as Record<string, unknown>;
 }
 
-/** A session resource's text and MIME type, as `ReadResource` answers it. */
+/** A session resource's text and MIME type, as the server answers it. */
 export async function resourceText(
   started: ScriptServer,
   uri: unknown,
@@ -136,10 +139,8 @@ export async function resourceText(
     typeof uri === 'string' && uri.startsWith('mcp-abap://'),
     `not a resource URI: ${JSON.stringify(uri)}`,
   );
-  const read = answered(
-    `ReadResource ${uri}`,
-    await call(started, 'ReadResource', { uri }),
-  );
+  const [tool, args] = resourceRead(started.binary, uri);
+  const read = answered(`${tool} ${uri}`, await call(started, tool, args));
   return {
     mime: String(member(read, 'mime_type')),
     text: String(member(read, 'text')),

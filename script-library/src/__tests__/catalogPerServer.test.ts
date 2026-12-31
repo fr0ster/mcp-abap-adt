@@ -63,6 +63,29 @@ const ALL_MODULES = [
 const library = scriptLibraryProvider();
 
 /**
+ * The shipped library with `read-class-enhancement` as a script no tool of
+ * its own serves: its routes but the one over ADT, so RFC or the temporary
+ * class. What a catalog says of such a script is asserted on it.
+ */
+const shippedScripts = shippedLibrary();
+const rfcOrClass = scriptLibraryProvider({
+  ...shippedScripts,
+  scripts: shippedScripts.scripts.map((script) =>
+    script.name === 'read-class-enhancement'
+      ? {
+          ...script,
+          header: {
+            ...script.header,
+            routes: script.header.routes.filter(
+              (route) => route.name !== 'adt',
+            ),
+          },
+        }
+      : script,
+  ),
+});
+
+/**
  * The view of `served` with the workaround gate open (`--allow-workaround`,
  * the owner 2026-12-28): every case here reads the workaround scripts'
  * routes, the gate itself is tested at its own case below.
@@ -96,8 +119,8 @@ function rfcOf(modules: readonly string[]): RfcView {
 }
 
 /** The text of `uri` under `view`, which must be served. */
-function textOf(uri: string, view: ProviderView): string {
-  const read = library.read(uri, view);
+function textOf(uri: string, view: ProviderView, from = library): string {
+  const read = from.read(uri, view);
   assert.ok(read !== undefined, `${uri} is served`);
   assert.ok('text' in read);
   return read.text;
@@ -207,8 +230,8 @@ describe('the workaround scripts are served only under --allow-workaround (owner
 
 describe('a script none of whose routes runs here is not listed (owner, 2026-12-23)', () => {
   /** Whether `name` is listed under `view`. */
-  const listed = (view: ProviderView, name: string): boolean =>
-    library
+  const listed = (view: ProviderView, name: string, from = library): boolean =>
+    from
       .list(view)
       .some(
         (entry) => entry.uri === `mcp-abap://library/workaround/${name}.js`,
@@ -234,11 +257,16 @@ describe('a script none of whose routes runs here is not listed (owner, 2026-12-
         assert.equal(listed(sql, 'read-field-catalog'), true);
         assert.equal(listed(rfc, 'read-field-catalog'), true);
         assert.equal(listed(temporary, 'read-field-catalog'), true);
-        // read-class-enhancement: RFC or the class, no tool of its own.
-        assert.equal(listed(bare, 'read-class-enhancement'), false);
-        assert.equal(listed(sql, 'read-class-enhancement'), false);
-        assert.equal(listed(rfc, 'read-class-enhancement'), true);
-        assert.equal(listed(temporary, 'read-class-enhancement'), true);
+        // RFC or the class, no tool of its own.
+        assert.equal(listed(bare, 'read-class-enhancement', rfcOrClass), false);
+        assert.equal(listed(sql, 'read-class-enhancement', rfcOrClass), false);
+        assert.equal(listed(rfc, 'read-class-enhancement', rfcOrClass), true);
+        assert.equal(
+          listed(temporary, 'read-class-enhancement', rfcOrClass),
+          true,
+        );
+        // As shipped, ADT serves it: listed with none of the three.
+        assert.equal(listed(bare, 'read-class-enhancement'), true);
         // A script with no @route is not judged by its routes.
         const analysis = library
           .list(bare)
@@ -274,7 +302,6 @@ describe('every library catalog fits one answer', () => {
   });
 
   it('gives each script its purpose, args, run and where its header is read whole', async () => {
-    // Temporary objects allowed: read-class-enhancement's one route runs, so it is listed.
     const view = await viewOf({
       set: compactSet,
       dataTools: true,
@@ -391,7 +418,7 @@ describe('what a run of a script does on this server', () => {
         rfcOf(['RPY_PROGRAM_READ']),
       );
       const here = hereOf(
-        blockOf(textOf(WORKAROUND, view), 'read-class-enhancement'),
+        blockOf(textOf(WORKAROUND, view, rfcOrClass), 'read-class-enhancement'),
       );
       assert.equal(
         here,
@@ -408,7 +435,9 @@ describe('what a run of a script does on this server', () => {
       library,
     });
     assert.equal(
-      hereOf(blockOf(textOf(WORKAROUND, view), 'read-class-enhancement')),
+      hereOf(
+        blockOf(textOf(WORKAROUND, view, rfcOrClass), 'read-class-enhancement'),
+      ),
       '- Here it creates a temporary class in $TMP under the prefix ZCL_TMP_, runs it to read, and deletes it at the end.',
     );
     // With the SQL read the documentation is read by SQL: the later route never runs.
@@ -424,12 +453,19 @@ describe('what a run of a script does on this server', () => {
     assert.equal(view.temporaryObjects.allowed, false);
     // Its routes are RPY_PROGRAM_READ over RFC and the temporary class: neither runs here.
     assert.equal(
-      textOf(WORKAROUND, view).includes('## read-class-enhancement'),
+      textOf(WORKAROUND, view, rfcOrClass).includes(
+        '## read-class-enhancement',
+      ),
       false,
     );
     const overRfc = withRfc(view, rfcOf(['RPY_PROGRAM_READ']));
     assert.equal(
-      hereOf(blockOf(textOf(WORKAROUND, overRfc), 'read-class-enhancement')),
+      hereOf(
+        blockOf(
+          textOf(WORKAROUND, overRfc, rfcOrClass),
+          'read-class-enhancement',
+        ),
+      ),
       '- Here it reads only, over RFC with RPY_PROGRAM_READ.',
     );
   });
@@ -459,7 +495,7 @@ describe('what a run of a script does on this server', () => {
       await viewOf({ set: compactSet, dataTools: true, library }),
       rfcOf(['RPY_PROGRAM_READ']),
     );
-    const found = library
+    const found = rfcOrClass
       .scriptInterfaces?.(view)
       .find((each) => each.uri.endsWith('/read-class-enhancement.js'));
     assert.equal(
@@ -478,7 +514,7 @@ describe('what a run of a script does on this server', () => {
       set: compactReadOnlySet,
       dataTools: true,
       temporaryObjects: true,
-      library,
+      library: rfcOrClass,
     });
     try {
       const answer = await client.call('HandlerScript', {

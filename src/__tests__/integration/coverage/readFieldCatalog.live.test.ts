@@ -12,8 +12,9 @@
  *
  * The routes, one case each, as the server's options give them:
  *
- * - ADT and SQL (`--profile=full`, the data tools on, no temporary objects,
- *   no RFC): the field list by `GetDdicFields`, the dictionary facts by the
+ * - ADT and SQL (the full profile's data tools, no temporary objects, no RFC;
+ *   the script's text run as a script of one's own, as no library workaround
+ *   script is served without `--allow-workaround`): the field list by `GetDdicFields`, the dictionary facts by the
  *   SQL read; the offsets said unread, first, with why and how;
  * - the temporary class (`--allow-workaround`), full and compact: the
  *   same, and the offsets from `DDIF_FIELDINFO_GET` in one helper class,
@@ -78,12 +79,17 @@ import {
 import { member } from './ownObjects';
 import {
   oneRun,
+  resourceRead,
   rfcConfText,
+  rfcDestination,
   scriptCall,
   scriptDestinationArgs,
+  scriptText,
 } from './workaroundScripts';
 
 const SCRIPT_URI = 'mcp-abap://library/workaround/read-field-catalog.js';
+/** The route where no class is allowed: run as a script of one's own (`scriptText`). */
+const SQL_ALONE = 'adt+sql';
 const STRUCTURE = 'FAGL_FC_DOCUMENTS';
 const TABLE = 'VBAP';
 /** The classes named `ZCL_TMP_*` in the package the server creates its temporary classes in, by TADIR, with their authors. */
@@ -97,12 +103,7 @@ function launched(
   return launchStdio({
     set,
     kind: 'onprem',
-    // The workaround scripts are served only under --allow-workaround.
-    args: [
-      ...scriptDestinationArgs(false),
-      ...extra.filter((flag) => flag !== '--allow-workaround'),
-      '--allow-workaround',
-    ],
+    args: [...scriptDestinationArgs(false), ...extra],
     logOn: testConnectionLogOn,
   });
 }
@@ -167,9 +168,10 @@ interface Ran {
   readonly data: unknown[];
 }
 
-/** The parts of a `data_stored`, read back with `ReadResource`: the data's items, in order. */
+/** The parts of a `data_stored`, read back as `binary` reads a resource: the data's items, in order. */
 async function storedData(
   server: LaunchedServer,
+  binary: 'core' | 'compact',
   stored: unknown,
 ): Promise<unknown[]> {
   const resources = member(stored, 'resources');
@@ -179,8 +181,9 @@ async function storedData(
   const items: unknown[] = [];
   for (const resource of resources) {
     const uri = String(member(resource, 'uri'));
+    const [tool, args] = resourceRead(binary, uri);
     const read: unknown = JSON.parse(
-      textOf(`ReadResource ${uri}`, await server.call('ReadResource', { uri })),
+      textOf(`${tool} ${uri}`, await server.call(tool, args)),
     );
     const part: unknown = JSON.parse(String(member(read, 'text')));
     if (Array.isArray(part)) items.push(...part);
@@ -197,12 +200,15 @@ async function ran(
   object: string,
 ): Promise<Ran> {
   const wireBefore = wireLines(server);
-  const [tool, runArgs] = scriptCall(set === 'compact' ? 'compact' : 'core', {
-    script_uri: SCRIPT_URI,
+  const binary = set === 'compact' ? 'compact' : 'core';
+  const [tool, runArgs] = scriptCall(binary, {
+    ...(route === SQL_ALONE
+      ? { script: scriptText(binary, 'read-field-catalog') }
+      : { script_uri: SCRIPT_URI }),
     args: { objects: [object] },
   });
   const run: unknown = oneRun(
-    set === 'compact' ? 'compact' : 'core',
+    binary,
     JSON.parse(textOf(`${tool} ${object}`, await server.call(tool, runArgs))),
   );
   assertEquals(
@@ -215,7 +221,7 @@ async function ran(
   const data =
     stored === undefined
       ? member(result, 'data')
-      : await storedData(server, stored);
+      : await storedData(server, binary, stored);
   if (!Array.isArray(data)) {
     throw new Error(`${object}: no data: ${JSON.stringify(result)}`);
   }
@@ -429,7 +435,7 @@ liveSuite(['onprem'], 'read-field-catalog on every route', () => {
 
   it('ADT and SQL: the list and the dictionary facts; the offsets said first as unread, with why and how', async () => {
     if (!runsHere()) return;
-    const { structure, table } = await bothObjects('full', [], 'adt+sql');
+    const { structure, table } = await bothObjects('full', [], SQL_ALONE);
     for (const [run, name] of [
       [structure, STRUCTURE],
       [table, TABLE],
@@ -442,7 +448,7 @@ liveSuite(['onprem'], 'read-field-catalog on every route', () => {
       assertEquals(
         { why: member(unread[0], 'why'), how: member(unread[0], 'how') },
         {
-          why: "no table holds them; DDIF_FIELDINFO_GET over RFC: the run's connection is no RFC one; a temporary helper class: the server allows no temporary objects",
+          why: `no table holds them; DDIF_FIELDINFO_GET over RFC: ${rfcDestination() ? 'rfc.allow does not list it' : "the run's connection is no RFC one"}; a temporary helper class: the server allows no temporary objects`,
           how: 'an RFC destination (--connection-type=rfc) whose rfc.allow lists DDIF_FIELDINFO_GET, or start the server with --allow-workaround',
         },
       );
@@ -518,7 +524,7 @@ liveSuite(['onprem'], 'read-field-catalog on every route', () => {
       fs.writeFileSync(conf, rfcConfText('core', 'read-field-catalog'));
       const { structure, table } = await bothObjects(
         'full',
-        [`--conf=${conf}`],
+        [`--conf=${conf}`, '--allow-workaround'],
         'adt+sql+rfc',
       );
       assertWhole(structure, STRUCTURE, ['adt', 'sql', 'rfc']);

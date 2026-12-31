@@ -303,6 +303,26 @@ export function answered(step: string, answer: LiveAnswer): unknown {
   return JSON.parse(answer.text);
 }
 
+/**
+ * The code of a workaround script as it lies in the library, run as a script
+ * of one's own (`script`, not `script_uri`). Its SQL route alone can only
+ * run so: the server serves the library's workaround scripts under
+ * `--allow-workaround`, and that flag allows the temporary class too, so
+ * `--enable-data-tools` alone is where a run has the SQL read and no class.
+ */
+export function scriptText(binary: Binary, name: string): string {
+  return readFileSync(
+    path.join(
+      repositoryRoot(__dirname),
+      `script-library/scripts/workaround/${binary}/${name}.js`,
+    ),
+    'utf8',
+  );
+}
+
+/** The flags under which a run has the SQL read and no temporary class (`scriptText`). */
+export const SQL_ALONE_FLAGS = ['--enable-data-tools'] as const;
+
 /** The library URI of a workaround script. */
 export function scriptUri(name: string): string {
   return `mcp-abap://library/workaround/${name}.js`;
@@ -359,15 +379,22 @@ export async function finished(
   return member(run, 'result');
 }
 
+/** The call that reads the session resource `uri` on `binary`. */
+export function resourceRead(
+  binary: Binary,
+  uri: unknown,
+): readonly [tool: string, args: Record<string, unknown>] {
+  return binary === 'compact'
+    ? ['HandlerResource', { action: 'read', uri }]
+    : ['ReadResource', { uri }];
+}
+
 /** A session resource the run wrote, as JSON. */
 export async function resource(
   started: ScriptServer,
   uri: unknown,
 ): Promise<unknown> {
-  const [tool, args] =
-    started.binary === 'compact'
-      ? (['HandlerResource', { action: 'read', uri }] as const)
-      : (['ReadResource', { uri }] as const);
+  const [tool, args] = resourceRead(started.binary, uri);
   const read = answered(
     `${tool} ${String(uri)}`,
     await call(started, tool, args),
@@ -375,19 +402,53 @@ export async function resource(
   return JSON.parse(String(member(read, 'text')));
 }
 
+/** The facts of an answer: its `summary`, or, where a script stores its result itself, the answer. */
+export function factsOf(result: unknown): unknown {
+  return member(result, 'summary') ?? result;
+}
+
 /**
- * The units of `field` the result holds: the list itself when the answer
- * carries it, else every unit of that field its index resources list, each
- * read from its resource.
+ * The `data` of a `{ summary, data }` answer, read back from the resources
+ * the run placed it in where it was above the server's bound
+ * (`data_stored`): a list's parts one after the other, an object's members
+ * together. An item the store refused fails the case.
+ */
+async function dataOf(
+  started: ScriptServer,
+  result: unknown,
+): Promise<unknown> {
+  const stored = member(result, 'data_stored');
+  if (stored === undefined) return member(result, 'data');
+  assert.equal(member(stored, 'refused'), undefined, JSON.stringify(stored));
+  const parts = member(stored, 'resources');
+  assert.ok(Array.isArray(parts), JSON.stringify(stored));
+  const read: unknown[] = [];
+  for (const part of parts) {
+    read.push(await resource(started, member(part, 'uri')));
+  }
+  return read.every(Array.isArray) ? read.flat() : Object.assign({}, ...read);
+}
+
+/** `field` of an answer's data: the data itself where it is the list, else its member of that name. */
+function fieldOf(data: unknown, field: string): unknown {
+  return Array.isArray(data) ? data : member(data, field);
+}
+
+/**
+ * The units of `field` the result holds: those of its `data`; where a
+ * script stores its result itself, every unit of that field its index
+ * resources list, each read from its resource.
  */
 export async function unitsOf(
   started: ScriptServer,
   result: unknown,
   field: string,
 ): Promise<unknown[]> {
-  const inline = member(result, field);
-  if (Array.isArray(inline)) return inline;
-  if (inline !== undefined && typeof inline === 'object') return [inline];
+  if (member(result, 'summary') !== undefined) {
+    const held = fieldOf(await dataOf(started, result), field);
+    if (Array.isArray(held)) return held;
+    return held === undefined ? [] : [held];
+  }
   const parts = member(result, 'resources');
   if (!Array.isArray(parts)) return [];
   const read: unknown[] = [];
@@ -430,11 +491,11 @@ export function assertCarriedInline(
 ): void {
   const bytes = bytesOf(units);
   if (bytes >= SMALL_ANSWER_BYTES) return;
-  const inline = member(result, field);
+  const inline = fieldOf(member(result, 'data'), field);
   assert.ok(
     Array.isArray(inline) ||
       (inline !== undefined && typeof inline === 'object'),
-    `a small answer carries its ${field} inline: ${units.length} unit(s) of ${bytes} bytes in all, answered only as ${JSON.stringify({ stored_in: member(result, 'stored_in'), counts: member(result, 'counts') })}`,
+    `a small answer carries its ${field} inline: ${units.length} unit(s) of ${bytes} bytes in all, answered only as ${JSON.stringify(result)}`,
   );
 }
 
@@ -650,12 +711,13 @@ export async function logTemporaryClasses(
 
 /** The helper class a run names, and that it says it was deleted. */
 export function assertHelperDeleted(result: unknown, prefix: string): void {
-  const name = member(result, 'class_name');
+  const facts = factsOf(result);
+  const name = member(facts, 'class_name');
   assert.ok(
     typeof name === 'string' && name.startsWith(prefix),
     JSON.stringify(result),
   );
-  assert.equal(member(result, 'deleted'), true, JSON.stringify(result));
+  assert.equal(member(facts, 'deleted'), true, JSON.stringify(result));
 }
 
 /**
@@ -732,9 +794,4 @@ export async function indexEntries(
     entries.push(...listed.filter((unit) => member(unit, 'of') === field));
   }
   return entries;
-}
-
-/** The tool a binary runs a script with. */
-export function runTool(binary: Binary): string {
-  return TOOLS[binary].run;
 }

@@ -93,9 +93,9 @@ of your own: [Your own profiles, prompts and guides](OWN_PROFILES_PROMPTS_GUIDES
   `SVRS_GET_VERSION_DIRECTORY_46`, `SVRS_GET_REPS_FROM_OBJECT`, `SVRS_GET_VERSION_REPS_40`,
   `SVRS_GET_VERSION_DTED_40` and `SVRS_GET_VERSION_DOMD_40`;
   the library script `workaround/read-version-history.js` does it in one run), and a class
-  enhancement's code, which ADT does not serve (`class-enhancement`: its …E, …EIMP and …EMnnn
-  includes found in `TRDIR` and read with `READ REPORT`, by the enhancement or by the class it
-  enhances; `workaround/read-class-enhancement.js`). The include read (`GetInclude`, compact `HandlerRead` `INCLUDE`) reads an include named by more than 30 characters — ADT refuses such a name before reading it, `500` `SADT_RESOURCE 028` — from its version history: the active source from the list's `00000` entry, the inactive one from `99999` (else `00000`), the answer marked `read_from`. Where the list holds no such entry, for the working area and the metadata, it answers `ADT_INCLUDE_NAME_TOO_LONG`: whether the include exists (`WB_VERSIONING 001`: absent), and for one that exists or is open the ways to its source — the version history tools of its family, `RPY_PROGRAM_READ` from a script, and this script. Its helper class needs the class tools: `--set rw` serves them to the model; under `--set ro` a library workaround script gets them only with `--allow-workaround`, for its own temporary class. Where a
+  enhancement's code (`class-enhancement`: its …E, …EIMP and …EMnnn includes, each read over ADT from
+  its version history, or found in `TRDIR` and read with `READ REPORT`, by the enhancement or by the
+  class it enhances; `workaround/read-class-enhancement.js`). The include read (`GetInclude`, compact `HandlerRead` `INCLUDE`) reads an include named by more than 30 characters — ADT refuses such a name before reading it, `500` `SADT_RESOURCE 028` — from its version history: the active source from the list's `00000` entry, the inactive one from `99999` (else `00000`), the answer marked `read_from`. Where the list holds no such entry, for the working area and the metadata, it answers `ADT_INCLUDE_NAME_TOO_LONG`: whether the include exists (`WB_VERSIONING 001`: absent), and for one that exists or is open the ways to its source — the version history tools of its family, `RPY_PROGRAM_READ` from a script, and this script. Its helper class needs the class tools: `--set rw` serves them to the model; under `--set ro` a library workaround script gets them only with `--allow-workaround`, for its own temporary class. Where a
   tool already covers the work — a table read (the data hints name the SQL read, customizing kept
   in plain tables included), short dumps, text elements, system messages, the SAP Gateway error
   log — there is no workaround; the tool hint names it. The data tools are off by default, though,
@@ -315,7 +315,8 @@ data }`: `summary` what the task needs, `data` the rest. The run measures the an
 server's threshold (`--script-answer-max-kb`): at or below it the model gets it whole; above it the
 model gets the `summary` and `data_stored`, the session resources that hold the `data`, read with
 `ReadResource`. A script stores a resource itself only for what another script reads next. The
-analysis and workaround scripts not yet reworked to that answer still store what they read in session
+analysis scripts and four of the workaround scripts (`read-callers`, `read-enhancements`,
+`read-program-enhancements`, `search-exit-callers-in-source`) still store what they read in session
 resources and answer `stored_in` (one sentence: "Stored in N resources of this session; read <URI>
 first."), `resources` (each resource it wrote, `{ uri, holds }`, its URI always in the answer's
 text), `next` (the steps that read on: `{ read: <uri>, for }`, or `{ run: <script URI>, args, for }`
@@ -1163,7 +1164,7 @@ Run it before an ATC run: ATC checks the active version.
 ### workaround
 
 Seventeen scripts, each in a core and a compact version: `read-class-enhancement`, the worked example of
-the helper-class workaround (`mcp-abap://guide/workaround/helper-class` names it where the library
+the helper-class workaround, taken where ADT does not read the includes (`mcp-abap://guide/workaround/helper-class` names it where the library
 serves it); `read-version-history`, the executable form of the version-history workaround
 (`mcp-abap://guide/workaround/version-history` names it where the library serves it);
 `read-application-logs` and `background-jobs` (named by `workaround/logs`), `read-documentation` and
@@ -1191,20 +1192,21 @@ stopped run left. Without the permission, and without another way, a script says
 the parameter or the module — and creates nothing. ABAP Cloud has no local package, so there is no
 temporary class there, and these scripts are not listed there.
 
-Each stores its result unit by unit — one job, one log, one document, one object, one request, one
-text, one screen, one version list or code read — each a resource of this session (JSON), so a broad read is
-never refused whole by the store's bound of one resource; and an index resource lists every unit as
-`{ of, unit, holds, uri }`: the result's field it belongs to, its name, one line saying what it holds,
-its resource. It answers only the index in `resources` (in parts, each listing its `first` to `last`
-unit, when the store refuses it whole), `next` — read it with `ReadResource`, then the units you
-need —, `counts` (the length of each list), `stored` (the units stored), `routes`, and its
-helper class. `incomplete` is there only where an SQL read served fewer rows than SAP counts, one line for
-each such read: the result is then not all there is, and an object asked for is never said not to
-exist because of it. Where the helper class could not be deleted, what was read is answered all the
-same, with `deleted: false`, the reason in `delete_failed` and the name in `class_name`: the class is
-still there. A unit the store refuses alone (its bound, which the server's operator sets) is named in
-`refused` with the store's words, and in the index; the other units are stored. The result each
-section below describes is the units put back in their fields.
+Most answer `{ summary, data }` ([What a script answers](#what-a-script-answers)): `summary` opens with
+`unread`, only where something was not read — each entry says what and why, and some say how to have
+it read — and holds the facts of the run and the count of the units; `data` holds the units
+themselves. The run places a `data` above the server's threshold in session resources, never the
+script. `read-callers`, `read-enhancements`, `read-program-enhancements` and
+`search-exit-callers-in-source` still store their result unit by unit: each unit a resource (JSON),
+and an index resource that lists every unit as `{ of, unit, holds, uri }`; they answer the index in
+`resources`, `next`, `counts`, `stored` and the facts of the run, a unit the store refuses alone is
+named in `refused`, and the result their sections describe is the units put back in their fields.
+
+`incomplete` is there only where an SQL read served fewer rows than SAP counts, one line for each
+such read: the result is then not all there is, and an object asked for is never said not to exist
+because of it. Where the helper class could not be deleted, what was read is answered all the same,
+with `deleted: false`, the reason in `delete_failed` and the name in `class_name`: the class is still
+there.
 
 Each script's args, with their types, and what it returns are in its block below and in its
 `ListResources` description, one line from its header.
@@ -1212,49 +1214,41 @@ Each script's args, with their types, and what it returns are in its block below
 #### read-class-enhancement
 
 Answers: the code of a class enhancement (an enhancement implementation of a class: its pre-,
-post- and overwrite methods, its added attributes and methods), which ADT does not serve. Use it when
-an analysis needs that code; `development` and `corpus` list such an enhancement as a gap
-`enhancement_unread`.
+post- and overwrite methods, its added attributes and methods), by its name or by the class it
+enhances. Use it when an analysis needs that code; `development` and `corpus` list such an
+enhancement as a gap `enhancement_unread`.
 
-It is the worked example of the helper-class workaround: it creates a temporary class
-(the server's prefix, `RCE_` and 8 hex digits) implementing `if_oo_adt_classrun`, whose
-`main` finds every include of each enhancement — in `TRDIR`, the include named after it, padded
-with `=` to 30 characters and followed by `E`, and every include whose name continues it: `EIMP`
-(the method bodies), `EM001`, `EM002`, … (one per enhanced method) — reads each with
-`READ REPORT` and writes its lines out; activates it; runs it and takes the lines from its console
-output; and deletes the class at the end, also when a step failed — an error then says whether the
-class was deleted, and names it when it was not. The class runs as your user.
+The code lies in includes named after the enhancement, padded with `=` to 30 characters: `E`
+(declarations and hooks), `EIMP` (method bodies, where there are any) and one `EMnnn` per method it
+adds. `E` and `EIMP` name each `EMnnn` in an `INCLUDE` statement, and the script reads those named:
+their numbers may have gaps (measured on premise, 2026-12-31). The routes, in order:
 
-Where the run's RFC destination allows `RPY_PROGRAM_READ` (`mcp.rfc`), no class is created: each
-include is read with that module (route `rfc`). The includes are those `TRDIR` lists under the `E`
-include's name, by the SQL read where it is served — one the module does not find is `missing`;
-without the SQL read the script reads `E` and `EIMP` where they are there, then `EM001`, `EM002`,
-… until the module answers that one is not there (its exception `NOT_FOUND`); any other failure of
-the module is an error. Given a `class`, its enhancements are found by the class's where-used list
-(`GetWhereUsed`, compact `HandlerSearch` `where_used`), ADT before the tables as the library's
-routes go, and the SQL read of `ENHOBJ` is not asked (2026-12-29):
-each class enhancement (`ENHO/XH`) it names is kept where the module finds its `E` include and its
-`EIMP` makes it a friend of the class (`CLASS <class> DEFINITION LOCAL FRIENDS`), as SAP writes it
-for a class enhancement — another class's enhancement that only uses the class is left out.
+1. **`adt`**: ADT refuses a read by a name of this length but serves each include's version history;
+   the active source is its version 0 (`GetObjectVersions` and `GetObjectVersionSource`, compact
+   `HandlerRead` `versions` and `version_source`). No class is created.
+2. **`rfc`**: where ADT could not give them and the run's RFC destination allows `RPY_PROGRAM_READ`,
+   the same includes with that module. Any failure of it but `NOT_FOUND` is an error.
+3. **`temporary-class`**: else a temporary class (the server's prefix, `RCE_` and 8 hex digits)
+   implementing `if_oo_adt_classrun`, whose `main` finds the includes in `TRDIR`, reads each with
+   `READ REPORT` and writes its lines out; it runs as your user and is deleted at the end, also when
+   a step failed — an error then says whether it was deleted, and names it when it was not.
 
 - **`enhancement`**: the enhancement implementation's name; all its includes are read.
-- **`class`**: instead, the enhanced class: its active class enhancements (`ENHOBJ` with
-  `ENHHEADER`, tool `CLASENH`) are found — over RFC by its where-used list (above); else by SQL
-  where the SQL read is served (`GetSqlQuery`, compact `HandlerGetData`), which creates no class
-  when there is none; else by the same `SELECT` inside the helper class — and each is read whole.
+- **`class`**: instead, the enhanced class. Its active class enhancements are those its where-used
+  list names (`GetWhereUsed`, compact `HandlerSearch` `where_used`) and whose includes say they
+  enhance it; another class's enhancement that only uses the class is left out. An enhancement whose
+  includes name no class, as one that only adds methods, is decided by `ENHOBJ` with the SQL read;
+  where that is not served it is read and named in `unread` as open. With the temporary class the
+  enhancements are the rows of `ENHOBJ` with `ENHHEADER`, tool `CLASENH`, by the SQL read or inside
+  the class.
 - Example: `{ enhancement: 'ZMY_CLASS_ENHANCEMENT' }`, or `{ class: 'ZCL_MY_CLASS' }`.
 
-It returns `{ class?, found_by?, enhancements, absent?, note?, includes, routes, class_name?,
-deleted?, delete_failed?, incomplete? }`:
-each include as `{ enhancement, include, lines }` (its lines as `READ REPORT` or `RPY_PROGRAM_READ`
-read them) or
-`{ enhancement, include, missing }`, in name order; `absent` names an enhancement with no
-include; with `class`, `found_by` says whether SQL, the where-used list or the helper class found
-the enhancements, and
-`note` says when the class has none; `routes` names the routes taken, in their
-order: `adt` (the class's where-used list), `sql` (the enhancements or the includes listed), then
-`rfc` or `temporary-class` for the code.
-An enhancement given by name with no include is an error.
+`data` lists the includes in name order, each `{ enhancement, include, lines }` or
+`{ enhancement, include, missing }`. `summary`: `{ unread?, incomplete?, absent?, class?, found_by?,
+enhancements, note?, routes, class_name?, deleted?, delete_failed?, includes }`; `absent` names an
+enhancement with no include; with `class`, `found_by` says what found the enhancements
+(`where-used`, `sql`, `class`), and `note` says when the class has none. An enhancement given by name
+with no include is an error.
 
 #### read-version-history
 
@@ -1266,7 +1260,9 @@ or list versions whose content SAP refuses (a data element's or a domain's).
 
 The version directory (`VRSD`) is read with the SQL read where it is served, and one version of a
 program include over RFC with `SVRS_GET_VERSION_REPS_40` where allowed: then no class is created
-(route `sql` or `sql+rfc`). Everything else runs inside a temporary class
+(route `sql` or `sql+rfc`). The table holds the stored versions alone: the active version (0), a
+version being changed and versions kept in old source objects are not in it, and the answer says so
+first, in `unread`, with the tool that lists the active one. The numbers are those SAP lists. Everything else runs inside a temporary class
 (the server's prefix, `RVH_` and 8 hex digits) implementing `if_oo_adt_classrun`: it creates
 the class, activates it, runs it, takes the result from its console output, and deletes the class
 at the end, also when a step failed — an error then says whether the class was deleted, and names
@@ -1303,8 +1299,9 @@ it when it was not. The class runs as your user. Its `main`:
 - Example: `{ name: 'ZMY_CLASS_ENHANCEMENT', type: 'ENHO', version: 1 }`, or
   `{ name: 'ZMY_DOMAIN', type: 'DOMA', version: 'active' }`.
 
-It returns `{ name, type, versions, note?, code?, enhancement?, definition?, routes, class_name?,
-deleted?, delete_failed? }` (`routes` `sql`, `sql` and `rfc`, or `temporary-class`):
+`data` is `{ versions, code?, enhancement?, definition? }`; `summary` `{ unread?, name, type, note?,
+routes, class_name?, deleted?, delete_failed?, versions }` (`versions` their count; `routes` `sql`,
+`sql` and `rfc`, or `temporary-class`):
 
 - `versions`: each version's number, request, author, date and time. Where the version directory lists
   none, it is an empty list and a `note` that says so, not an error; a `version` asked for is read also
@@ -1342,7 +1339,8 @@ and their state, `DOKTL` for the lines; both reads side by side) and creates not
 calls `DOCU_GET` for each document inside a temporary class (the server's prefix, `RDO_` and 8 hex digits
 by default), runs it and deletes it at the end, also when a step failed. Either way the version is
 the newest active one (state `A` or `O`), as `DOCU_GET` picks it; a document with no active version
-is answered `missing`.
+is answered `missing`. Only the language asked is read: `missing` says `no document in language …`,
+and the document may exist in another.
 
 - **`documents`** (optional): each `{ id, object, language?, type? }` — `id` the document class (`DE`
   data element, `FU` function module, `CL` class, `NA` message long text, …), `object` its name as
@@ -1357,7 +1355,8 @@ is answered `missing`.
   refused before it starts.
 - Example: `{ language: 'E', documents: [{ id: 'DE', object: 'ZMY_DATA_ELEMENT' }], messages: [{ class: 'ZMY_MESSAGES', number: 1 }] }`.
 
-It returns `{ documents, routes, class_name?, deleted?, delete_failed?, incomplete? }`: each document
+`summary` is `{ unread?, incomplete?, routes, class_name?, deleted?, delete_failed?, documents }`
+(`documents` their count), `data` the documents: each
 as asked, in order, one asked for twice once —
 `{ id, object, language, type, version, state?, lines }`, each line its paragraph format (two
 characters) and its text, or `{ id, object, language, missing }` with the reason. A document
@@ -1494,7 +1493,8 @@ message whose text the BAPI leaves empty is built from its class, number and var
 - **`language`** (optional): the one-letter SAP language key of the message texts.
 - Example: `{ object: 'ZMY_OBJECT', from: '2026-12-14' }`.
 
-It returns `{ logs, routes, class_name?, deleted?, delete_failed?, incomplete?, detail_refused? }`: each log `{ number, object, subobject,
+`summary` is `{ unread?, incomplete?, detail_refused?, routes, class_name?, deleted?, delete_failed?,
+logs }` (`logs` their count), `data` the logs: each `{ number, object, subobject,
 external_id, time, user, transaction, program, message_count }` with its `messages` in order, each
 `{ type, message, text }`, and `unread` when fewer came than its header counts; a log asked for in
 `lognumbers` that is not there is `{ number, missing }`. A refusal of the BAPI is in `detail_refused`,
@@ -1560,7 +1560,8 @@ creates nothing. Without it, the same two SELECTs run inside a temporary class
 - **`requests`**: the transport requests or tasks.
 - Example: `{ requests: ['<request>'] }`.
 
-It returns `{ requests, routes, class_name?, deleted?, delete_failed?, incomplete? }`: each request as
+`summary` is `{ unread?, incomplete?, routes, class_name?, deleted?, delete_failed?, requests }`
+(`requests` their count), `data` the requests: each as
 asked, `{ request, keys, incomplete? }` (`incomplete`: not all of its keys may be
 there, or the request itself was not among the rows read),
 each key `{ task?, pgmid, object, name, master_type, master_name, view?, function?, language?, key }`
@@ -1694,13 +1695,14 @@ development's modification: they are counted apart, per object and in all.
 
 - **`objects`**: the changed objects, each a name in the object directory; a program also finds
   the changes logged for its includes (`MAIN_PROG`).
-- **`packages`**: instead, the packages whose objects are read (the log joined with `TADIR`).
-- **`requests`**: instead, transport requests or tasks; a task is read as its request, as the log
+- **`packages`**: the packages whose objects are read (the log joined with `TADIR`).
+- **`requests`**: transport requests or tasks; a task is read as its request, as the log
   names the request.
+- At least one of the three; given together, the answer holds what any of them finds, a change once.
 - Example: `{ objects: ['SAPMV45A'] }`, or `{ requests: ['<request>'] }`.
 
-It returns `{ objects, absent?, note_corrections, without_request, incomplete?, routes }`: each object
-`{ object_type, object, changes, note_corrections }`, each change `{ part_type, part, element_type?,
+`summary` is `{ incomplete?, absent?, note_corrections, without_request, routes, objects }` (`objects`
+their count), `data` the changed objects: each `{ object_type, object, changes, note_corrections }`, each change `{ part_type, part, element_type?,
 element?, operation, main_program?, include?, user, date, time, request?, attributes? }` by date
 and time — `part_type` and `part` the part changed (`REPS` an include, `METH` a method, `DYNP` a
 screen …), `element_type` and `element` what in it (`PU` a form, `MODL` a module of a screen's

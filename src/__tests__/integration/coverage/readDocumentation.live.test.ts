@@ -32,6 +32,7 @@ import {
   assertHelperDeleted,
   type Binary,
   col,
+  factsOf,
   finished,
   masked,
   once,
@@ -124,7 +125,7 @@ function routeCases(
     const ran = await run();
     if (ran === undefined) return;
     assert.deepEqual(
-      member(ran.result, 'routes'),
+      member(factsOf(ran.result), 'routes'),
       route.split('+'),
       JSON.stringify(ran.result),
     );

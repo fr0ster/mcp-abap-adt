@@ -1779,7 +1779,7 @@
       },
       {
         "uri": "mcp-abap://guide/workaround/class-enhancement",
-        "description": "Workaround: Read the code of a class enhancement (an enhancement implementation of a class), or of each active one of a class, which ADT does not serve: its includes read through a helper class."
+        "description": "Workaround: Read the code of a class enhancement (an enhancement implementation of a class), or of each active one of a class, which ADT does not serve as one object: it is read include by include."
       },
       {
         "uri": "mcp-abap://library/analysis",
@@ -1953,7 +1953,7 @@
       },
       {
         "name": "workaround-class-enhancement",
-        "description": "Read the code of a class enhancement (an enhancement implementation of a class), or of each active one of a class, which ADT does not serve: its includes read through a helper class. Step by step, with this server's tools."
+        "description": "Read the code of a class enhancement (an enhancement implementation of a class), or of each active one of a class, which ADT does not serve as one object: it is read include by include. Step by step, with this server's tools."
       },
       {
         "name": "support-script-generation-script",
@@ -2213,7 +2213,7 @@
       },
       {
         "name": "workaround-class-enhancement",
-        "description": "Read the code of a class enhancement (an enhancement implementation of a class), or of each active one of a class, which ADT does not serve: its includes read through a helper class. Step by step, with this server's tools."
+        "description": "Read the code of a class enhancement (an enhancement implementation of a class), or of each active one of a class, which ADT does not serve as one object: it is read include by include. Step by step, with this server's tools."
       },
       {
         "name": "support-script-generation-script",

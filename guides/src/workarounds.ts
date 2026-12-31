@@ -323,19 +323,19 @@ export const WORKAROUNDS: readonly Page[] = [
     name: 'class-enhancement',
     title: 'Read a class enhancement',
     summary:
-      'Read the code of a class enhancement (an enhancement implementation of a class), or of each active one of a class, which ADT does not serve: its includes read through a helper class.',
+      'Read the code of a class enhancement (an enhancement implementation of a class), or of each active one of a class, which ADT does not serve as one object: it is read include by include.',
     requires: [HELPER_CLASS],
     steps: [
       {
-        text: "ADT does not read a class enhancement's code. Its object (ENHO, subtype XH) is listed by the package, the where-used list and the object search, and its object properties answer; a read of the object itself fails (500, or 406 for every content type), it serves no source, and the enhancement list of the class answers none (measured on premise, 2026-12-16). Its code is in program includes named after it, padded with = to 30 characters: …E (its declarations and hooks), …EIMP (its method bodies) and one …EMnnn per method it adds.",
+        text: 'ADT does not read a class enhancement as an object. The object (ENHO, subtype XH) is listed by the package, the where-used list and the object search, and its object properties answer; a read of the object itself fails (500, or 406 for every content type), it serves no source of the whole, and the enhancement list of the class answers none (measured on premise, 2026-12-16). Its code is in program includes named after it, padded with = to 30 characters: …E (its declarations and hooks), …EIMP (its method bodies) and one …EMnnn per method it adds, each named by an INCLUDE statement of the first two; the numbers may have gaps. ADT refuses names of this length but serves the version history of each include, whose version 0 is the active source (measured on premise, 2026-12-31).',
         see: [PACKAGE_CONTENTS, WHERE_USED, SEARCH_OBJECT],
       },
       {
-        text: 'A helper class finds the includes in TRDIR (the …E include and every one whose name continues it) and reads each with READ REPORT, writing every line out. To start from the class, its active class enhancements are rows of ENHOBJ (the class as the enhanced object) with ENHHEADER, tool CLASENH.',
+        text: 'Where ADT does not give them, a helper class finds the includes in TRDIR (the …E include and every one whose name continues it) and reads each with READ REPORT, writing every line out. To start from the class, its active class enhancements are rows of ENHOBJ (the class as the enhanced object) with ENHHEADER, tool CLASENH.',
         needs: [HELPER_CLASS],
       },
       {
-        text: 'All of this in one script, by the enhancement or by the class it enhances, which stores each include as a resource of its own and deletes its helper class at the end:',
+        text: 'All of this in one script, by the enhancement or by the class it enhances, which reads the includes over ADT and creates a helper class, deleted at the end, only where ADT does not give them:',
         needs: [READ_CLASS_ENHANCEMENT],
       },
     ],

@@ -6963,7 +6963,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       script: {
         name: 'read-application-logs',
         description:
-          'Reads application logs (SLG1), which ADT does not serve, with their messages; stores each in a session resource, returns the index and counts.',
+          'Reads application logs (SLG1), which ADT does not serve, with their messages; returns { summary, data }, the logs the data.',
         input: {
           types: ['object'],
           properties: [
@@ -7075,65 +7075,60 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         output: {
           types: ['object'],
           properties: [
-            { name: 'stored_in', schema: { types: ['string'] } },
-            { name: 'resources', schema: { types: ['array'] } },
-            { name: 'next', schema: { types: ['array'] } },
-            { name: 'counts', schema: { types: ['object'] } },
-            { name: 'stored', schema: { types: ['integer'] } },
-            { name: 'refused', schema: { types: ['array'] } },
             {
-              name: 'routes',
+              name: 'summary',
               schema: {
-                types: ['array'],
-                items: { enum: ['sql', 'rfc', 'temporary-class'] },
+                types: ['object'],
+                properties: [
+                  { name: 'unread', schema: { types: ['array'] } },
+                  {
+                    name: 'routes',
+                    schema: {
+                      types: ['array'],
+                      items: { enum: ['sql', 'rfc', 'temporary-class'] },
+                    },
+                  },
+                  { name: 'class_name', schema: { types: ['string'] } },
+                  { name: 'deleted', schema: { types: ['boolean'] } },
+                  { name: 'delete_failed', schema: { types: ['string'] } },
+                  { name: 'incomplete', schema: { types: ['array'] } },
+                  { name: 'detail_refused', schema: { types: ['string'] } },
+                  { name: 'logs', schema: { types: ['integer'] } },
+                ],
+                required: ['routes', 'logs'],
               },
             },
-            { name: 'class_name', schema: { types: ['string'] } },
-            { name: 'deleted', schema: { types: ['boolean'] } },
-            { name: 'delete_failed', schema: { types: ['string'] } },
-            { name: 'incomplete', schema: { types: ['array'] } },
-            { name: 'detail_refused', schema: { types: ['string'] } },
+            { name: 'data', schema: { types: ['array'] } },
           ],
-          required: [
-            'routes',
-            'stored_in',
-            'resources',
-            'next',
-            'counts',
-            'stored',
-          ],
+          required: ['summary', 'data'],
           description:
-            "The result, JSON { logs: [{ number, object, subobject, external_id, time, user, transaction, program, message_count, messages: [{ type, message, text, variables? }], unread? } or { number, missing }], routes, class_name?, deleted?, delete_failed?, incomplete?, detail_refused? }: the logs found, each with its messages in order (the message type, the message as ID/number, its text; variables, the message's four variables, where the module answered no text); unread says that fewer messages came than the log's header counts; a log asked for in lognumbers that was not found is { number, missing }; detail_refused is the refusal of BAPI_APPLICATIONLOG_GETDETAIL, the logs that came answered beside it; routes are those the logs were read by: sql their headers and, without a class, rfc their messages; temporary-class the rest; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each application log with its messages a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+            "JSON { summary: { unread?, incomplete?, detail_refused?, routes, class_name?, deleted?, delete_failed?, logs }, data: [{ number, object, subobject, external_id, time, user, transaction, program, message_count, messages: [{ type, message, text, variables? }], unread? } or { number, missing }] }: the logs found, each with its messages in order (the message type, the message as ID/number, its text; variables, the message's four variables, where the module answered no text); unread says that fewer messages came than the log's header counts; a log asked for in lognumbers that was not found is { number, missing }; detail_refused is the refusal of BAPI_APPLICATIONLOG_GETDETAIL, the logs that came answered beside it; routes are those the logs were read by: sql their headers and, without a class, rfc their messages; temporary-class the rest; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. logs in the summary is the number of entries in data; unread names, first, each entry that was not read or not whole, with why.",
         },
         outputSource: {
           type: 'object',
           description:
-            "The result, JSON { logs: [{ number, object, subobject, external_id, time, user, transaction, program, message_count, messages: [{ type, message, text, variables? }], unread? } or { number, missing }], routes, class_name?, deleted?, delete_failed?, incomplete?, detail_refused? }: the logs found, each with its messages in order (the message type, the message as ID/number, its text; variables, the message's four variables, where the module answered no text); unread says that fewer messages came than the log's header counts; a log asked for in lognumbers that was not found is { number, missing }; detail_refused is the refusal of BAPI_APPLICATIONLOG_GETDETAIL, the logs that came answered beside it; routes are those the logs were read by: sql their headers and, without a class, rfc their messages; temporary-class the rest; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each application log with its messages a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+            "JSON { summary: { unread?, incomplete?, detail_refused?, routes, class_name?, deleted?, delete_failed?, logs }, data: [{ number, object, subobject, external_id, time, user, transaction, program, message_count, messages: [{ type, message, text, variables? }], unread? } or { number, missing }] }: the logs found, each with its messages in order (the message type, the message as ID/number, its text; variables, the message's four variables, where the module answered no text); unread says that fewer messages came than the log's header counts; a log asked for in lognumbers that was not found is { number, missing }; detail_refused is the refusal of BAPI_APPLICATIONLOG_GETDETAIL, the logs that came answered beside it; routes are those the logs were read by: sql their headers and, without a class, rfc their messages; temporary-class the rest; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. logs in the summary is the number of entries in data; unread names, first, each entry that was not read or not whole, with why.",
           properties: {
-            stored_in: { type: 'string' },
-            resources: { type: 'array' },
-            next: { type: 'array' },
-            counts: { type: 'object' },
-            stored: { type: 'integer' },
-            refused: { type: 'array' },
-            routes: {
-              type: 'array',
-              items: { enum: ['sql', 'rfc', 'temporary-class'] },
+            summary: {
+              type: 'object',
+              properties: {
+                unread: { type: 'array' },
+                routes: {
+                  type: 'array',
+                  items: { enum: ['sql', 'rfc', 'temporary-class'] },
+                },
+                class_name: { type: 'string' },
+                deleted: { type: 'boolean' },
+                delete_failed: { type: 'string' },
+                incomplete: { type: 'array' },
+                detail_refused: { type: 'string' },
+                logs: { type: 'integer' },
+              },
+              required: ['routes', 'logs'],
             },
-            class_name: { type: 'string' },
-            deleted: { type: 'boolean' },
-            delete_failed: { type: 'string' },
-            incomplete: { type: 'array' },
-            detail_refused: { type: 'string' },
+            data: { type: 'array' },
           },
-          required: [
-            'routes',
-            'stored_in',
-            'resources',
-            'next',
-            'counts',
-            'stored',
-          ],
+          required: ['summary', 'data'],
         },
         tags: [
           {
@@ -7146,7 +7141,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'calls', text: '[RuntimeRunClass]' },
           { name: 'calls', text: '[DeleteClass]' },
           { name: 'calls', text: '[GetSqlQuery]' },
-          { name: 'calls', text: 'WriteResource' },
           { name: 'rfc', text: '[BAPI_APPLICATIONLOG_GETDETAIL]' },
           {
             name: 'route',
@@ -7163,7 +7157,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'group', text: 'workaround' },
         ],
       },
-      calls: [{ tool: 'WriteResource' }],
+      calls: [],
       callsWhenServed: [
         'CreateClass',
         'UpdateClass',
@@ -7212,8 +7206,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
     pieces: {
       uri: 'mcp-abap://library/workaround/read-application-logs.js',
       signature:
-        'read-application-logs(lognumbers?: string[], object?, subobject?, external_id?, from?, to?, user?, language?; give lognumbers, or object) → { stored_in: string, resources, next, counts, stored: integer, refused, routes, class_name: string, deleted: boolean, delete_failed: string, incomplete, detail_refused: string } — Reads application logs (SLG1), which ADT does not serve, with their messages; stores each in a session resource, returns the index and counts.',
-      bytes: 33027,
+        'read-application-logs(lognumbers?: string[], object?, subobject?, external_id?, from?, to?, user?, language?; give lognumbers, or object) → { summary, data } — Reads application logs (SLG1), which ADT does not serve, with their messages; returns { summary, data }, the logs the data.',
+      bytes: 28086,
       block:
         '## read-application-logs\n\nReads application logs (SLG1) with their messages, by log number or by log object, subobject, external number, date and user.\n\nAnswers: application logs (SLG1) with their messages, which SAP stores compressed.\n\n- Args: lognumbers?: string[], object?: string, subobject?: string, external_id?: string, from?: string, to?: string, user?: string, language?: string; give lognumbers, or object',
       run: {
@@ -7532,7 +7526,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       script: {
         name: 'read-class-enhancement',
         description:
-          'Reads the code of class enhancements, which ADT does not serve — every include of each: E, EIMP and each EMnnn — by enhancement or by the class they enhance; stores each include in a session resource, returns the index.',
+          'Reads the code of class enhancements — every include of each: E, EIMP and each EMnnn — by enhancement or by the class they enhance; returns { summary, data }, the includes the data.',
         input: {
           types: ['object'],
           properties: [
@@ -7555,12 +7549,12 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           ],
           anyOf: [{ required: ['enhancement'] }, { required: ['class'] }],
           description:
-            "Reads the code of class enhancements — which ADT does not serve. Where the run's RFC destination allows RPY_PROGRAM_READ, each include is read with it, no class created: the includes listed in TRDIR by the SQL read where it is served, else E, EIMP and EM001, EM002, … in turn until one is not found. Else through a temporary helper class, only where the server allows temporary objects (--allow-workaround; else it says so and creates nothing): creates it in the package and under the name the server gives, writes its main method to find the includes of each enhancement (TRDIR: the include named after it, padded with = to 30 characters and followed by E, and every one whose name continues it — EIMP, EM001, EM002, …) and READ REPORT each, writing every line out; activates it, runs it, takes the lines from its console output, and deletes it at the end, also when a step failed. Given a class, it first finds the class's active class enhancements (ENHOBJ with ENHHEADER, tool CLASENH): over RFC, by the class's where-used list (each class enhancement it names whose E include RPY_PROGRAM_READ finds and whose EIMP makes it a friend of the class); else by SQL where the SQL read is served; else inside the helper class. The worked example of the helper-class workaround. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RCE_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there. Over RFC the module's exception NOT_FOUND ends the EMnnn includes; any other failure of the module is an error. An enhancement given by name with no include is an error.",
+            "Reads the code of class enhancements: of each, its E and EIMP includes and every method include (EMnnn) they name in an INCLUDE statement. ADT refuses these includes by name for their length but serves their version history, and the active source is read from it, no class created; given a class, its class enhancements are those its where-used list names whose includes say they enhance it; where the includes name no class, ENHOBJ decides by the SQL read, and where that is not served the enhancement is read and named as open. Where ADT does not give them, the includes are read with RPY_PROGRAM_READ where the run's RFC destination allows it, the same way; else through a temporary helper class, only where the server allows temporary objects (--allow-workaround; else it says so and creates nothing): created in the package and under the name the server gives, it finds the includes in TRDIR and, given a class, the class's active class enhancements (ENHOBJ with ENHHEADER, tool CLASENH; by the SQL read where that is served) and reads each with READ REPORT; it is deleted at the end, also when a step failed. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RCE_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there. An enhancement given by name with no include is an error.",
         },
         inputSource: {
           type: 'object',
           description:
-            "Reads the code of class enhancements — which ADT does not serve. Where the run's RFC destination allows RPY_PROGRAM_READ, each include is read with it, no class created: the includes listed in TRDIR by the SQL read where it is served, else E, EIMP and EM001, EM002, … in turn until one is not found. Else through a temporary helper class, only where the server allows temporary objects (--allow-workaround; else it says so and creates nothing): creates it in the package and under the name the server gives, writes its main method to find the includes of each enhancement (TRDIR: the include named after it, padded with = to 30 characters and followed by E, and every one whose name continues it — EIMP, EM001, EM002, …) and READ REPORT each, writing every line out; activates it, runs it, takes the lines from its console output, and deletes it at the end, also when a step failed. Given a class, it first finds the class's active class enhancements (ENHOBJ with ENHHEADER, tool CLASENH): over RFC, by the class's where-used list (each class enhancement it names whose E include RPY_PROGRAM_READ finds and whose EIMP makes it a friend of the class); else by SQL where the SQL read is served; else inside the helper class. The worked example of the helper-class workaround. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RCE_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there. Over RFC the module's exception NOT_FOUND ends the EMnnn includes; any other failure of the module is an error. An enhancement given by name with no include is an error.",
+            "Reads the code of class enhancements: of each, its E and EIMP includes and every method include (EMnnn) they name in an INCLUDE statement. ADT refuses these includes by name for their length but serves their version history, and the active source is read from it, no class created; given a class, its class enhancements are those its where-used list names whose includes say they enhance it; where the includes name no class, ENHOBJ decides by the SQL read, and where that is not served the enhancement is read and named as open. Where ADT does not give them, the includes are read with RPY_PROGRAM_READ where the run's RFC destination allows it, the same way; else through a temporary helper class, only where the server allows temporary objects (--allow-workaround; else it says so and creates nothing): created in the package and under the name the server gives, it finds the includes in TRDIR and, given a class, the class's active class enhancements (ENHOBJ with ENHHEADER, tool CLASENH; by the SQL read where that is served) and reads each with READ REPORT; it is deleted at the end, also when a step failed. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RCE_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there. An enhancement given by name with no include is an error.",
           properties: {
             enhancement: {
               type: 'string',
@@ -7578,78 +7572,71 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         output: {
           types: ['object'],
           properties: [
-            { name: 'stored_in', schema: { types: ['string'] } },
-            { name: 'resources', schema: { types: ['array'] } },
-            { name: 'next', schema: { types: ['array'] } },
-            { name: 'counts', schema: { types: ['object'] } },
-            { name: 'stored', schema: { types: ['integer'] } },
-            { name: 'refused', schema: { types: ['array'] } },
-            { name: 'class', schema: { types: ['string'] } },
             {
-              name: 'found_by',
-              schema: { enum: ['sql', 'where-used', 'class'] },
-            },
-            { name: 'enhancements', schema: { types: ['array'] } },
-            { name: 'absent', schema: { types: ['array'] } },
-            { name: 'note', schema: { types: ['string'] } },
-            {
-              name: 'routes',
+              name: 'summary',
               schema: {
-                types: ['array'],
-                items: { enum: ['adt', 'sql', 'rfc', 'temporary-class'] },
+                types: ['object'],
+                properties: [
+                  { name: 'unread', schema: { types: ['array'] } },
+                  { name: 'class', schema: { types: ['string'] } },
+                  {
+                    name: 'found_by',
+                    schema: { enum: ['sql', 'where-used', 'class'] },
+                  },
+                  { name: 'enhancements', schema: { types: ['array'] } },
+                  { name: 'absent', schema: { types: ['array'] } },
+                  { name: 'note', schema: { types: ['string'] } },
+                  {
+                    name: 'routes',
+                    schema: {
+                      types: ['array'],
+                      items: { enum: ['adt', 'sql', 'rfc', 'temporary-class'] },
+                    },
+                  },
+                  { name: 'class_name', schema: { types: ['string'] } },
+                  { name: 'deleted', schema: { types: ['boolean'] } },
+                  { name: 'delete_failed', schema: { types: ['string'] } },
+                  { name: 'incomplete', schema: { types: ['array'] } },
+                  { name: 'includes', schema: { types: ['integer'] } },
+                ],
+                required: ['routes', 'enhancements', 'includes'],
               },
             },
-            { name: 'class_name', schema: { types: ['string'] } },
-            { name: 'deleted', schema: { types: ['boolean'] } },
-            { name: 'delete_failed', schema: { types: ['string'] } },
-            { name: 'incomplete', schema: { types: ['array'] } },
+            { name: 'data', schema: { types: ['array'] } },
           ],
-          required: [
-            'routes',
-            'stored_in',
-            'resources',
-            'next',
-            'counts',
-            'stored',
-            'enhancements',
-          ],
+          required: ['summary', 'data'],
           description:
-            "The result, JSON { class?, found_by?, enhancements, absent?, includes: [{ enhancement, include, lines } or { enhancement, include, missing }], routes, class_name?, deleted?, delete_failed?, incomplete? }: with class, the class and how its enhancements were found (sql, where-used or class); enhancements the class enhancements read, in name order; absent those with no include; each include in name order (E, EIMP, EM001, …) with its lines as READ REPORT or RPY_PROGRAM_READ read them, or why it was missing; routes are those taken, in their order: adt (the class's where-used list), sql (the enhancements or the includes listed), rfc (RPY_PROGRAM_READ) or temporary-class (the helper class) the code; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is; no class_name (absent when SQL found no class enhancement and no class was created). It is stored unit by unit, each include a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the number of includes, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+            "JSON { summary: { unread?, incomplete?, absent?, class?, found_by?, enhancements, routes, class_name?, deleted?, delete_failed?, includes }, data: [{ enhancement, include, lines } or { enhancement, include, missing }] }: with class, the class and how its enhancements were found (sql, where-used or class); enhancements the class enhancements read, in name order; absent those with no include; each include in name order (E, EIMP, EM001, …) with its lines, or why it was missing; routes are those taken, in their order: adt (the class's where-used list, the includes), sql (the enhancements listed), rfc (RPY_PROGRAM_READ) or temporary-class (the helper class) the code; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is; no class_name (absent when SQL found no class enhancement and no class was created). includes in the summary is the number of entries in data; unread names, first, each entry that was not read or not whole, with why.",
         },
         outputSource: {
           type: 'object',
           description:
-            "The result, JSON { class?, found_by?, enhancements, absent?, includes: [{ enhancement, include, lines } or { enhancement, include, missing }], routes, class_name?, deleted?, delete_failed?, incomplete? }: with class, the class and how its enhancements were found (sql, where-used or class); enhancements the class enhancements read, in name order; absent those with no include; each include in name order (E, EIMP, EM001, …) with its lines as READ REPORT or RPY_PROGRAM_READ read them, or why it was missing; routes are those taken, in their order: adt (the class's where-used list), sql (the enhancements or the includes listed), rfc (RPY_PROGRAM_READ) or temporary-class (the helper class) the code; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is; no class_name (absent when SQL found no class enhancement and no class was created). It is stored unit by unit, each include a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the number of includes, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+            "JSON { summary: { unread?, incomplete?, absent?, class?, found_by?, enhancements, routes, class_name?, deleted?, delete_failed?, includes }, data: [{ enhancement, include, lines } or { enhancement, include, missing }] }: with class, the class and how its enhancements were found (sql, where-used or class); enhancements the class enhancements read, in name order; absent those with no include; each include in name order (E, EIMP, EM001, …) with its lines, or why it was missing; routes are those taken, in their order: adt (the class's where-used list, the includes), sql (the enhancements listed), rfc (RPY_PROGRAM_READ) or temporary-class (the helper class) the code; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is; no class_name (absent when SQL found no class enhancement and no class was created). includes in the summary is the number of entries in data; unread names, first, each entry that was not read or not whole, with why.",
           properties: {
-            stored_in: { type: 'string' },
-            resources: { type: 'array' },
-            next: { type: 'array' },
-            counts: { type: 'object' },
-            stored: { type: 'integer' },
-            refused: { type: 'array' },
-            class: { type: 'string' },
-            found_by: { enum: ['sql', 'where-used', 'class'] },
-            enhancements: { type: 'array' },
-            absent: { type: 'array' },
-            note: { type: 'string' },
-            routes: {
-              type: 'array',
-              items: { enum: ['adt', 'sql', 'rfc', 'temporary-class'] },
+            summary: {
+              type: 'object',
+              properties: {
+                unread: { type: 'array' },
+                class: { type: 'string' },
+                found_by: { enum: ['sql', 'where-used', 'class'] },
+                enhancements: { type: 'array' },
+                absent: { type: 'array' },
+                note: { type: 'string' },
+                routes: {
+                  type: 'array',
+                  items: { enum: ['adt', 'sql', 'rfc', 'temporary-class'] },
+                },
+                class_name: { type: 'string' },
+                deleted: { type: 'boolean' },
+                delete_failed: { type: 'string' },
+                incomplete: { type: 'array' },
+                includes: { type: 'integer' },
+              },
+              required: ['routes', 'enhancements', 'includes'],
             },
-            class_name: { type: 'string' },
-            deleted: { type: 'boolean' },
-            delete_failed: { type: 'string' },
-            incomplete: { type: 'array' },
+            data: { type: 'array' },
           },
-          required: [
-            'routes',
-            'stored_in',
-            'resources',
-            'next',
-            'counts',
-            'stored',
-            'enhancements',
-          ],
+          required: ['summary', 'data'],
         },
         tags: [
           {
@@ -7662,9 +7649,14 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'calls', text: '[RuntimeRunClass]' },
           { name: 'calls', text: '[DeleteClass]' },
           { name: 'calls', text: '[GetSqlQuery]' },
+          { name: 'calls', text: '[GetObjectVersions]' },
+          { name: 'calls', text: '[GetObjectVersionSource]' },
           { name: 'calls', text: 'GetWhereUsed' },
-          { name: 'calls', text: 'WriteResource' },
           { name: 'rfc', text: '[RPY_PROGRAM_READ]' },
+          {
+            name: 'route',
+            text: 'adt: tool GetObjectVersions, tool GetObjectVersionSource, tool GetWhereUsed',
+          },
           { name: 'route', text: 'rfc: rfc RPY_PROGRAM_READ' },
           {
             name: 'route',
@@ -7681,7 +7673,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'group', text: 'workaround' },
         ],
       },
-      calls: [{ tool: 'GetWhereUsed' }, { tool: 'WriteResource' }],
+      calls: [{ tool: 'GetWhereUsed' }],
       callsWhenServed: [
         'CreateClass',
         'UpdateClass',
@@ -7689,6 +7681,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         'RuntimeRunClass',
         'DeleteClass',
         'GetSqlQuery',
+        'GetObjectVersions',
+        'GetObjectVersionSource',
       ],
       runs: [],
       stores: [],
@@ -7699,6 +7693,14 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       purpose:
         'Reads the code of class enhancements, every include of each, by enhancement or by the class they enhance.',
       routes: [
+        {
+          name: 'adt',
+          needs: [
+            { kind: 'tool', tool: 'GetObjectVersions' },
+            { kind: 'tool', tool: 'GetObjectVersionSource' },
+            { kind: 'tool', tool: 'GetWhereUsed' },
+          ],
+        },
         {
           name: 'rfc',
           needs: [{ kind: 'rfc', module: 'RPY_PROGRAM_READ', writes: false }],
@@ -7732,10 +7734,10 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
     pieces: {
       uri: 'mcp-abap://library/workaround/read-class-enhancement.js',
       signature:
-        'read-class-enhancement(enhancement?: string, class?: string; give enhancement, or class) → { stored_in: string, resources, next, counts, stored: integer, refused, class: string, found_by: "sql"|"where-used"|"class", enhancements, absent, note: string, routes, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads the code of class enhancements, which ADT does not serve — every include of each: E, EIMP and each EMnnn — by enhancement or by the class they enhance; stores each include in a session resource, returns the index.',
-      bytes: 31660,
+        'read-class-enhancement(enhancement?: string, class?: string; give enhancement, or class) → { summary, data } — Reads the code of class enhancements — every include of each: E, EIMP and each EMnnn — by enhancement or by the class they enhance; returns { summary, data }, the includes the data.',
+      bytes: 29326,
       block:
-        '## read-class-enhancement\n\nReads the code of class enhancements, every include of each, by enhancement or by the class they enhance.\n\nAnswers: the code of a class enhancement (an enhancement implementation of a class: its pre-,\npost- and overwrite methods, its added attributes and methods). Use it when an analysis needs that\ncode; `development` and `corpus` list such an enhancement as the gap `enhancement_unread`.\n\n- Args: enhancement?: string (with enhancement), class?: string (with class); give enhancement, or class',
+        '## read-class-enhancement\n\nReads the code of class enhancements, every include of each, by enhancement or by the class they enhance.\n\nAnswers: the code of a class enhancement (an enhancement implementation of a class: its pre-,\npost- and overwrite methods, its added attributes and methods), by its name or by the class. Use it\nwhen an analysis needs that code; `development` and `corpus` list such an enhancement as the gap\n`enhancement_unread`.\n\n- Args: enhancement?: string (with enhancement), class?: string (with class); give enhancement, or class',
       run: {
         model:
           "- Run: `RunScript({ script_uri: 'mcp-abap://library/workaround/read-class-enhancement.js', args: { enhancement } })`",
@@ -7757,7 +7759,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       script: {
         name: 'read-documentation',
         description:
-          'Reads object documentation and message long texts (SE61), which ADT does not serve; stores each in a session resource, returns the index and counts.',
+          'Reads object documentation and message long texts (SE61), which ADT does not serve; returns { summary, data }, the documents the data.',
         input: {
           types: ['object'],
           properties: [
@@ -7859,63 +7861,58 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         output: {
           types: ['object'],
           properties: [
-            { name: 'stored_in', schema: { types: ['string'] } },
-            { name: 'resources', schema: { types: ['array'] } },
-            { name: 'next', schema: { types: ['array'] } },
-            { name: 'counts', schema: { types: ['object'] } },
-            { name: 'stored', schema: { types: ['integer'] } },
-            { name: 'refused', schema: { types: ['array'] } },
             {
-              name: 'routes',
+              name: 'summary',
               schema: {
-                types: ['array'],
-                items: { enum: ['sql', 'temporary-class'] },
+                types: ['object'],
+                properties: [
+                  { name: 'unread', schema: { types: ['array'] } },
+                  {
+                    name: 'routes',
+                    schema: {
+                      types: ['array'],
+                      items: { enum: ['sql', 'temporary-class'] },
+                    },
+                  },
+                  { name: 'class_name', schema: { types: ['string'] } },
+                  { name: 'deleted', schema: { types: ['boolean'] } },
+                  { name: 'delete_failed', schema: { types: ['string'] } },
+                  { name: 'incomplete', schema: { types: ['array'] } },
+                  { name: 'documents', schema: { types: ['integer'] } },
+                ],
+                required: ['routes', 'documents'],
               },
             },
-            { name: 'class_name', schema: { types: ['string'] } },
-            { name: 'deleted', schema: { types: ['boolean'] } },
-            { name: 'delete_failed', schema: { types: ['string'] } },
-            { name: 'incomplete', schema: { types: ['array'] } },
+            { name: 'data', schema: { types: ['array'] } },
           ],
-          required: [
-            'routes',
-            'stored_in',
-            'resources',
-            'next',
-            'counts',
-            'stored',
-          ],
+          required: ['summary', 'data'],
           description:
-            "The result, JSON { documents: [{ id, object, language, type, version, state?, lines, incomplete? } or { id, object, language, missing }], routes, class_name?, deleted?, delete_failed?, incomplete? }: each document as asked, in order, one asked for twice once; lines are its ITF lines, each the paragraph format (two characters) and the text; missing says why there is none (no document, or no active version and the newest one's state, or none among the rows served); incomplete says that not all of its lines may be there, or that the newest active version could not be established, and state is absent where the version's header was not read; routes is sql or temporary-class, and class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each document a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+            "JSON { summary: { unread?, incomplete?, routes, class_name?, deleted?, delete_failed?, documents }, data: [{ id, object, language, type, version, state?, lines, incomplete? } or { id, object, language, missing }] }: each document as asked, in order, one asked for twice once; lines are its ITF lines, each the paragraph format (two characters) and the text; missing says why there is none (no document, or no active version and the newest one's state, or none among the rows served); incomplete says that not all of its lines may be there, or that the newest active version could not be established, and state is absent where the version's header was not read; routes is sql or temporary-class, and class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. documents in the summary is the number of entries in data; unread names, first, each entry that was not read or not whole, with why.",
         },
         outputSource: {
           type: 'object',
           description:
-            "The result, JSON { documents: [{ id, object, language, type, version, state?, lines, incomplete? } or { id, object, language, missing }], routes, class_name?, deleted?, delete_failed?, incomplete? }: each document as asked, in order, one asked for twice once; lines are its ITF lines, each the paragraph format (two characters) and the text; missing says why there is none (no document, or no active version and the newest one's state, or none among the rows served); incomplete says that not all of its lines may be there, or that the newest active version could not be established, and state is absent where the version's header was not read; routes is sql or temporary-class, and class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each document a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+            "JSON { summary: { unread?, incomplete?, routes, class_name?, deleted?, delete_failed?, documents }, data: [{ id, object, language, type, version, state?, lines, incomplete? } or { id, object, language, missing }] }: each document as asked, in order, one asked for twice once; lines are its ITF lines, each the paragraph format (two characters) and the text; missing says why there is none (no document, or no active version and the newest one's state, or none among the rows served); incomplete says that not all of its lines may be there, or that the newest active version could not be established, and state is absent where the version's header was not read; routes is sql or temporary-class, and class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. documents in the summary is the number of entries in data; unread names, first, each entry that was not read or not whole, with why.",
           properties: {
-            stored_in: { type: 'string' },
-            resources: { type: 'array' },
-            next: { type: 'array' },
-            counts: { type: 'object' },
-            stored: { type: 'integer' },
-            refused: { type: 'array' },
-            routes: {
-              type: 'array',
-              items: { enum: ['sql', 'temporary-class'] },
+            summary: {
+              type: 'object',
+              properties: {
+                unread: { type: 'array' },
+                routes: {
+                  type: 'array',
+                  items: { enum: ['sql', 'temporary-class'] },
+                },
+                class_name: { type: 'string' },
+                deleted: { type: 'boolean' },
+                delete_failed: { type: 'string' },
+                incomplete: { type: 'array' },
+                documents: { type: 'integer' },
+              },
+              required: ['routes', 'documents'],
             },
-            class_name: { type: 'string' },
-            deleted: { type: 'boolean' },
-            delete_failed: { type: 'string' },
-            incomplete: { type: 'array' },
+            data: { type: 'array' },
           },
-          required: [
-            'routes',
-            'stored_in',
-            'resources',
-            'next',
-            'counts',
-            'stored',
-          ],
+          required: ['summary', 'data'],
         },
         tags: [
           {
@@ -7928,7 +7925,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'calls', text: '[RuntimeRunClass]' },
           { name: 'calls', text: '[DeleteClass]' },
           { name: 'calls', text: '[GetSqlQuery]' },
-          { name: 'calls', text: 'WriteResource' },
           { name: 'route', text: 'sql: tool GetSqlQuery' },
           { name: 'route', text: 'temporary-class: temporary-class' },
           { name: 'kind', text: 'onprem' },
@@ -7937,7 +7933,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'group', text: 'workaround' },
         ],
       },
-      calls: [{ tool: 'WriteResource' }],
+      calls: [],
       callsWhenServed: [
         'CreateClass',
         'UpdateClass',
@@ -7969,8 +7965,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
     pieces: {
       uri: 'mcp-abap://library/workaround/read-documentation.js',
       signature:
-        'read-documentation(documents?: {…}[], messages?: {…}[], language; give documents, or messages) → { stored_in: string, resources, next, counts, stored: integer, refused, routes, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads object documentation and message long texts (SE61), which ADT does not serve; stores each in a session resource, returns the index and counts.',
-      bytes: 30208,
+        'read-documentation(documents?: {…}[], messages?: {…}[], language; give documents, or messages) → { summary, data } — Reads object documentation and message long texts (SE61), which ADT does not serve; returns { summary, data }, the documents the data.',
+      bytes: 25363,
       block:
         "## read-documentation\n\nReads object documentation and message long texts (SE61), the newest active version of each.\n\nAnswers: object documentation and message long texts — SE61 documents such as a data element's, a\nfunction module's or a class's documentation, and a message's long text — each document's newest\nactive version, in SAP's ITF.\n\n- Args: documents?: { id: string, object: string, language?: string, type?: \"E\"|\"T\" }[], messages?: { class: string, number: integer|string, language?: string }[], language: string; give documents, or messages",
       run: {
@@ -8438,7 +8434,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       script: {
         name: 'read-modifications',
         description:
-          "Reads SAP's log of modifications (SMODILOG), which ADT does not serve: which objects are changed, in which part, by whom and by which request; stores each object in a session resource, returns the index and counts.",
+          "Reads SAP's log of modifications (SMODILOG), which ADT does not serve: which objects are changed, in which part, by whom and by which request; returns { summary, data }, the changed objects the data.",
         input: {
           types: ['object'],
           properties: [
@@ -8448,7 +8444,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
                 types: ['array'],
                 items: { types: ['string'] },
                 description:
-                  'With objects: the changed objects, each a name in the object directory (a program, a function group, a class, a table …); a program also finds the changes logged for its includes.',
+                  'The changed objects, each a name in the object directory (a program, a function group, a class, a table …); a program also finds the changes logged for its includes.',
               },
             },
             {
@@ -8456,8 +8452,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
               schema: {
                 types: ['array'],
                 items: { types: ['string'] },
-                description:
-                  'With packages: the packages whose objects are read.',
+                description: 'The packages whose objects are read.',
               },
             },
             {
@@ -8466,7 +8461,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
                 types: ['array'],
                 items: { types: ['string'] },
                 description:
-                  'With requests: the transport requests or tasks whose logged changes are read (a task is read as its request).',
+                  'The transport requests or tasks whose logged changes are read (a task is read as its request).',
               },
             },
           ],
@@ -8476,30 +8471,29 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
             { required: ['requests'] },
           ],
           description:
-            'Reads the log of modifications SAP keeps (SMODILOG), which ADT does not serve, with the SQL read where the server serves it (--enable-data-tools; else it says so): for objects, the objects of packages, or transport requests, each changed object with its changes — the part changed (a form, a method, a screen, a module of its flow logic …), the operation, the main program and include, the user, the date and time and the request. It also finds changes made without the Modification Assistant, which leave no mark in the source, and changes outside the code, screens included. Corrections of SAP notes (operation NOTE) are counted apart. Creates nothing. Measured on premise on a user exit include changed outside the Modification Assistant: operation ALL with prot_only X, and the source carries the change with no mark.',
+            'Reads the log of modifications SAP keeps (SMODILOG), which ADT does not serve, with the SQL read where the server serves it (--enable-data-tools; else it says so): for objects, the objects of packages and transport requests, each alone or together, each changed object with its changes — the part changed (a form, a method, a screen, a module of its flow logic …), the operation, the main program and include, the user, the date and time and the request. It also finds changes made without the Modification Assistant, which leave no mark in the source, and changes outside the code, screens included. Corrections of SAP notes (operation NOTE) are counted apart. Creates nothing. Measured on premise on a user exit include changed outside the Modification Assistant: operation ALL with prot_only X, and the source carries the change with no mark.',
         },
         inputSource: {
           type: 'object',
           description:
-            'Reads the log of modifications SAP keeps (SMODILOG), which ADT does not serve, with the SQL read where the server serves it (--enable-data-tools; else it says so): for objects, the objects of packages, or transport requests, each changed object with its changes — the part changed (a form, a method, a screen, a module of its flow logic …), the operation, the main program and include, the user, the date and time and the request. It also finds changes made without the Modification Assistant, which leave no mark in the source, and changes outside the code, screens included. Corrections of SAP notes (operation NOTE) are counted apart. Creates nothing. Measured on premise on a user exit include changed outside the Modification Assistant: operation ALL with prot_only X, and the source carries the change with no mark.',
+            'Reads the log of modifications SAP keeps (SMODILOG), which ADT does not serve, with the SQL read where the server serves it (--enable-data-tools; else it says so): for objects, the objects of packages and transport requests, each alone or together, each changed object with its changes — the part changed (a form, a method, a screen, a module of its flow logic …), the operation, the main program and include, the user, the date and time and the request. It also finds changes made without the Modification Assistant, which leave no mark in the source, and changes outside the code, screens included. Corrections of SAP notes (operation NOTE) are counted apart. Creates nothing. Measured on premise on a user exit include changed outside the Modification Assistant: operation ALL with prot_only X, and the source carries the change with no mark.',
           properties: {
             objects: {
               type: 'array',
               items: { type: 'string' },
               description:
-                'With objects: the changed objects, each a name in the object directory (a program, a function group, a class, a table …); a program also finds the changes logged for its includes.',
+                'The changed objects, each a name in the object directory (a program, a function group, a class, a table …); a program also finds the changes logged for its includes.',
             },
             packages: {
               type: 'array',
               items: { type: 'string' },
-              description:
-                'With packages: the packages whose objects are read.',
+              description: 'The packages whose objects are read.',
             },
             requests: {
               type: 'array',
               items: { type: 'string' },
               description:
-                'With requests: the transport requests or tasks whose logged changes are read (a task is read as its request).',
+                'The transport requests or tasks whose logged changes are read (a task is read as its request).',
             },
           },
           anyOf: [
@@ -8512,60 +8506,59 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           types: ['object'],
           properties: [
             {
-              name: 'routes',
-              schema: { types: ['array'], items: { enum: ['sql'] } },
+              name: 'summary',
+              schema: {
+                types: ['object'],
+                properties: [
+                  {
+                    name: 'routes',
+                    schema: { types: ['array'], items: { enum: ['sql'] } },
+                  },
+                  { name: 'absent', schema: { types: ['array'] } },
+                  { name: 'note_corrections', schema: { types: ['integer'] } },
+                  { name: 'without_request', schema: { types: ['integer'] } },
+                  { name: 'incomplete', schema: { types: ['array'] } },
+                  { name: 'objects', schema: { types: ['integer'] } },
+                ],
+                required: [
+                  'routes',
+                  'note_corrections',
+                  'without_request',
+                  'objects',
+                ],
+              },
             },
-            { name: 'stored_in', schema: { types: ['string'] } },
-            { name: 'resources', schema: { types: ['array'] } },
-            { name: 'next', schema: { types: ['array'] } },
-            { name: 'counts', schema: { types: ['object'] } },
-            { name: 'stored', schema: { types: ['integer'] } },
-            { name: 'refused', schema: { types: ['array'] } },
-            { name: 'absent', schema: { types: ['array'] } },
-            { name: 'note_corrections', schema: { types: ['integer'] } },
-            { name: 'without_request', schema: { types: ['integer'] } },
-            { name: 'incomplete', schema: { types: ['array'] } },
+            { name: 'data', schema: { types: ['array'] } },
           ],
-          required: [
-            'routes',
-            'stored_in',
-            'resources',
-            'next',
-            'counts',
-            'stored',
-            'note_corrections',
-            'without_request',
-          ],
+          required: ['summary', 'data'],
           description:
-            "The result, JSON { objects: [{ object_type, object, changes: [{ part_type, part, element_type?, element?, operation, main_program?, include?, user, date, time, request?, attributes? }], note_corrections }], absent?, note_corrections, without_request, incomplete? }: each changed object with the changes logged for it, by date and time, and the number of SAP note corrections logged for it, counted apart (operation NOTE); part_type and part name the part changed (REPS an include, METH a method, DYNP a screen …), element_type and element what in it (PU a form, MODL a module of a screen's flow logic …); operation as SAP logs it (MOD a change made with the Modification Assistant, ALL the whole part, NEW, IMP …); request is absent where the log holds none, and without_request counts those changes; attributes holds the log's other columns that carry a value (prot_only X: only logged, without upgrade support; inactive; spau …), as SAP names them in lower case; absent names each object, package or request asked for with no row in the log; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each object a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+            "JSON { summary: { incomplete?, absent?, note_corrections, without_request, routes, objects }, data: [{ object_type, object, changes: [{ part_type, part, element_type?, element?, operation, main_program?, include?, user, date, time, request?, attributes? }], note_corrections }] }: each changed object with the changes logged for it, by date and time, and the number of SAP note corrections logged for it, counted apart (operation NOTE); part_type and part name the part changed (REPS an include, METH a method, DYNP a screen …), element_type and element what in it (PU a form, MODL a module of a screen's flow logic …); operation as SAP logs it (MOD a change made with the Modification Assistant, ALL the whole part, NEW, IMP …); request is absent where the log holds none, and without_request counts those changes; attributes holds the log's other columns that carry a value (prot_only X: only logged, without upgrade support; inactive; spau …), as SAP names them in lower case; absent names each object, package or request asked for with no row in the log; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. objects in the summary is the number of entries in data.",
         },
         outputSource: {
           type: 'object',
           description:
-            "The result, JSON { objects: [{ object_type, object, changes: [{ part_type, part, element_type?, element?, operation, main_program?, include?, user, date, time, request?, attributes? }], note_corrections }], absent?, note_corrections, without_request, incomplete? }: each changed object with the changes logged for it, by date and time, and the number of SAP note corrections logged for it, counted apart (operation NOTE); part_type and part name the part changed (REPS an include, METH a method, DYNP a screen …), element_type and element what in it (PU a form, MODL a module of a screen's flow logic …); operation as SAP logs it (MOD a change made with the Modification Assistant, ALL the whole part, NEW, IMP …); request is absent where the log holds none, and without_request counts those changes; attributes holds the log's other columns that carry a value (prot_only X: only logged, without upgrade support; inactive; spau …), as SAP names them in lower case; absent names each object, package or request asked for with no row in the log; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each object a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+            "JSON { summary: { incomplete?, absent?, note_corrections, without_request, routes, objects }, data: [{ object_type, object, changes: [{ part_type, part, element_type?, element?, operation, main_program?, include?, user, date, time, request?, attributes? }], note_corrections }] }: each changed object with the changes logged for it, by date and time, and the number of SAP note corrections logged for it, counted apart (operation NOTE); part_type and part name the part changed (REPS an include, METH a method, DYNP a screen …), element_type and element what in it (PU a form, MODL a module of a screen's flow logic …); operation as SAP logs it (MOD a change made with the Modification Assistant, ALL the whole part, NEW, IMP …); request is absent where the log holds none, and without_request counts those changes; attributes holds the log's other columns that carry a value (prot_only X: only logged, without upgrade support; inactive; spau …), as SAP names them in lower case; absent names each object, package or request asked for with no row in the log; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. objects in the summary is the number of entries in data.",
           properties: {
-            routes: { type: 'array', items: { enum: ['sql'] } },
-            stored_in: { type: 'string' },
-            resources: { type: 'array' },
-            next: { type: 'array' },
-            counts: { type: 'object' },
-            stored: { type: 'integer' },
-            refused: { type: 'array' },
-            absent: { type: 'array' },
-            note_corrections: { type: 'integer' },
-            without_request: { type: 'integer' },
-            incomplete: { type: 'array' },
+            summary: {
+              type: 'object',
+              properties: {
+                routes: { type: 'array', items: { enum: ['sql'] } },
+                absent: { type: 'array' },
+                note_corrections: { type: 'integer' },
+                without_request: { type: 'integer' },
+                incomplete: { type: 'array' },
+                objects: { type: 'integer' },
+              },
+              required: [
+                'routes',
+                'note_corrections',
+                'without_request',
+                'objects',
+              ],
+            },
+            data: { type: 'array' },
           },
-          required: [
-            'routes',
-            'stored_in',
-            'resources',
-            'next',
-            'counts',
-            'stored',
-            'note_corrections',
-            'without_request',
-          ],
+          required: ['summary', 'data'],
         },
         tags: [
           {
@@ -8573,7 +8566,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
             text: "Reads SAP's modification log (SMODILOG): which objects are changed, in which part, by whom and in which transport.",
           },
           { name: 'calls', text: 'GetSqlQuery' },
-          { name: 'calls', text: 'WriteResource' },
           { name: 'route', text: 'sql: tool GetSqlQuery' },
           { name: 'kind', text: 'onprem' },
           { name: 'needs', text: 'datapreview/freestyle' },
@@ -8582,7 +8574,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'group', text: 'workaround' },
         ],
       },
-      calls: [{ tool: 'GetSqlQuery' }, { tool: 'WriteResource' }],
+      calls: [{ tool: 'GetSqlQuery' }],
       callsWhenServed: [],
       runs: [],
       stores: [],
@@ -8601,10 +8593,10 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
     pieces: {
       uri: 'mcp-abap://library/workaround/read-modifications.js',
       signature:
-        "read-modifications(objects?: string[], packages?: string[], requests?: string[]; give objects, or packages, or requests) → { routes, stored_in: string, resources, next, counts, stored: integer, refused, absent, note_corrections: integer, without_request: integer, incomplete } — Reads SAP's log of modifications (SMODILOG), which ADT does not serve: which objects are changed, in which part, by whom and by which request; stores each object in a session resource, returns the index and counts.",
-      bytes: 21369,
+        "read-modifications(objects?: string[], packages?: string[], requests?: string[]; give objects, or packages, or requests) → { summary, data } — Reads SAP's log of modifications (SMODILOG), which ADT does not serve: which objects are changed, in which part, by whom and by which request; returns { summary, data }, the changed objects the data.",
+      bytes: 16954,
       block:
-        "## read-modifications\n\nReads SAP's modification log (SMODILOG): which objects are changed, in which part, by whom and in which transport.\n\nAnswers: SAP's log of modifications (`SMODILOG`) — which objects are changed, in which part, by\nwhom and by which request. The analysis scripts find a modification by the marks in its source and by\nthe requests of a development; this log also holds a change made outside the Modification\nAssistant, which leaves the source unmarked, a change outside the code (a screen, a table, a\nmessage), and one whose request is unknown.\n\n- Args: objects?: string[] (with objects), packages?: string[] (with packages), requests?: string[] (with requests); give objects, or packages, or requests",
+        "## read-modifications\n\nReads SAP's modification log (SMODILOG): which objects are changed, in which part, by whom and in which transport.\n\nAnswers: SAP's log of modifications (`SMODILOG`) — which objects are changed, in which part, by\nwhom and by which request. The analysis scripts find a modification by the marks in its source and by\nthe requests of a development; this log also holds a change made outside the Modification\nAssistant, which leaves the source unmarked, a change outside the code (a screen, a table, a\nmessage), and one whose request is unknown.\n\n- Args: objects?: string[], packages?: string[], requests?: string[]; give objects, or packages, or requests",
       run: {
         model:
           "- Run: `RunScript({ script_uri: 'mcp-abap://library/workaround/read-modifications.js', args: { objects } })`",
@@ -8977,7 +8969,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       script: {
         name: 'read-transport-keys',
         description:
-          'Reads the table keys (E071K) of transport requests and tasks, which ADT does not serve; stores them in session resources, returns the index and counts.',
+          'Reads the table keys (E071K) of transport requests and tasks, which ADT does not serve; returns { summary, data }, the requests the data.',
         input: {
           types: ['object'],
           properties: [
@@ -9010,63 +9002,58 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         output: {
           types: ['object'],
           properties: [
-            { name: 'stored_in', schema: { types: ['string'] } },
-            { name: 'resources', schema: { types: ['array'] } },
-            { name: 'next', schema: { types: ['array'] } },
-            { name: 'counts', schema: { types: ['object'] } },
-            { name: 'stored', schema: { types: ['integer'] } },
-            { name: 'refused', schema: { types: ['array'] } },
             {
-              name: 'routes',
+              name: 'summary',
               schema: {
-                types: ['array'],
-                items: { enum: ['sql', 'temporary-class'] },
+                types: ['object'],
+                properties: [
+                  { name: 'unread', schema: { types: ['array'] } },
+                  {
+                    name: 'routes',
+                    schema: {
+                      types: ['array'],
+                      items: { enum: ['sql', 'temporary-class'] },
+                    },
+                  },
+                  { name: 'class_name', schema: { types: ['string'] } },
+                  { name: 'deleted', schema: { types: ['boolean'] } },
+                  { name: 'delete_failed', schema: { types: ['string'] } },
+                  { name: 'incomplete', schema: { types: ['array'] } },
+                  { name: 'requests', schema: { types: ['integer'] } },
+                ],
+                required: ['routes', 'requests'],
               },
             },
-            { name: 'class_name', schema: { types: ['string'] } },
-            { name: 'deleted', schema: { types: ['boolean'] } },
-            { name: 'delete_failed', schema: { types: ['string'] } },
-            { name: 'incomplete', schema: { types: ['array'] } },
+            { name: 'data', schema: { types: ['array'] } },
           ],
-          required: [
-            'routes',
-            'stored_in',
-            'resources',
-            'next',
-            'counts',
-            'stored',
-          ],
+          required: ['summary', 'data'],
           description:
-            "The result, JSON { requests: [{ request, keys: [{ task?, pgmid, object, name, master_type, master_name, view?, function?, language?, key }], incomplete? } or { request, missing }], routes, class_name?, deleted?, delete_failed?, incomplete? }: each request as asked, with the keys of itself and its tasks (task names the task a key sits in; key is the table key, * a generic one); missing says it is not in the system; incomplete says that not all of its keys may be there, or that the request itself was not among the rows served; routes is sql or temporary-class, and class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each request's keys a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+            'JSON { summary: { unread?, incomplete?, routes, class_name?, deleted?, delete_failed?, requests }, data: [{ request, keys: [{ task?, pgmid, object, name, master_type, master_name, view?, function?, language?, key }], incomplete? } or { request, missing }] }: each request as asked, with the keys of itself and its tasks (task names the task a key sits in; key is the table key, * a generic one); missing says it is not in the system; incomplete says that not all of its keys may be there, or that the request itself was not among the rows served; routes is sql or temporary-class, and class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. requests in the summary is the number of entries in data; unread names, first, each entry that was not read or not whole, with why.',
         },
         outputSource: {
           type: 'object',
           description:
-            "The result, JSON { requests: [{ request, keys: [{ task?, pgmid, object, name, master_type, master_name, view?, function?, language?, key }], incomplete? } or { request, missing }], routes, class_name?, deleted?, delete_failed?, incomplete? }: each request as asked, with the keys of itself and its tasks (task names the task a key sits in; key is the table key, * a generic one); missing says it is not in the system; incomplete says that not all of its keys may be there, or that the request itself was not among the rows served; routes is sql or temporary-class, and class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each request's keys a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+            'JSON { summary: { unread?, incomplete?, routes, class_name?, deleted?, delete_failed?, requests }, data: [{ request, keys: [{ task?, pgmid, object, name, master_type, master_name, view?, function?, language?, key }], incomplete? } or { request, missing }] }: each request as asked, with the keys of itself and its tasks (task names the task a key sits in; key is the table key, * a generic one); missing says it is not in the system; incomplete says that not all of its keys may be there, or that the request itself was not among the rows served; routes is sql or temporary-class, and class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. requests in the summary is the number of entries in data; unread names, first, each entry that was not read or not whole, with why.',
           properties: {
-            stored_in: { type: 'string' },
-            resources: { type: 'array' },
-            next: { type: 'array' },
-            counts: { type: 'object' },
-            stored: { type: 'integer' },
-            refused: { type: 'array' },
-            routes: {
-              type: 'array',
-              items: { enum: ['sql', 'temporary-class'] },
+            summary: {
+              type: 'object',
+              properties: {
+                unread: { type: 'array' },
+                routes: {
+                  type: 'array',
+                  items: { enum: ['sql', 'temporary-class'] },
+                },
+                class_name: { type: 'string' },
+                deleted: { type: 'boolean' },
+                delete_failed: { type: 'string' },
+                incomplete: { type: 'array' },
+                requests: { type: 'integer' },
+              },
+              required: ['routes', 'requests'],
             },
-            class_name: { type: 'string' },
-            deleted: { type: 'boolean' },
-            delete_failed: { type: 'string' },
-            incomplete: { type: 'array' },
+            data: { type: 'array' },
           },
-          required: [
-            'routes',
-            'stored_in',
-            'resources',
-            'next',
-            'counts',
-            'stored',
-          ],
+          required: ['summary', 'data'],
         },
         tags: [
           {
@@ -9079,7 +9066,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'calls', text: '[RuntimeRunClass]' },
           { name: 'calls', text: '[DeleteClass]' },
           { name: 'calls', text: '[GetSqlQuery]' },
-          { name: 'calls', text: 'WriteResource' },
           { name: 'route', text: 'sql: tool GetSqlQuery' },
           { name: 'route', text: 'temporary-class: temporary-class' },
           { name: 'kind', text: 'onprem' },
@@ -9088,7 +9074,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'group', text: 'workaround' },
         ],
       },
-      calls: [{ tool: 'WriteResource' }],
+      calls: [],
       callsWhenServed: [
         'CreateClass',
         'UpdateClass',
@@ -9120,8 +9106,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
     pieces: {
       uri: 'mcp-abap://library/workaround/read-transport-keys.js',
       signature:
-        'read-transport-keys(requests: string[]) → { stored_in: string, resources, next, counts, stored: integer, refused, routes, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads the table keys (E071K) of transport requests and tasks, which ADT does not serve; stores them in session resources, returns the index and counts.',
-      bytes: 23962,
+        'read-transport-keys(requests: string[]) → { summary, data } — Reads the table keys (E071K) of transport requests and tasks, which ADT does not serve; returns { summary, data }, the requests the data.',
+      bytes: 19097,
       block:
         '## read-transport-keys\n\nReads the table keys (E071K) that transports and their tasks carry for tables, views and customizing objects.\n\nAnswers: the table keys of transport requests (`E071K`) — which entries of a table, a view or a\ncustomizing object a request carries; the transport tools name such an entry, and this script gives\nits keys. A request is read with its tasks.\n\n- Args: requests: string[]',
       run: {
@@ -9145,7 +9131,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       script: {
         name: 'read-version-history',
         description:
-          "Reads the version history ADT does not serve from SAP's version directory and, on request, one version's code; stores it in session resources, returns the index.",
+          "Reads the version history ADT does not serve from SAP's version directory and, on request, one version's code; returns { summary, data }.",
         input: {
           types: ['object'],
           properties: [
@@ -9204,71 +9190,62 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         output: {
           types: ['object'],
           properties: [
-            { name: 'stored_in', schema: { types: ['string'] } },
-            { name: 'resources', schema: { types: ['array'] } },
-            { name: 'next', schema: { types: ['array'] } },
-            { name: 'counts', schema: { types: ['object'] } },
-            { name: 'stored', schema: { types: ['integer'] } },
-            { name: 'refused', schema: { types: ['array'] } },
-            { name: 'name', schema: { types: ['string'] } },
-            { name: 'type', schema: { types: ['string'] } },
             {
-              name: 'routes',
+              name: 'summary',
               schema: {
-                types: ['array'],
-                items: { enum: ['sql', 'rfc', 'temporary-class'] },
+                types: ['object'],
+                properties: [
+                  { name: 'unread', schema: { types: ['array'] } },
+                  { name: 'name', schema: { types: ['string'] } },
+                  { name: 'type', schema: { types: ['string'] } },
+                  {
+                    name: 'routes',
+                    schema: {
+                      types: ['array'],
+                      items: { enum: ['sql', 'rfc', 'temporary-class'] },
+                    },
+                  },
+                  { name: 'class_name', schema: { types: ['string'] } },
+                  { name: 'deleted', schema: { types: ['boolean'] } },
+                  { name: 'delete_failed', schema: { types: ['string'] } },
+                  { name: 'note', schema: { types: ['string'] } },
+                  { name: 'versions', schema: { types: ['integer'] } },
+                ],
+                required: ['routes', 'name', 'type', 'versions'],
               },
             },
-            { name: 'class_name', schema: { types: ['string'] } },
-            { name: 'deleted', schema: { types: ['boolean'] } },
-            { name: 'delete_failed', schema: { types: ['string'] } },
-            { name: 'note', schema: { types: ['string'] } },
+            { name: 'data', schema: { types: ['object'] } },
           ],
-          required: [
-            'routes',
-            'stored_in',
-            'resources',
-            'next',
-            'counts',
-            'stored',
-            'name',
-            'type',
-          ],
+          required: ['summary', 'data'],
           description:
-            "The result, JSON { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], enhancement?, definition?: { version, lines } or { version, missing }, routes, class_name?, deleted?, delete_failed? }: the versions as the directory lists them (0 the active one), with a plain note when there is none; a version asked for is read also then; code holds a REPS include's lines, a class enhancement's E and EIMP includes, or a hook implementation's sources ({ hook, spot, position, version, lines }); enhancement says the ENHO's tool and, for a class enhancement, its summary (class, attributes, pre_methods, post_methods, overwrite_methods, new_methods, types, events, interfaces), and for the other rendered tools their rows field by field; definition is a data element's or domain's version as lines of text, or why it is missing; routes are those it was read by: sql the versions, rfc a version of an include, temporary-class where the helper class read it; class_name is the helper class, where one was made, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, the version list, each code entry, the enhancement and the definition a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+            "JSON { summary: { unread?, name, type, note?, routes, class_name?, deleted?, delete_failed?, versions }, data: { versions: [{ version, request, author, date, time }], code?: [{ include, version, lines } or { include, version, missing }], enhancement?, definition?: { version, lines } or { version, missing } } }: the versions as the directory lists them, 0 the active one, with a plain note when there is none (read by SQL the table holds the stored versions alone, and unread says so); a version asked for is read also then; code holds a REPS include's lines, a class enhancement's E and EIMP includes, or a hook implementation's sources ({ hook, spot, position, version, lines }); enhancement says the ENHO's tool and, for a class enhancement, its summary (class, attributes, pre_methods, post_methods, overwrite_methods, new_methods, types, events, interfaces), and for the other rendered tools their rows field by field; definition is a data element's or domain's version as lines of text, or why it is missing; routes are those it was read by: sql the versions, rfc a version of an include, temporary-class where the helper class read it; class_name is the helper class, where one was made, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. unread names, first, what was not read, with why; versions in the summary is the number of versions listed.",
         },
         outputSource: {
           type: 'object',
           description:
-            "The result, JSON { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], enhancement?, definition?: { version, lines } or { version, missing }, routes, class_name?, deleted?, delete_failed? }: the versions as the directory lists them (0 the active one), with a plain note when there is none; a version asked for is read also then; code holds a REPS include's lines, a class enhancement's E and EIMP includes, or a hook implementation's sources ({ hook, spot, position, version, lines }); enhancement says the ENHO's tool and, for a class enhancement, its summary (class, attributes, pre_methods, post_methods, overwrite_methods, new_methods, types, events, interfaces), and for the other rendered tools their rows field by field; definition is a data element's or domain's version as lines of text, or why it is missing; routes are those it was read by: sql the versions, rfc a version of an include, temporary-class where the helper class read it; class_name is the helper class, where one was made, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, the version list, each code entry, the enhancement and the definition a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+            "JSON { summary: { unread?, name, type, note?, routes, class_name?, deleted?, delete_failed?, versions }, data: { versions: [{ version, request, author, date, time }], code?: [{ include, version, lines } or { include, version, missing }], enhancement?, definition?: { version, lines } or { version, missing } } }: the versions as the directory lists them, 0 the active one, with a plain note when there is none (read by SQL the table holds the stored versions alone, and unread says so); a version asked for is read also then; code holds a REPS include's lines, a class enhancement's E and EIMP includes, or a hook implementation's sources ({ hook, spot, position, version, lines }); enhancement says the ENHO's tool and, for a class enhancement, its summary (class, attributes, pre_methods, post_methods, overwrite_methods, new_methods, types, events, interfaces), and for the other rendered tools their rows field by field; definition is a data element's or domain's version as lines of text, or why it is missing; routes are those it was read by: sql the versions, rfc a version of an include, temporary-class where the helper class read it; class_name is the helper class, where one was made, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. unread names, first, what was not read, with why; versions in the summary is the number of versions listed.",
           properties: {
-            stored_in: { type: 'string' },
-            resources: { type: 'array' },
-            next: { type: 'array' },
-            counts: { type: 'object' },
-            stored: { type: 'integer' },
-            refused: { type: 'array' },
-            name: { type: 'string' },
-            type: { type: 'string' },
-            routes: {
-              type: 'array',
-              items: { enum: ['sql', 'rfc', 'temporary-class'] },
+            summary: {
+              type: 'object',
+              properties: {
+                unread: { type: 'array' },
+                name: { type: 'string' },
+                type: { type: 'string' },
+                routes: {
+                  type: 'array',
+                  items: { enum: ['sql', 'rfc', 'temporary-class'] },
+                },
+                class_name: { type: 'string' },
+                deleted: { type: 'boolean' },
+                delete_failed: { type: 'string' },
+                note: { type: 'string' },
+                versions: { type: 'integer' },
+              },
+              required: ['routes', 'name', 'type', 'versions'],
             },
-            class_name: { type: 'string' },
-            deleted: { type: 'boolean' },
-            delete_failed: { type: 'string' },
-            note: { type: 'string' },
+            data: { type: 'object' },
           },
-          required: [
-            'routes',
-            'stored_in',
-            'resources',
-            'next',
-            'counts',
-            'stored',
-            'name',
-            'type',
-          ],
+          required: ['summary', 'data'],
         },
         tags: [
           {
@@ -9281,7 +9258,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'calls', text: '[RuntimeRunClass]' },
           { name: 'calls', text: '[DeleteClass]' },
           { name: 'calls', text: '[GetSqlQuery]' },
-          { name: 'calls', text: 'WriteResource' },
           { name: 'rfc', text: '[SVRS_GET_VERSION_REPS_40]' },
           {
             name: 'route',
@@ -9298,7 +9274,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'group', text: 'workaround' },
         ],
       },
-      calls: [{ tool: 'WriteResource' }],
+      calls: [],
       callsWhenServed: [
         'CreateClass',
         'UpdateClass',
@@ -9342,8 +9318,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
     pieces: {
       uri: 'mcp-abap://library/workaround/read-version-history.js',
       signature:
-        "read-version-history(name: string, type: string, version?: integer|string) → { stored_in: string, resources, next, counts, stored: integer, refused, name: string, type: string, routes, class_name: string, deleted: boolean, delete_failed: string, note: string } — Reads the version history ADT does not serve from SAP's version directory and, on request, one version's code; stores it in session resources, returns the index.",
-      bytes: 52804,
+        "read-version-history(name: string, type: string, version?: integer|string) → { summary, data } — Reads the version history ADT does not serve from SAP's version directory and, on request, one version's code; returns { summary, data }.",
+      bytes: 48886,
       block:
         "## read-version-history\n\nReads the version history of objects the version tools leave out, and one version's code or definition when asked.\n\nAnswers: the version history the version tools leave out — a package, a view, a table, a message\nclass, an enhancement implementation, a data element or a domain — as the version directory lists\nit, and one version's code (a program include, an enhancement implementation) or definition (a data\nelement, a domain). Use it when the version tools refuse the object type or list versions whose\ncontent SAP refuses.\n\n- Args: name: string, type: string, version?: integer|string",
       run: {
@@ -10515,7 +10491,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       script: {
         name: 'read-application-logs',
         description:
-          'Reads application logs (SLG1), which ADT does not serve, with their messages; stores each in a session resource, returns the index and counts.',
+          'Reads application logs (SLG1), which ADT does not serve, with their messages; returns { summary, data }, the logs the data.',
         input: {
           types: ['object'],
           properties: [
@@ -10627,65 +10603,60 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         output: {
           types: ['object'],
           properties: [
-            { name: 'stored_in', schema: { types: ['string'] } },
-            { name: 'resources', schema: { types: ['array'] } },
-            { name: 'next', schema: { types: ['array'] } },
-            { name: 'counts', schema: { types: ['object'] } },
-            { name: 'stored', schema: { types: ['integer'] } },
-            { name: 'refused', schema: { types: ['array'] } },
             {
-              name: 'routes',
+              name: 'summary',
               schema: {
-                types: ['array'],
-                items: { enum: ['sql', 'rfc', 'temporary-class'] },
+                types: ['object'],
+                properties: [
+                  { name: 'unread', schema: { types: ['array'] } },
+                  {
+                    name: 'routes',
+                    schema: {
+                      types: ['array'],
+                      items: { enum: ['sql', 'rfc', 'temporary-class'] },
+                    },
+                  },
+                  { name: 'class_name', schema: { types: ['string'] } },
+                  { name: 'deleted', schema: { types: ['boolean'] } },
+                  { name: 'delete_failed', schema: { types: ['string'] } },
+                  { name: 'incomplete', schema: { types: ['array'] } },
+                  { name: 'detail_refused', schema: { types: ['string'] } },
+                  { name: 'logs', schema: { types: ['integer'] } },
+                ],
+                required: ['routes', 'logs'],
               },
             },
-            { name: 'class_name', schema: { types: ['string'] } },
-            { name: 'deleted', schema: { types: ['boolean'] } },
-            { name: 'delete_failed', schema: { types: ['string'] } },
-            { name: 'incomplete', schema: { types: ['array'] } },
-            { name: 'detail_refused', schema: { types: ['string'] } },
+            { name: 'data', schema: { types: ['array'] } },
           ],
-          required: [
-            'routes',
-            'stored_in',
-            'resources',
-            'next',
-            'counts',
-            'stored',
-          ],
+          required: ['summary', 'data'],
           description:
-            "The result, JSON { logs: [{ number, object, subobject, external_id, time, user, transaction, program, message_count, messages: [{ type, message, text, variables? }], unread? } or { number, missing }], routes, class_name?, deleted?, delete_failed?, incomplete?, detail_refused? }: the logs found, each with its messages in order (the message type, the message as ID/number, its text; variables, the message's four variables, where the module answered no text); unread says that fewer messages came than the log's header counts; a log asked for in lognumbers that was not found is { number, missing }; detail_refused is the refusal of BAPI_APPLICATIONLOG_GETDETAIL, the logs that came answered beside it; routes are those the logs were read by: sql their headers and, without a class, rfc their messages; temporary-class the rest; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each application log with its messages a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+            "JSON { summary: { unread?, incomplete?, detail_refused?, routes, class_name?, deleted?, delete_failed?, logs }, data: [{ number, object, subobject, external_id, time, user, transaction, program, message_count, messages: [{ type, message, text, variables? }], unread? } or { number, missing }] }: the logs found, each with its messages in order (the message type, the message as ID/number, its text; variables, the message's four variables, where the module answered no text); unread says that fewer messages came than the log's header counts; a log asked for in lognumbers that was not found is { number, missing }; detail_refused is the refusal of BAPI_APPLICATIONLOG_GETDETAIL, the logs that came answered beside it; routes are those the logs were read by: sql their headers and, without a class, rfc their messages; temporary-class the rest; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. logs in the summary is the number of entries in data; unread names, first, each entry that was not read or not whole, with why.",
         },
         outputSource: {
           type: 'object',
           description:
-            "The result, JSON { logs: [{ number, object, subobject, external_id, time, user, transaction, program, message_count, messages: [{ type, message, text, variables? }], unread? } or { number, missing }], routes, class_name?, deleted?, delete_failed?, incomplete?, detail_refused? }: the logs found, each with its messages in order (the message type, the message as ID/number, its text; variables, the message's four variables, where the module answered no text); unread says that fewer messages came than the log's header counts; a log asked for in lognumbers that was not found is { number, missing }; detail_refused is the refusal of BAPI_APPLICATIONLOG_GETDETAIL, the logs that came answered beside it; routes are those the logs were read by: sql their headers and, without a class, rfc their messages; temporary-class the rest; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each application log with its messages a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+            "JSON { summary: { unread?, incomplete?, detail_refused?, routes, class_name?, deleted?, delete_failed?, logs }, data: [{ number, object, subobject, external_id, time, user, transaction, program, message_count, messages: [{ type, message, text, variables? }], unread? } or { number, missing }] }: the logs found, each with its messages in order (the message type, the message as ID/number, its text; variables, the message's four variables, where the module answered no text); unread says that fewer messages came than the log's header counts; a log asked for in lognumbers that was not found is { number, missing }; detail_refused is the refusal of BAPI_APPLICATIONLOG_GETDETAIL, the logs that came answered beside it; routes are those the logs were read by: sql their headers and, without a class, rfc their messages; temporary-class the rest; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. logs in the summary is the number of entries in data; unread names, first, each entry that was not read or not whole, with why.",
           properties: {
-            stored_in: { type: 'string' },
-            resources: { type: 'array' },
-            next: { type: 'array' },
-            counts: { type: 'object' },
-            stored: { type: 'integer' },
-            refused: { type: 'array' },
-            routes: {
-              type: 'array',
-              items: { enum: ['sql', 'rfc', 'temporary-class'] },
+            summary: {
+              type: 'object',
+              properties: {
+                unread: { type: 'array' },
+                routes: {
+                  type: 'array',
+                  items: { enum: ['sql', 'rfc', 'temporary-class'] },
+                },
+                class_name: { type: 'string' },
+                deleted: { type: 'boolean' },
+                delete_failed: { type: 'string' },
+                incomplete: { type: 'array' },
+                detail_refused: { type: 'string' },
+                logs: { type: 'integer' },
+              },
+              required: ['routes', 'logs'],
             },
-            class_name: { type: 'string' },
-            deleted: { type: 'boolean' },
-            delete_failed: { type: 'string' },
-            incomplete: { type: 'array' },
-            detail_refused: { type: 'string' },
+            data: { type: 'array' },
           },
-          required: [
-            'routes',
-            'stored_in',
-            'resources',
-            'next',
-            'counts',
-            'stored',
-          ],
+          required: ['summary', 'data'],
         },
         tags: [
           {
@@ -10695,7 +10666,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'calls', text: '[HandlerWrite]' },
           { name: 'calls', text: '[HandlerRun]' },
           { name: 'calls', text: '[HandlerGetData]' },
-          { name: 'calls', text: 'HandlerResource write' },
           { name: 'rfc', text: '[BAPI_APPLICATIONLOG_GETDETAIL]' },
           {
             name: 'route',
@@ -10712,7 +10682,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'group', text: 'workaround' },
         ],
       },
-      calls: [{ tool: 'HandlerResource', value: 'write' }],
+      calls: [],
       callsWhenServed: ['HandlerWrite', 'HandlerRun', 'HandlerGetData'],
       runs: [],
       stores: [],
@@ -10754,8 +10724,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
     pieces: {
       uri: 'mcp-abap://library/workaround/read-application-logs.js',
       signature:
-        'read-application-logs(lognumbers?: string[], object?, subobject?, external_id?, from?, to?, user?, language?; give lognumbers, or object) → { stored_in: string, resources, next, counts, stored: integer, refused, routes, class_name: string, deleted: boolean, delete_failed: string, incomplete, detail_refused: string } — Reads application logs (SLG1), which ADT does not serve, with their messages; stores each in a session resource, returns the index and counts.',
-      bytes: 33967,
+        'read-application-logs(lognumbers?: string[], object?, subobject?, external_id?, from?, to?, user?, language?; give lognumbers, or object) → { summary, data } — Reads application logs (SLG1), which ADT does not serve, with their messages; returns { summary, data }, the logs the data.',
+      bytes: 28957,
       block:
         '## read-application-logs\n\nReads application logs (SLG1) with their messages, by log number or by log object, subobject, external number, date and user.\n\nAnswers: application logs (SLG1) with their messages, which SAP stores compressed.\n\n- Args: lognumbers?: string[], object?: string, subobject?: string, external_id?: string, from?: string, to?: string, user?: string, language?: string; give lognumbers, or object',
       run: {
@@ -11085,7 +11055,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       script: {
         name: 'read-class-enhancement',
         description:
-          'Reads the code of class enhancements, which ADT does not serve — every include of each: E, EIMP and each EMnnn — by enhancement or by the class they enhance; stores each include in a session resource, returns the index.',
+          'Reads the code of class enhancements — every include of each: E, EIMP and each EMnnn — by enhancement or by the class they enhance; returns { summary, data }, the includes the data.',
         input: {
           types: ['object'],
           properties: [
@@ -11108,12 +11078,12 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           ],
           anyOf: [{ required: ['enhancement'] }, { required: ['class'] }],
           description:
-            "Reads the code of class enhancements — which ADT does not serve. Where the run's RFC destination allows RPY_PROGRAM_READ, each include is read with it, no class created: the includes listed in TRDIR by the SQL read where it is served, else E, EIMP and EM001, EM002, … in turn until one is not found. Else through a temporary helper class, only where the server allows temporary objects (--allow-workaround; else it says so and creates nothing): creates it in the package and under the name the server gives, writes its main method to find the includes of each enhancement (TRDIR: the include named after it, padded with = to 30 characters and followed by E, and every one whose name continues it — EIMP, EM001, EM002, …) and READ REPORT each, writing every line out; activates it, runs it, takes the lines from its console output, and deletes it at the end, also when a step failed. Given a class, it first finds the class's active class enhancements (ENHOBJ with ENHHEADER, tool CLASENH): over RFC, by the class's where-used list (each class enhancement it names whose E include RPY_PROGRAM_READ finds and whose EIMP makes it a friend of the class); else by SQL where the SQL read is served; else inside the helper class. The worked example of the helper-class workaround. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RCE_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there. Over RFC the module's exception NOT_FOUND ends the EMnnn includes; any other failure of the module is an error. An enhancement given by name with no include is an error.",
+            "Reads the code of class enhancements: of each, its E and EIMP includes and every method include (EMnnn) they name in an INCLUDE statement. ADT refuses these includes by name for their length but serves their version history, and the active source is read from it, no class created; given a class, its class enhancements are those its where-used list names whose includes say they enhance it; where the includes name no class, ENHOBJ decides by the SQL read, and where that is not served the enhancement is read and named as open. Where ADT does not give them, the includes are read with RPY_PROGRAM_READ where the run's RFC destination allows it, the same way; else through a temporary helper class, only where the server allows temporary objects (--allow-workaround; else it says so and creates nothing): created in the package and under the name the server gives, it finds the includes in TRDIR and, given a class, the class's active class enhancements (ENHOBJ with ENHHEADER, tool CLASENH; by the SQL read where that is served) and reads each with READ REPORT; it is deleted at the end, also when a step failed. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RCE_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there. An enhancement given by name with no include is an error.",
         },
         inputSource: {
           type: 'object',
           description:
-            "Reads the code of class enhancements — which ADT does not serve. Where the run's RFC destination allows RPY_PROGRAM_READ, each include is read with it, no class created: the includes listed in TRDIR by the SQL read where it is served, else E, EIMP and EM001, EM002, … in turn until one is not found. Else through a temporary helper class, only where the server allows temporary objects (--allow-workaround; else it says so and creates nothing): creates it in the package and under the name the server gives, writes its main method to find the includes of each enhancement (TRDIR: the include named after it, padded with = to 30 characters and followed by E, and every one whose name continues it — EIMP, EM001, EM002, …) and READ REPORT each, writing every line out; activates it, runs it, takes the lines from its console output, and deletes it at the end, also when a step failed. Given a class, it first finds the class's active class enhancements (ENHOBJ with ENHHEADER, tool CLASENH): over RFC, by the class's where-used list (each class enhancement it names whose E include RPY_PROGRAM_READ finds and whose EIMP makes it a friend of the class); else by SQL where the SQL read is served; else inside the helper class. The worked example of the helper-class workaround. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RCE_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there. Over RFC the module's exception NOT_FOUND ends the EMnnn includes; any other failure of the module is an error. An enhancement given by name with no include is an error.",
+            "Reads the code of class enhancements: of each, its E and EIMP includes and every method include (EMnnn) they name in an INCLUDE statement. ADT refuses these includes by name for their length but serves their version history, and the active source is read from it, no class created; given a class, its class enhancements are those its where-used list names whose includes say they enhance it; where the includes name no class, ENHOBJ decides by the SQL read, and where that is not served the enhancement is read and named as open. Where ADT does not give them, the includes are read with RPY_PROGRAM_READ where the run's RFC destination allows it, the same way; else through a temporary helper class, only where the server allows temporary objects (--allow-workaround; else it says so and creates nothing): created in the package and under the name the server gives, it finds the includes in TRDIR and, given a class, the class's active class enhancements (ENHOBJ with ENHHEADER, tool CLASENH; by the SQL read where that is served) and reads each with READ REPORT; it is deleted at the end, also when a step failed. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RCE_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there. An enhancement given by name with no include is an error.",
           properties: {
             enhancement: {
               type: 'string',
@@ -11131,78 +11101,71 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         output: {
           types: ['object'],
           properties: [
-            { name: 'stored_in', schema: { types: ['string'] } },
-            { name: 'resources', schema: { types: ['array'] } },
-            { name: 'next', schema: { types: ['array'] } },
-            { name: 'counts', schema: { types: ['object'] } },
-            { name: 'stored', schema: { types: ['integer'] } },
-            { name: 'refused', schema: { types: ['array'] } },
-            { name: 'class', schema: { types: ['string'] } },
             {
-              name: 'found_by',
-              schema: { enum: ['sql', 'where-used', 'class'] },
-            },
-            { name: 'enhancements', schema: { types: ['array'] } },
-            { name: 'absent', schema: { types: ['array'] } },
-            { name: 'note', schema: { types: ['string'] } },
-            {
-              name: 'routes',
+              name: 'summary',
               schema: {
-                types: ['array'],
-                items: { enum: ['adt', 'sql', 'rfc', 'temporary-class'] },
+                types: ['object'],
+                properties: [
+                  { name: 'unread', schema: { types: ['array'] } },
+                  { name: 'class', schema: { types: ['string'] } },
+                  {
+                    name: 'found_by',
+                    schema: { enum: ['sql', 'where-used', 'class'] },
+                  },
+                  { name: 'enhancements', schema: { types: ['array'] } },
+                  { name: 'absent', schema: { types: ['array'] } },
+                  { name: 'note', schema: { types: ['string'] } },
+                  {
+                    name: 'routes',
+                    schema: {
+                      types: ['array'],
+                      items: { enum: ['adt', 'sql', 'rfc', 'temporary-class'] },
+                    },
+                  },
+                  { name: 'class_name', schema: { types: ['string'] } },
+                  { name: 'deleted', schema: { types: ['boolean'] } },
+                  { name: 'delete_failed', schema: { types: ['string'] } },
+                  { name: 'incomplete', schema: { types: ['array'] } },
+                  { name: 'includes', schema: { types: ['integer'] } },
+                ],
+                required: ['routes', 'enhancements', 'includes'],
               },
             },
-            { name: 'class_name', schema: { types: ['string'] } },
-            { name: 'deleted', schema: { types: ['boolean'] } },
-            { name: 'delete_failed', schema: { types: ['string'] } },
-            { name: 'incomplete', schema: { types: ['array'] } },
+            { name: 'data', schema: { types: ['array'] } },
           ],
-          required: [
-            'routes',
-            'stored_in',
-            'resources',
-            'next',
-            'counts',
-            'stored',
-            'enhancements',
-          ],
+          required: ['summary', 'data'],
           description:
-            "The result, JSON { class?, found_by?, enhancements, absent?, includes: [{ enhancement, include, lines } or { enhancement, include, missing }], routes, class_name?, deleted?, delete_failed?, incomplete? }: with class, the class and how its enhancements were found (sql, where-used or class); enhancements the class enhancements read, in name order; absent those with no include; each include in name order (E, EIMP, EM001, …) with its lines as READ REPORT or RPY_PROGRAM_READ read them, or why it was missing; routes are those taken, in their order: adt (the class's where-used list), sql (the enhancements or the includes listed), rfc (RPY_PROGRAM_READ) or temporary-class (the helper class) the code; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is; no class_name (absent when SQL found no class enhancement and no class was created). It is stored unit by unit, each include a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the number of includes, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+            "JSON { summary: { unread?, incomplete?, absent?, class?, found_by?, enhancements, routes, class_name?, deleted?, delete_failed?, includes }, data: [{ enhancement, include, lines } or { enhancement, include, missing }] }: with class, the class and how its enhancements were found (sql, where-used or class); enhancements the class enhancements read, in name order; absent those with no include; each include in name order (E, EIMP, EM001, …) with its lines, or why it was missing; routes are those taken, in their order: adt (the class's where-used list, the includes), sql (the enhancements listed), rfc (RPY_PROGRAM_READ) or temporary-class (the helper class) the code; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is; no class_name (absent when SQL found no class enhancement and no class was created). includes in the summary is the number of entries in data; unread names, first, each entry that was not read or not whole, with why.",
         },
         outputSource: {
           type: 'object',
           description:
-            "The result, JSON { class?, found_by?, enhancements, absent?, includes: [{ enhancement, include, lines } or { enhancement, include, missing }], routes, class_name?, deleted?, delete_failed?, incomplete? }: with class, the class and how its enhancements were found (sql, where-used or class); enhancements the class enhancements read, in name order; absent those with no include; each include in name order (E, EIMP, EM001, …) with its lines as READ REPORT or RPY_PROGRAM_READ read them, or why it was missing; routes are those taken, in their order: adt (the class's where-used list), sql (the enhancements or the includes listed), rfc (RPY_PROGRAM_READ) or temporary-class (the helper class) the code; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is; no class_name (absent when SQL found no class enhancement and no class was created). It is stored unit by unit, each include a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the number of includes, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+            "JSON { summary: { unread?, incomplete?, absent?, class?, found_by?, enhancements, routes, class_name?, deleted?, delete_failed?, includes }, data: [{ enhancement, include, lines } or { enhancement, include, missing }] }: with class, the class and how its enhancements were found (sql, where-used or class); enhancements the class enhancements read, in name order; absent those with no include; each include in name order (E, EIMP, EM001, …) with its lines, or why it was missing; routes are those taken, in their order: adt (the class's where-used list, the includes), sql (the enhancements listed), rfc (RPY_PROGRAM_READ) or temporary-class (the helper class) the code; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is; no class_name (absent when SQL found no class enhancement and no class was created). includes in the summary is the number of entries in data; unread names, first, each entry that was not read or not whole, with why.",
           properties: {
-            stored_in: { type: 'string' },
-            resources: { type: 'array' },
-            next: { type: 'array' },
-            counts: { type: 'object' },
-            stored: { type: 'integer' },
-            refused: { type: 'array' },
-            class: { type: 'string' },
-            found_by: { enum: ['sql', 'where-used', 'class'] },
-            enhancements: { type: 'array' },
-            absent: { type: 'array' },
-            note: { type: 'string' },
-            routes: {
-              type: 'array',
-              items: { enum: ['adt', 'sql', 'rfc', 'temporary-class'] },
+            summary: {
+              type: 'object',
+              properties: {
+                unread: { type: 'array' },
+                class: { type: 'string' },
+                found_by: { enum: ['sql', 'where-used', 'class'] },
+                enhancements: { type: 'array' },
+                absent: { type: 'array' },
+                note: { type: 'string' },
+                routes: {
+                  type: 'array',
+                  items: { enum: ['adt', 'sql', 'rfc', 'temporary-class'] },
+                },
+                class_name: { type: 'string' },
+                deleted: { type: 'boolean' },
+                delete_failed: { type: 'string' },
+                incomplete: { type: 'array' },
+                includes: { type: 'integer' },
+              },
+              required: ['routes', 'enhancements', 'includes'],
             },
-            class_name: { type: 'string' },
-            deleted: { type: 'boolean' },
-            delete_failed: { type: 'string' },
-            incomplete: { type: 'array' },
+            data: { type: 'array' },
           },
-          required: [
-            'routes',
-            'stored_in',
-            'resources',
-            'next',
-            'counts',
-            'stored',
-            'enhancements',
-          ],
+          required: ['summary', 'data'],
         },
         tags: [
           {
@@ -11212,9 +11175,10 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'calls', text: '[HandlerWrite]' },
           { name: 'calls', text: '[HandlerRun]' },
           { name: 'calls', text: '[HandlerGetData]' },
+          { name: 'calls', text: '[HandlerRead]' },
           { name: 'calls', text: 'HandlerSearch where_used' },
-          { name: 'calls', text: 'HandlerResource write' },
           { name: 'rfc', text: '[RPY_PROGRAM_READ]' },
+          { name: 'route', text: 'adt: tool HandlerRead, tool HandlerSearch' },
           { name: 'route', text: 'rfc: rfc RPY_PROGRAM_READ' },
           {
             name: 'route',
@@ -11231,11 +11195,13 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'group', text: 'workaround' },
         ],
       },
-      calls: [
-        { tool: 'HandlerSearch', value: 'where_used' },
-        { tool: 'HandlerResource', value: 'write' },
+      calls: [{ tool: 'HandlerSearch', value: 'where_used' }],
+      callsWhenServed: [
+        'HandlerWrite',
+        'HandlerRun',
+        'HandlerGetData',
+        'HandlerRead',
       ],
-      callsWhenServed: ['HandlerWrite', 'HandlerRun', 'HandlerGetData'],
       runs: [],
       stores: [],
       rfc: [],
@@ -11245,6 +11211,13 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       purpose:
         'Reads the code of class enhancements, every include of each, by enhancement or by the class they enhance.',
       routes: [
+        {
+          name: 'adt',
+          needs: [
+            { kind: 'tool', tool: 'HandlerRead' },
+            { kind: 'tool', tool: 'HandlerSearch' },
+          ],
+        },
         {
           name: 'rfc',
           needs: [{ kind: 'rfc', module: 'RPY_PROGRAM_READ', writes: false }],
@@ -11278,10 +11251,10 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
     pieces: {
       uri: 'mcp-abap://library/workaround/read-class-enhancement.js',
       signature:
-        'read-class-enhancement(enhancement?: string, class?: string; give enhancement, or class) → { stored_in: string, resources, next, counts, stored: integer, refused, class: string, found_by: "sql"|"where-used"|"class", enhancements, absent, note: string, routes, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads the code of class enhancements, which ADT does not serve — every include of each: E, EIMP and each EMnnn — by enhancement or by the class they enhance; stores each include in a session resource, returns the index.',
-      bytes: 32551,
+        'read-class-enhancement(enhancement?: string, class?: string; give enhancement, or class) → { summary, data } — Reads the code of class enhancements — every include of each: E, EIMP and each EMnnn — by enhancement or by the class they enhance; returns { summary, data }, the includes the data.',
+      bytes: 30097,
       block:
-        '## read-class-enhancement\n\nReads the code of class enhancements, every include of each, by enhancement or by the class they enhance.\n\nAnswers: the code of a class enhancement (an enhancement implementation of a class: its pre-,\npost- and overwrite methods, its added attributes and methods). Use it when an analysis needs that\ncode; `development` and `corpus` list such an enhancement as the gap `enhancement_unread`.\n\n- Args: enhancement?: string (with enhancement), class?: string (with class); give enhancement, or class',
+        '## read-class-enhancement\n\nReads the code of class enhancements, every include of each, by enhancement or by the class they enhance.\n\nAnswers: the code of a class enhancement (an enhancement implementation of a class: its pre-,\npost- and overwrite methods, its added attributes and methods), by its name or by the class. Use it\nwhen an analysis needs that code; `development` and `corpus` list such an enhancement as the gap\n`enhancement_unread`.\n\n- Args: enhancement?: string (with enhancement), class?: string (with class); give enhancement, or class',
       run: {
         model:
           "- Run: `HandlerScript({ action: 'run', runs: [{ script_uri: 'mcp-abap://library/workaround/read-class-enhancement.js', args: { enhancement } }] })`",
@@ -11304,7 +11277,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       script: {
         name: 'read-documentation',
         description:
-          'Reads object documentation and message long texts (SE61), which ADT does not serve; stores each in a session resource, returns the index and counts.',
+          'Reads object documentation and message long texts (SE61), which ADT does not serve; returns { summary, data }, the documents the data.',
         input: {
           types: ['object'],
           properties: [
@@ -11406,63 +11379,58 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         output: {
           types: ['object'],
           properties: [
-            { name: 'stored_in', schema: { types: ['string'] } },
-            { name: 'resources', schema: { types: ['array'] } },
-            { name: 'next', schema: { types: ['array'] } },
-            { name: 'counts', schema: { types: ['object'] } },
-            { name: 'stored', schema: { types: ['integer'] } },
-            { name: 'refused', schema: { types: ['array'] } },
             {
-              name: 'routes',
+              name: 'summary',
               schema: {
-                types: ['array'],
-                items: { enum: ['sql', 'temporary-class'] },
+                types: ['object'],
+                properties: [
+                  { name: 'unread', schema: { types: ['array'] } },
+                  {
+                    name: 'routes',
+                    schema: {
+                      types: ['array'],
+                      items: { enum: ['sql', 'temporary-class'] },
+                    },
+                  },
+                  { name: 'class_name', schema: { types: ['string'] } },
+                  { name: 'deleted', schema: { types: ['boolean'] } },
+                  { name: 'delete_failed', schema: { types: ['string'] } },
+                  { name: 'incomplete', schema: { types: ['array'] } },
+                  { name: 'documents', schema: { types: ['integer'] } },
+                ],
+                required: ['routes', 'documents'],
               },
             },
-            { name: 'class_name', schema: { types: ['string'] } },
-            { name: 'deleted', schema: { types: ['boolean'] } },
-            { name: 'delete_failed', schema: { types: ['string'] } },
-            { name: 'incomplete', schema: { types: ['array'] } },
+            { name: 'data', schema: { types: ['array'] } },
           ],
-          required: [
-            'routes',
-            'stored_in',
-            'resources',
-            'next',
-            'counts',
-            'stored',
-          ],
+          required: ['summary', 'data'],
           description:
-            "The result, JSON { documents: [{ id, object, language, type, version, state?, lines, incomplete? } or { id, object, language, missing }], routes, class_name?, deleted?, delete_failed?, incomplete? }: each document as asked, in order, one asked for twice once; lines are its ITF lines, each the paragraph format (two characters) and the text; missing says why there is none (no document, or no active version and the newest one's state, or none among the rows served); incomplete says that not all of its lines may be there, or that the newest active version could not be established, and state is absent where the version's header was not read; routes is sql or temporary-class, and class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each document a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+            "JSON { summary: { unread?, incomplete?, routes, class_name?, deleted?, delete_failed?, documents }, data: [{ id, object, language, type, version, state?, lines, incomplete? } or { id, object, language, missing }] }: each document as asked, in order, one asked for twice once; lines are its ITF lines, each the paragraph format (two characters) and the text; missing says why there is none (no document, or no active version and the newest one's state, or none among the rows served); incomplete says that not all of its lines may be there, or that the newest active version could not be established, and state is absent where the version's header was not read; routes is sql or temporary-class, and class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. documents in the summary is the number of entries in data; unread names, first, each entry that was not read or not whole, with why.",
         },
         outputSource: {
           type: 'object',
           description:
-            "The result, JSON { documents: [{ id, object, language, type, version, state?, lines, incomplete? } or { id, object, language, missing }], routes, class_name?, deleted?, delete_failed?, incomplete? }: each document as asked, in order, one asked for twice once; lines are its ITF lines, each the paragraph format (two characters) and the text; missing says why there is none (no document, or no active version and the newest one's state, or none among the rows served); incomplete says that not all of its lines may be there, or that the newest active version could not be established, and state is absent where the version's header was not read; routes is sql or temporary-class, and class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each document a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+            "JSON { summary: { unread?, incomplete?, routes, class_name?, deleted?, delete_failed?, documents }, data: [{ id, object, language, type, version, state?, lines, incomplete? } or { id, object, language, missing }] }: each document as asked, in order, one asked for twice once; lines are its ITF lines, each the paragraph format (two characters) and the text; missing says why there is none (no document, or no active version and the newest one's state, or none among the rows served); incomplete says that not all of its lines may be there, or that the newest active version could not be established, and state is absent where the version's header was not read; routes is sql or temporary-class, and class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. documents in the summary is the number of entries in data; unread names, first, each entry that was not read or not whole, with why.",
           properties: {
-            stored_in: { type: 'string' },
-            resources: { type: 'array' },
-            next: { type: 'array' },
-            counts: { type: 'object' },
-            stored: { type: 'integer' },
-            refused: { type: 'array' },
-            routes: {
-              type: 'array',
-              items: { enum: ['sql', 'temporary-class'] },
+            summary: {
+              type: 'object',
+              properties: {
+                unread: { type: 'array' },
+                routes: {
+                  type: 'array',
+                  items: { enum: ['sql', 'temporary-class'] },
+                },
+                class_name: { type: 'string' },
+                deleted: { type: 'boolean' },
+                delete_failed: { type: 'string' },
+                incomplete: { type: 'array' },
+                documents: { type: 'integer' },
+              },
+              required: ['routes', 'documents'],
             },
-            class_name: { type: 'string' },
-            deleted: { type: 'boolean' },
-            delete_failed: { type: 'string' },
-            incomplete: { type: 'array' },
+            data: { type: 'array' },
           },
-          required: [
-            'routes',
-            'stored_in',
-            'resources',
-            'next',
-            'counts',
-            'stored',
-          ],
+          required: ['summary', 'data'],
         },
         tags: [
           {
@@ -11472,7 +11440,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'calls', text: '[HandlerWrite]' },
           { name: 'calls', text: '[HandlerRun]' },
           { name: 'calls', text: '[HandlerGetData]' },
-          { name: 'calls', text: 'HandlerResource write' },
           { name: 'route', text: 'sql: tool HandlerGetData' },
           { name: 'route', text: 'temporary-class: temporary-class' },
           { name: 'kind', text: 'onprem' },
@@ -11481,7 +11448,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'group', text: 'workaround' },
         ],
       },
-      calls: [{ tool: 'HandlerResource', value: 'write' }],
+      calls: [],
       callsWhenServed: ['HandlerWrite', 'HandlerRun', 'HandlerGetData'],
       runs: [],
       stores: [],
@@ -11506,8 +11473,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
     pieces: {
       uri: 'mcp-abap://library/workaround/read-documentation.js',
       signature:
-        'read-documentation(documents?: {…}[], messages?: {…}[], language; give documents, or messages) → { stored_in: string, resources, next, counts, stored: integer, refused, routes, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads object documentation and message long texts (SE61), which ADT does not serve; stores each in a session resource, returns the index and counts.',
-      bytes: 31145,
+        'read-documentation(documents?: {…}[], messages?: {…}[], language; give documents, or messages) → { summary, data } — Reads object documentation and message long texts (SE61), which ADT does not serve; returns { summary, data }, the documents the data.',
+      bytes: 26231,
       block:
         "## read-documentation\n\nReads object documentation and message long texts (SE61), the newest active version of each.\n\nAnswers: object documentation and message long texts — SE61 documents such as a data element's, a\nfunction module's or a class's documentation, and a message's long text — each document's newest\nactive version, in SAP's ITF.\n\n- Args: documents?: { id: string, object: string, language?: string, type?: \"E\"|\"T\" }[], messages?: { class: string, number: integer|string, language?: string }[], language: string; give documents, or messages",
       run: {
@@ -11951,7 +11918,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       script: {
         name: 'read-modifications',
         description:
-          "Reads SAP's log of modifications (SMODILOG), which ADT does not serve: which objects are changed, in which part, by whom and by which request; stores each object in a session resource, returns the index and counts.",
+          "Reads SAP's log of modifications (SMODILOG), which ADT does not serve: which objects are changed, in which part, by whom and by which request; returns { summary, data }, the changed objects the data.",
         input: {
           types: ['object'],
           properties: [
@@ -11961,7 +11928,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
                 types: ['array'],
                 items: { types: ['string'] },
                 description:
-                  'With objects: the changed objects, each a name in the object directory (a program, a function group, a class, a table …); a program also finds the changes logged for its includes.',
+                  'The changed objects, each a name in the object directory (a program, a function group, a class, a table …); a program also finds the changes logged for its includes.',
               },
             },
             {
@@ -11969,8 +11936,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
               schema: {
                 types: ['array'],
                 items: { types: ['string'] },
-                description:
-                  'With packages: the packages whose objects are read.',
+                description: 'The packages whose objects are read.',
               },
             },
             {
@@ -11979,7 +11945,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
                 types: ['array'],
                 items: { types: ['string'] },
                 description:
-                  'With requests: the transport requests or tasks whose logged changes are read (a task is read as its request).',
+                  'The transport requests or tasks whose logged changes are read (a task is read as its request).',
               },
             },
           ],
@@ -11989,30 +11955,29 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
             { required: ['requests'] },
           ],
           description:
-            'Reads the log of modifications SAP keeps (SMODILOG), which ADT does not serve, with the SQL read where the server serves it (--enable-data-tools; else it says so): for objects, the objects of packages, or transport requests, each changed object with its changes — the part changed (a form, a method, a screen, a module of its flow logic …), the operation, the main program and include, the user, the date and time and the request. It also finds changes made without the Modification Assistant, which leave no mark in the source, and changes outside the code, screens included. Corrections of SAP notes (operation NOTE) are counted apart. Creates nothing. Measured on premise on a user exit include changed outside the Modification Assistant: operation ALL with prot_only X, and the source carries the change with no mark.',
+            'Reads the log of modifications SAP keeps (SMODILOG), which ADT does not serve, with the SQL read where the server serves it (--enable-data-tools; else it says so): for objects, the objects of packages and transport requests, each alone or together, each changed object with its changes — the part changed (a form, a method, a screen, a module of its flow logic …), the operation, the main program and include, the user, the date and time and the request. It also finds changes made without the Modification Assistant, which leave no mark in the source, and changes outside the code, screens included. Corrections of SAP notes (operation NOTE) are counted apart. Creates nothing. Measured on premise on a user exit include changed outside the Modification Assistant: operation ALL with prot_only X, and the source carries the change with no mark.',
         },
         inputSource: {
           type: 'object',
           description:
-            'Reads the log of modifications SAP keeps (SMODILOG), which ADT does not serve, with the SQL read where the server serves it (--enable-data-tools; else it says so): for objects, the objects of packages, or transport requests, each changed object with its changes — the part changed (a form, a method, a screen, a module of its flow logic …), the operation, the main program and include, the user, the date and time and the request. It also finds changes made without the Modification Assistant, which leave no mark in the source, and changes outside the code, screens included. Corrections of SAP notes (operation NOTE) are counted apart. Creates nothing. Measured on premise on a user exit include changed outside the Modification Assistant: operation ALL with prot_only X, and the source carries the change with no mark.',
+            'Reads the log of modifications SAP keeps (SMODILOG), which ADT does not serve, with the SQL read where the server serves it (--enable-data-tools; else it says so): for objects, the objects of packages and transport requests, each alone or together, each changed object with its changes — the part changed (a form, a method, a screen, a module of its flow logic …), the operation, the main program and include, the user, the date and time and the request. It also finds changes made without the Modification Assistant, which leave no mark in the source, and changes outside the code, screens included. Corrections of SAP notes (operation NOTE) are counted apart. Creates nothing. Measured on premise on a user exit include changed outside the Modification Assistant: operation ALL with prot_only X, and the source carries the change with no mark.',
           properties: {
             objects: {
               type: 'array',
               items: { type: 'string' },
               description:
-                'With objects: the changed objects, each a name in the object directory (a program, a function group, a class, a table …); a program also finds the changes logged for its includes.',
+                'The changed objects, each a name in the object directory (a program, a function group, a class, a table …); a program also finds the changes logged for its includes.',
             },
             packages: {
               type: 'array',
               items: { type: 'string' },
-              description:
-                'With packages: the packages whose objects are read.',
+              description: 'The packages whose objects are read.',
             },
             requests: {
               type: 'array',
               items: { type: 'string' },
               description:
-                'With requests: the transport requests or tasks whose logged changes are read (a task is read as its request).',
+                'The transport requests or tasks whose logged changes are read (a task is read as its request).',
             },
           },
           anyOf: [
@@ -12025,60 +11990,59 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           types: ['object'],
           properties: [
             {
-              name: 'routes',
-              schema: { types: ['array'], items: { enum: ['sql'] } },
+              name: 'summary',
+              schema: {
+                types: ['object'],
+                properties: [
+                  {
+                    name: 'routes',
+                    schema: { types: ['array'], items: { enum: ['sql'] } },
+                  },
+                  { name: 'absent', schema: { types: ['array'] } },
+                  { name: 'note_corrections', schema: { types: ['integer'] } },
+                  { name: 'without_request', schema: { types: ['integer'] } },
+                  { name: 'incomplete', schema: { types: ['array'] } },
+                  { name: 'objects', schema: { types: ['integer'] } },
+                ],
+                required: [
+                  'routes',
+                  'note_corrections',
+                  'without_request',
+                  'objects',
+                ],
+              },
             },
-            { name: 'stored_in', schema: { types: ['string'] } },
-            { name: 'resources', schema: { types: ['array'] } },
-            { name: 'next', schema: { types: ['array'] } },
-            { name: 'counts', schema: { types: ['object'] } },
-            { name: 'stored', schema: { types: ['integer'] } },
-            { name: 'refused', schema: { types: ['array'] } },
-            { name: 'absent', schema: { types: ['array'] } },
-            { name: 'note_corrections', schema: { types: ['integer'] } },
-            { name: 'without_request', schema: { types: ['integer'] } },
-            { name: 'incomplete', schema: { types: ['array'] } },
+            { name: 'data', schema: { types: ['array'] } },
           ],
-          required: [
-            'routes',
-            'stored_in',
-            'resources',
-            'next',
-            'counts',
-            'stored',
-            'note_corrections',
-            'without_request',
-          ],
+          required: ['summary', 'data'],
           description:
-            "The result, JSON { objects: [{ object_type, object, changes: [{ part_type, part, element_type?, element?, operation, main_program?, include?, user, date, time, request?, attributes? }], note_corrections }], absent?, note_corrections, without_request, incomplete? }: each changed object with the changes logged for it, by date and time, and the number of SAP note corrections logged for it, counted apart (operation NOTE); part_type and part name the part changed (REPS an include, METH a method, DYNP a screen …), element_type and element what in it (PU a form, MODL a module of a screen's flow logic …); operation as SAP logs it (MOD a change made with the Modification Assistant, ALL the whole part, NEW, IMP …); request is absent where the log holds none, and without_request counts those changes; attributes holds the log's other columns that carry a value (prot_only X: only logged, without upgrade support; inactive; spau …), as SAP names them in lower case; absent names each object, package or request asked for with no row in the log; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each object a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+            "JSON { summary: { incomplete?, absent?, note_corrections, without_request, routes, objects }, data: [{ object_type, object, changes: [{ part_type, part, element_type?, element?, operation, main_program?, include?, user, date, time, request?, attributes? }], note_corrections }] }: each changed object with the changes logged for it, by date and time, and the number of SAP note corrections logged for it, counted apart (operation NOTE); part_type and part name the part changed (REPS an include, METH a method, DYNP a screen …), element_type and element what in it (PU a form, MODL a module of a screen's flow logic …); operation as SAP logs it (MOD a change made with the Modification Assistant, ALL the whole part, NEW, IMP …); request is absent where the log holds none, and without_request counts those changes; attributes holds the log's other columns that carry a value (prot_only X: only logged, without upgrade support; inactive; spau …), as SAP names them in lower case; absent names each object, package or request asked for with no row in the log; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. objects in the summary is the number of entries in data.",
         },
         outputSource: {
           type: 'object',
           description:
-            "The result, JSON { objects: [{ object_type, object, changes: [{ part_type, part, element_type?, element?, operation, main_program?, include?, user, date, time, request?, attributes? }], note_corrections }], absent?, note_corrections, without_request, incomplete? }: each changed object with the changes logged for it, by date and time, and the number of SAP note corrections logged for it, counted apart (operation NOTE); part_type and part name the part changed (REPS an include, METH a method, DYNP a screen …), element_type and element what in it (PU a form, MODL a module of a screen's flow logic …); operation as SAP logs it (MOD a change made with the Modification Assistant, ALL the whole part, NEW, IMP …); request is absent where the log holds none, and without_request counts those changes; attributes holds the log's other columns that carry a value (prot_only X: only logged, without upgrade support; inactive; spau …), as SAP names them in lower case; absent names each object, package or request asked for with no row in the log; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each object a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+            "JSON { summary: { incomplete?, absent?, note_corrections, without_request, routes, objects }, data: [{ object_type, object, changes: [{ part_type, part, element_type?, element?, operation, main_program?, include?, user, date, time, request?, attributes? }], note_corrections }] }: each changed object with the changes logged for it, by date and time, and the number of SAP note corrections logged for it, counted apart (operation NOTE); part_type and part name the part changed (REPS an include, METH a method, DYNP a screen …), element_type and element what in it (PU a form, MODL a module of a screen's flow logic …); operation as SAP logs it (MOD a change made with the Modification Assistant, ALL the whole part, NEW, IMP …); request is absent where the log holds none, and without_request counts those changes; attributes holds the log's other columns that carry a value (prot_only X: only logged, without upgrade support; inactive; spau …), as SAP names them in lower case; absent names each object, package or request asked for with no row in the log; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. objects in the summary is the number of entries in data.",
           properties: {
-            routes: { type: 'array', items: { enum: ['sql'] } },
-            stored_in: { type: 'string' },
-            resources: { type: 'array' },
-            next: { type: 'array' },
-            counts: { type: 'object' },
-            stored: { type: 'integer' },
-            refused: { type: 'array' },
-            absent: { type: 'array' },
-            note_corrections: { type: 'integer' },
-            without_request: { type: 'integer' },
-            incomplete: { type: 'array' },
+            summary: {
+              type: 'object',
+              properties: {
+                routes: { type: 'array', items: { enum: ['sql'] } },
+                absent: { type: 'array' },
+                note_corrections: { type: 'integer' },
+                without_request: { type: 'integer' },
+                incomplete: { type: 'array' },
+                objects: { type: 'integer' },
+              },
+              required: [
+                'routes',
+                'note_corrections',
+                'without_request',
+                'objects',
+              ],
+            },
+            data: { type: 'array' },
           },
-          required: [
-            'routes',
-            'stored_in',
-            'resources',
-            'next',
-            'counts',
-            'stored',
-            'note_corrections',
-            'without_request',
-          ],
+          required: ['summary', 'data'],
         },
         tags: [
           {
@@ -12086,7 +12050,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
             text: "Reads SAP's modification log (SMODILOG): which objects are changed, in which part, by whom and in which transport.",
           },
           { name: 'calls', text: 'HandlerGetData' },
-          { name: 'calls', text: 'HandlerResource write' },
           { name: 'route', text: 'sql: tool HandlerGetData' },
           { name: 'kind', text: 'onprem' },
           { name: 'needs', text: 'datapreview/freestyle' },
@@ -12095,10 +12058,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'group', text: 'workaround' },
         ],
       },
-      calls: [
-        { tool: 'HandlerGetData' },
-        { tool: 'HandlerResource', value: 'write' },
-      ],
+      calls: [{ tool: 'HandlerGetData' }],
       callsWhenServed: [],
       runs: [],
       stores: [],
@@ -12119,10 +12079,10 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
     pieces: {
       uri: 'mcp-abap://library/workaround/read-modifications.js',
       signature:
-        "read-modifications(objects?: string[], packages?: string[], requests?: string[]; give objects, or packages, or requests) → { routes, stored_in: string, resources, next, counts, stored: integer, refused, absent, note_corrections: integer, without_request: integer, incomplete } — Reads SAP's log of modifications (SMODILOG), which ADT does not serve: which objects are changed, in which part, by whom and by which request; stores each object in a session resource, returns the index and counts.",
-      bytes: 21451,
+        "read-modifications(objects?: string[], packages?: string[], requests?: string[]; give objects, or packages, or requests) → { summary, data } — Reads SAP's log of modifications (SMODILOG), which ADT does not serve: which objects are changed, in which part, by whom and by which request; returns { summary, data }, the changed objects the data.",
+      bytes: 16967,
       block:
-        "## read-modifications\n\nReads SAP's modification log (SMODILOG): which objects are changed, in which part, by whom and in which transport.\n\nAnswers: SAP's log of modifications (`SMODILOG`) — which objects are changed, in which part, by\nwhom and by which request. The analysis scripts find a modification by the marks in its source and by\nthe requests of a development; this log also holds a change made outside the Modification\nAssistant, which leaves the source unmarked, a change outside the code (a screen, a table, a\nmessage), and one whose request is unknown.\n\n- Args: objects?: string[] (with objects), packages?: string[] (with packages), requests?: string[] (with requests); give objects, or packages, or requests",
+        "## read-modifications\n\nReads SAP's modification log (SMODILOG): which objects are changed, in which part, by whom and in which transport.\n\nAnswers: SAP's log of modifications (`SMODILOG`) — which objects are changed, in which part, by\nwhom and by which request. The analysis scripts find a modification by the marks in its source and by\nthe requests of a development; this log also holds a change made outside the Modification\nAssistant, which leaves the source unmarked, a change outside the code (a screen, a table, a\nmessage), and one whose request is unknown.\n\n- Args: objects?: string[], packages?: string[], requests?: string[]; give objects, or packages, or requests",
       run: {
         model:
           "- Run: `HandlerScript({ action: 'run', runs: [{ script_uri: 'mcp-abap://library/workaround/read-modifications.js', args: { objects } }] })`",
@@ -12492,7 +12452,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       script: {
         name: 'read-transport-keys',
         description:
-          'Reads the table keys (E071K) of transport requests and tasks, which ADT does not serve; stores them in session resources, returns the index and counts.',
+          'Reads the table keys (E071K) of transport requests and tasks, which ADT does not serve; returns { summary, data }, the requests the data.',
         input: {
           types: ['object'],
           properties: [
@@ -12525,63 +12485,58 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         output: {
           types: ['object'],
           properties: [
-            { name: 'stored_in', schema: { types: ['string'] } },
-            { name: 'resources', schema: { types: ['array'] } },
-            { name: 'next', schema: { types: ['array'] } },
-            { name: 'counts', schema: { types: ['object'] } },
-            { name: 'stored', schema: { types: ['integer'] } },
-            { name: 'refused', schema: { types: ['array'] } },
             {
-              name: 'routes',
+              name: 'summary',
               schema: {
-                types: ['array'],
-                items: { enum: ['sql', 'temporary-class'] },
+                types: ['object'],
+                properties: [
+                  { name: 'unread', schema: { types: ['array'] } },
+                  {
+                    name: 'routes',
+                    schema: {
+                      types: ['array'],
+                      items: { enum: ['sql', 'temporary-class'] },
+                    },
+                  },
+                  { name: 'class_name', schema: { types: ['string'] } },
+                  { name: 'deleted', schema: { types: ['boolean'] } },
+                  { name: 'delete_failed', schema: { types: ['string'] } },
+                  { name: 'incomplete', schema: { types: ['array'] } },
+                  { name: 'requests', schema: { types: ['integer'] } },
+                ],
+                required: ['routes', 'requests'],
               },
             },
-            { name: 'class_name', schema: { types: ['string'] } },
-            { name: 'deleted', schema: { types: ['boolean'] } },
-            { name: 'delete_failed', schema: { types: ['string'] } },
-            { name: 'incomplete', schema: { types: ['array'] } },
+            { name: 'data', schema: { types: ['array'] } },
           ],
-          required: [
-            'routes',
-            'stored_in',
-            'resources',
-            'next',
-            'counts',
-            'stored',
-          ],
+          required: ['summary', 'data'],
           description:
-            "The result, JSON { requests: [{ request, keys: [{ task?, pgmid, object, name, master_type, master_name, view?, function?, language?, key }], incomplete? } or { request, missing }], routes, class_name?, deleted?, delete_failed?, incomplete? }: each request as asked, with the keys of itself and its tasks (task names the task a key sits in; key is the table key, * a generic one); missing says it is not in the system; incomplete says that not all of its keys may be there, or that the request itself was not among the rows served; routes is sql or temporary-class, and class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each request's keys a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+            'JSON { summary: { unread?, incomplete?, routes, class_name?, deleted?, delete_failed?, requests }, data: [{ request, keys: [{ task?, pgmid, object, name, master_type, master_name, view?, function?, language?, key }], incomplete? } or { request, missing }] }: each request as asked, with the keys of itself and its tasks (task names the task a key sits in; key is the table key, * a generic one); missing says it is not in the system; incomplete says that not all of its keys may be there, or that the request itself was not among the rows served; routes is sql or temporary-class, and class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. requests in the summary is the number of entries in data; unread names, first, each entry that was not read or not whole, with why.',
         },
         outputSource: {
           type: 'object',
           description:
-            "The result, JSON { requests: [{ request, keys: [{ task?, pgmid, object, name, master_type, master_name, view?, function?, language?, key }], incomplete? } or { request, missing }], routes, class_name?, deleted?, delete_failed?, incomplete? }: each request as asked, with the keys of itself and its tasks (task names the task a key sits in; key is the table key, * a generic one); missing says it is not in the system; incomplete says that not all of its keys may be there, or that the request itself was not among the rows served; routes is sql or temporary-class, and class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each request's keys a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+            'JSON { summary: { unread?, incomplete?, routes, class_name?, deleted?, delete_failed?, requests }, data: [{ request, keys: [{ task?, pgmid, object, name, master_type, master_name, view?, function?, language?, key }], incomplete? } or { request, missing }] }: each request as asked, with the keys of itself and its tasks (task names the task a key sits in; key is the table key, * a generic one); missing says it is not in the system; incomplete says that not all of its keys may be there, or that the request itself was not among the rows served; routes is sql or temporary-class, and class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. requests in the summary is the number of entries in data; unread names, first, each entry that was not read or not whole, with why.',
           properties: {
-            stored_in: { type: 'string' },
-            resources: { type: 'array' },
-            next: { type: 'array' },
-            counts: { type: 'object' },
-            stored: { type: 'integer' },
-            refused: { type: 'array' },
-            routes: {
-              type: 'array',
-              items: { enum: ['sql', 'temporary-class'] },
+            summary: {
+              type: 'object',
+              properties: {
+                unread: { type: 'array' },
+                routes: {
+                  type: 'array',
+                  items: { enum: ['sql', 'temporary-class'] },
+                },
+                class_name: { type: 'string' },
+                deleted: { type: 'boolean' },
+                delete_failed: { type: 'string' },
+                incomplete: { type: 'array' },
+                requests: { type: 'integer' },
+              },
+              required: ['routes', 'requests'],
             },
-            class_name: { type: 'string' },
-            deleted: { type: 'boolean' },
-            delete_failed: { type: 'string' },
-            incomplete: { type: 'array' },
+            data: { type: 'array' },
           },
-          required: [
-            'routes',
-            'stored_in',
-            'resources',
-            'next',
-            'counts',
-            'stored',
-          ],
+          required: ['summary', 'data'],
         },
         tags: [
           {
@@ -12591,7 +12546,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'calls', text: '[HandlerWrite]' },
           { name: 'calls', text: '[HandlerRun]' },
           { name: 'calls', text: '[HandlerGetData]' },
-          { name: 'calls', text: 'HandlerResource write' },
           { name: 'route', text: 'sql: tool HandlerGetData' },
           { name: 'route', text: 'temporary-class: temporary-class' },
           { name: 'kind', text: 'onprem' },
@@ -12600,7 +12554,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'group', text: 'workaround' },
         ],
       },
-      calls: [{ tool: 'HandlerResource', value: 'write' }],
+      calls: [],
       callsWhenServed: ['HandlerWrite', 'HandlerRun', 'HandlerGetData'],
       runs: [],
       stores: [],
@@ -12625,8 +12579,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
     pieces: {
       uri: 'mcp-abap://library/workaround/read-transport-keys.js',
       signature:
-        'read-transport-keys(requests: string[]) → { stored_in: string, resources, next, counts, stored: integer, refused, routes, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads the table keys (E071K) of transport requests and tasks, which ADT does not serve; stores them in session resources, returns the index and counts.',
-      bytes: 24899,
+        'read-transport-keys(requests: string[]) → { summary, data } — Reads the table keys (E071K) of transport requests and tasks, which ADT does not serve; returns { summary, data }, the requests the data.',
+      bytes: 19965,
       block:
         '## read-transport-keys\n\nReads the table keys (E071K) that transports and their tasks carry for tables, views and customizing objects.\n\nAnswers: the table keys of transport requests (`E071K`) — which entries of a table, a view or a\ncustomizing object a request carries; the transport tools name such an entry, and this script gives\nits keys. A request is read with its tasks.\n\n- Args: requests: string[]',
       run: {
@@ -12651,7 +12605,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       script: {
         name: 'read-version-history',
         description:
-          "Reads the version history ADT does not serve from SAP's version directory and, on request, one version's code; stores it in session resources, returns the index.",
+          "Reads the version history ADT does not serve from SAP's version directory and, on request, one version's code; returns { summary, data }.",
         input: {
           types: ['object'],
           properties: [
@@ -12710,71 +12664,62 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         output: {
           types: ['object'],
           properties: [
-            { name: 'stored_in', schema: { types: ['string'] } },
-            { name: 'resources', schema: { types: ['array'] } },
-            { name: 'next', schema: { types: ['array'] } },
-            { name: 'counts', schema: { types: ['object'] } },
-            { name: 'stored', schema: { types: ['integer'] } },
-            { name: 'refused', schema: { types: ['array'] } },
-            { name: 'name', schema: { types: ['string'] } },
-            { name: 'type', schema: { types: ['string'] } },
             {
-              name: 'routes',
+              name: 'summary',
               schema: {
-                types: ['array'],
-                items: { enum: ['sql', 'rfc', 'temporary-class'] },
+                types: ['object'],
+                properties: [
+                  { name: 'unread', schema: { types: ['array'] } },
+                  { name: 'name', schema: { types: ['string'] } },
+                  { name: 'type', schema: { types: ['string'] } },
+                  {
+                    name: 'routes',
+                    schema: {
+                      types: ['array'],
+                      items: { enum: ['sql', 'rfc', 'temporary-class'] },
+                    },
+                  },
+                  { name: 'class_name', schema: { types: ['string'] } },
+                  { name: 'deleted', schema: { types: ['boolean'] } },
+                  { name: 'delete_failed', schema: { types: ['string'] } },
+                  { name: 'note', schema: { types: ['string'] } },
+                  { name: 'versions', schema: { types: ['integer'] } },
+                ],
+                required: ['routes', 'name', 'type', 'versions'],
               },
             },
-            { name: 'class_name', schema: { types: ['string'] } },
-            { name: 'deleted', schema: { types: ['boolean'] } },
-            { name: 'delete_failed', schema: { types: ['string'] } },
-            { name: 'note', schema: { types: ['string'] } },
+            { name: 'data', schema: { types: ['object'] } },
           ],
-          required: [
-            'routes',
-            'stored_in',
-            'resources',
-            'next',
-            'counts',
-            'stored',
-            'name',
-            'type',
-          ],
+          required: ['summary', 'data'],
           description:
-            "The result, JSON { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], enhancement?, definition?: { version, lines } or { version, missing }, routes, class_name?, deleted?, delete_failed? }: the versions as the directory lists them (0 the active one), with a plain note when there is none; a version asked for is read also then; code holds a REPS include's lines, a class enhancement's E and EIMP includes, or a hook implementation's sources ({ hook, spot, position, version, lines }); enhancement says the ENHO's tool and, for a class enhancement, its summary (class, attributes, pre_methods, post_methods, overwrite_methods, new_methods, types, events, interfaces), and for the other rendered tools their rows field by field; definition is a data element's or domain's version as lines of text, or why it is missing; routes are those it was read by: sql the versions, rfc a version of an include, temporary-class where the helper class read it; class_name is the helper class, where one was made, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, the version list, each code entry, the enhancement and the definition a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+            "JSON { summary: { unread?, name, type, note?, routes, class_name?, deleted?, delete_failed?, versions }, data: { versions: [{ version, request, author, date, time }], code?: [{ include, version, lines } or { include, version, missing }], enhancement?, definition?: { version, lines } or { version, missing } } }: the versions as the directory lists them, 0 the active one, with a plain note when there is none (read by SQL the table holds the stored versions alone, and unread says so); a version asked for is read also then; code holds a REPS include's lines, a class enhancement's E and EIMP includes, or a hook implementation's sources ({ hook, spot, position, version, lines }); enhancement says the ENHO's tool and, for a class enhancement, its summary (class, attributes, pre_methods, post_methods, overwrite_methods, new_methods, types, events, interfaces), and for the other rendered tools their rows field by field; definition is a data element's or domain's version as lines of text, or why it is missing; routes are those it was read by: sql the versions, rfc a version of an include, temporary-class where the helper class read it; class_name is the helper class, where one was made, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. unread names, first, what was not read, with why; versions in the summary is the number of versions listed.",
         },
         outputSource: {
           type: 'object',
           description:
-            "The result, JSON { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], enhancement?, definition?: { version, lines } or { version, missing }, routes, class_name?, deleted?, delete_failed? }: the versions as the directory lists them (0 the active one), with a plain note when there is none; a version asked for is read also then; code holds a REPS include's lines, a class enhancement's E and EIMP includes, or a hook implementation's sources ({ hook, spot, position, version, lines }); enhancement says the ENHO's tool and, for a class enhancement, its summary (class, attributes, pre_methods, post_methods, overwrite_methods, new_methods, types, events, interfaces), and for the other rendered tools their rows field by field; definition is a data element's or domain's version as lines of text, or why it is missing; routes are those it was read by: sql the versions, rfc a version of an include, temporary-class where the helper class read it; class_name is the helper class, where one was made, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, the version list, each code entry, the enhancement and the definition a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+            "JSON { summary: { unread?, name, type, note?, routes, class_name?, deleted?, delete_failed?, versions }, data: { versions: [{ version, request, author, date, time }], code?: [{ include, version, lines } or { include, version, missing }], enhancement?, definition?: { version, lines } or { version, missing } } }: the versions as the directory lists them, 0 the active one, with a plain note when there is none (read by SQL the table holds the stored versions alone, and unread says so); a version asked for is read also then; code holds a REPS include's lines, a class enhancement's E and EIMP includes, or a hook implementation's sources ({ hook, spot, position, version, lines }); enhancement says the ENHO's tool and, for a class enhancement, its summary (class, attributes, pre_methods, post_methods, overwrite_methods, new_methods, types, events, interfaces), and for the other rendered tools their rows field by field; definition is a data element's or domain's version as lines of text, or why it is missing; routes are those it was read by: sql the versions, rfc a version of an include, temporary-class where the helper class read it; class_name is the helper class, where one was made, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. unread names, first, what was not read, with why; versions in the summary is the number of versions listed.",
           properties: {
-            stored_in: { type: 'string' },
-            resources: { type: 'array' },
-            next: { type: 'array' },
-            counts: { type: 'object' },
-            stored: { type: 'integer' },
-            refused: { type: 'array' },
-            name: { type: 'string' },
-            type: { type: 'string' },
-            routes: {
-              type: 'array',
-              items: { enum: ['sql', 'rfc', 'temporary-class'] },
+            summary: {
+              type: 'object',
+              properties: {
+                unread: { type: 'array' },
+                name: { type: 'string' },
+                type: { type: 'string' },
+                routes: {
+                  type: 'array',
+                  items: { enum: ['sql', 'rfc', 'temporary-class'] },
+                },
+                class_name: { type: 'string' },
+                deleted: { type: 'boolean' },
+                delete_failed: { type: 'string' },
+                note: { type: 'string' },
+                versions: { type: 'integer' },
+              },
+              required: ['routes', 'name', 'type', 'versions'],
             },
-            class_name: { type: 'string' },
-            deleted: { type: 'boolean' },
-            delete_failed: { type: 'string' },
-            note: { type: 'string' },
+            data: { type: 'object' },
           },
-          required: [
-            'routes',
-            'stored_in',
-            'resources',
-            'next',
-            'counts',
-            'stored',
-            'name',
-            'type',
-          ],
+          required: ['summary', 'data'],
         },
         tags: [
           {
@@ -12784,7 +12729,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'calls', text: '[HandlerWrite]' },
           { name: 'calls', text: '[HandlerRun]' },
           { name: 'calls', text: '[HandlerGetData]' },
-          { name: 'calls', text: 'HandlerResource write' },
           { name: 'rfc', text: '[SVRS_GET_VERSION_REPS_40]' },
           {
             name: 'route',
@@ -12801,7 +12745,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'group', text: 'workaround' },
         ],
       },
-      calls: [{ tool: 'HandlerResource', value: 'write' }],
+      calls: [],
       callsWhenServed: ['HandlerWrite', 'HandlerRun', 'HandlerGetData'],
       runs: [],
       stores: [],
@@ -12838,8 +12782,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
     pieces: {
       uri: 'mcp-abap://library/workaround/read-version-history.js',
       signature:
-        "read-version-history(name: string, type: string, version?: integer|string) → { stored_in: string, resources, next, counts, stored: integer, refused, name: string, type: string, routes, class_name: string, deleted: boolean, delete_failed: string, note: string } — Reads the version history ADT does not serve from SAP's version directory and, on request, one version's code; stores it in session resources, returns the index.",
-      bytes: 53665,
+        "read-version-history(name: string, type: string, version?: integer|string) → { summary, data } — Reads the version history ADT does not serve from SAP's version directory and, on request, one version's code; returns { summary, data }.",
+      bytes: 49688,
       block:
         "## read-version-history\n\nReads the version history of objects the version tools leave out, and one version's code or definition when asked.\n\nAnswers: the version history the version tools leave out — a package, a view, a table, a message\nclass, an enhancement implementation, a data element or a domain — as the version directory lists\nit, and one version's code (a program include, an enhancement implementation) or definition (a data\nelement, a domain). Use it when the version tools refuse the object type or list versions whose\ncontent SAP refuses.\n\n- Args: name: string, type: string, version?: integer|string",
       run: {
@@ -13301,7 +13245,7 @@ export const SHIPPED_USE_PIECES: Readonly<Record<string, UsePieces>> = {
   },
   workaround: {
     intro:
-      "Scripts that read what ADT leaves unserved, served only where the server was started with\n`--allow-workaround`, whatever they do. Each declares its ways in order of preference — the SQL\nread where the server serves it to scripts, a function module over the run's RFC destination where\nthe operator's allow list holds it, and a temporary helper class where the server allows temporary\nobjects (`--allow-workaround`) — and takes the first this server gives. The **Here** line under\neach script says, for this server, which way it takes and whether a run only reads or creates a\ntemporary class (in the server's package, under its prefix, deleted at the end of the run and by the\nrun's cleanup); where it names what the server would have to give, a run stops at the start and\nsays so. ABAP Cloud lacks a local package, so these scripts are listed on premise alone, but for\n`abapgit-branch-info`, which ABAP Cloud alone serves.\n\nEach stores its result unit by unit, each unit a resource of this session, and answers an index of\nthe units: read it with `ReadResource` (compact: `HandlerResource` `read`), then the units you need. `incomplete` is there only where an\nSQL read served fewer rows than SAP counts: the result is then a part of what there is. Where a\nhelper class stays after a failed delete, its name is in `class_name` with `deleted: false`.",
+      "Scripts that read what ADT leaves unserved, served only where the server was started with\n`--allow-workaround`, whatever they do. Each declares its ways in order of preference — the SQL\nread where the server serves it to scripts, a function module over the run's RFC destination where\nthe operator's allow list holds it, and a temporary helper class where the server allows temporary\nobjects (`--allow-workaround`) — and takes the first this server gives. The **Here** line under\neach script says, for this server, which way it takes and whether a run only reads or creates a\ntemporary class (in the server's package, under its prefix, deleted at the end of the run and by the\nrun's cleanup); where it names what the server would have to give, a run stops at the start and\nsays so. ABAP Cloud lacks a local package, so these scripts are listed on premise alone, but for\n`abapgit-branch-info`, which ABAP Cloud alone serves.\n\nMost answer `{ summary, data }`: `summary` first names what stayed `unread` and why, and a large\n`data` is placed in resources of this session, which `data_stored` lists; read them with\n`ReadResource` (compact: `HandlerResource` `read`). One that answers `resources` and `next` stored\nits result unit by unit: read that index, then the units you need. `incomplete` is there only where an SQL read served fewer\nrows than SAP counts: the result is then a part of what there is. Where a helper class stays after a\nfailed delete, its name is in `class_name` with `deleted: false`.",
     compositions: [],
   },
 };

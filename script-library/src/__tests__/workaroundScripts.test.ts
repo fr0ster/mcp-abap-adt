@@ -70,6 +70,28 @@ function indexPartsOf(answer: JsonObject): JsonObject[] {
 }
 
 /**
+ * A `{ summary, data }` answer as one result: the summary's facts, and the
+ * data under the name the summary counts it by — a list under its own, an
+ * object's members under theirs. The count must be the list's length.
+ */
+function joined(answer: JsonObject): JsonObject {
+  const facts = objectOf(answer.summary);
+  const lists = Array.isArray(answer.data)
+    ? Object.fromEntries(
+        Object.entries(facts)
+          .filter(([, value]) => typeof value === 'number')
+          .slice(-1)
+          .map(([field]) => [field, answer.data as JsonValue]),
+      )
+    : objectOf(answer.data);
+  for (const [field, list] of Object.entries(lists)) {
+    if (!(field in facts)) continue;
+    assert.ok(Array.isArray(list) && list.length === facts[field], field);
+  }
+  return { ...facts, ...lists };
+}
+
+/**
  * A workaround script's whole result, rebuilt from where its answer says
  * (`runScript` checks the answer against the contract): the script stores
  * each unit of its result — a member of a list field, or a whole field — as
@@ -79,6 +101,7 @@ function indexPartsOf(answer: JsonObject): JsonObject[] {
  * present, empty when it has no unit.
  */
 function rebuilt(server: FixtureServer, answer: JsonObject): JsonObject {
+  if (answer.summary !== undefined) return joined(answer);
   const result: JsonObject = {};
   const counts = objectOf(answer.counts);
   for (const [at, part] of indexPartsOf(answer).entries()) {
@@ -124,6 +147,7 @@ async function runStored(
     await runScript(script, args, server, bound, environment),
   );
   const result = rebuilt(server, answer);
+  const facts = objectOf(answer.summary ?? answer);
   for (const key of [
     'route',
     'class_name',
@@ -132,7 +156,7 @@ async function runStored(
     'incomplete',
     'detail_refused',
   ]) {
-    assert.deepEqual(answer[key], result[key], key);
+    assert.deepEqual(facts[key], result[key], key);
   }
   return result;
 }
@@ -373,6 +397,12 @@ for (const set of SETS) {
       assert.deepEqual(
         { ...answer, class_name: undefined },
         {
+          unread: [
+            {
+              what: includeOf('ZENH_X', 'M001'),
+              why: 'READ REPORT found no such include (sy-subrc 4)',
+            },
+          ],
           enhancements: ['ZENH_X'],
           includes: OUTPUT_INCLUDES,
           routes: ['temporary-class'],
@@ -400,16 +430,13 @@ for (const set of SETS) {
       const step = STEP[set];
       const order = server.calls.map(callName).filter((name) => !isLock(name));
       assert.deepEqual(order, [
+        // ADT is asked first; this server gives it no version list.
+        set === 'core' ? 'GetObjectVersions' : 'HandlerRead',
         step.create,
         step.update,
         step.activate,
         step.run,
         step.delete,
-        // The result is stored once the class is gone: each include, then the index.
-        step.store,
-        step.store,
-        step.store,
-        step.store,
       ]);
       const deleted = server.calls.find(
         (call) => callName(call) === step.delete,
@@ -651,18 +678,13 @@ for (const set of SETS) {
       const order = server.calls
         .map(callName)
         .filter((name) => !isLock(name) && name !== step.sql);
-      assert.deepEqual(order.slice(0, 5), [
+      assert.deepEqual(order, [
         step.create,
         step.update,
         step.activate,
         step.run,
         step.delete,
       ]);
-      // The result is stored once the class is gone: its units, then the index.
-      assert.deepEqual(
-        order.slice(5),
-        Array.from({ length: 5 }, () => step.store),
-      );
     });
 
     it('a hook implementation: each implementation by spot and position, with its source', async () => {
@@ -1075,10 +1097,6 @@ for (const set of SETS) {
           step.activate,
           step.run,
           step.delete,
-          // The versions, the definition, then the index.
-          step.store,
-          step.store,
-          step.store,
         ],
       );
     });
@@ -1623,6 +1641,13 @@ for (const set of SETS) {
       });
       const answer = answerObject(await runStored(code(), ARGS, server));
       assert.deepEqual(answer, {
+        unread: [
+          {
+            what: 'DE ZX, language D',
+            why: 'no active version: the newest, 1, has the state N',
+          },
+          { what: 'NA SY002, language E', why: 'no document in language E' },
+        ],
         documents: [
           {
             id: 'DE',
@@ -1643,7 +1668,7 @@ for (const set of SETS) {
             id: 'NA',
             object: 'SY002',
             language: 'E',
-            missing: 'no such document',
+            missing: 'no document in language E',
           },
         ],
         routes: ['sql'],
@@ -1698,6 +1723,10 @@ for (const set of SETS) {
       assert.deepEqual(
         { ...answer, class_name: undefined },
         {
+          unread: [
+            { what: 'DE ZX, language D', why: missing },
+            { what: 'NA SY002, language E', why: missing },
+          ],
           documents: [
             {
               id: 'DE',
@@ -5222,6 +5251,7 @@ for (const set of SETS) {
         ),
       );
       assert.deepEqual(answer, {
+        unread: [{ what: 'K999999', why: 'no such request or task' }],
         requests: [
           { request: 'K900001', keys: KEYS },
           {
@@ -6495,8 +6525,8 @@ for (const set of SETS) {
 
     it('creates no class when SQL finds no class enhancement', async () => {
       const server = new WorkaroundServer(set, undefined, TWO, () => []);
-      const answer = objectOf(
-        await runScript(
+      const answer = answerObject(
+        await runStored(
           codeOf(set, 'read-class-enhancement'),
           { class: 'ZCL_X' },
           server,
@@ -6777,18 +6807,9 @@ for (const set of SETS) {
           ),
         [20, 21],
       );
-      const index = objectOf(
-        storedJson(
-          server,
-          [...server.resources.entries()].find(([, resource]) =>
-            (resource.description ?? '').includes('the index of'),
-          )?.[0],
-        ),
-      );
-      assert.ok(
-        String(objectsOf(index.units)[0]?.holds).includes('incomplete'),
-        String(objectsOf(index.units)[0]?.holds),
-      );
+      assert.deepEqual(answer.unread, [
+        { what: 'DE ZX, language E', why: said },
+      ]);
     });
 
     it('read-documentation: a document not among the versions read is not said to be none', async () => {
@@ -7548,6 +7569,8 @@ for (const set of SETS) {
           AUTHOR: 'DEV',
           DATUM: '20240406',
           ZEIT: '101010',
+          // Row 0 is the newest stored version, listed after this number.
+          LASTVERSNO: '00002',
         },
       ]);
       const rfc = fakeRfc(
@@ -7579,18 +7602,18 @@ for (const set of SETS) {
       assert.deepEqual(answer.routes, ['sql', 'rfc']);
       assert.deepEqual(answer.versions, [
         {
-          version: 0,
-          request: 'K900003',
-          author: 'DEV',
-          date: '2024-04-06',
-          time: '10:10:10',
-        },
-        {
           version: 2,
           request: 'K900002',
           author: 'DEV',
           date: '2024-04-05',
           time: '17:57:12',
+        },
+        {
+          version: 3,
+          request: 'K900003',
+          author: 'DEV',
+          date: '2024-04-06',
+          time: '10:10:10',
         },
       ]);
       assert.deepEqual(answer.code, [
@@ -8419,21 +8442,21 @@ for (const set of SETS) {
   describe(`workaround/${set}/read-class-enhancement.js over RFC`, () => {
     const code = () => codeOf(set, 'read-class-enhancement');
 
-    it('lists the includes in TRDIR by SQL and reads each with RPY_PROGRAM_READ: no class; one it does not find is missing, a name LIKE matched beyond the E include skipped', async () => {
-      const server = new WorkaroundServer(set, undefined, '', (statement) =>
-        statement.includes('FROM trdir')
-          ? [
-              { NAME: includeOf('ZENH_X') },
-              { NAME: includeOf('ZENH_X', 'IMP') },
-              { NAME: includeOf('ZENH_X', 'M001') },
-              // `_` in LIKE is any character: not this enhancement's.
-              { NAME: includeOf('ZENHAX') },
-            ]
-          : [],
-      );
+    it('reads with RPY_PROGRAM_READ E, EIMP and each include their INCLUDE statements name, whatever the gaps in the numbers: no class; one named but not found is missing', async () => {
+      const server = new WorkaroundServer(set, undefined, '', undefined);
       const rfc = programReader({
-        [includeOf('ZENH_X')]: ['ENHANCEMENT 1 zenh_x.  ', 'ENDENHANCEMENT.'],
-        [includeOf('ZENH_X', 'IMP')]: ['METHOD m.', 'ENDMETHOD.'],
+        [includeOf('ZENH_X')]: [
+          'ENHANCEMENT 1 .  ',
+          `INCLUDE ${includeOf('ZENH_X', 'M002')}.`,
+          `* INCLUDE ${includeOf('ZENH_X', 'M003')}.`,
+          'INCLUDE zother.',
+        ],
+        [includeOf('ZENH_X', 'IMP')]: [
+          `include ${includeOf('ZENH_X', 'M005').toLowerCase()} .`,
+          `  INCLUDE ${includeOf('ZENH_X', 'M007')}.`,
+        ],
+        [includeOf('ZENH_X', 'M002')]: ['METHOD b.'],
+        [includeOf('ZENH_X', 'M005')]: ['METHOD e.'],
       });
       const answer = answerObject(
         await runStored(code(), { enhancement: 'zenh_x' }, server, undefined, {
@@ -8441,85 +8464,37 @@ for (const set of SETS) {
           rfc,
         }),
       );
-      assert.deepEqual(answer, {
-        enhancements: ['ZENH_X'],
-        includes: [
-          {
-            enhancement: 'ZENH_X',
-            include: includeOf('ZENH_X'),
-            lines: ['ENHANCEMENT 1 zenh_x.', 'ENDENHANCEMENT.'],
-          },
-          {
-            enhancement: 'ZENH_X',
-            include: includeOf('ZENH_X', 'IMP'),
-            lines: ['METHOD m.', 'ENDMETHOD.'],
-          },
-          {
-            enhancement: 'ZENH_X',
-            include: includeOf('ZENH_X', 'M001'),
-            missing: 'RPY_PROGRAM_READ found no such include (NOT_FOUND)',
-          },
+      const missing =
+        'named by an INCLUDE statement, but there is no such active include';
+      assert.deepEqual(answer.unread, [
+        { what: includeOf('ZENH_X', 'M007'), why: missing },
+      ]);
+      assert.deepEqual(answer.routes, ['rfc']);
+      assert.deepEqual(
+        objectsOf(answer.includes as JsonValue).map((include) => [
+          include.include,
+          include.missing ?? (include.lines as JsonValue[])[0],
+        ]),
+        [
+          [includeOf('ZENH_X'), 'ENHANCEMENT 1 .'],
+          [
+            includeOf('ZENH_X', 'IMP'),
+            `include ${includeOf('ZENH_X', 'M005').toLowerCase()} .`,
+          ],
+          [includeOf('ZENH_X', 'M002'), 'METHOD b.'],
+          [includeOf('ZENH_X', 'M005'), 'METHOD e.'],
+          [includeOf('ZENH_X', 'M007'), missing],
         ],
-        routes: ['sql', 'rfc'],
-      });
+      );
       assert.deepEqual(
         rfc.calls.map((call) => call.parameters),
-        [
-          includeOf('ZENH_X'),
-          includeOf('ZENH_X', 'IMP'),
-          includeOf('ZENH_X', 'M001'),
-        ].map((name) => ({
-          PROGRAM_NAME: name,
+        ['', 'IMP', 'M002', 'M005', 'M007'].map((part) => ({
+          PROGRAM_NAME: includeOf('ZENH_X', part),
           ONLY_SOURCE: 'X',
           WITH_LOWERCASE: 'X',
           WITH_INCLUDELIST: '',
         })),
       );
-      assert.ok(
-        server.statements[0]?.includes(
-          `FROM trdir WHERE name LIKE '${includeOf('ZENH_X')}%'`,
-        ),
-        server.statements[0],
-      );
-      assert.deepEqual(classSteps(server), []);
-    });
-
-    it('without the SQL read: E and EIMP where found, then EM001, EM002, … until one is not found', async () => {
-      const server = new WorkaroundServer(set, undefined, '', undefined);
-      const rfc = programReader({
-        [includeOf('ZENH_X')]: ['ENHANCEMENT 1 zenh_x.'],
-        [includeOf('ZENH_X', 'M001')]: ['METHOD a.'],
-        [includeOf('ZENH_X', 'M002')]: ['METHOD b.'],
-        // Past the first one not found: never asked for.
-        [includeOf('ZENH_X', 'M004')]: ['METHOD d.'],
-      });
-      const answer = answerObject(
-        await runStored(code(), { enhancement: 'ZENH_X' }, server, undefined, {
-          temporary: NO_TEMPORARY,
-          rfc,
-        }),
-      );
-      assert.deepEqual(
-        objectsOf(answer.includes as JsonValue).map(
-          (include) => include.include,
-        ),
-        [
-          includeOf('ZENH_X'),
-          includeOf('ZENH_X', 'M001'),
-          includeOf('ZENH_X', 'M002'),
-        ],
-      );
-      assert.deepEqual(
-        rfc.calls.map((call) => call.parameters.PROGRAM_NAME),
-        [
-          includeOf('ZENH_X'),
-          includeOf('ZENH_X', 'IMP'),
-          includeOf('ZENH_X', 'M001'),
-          includeOf('ZENH_X', 'M002'),
-          includeOf('ZENH_X', 'M003'),
-        ],
-      );
-      assert.deepEqual(answer.routes, ['rfc']);
       assert.deepEqual(classSteps(server), []);
     });
 
@@ -8552,7 +8527,7 @@ for (const set of SETS) {
       assert.deepEqual(classSteps(none), []);
     });
 
-    it('a class over RFC: its where-used list first, the SQL read of ENHOBJ never asked (the route order, ADT before tables); without the SQL read and the permission it names both ways', async () => {
+    it('a class over RFC: its where-used list, the SQL read of ENHOBJ not asked where the includes say which class they enhance; without the SQL read and the permission it names both ways', async () => {
       // SQL would name ZENH_A; the where-used list names ZENH_B: the list is taken.
       const server = new WhereUsedServer(
         set,
@@ -8563,14 +8538,7 @@ for (const set of SETS) {
           totals: { references_sap: 1, references_returned: 1 },
         },
         (statement) =>
-          statement.includes('FROM enhobj')
-            ? [{ ENHNAME: 'ZENH_A' }]
-            : statement.includes('FROM trdir')
-              ? [
-                  { NAME: includeOf('ZENH_B') },
-                  { NAME: includeOf('ZENH_B', 'IMP') },
-                ]
-              : [],
+          statement.includes('FROM enhobj') ? [{ ENHNAME: 'ZENH_A' }] : [],
       );
       const answer = answerObject(
         await runStored(code(), { class: 'ZCL_X' }, server, undefined, {
@@ -8584,17 +8552,10 @@ for (const set of SETS) {
           }),
         }),
       );
-      assert.equal(server.whereUsed.length, 1);
-      assert.equal(
-        server.statements.some((statement) =>
-          statement.includes('FROM enhobj'),
-        ),
-        false,
-        server.statements.join('\n'),
-      );
+      assert.deepEqual(server.statements, []);
       assert.equal(answer.found_by, 'where-used');
       assert.deepEqual(answer.enhancements, ['ZENH_B']);
-      assert.deepEqual(answer.routes, ['adt', 'sql', 'rfc']);
+      assert.deepEqual(answer.routes, ['adt', 'rfc']);
       await assert.rejects(
         runStored(
           code(),
@@ -8614,15 +8575,13 @@ for (const set of SETS) {
       );
     });
 
-    it('a class without the SQL read: the class enhancements its where-used list names, each kept only where its E include is there and its EIMP makes it a friend of the class', async () => {
+    it('a class without the SQL read: the class enhancements its where-used list names, each kept only where its includes say it enhances the class', async () => {
       const server = new WhereUsedServer(set, {
         items: [
           { role: 'result', object_type: 'ENHO/XH', object_name: 'ZENH_A' },
           { role: 'result', object_type: 'ENHO/XH', object_name: 'zenh_a' },
           // Another class's enhancement that uses this class.
           { role: 'result', object_type: 'ENHO/XH', object_name: 'ZENH_B' },
-          // Named by the list, no E include: not one.
-          { role: 'result', object_type: 'ENHO/XH', object_name: 'ZENH_C' },
           { role: 'result', object_type: 'ENHO/XHH', object_name: 'ZENH_H' },
           { role: 'result', object_type: 'PROG/P', object_name: 'ZPROG' },
           { role: 'parent', object_type: 'ENHO/XH', object_name: 'ZENH_P' },
@@ -8630,7 +8589,10 @@ for (const set of SETS) {
         totals: { references_sap: 7, references_returned: 7 },
       });
       const rfc = programReader({
-        [includeOf('ZENH_A')]: ['ENHANCEMENT 1 .'],
+        [includeOf('ZENH_A')]: [
+          'ENHANCEMENT 1 .',
+          `INCLUDE ${includeOf('ZENH_A', 'M001')}.`,
+        ],
         [includeOf('ZENH_A', 'IMP')]: [
           'CLASS lcl_zenh_a DEFINITION DEFERRED.',
           'CLASS zcl_x  DEFINITION LOCAL FRIENDS lcl_zenh_a.',
@@ -8638,11 +8600,8 @@ for (const set of SETS) {
         [includeOf('ZENH_A', 'M001')]: ['METHOD m.'],
         [includeOf('ZENH_B')]: ['ENHANCEMENT 1 .'],
         [includeOf('ZENH_B', 'IMP')]: [
-          'CLASS zcl_other DEFINITION LOCAL FRIENDS lcl_zenh_b.',
-          'DATA core_object TYPE REF TO zcl_x.',
-        ],
-        [includeOf('ZENH_C', 'IMP')]: [
-          'CLASS zcl_x DEFINITION LOCAL FRIENDS lcl_zenh_c.',
+          'DATA core_object TYPE REF TO zcl_other .',
+          'DATA user TYPE REF TO zcl_x.',
         ],
       });
       const answer = answerObject(
@@ -8659,7 +8618,10 @@ for (const set of SETS) {
           {
             enhancement: 'ZENH_A',
             include: includeOf('ZENH_A'),
-            lines: ['ENHANCEMENT 1 .'],
+            lines: [
+              'ENHANCEMENT 1 .',
+              `INCLUDE ${includeOf('ZENH_A', 'M001')}.`,
+            ],
           },
           {
             enhancement: 'ZENH_A',
@@ -8686,7 +8648,7 @@ for (const set of SETS) {
             ),
           ),
         ],
-        ['ZENH_A', 'ZENH_B', 'ZENH_C'].map((name) => name.padEnd(30, '=')),
+        ['ZENH_A', 'ZENH_B'].map((name) => name.padEnd(30, '=')),
       );
       assert.deepEqual(server.whereUsed, [
         {
@@ -8939,6 +8901,45 @@ for (const set of SETS) {
       );
     });
 
+    it('objects and requests together: what either finds, a change both find once', async () => {
+      const server = new WorkaroundServer(set, undefined, '', (statement) =>
+        !statement.includes('FROM smodilog')
+          ? []
+          : statement.includes('WHERE trkorr IN')
+            ? LOG_ROWS.filter((row) => row.TRKORR === 'K900715')
+            : LOG_ROWS.filter((row) => row.OBJ_NAME === 'MV45AFZB'),
+      );
+      const both = answerObject(
+        await runStored(
+          code(),
+          { objects: ['MV45AFZB'], requests: ['K900715'] },
+          server,
+        ),
+      );
+      const changesOf = (answer: Readonly<Record<string, unknown>>) =>
+        objectsOf(answer.objects as JsonValue).map((object) => [
+          object.object,
+          (object.changes as JsonValue[]).length,
+        ]);
+      assert.deepEqual(changesOf(both), [
+        ['MV45AFZB', 1],
+        ['SAPMV45A', 2],
+      ]);
+      const same = answerObject(
+        await runStored(
+          code(),
+          { objects: ['MV45AFZB'], requests: ['K900715'] },
+          new WorkaroundServer(set, undefined, '', (statement) =>
+            statement.includes('FROM smodilog') ? LOG_ROWS : [],
+          ),
+        ),
+      );
+      assert.deepEqual(changesOf(same), [
+        ['MV45AFZB', 1],
+        ['SAPMV45A', 2],
+      ]);
+    });
+
     it('a short read claims no absence and says so in incomplete', async () => {
       const server = new WorkaroundServer(
         set,
@@ -8968,8 +8969,7 @@ for (const set of SETS) {
       );
       assert.deepEqual(server.calls.map(callName), [SQL_TOOL[set]]);
       const refusals: Array<[JsonObject, RegExp]> = [
-        [{}, /give one of objects, packages or requests/],
-        [{ objects: ['A'], requests: ['K1'] }, /give one of/],
+        [{}, /give objects, packages or requests/],
         [{ objects: [] }, /objects must name one/],
         [{ objects: ["A' OR 1 = 1"] }, /must be an object name/],
         [

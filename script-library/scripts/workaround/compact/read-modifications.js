@@ -1,38 +1,40 @@
 /**
  * @script read-modifications
  * @description Reads SAP's log of modifications (SMODILOG), which ADT does not serve: which
- * objects are changed, in which part, by whom and by which request; stores each object in a session resource, returns the index and counts.
+ * objects are changed, in which part, by whom and by which request; returns
+ * { summary, data }, the changed objects the data.
  * @input {
  *   "type": "object",
- *   "description": "Reads the log of modifications SAP keeps (SMODILOG), which ADT does not serve, with the SQL read where the server serves it (--enable-data-tools; else it says so): for objects, the objects of packages, or transport requests, each changed object with its changes — the part changed (a form, a method, a screen, a module of its flow logic …), the operation, the main program and include, the user, the date and time and the request. It also finds changes made without the Modification Assistant, which leave no mark in the source, and changes outside the code, screens included. Corrections of SAP notes (operation NOTE) are counted apart. Creates nothing. Measured on premise on a user exit include changed outside the Modification Assistant: operation ALL with prot_only X, and the source carries the change with no mark.",
+ *   "description": "Reads the log of modifications SAP keeps (SMODILOG), which ADT does not serve, with the SQL read where the server serves it (--enable-data-tools; else it says so): for objects, the objects of packages and transport requests, each alone or together, each changed object with its changes — the part changed (a form, a method, a screen, a module of its flow logic …), the operation, the main program and include, the user, the date and time and the request. It also finds changes made without the Modification Assistant, which leave no mark in the source, and changes outside the code, screens included. Corrections of SAP notes (operation NOTE) are counted apart. Creates nothing. Measured on premise on a user exit include changed outside the Modification Assistant: operation ALL with prot_only X, and the source carries the change with no mark.",
  *   "properties": {
- *     "objects": {"type": "array", "items": {"type": "string"}, "description": "With objects: the changed objects, each a name in the object directory (a program, a function group, a class, a table …); a program also finds the changes logged for its includes."},
- *     "packages": {"type": "array", "items": {"type": "string"}, "description": "With packages: the packages whose objects are read."},
- *     "requests": {"type": "array", "items": {"type": "string"}, "description": "With requests: the transport requests or tasks whose logged changes are read (a task is read as its request)."}
+ *     "objects": {"type": "array", "items": {"type": "string"}, "description": "The changed objects, each a name in the object directory (a program, a function group, a class, a table …); a program also finds the changes logged for its includes."},
+ *     "packages": {"type": "array", "items": {"type": "string"}, "description": "The packages whose objects are read."},
+ *     "requests": {"type": "array", "items": {"type": "string"}, "description": "The transport requests or tasks whose logged changes are read (a task is read as its request)."}
  *   },
  *   "anyOf": [{"required": ["objects"]}, {"required": ["packages"]}, {"required": ["requests"]}]
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { objects: [{ object_type, object, changes: [{ part_type, part, element_type?, element?, operation, main_program?, include?, user, date, time, request?, attributes? }], note_corrections }], absent?, note_corrections, without_request, incomplete? }: each changed object with the changes logged for it, by date and time, and the number of SAP note corrections logged for it, counted apart (operation NOTE); part_type and part name the part changed (REPS an include, METH a method, DYNP a screen …), element_type and element what in it (PU a form, MODL a module of a screen's flow logic …); operation as SAP logs it (MOD a change made with the Modification Assistant, ALL the whole part, NEW, IMP …); request is absent where the log holds none, and without_request counts those changes; attributes holds the log's other columns that carry a value (prot_only X: only logged, without upgrade support; inactive; spau …), as SAP names them in lower case; absent names each object, package or request asked for with no row in the log; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each object a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+ *   "description": "JSON { summary: { incomplete?, absent?, note_corrections, without_request, routes, objects }, data: [{ object_type, object, changes: [{ part_type, part, element_type?, element?, operation, main_program?, include?, user, date, time, request?, attributes? }], note_corrections }] }: each changed object with the changes logged for it, by date and time, and the number of SAP note corrections logged for it, counted apart (operation NOTE); part_type and part name the part changed (REPS an include, METH a method, DYNP a screen …), element_type and element what in it (PU a form, MODL a module of a screen's flow logic …); operation as SAP logs it (MOD a change made with the Modification Assistant, ALL the whole part, NEW, IMP …); request is absent where the log holds none, and without_request counts those changes; attributes holds the log's other columns that carry a value (prot_only X: only logged, without upgrade support; inactive; spau …), as SAP names them in lower case; absent names each object, package or request asked for with no row in the log; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. objects in the summary is the number of entries in data.",
  *   "properties": {
- *     "routes": {"type": "array", "items": {"enum": ["sql"]}},
- *     "stored_in": {"type": "string"},
- *     "resources": {"type": "array"},
- *     "next": {"type": "array"},
- *     "counts": {"type": "object"},
- *     "stored": {"type": "integer"},
- *     "refused": {"type": "array"},
- *     "absent": {"type": "array"},
- *     "note_corrections": {"type": "integer"},
- *     "without_request": {"type": "integer"},
- *     "incomplete": {"type": "array"}
+ *     "summary": {
+ *       "type": "object",
+ *       "properties": {
+ *         "routes": {"type": "array", "items": {"enum": ["sql"]}},
+ *         "absent": {"type": "array"},
+ *         "note_corrections": {"type": "integer"},
+ *         "without_request": {"type": "integer"},
+ *         "incomplete": {"type": "array"},
+ *         "objects": {"type": "integer"}
+ *       },
+ *       "required": ["routes", "note_corrections", "without_request", "objects"]
+ *     },
+ *     "data": {"type": "array"}
  *   },
- *   "required": ["routes", "stored_in", "resources", "next", "counts", "stored", "note_corrections", "without_request"]
+ *   "required": ["summary", "data"]
  * }
  * @purpose Reads SAP's modification log (SMODILOG): which objects are changed, in which part, by whom and in which transport.
  * @calls HandlerGetData
- * @calls HandlerResource write
  * @route sql: tool HandlerGetData
  * @kind onprem
  * @needs datapreview/freestyle
@@ -43,109 +45,21 @@
 
 // ---- the answer ------------------------------------------------------------
 
-/** The script, as its resources' descriptions name it. */
-const SCRIPT = 'read-modifications';
-
-/** The units the result is stored in: one changed object, each. */
-const UNITS = {
-  objects: {
-    list: true,
-    unit: (object) => `${object.object_type} ${object.object}`,
-    holds: (object) => `the modifications of ${object.object_type} ${object.object}: ${object.changes.length} changes, ${object.note_corrections} SAP note corrections`,
-  },
-};
-
-
 /**
- * The answer (the library README, "What a script answers"): the result
- * stored unit by unit, each unit of `UNITS` (a member of a list field, or a
- * whole field) a session resource of its own, so a broad read is never
- * refused whole by the store's bound of one resource; and an index of the
- * units, each with its resource's URI and a line saying what it holds. The
- * model is answered the index, the counts and the run's facts (its routes,
- * the helper class). A unit the store refuses alone is named in `refused`
- * with the store's words, and the others are stored; an index the store
- * refuses whole is stored in halves until each part is taken.
+ * The answer (the library README, "What a script answers"): `data`, each changed object with its changes;
+ * and `summary`: what was not read whole first,
+ * then the run's facts and the number of objects. The run places it by its size.
  */
-async function stored(result) {
-  const facts = {};
-  const counts = {};
-  const units = [];
-  for (const [field, value] of Object.entries(result)) {
-    const kind = UNITS[field];
-    if (kind === undefined) {
-      if (value !== undefined) facts[field] = value;
-    } else if (kind.list) {
-      counts[field] = value.length;
-      for (const member of value) units.push({ of: field, unit: kind.unit(member), holds: kind.holds(member), value: member });
-    } else if (value !== undefined) {
-      units.push({ of: field, unit: kind.unit(value), holds: kind.holds(value), value });
-    }
-  }
-  const entries = new Array(units.length);
-  let next = 0;
-  const lane = async (key) => {
-    while (next < units.length) {
-      const at = next;
-      next += 1;
-      const unit = units[at];
-      const written = await writeResource(JSON.stringify(unit.value), `${SCRIPT} / ${unit.holds}`, key);
-      entries[at] = { of: unit.of, unit: unit.unit, holds: unit.holds, ...written };
-    }
-  };
-  const lanes = [];
-  for (let key = 0; key < Math.min(mcp.parallelCalls, units.length); key += 1) lanes.push(lane(key));
-  await Promise.all(lanes);
-  const refused = entries.filter((entry) => entry.refused !== undefined).map((entry) => ({ of: entry.of, unit: entry.unit, refused: entry.refused }));
-  const parts = await indexParts(entries, { script: SCRIPT, ...facts, counts });
+function answerOf({ objects: data, incomplete, absent, ...facts }) {
   return {
-    ...facts,
-    counts,
-    stored: entries.length - refused.length,
-    ...(refused.length > 0 ? { refused } : {}),
-    stored_in: `Stored in ${entries.length - refused.length + parts.length} resources of this session; read ${parts[0].uri} first.`,
-    resources: parts,
-    next: parts.map((part) => ({ read: part.uri, for: `the units it lists, each with the URI of the resource holding it: read the ones you need with HandlerResource read` })),
+    summary: {
+      ...(incomplete === undefined ? {} : { incomplete }),
+      ...(absent === undefined ? {} : { absent }),
+      ...facts,
+      objects: data.length,
+    },
+    data,
   };
-}
-
-/**
- * Writes the index of `entries` with `head` as one resource, or, when the
- * store refuses it whole, its two halves the same way: the parts in order,
- * each `{ uri, holds }`. A single entry the store refuses is an error.
- */
-async function indexParts(entries, head, first = 0) {
-  const last = first + entries.length;
-  const span = entries.length === 0 ? 'no unit' : `units ${first + 1} to ${last}`;
-  const holds = `the index of ${SCRIPT}'s result, ${span}: each unit with what it holds and the URI of its resource, or why the store refused it`;
-  const written = await writeResource(JSON.stringify({ ...head, first: first + 1, last, units: entries }), `${SCRIPT} / ${holds}`, 0);
-  if (written.uri !== undefined) return [{ uri: written.uri, holds }];
-  if (entries.length < 2) throw new Error(`HandlerResource write refused the index of ${SCRIPT}'s result: ${written.refused}`);
-  const half = Math.ceil(entries.length / 2);
-  return [...(await indexParts(entries.slice(0, half), head, first)), ...(await indexParts(entries.slice(half), head, first + half))];
-}
-
-/**
- * Writes `text` as a session resource: `{ uri }`, or `{ refused }` with the
- * store's words when the store refuses it for its bound of one resource
- * (`resource_too_large`, the consumer's to raise). Any other refusal is an
- * error.
- */
-async function writeResource(text, description, key) {
-  const answer = await mcp.call('HandlerResource', { action: 'write', kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
-  const words = answer.content
-    .filter((entry) => entry.type === 'text')
-    .map((entry) => entry.text)
-    .join('\n');
-  if (!answer.isError) return { uri: JSON.parse(words).uri };
-  const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
-  if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
-  throw new Error(`HandlerResource write: ${words}`);
-}
-
-/** `text` on one line: its line breaks as blanks. */
-function oneLine(text) {
-  return String(text).split('\r').join(' ').split('\n').join(' ');
 }
 
 
@@ -171,13 +85,16 @@ function namesOf(field, most, what) {
   return names;
 }
 
-const given = ['objects', 'packages', 'requests'].filter((field) => args[field] !== undefined);
-if (given.length !== 1) throw new Error('give one of objects, packages or requests');
-const mode = given[0];
 const LENGTHS = { objects: 40, packages: 30, requests: 20 };
 const WHAT = { objects: 'an object name', packages: 'a package name', requests: 'a transport request or task' };
-const names = namesOf(mode, LENGTHS[mode], WHAT[mode]);
-if (names.length === 0) throw new Error(`${mode} must name one, at least`);
+/** What is asked for: the names of each argument given; the answer holds what any of them finds. */
+const asked = {};
+for (const field of ['objects', 'packages', 'requests']) {
+  if (args[field] === undefined) continue;
+  asked[field] = namesOf(field, LENGTHS[field], WHAT[field]);
+  if (asked[field].length === 0) throw new Error(`${field} must name one, at least`);
+}
+if (Object.keys(asked).length === 0) throw new Error('give objects, packages or requests');
 
 /** The error of a read with no way here: what it needs, and each way it could take. */
 function lacking(need, ways) {
@@ -332,49 +249,55 @@ function objectsOf(rows) {
  * The requests the log is read for: for each request asked for, the one
  * the log names — itself, or for a task its request (E070).
  */
-async function requestsOf() {
+async function requestsOf(names) {
   const read = await sqlRows(`SELECT trkorr, strkorr FROM e070 WHERE trkorr IN ( ${listOf(names)} )`, names.length, 0, 'the requests (E070)');
   if (read.refused !== undefined) return read;
-  const asked = new Map();
+  const logged = new Map();
   for (const name of names) {
     const row = read.rows.find((each) => cell(each, 'TRKORR') === name);
     const parent = row === undefined ? '' : cell(row, 'STRKORR');
-    asked.set(name, parent === '' ? name : parent);
+    logged.set(name, parent === '' ? name : parent);
   }
-  return { asked, incomplete: read.incomplete };
+  return { logged, incomplete: read.incomplete };
 }
 
 const LOG = 'the modification log (SMODILOG)';
 const short = [];
-let read;
-let asked;
-if (mode === 'objects') {
-  read = await sqlRows(`${selectOf('')} FROM smodilog WHERE obj_name IN ( ${listOf(names)} ) OR main_prog IN ( ${listOf(names)} )`, names.length * 20, 0, LOG);
-} else if (mode === 'packages') {
+const rows = [];
+/** The names asked for that a read shows no row of; where that read is short, a name without a row may still have one. */
+const absent = [];
+
+/** Takes one read of the log for `names`: its rows not taken yet, and the names `holds` finds in none of them. */
+function take(read, names, holds) {
+  if (read.refused !== undefined) throw lacking(LOG, [`the SQL read (HandlerGetData: start the server with --enable-data-tools; ${read.refused})`]);
+  if (read.incomplete !== undefined) short.push(read.incomplete);
+  else absent.push(...names.filter((name) => !read.rows.some((row) => holds(row, name))));
+  rows.push(...read.rows);
+}
+
+if (asked.objects !== undefined) {
+  const names = asked.objects;
+  const read = await sqlRows(`${selectOf('')} FROM smodilog WHERE obj_name IN ( ${listOf(names)} ) OR main_prog IN ( ${listOf(names)} )`, names.length * 20, 0, LOG);
+  take(read, names, (row, name) => cell(row, 'OBJ_NAME') === name || cell(row, 'MAIN_PROG') === name);
+}
+if (asked.packages !== undefined) {
+  const names = asked.packages;
   const join = "FROM smodilog AS s INNER JOIN tadir AS t ON t~pgmid = 'R3TR' AND t~object = s~obj_type AND t~obj_name = s~obj_name";
-  read = await sqlRows(`${selectOf('s~')}, t~devclass ${join} WHERE t~devclass IN ( ${listOf(names)} )`, names.length * 50, 0, LOG);
-} else {
-  const requests = await requestsOf();
-  if (requests.refused === undefined) {
-    asked = requests.asked;
-    if (requests.incomplete !== undefined) short.push(requests.incomplete);
-    read = await sqlRows(`${selectOf('')} FROM smodilog WHERE trkorr IN ( ${listOf([...new Set(asked.values())])} )`, names.length * 20, 0, LOG);
-  } else {
-    read = requests;
-  }
+  const read = await sqlRows(`${selectOf('s~')}, t~devclass ${join} WHERE t~devclass IN ( ${listOf(names)} )`, names.length * 50, 0, LOG);
+  take(read, names, (row, name) => cell(row, 'DEVCLASS') === name);
 }
-if (read.refused !== undefined) throw lacking(LOG, [`the SQL read (HandlerGetData: start the server with --enable-data-tools; ${read.refused})`]);
-if (read.incomplete !== undefined) short.push(read.incomplete);
-const objects = objectsOf(read.rows);
-/** Whether the log holds a row for `name`, as it was asked for. */
-function found(name) {
-  if (mode === 'objects') return read.rows.some((row) => cell(row, 'OBJ_NAME') === name || cell(row, 'MAIN_PROG') === name);
-  if (mode === 'packages') return read.rows.some((row) => cell(row, 'DEVCLASS') === name);
-  return read.rows.some((row) => cell(row, 'TRKORR') === asked.get(name));
+if (asked.requests !== undefined) {
+  const names = asked.requests;
+  const requests = await requestsOf(names);
+  if (requests.refused !== undefined) take(requests, names, () => false);
+  const read = await sqlRows(`${selectOf('')} FROM smodilog WHERE trkorr IN ( ${listOf([...new Set(requests.logged.values())])} )`, names.length * 20, 0, LOG);
+  // A request E070 was read short for may be a task whose request is not known.
+  take(requests.incomplete === undefined ? read : { ...read, incomplete: [requests.incomplete, read.incomplete].filter((each) => each !== undefined).join('; ') }, names, (row, name) => cell(row, 'TRKORR') === requests.logged.get(name));
 }
-// Where a read is short, a name without a row may still have one.
-const absent = short.length === 0 ? names.filter((name) => !found(name)) : [];
-return stored({
+/** The log's rows, each once: a change two arguments find is one change. */
+const once = new Map(rows.map((row) => [JSON.stringify([...COLUMNS, ...ATTRIBUTES].map((column) => cell(row, column))), row]));
+const objects = objectsOf([...once.values()]);
+return answerOf({
   objects,
   ...(absent.length === 0 ? {} : { absent }),
   note_corrections: objects.reduce((sum, object) => sum + object.note_corrections, 0),

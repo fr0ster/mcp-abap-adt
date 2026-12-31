@@ -293,7 +293,10 @@ for (const set of SETS) {
         name: 'RSTD_FG',
         sources: [
           { text: 'INCLUDE lrstd_fguxx.\n' },
-          { name: 'LRSTD_FGUXX', text: 'INCLUDE lrstd_fgu01.\n' },
+          {
+            name: 'LRSTD_FGUXX',
+            text: 'INCLUDE lrstd_fgu01.\nINCLUDE lrstd_fgu02.\n',
+          },
           {
             name: 'LRSTD_FGU01',
             module: true,
@@ -302,10 +305,16 @@ for (const set of SETS) {
               'FUNCTION rstd_fm.',
               "  CALL FUNCTION 'STD_FM'.",
               `*{   INSERT         ${DEVELOPMENT_TRANSPORT}         1`,
-              "  CALL FUNCTION 'RSTD_FM'.",
+              "  CALL FUNCTION 'RSTD_USED'.",
               '*}   INSERT',
               'ENDFUNCTION.',
             ].join('\n'),
+          },
+          {
+            name: 'LRSTD_FGU02',
+            module: true,
+            moduleName: 'RSTD_USED',
+            text: 'FUNCTION rstd_used.\nENDFUNCTION.',
           },
         ],
       };
@@ -340,7 +349,7 @@ for (const set of SETS) {
           assert.ok(
             server.resources
               .get(String(at))
-              ?.text.includes("4:   CALL FUNCTION 'RSTD_FM'"),
+              ?.text.includes("4:   CALL FUNCTION 'RSTD_USED'"),
           );
           return [unit, include, first_line, last_line];
         }),
@@ -358,7 +367,7 @@ for (const set of SETS) {
       // A use SAP names at the module's address is in the development's lines.
       const module = '/sap/bc/adt/functions/groups/rstd_fg/fmodules/rstd_fm';
       server.users = {
-        'FUGR/FF RSTD_FG|RSTD_FM': [
+        'FUGR/FF RSTD_FG|RSTD_USED': [
           {
             object_type: 'FUGR/FF',
             object_name: 'RSTD_FM',
@@ -372,9 +381,9 @@ for (const set of SETS) {
       server.snippets = {
         'in-module': [
           {
-            uri: `${module}/source/main#start=4,3;end=4,26`,
-            content: "  CALL FUNCTION 'RSTD_FM'.",
-            matches: '3-26,gradeDirect',
+            uri: `${module}/source/main#start=4,3;end=4,28`,
+            content: "  CALL FUNCTION 'RSTD_USED'.",
+            matches: '3-28,gradeDirect',
           },
         ],
       };

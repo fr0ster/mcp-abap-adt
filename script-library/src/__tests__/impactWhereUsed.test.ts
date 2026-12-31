@@ -1508,6 +1508,55 @@ for (const set of SETS) {
       }
     });
 
+    it('an object is no user of itself: its own usages are left out and said, the other users stay', async () => {
+      const own = {
+        uri: '/sap/bc/adt/oo/classes/zcl_t',
+        name: 'ZCL_T',
+        type: 'CLAS/OC',
+        identifier: 'OWN',
+      };
+      const other = {
+        uri: '/sap/bc/adt/oo/classes/zcl_v',
+        name: 'ZCL_V',
+        type: 'CLAS/OC',
+        identifier: 'V',
+      };
+      const run = async (usages: readonly Usage[]) =>
+        graphOf(
+          set,
+          new WhereUsedServer(set, {
+            lists: { '/classes/zcl_t': listOfUsages(usages) },
+            lines,
+          }),
+          [TARGET],
+          1,
+        );
+      const { answer, graph } = await run([
+        own,
+        { ...own, identifier: 'OWN2' },
+        other,
+      ]);
+      assert.equal(answer.users, 1);
+      assert.deepEqual(
+        [...new Set(listOf(graph.edges).map((edge) => objectOf(edge).user))],
+        ['CLAS/OC ZCL_V'],
+      );
+      assert.ok(
+        String(answer.evidence).includes(
+          "names 1 user in 3 usages, as many as SAP counts. 2 of SAP's usages are in the object itself and left out.",
+        ),
+        String(answer.evidence),
+      );
+      const alone = await run([own]);
+      assert.equal(alone.answer.users, 0);
+      assert.ok(
+        String(alone.answer.evidence).startsWith(
+          "SAP's where-used list of CLAS/OC ZCL_T names no user. 1 of SAP's usages is in the object itself and left out.",
+        ),
+        String(alone.answer.evidence),
+      );
+    });
+
     it('no user named: said so, with the boundary of what is known, no caution; a list refused: partial first', async () => {
       const server = new WhereUsedServer(set, {
         lists: { '/classes/zcl_t': listOfUsages([]) },

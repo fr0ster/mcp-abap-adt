@@ -1575,6 +1575,8 @@ const facts = {
   listed: [],
   counted: 0,
   held: 0,
+  /** The usages of a target in itself: SAP's list names them, they are no use by another object. */
+  itself: 0,
   users: new Set(),
   noReader: new Set(),
   sources: new Set(),
@@ -1680,7 +1682,10 @@ for (let depth = 1; level.length > 0 && (depthLimit === undefined || depth <= de
       if (users.has(key)) users.get(key).push(item);
       else users.set(key, [item]);
     }
-    for (const usages of users.values()) pairs.push({ target, user: usages[0], usages });
+    for (const [user, usages] of users) {
+      if (user === targetKey(target)) facts.itself += usages.length;
+      else pairs.push({ target, user: usages[0], usages });
+    }
   }
   await readPackages(pairs);
   // Where each user uses each target: no list is read again.
@@ -1812,6 +1817,7 @@ function evidenceOf() {
         : `SAP's where-used lists of ${facts.listed.length} objects${hops > 1 ? `, over ${hops} hops,` : ''} name`;
     const whole = facts.counted === facts.held ? ', as many as SAP counts' : '';
     said.push(users === 0 ? `${lists} no user.` : `${lists} ${some(users, 'user')} in ${some(facts.held, 'usage')}${whole}.`);
+    if (facts.itself > 0) said.push(`${facts.itself} of SAP's usages ${facts.itself === 1 ? 'is' : 'are'} in the object itself and left out.`);
   }
   const includes = [...nodes.values()].filter((node) => INCLUDE_TYPES.has(node.type) && node.program !== undefined).length;
   if (includes > 0) {

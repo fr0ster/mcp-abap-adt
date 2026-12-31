@@ -129,6 +129,16 @@ const search = (
 // ---------------------------------------------------------------------------
 
 describe('SearchSource on internal batches', () => {
+  it("one class's five sources go in one envelope, none as a single request", async () => {
+    const fake = system();
+    const result = await search(fake, { packages: ['ZSUB'] });
+    assert.deepStrictEqual(hitNames(result), ['ZCL_A/ZCL_A']);
+    assert.deepStrictEqual(
+      fake.envelopes.map((e) => e.parts.length),
+      [5],
+    );
+  });
+
   it('same hits as the sequential version', async () => {
     const batched = system();
     const sequential = system();

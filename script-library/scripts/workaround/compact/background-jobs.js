@@ -476,6 +476,20 @@ function spacedText(value) {
 }
 
 /**
+ * The statement `build` writes: within 255 characters SAP cuts nothing, so
+ * a name whose blanks are single goes as a plain quoted text ('short'); in a
+ * longer one no blank is quoted ('long'). A system before 7.51 has no
+ * concat_with_space.
+ */
+function fitted(build) {
+  const short = build('short');
+  return short.length <= 255 ? short : build('long');
+}
+
+/** Whether `value` reaches SAP as it is inside a quoted text of a statement `bySql` ('short'). */
+const quotable = (value, bySql) => bySql === 'short' && !value.startsWith(' ') && !value.includes('  ');
+
+/**
  * `column LIKE` for a value where * stands for any characters: a _ or a %
  * of the value is itself, not a wildcard of LIKE, behind the escape
  * character. With `bySql`, for the SQL read, a blank or a > is written as _,
@@ -491,7 +505,8 @@ function likePattern(column, value, bySql) {
 
 /** `column` is `value`: with `bySql`, no blank inside a quoted text, and one with a > as {@link likePattern} writes it. */
 function equals(column, value, bySql) {
-  if (bySql && value.includes('>')) return likePattern(column, value, true);
+  if (quotable(value, bySql)) return `${column} = ${literal(value)}`;
+  if (bySql && value.includes('>')) return likePattern(column, value, bySql);
   return `${column} = ${bySql ? spacedText(value) : literal(value)}`;
 }
 
@@ -672,7 +687,7 @@ async function logsBySql(inTables, incomplete) {
   }
   const reads = await inLanes(pieces, ({ table, piece }, key) => {
     const where = jobKeys(piece, false);
-    const sql = `SELECT ${LOG_COLUMNS} ${JOBLOG_FROM[Number(table.slice(-1))]} WHERE ${jobKeys(piece, true)}`;
+    const sql = fitted((how) => `SELECT ${LOG_COLUMNS} ${JOBLOG_FROM[Number(table.slice(-1))]} WHERE ${jobKeys(piece, how)}`);
     return tableRows({ sql, table, fields: fieldsOf(LOG_COLUMNS), where }, piece.length * 20, key, `the job logs (${table})`);
   });
   const rows = new Map();
@@ -944,7 +959,7 @@ function summaryOf(facts) {
 async function selected() {
   const incomplete = [];
   const condition = conditionParts(false).join(' ');
-  const jobsRead = { sql: `SELECT ${COLUMNS} FROM tbtco WHERE ${conditionParts(true).join(' ')}`, table: 'TBTCO', fields: fieldsOf(COLUMNS), where: condition };
+  const jobsRead = { sql: fitted((how) => `SELECT ${COLUMNS} FROM tbtco WHERE ${conditionParts(how).join(' ')}`), table: 'TBTCO', fields: fieldsOf(COLUMNS), where: condition };
   const read = await tableRows(jobsRead, Math.max(named.length, 1), 0, 'the jobs (TBTCO)');
   let jobs;
   let absent = [];
@@ -1061,7 +1076,7 @@ const STATUS_GET = 'BAPI_XBP_JOB_STATUS_GET';
  */
 async function statusOf() {
   const where = jobKeys(named, false);
-  const read = await tableRows({ sql: `SELECT jobname, jobcount, status FROM tbtco WHERE ${jobKeys(named, true)}`, table: 'TBTCO', fields: ['JOBNAME', 'JOBCOUNT', 'STATUS'], where }, named.length, 0, 'the status (TBTCO)');
+  const read = await tableRows({ sql: fitted((how) => `SELECT jobname, jobcount, status FROM tbtco WHERE ${jobKeys(named, how)}`), table: 'TBTCO', fields: ['JOBNAME', 'JOBCOUNT', 'STATUS'], where }, named.length, 0, 'the status (TBTCO)');
   const data = [];
   const absent = [];
   if (read.refused === undefined) {

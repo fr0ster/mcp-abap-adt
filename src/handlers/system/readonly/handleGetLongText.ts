@@ -49,7 +49,12 @@ import {
   presetObject,
 } from '../../../lib/longTexts/kinds';
 import { analyseException } from '../../../lib/readings';
-import { sqlLiteral, sqlNameCondition } from '../../../lib/sqlName';
+import {
+  type SqlBlanks,
+  sqlLiteral,
+  sqlNameCondition,
+  sqlStatement,
+} from '../../../lib/sqlName';
 import type { AdtReading } from '../../../lib/strategies/reading';
 import { ourUtils } from '../../../lib/strategies/resultSets';
 import type { SqlPreview } from '../../../lib/strategies/sqlPreview';
@@ -177,10 +182,10 @@ export function matchesPattern(name: string, pattern: string): boolean {
 }
 
 /** The conditions of the selection, one per line. */
-function conditions(selection: Selection): string[] {
+function conditions(selection: Selection, blanks: SqlBlanks): string[] {
   const lines = [
     `TDOBJECT = ${sqlLiteral(selection.object)}`,
-    sqlNameCondition('TDNAME', selection.name),
+    sqlNameCondition('TDNAME', selection.name, blanks),
   ];
   if (selection.id !== undefined)
     lines.push(`TDID = ${sqlLiteral(selection.id)}`);
@@ -192,21 +197,25 @@ function conditions(selection: Selection): string[] {
 
 /** The `STXH` read of the selection. */
 export function headerQuery(selection: Selection): string {
-  return [
-    `SELECT ${HEADER_COLUMNS.join(', ')}`,
-    'FROM STXH',
-    `WHERE ${conditions(selection).join('\nAND ')}`,
-  ].join('\n');
+  return sqlStatement((blanks) =>
+    [
+      `SELECT ${HEADER_COLUMNS.join(', ')}`,
+      'FROM STXH',
+      `WHERE ${conditions(selection, blanks).join('\nAND ')}`,
+    ].join('\n'),
+  );
 }
 
 /** The `STXL` read of the selection: the same conditions, in the texts' area. */
 export function linesQuery(selection: Selection): string {
-  return [
-    `SELECT ${LINE_COLUMNS.join(', ')}`,
-    'FROM STXL',
-    `WHERE RELID = ${sqlLiteral(TEXT_AREA)}`,
-    `AND ${conditions(selection).join('\nAND ')}`,
-  ].join('\n');
+  return sqlStatement((blanks) =>
+    [
+      `SELECT ${LINE_COLUMNS.join(', ')}`,
+      'FROM STXL',
+      `WHERE RELID = ${sqlLiteral(TEXT_AREA)}`,
+      `AND ${conditions(selection, blanks).join('\nAND ')}`,
+    ].join('\n'),
+  );
 }
 
 /** A cell of a preview row: its text without trailing blanks, a blank cell empty. */

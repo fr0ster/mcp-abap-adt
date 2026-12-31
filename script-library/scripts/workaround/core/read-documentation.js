@@ -313,19 +313,34 @@ function spacedText(value) {
 }
 
 /**
+ * The statement `build` writes: within 255 characters SAP cuts nothing, so
+ * a name whose blanks are single goes as a plain quoted text ('short'); in a
+ * longer one no blank is quoted ('long'). A system before 7.51 has no
+ * concat_with_space.
+ */
+function fitted(build) {
+  const short = build('short');
+  return short.length <= 255 ? short : build('long');
+}
+
+/** Whether `value` reaches SAP as it is inside a quoted text of a statement `bySql` ('short'). */
+const quotable = (value, bySql) => bySql === 'short' && !value.startsWith(' ') && !value.includes('  ');
+
+/**
  * `column` is `value`. One with a > is a LIKE with _ for each > and blank, as
  * LIKE takes no expression; what it finds besides is left out by `rowOf`.
  */
-function equals(column, value) {
+function equals(column, value, bySql) {
+  if (quotable(value, bySql)) return `${column} = ${literal(value)}`;
   if (!value.includes('>')) return `${column} = ${spacedText(value)}`;
   const pattern = [...value].map((character) => (character === ' ' || character === '>' ? '_' : '_%#'.includes(character) ? `#${character}` : character));
   return `${column} LIKE ${literal(pattern.join(''))} ESCAPE '#'`;
 }
 
 /** The SQL condition naming one asked document. */
-function conditionOf(document, prefix) {
+function conditionOf(document, prefix, bySql) {
   const type = document.type === undefined ? '' : ` AND ${prefix}typ = ${literal(document.type)}`;
-  return `( ${prefix}id = ${literal(document.id)} AND ${equals(`${prefix}object`, document.object)} AND ${prefix}langu = ${literal(document.language)}${type} )`;
+  return `( ${prefix}id = ${literal(document.id)} AND ${equals(`${prefix}object`, document.object, bySql)} AND ${prefix}langu = ${literal(document.language)}${type} )`;
 }
 
 /** Whether an SQL row is one of `document`'s. */
@@ -340,12 +355,11 @@ function rowOf(document, row) {
 
 /** The documents by SQL: undefined where the server reads no SQL, or refused the headers and no line came. A refused read of the headers loses no line that came: it is a short one, its words said. */
 async function bySql() {
-  const headers = asked.map((document) => conditionOf(document, '')).join(' OR ');
-  const lines = asked.map((document) => conditionOf(document, 'h~')).join(' OR ');
+  const named = (prefix, how) => asked.map((document) => conditionOf(document, prefix, how)).join(' OR ');
   const [found, texts] = await Promise.all([
-    sqlRows(`SELECT id, object, langu, typ, dokversion, dokstate FROM dokhl WHERE ${headers}`, asked.length, 0, 'the documents (DOKHL)'),
+    sqlRows(fitted((how) => `SELECT id, object, langu, typ, dokversion, dokstate FROM dokhl WHERE ${named('', how)}`), asked.length, 0, 'the documents (DOKHL)'),
     sqlRows(
-      `SELECT h~id, h~object, h~langu, h~typ, h~dokversion, l~line, l~dokformat, l~doktext FROM dokhl AS h INNER JOIN doktl AS l ON l~id = h~id AND l~object = h~object AND l~langu = h~langu AND l~typ = h~typ AND l~dokversion = h~dokversion WHERE ( ${lines} ) AND h~dokstate IN ( 'A', 'O' )`,
+      fitted((how) => `SELECT h~id, h~object, h~langu, h~typ, h~dokversion, l~line, l~dokformat, l~doktext FROM dokhl AS h INNER JOIN doktl AS l ON l~id = h~id AND l~object = h~object AND l~langu = h~langu AND l~typ = h~typ AND l~dokversion = h~dokversion WHERE ( ${named('h~', how)} ) AND h~dokstate IN ( 'A', 'O' )`),
       asked.length * 20,
       1 % parallel,
       'the text lines (DOKTL)',

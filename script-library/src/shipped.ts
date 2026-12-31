@@ -33427,6 +33427,20 @@ function spacedText(value) {
 }
 
 /**
+ * The statement \`build\` writes: within 255 characters SAP cuts nothing, so
+ * a name whose blanks are single goes as a plain quoted text ('short'); in a
+ * longer one no blank is quoted ('long'). A system before 7.51 has no
+ * concat_with_space.
+ */
+function fitted(build) {
+  const short = build('short');
+  return short.length <= 255 ? short : build('long');
+}
+
+/** Whether \`value\` reaches SAP as it is inside a quoted text of a statement \`bySql\` ('short'). */
+const quotable = (value, bySql) => bySql === 'short' && !value.startsWith(' ') && !value.includes('  ');
+
+/**
  * \`column LIKE\` for a value where * stands for any characters: a _ or a %
  * of the value is itself, not a wildcard of LIKE, behind the escape
  * character. With \`bySql\`, for the SQL read, a blank or a > is written as _,
@@ -33442,7 +33456,8 @@ function likePattern(column, value, bySql) {
 
 /** \`column\` is \`value\`: with \`bySql\`, no blank inside a quoted text, and one with a > as {@link likePattern} writes it. */
 function equals(column, value, bySql) {
-  if (bySql && value.includes('>')) return likePattern(column, value, true);
+  if (quotable(value, bySql)) return \`\${column} = \${literal(value)}\`;
+  if (bySql && value.includes('>')) return likePattern(column, value, bySql);
   return \`\${column} = \${bySql ? spacedText(value) : literal(value)}\`;
 }
 
@@ -33623,7 +33638,7 @@ async function logsBySql(inTables, incomplete) {
   }
   const reads = await inLanes(pieces, ({ table, piece }, key) => {
     const where = jobKeys(piece, false);
-    const sql = \`SELECT \${LOG_COLUMNS} \${JOBLOG_FROM[Number(table.slice(-1))]} WHERE \${jobKeys(piece, true)}\`;
+    const sql = fitted((how) => \`SELECT \${LOG_COLUMNS} \${JOBLOG_FROM[Number(table.slice(-1))]} WHERE \${jobKeys(piece, how)}\`);
     return tableRows({ sql, table, fields: fieldsOf(LOG_COLUMNS), where }, piece.length * 20, key, \`the job logs (\${table})\`);
   });
   const rows = new Map();
@@ -33895,7 +33910,7 @@ function summaryOf(facts) {
 async function selected() {
   const incomplete = [];
   const condition = conditionParts(false).join(' ');
-  const jobsRead = { sql: \`SELECT \${COLUMNS} FROM tbtco WHERE \${conditionParts(true).join(' ')}\`, table: 'TBTCO', fields: fieldsOf(COLUMNS), where: condition };
+  const jobsRead = { sql: fitted((how) => \`SELECT \${COLUMNS} FROM tbtco WHERE \${conditionParts(how).join(' ')}\`), table: 'TBTCO', fields: fieldsOf(COLUMNS), where: condition };
   const read = await tableRows(jobsRead, Math.max(named.length, 1), 0, 'the jobs (TBTCO)');
   let jobs;
   let absent = [];
@@ -34012,7 +34027,7 @@ const STATUS_GET = 'BAPI_XBP_JOB_STATUS_GET';
  */
 async function statusOf() {
   const where = jobKeys(named, false);
-  const read = await tableRows({ sql: \`SELECT jobname, jobcount, status FROM tbtco WHERE \${jobKeys(named, true)}\`, table: 'TBTCO', fields: ['JOBNAME', 'JOBCOUNT', 'STATUS'], where }, named.length, 0, 'the status (TBTCO)');
+  const read = await tableRows({ sql: fitted((how) => \`SELECT jobname, jobcount, status FROM tbtco WHERE \${jobKeys(named, how)}\`), table: 'TBTCO', fields: ['JOBNAME', 'JOBCOUNT', 'STATUS'], where }, named.length, 0, 'the status (TBTCO)');
   const data = [];
   const absent = [];
   if (read.refused === undefined) {
@@ -34479,6 +34494,20 @@ function spacedText(value) {
 }
 
 /**
+ * The statement \`build\` writes: within 255 characters SAP cuts nothing, so
+ * a name whose blanks are single goes as a plain quoted text ('short'); in a
+ * longer one no blank is quoted ('long'). A system before 7.51 has no
+ * concat_with_space.
+ */
+function fitted(build) {
+  const short = build('short');
+  return short.length <= 255 ? short : build('long');
+}
+
+/** Whether \`value\` reaches SAP as it is inside a quoted text of a statement \`bySql\` ('short'). */
+const quotable = (value, bySql) => bySql === 'short' && !value.startsWith(' ') && !value.includes('  ');
+
+/**
  * \`column LIKE\` for a value where * stands for any characters: a _ or a %
  * of the value is itself, not a wildcard of LIKE, behind the escape
  * character. With \`bySql\`, for the SQL read, a blank or a > is written as _,
@@ -34493,6 +34522,7 @@ function likePattern(column, value, bySql) {
 
 /** \`column = 'value'\`, or \`column LIKE 'pattern'\` for a value with *. */
 function equalOrLike(column, value, bySql) {
+  if (!value.includes('*') && quotable(value, bySql)) return \`\${column} = \${literal(value)}\`;
   if (value.includes('*') || (bySql && value.includes('>'))) return likePattern(column, value, bySql);
   return \`\${column} = \${bySql ? spacedText(value) : literal(value)}\`;
 }
@@ -34727,7 +34757,7 @@ function answered(logs, refused, helper, routes, incomplete) {
   });
 }
 
-const read = await sqlRows(\`SELECT \${COLUMNS} FROM balhdr WHERE \${conditionParts(true).join(' ')}\`, Math.max(numbers.length, 1), 0, 'the log headers (BALHDR)');
+const read = await sqlRows(fitted((how) => \`SELECT \${COLUMNS} FROM balhdr WHERE \${conditionParts(how).join(' ')}\`), Math.max(numbers.length, 1), 0, 'the log headers (BALHDR)');
 const className = helperName('RAL');
 if (read.refused !== undefined) {
   if (!temporary.allowed) throw lacking('the log headers (BALHDR)', ['the SQL read (GetSqlQuery: start the server with --enable-data-tools)', HELPER_WAY]);
@@ -36300,19 +36330,34 @@ function spacedText(value) {
 }
 
 /**
+ * The statement \`build\` writes: within 255 characters SAP cuts nothing, so
+ * a name whose blanks are single goes as a plain quoted text ('short'); in a
+ * longer one no blank is quoted ('long'). A system before 7.51 has no
+ * concat_with_space.
+ */
+function fitted(build) {
+  const short = build('short');
+  return short.length <= 255 ? short : build('long');
+}
+
+/** Whether \`value\` reaches SAP as it is inside a quoted text of a statement \`bySql\` ('short'). */
+const quotable = (value, bySql) => bySql === 'short' && !value.startsWith(' ') && !value.includes('  ');
+
+/**
  * \`column\` is \`value\`. One with a > is a LIKE with _ for each > and blank, as
  * LIKE takes no expression; what it finds besides is left out by \`rowOf\`.
  */
-function equals(column, value) {
+function equals(column, value, bySql) {
+  if (quotable(value, bySql)) return \`\${column} = \${literal(value)}\`;
   if (!value.includes('>')) return \`\${column} = \${spacedText(value)}\`;
   const pattern = [...value].map((character) => (character === ' ' || character === '>' ? '_' : '_%#'.includes(character) ? \`#\${character}\` : character));
   return \`\${column} LIKE \${literal(pattern.join(''))} ESCAPE '#'\`;
 }
 
 /** The SQL condition naming one asked document. */
-function conditionOf(document, prefix) {
+function conditionOf(document, prefix, bySql) {
   const type = document.type === undefined ? '' : \` AND \${prefix}typ = \${literal(document.type)}\`;
-  return \`( \${prefix}id = \${literal(document.id)} AND \${equals(\`\${prefix}object\`, document.object)} AND \${prefix}langu = \${literal(document.language)}\${type} )\`;
+  return \`( \${prefix}id = \${literal(document.id)} AND \${equals(\`\${prefix}object\`, document.object, bySql)} AND \${prefix}langu = \${literal(document.language)}\${type} )\`;
 }
 
 /** Whether an SQL row is one of \`document\`'s. */
@@ -36327,12 +36372,11 @@ function rowOf(document, row) {
 
 /** The documents by SQL: undefined where the server reads no SQL, or refused the headers and no line came. A refused read of the headers loses no line that came: it is a short one, its words said. */
 async function bySql() {
-  const headers = asked.map((document) => conditionOf(document, '')).join(' OR ');
-  const lines = asked.map((document) => conditionOf(document, 'h~')).join(' OR ');
+  const named = (prefix, how) => asked.map((document) => conditionOf(document, prefix, how)).join(' OR ');
   const [found, texts] = await Promise.all([
-    sqlRows(\`SELECT id, object, langu, typ, dokversion, dokstate FROM dokhl WHERE \${headers}\`, asked.length, 0, 'the documents (DOKHL)'),
+    sqlRows(fitted((how) => \`SELECT id, object, langu, typ, dokversion, dokstate FROM dokhl WHERE \${named('', how)}\`), asked.length, 0, 'the documents (DOKHL)'),
     sqlRows(
-      \`SELECT h~id, h~object, h~langu, h~typ, h~dokversion, l~line, l~dokformat, l~doktext FROM dokhl AS h INNER JOIN doktl AS l ON l~id = h~id AND l~object = h~object AND l~langu = h~langu AND l~typ = h~typ AND l~dokversion = h~dokversion WHERE ( \${lines} ) AND h~dokstate IN ( 'A', 'O' )\`,
+      fitted((how) => \`SELECT h~id, h~object, h~langu, h~typ, h~dokversion, l~line, l~dokformat, l~doktext FROM dokhl AS h INNER JOIN doktl AS l ON l~id = h~id AND l~object = h~object AND l~langu = h~langu AND l~typ = h~typ AND l~dokversion = h~dokversion WHERE ( \${named('h~', how)} ) AND h~dokstate IN ( 'A', 'O' )\`),
       asked.length * 20,
       1 % parallel,
       'the text lines (DOKTL)',
@@ -39449,6 +39493,20 @@ function spacedText(value) {
 }
 
 /**
+ * The statement \`build\` writes: within 255 characters SAP cuts nothing, so
+ * a name whose blanks are single goes as a plain quoted text ('short'); in a
+ * longer one no blank is quoted ('long'). A system before 7.51 has no
+ * concat_with_space.
+ */
+function fitted(build) {
+  const short = build('short');
+  return short.length <= 255 ? short : build('long');
+}
+
+/** Whether \`value\` reaches SAP as it is inside a quoted text of a statement \`bySql\` ('short'). */
+const quotable = (value, bySql) => bySql === 'short' && !value.startsWith(' ') && !value.includes('  ');
+
+/**
  * \`column LIKE\` for a value where * stands for any characters: a _ or a %
  * of the value is itself, not a wildcard of LIKE, behind the escape
  * character. With \`bySql\`, for the SQL read, a blank or a > is written as _,
@@ -39464,7 +39522,8 @@ function likePattern(column, value, bySql) {
 
 /** \`column\` is \`value\`: with \`bySql\`, no blank inside a quoted text, and one with a > as {@link likePattern} writes it. */
 function equals(column, value, bySql) {
-  if (bySql && value.includes('>')) return likePattern(column, value, true);
+  if (quotable(value, bySql)) return \`\${column} = \${literal(value)}\`;
+  if (bySql && value.includes('>')) return likePattern(column, value, bySql);
   return \`\${column} = \${bySql ? spacedText(value) : literal(value)}\`;
 }
 
@@ -39988,7 +40047,7 @@ const exact = keys.filter(whole);
 const fitting = keys.filter((key) => optionLines(conditionParts([key])[0]) !== undefined);
 const headerRead = await tableRows(
   {
-    sql: \`SELECT \${HEADER_COLUMNS} FROM stxh WHERE \${conditionParts(keys, true).join(' ')}\`,
+    sql: fitted((how) => \`SELECT \${HEADER_COLUMNS} FROM stxh WHERE \${conditionParts(keys, how).join(' ')}\`),
     table: 'STXH',
     fields: HEADER_COLUMNS.split(', ').map((column) => column.toUpperCase()),
     where: fitting.length === 0 ? undefined : conditionParts(fitting).join(' '),
@@ -44330,6 +44389,20 @@ function spacedText(value) {
 }
 
 /**
+ * The statement \`build\` writes: within 255 characters SAP cuts nothing, so
+ * a name whose blanks are single goes as a plain quoted text ('short'); in a
+ * longer one no blank is quoted ('long'). A system before 7.51 has no
+ * concat_with_space.
+ */
+function fitted(build) {
+  const short = build('short');
+  return short.length <= 255 ? short : build('long');
+}
+
+/** Whether \`value\` reaches SAP as it is inside a quoted text of a statement \`bySql\` ('short'). */
+const quotable = (value, bySql) => bySql === 'short' && !value.startsWith(' ') && !value.includes('  ');
+
+/**
  * \`column LIKE\` for a value where * stands for any characters: a _ or a %
  * of the value is itself, not a wildcard of LIKE, behind the escape
  * character. With \`bySql\`, for the SQL read, a blank or a > is written as _,
@@ -44345,7 +44418,8 @@ function likePattern(column, value, bySql) {
 
 /** \`column\` is \`value\`: with \`bySql\`, no blank inside a quoted text, and one with a > as {@link likePattern} writes it. */
 function equals(column, value, bySql) {
-  if (bySql && value.includes('>')) return likePattern(column, value, true);
+  if (quotable(value, bySql)) return \`\${column} = \${literal(value)}\`;
+  if (bySql && value.includes('>')) return likePattern(column, value, bySql);
   return \`\${column} = \${bySql ? spacedText(value) : literal(value)}\`;
 }
 
@@ -44526,7 +44600,7 @@ async function logsBySql(inTables, incomplete) {
   }
   const reads = await inLanes(pieces, ({ table, piece }, key) => {
     const where = jobKeys(piece, false);
-    const sql = \`SELECT \${LOG_COLUMNS} \${JOBLOG_FROM[Number(table.slice(-1))]} WHERE \${jobKeys(piece, true)}\`;
+    const sql = fitted((how) => \`SELECT \${LOG_COLUMNS} \${JOBLOG_FROM[Number(table.slice(-1))]} WHERE \${jobKeys(piece, how)}\`);
     return tableRows({ sql, table, fields: fieldsOf(LOG_COLUMNS), where }, piece.length * 20, key, \`the job logs (\${table})\`);
   });
   const rows = new Map();
@@ -44798,7 +44872,7 @@ function summaryOf(facts) {
 async function selected() {
   const incomplete = [];
   const condition = conditionParts(false).join(' ');
-  const jobsRead = { sql: \`SELECT \${COLUMNS} FROM tbtco WHERE \${conditionParts(true).join(' ')}\`, table: 'TBTCO', fields: fieldsOf(COLUMNS), where: condition };
+  const jobsRead = { sql: fitted((how) => \`SELECT \${COLUMNS} FROM tbtco WHERE \${conditionParts(how).join(' ')}\`), table: 'TBTCO', fields: fieldsOf(COLUMNS), where: condition };
   const read = await tableRows(jobsRead, Math.max(named.length, 1), 0, 'the jobs (TBTCO)');
   let jobs;
   let absent = [];
@@ -44915,7 +44989,7 @@ const STATUS_GET = 'BAPI_XBP_JOB_STATUS_GET';
  */
 async function statusOf() {
   const where = jobKeys(named, false);
-  const read = await tableRows({ sql: \`SELECT jobname, jobcount, status FROM tbtco WHERE \${jobKeys(named, true)}\`, table: 'TBTCO', fields: ['JOBNAME', 'JOBCOUNT', 'STATUS'], where }, named.length, 0, 'the status (TBTCO)');
+  const read = await tableRows({ sql: fitted((how) => \`SELECT jobname, jobcount, status FROM tbtco WHERE \${jobKeys(named, how)}\`), table: 'TBTCO', fields: ['JOBNAME', 'JOBCOUNT', 'STATUS'], where }, named.length, 0, 'the status (TBTCO)');
   const data = [];
   const absent = [];
   if (read.refused === undefined) {
@@ -45393,6 +45467,20 @@ function spacedText(value) {
 }
 
 /**
+ * The statement \`build\` writes: within 255 characters SAP cuts nothing, so
+ * a name whose blanks are single goes as a plain quoted text ('short'); in a
+ * longer one no blank is quoted ('long'). A system before 7.51 has no
+ * concat_with_space.
+ */
+function fitted(build) {
+  const short = build('short');
+  return short.length <= 255 ? short : build('long');
+}
+
+/** Whether \`value\` reaches SAP as it is inside a quoted text of a statement \`bySql\` ('short'). */
+const quotable = (value, bySql) => bySql === 'short' && !value.startsWith(' ') && !value.includes('  ');
+
+/**
  * \`column LIKE\` for a value where * stands for any characters: a _ or a %
  * of the value is itself, not a wildcard of LIKE, behind the escape
  * character. With \`bySql\`, for the SQL read, a blank or a > is written as _,
@@ -45407,6 +45495,7 @@ function likePattern(column, value, bySql) {
 
 /** \`column = 'value'\`, or \`column LIKE 'pattern'\` for a value with *. */
 function equalOrLike(column, value, bySql) {
+  if (!value.includes('*') && quotable(value, bySql)) return \`\${column} = \${literal(value)}\`;
   if (value.includes('*') || (bySql && value.includes('>'))) return likePattern(column, value, bySql);
   return \`\${column} = \${bySql ? spacedText(value) : literal(value)}\`;
 }
@@ -45641,7 +45730,7 @@ function answered(logs, refused, helper, routes, incomplete) {
   });
 }
 
-const read = await sqlRows(\`SELECT \${COLUMNS} FROM balhdr WHERE \${conditionParts(true).join(' ')}\`, Math.max(numbers.length, 1), 0, 'the log headers (BALHDR)');
+const read = await sqlRows(fitted((how) => \`SELECT \${COLUMNS} FROM balhdr WHERE \${conditionParts(how).join(' ')}\`), Math.max(numbers.length, 1), 0, 'the log headers (BALHDR)');
 const className = helperName('RAL');
 if (read.refused !== undefined) {
   if (!temporary.allowed) throw lacking('the log headers (BALHDR)', ['the SQL read (HandlerGetData: start the server with --enable-data-tools)', HELPER_WAY]);
@@ -47242,19 +47331,34 @@ function spacedText(value) {
 }
 
 /**
+ * The statement \`build\` writes: within 255 characters SAP cuts nothing, so
+ * a name whose blanks are single goes as a plain quoted text ('short'); in a
+ * longer one no blank is quoted ('long'). A system before 7.51 has no
+ * concat_with_space.
+ */
+function fitted(build) {
+  const short = build('short');
+  return short.length <= 255 ? short : build('long');
+}
+
+/** Whether \`value\` reaches SAP as it is inside a quoted text of a statement \`bySql\` ('short'). */
+const quotable = (value, bySql) => bySql === 'short' && !value.startsWith(' ') && !value.includes('  ');
+
+/**
  * \`column\` is \`value\`. One with a > is a LIKE with _ for each > and blank, as
  * LIKE takes no expression; what it finds besides is left out by \`rowOf\`.
  */
-function equals(column, value) {
+function equals(column, value, bySql) {
+  if (quotable(value, bySql)) return \`\${column} = \${literal(value)}\`;
   if (!value.includes('>')) return \`\${column} = \${spacedText(value)}\`;
   const pattern = [...value].map((character) => (character === ' ' || character === '>' ? '_' : '_%#'.includes(character) ? \`#\${character}\` : character));
   return \`\${column} LIKE \${literal(pattern.join(''))} ESCAPE '#'\`;
 }
 
 /** The SQL condition naming one asked document. */
-function conditionOf(document, prefix) {
+function conditionOf(document, prefix, bySql) {
   const type = document.type === undefined ? '' : \` AND \${prefix}typ = \${literal(document.type)}\`;
-  return \`( \${prefix}id = \${literal(document.id)} AND \${equals(\`\${prefix}object\`, document.object)} AND \${prefix}langu = \${literal(document.language)}\${type} )\`;
+  return \`( \${prefix}id = \${literal(document.id)} AND \${equals(\`\${prefix}object\`, document.object, bySql)} AND \${prefix}langu = \${literal(document.language)}\${type} )\`;
 }
 
 /** Whether an SQL row is one of \`document\`'s. */
@@ -47269,12 +47373,11 @@ function rowOf(document, row) {
 
 /** The documents by SQL: undefined where the server reads no SQL, or refused the headers and no line came. A refused read of the headers loses no line that came: it is a short one, its words said. */
 async function bySql() {
-  const headers = asked.map((document) => conditionOf(document, '')).join(' OR ');
-  const lines = asked.map((document) => conditionOf(document, 'h~')).join(' OR ');
+  const named = (prefix, how) => asked.map((document) => conditionOf(document, prefix, how)).join(' OR ');
   const [found, texts] = await Promise.all([
-    sqlRows(\`SELECT id, object, langu, typ, dokversion, dokstate FROM dokhl WHERE \${headers}\`, asked.length, 0, 'the documents (DOKHL)'),
+    sqlRows(fitted((how) => \`SELECT id, object, langu, typ, dokversion, dokstate FROM dokhl WHERE \${named('', how)}\`), asked.length, 0, 'the documents (DOKHL)'),
     sqlRows(
-      \`SELECT h~id, h~object, h~langu, h~typ, h~dokversion, l~line, l~dokformat, l~doktext FROM dokhl AS h INNER JOIN doktl AS l ON l~id = h~id AND l~object = h~object AND l~langu = h~langu AND l~typ = h~typ AND l~dokversion = h~dokversion WHERE ( \${lines} ) AND h~dokstate IN ( 'A', 'O' )\`,
+      fitted((how) => \`SELECT h~id, h~object, h~langu, h~typ, h~dokversion, l~line, l~dokformat, l~doktext FROM dokhl AS h INNER JOIN doktl AS l ON l~id = h~id AND l~object = h~object AND l~langu = h~langu AND l~typ = h~typ AND l~dokversion = h~dokversion WHERE ( \${named('h~', how)} ) AND h~dokstate IN ( 'A', 'O' )\`),
       asked.length * 20,
       1 % parallel,
       'the text lines (DOKTL)',
@@ -50424,6 +50527,20 @@ function spacedText(value) {
 }
 
 /**
+ * The statement \`build\` writes: within 255 characters SAP cuts nothing, so
+ * a name whose blanks are single goes as a plain quoted text ('short'); in a
+ * longer one no blank is quoted ('long'). A system before 7.51 has no
+ * concat_with_space.
+ */
+function fitted(build) {
+  const short = build('short');
+  return short.length <= 255 ? short : build('long');
+}
+
+/** Whether \`value\` reaches SAP as it is inside a quoted text of a statement \`bySql\` ('short'). */
+const quotable = (value, bySql) => bySql === 'short' && !value.startsWith(' ') && !value.includes('  ');
+
+/**
  * \`column LIKE\` for a value where * stands for any characters: a _ or a %
  * of the value is itself, not a wildcard of LIKE, behind the escape
  * character. With \`bySql\`, for the SQL read, a blank or a > is written as _,
@@ -50439,7 +50556,8 @@ function likePattern(column, value, bySql) {
 
 /** \`column\` is \`value\`: with \`bySql\`, no blank inside a quoted text, and one with a > as {@link likePattern} writes it. */
 function equals(column, value, bySql) {
-  if (bySql && value.includes('>')) return likePattern(column, value, true);
+  if (quotable(value, bySql)) return \`\${column} = \${literal(value)}\`;
+  if (bySql && value.includes('>')) return likePattern(column, value, bySql);
   return \`\${column} = \${bySql ? spacedText(value) : literal(value)}\`;
 }
 
@@ -50963,7 +51081,7 @@ const exact = keys.filter(whole);
 const fitting = keys.filter((key) => optionLines(conditionParts([key])[0]) !== undefined);
 const headerRead = await tableRows(
   {
-    sql: \`SELECT \${HEADER_COLUMNS} FROM stxh WHERE \${conditionParts(keys, true).join(' ')}\`,
+    sql: fitted((how) => \`SELECT \${HEADER_COLUMNS} FROM stxh WHERE \${conditionParts(keys, how).join(' ')}\`),
     table: 'STXH',
     fields: HEADER_COLUMNS.split(', ').map((column) => column.toUpperCase()),
     where: fitting.length === 0 ? undefined : conditionParts(fitting).join(' '),

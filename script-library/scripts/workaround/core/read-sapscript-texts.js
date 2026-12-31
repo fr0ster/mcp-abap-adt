@@ -408,6 +408,20 @@ function spacedText(value) {
 }
 
 /**
+ * The statement `build` writes: within 255 characters SAP cuts nothing, so
+ * a name whose blanks are single goes as a plain quoted text ('short'); in a
+ * longer one no blank is quoted ('long'). A system before 7.51 has no
+ * concat_with_space.
+ */
+function fitted(build) {
+  const short = build('short');
+  return short.length <= 255 ? short : build('long');
+}
+
+/** Whether `value` reaches SAP as it is inside a quoted text of a statement `bySql` ('short'). */
+const quotable = (value, bySql) => bySql === 'short' && !value.startsWith(' ') && !value.includes('  ');
+
+/**
  * `column LIKE` for a value where * stands for any characters: a _ or a %
  * of the value is itself, not a wildcard of LIKE, behind the escape
  * character. With `bySql`, for the SQL read, a blank or a > is written as _,
@@ -423,7 +437,8 @@ function likePattern(column, value, bySql) {
 
 /** `column` is `value`: with `bySql`, no blank inside a quoted text, and one with a > as {@link likePattern} writes it. */
 function equals(column, value, bySql) {
-  if (bySql && value.includes('>')) return likePattern(column, value, true);
+  if (quotable(value, bySql)) return `${column} = ${literal(value)}`;
+  if (bySql && value.includes('>')) return likePattern(column, value, bySql);
   return `${column} = ${bySql ? spacedText(value) : literal(value)}`;
 }
 
@@ -947,7 +962,7 @@ const exact = keys.filter(whole);
 const fitting = keys.filter((key) => optionLines(conditionParts([key])[0]) !== undefined);
 const headerRead = await tableRows(
   {
-    sql: `SELECT ${HEADER_COLUMNS} FROM stxh WHERE ${conditionParts(keys, true).join(' ')}`,
+    sql: fitted((how) => `SELECT ${HEADER_COLUMNS} FROM stxh WHERE ${conditionParts(keys, how).join(' ')}`),
     table: 'STXH',
     fields: HEADER_COLUMNS.split(', ').map((column) => column.toUpperCase()),
     where: fitting.length === 0 ? undefined : conditionParts(fitting).join(' '),

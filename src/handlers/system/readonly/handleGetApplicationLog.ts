@@ -42,7 +42,12 @@ import { purpose, toolDescription } from '../../../lib/description';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import type { JsonValue } from '../../../lib/json';
 import { analyseException } from '../../../lib/readings';
-import { sqlLiteral, sqlNameCondition } from '../../../lib/sqlName';
+import {
+  type SqlBlanks,
+  sqlLiteral,
+  sqlNameCondition,
+  sqlStatement,
+} from '../../../lib/sqlName';
 import { ourUtils } from '../../../lib/strategies/resultSets';
 import type { SqlPreview } from '../../../lib/strategies/sqlPreview';
 import { LARGEST_ROW_COUNT, matchesPattern } from './handleGetLongText';
@@ -206,14 +211,18 @@ interface Selection {
 }
 
 /** The conditions of the selection on `BALHDR`, each column under `prefix`. */
-function conditions(selection: Selection, prefix: string): string[] {
+function conditions(
+  selection: Selection,
+  prefix: string,
+  blanks: SqlBlanks,
+): string[] {
   const lines: string[] = [];
   for (const { argument, column, pattern } of CRITERIA) {
     const value = selection.criteria.get(argument);
     if (value === undefined) continue;
     lines.push(
       pattern
-        ? sqlNameCondition(`${prefix}${column}`, value)
+        ? sqlNameCondition(`${prefix}${column}`, value, blanks)
         : `${prefix}${column} = ${sqlLiteral(value)}`,
     );
   }
@@ -228,21 +237,25 @@ function conditions(selection: Selection, prefix: string): string[] {
 
 /** The `BALHDR` read of the selection. */
 export function headerQuery(selection: Selection): string {
-  return [
-    `SELECT ${HEADER_COLUMNS.join(', ')}`,
-    'FROM BALHDR',
-    `WHERE ${conditions(selection, '').join('\nAND ')}`,
-  ].join('\n');
+  return sqlStatement((blanks) =>
+    [
+      `SELECT ${HEADER_COLUMNS.join(', ')}`,
+      'FROM BALHDR',
+      `WHERE ${conditions(selection, '', blanks).join('\nAND ')}`,
+    ].join('\n'),
+  );
 }
 
 /** The `BALDAT` read of the selection: joined with `BALHDR` on the handle, under the same conditions. */
 export function messagesQuery(selection: Selection): string {
-  return [
-    `SELECT ${MESSAGE_COLUMNS.map((column) => `BALDAT~${column}`).join(', ')}`,
-    'FROM BALDAT INNER JOIN BALHDR ON BALHDR~LOG_HANDLE = BALDAT~LOG_HANDLE',
-    `WHERE BALDAT~RELID = ${sqlLiteral(LOG_AREA)}`,
-    `AND ${conditions(selection, 'BALHDR~').join('\nAND ')}`,
-  ].join('\n');
+  return sqlStatement((blanks) =>
+    [
+      `SELECT ${MESSAGE_COLUMNS.map((column) => `BALDAT~${column}`).join(', ')}`,
+      'FROM BALDAT INNER JOIN BALHDR ON BALHDR~LOG_HANDLE = BALDAT~LOG_HANDLE',
+      `WHERE BALDAT~RELID = ${sqlLiteral(LOG_AREA)}`,
+      `AND ${conditions(selection, 'BALHDR~', blanks).join('\nAND ')}`,
+    ].join('\n'),
+  );
 }
 
 /** The `T100` read of the short texts of `keys` (class → numbers) in `language`. */

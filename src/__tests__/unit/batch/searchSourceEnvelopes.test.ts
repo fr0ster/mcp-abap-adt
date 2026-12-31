@@ -385,13 +385,16 @@ describe('SearchSource: source reads in envelopes', () => {
     assert.deepStrictEqual(sourceSizes(fake, 0), [3, 6]);
   });
 
-  it('a single target — one function group, 400 includes — is read as single requests, no envelope; nothing dropped', async () => {
+  it('a single target — one function group, 400 includes — goes in envelopes; nothing dropped', async () => {
     const fake = on(bigGroup());
     const result = await search(fake, ['ZFGP'], { max_hits_per_object: 1000 });
-    assert.equal(fake.envelopes.length, 0);
-    const keys = fake.directs.map((r) => keyOf(r.url, r.params));
-    assert.ok(keys.includes('STRUCTURE ZFG_BIG'));
-    assert.equal(keys.filter((k) => k.startsWith('FINCLUDE ')).length, 400);
+    const parts = fake.envelopes.flatMap(partKeys);
+    assert.equal(parts.filter((k) => k.startsWith('FINCLUDE ')).length, 400);
+    assert.equal(
+      fake.directs.filter((r) => keyOf(r.url, r.params).startsWith('FINCLUDE '))
+        .length,
+      0,
+    );
     assert.equal(payloadOf(result).results.length, 400);
   });
 

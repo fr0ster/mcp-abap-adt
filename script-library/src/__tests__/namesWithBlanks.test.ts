@@ -4,8 +4,10 @@
  * run of blanks in a quoted text one, so a name with two is never found, and
  * cuts a statement longer than 255 at a blank inside a quoted text, so it is
  * refused (both measured on premise, 2026-12-31). The scripts therefore send
- * no blank inside a quoted text, and drop what the LIKE finds besides. SAP
- * cuts at a `>` as well, so none is sent either.
+ * no run of blanks inside a quoted text, in a longer statement no blank and no
+ * `>` at all, and drop what the LIKE finds besides. A name whose blanks are
+ * single goes as it is in a shorter one: `concat_with_space` is ABAP SQL from
+ * 7.51 on.
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
@@ -25,7 +27,7 @@ function sqlServer(rowsOf: (sql: string) => JsonObject[]) {
   return { server, statements };
 }
 
-/** No statement holds a blank or a `>` inside a quoted text; with `exact`, none is a LIKE. */
+/** No statement holds a run of blanks inside a quoted text, and one longer than 255 no blank and no `>`; with `exact`, none is a LIKE. */
 function assertNoBlankSent(
   statements: readonly string[],
   exact: boolean,
@@ -35,7 +37,11 @@ function assertNoBlankSent(
   for (const sql of statements) {
     const texts = sql.split("'").filter((_, at) => at % 2 === 1);
     assert.deepEqual(
-      texts.filter((text) => text.includes(' ') || text.includes('>')),
+      texts.filter((text) =>
+        sql.length <= 255
+          ? text.includes('  ')
+          : text.includes(' ') || text.includes('>'),
+      ),
       [],
       sql,
     );
@@ -211,4 +217,49 @@ for (const set of SETS) {
       });
     });
   }
+
+  describe(`workaround/${set}: a name whose blanks are single over SQL`, () => {
+    const NAME = 'Z DAILY LOAD';
+    const statementOf = async (
+      script: string,
+      input: JsonObject,
+    ): Promise<string> => {
+      const { server, statements } = sqlServer(() => []);
+      await runOf('workaround', script, set, input, server);
+      return statements[0] ?? '';
+    };
+    const cases: readonly (readonly [string, JsonObject])[] = [
+      ['background-jobs', { action: 'list', name: NAME }],
+      [
+        'read-sapscript-texts',
+        { texts: [{ object: 'MVKE', name: NAME, id: '0001', language: 'E' }] },
+      ],
+      [
+        'read-documentation',
+        { language: 'E', documents: [{ id: 'IO', object: NAME }] },
+      ],
+      ['read-application-logs', { object: 'ZLOG', external_id: NAME }],
+    ];
+    for (const [script, input] of cases) {
+      it(`${script} sends it as it is in a statement SAP does not cut`, async () => {
+        const sql = await statementOf(script, input);
+        assert.ok(sql.length <= 255, String(sql.length));
+        assert.ok(sql.includes(` = '${NAME}'`), sql);
+        assert.ok(!sql.includes('concat_with_space'), sql);
+      });
+    }
+
+    it('background-jobs spells its blanks in a statement SAP would cut', async () => {
+      const jobs = Array.from({ length: 9 }, (_, at) => ({
+        name: NAME,
+        count: `0000000${at}`,
+      }));
+      const sql = await statementOf('background-jobs', {
+        action: 'status',
+        jobs,
+      });
+      assert.ok(sql.length > 255, String(sql.length));
+      assertNoBlankSent([sql], true);
+    });
+  });
 }

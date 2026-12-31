@@ -39,7 +39,12 @@ import { purpose, toolDescription } from '../../../lib/description';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import type { JsonValue } from '../../../lib/json';
 import { analyseException } from '../../../lib/readings';
-import { sqlLiteral, sqlNameCondition } from '../../../lib/sqlName';
+import {
+  type SqlBlanks,
+  sqlLiteral,
+  sqlNameCondition,
+  sqlStatement,
+} from '../../../lib/sqlName';
 import { ourUtils } from '../../../lib/strategies/resultSets';
 import type { SqlPreview } from '../../../lib/strategies/sqlPreview';
 import { LARGEST_ROW_COUNT, matchesPattern } from './handleGetLongText';
@@ -124,42 +129,48 @@ interface Selection {
 }
 
 /** The program's and variant's conditions. */
-function conditions(selection: Selection): string[] {
+function conditions(selection: Selection, blanks: SqlBlanks): string[] {
   const lines = [`REPORT = ${sqlLiteral(selection.program)}`];
   const variant = selection.variant;
   if (variant !== undefined) {
-    lines.push(sqlNameCondition('VARIANT', variant));
+    lines.push(sqlNameCondition('VARIANT', variant, blanks));
   }
   return lines;
 }
 
 /** The `VARID` read of the selection. */
 function headerQuery(selection: Selection): string {
-  return [
-    `SELECT ${HEADER_COLUMNS.join(', ')}`,
-    'FROM VARID',
-    `WHERE ${conditions(selection).join('\nAND ')}`,
-  ].join('\n');
+  return sqlStatement((blanks) =>
+    [
+      `SELECT ${HEADER_COLUMNS.join(', ')}`,
+      'FROM VARID',
+      `WHERE ${conditions(selection, blanks).join('\nAND ')}`,
+    ].join('\n'),
+  );
 }
 
 /** The `VARIT` read of the selection's texts in `language`. */
 function textsQuery(selection: Selection, language: string): string {
-  return [
-    'SELECT VARIANT, VTEXT',
-    'FROM VARIT',
-    `WHERE LANGU = ${sqlLiteral(language)}`,
-    `AND ${conditions(selection).join('\nAND ')}`,
-  ].join('\n');
+  return sqlStatement((blanks) =>
+    [
+      'SELECT VARIANT, VTEXT',
+      'FROM VARIT',
+      `WHERE LANGU = ${sqlLiteral(language)}`,
+      `AND ${conditions(selection, blanks).join('\nAND ')}`,
+    ].join('\n'),
+  );
 }
 
 /** The `VARI` read of the selection's values. */
 function valuesQuery(selection: Selection): string {
-  return [
-    'SELECT VARIANT, SRTF2, CLUSTR, CLUSTD',
-    'FROM VARI',
-    `WHERE RELID = ${sqlLiteral(VALUES_AREA)}`,
-    `AND ${conditions(selection).join('\nAND ')}`,
-  ].join('\n');
+  return sqlStatement((blanks) =>
+    [
+      'SELECT VARIANT, SRTF2, CLUSTR, CLUSTD',
+      'FROM VARI',
+      `WHERE RELID = ${sqlLiteral(VALUES_AREA)}`,
+      `AND ${conditions(selection, blanks).join('\nAND ')}`,
+    ].join('\n'),
+  );
 }
 
 type PreviewRow = Readonly<Record<string, string | null>>;

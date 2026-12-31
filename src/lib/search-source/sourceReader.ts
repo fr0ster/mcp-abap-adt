@@ -910,7 +910,7 @@ export async function readSourcesInPhase(
       keepAnswer(answers, read, result);
     });
   };
-  // One read, or the reads of one target (`alone`), go as single requests.
+  // One read (`alone`) goes as a single request.
   const { results, envelope, unsent } = await runPhaseOrAlone(
     ctx,
     reads,

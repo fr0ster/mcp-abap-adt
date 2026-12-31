@@ -329,6 +329,20 @@ function spacedText(value) {
 }
 
 /**
+ * The statement `build` writes: within 255 characters SAP cuts nothing, so
+ * a name whose blanks are single goes as a plain quoted text ('short'); in a
+ * longer one no blank is quoted ('long'). A system before 7.51 has no
+ * concat_with_space.
+ */
+function fitted(build) {
+  const short = build('short');
+  return short.length <= 255 ? short : build('long');
+}
+
+/** Whether `value` reaches SAP as it is inside a quoted text of a statement `bySql` ('short'). */
+const quotable = (value, bySql) => bySql === 'short' && !value.startsWith(' ') && !value.includes('  ');
+
+/**
  * `column LIKE` for a value where * stands for any characters: a _ or a %
  * of the value is itself, not a wildcard of LIKE, behind the escape
  * character. With `bySql`, for the SQL read, a blank or a > is written as _,
@@ -343,6 +357,7 @@ function likePattern(column, value, bySql) {
 
 /** `column = 'value'`, or `column LIKE 'pattern'` for a value with *. */
 function equalOrLike(column, value, bySql) {
+  if (!value.includes('*') && quotable(value, bySql)) return `${column} = ${literal(value)}`;
   if (value.includes('*') || (bySql && value.includes('>'))) return likePattern(column, value, bySql);
   return `${column} = ${bySql ? spacedText(value) : literal(value)}`;
 }
@@ -577,7 +592,7 @@ function answered(logs, refused, helper, routes, incomplete) {
   });
 }
 
-const read = await sqlRows(`SELECT ${COLUMNS} FROM balhdr WHERE ${conditionParts(true).join(' ')}`, Math.max(numbers.length, 1), 0, 'the log headers (BALHDR)');
+const read = await sqlRows(fitted((how) => `SELECT ${COLUMNS} FROM balhdr WHERE ${conditionParts(how).join(' ')}`), Math.max(numbers.length, 1), 0, 'the log headers (BALHDR)');
 const className = helperName('RAL');
 if (read.refused !== undefined) {
   if (!temporary.allowed) throw lacking('the log headers (BALHDR)', ['the SQL read (HandlerGetData: start the server with --enable-data-tools)', HELPER_WAY]);

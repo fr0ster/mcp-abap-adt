@@ -933,9 +933,8 @@ async function runSearchSourceInPhases(
         if (missing !== undefined) break reading;
         break;
       }
-      // A round of one target reads as single requests — but for the
-      // rounds of `max_hits`, whose reads stay in envelopes; a round of one
-      // read always does.
+      // A round of one read is a single request; more go in envelopes, those
+      // of one target too: one program may name a thousand includes.
       // With `max_hits`, each envelope's answers are counted as it answers
       // (`readSourcesInPhase`'s hook): a credential refusal or `max_hits`
       // reached, and no later envelope of the round is sent.
@@ -949,7 +948,7 @@ async function runSearchSourceInPhases(
         ctx,
         unique,
         sources,
-        (chunk.length < 2 && !limited) || unique.length < 2,
+        unique.length < 2,
         limited ? stops : undefined,
       );
       ended = answeredAnEnd(sources, unique);

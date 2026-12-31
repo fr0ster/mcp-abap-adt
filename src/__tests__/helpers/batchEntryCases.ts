@@ -1445,6 +1445,14 @@ const TOGETHER: BatchEntryCase[] = [
       args: { object_name: 'OBJ_A', object_type },
     }),
   ),
+  // A program is one source; a group is a chain (CHAIN_CASES).
+  {
+    tool: 'SearchSource',
+    args: {
+      query: 'zprog_a',
+      objects: [{ object_type: 'PROG/P', object_name: 'ZPROG_A' }],
+    },
+  },
 ];
 
 /**
@@ -1700,10 +1708,15 @@ export const CHAIN_CASES: readonly BatchEntryCase[] = [
   },
   {
     chained: true,
+    // A group's structure names its includes: a chain.
     tool: 'SearchSource',
     args: {
-      query: 'zcl_a',
-      objects: [{ object_type: 'CLAS/OC', object_name: 'ZCL_A' }],
+      query: 'function',
+      objects: [{ object_type: 'FUGR/F', object_name: 'ZMCP_D19E25' }],
+    },
+    corpus: {
+      'GET /sap/bc/adt/functions/groups/zmcp_d19e25/objectstructure':
+        'read-outline-function-group--01-objectstructure',
     },
   },
   {

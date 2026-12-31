@@ -37,6 +37,37 @@ describe('return_error emits a bare message (#155)', () => {
     assert.ok(textOf(return_error(err)).includes('Resource not found'));
   });
 
+  it("answers SAP's HTML error page as its text: no markup, no style, no image", () => {
+    const page = `<!DOCTYPE html>
+<html><head><title>Application Server Error</title>
+<style>
+body { background: #ffffff; }
+</style></head>
+<body><p> <span>500 Internal Server Error</span> </p>
+<p><span id="msgText">An exception has occurred &amp; was not caught.</span></p>
+<img alt="logo" src="data:image/png;base64,iVBORw0KGgo=">
+</body></html>`;
+    const err = connectionFailure('Request failed with status code 500', {
+      status: 500,
+      response: { status: 500, headers: {}, data: page },
+    });
+    const text =
+      'Application Server Error\n500 Internal Server Error\nAn exception has occurred & was not caught.';
+    assert.equal(textOf(return_error(err)), text);
+    assert.equal(extractAdtErrorMessage(err), text);
+    // A page with no text, and a body that is no page, stay as they came.
+    for (const data of ['<html><body></body></html>', 'plain <b>words</b>']) {
+      assert.equal(
+        textOf(
+          return_error(
+            connectionFailure('failed', { response: { status: 500, data } }),
+          ),
+        ),
+        data,
+      );
+    }
+  });
+
   // Since @mcp-abap-adt/connection 25 an HTTP failure is not the axios
   // error: an Error with SAP's answer as `response`, `status` and `code`, and
   // no `config`, `request` or `isAxiosError`.

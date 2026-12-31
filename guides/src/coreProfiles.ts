@@ -37,6 +37,7 @@ export const CORE_PROFILES: Readonly<
     'GetLocalMacros',
     'GetLocalTestClass',
     'GetLocalTypes',
+    'GetLongText',
     'GetMainPrograms',
     'GetMessageClass',
     'GetMessageClassMessage',

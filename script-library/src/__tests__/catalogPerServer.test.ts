@@ -58,6 +58,8 @@ const ALL_MODULES = [
   'BAPI_XBP_JOB_JOBLOG_READ',
   'RFC_READ_TEXT',
   'SVRS_GET_VERSION_REPS_40',
+  'SVRS_GET_VERSION_DTED_40',
+  'SVRS_GET_VERSION_DOMD_40',
 ];
 
 const library = scriptLibraryProvider();

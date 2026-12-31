@@ -463,6 +463,11 @@ for (const set of SETS) {
         ),
         ['ZENH_IN'],
       );
+      assert.ok(
+        listOf(objectOf(facts.enhanced_by).known).every(
+          (each) => listOf(objectOf(each).uris).length > 0,
+        ),
+      );
       // The plug-ins of its include were not asked for: more may hook in.
       assert.ok(
         String(listOf(objectOf(facts.enhanced_by).not_known)[0]).startsWith(

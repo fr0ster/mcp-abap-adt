@@ -238,6 +238,19 @@ for (const set of SETS) {
       const listed = listOf(answer.resources).map((each) =>
         stringOf(objectOf(each).uri),
       );
+      // What `resources` lists is no step again, but the one to read first; the rows by table are in `tables` alone.
+      assert.deepEqual(
+        listOf(answer.next)
+          .slice(1)
+          .map((step) => objectOf(step).read)
+          .filter((uri) => uri !== undefined && listed.includes(String(uri))),
+        [],
+      );
+      assert.equal(
+        objectOf(objectOf(answer.counts)['code-facts']).counts,
+        undefined,
+      );
+      assert.ok(objectOf(answer.tables).rows !== undefined);
       for (const stage of [explained, facts]) {
         for (const each of listOf(stage.resources)) {
           assert.ok(listed.includes(stringOf(objectOf(each).uri)));

@@ -860,14 +860,15 @@ there. Use it to quote code already read: it reads only the corpus's resources, 
     next line. With `pattern` and neither `unit` nor `include`, every unit of the corpus is searched:
     the search of code already read.
 - **`format`** (optional): `json` (the default) or `lines` — plain text, the shortest to read or
-  quote: each excerpt a line `# <unit>`, then one line per line taken, `<INCLUDE>:<line> <text>`.
+  quote: each excerpt a line `# <unit>`, a line `## <include>` wherever the include changes, and one
+  line per line taken, `<line>: <text>`.
 - Example: `{ index: '<index_uri>', take: [{ unit: 'PROG ZMY_REPORT / event START-OF-SELECTION',
   from: 1, to: 20 }, { pattern: 'BAPI_' }] }`, or with `format: 'lines'`.
 
 A unit's lines are mapped to their include and line through the unit's segments, so a line of an
 event block read across an `INCLUDE` names the include it is in.
 
-Its `data` is `{ excerpts }`, each `{ unit, lines }`, a line as `<INCLUDE>:<line> <text>`; its `summary`
+Its `data` is `{ excerpts }`, each `{ unit, lines }`, the lines written as with `format: 'lines'`; its `summary`
 `{ excerpts_uri, excerpts, lines, … }`, the URI of the excerpts and their counts.
 
 It writes `<corpus> / excerpts`: JSON `{ corpus, index_uri, excerpts }`, each excerpt
@@ -1021,7 +1022,7 @@ more:
   and its sources with their lines; `modifications`, below), the `superclass` and `interfaces` of a class, `entry_points`,
   `uses` (the objects its code names outside itself, by type, those in the development apart;
   `by_what_it_reaches` counts those of the other objects) and `enhanced_by` (the enhancements that hook
-  into it; `{ known, not_known }` where SAP's list of them was not read for all its code, `not_known`
+  into it, each once with the `uris` of its code; `{ known, not_known }` where SAP's list of them was not read for all its code, `not_known`
   saying why: an empty `known` is then no "none");
 - `consists_of.modifications`: each standard object the development modifies, with its `blocks`
   counted, their `requests` and the `uri` that says which units hold them;
@@ -1305,7 +1306,8 @@ or a domain, one version's definition as text. Use it when the version tools ref
 or list versions whose content SAP refuses (a data element's or a domain's).
 
 The version directory (`VRSD`) is read with the SQL read where it is served, and one version of a
-program include over RFC with `SVRS_GET_VERSION_REPS_40` where allowed: then no class is created
+program include, a data element or a domain over RFC with `SVRS_GET_VERSION_REPS_40`,
+`SVRS_GET_VERSION_DTED_40` or `SVRS_GET_VERSION_DOMD_40` where allowed: then no class is created
 (route `sql` or `sql+rfc`). The table holds the stored versions alone: the active version (0), a
 version being changed and versions kept in old source objects are not in it, and the answer says so
 first, in `unread`, with the tool that lists the active one. The numbers are those SAP lists. Everything else runs inside a temporary class

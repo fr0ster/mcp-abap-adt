@@ -131,7 +131,6 @@ export const CODE_USE_CASES: readonly UseCase[] = [
         },
         when: 'a SAPscript form or text, on premise where the free-style data preview is served',
         system: 'onprem',
-        profile: 'support',
       },
       {
         tool: 'GetApplicationLog',
@@ -449,7 +448,6 @@ export const CODE_USE_CASES: readonly UseCase[] = [
         },
         when: 'a SAPscript form or text, on premise where the free-style data preview is served',
         system: 'onprem',
-        profile: 'support',
       },
       {
         tool: 'HandlerRead',

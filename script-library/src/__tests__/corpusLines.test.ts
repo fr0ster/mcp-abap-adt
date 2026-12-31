@@ -808,11 +808,21 @@ for (const set of SETS) {
       const excerpt = server.resources.get(String(taken.excerpts_uri))?.text;
       const main = TRICKY.sources[0]?.text.split('\n') ?? [];
       const include = TRICKY.sources[1]?.text.split('\n') ?? [];
+      /** The lines the excerpts give under an include's name. */
+      const under = (name: string): string[] => {
+        let current = '';
+        const lines: string[] = [];
+        for (const each of excerpt?.split('\n') ?? []) {
+          if (each.startsWith('## ')) current = each.slice(3);
+          else if (current === name) lines.push(each);
+        }
+        return lines;
+      };
       for (const [at, line] of include.slice(0, 8).entries()) {
-        assert.ok(excerpt?.includes(`\nZTRICKY_I:${at + 1} ${line}`), line);
+        assert.ok(under('ZTRICKY_I').includes(`${at + 1}: ${line}`), line);
       }
       for (const [at, line] of main.slice(0, 5).entries()) {
-        assert.ok(excerpt?.includes(`\nZTRICKY:${at + 1} ${line}`), line);
+        assert.ok(under('ZTRICKY').includes(`${at + 1}: ${line}`), line);
       }
       const graph = summaryOf(
         await runScript(

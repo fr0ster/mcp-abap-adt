@@ -56,7 +56,7 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "{ summary, data }. data: objects, those of the corpus by role, and beside it the rows of each table of facts that has any, by the table's name. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. facts, the overview development-overview answers (what it is, what it consists of, its entry points, what it uses, its enhancements, what is not known); tables, the code facts — their overview_uri to read first, facts_uri, gaps_uri, the rows by table and the evidence of how far they go; the URIs of the corpus and both graphs; runs (how many stages finished), counts and gaps by stage, failed (each stage that failed with its error: its URIs are absent, the others' stand; where development-overview fails, its error is the whole answer; code-facts with state not run where development-overview read no corpus index) and runs_uri, the record of the runs; system, the SAP system the runs reached. The source stays in the corpus's resources, and the conclusions — purpose, business rules — are the reader's. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on.",
+ *   "description": "{ summary, data }. data: objects, those of the corpus by role, and beside it the rows of each table of facts that has any, by the table's name. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. facts, the overview development-overview answers (what it is, what it consists of, its entry points, what it uses, its enhancements, what is not known); tables, the code facts — their overview_uri to read first, facts_uri, gaps_uri, the rows by table and the evidence of how far they go; the URIs of the corpus and both graphs; runs (how many stages finished), counts and gaps by stage, failed (each stage that failed with its error: its URIs are absent, the others' stand; where development-overview fails, its error is the whole answer; code-facts with state not run where development-overview read no corpus index) and runs_uri, the record of the runs; system, the SAP system the runs reached. The source stays in the corpus's resources, and the conclusions — purpose, business rules — are the reader's. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on: the resource to read first, a resource not in resources, the scripts to run.",
  *   "properties": {
  *     "summary": {
  *       "type": "object",
@@ -243,6 +243,8 @@ resources.push({
 const next = [];
 const named = new Set();
 for (const step of [...(facts?.next ?? []), ...explained.next]) {
+  // A resource `resources` lists says there what it holds: only the one to read first is a step too.
+  if (step.read !== undefined && step.read !== first && seen.has(step.read)) continue;
   const key = step.read ?? `${step.run} ${JSON.stringify(step.args)}`;
   if (named.has(key)) continue;
   named.add(key);
@@ -253,12 +255,13 @@ for (const { script, args: input, state } of failed) {
   if (state === 'not run') continue;
   next.push({ run: script, args: input, for: `the part this answer lacks: its run ended ${state}` });
 }
-next.push({ read: record, for: 'the runs of this collection, each script with its args and the summary of its answer' });
 
 const counts = { ...explained.counts };
 const gaps = { ...explained.gaps };
 if (facts !== undefined) {
-  counts['code-facts'] = countsOf(facts);
+  // The rows by table are in `tables`.
+  const { counts: _rows, ...rest } = countsOf(facts);
+  if (Object.keys(rest).length > 0) counts['code-facts'] = rest;
   if (facts.gaps > 0) gaps['code-facts'] = facts.gaps;
 }
 const allFailed = [...(explained.failed ?? []), ...failed];

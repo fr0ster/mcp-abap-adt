@@ -7668,6 +7668,118 @@ for (const set of SETS) {
       assert.deepEqual(classSteps(server), []);
     });
 
+    it('read-version-history: a data element’s and a domain’s version over RFC, initial fields left out, a version SAP lacks missing; no class', async () => {
+      const server = new WorkaroundServer(set, undefined, '', () => []);
+      const asked: string[] = [];
+      const rfc = fakeRfc(
+        ['SVRS_GET_VERSION_DTED_40', 'SVRS_GET_VERSION_DOMD_40'],
+        (module, parameters) => {
+          asked.push(`${module} ${String(parameters.VERSNO)}`);
+          if (parameters.VERSNO === '00007') {
+            return {
+              error: {
+                message: 'rfc_call_failed: NO_VERSION',
+                reason: 'rfc_call_failed',
+                key: 'NO_VERSION',
+              },
+            };
+          }
+          return module === 'SVRS_GET_VERSION_DTED_40'
+            ? {
+                outputs: {
+                  DD04V_TAB: [
+                    {
+                      ROLLNAME: 'ZDE_X',
+                      DOMNAME: 'ZDOM_X',
+                      MEMORYID: '',
+                      HEADLEN: '18',
+                      SCRLEN1: '00',
+                      AS4USER: 'DEVELOPER',
+                      AS4DATE: '20250625',
+                      AS4TIME: '152910',
+                      DTELMASTER: 'E',
+                      DATATYPE: 'CHAR',
+                      LENG: '000040',
+                      DECIMALS: '000000',
+                      OUTPUTLEN: '000040',
+                    },
+                  ],
+                  DD04TV_TAB: [
+                    {
+                      DDLANGUAGE: 'E',
+                      DDTEXT: 'Material number',
+                      REPTEXT: 'Material',
+                      SCRTEXT_S: 'Mat.',
+                      SCRTEXT_M: '',
+                    },
+                  ],
+                },
+              }
+            : {
+                outputs: {
+                  DD01V_TAB: [
+                    {
+                      DATATYPE: 'NUMC',
+                      LENG: '000001',
+                      OUTPUTLEN: '000001',
+                      DECIMALS: '000000',
+                    },
+                  ],
+                  DD01TV_TAB: [],
+                  DD07V_TAB: [
+                    { VALPOS: '0001', DOMVALUE_L: '0', DOMVALUE_H: '' },
+                  ],
+                  DD07TV_TAB: [
+                    { VALPOS: '0001', DDLANGUAGE: 'E', DDTEXT: 'none' },
+                  ],
+                },
+              };
+        },
+      );
+      const run = async (type: string, version: number) =>
+        answerObject(
+          await runStored(
+            codeOf(set, 'read-version-history'),
+            { name: type === 'DTEL' ? 'ZDE_X' : 'ZDOM_X', type, version },
+            server,
+            undefined,
+            { temporary: NO_TEMPORARY, rfc },
+          ),
+        );
+      const element = await run('DTEL', 1);
+      assert.deepEqual(element.routes, ['sql', 'rfc']);
+      assert.deepEqual(element.definition, {
+        version: 1,
+        lines: [
+          'Data element ZDE_X',
+          'Domain: ZDOM_X',
+          'Type: CHAR, length 40, output length 40',
+          'Original language: E',
+          'Last changed: DEVELOPER, 2025-06-25 15:29:10',
+          "Texts (E): description 'Material number'; short 'Mat.'; heading 'Material' (18)",
+        ],
+      });
+      // The fixed value 0 is a value, not an initial number.
+      const domain = await run('DOMA', 0);
+      assert.ok(
+        (domain.definition as { lines: string[] }).lines.includes(
+          "  '0': 'none' (E)",
+        ),
+        JSON.stringify(domain.definition),
+      );
+      const absent = await run('DTEL', 7);
+      assert.deepEqual(absent.definition, {
+        version: 7,
+        missing: 'no such version (SVRS_GET_VERSION_DTED_40: NO_VERSION)',
+      });
+      assert.deepEqual(asked, [
+        'SVRS_GET_VERSION_DTED_40 00001',
+        'SVRS_GET_VERSION_DOMD_40 00000',
+        'SVRS_GET_VERSION_DTED_40 00007',
+      ]);
+      assert.deepEqual(classSteps(server), []);
+    });
+
     it('read-version-history: the directory alone by SQL, no class', async () => {
       const server = new WorkaroundServer(set, undefined, '', () => []);
       const answer = answerObject(

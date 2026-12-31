@@ -60,7 +60,7 @@
  *       "type": "object",
  *       "properties": {
  *         "unread": {"type": "array"},
- *         "facts": {"type": "object", "description": "What a reader needs first, as facts, read from what the runs stored; absent where the corpus failed. With root: object (type, name, package, description), consists_of (its units by kind, named, its sources with their lines, and modifications: the standard objects the development modifies, with their blocks counted, their requests and the URI to read them), superclass and interfaces of a class, entry_points (a program's events, a group's function modules, a class's public methods, those it implements of its interfaces too), uses (the objects its code names outside itself, by type, in the development and outside; by_what_it_reaches counts those of the other objects by type and package) and enhanced_by (the enhancements that hook into it; { known, not_known } where a list of them was not read, not_known saying why). For a root that was not read: object { asked_for, unread }, why. With packages or transport: of, consists_of (modifications too), entry_points, uses_outside and enhanced_by, counted by type and package. other_enhancements counts the rest. changes_elsewhere, with a root alone: what the root's development changes in objects the root does not reach, counted, its modifications named with their blocks and requests; their code is not read (give packages, and transports, to read them). not_known says in words what was not found, and how many calls have a target only a run knows. Whatever is counted names in all the URI that holds each one."},
+ *         "facts": {"type": "object", "description": "What a reader needs first, as facts, read from what the runs stored; absent where the corpus failed. With root: object (type, name, package, description), consists_of (its units by kind, named, its sources with their lines, and modifications: the standard objects the development modifies, with their blocks counted, their requests and the URI to read them), superclass and interfaces of a class, entry_points (a program's events, a group's function modules, a class's public methods, those it implements of its interfaces too), uses (the objects its code names outside itself, by type, in the development and outside; by_what_it_reaches counts those of the other objects by type and package) and enhanced_by (the enhancements that hook into it, each with the URIs of its code; { known, not_known } where a list of them was not read, not_known saying why). For a root that was not read: object { asked_for, unread }, why. With packages or transport: of, consists_of (modifications too), entry_points, uses_outside and enhanced_by, counted by type and package. other_enhancements counts the rest. changes_elsewhere, with a root alone: what the root's development changes in objects the root does not reach, counted, its modifications named with their blocks and requests; their code is not read (give packages, and transports, to read them). not_known says in words what was not found, and how many calls have a target only a run knows. Whatever is counted names in all the URI that holds each one."},
  *         "index_uri": {"type": "string"},
  *         "overview_uri": {"type": "string"},
  *         "candidates_uri": {"type": "string"},
@@ -448,7 +448,16 @@ async function factsOf({ corpus, development, dependencyGraph }) {
   }
 
   const enhancements = index.objects.filter((object) => object.kind === 'enhancement');
-  const hookOf = (object) => ({ ...entryOf(object), in_development: object.in_development, uri: object.uri });
+  /** The enhancements, each once with the URIs of what it holds: one that hooks in at several places is an object of the corpus per place. */
+  const hooksOf = (objects) => {
+    const hooks = new Map();
+    for (const object of objects) {
+      const key = `${object.object_type} ${object.object_name}`;
+      if (!hooks.has(key)) hooks.set(key, { ...entryOf(object), in_development: object.in_development, uris: [] });
+      hooks.get(key).uris.push(object.uri);
+    }
+    return [...hooks.values()];
+  };
   const rootKey = root === undefined ? undefined : `${root.object_type} ${root.object_name}`;
   const ownKeys = new Set(index.objects.filter((object) => object.kind === undefined && object.in_development === true).map((object) => `${object.object_type} ${object.object_name}`));
   const enhancedOwn = enhancements.filter((object) => (root === undefined ? ownKeys.has(object.changes) : object.changes === rootKey));
@@ -460,7 +469,7 @@ async function factsOf({ corpus, development, dependencyGraph }) {
   );
   const reasons = [...new Set(listsUnread.map((gap) => sapWords(gap.message)))];
   if (root !== undefined) {
-    facts.enhanced_by = listsUnread.length === 0 ? enhancedOwn.map(hookOf) : { known: enhancedOwn.map(hookOf), not_known: reasons };
+    facts.enhanced_by = listsUnread.length === 0 ? hooksOf(enhancedOwn) : { known: hooksOf(enhancedOwn), not_known: reasons };
   } else if (args.root === undefined) {
     facts.enhanced_by = {
       objects: countedObjects(enhancedOwn.map(entryOf)),

@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`workaround/read-version-history.js` reads a version of a data element or a domain over RFC** (2026-12-31, bench, `@mcp-abap-adt/script-library`), core and compact: with `SVRS_GET_VERSION_DTED_40` and `SVRS_GET_VERSION_DOMD_40` where the RFC allow list holds them, so no temporary class is created; without them the class reads it, as before.
 - **`analysis/code-facts.js` says how the root leads to each output, and what an ALV's field catalog is made from** (2026-12-31, owner, `@mcp-abap-adt/script-library`, `@mcp-abap-adt/guides`), core and compact. An output inside a called function module or method stood in `outputs` without the call it is reached through, an ALV without its structure, and an ALV object only where the statement named its class. Now, in the table `outputs`:
   - an ALV created without its class (`CREATE OBJECT go_tree`, `NEW #( )`) is found by the type its variable is declared with, a subclass of the program or the corpus too; so are `set_table_for_first_display`, `display` of the `CL_SALV_` classes and `send` of `CL_BCS`. A static method that only asks an ALV class (`is_offline`) is no output any more;
   - `field_catalog`: each `{ structure, by, include, line }`, followed through forms, methods, function modules and shared variables;
@@ -435,6 +436,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Smaller answers: the excerpts, the collected facts, an HTML error page** (2026-12-31, bench), core and compact:
+  - `analysis/excerpt.js` names the include once, on a line `## <include>` wherever it changes, and then writes `<line>: <text>`, in its data and with `format: 'lines'`: the form the corpus stores code in. The name stood on every line, 15% of the answers measured.
+  - `analysis/collect-facts.js`: `next` no longer repeats the resources `resources` lists, but the one to read first; `counts` no longer repeats the rows by table, which are in `tables`.
+  - `facts.enhanced_by` of `analysis/development-overview.js` and `collect-facts.js` names an enhancement once, with `uris`, the code of each place it hooks in; it stood there once per place, with `uri`.
+  - An error SAP answers with an HTML page is answered as the page's text, without its markup, styles and image (9,700 characters measured around two sentences); a tool's `raw_body` holds the page itself with `detail: 'raw'`.
 - **The profile `analysis` is six profiles, one per kind of work: `code`, `model`, `changes`, `quality`, `support`, `debug`** (2026-12-31, owner, `@mcp-abap-adt/guides`, `@mcp-abap-adt/lib`), core and compact. A model working on one question was served the tools of every reading question. `--profile analysis` (`MCP_PROFILE`, YAML `profile`, `UseProfile`) is refused with the names there are; `development`, `tiny` and `full` stay as they were. No released version has `analysis`.
   - `code` reads code: explain a development, write a specification, find a business rule, enhancements and authorization checks. `model` reads tables, CDS views, services, forms and packages: trace a field, find a reusable API, describe a package, check data. `changes` reads versions, saved changes and transports: examine a change. `quality` reads what the checks say. `support` finds a fault without the debugger. `debug` follows a running program; it alone changes a variable of a stopped program or ends it, which `support` did.
   - Two use cases are new, each with its prompt: `quality-check-quality` and `debug-debug-program`. The prompts of the others follow their profile: `code-explain-development`, `model-trace-field`, `changes-examine-change` and so on in place of `analysis-<goal>`. The library group `analysis` and the prompts of its scripts (`analysis-corpus`, `analysis-explain-development-script`) keep their names; the prompts are listed under `code`.

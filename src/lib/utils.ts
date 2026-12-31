@@ -40,6 +40,7 @@ import {
 } from './messageKeys';
 import { endConnection } from './ownedConnections.js';
 import { type AdtRefusal, readExceptionRefusal } from './readings';
+import { readableBody } from './readings/htmlPage';
 import type { SourcePosition } from './sourceHref';
 import {
   messageLocation,
@@ -256,7 +257,8 @@ export function logErrorSafely(
 /**
  * Extracts a user-facing ADT/SAP error message from Axios/ADT errors.
  * Prioritizes XML exception payloads (<exc:exception>), read by the parser,
- * for detailed messages; any other body is relayed as it came.
+ * for detailed messages; an HTML page is relayed as its text, any other body
+ * as it came.
  */
 export function extractAdtErrorMessage(
   error: unknown,
@@ -277,7 +279,7 @@ export function extractAdtErrorMessage(
     if (said) return `SAP Error: ${said}`;
 
     if (raw.length > 0) {
-      return raw;
+      return readableBody(raw);
     }
   } else if (responseData && typeof responseData === 'object') {
     const dataMessage =
@@ -416,9 +418,9 @@ export function return_error(error: unknown): FailureAnswer {
           `Please check your network connection and try again.\n` +
           `\nOriginal error: ${errorMessage}`;
       } else if (responseData) {
-        // SAP's answer, as it came: a body, safely extracted
+        // SAP's answer, as it came (an HTML page as its text): a body, safely extracted
         if (typeof responseData === 'string') {
-          errorText = responseData;
+          errorText = readableBody(responseData);
         } else {
           try {
             // Use a replacer function to avoid circular references

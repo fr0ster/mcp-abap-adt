@@ -33,6 +33,7 @@ import {
   parseJson,
 } from './json';
 import { analyseException } from './readings';
+import { readableBody } from './readings/htmlPage';
 import type { SourcePosition } from './sourceHref';
 import {
   activationsLeft,
@@ -503,7 +504,8 @@ export function failurePayload(
     body.text !== '' &&
     (!answeredOk || detail === 'raw')
   ) {
-    payload.raw_body = body.text;
+    // An HTML page as its text; `detail: 'raw'` asks for the document itself.
+    payload.raw_body = detail === 'raw' ? body.text : readableBody(body.text);
   }
   return payload;
 }

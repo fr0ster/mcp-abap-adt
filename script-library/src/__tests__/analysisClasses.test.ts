@@ -478,7 +478,8 @@ for (const set of SETS) {
         held(server, stringOf(found.excerpts_uri)),
         [
           '# CLAS ZCL_FIX_ORDER / method NEXT_ID',
-          'ZCL_FIX_ORDER:48     rv_id = lcl_counter=>next( ).',
+          '## ZCL_FIX_ORDER',
+          '48:     rv_id = lcl_counter=>next( ).',
         ].join('\n'),
       );
     });

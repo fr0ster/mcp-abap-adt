@@ -5539,7 +5539,7 @@ return {
  * }
  * @output {
  *   "type": "object",
- *   "description": "{ summary, data }. data: objects, those of the corpus by role, and beside it the rows of each table of facts that has any, by the table's name. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. facts, the overview development-overview answers (what it is, what it consists of, its entry points, what it uses, its enhancements, what is not known); tables, the code facts — their overview_uri to read first, facts_uri, gaps_uri, the rows by table and the evidence of how far they go; the URIs of the corpus and both graphs; runs (how many stages finished), counts and gaps by stage, failed (each stage that failed with its error: its URIs are absent, the others' stand; where development-overview fails, its error is the whole answer; code-facts with state not run where development-overview read no corpus index) and runs_uri, the record of the runs; system, the SAP system the runs reached. The source stays in the corpus's resources, and the conclusions — purpose, business rules — are the reader's. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on.",
+ *   "description": "{ summary, data }. data: objects, those of the corpus by role, and beside it the rows of each table of facts that has any, by the table's name. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. facts, the overview development-overview answers (what it is, what it consists of, its entry points, what it uses, its enhancements, what is not known); tables, the code facts — their overview_uri to read first, facts_uri, gaps_uri, the rows by table and the evidence of how far they go; the URIs of the corpus and both graphs; runs (how many stages finished), counts and gaps by stage, failed (each stage that failed with its error: its URIs are absent, the others' stand; where development-overview fails, its error is the whole answer; code-facts with state not run where development-overview read no corpus index) and runs_uri, the record of the runs; system, the SAP system the runs reached. The source stays in the corpus's resources, and the conclusions — purpose, business rules — are the reader's. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on: the resource to read first, a resource not in resources, the scripts to run.",
  *   "properties": {
  *     "summary": {
  *       "type": "object",
@@ -5725,6 +5725,8 @@ resources.push({
 const next = [];
 const named = new Set();
 for (const step of [...(facts?.next ?? []), ...explained.next]) {
+  // A resource \`resources\` lists says there what it holds: only the one to read first is a step too.
+  if (step.read !== undefined && step.read !== first && seen.has(step.read)) continue;
   const key = step.read ?? \`\${step.run} \${JSON.stringify(step.args)}\`;
   if (named.has(key)) continue;
   named.add(key);
@@ -5735,12 +5737,13 @@ for (const { script, args: input, state } of failed) {
   if (state === 'not run') continue;
   next.push({ run: script, args: input, for: \`the part this answer lacks: its run ended \${state}\` });
 }
-next.push({ read: record, for: 'the runs of this collection, each script with its args and the summary of its answer' });
 
 const counts = { ...explained.counts };
 const gaps = { ...explained.gaps };
 if (facts !== undefined) {
-  counts['code-facts'] = countsOf(facts);
+  // The rows by table are in \`tables\`.
+  const { counts: _rows, ...rest } = countsOf(facts);
+  if (Object.keys(rest).length > 0) counts['code-facts'] = rest;
   if (facts.gaps > 0) gaps['code-facts'] = facts.gaps;
 }
 const allFailed = [...(explained.failed ?? []), ...failed];
@@ -10346,7 +10349,7 @@ return {
  *       "type": "object",
  *       "properties": {
  *         "unread": {"type": "array"},
- *         "facts": {"type": "object", "description": "What a reader needs first, as facts, read from what the runs stored; absent where the corpus failed. With root: object (type, name, package, description), consists_of (its units by kind, named, its sources with their lines, and modifications: the standard objects the development modifies, with their blocks counted, their requests and the URI to read them), superclass and interfaces of a class, entry_points (a program's events, a group's function modules, a class's public methods, those it implements of its interfaces too), uses (the objects its code names outside itself, by type, in the development and outside; by_what_it_reaches counts those of the other objects by type and package) and enhanced_by (the enhancements that hook into it; { known, not_known } where a list of them was not read, not_known saying why). For a root that was not read: object { asked_for, unread }, why. With packages or transport: of, consists_of (modifications too), entry_points, uses_outside and enhanced_by, counted by type and package. other_enhancements counts the rest. changes_elsewhere, with a root alone: what the root's development changes in objects the root does not reach, counted, its modifications named with their blocks and requests; their code is not read (give packages, and transports, to read them). not_known says in words what was not found, and how many calls have a target only a run knows. Whatever is counted names in all the URI that holds each one."},
+ *         "facts": {"type": "object", "description": "What a reader needs first, as facts, read from what the runs stored; absent where the corpus failed. With root: object (type, name, package, description), consists_of (its units by kind, named, its sources with their lines, and modifications: the standard objects the development modifies, with their blocks counted, their requests and the URI to read them), superclass and interfaces of a class, entry_points (a program's events, a group's function modules, a class's public methods, those it implements of its interfaces too), uses (the objects its code names outside itself, by type, in the development and outside; by_what_it_reaches counts those of the other objects by type and package) and enhanced_by (the enhancements that hook into it, each with the URIs of its code; { known, not_known } where a list of them was not read, not_known saying why). For a root that was not read: object { asked_for, unread }, why. With packages or transport: of, consists_of (modifications too), entry_points, uses_outside and enhanced_by, counted by type and package. other_enhancements counts the rest. changes_elsewhere, with a root alone: what the root's development changes in objects the root does not reach, counted, its modifications named with their blocks and requests; their code is not read (give packages, and transports, to read them). not_known says in words what was not found, and how many calls have a target only a run knows. Whatever is counted names in all the URI that holds each one."},
  *         "index_uri": {"type": "string"},
  *         "overview_uri": {"type": "string"},
  *         "candidates_uri": {"type": "string"},
@@ -10734,7 +10737,16 @@ async function factsOf({ corpus, development, dependencyGraph }) {
   }
 
   const enhancements = index.objects.filter((object) => object.kind === 'enhancement');
-  const hookOf = (object) => ({ ...entryOf(object), in_development: object.in_development, uri: object.uri });
+  /** The enhancements, each once with the URIs of what it holds: one that hooks in at several places is an object of the corpus per place. */
+  const hooksOf = (objects) => {
+    const hooks = new Map();
+    for (const object of objects) {
+      const key = \`\${object.object_type} \${object.object_name}\`;
+      if (!hooks.has(key)) hooks.set(key, { ...entryOf(object), in_development: object.in_development, uris: [] });
+      hooks.get(key).uris.push(object.uri);
+    }
+    return [...hooks.values()];
+  };
   const rootKey = root === undefined ? undefined : \`\${root.object_type} \${root.object_name}\`;
   const ownKeys = new Set(index.objects.filter((object) => object.kind === undefined && object.in_development === true).map((object) => \`\${object.object_type} \${object.object_name}\`));
   const enhancedOwn = enhancements.filter((object) => (root === undefined ? ownKeys.has(object.changes) : object.changes === rootKey));
@@ -10746,7 +10758,7 @@ async function factsOf({ corpus, development, dependencyGraph }) {
   );
   const reasons = [...new Set(listsUnread.map((gap) => sapWords(gap.message)))];
   if (root !== undefined) {
-    facts.enhanced_by = listsUnread.length === 0 ? enhancedOwn.map(hookOf) : { known: enhancedOwn.map(hookOf), not_known: reasons };
+    facts.enhanced_by = listsUnread.length === 0 ? hooksOf(enhancedOwn) : { known: hooksOf(enhancedOwn), not_known: reasons };
   } else if (args.root === undefined) {
     facts.enhanced_by = {
       objects: countedObjects(enhancedOwn.map(entryOf)),
@@ -12141,13 +12153,13 @@ return {
  *   "properties": {
  *     "index": {"type": "string", "dataKind": "corpus-index", "description": "The URI of the corpus index the corpus script answered (index_uri)."},
  *     "take": {"type": "array", "items": {"type": "object", "properties": {"unit": {"type": "string"}, "include": {"type": "string"}, "from": {"type": "integer"}, "to": {"type": "integer"}, "pattern": {"type": "string"}}}, "description": "What to take, each { unit, include, from, to, pattern }, all optional but one: unit, a unit's id as the corpus names it (\`CLAS <class> / method <method>\`, \`FUGR <group> / function <module>\`), or its part's name alone (\`<method>\`, \`<module>\`) where one unit of the corpus has it; include, an include's name, with its namespace where it has one (\`/NS/INC\`), a class's local include by its kind (definitions, implementations, macros, testclasses), or its URI; from and to, the first and last line — of the unit, counted from 1, or of the include, by the numbers the code resources show; pattern, a text a line must hold, case ignored: each such line comes with the rest of its statement."},
- *     "format": {"enum": ["json", "lines"], "description": "How the excerpts resource is written: json (the default) or lines — plain text, each excerpt a line \`# <unit>\` and then one line per line taken, \`<INCLUDE>:<line> <text>\` (\`+<unit line> <text>\` where no include is known), the shortest form to read or quote."}
+ *     "format": {"enum": ["json", "lines"], "description": "How the excerpts resource is written: json (the default) or lines — plain text, each excerpt a line \`# <unit>\`, a line \`## <include>\` wherever the include changes, and one line per line taken, \`<line>: <text>\` by the include's numbers (\`+<unit line>: <text>\` where no include is known), the shortest form to read or quote."}
  *   },
  *   "required": ["index", "take"]
  * }
  * @output {
  *   "type": "object",
- *   "description": "{ summary, data }. data: { excerpts }: { unit, lines } each, a line as <INCLUDE>:<line> <text>. summary: The URI of the excerpts resource and its counts. The resource is JSON { corpus, index_uri, excerpts }, each excerpt { take, unit, lines: [{ unit_line, include, include_line, text }] }, or with format lines the plain text; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
+ *   "description": "{ summary, data }. data: { excerpts }: { unit, lines } each, lines in the form of format lines: \`## <include>\` wherever the include changes, then \`<line>: <text>\`. summary: The URI of the excerpts resource and its counts. The resource is JSON { corpus, index_uri, excerpts }, each excerpt { take, unit, lines: [{ unit_line, include, include_line, text }] }, or with format lines the plain text; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
  *   "properties": {
  *     "summary": {
  *       "type": "object",
@@ -12449,12 +12461,31 @@ for (const { take, units: read } of takes) {
 /** An include's name as a line shows it: its own name where its address ends in its source, else the address as it is. */
 const includeName = (address) => (String(address).split('/').includes('source') ? ownName(String(address)).toUpperCase() : String(address));
 
-/** A line taken, with its place; one no segment places keeps its unit line: \`+<unit line>\`. */
-const asLine = (line) =>
-  line.include === undefined ? \`+\${line.unit_line} \${line.text}\` : \`\${includeName(line.include)}:\${line.include_line} \${line.text}\`;
+/**
+ * The lines taken of one excerpt, written as the corpus stores code: the
+ * include named once, \`## <include>\`, wherever it changes, then
+ * \`<line>: <text>\` by its numbers; a line no segment places keeps its unit
+ * line, \`+<unit line>: <text>\`.
+ */
+function written(lines) {
+  const out = [];
+  let include;
+  for (const line of lines) {
+    if (line.include === undefined) {
+      out.push(\`+\${line.unit_line}: \${line.text}\`);
+      continue;
+    }
+    if (line.include !== include) {
+      include = line.include;
+      out.push(\`## \${includeName(include)}\`);
+    }
+    out.push(\`\${line.include_line}: \${line.text}\`);
+  }
+  return out;
+}
 
-/** The excerpts as plain lines: \`# <unit>\`, then \`<INCLUDE>:<line> <text>\` per line taken. */
-const asLines = () => excerpts.flatMap((each) => [\`# \${each.unit}\`, ...each.lines.map(asLine)]).join('\\n');
+/** The excerpts as plain lines: \`# <unit>\`, then its lines as \`written\` gives them. */
+const asLines = () => excerpts.flatMap((each) => [\`# \${each.unit}\`, ...written(each.lines)]).join('\\n');
 
 const saved = await call(
   'WriteResource',
@@ -12483,7 +12514,7 @@ return {
     ],
     next: [{ read: saved.uri, for: 'the lines taken, to quote with their include and line' }],
   },
-  data: { excerpts: excerpts.map((each) => ({ unit: each.unit, lines: each.lines.map(asLine) })) },
+  data: { excerpts: excerpts.map((each) => ({ unit: each.unit, lines: written(each.lines) })) },
 };
 `,
   },
@@ -21107,7 +21138,7 @@ return {
  * }
  * @output {
  *   "type": "object",
- *   "description": "{ summary, data }. data: objects, those of the corpus by role, and beside it the rows of each table of facts that has any, by the table's name. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. facts, the overview development-overview answers (what it is, what it consists of, its entry points, what it uses, its enhancements, what is not known); tables, the code facts — their overview_uri to read first, facts_uri, gaps_uri, the rows by table and the evidence of how far they go; the URIs of the corpus and both graphs; runs (how many stages finished), counts and gaps by stage, failed (each stage that failed with its error: its URIs are absent, the others' stand; where development-overview fails, its error is the whole answer; code-facts with state not run where development-overview read no corpus index) and runs_uri, the record of the runs; system, the SAP system the runs reached. The source stays in the corpus's resources, and the conclusions — purpose, business rules — are the reader's. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on.",
+ *   "description": "{ summary, data }. data: objects, those of the corpus by role, and beside it the rows of each table of facts that has any, by the table's name. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. facts, the overview development-overview answers (what it is, what it consists of, its entry points, what it uses, its enhancements, what is not known); tables, the code facts — their overview_uri to read first, facts_uri, gaps_uri, the rows by table and the evidence of how far they go; the URIs of the corpus and both graphs; runs (how many stages finished), counts and gaps by stage, failed (each stage that failed with its error: its URIs are absent, the others' stand; where development-overview fails, its error is the whole answer; code-facts with state not run where development-overview read no corpus index) and runs_uri, the record of the runs; system, the SAP system the runs reached. The source stays in the corpus's resources, and the conclusions — purpose, business rules — are the reader's. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on: the resource to read first, a resource not in resources, the scripts to run.",
  *   "properties": {
  *     "summary": {
  *       "type": "object",
@@ -21294,6 +21325,8 @@ resources.push({
 const next = [];
 const named = new Set();
 for (const step of [...(facts?.next ?? []), ...explained.next]) {
+  // A resource \`resources\` lists says there what it holds: only the one to read first is a step too.
+  if (step.read !== undefined && step.read !== first && seen.has(step.read)) continue;
   const key = step.read ?? \`\${step.run} \${JSON.stringify(step.args)}\`;
   if (named.has(key)) continue;
   named.add(key);
@@ -21304,12 +21337,13 @@ for (const { script, args: input, state } of failed) {
   if (state === 'not run') continue;
   next.push({ run: script, args: input, for: \`the part this answer lacks: its run ended \${state}\` });
 }
-next.push({ read: record, for: 'the runs of this collection, each script with its args and the summary of its answer' });
 
 const counts = { ...explained.counts };
 const gaps = { ...explained.gaps };
 if (facts !== undefined) {
-  counts['code-facts'] = countsOf(facts);
+  // The rows by table are in \`tables\`.
+  const { counts: _rows, ...rest } = countsOf(facts);
+  if (Object.keys(rest).length > 0) counts['code-facts'] = rest;
   if (facts.gaps > 0) gaps['code-facts'] = facts.gaps;
 }
 const allFailed = [...(explained.failed ?? []), ...failed];
@@ -25893,7 +25927,7 @@ return {
  *       "type": "object",
  *       "properties": {
  *         "unread": {"type": "array"},
- *         "facts": {"type": "object", "description": "What a reader needs first, as facts, read from what the runs stored; absent where the corpus failed. With root: object (type, name, package, description), consists_of (its units by kind, named, its sources with their lines, and modifications: the standard objects the development modifies, with their blocks counted, their requests and the URI to read them), superclass and interfaces of a class, entry_points (a program's events, a group's function modules, a class's public methods, those it implements of its interfaces too), uses (the objects its code names outside itself, by type, in the development and outside; by_what_it_reaches counts those of the other objects by type and package) and enhanced_by (the enhancements that hook into it; { known, not_known } where a list of them was not read, not_known saying why). For a root that was not read: object { asked_for, unread }, why. With packages or transport: of, consists_of (modifications too), entry_points, uses_outside and enhanced_by, counted by type and package. other_enhancements counts the rest. changes_elsewhere, with a root alone: what the root's development changes in objects the root does not reach, counted, its modifications named with their blocks and requests; their code is not read (give packages, and transports, to read them). not_known says in words what was not found, and how many calls have a target only a run knows. Whatever is counted names in all the URI that holds each one."},
+ *         "facts": {"type": "object", "description": "What a reader needs first, as facts, read from what the runs stored; absent where the corpus failed. With root: object (type, name, package, description), consists_of (its units by kind, named, its sources with their lines, and modifications: the standard objects the development modifies, with their blocks counted, their requests and the URI to read them), superclass and interfaces of a class, entry_points (a program's events, a group's function modules, a class's public methods, those it implements of its interfaces too), uses (the objects its code names outside itself, by type, in the development and outside; by_what_it_reaches counts those of the other objects by type and package) and enhanced_by (the enhancements that hook into it, each with the URIs of its code; { known, not_known } where a list of them was not read, not_known saying why). For a root that was not read: object { asked_for, unread }, why. With packages or transport: of, consists_of (modifications too), entry_points, uses_outside and enhanced_by, counted by type and package. other_enhancements counts the rest. changes_elsewhere, with a root alone: what the root's development changes in objects the root does not reach, counted, its modifications named with their blocks and requests; their code is not read (give packages, and transports, to read them). not_known says in words what was not found, and how many calls have a target only a run knows. Whatever is counted names in all the URI that holds each one."},
  *         "index_uri": {"type": "string"},
  *         "overview_uri": {"type": "string"},
  *         "candidates_uri": {"type": "string"},
@@ -26281,7 +26315,16 @@ async function factsOf({ corpus, development, dependencyGraph }) {
   }
 
   const enhancements = index.objects.filter((object) => object.kind === 'enhancement');
-  const hookOf = (object) => ({ ...entryOf(object), in_development: object.in_development, uri: object.uri });
+  /** The enhancements, each once with the URIs of what it holds: one that hooks in at several places is an object of the corpus per place. */
+  const hooksOf = (objects) => {
+    const hooks = new Map();
+    for (const object of objects) {
+      const key = \`\${object.object_type} \${object.object_name}\`;
+      if (!hooks.has(key)) hooks.set(key, { ...entryOf(object), in_development: object.in_development, uris: [] });
+      hooks.get(key).uris.push(object.uri);
+    }
+    return [...hooks.values()];
+  };
   const rootKey = root === undefined ? undefined : \`\${root.object_type} \${root.object_name}\`;
   const ownKeys = new Set(index.objects.filter((object) => object.kind === undefined && object.in_development === true).map((object) => \`\${object.object_type} \${object.object_name}\`));
   const enhancedOwn = enhancements.filter((object) => (root === undefined ? ownKeys.has(object.changes) : object.changes === rootKey));
@@ -26293,7 +26336,7 @@ async function factsOf({ corpus, development, dependencyGraph }) {
   );
   const reasons = [...new Set(listsUnread.map((gap) => sapWords(gap.message)))];
   if (root !== undefined) {
-    facts.enhanced_by = listsUnread.length === 0 ? enhancedOwn.map(hookOf) : { known: enhancedOwn.map(hookOf), not_known: reasons };
+    facts.enhanced_by = listsUnread.length === 0 ? hooksOf(enhancedOwn) : { known: hooksOf(enhancedOwn), not_known: reasons };
   } else if (args.root === undefined) {
     facts.enhanced_by = {
       objects: countedObjects(enhancedOwn.map(entryOf)),
@@ -27663,13 +27706,13 @@ return {
  *   "properties": {
  *     "index": {"type": "string", "dataKind": "corpus-index", "description": "The URI of the corpus index the corpus script answered (index_uri)."},
  *     "take": {"type": "array", "items": {"type": "object", "properties": {"unit": {"type": "string"}, "include": {"type": "string"}, "from": {"type": "integer"}, "to": {"type": "integer"}, "pattern": {"type": "string"}}}, "description": "What to take, each { unit, include, from, to, pattern }, all optional but one: unit, a unit's id as the corpus names it (\`CLAS <class> / method <method>\`, \`FUGR <group> / function <module>\`), or its part's name alone (\`<method>\`, \`<module>\`) where one unit of the corpus has it; include, an include's name, with its namespace where it has one (\`/NS/INC\`), a class's local include by its kind (definitions, implementations, macros, testclasses), or its URI; from and to, the first and last line — of the unit, counted from 1, or of the include, by the numbers the code resources show; pattern, a text a line must hold, case ignored: each such line comes with the rest of its statement."},
- *     "format": {"enum": ["json", "lines"], "description": "How the excerpts resource is written: json (the default) or lines — plain text, each excerpt a line \`# <unit>\` and then one line per line taken, \`<INCLUDE>:<line> <text>\` (\`+<unit line> <text>\` where no include is known), the shortest form to read or quote."}
+ *     "format": {"enum": ["json", "lines"], "description": "How the excerpts resource is written: json (the default) or lines — plain text, each excerpt a line \`# <unit>\`, a line \`## <include>\` wherever the include changes, and one line per line taken, \`<line>: <text>\` by the include's numbers (\`+<unit line>: <text>\` where no include is known), the shortest form to read or quote."}
  *   },
  *   "required": ["index", "take"]
  * }
  * @output {
  *   "type": "object",
- *   "description": "{ summary, data }. data: { excerpts }: { unit, lines } each, a line as <INCLUDE>:<line> <text>. summary: The URI of the excerpts resource and its counts. The resource is JSON { corpus, index_uri, excerpts }, each excerpt { take, unit, lines: [{ unit_line, include, include_line, text }] }, or with format lines the plain text; read it with HandlerResource read. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
+ *   "description": "{ summary, data }. data: { excerpts }: { unit, lines } each, lines in the form of format lines: \`## <include>\` wherever the include changes, then \`<line>: <text>\`. summary: The URI of the excerpts resource and its counts. The resource is JSON { corpus, index_uri, excerpts }, each excerpt { take, unit, lines: [{ unit_line, include, include_line, text }] }, or with format lines the plain text; read it with HandlerResource read. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
  *   "properties": {
  *     "summary": {
  *       "type": "object",
@@ -27971,12 +28014,31 @@ for (const { take, units: read } of takes) {
 /** An include's name as a line shows it: its own name where its address ends in its source, else the address as it is. */
 const includeName = (address) => (String(address).split('/').includes('source') ? ownName(String(address)).toUpperCase() : String(address));
 
-/** A line taken, with its place; one no segment places keeps its unit line: \`+<unit line>\`. */
-const asLine = (line) =>
-  line.include === undefined ? \`+\${line.unit_line} \${line.text}\` : \`\${includeName(line.include)}:\${line.include_line} \${line.text}\`;
+/**
+ * The lines taken of one excerpt, written as the corpus stores code: the
+ * include named once, \`## <include>\`, wherever it changes, then
+ * \`<line>: <text>\` by its numbers; a line no segment places keeps its unit
+ * line, \`+<unit line>: <text>\`.
+ */
+function written(lines) {
+  const out = [];
+  let include;
+  for (const line of lines) {
+    if (line.include === undefined) {
+      out.push(\`+\${line.unit_line}: \${line.text}\`);
+      continue;
+    }
+    if (line.include !== include) {
+      include = line.include;
+      out.push(\`## \${includeName(include)}\`);
+    }
+    out.push(\`\${line.include_line}: \${line.text}\`);
+  }
+  return out;
+}
 
-/** The excerpts as plain lines: \`# <unit>\`, then \`<INCLUDE>:<line> <text>\` per line taken. */
-const asLines = () => excerpts.flatMap((each) => [\`# \${each.unit}\`, ...each.lines.map(asLine)]).join('\\n');
+/** The excerpts as plain lines: \`# <unit>\`, then its lines as \`written\` gives them. */
+const asLines = () => excerpts.flatMap((each) => [\`# \${each.unit}\`, ...written(each.lines)]).join('\\n');
 
 const saved = await call(
   'HandlerResource',
@@ -28006,7 +28068,7 @@ return {
     ],
     next: [{ read: saved.uri, for: 'the lines taken, to quote with their include and line' }],
   },
-  data: { excerpts: excerpts.map((each) => ({ unit: each.unit, lines: each.lines.map(asLine) })) },
+  data: { excerpts: excerpts.map((each) => ({ unit: each.unit, lines: written(each.lines) })) },
 };
 `,
   },
@@ -40838,8 +40900,10 @@ return answerOf({ requests: answers, routes: ['temporary-class'], ...helper });
  * @calls [DeleteClass]
  * @calls [GetSqlQuery]
  * @rfc [SVRS_GET_VERSION_REPS_40]
+ * @rfc [SVRS_GET_VERSION_DTED_40]
+ * @rfc [SVRS_GET_VERSION_DOMD_40]
  * @route sql: tool GetSqlQuery; when the version directory alone
- * @route sql+rfc: tool GetSqlQuery, rfc SVRS_GET_VERSION_REPS_40; when a version of a program include (REPS)
+ * @route sql+rfc: tool GetSqlQuery, rfc SVRS_GET_VERSION_REPS_40, rfc SVRS_GET_VERSION_DTED_40, rfc SVRS_GET_VERSION_DOMD_40; when a version of a program include (REPS), a data element (DTED) or a domain (DOMD)
  * @route temporary-class: temporary-class
  * @kind onprem
  * @tables VRSD
@@ -41626,11 +41690,12 @@ function definitionOf(dictionary) {
 }
 
 // ---------------------------------------------------------------------------
-// The ways without a helper class: the version directory by SQL, a REPS
-// version over RFC.
+// The ways without a helper class: the version directory by SQL, a version of
+// a program include, a data element or a domain over RFC.
 
-/** The module that reads one version of a program include over RFC where allowed. */
-const REPS_READER = 'SVRS_GET_VERSION_REPS_40';
+/** The module that reads one version over RFC where allowed, by object type. */
+const READERS = { REPS: 'SVRS_GET_VERSION_REPS_40', DTED: DDIC_READ.DTED.function, DOMD: DDIC_READ.DOMD.function };
+const reader = READERS[type];
 
 /** What VRSD does not hold, as the answer says it first. */
 const NOT_IN_TABLE = {
@@ -41694,24 +41759,49 @@ async function versionsBySql() {
 /** The asked version of the REPS include, read over the run's RFC conversation: its lines, or why it is missing. */
 async function codeByRfc() {
   try {
-    const outputs = await mcp.rfcCall(REPS_READER, { OBJECT_NAME: name, VERSNO: versionText });
+    const outputs = await mcp.rfcCall(reader, { OBJECT_NAME: name, VERSNO: versionText });
     return [{ include: name, version: version ?? 0, lines: (outputs.REPOS_TAB ?? []).map((line) => String(line.LINE ?? '')) }];
   } catch (error) {
     if (error?.key !== 'NO_VERSION') throw error;
-    return [{ include: name, version: version ?? 0, missing: \`no such version (\${REPS_READER}: NO_VERSION)\` }];
+    return [{ include: name, version: version ?? 0, missing: \`no such version (\${reader}: NO_VERSION)\` }];
+  }
+}
+
+/** The number, date and time fields of the dictionary tables: only zeros is their initial value. */
+const ZERO_IS_INITIAL = ['leng', 'outputlen', 'decimals', 'headlen', 'scrlen1', 'scrlen2', 'scrlen3', 'as4date', 'as4time'];
+
+/** A row RFC answers, as the class writes one: lower-case names, the fields at their initial value left out. */
+function setFieldsOf(row) {
+  return Object.fromEntries(
+    Object.entries(row)
+      .map(([field, value]) => [field.toLowerCase(), String(value ?? '').trimEnd()])
+      .filter(([field, value]) => value !== '' && !(ZERO_IS_INITIAL.includes(field) && Number(value) === 0)),
+  );
+}
+
+/** The asked version of the data element or the domain, read over the run's RFC conversation: its lines, or why it is missing. */
+async function definitionByRfc() {
+  try {
+    const outputs = await mcp.rfcCall(reader, { OBJECT_NAME: name, VERSNO: versionText });
+    const rows = Object.fromEntries(DDIC_READ[type].tables.map((table) => [table, (outputs[\`\${table.toUpperCase()}_TAB\`] ?? []).map(setFieldsOf)]));
+    return definitionOf({ subrc: 0, rows });
+  } catch (error) {
+    if (error?.key !== 'NO_VERSION') throw error;
+    return { version: version ?? 0, missing: \`no such version (\${reader}: NO_VERSION)\` };
   }
 }
 
 const directory = await versionsBySql();
-const codeOverRfc = type === 'REPS' && version !== undefined && callable(REPS_READER);
-if (directory !== undefined && (version === undefined || codeOverRfc)) {
-  const code = codeOverRfc ? await codeByRfc() : [];
-  return answered(answerOf(directory, code, undefined, undefined), { routes: codeOverRfc ? ['sql', 'rfc'] : ['sql'] }, [NOT_IN_TABLE]);
+const overRfc = reader !== undefined && version !== undefined && callable(reader);
+if (directory !== undefined && (version === undefined || overRfc)) {
+  const code = overRfc && type === 'REPS' ? await codeByRfc() : [];
+  const definition = overRfc && type !== 'REPS' ? await definitionByRfc() : undefined;
+  return answered(answerOf(directory, code, undefined, definition), { routes: overRfc ? ['sql', 'rfc'] : ['sql'] }, [NOT_IN_TABLE]);
 }
 if (!temporary.allowed) {
   const ways = [];
   if (directory === undefined) ways.push('the SQL read of the version directory (GetSqlQuery: start the server with --enable-data-tools)');
-  if (type === 'REPS' && directory !== undefined) ways.push(\`\${REPS_READER} over RFC (an RFC destination whose allow list holds it)\`);
+  if (reader !== undefined && directory !== undefined) ways.push(\`\${reader} over RFC (an RFC destination whose allow list holds it)\`);
   ways.push(HELPER_WAY);
   throw lacking(directory === undefined ? 'the version directory' : \`version \${version} of \${type} \${name}\`, ways);
 }
@@ -51967,8 +52057,10 @@ return answerOf({ requests: answers, routes: ['temporary-class'], ...helper });
  * @calls [HandlerRun]
  * @calls [HandlerGetData]
  * @rfc [SVRS_GET_VERSION_REPS_40]
+ * @rfc [SVRS_GET_VERSION_DTED_40]
+ * @rfc [SVRS_GET_VERSION_DOMD_40]
  * @route sql: tool HandlerGetData; when the version directory alone
- * @route sql+rfc: tool HandlerGetData, rfc SVRS_GET_VERSION_REPS_40; when a version of a program include (REPS)
+ * @route sql+rfc: tool HandlerGetData, rfc SVRS_GET_VERSION_REPS_40, rfc SVRS_GET_VERSION_DTED_40, rfc SVRS_GET_VERSION_DOMD_40; when a version of a program include (REPS), a data element (DTED) or a domain (DOMD)
  * @route temporary-class: temporary-class
  * @kind onprem
  * @tables VRSD
@@ -52755,11 +52847,12 @@ function definitionOf(dictionary) {
 }
 
 // ---------------------------------------------------------------------------
-// The ways without a helper class: the version directory by SQL, a REPS
-// version over RFC.
+// The ways without a helper class: the version directory by SQL, a version of
+// a program include, a data element or a domain over RFC.
 
-/** The module that reads one version of a program include over RFC where allowed. */
-const REPS_READER = 'SVRS_GET_VERSION_REPS_40';
+/** The module that reads one version over RFC where allowed, by object type. */
+const READERS = { REPS: 'SVRS_GET_VERSION_REPS_40', DTED: DDIC_READ.DTED.function, DOMD: DDIC_READ.DOMD.function };
+const reader = READERS[type];
 
 /** What VRSD does not hold, as the answer says it first. */
 const NOT_IN_TABLE = {
@@ -52823,24 +52916,49 @@ async function versionsBySql() {
 /** The asked version of the REPS include, read over the run's RFC conversation: its lines, or why it is missing. */
 async function codeByRfc() {
   try {
-    const outputs = await mcp.rfcCall(REPS_READER, { OBJECT_NAME: name, VERSNO: versionText });
+    const outputs = await mcp.rfcCall(reader, { OBJECT_NAME: name, VERSNO: versionText });
     return [{ include: name, version: version ?? 0, lines: (outputs.REPOS_TAB ?? []).map((line) => String(line.LINE ?? '')) }];
   } catch (error) {
     if (error?.key !== 'NO_VERSION') throw error;
-    return [{ include: name, version: version ?? 0, missing: \`no such version (\${REPS_READER}: NO_VERSION)\` }];
+    return [{ include: name, version: version ?? 0, missing: \`no such version (\${reader}: NO_VERSION)\` }];
+  }
+}
+
+/** The number, date and time fields of the dictionary tables: only zeros is their initial value. */
+const ZERO_IS_INITIAL = ['leng', 'outputlen', 'decimals', 'headlen', 'scrlen1', 'scrlen2', 'scrlen3', 'as4date', 'as4time'];
+
+/** A row RFC answers, as the class writes one: lower-case names, the fields at their initial value left out. */
+function setFieldsOf(row) {
+  return Object.fromEntries(
+    Object.entries(row)
+      .map(([field, value]) => [field.toLowerCase(), String(value ?? '').trimEnd()])
+      .filter(([field, value]) => value !== '' && !(ZERO_IS_INITIAL.includes(field) && Number(value) === 0)),
+  );
+}
+
+/** The asked version of the data element or the domain, read over the run's RFC conversation: its lines, or why it is missing. */
+async function definitionByRfc() {
+  try {
+    const outputs = await mcp.rfcCall(reader, { OBJECT_NAME: name, VERSNO: versionText });
+    const rows = Object.fromEntries(DDIC_READ[type].tables.map((table) => [table, (outputs[\`\${table.toUpperCase()}_TAB\`] ?? []).map(setFieldsOf)]));
+    return definitionOf({ subrc: 0, rows });
+  } catch (error) {
+    if (error?.key !== 'NO_VERSION') throw error;
+    return { version: version ?? 0, missing: \`no such version (\${reader}: NO_VERSION)\` };
   }
 }
 
 const directory = await versionsBySql();
-const codeOverRfc = type === 'REPS' && version !== undefined && callable(REPS_READER);
-if (directory !== undefined && (version === undefined || codeOverRfc)) {
-  const code = codeOverRfc ? await codeByRfc() : [];
-  return answered(answerOf(directory, code, undefined, undefined), { routes: codeOverRfc ? ['sql', 'rfc'] : ['sql'] }, [NOT_IN_TABLE]);
+const overRfc = reader !== undefined && version !== undefined && callable(reader);
+if (directory !== undefined && (version === undefined || overRfc)) {
+  const code = overRfc && type === 'REPS' ? await codeByRfc() : [];
+  const definition = overRfc && type !== 'REPS' ? await definitionByRfc() : undefined;
+  return answered(answerOf(directory, code, undefined, definition), { routes: overRfc ? ['sql', 'rfc'] : ['sql'] }, [NOT_IN_TABLE]);
 }
 if (!temporary.allowed) {
   const ways = [];
   if (directory === undefined) ways.push('the SQL read of the version directory (HandlerGetData: start the server with --enable-data-tools)');
-  if (type === 'REPS' && directory !== undefined) ways.push(\`\${REPS_READER} over RFC (an RFC destination whose allow list holds it)\`);
+  if (reader !== undefined && directory !== undefined) ways.push(\`\${reader} over RFC (an RFC destination whose allow list holds it)\`);
   ways.push(HELPER_WAY);
   throw lacking(directory === undefined ? 'the version directory' : \`version \${version} of \${type} \${name}\`, ways);
 }

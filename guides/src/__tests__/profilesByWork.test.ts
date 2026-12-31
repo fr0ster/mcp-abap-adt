@@ -53,6 +53,7 @@ const HOLDS = {
     'GetLocalMacros',
     'GetLocalTestClass',
     'GetLocalTypes',
+    'GetLongText',
     'GetMainPrograms',
     'GetMessageClass',
     'GetMessageClassMessage',

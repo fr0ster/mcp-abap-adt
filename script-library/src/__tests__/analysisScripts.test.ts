@@ -1280,7 +1280,7 @@ for (const set of SETS) {
       });
     }
 
-    it('format lines: plain text, `# <unit>` and then `<INCLUDE>:<line> <text>`', async () => {
+    it('format lines: plain text, `# <unit>`, the include named once where it changes, then `<line>: <text>`; data in the same form', async () => {
       const server = new FixtureServer();
       const index = stringOf(
         (
@@ -1289,33 +1289,43 @@ for (const set of SETS) {
           })
         ).index_uri,
       );
-      const answer = summaryOf(
-        await runScript(
-          codeOf(set, 'excerpt'),
-          {
-            index,
-            format: 'lines',
-            take: [
-              {
-                unit: 'PROG ZFIX_R / event START-OF-SELECTION',
-                from: 3,
-                to: 4,
-              },
-            ],
-          },
-          server,
-        ),
+      const result = await runScript(
+        codeOf(set, 'excerpt'),
+        {
+          index,
+          format: 'lines',
+          take: [
+            {
+              unit: 'PROG ZFIX_R / event START-OF-SELECTION',
+              from: 3,
+              to: 4,
+            },
+          ],
+        },
+        server,
       );
+      const answer = summaryOf(result);
       const stored = server.resources.get(stringOf(answer.excerpts_uri));
       assert.equal(stored?.mimeType, 'text/plain');
       assert.equal(
         stored?.text,
         [
           '# PROG ZFIX_R / event START-OF-SELECTION',
-          "ZFIX_R_TOP:1   WRITE 'top'.",
-          'ZFIX_R_TOP:2   SUBMIT (lv_report).',
+          '## ZFIX_R_TOP',
+          "1:   WRITE 'top'.",
+          '2:   SUBMIT (lv_report).',
         ].join('\n'),
       );
+      assert.deepEqual(objectOf(objectOf(result).data).excerpts, [
+        {
+          unit: 'PROG ZFIX_R / event START-OF-SELECTION',
+          lines: [
+            '## ZFIX_R_TOP',
+            "1:   WRITE 'top'.",
+            '2:   SUBMIT (lv_report).',
+          ],
+        },
+      ]);
     });
 
     it('takes a unit’s lines by range, each mapped to its include and line through the segments', async () => {

@@ -40,8 +40,10 @@
  * @calls [HandlerRun]
  * @calls [HandlerGetData]
  * @rfc [SVRS_GET_VERSION_REPS_40]
+ * @rfc [SVRS_GET_VERSION_DTED_40]
+ * @rfc [SVRS_GET_VERSION_DOMD_40]
  * @route sql: tool HandlerGetData; when the version directory alone
- * @route sql+rfc: tool HandlerGetData, rfc SVRS_GET_VERSION_REPS_40; when a version of a program include (REPS)
+ * @route sql+rfc: tool HandlerGetData, rfc SVRS_GET_VERSION_REPS_40, rfc SVRS_GET_VERSION_DTED_40, rfc SVRS_GET_VERSION_DOMD_40; when a version of a program include (REPS), a data element (DTED) or a domain (DOMD)
  * @route temporary-class: temporary-class
  * @kind onprem
  * @tables VRSD
@@ -828,11 +830,12 @@ function definitionOf(dictionary) {
 }
 
 // ---------------------------------------------------------------------------
-// The ways without a helper class: the version directory by SQL, a REPS
-// version over RFC.
+// The ways without a helper class: the version directory by SQL, a version of
+// a program include, a data element or a domain over RFC.
 
-/** The module that reads one version of a program include over RFC where allowed. */
-const REPS_READER = 'SVRS_GET_VERSION_REPS_40';
+/** The module that reads one version over RFC where allowed, by object type. */
+const READERS = { REPS: 'SVRS_GET_VERSION_REPS_40', DTED: DDIC_READ.DTED.function, DOMD: DDIC_READ.DOMD.function };
+const reader = READERS[type];
 
 /** What VRSD does not hold, as the answer says it first. */
 const NOT_IN_TABLE = {
@@ -896,24 +899,49 @@ async function versionsBySql() {
 /** The asked version of the REPS include, read over the run's RFC conversation: its lines, or why it is missing. */
 async function codeByRfc() {
   try {
-    const outputs = await mcp.rfcCall(REPS_READER, { OBJECT_NAME: name, VERSNO: versionText });
+    const outputs = await mcp.rfcCall(reader, { OBJECT_NAME: name, VERSNO: versionText });
     return [{ include: name, version: version ?? 0, lines: (outputs.REPOS_TAB ?? []).map((line) => String(line.LINE ?? '')) }];
   } catch (error) {
     if (error?.key !== 'NO_VERSION') throw error;
-    return [{ include: name, version: version ?? 0, missing: `no such version (${REPS_READER}: NO_VERSION)` }];
+    return [{ include: name, version: version ?? 0, missing: `no such version (${reader}: NO_VERSION)` }];
+  }
+}
+
+/** The number, date and time fields of the dictionary tables: only zeros is their initial value. */
+const ZERO_IS_INITIAL = ['leng', 'outputlen', 'decimals', 'headlen', 'scrlen1', 'scrlen2', 'scrlen3', 'as4date', 'as4time'];
+
+/** A row RFC answers, as the class writes one: lower-case names, the fields at their initial value left out. */
+function setFieldsOf(row) {
+  return Object.fromEntries(
+    Object.entries(row)
+      .map(([field, value]) => [field.toLowerCase(), String(value ?? '').trimEnd()])
+      .filter(([field, value]) => value !== '' && !(ZERO_IS_INITIAL.includes(field) && Number(value) === 0)),
+  );
+}
+
+/** The asked version of the data element or the domain, read over the run's RFC conversation: its lines, or why it is missing. */
+async function definitionByRfc() {
+  try {
+    const outputs = await mcp.rfcCall(reader, { OBJECT_NAME: name, VERSNO: versionText });
+    const rows = Object.fromEntries(DDIC_READ[type].tables.map((table) => [table, (outputs[`${table.toUpperCase()}_TAB`] ?? []).map(setFieldsOf)]));
+    return definitionOf({ subrc: 0, rows });
+  } catch (error) {
+    if (error?.key !== 'NO_VERSION') throw error;
+    return { version: version ?? 0, missing: `no such version (${reader}: NO_VERSION)` };
   }
 }
 
 const directory = await versionsBySql();
-const codeOverRfc = type === 'REPS' && version !== undefined && callable(REPS_READER);
-if (directory !== undefined && (version === undefined || codeOverRfc)) {
-  const code = codeOverRfc ? await codeByRfc() : [];
-  return answered(answerOf(directory, code, undefined, undefined), { routes: codeOverRfc ? ['sql', 'rfc'] : ['sql'] }, [NOT_IN_TABLE]);
+const overRfc = reader !== undefined && version !== undefined && callable(reader);
+if (directory !== undefined && (version === undefined || overRfc)) {
+  const code = overRfc && type === 'REPS' ? await codeByRfc() : [];
+  const definition = overRfc && type !== 'REPS' ? await definitionByRfc() : undefined;
+  return answered(answerOf(directory, code, undefined, definition), { routes: overRfc ? ['sql', 'rfc'] : ['sql'] }, [NOT_IN_TABLE]);
 }
 if (!temporary.allowed) {
   const ways = [];
   if (directory === undefined) ways.push('the SQL read of the version directory (HandlerGetData: start the server with --enable-data-tools)');
-  if (type === 'REPS' && directory !== undefined) ways.push(`${REPS_READER} over RFC (an RFC destination whose allow list holds it)`);
+  if (reader !== undefined && directory !== undefined) ways.push(`${reader} over RFC (an RFC destination whose allow list holds it)`);
   ways.push(HELPER_WAY);
   throw lacking(directory === undefined ? 'the version directory' : `version ${version} of ${type} ${name}`, ways);
 }

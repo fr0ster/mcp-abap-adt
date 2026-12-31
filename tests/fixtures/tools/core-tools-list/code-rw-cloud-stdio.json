@@ -3,6 +3,7 @@
   "GetInclude",
   "GetMainPrograms",
   "GetTypeGroup",
+  "GetLongText",
   "GetEnhancements",
   "GetEnhancementSpot",
   "GetDdicFields",
@@ -65,6 +66,11 @@
   "GetTypeGroup": {
    "description": "12192fa003e2af4297fe4d81cd68e3f5efabd6642529c32ef302abc32cfc3cc3",
    "inputSchema": "93294cd2c6a146a08b4974264ed4d374b65ea06264e7396c2911ba37ac459dcc",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "GetLongText": {
+   "description": "3ac82bcdef44ea8ed32498b9832568f4f39e01eec2261ee7cb845666c2b44f7a",
+   "inputSchema": "1d759d6bd75d2ebe338b6b18bdd4a535032342f47c2857ea4dddac6bebef586d",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "GetEnhancements": {
@@ -289,7 +295,7 @@
   },
   "FindTool": {
    "description": "d7b1b1973bbaaef0ab641e0553a9f093a1083b030c2fc8241f97177407ec1802",
-   "inputSchema": "232761562f5e15a7ec5d716c99a7b48f712b266aa177c8e4f7e5de562b6418e3",
+   "inputSchema": "fa49fb402875e19204f089f1c0df0727397e46e29c92d38263d016e4387cafe4",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "FindScript": {

@@ -8,13 +8,13 @@
  *   "properties": {
  *     "index": {"type": "string", "dataKind": "corpus-index", "description": "The URI of the corpus index the corpus script answered (index_uri)."},
  *     "take": {"type": "array", "items": {"type": "object", "properties": {"unit": {"type": "string"}, "include": {"type": "string"}, "from": {"type": "integer"}, "to": {"type": "integer"}, "pattern": {"type": "string"}}}, "description": "What to take, each { unit, include, from, to, pattern }, all optional but one: unit, a unit's id as the corpus names it (`CLAS <class> / method <method>`, `FUGR <group> / function <module>`), or its part's name alone (`<method>`, `<module>`) where one unit of the corpus has it; include, an include's name, with its namespace where it has one (`/NS/INC`), a class's local include by its kind (definitions, implementations, macros, testclasses), or its URI; from and to, the first and last line — of the unit, counted from 1, or of the include, by the numbers the code resources show; pattern, a text a line must hold, case ignored: each such line comes with the rest of its statement."},
- *     "format": {"enum": ["json", "lines"], "description": "How the excerpts resource is written: json (the default) or lines — plain text, each excerpt a line `# <unit>` and then one line per line taken, `<INCLUDE>:<line> <text>` (`+<unit line> <text>` where no include is known), the shortest form to read or quote."}
+ *     "format": {"enum": ["json", "lines"], "description": "How the excerpts resource is written: json (the default) or lines — plain text, each excerpt a line `# <unit>`, a line `## <include>` wherever the include changes, and one line per line taken, `<line>: <text>` by the include's numbers (`+<unit line>: <text>` where no include is known), the shortest form to read or quote."}
  *   },
  *   "required": ["index", "take"]
  * }
  * @output {
  *   "type": "object",
- *   "description": "{ summary, data }. data: { excerpts }: { unit, lines } each, a line as <INCLUDE>:<line> <text>. summary: The URI of the excerpts resource and its counts. The resource is JSON { corpus, index_uri, excerpts }, each excerpt { take, unit, lines: [{ unit_line, include, include_line, text }] }, or with format lines the plain text; read it with HandlerResource read. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
+ *   "description": "{ summary, data }. data: { excerpts }: { unit, lines } each, lines in the form of format lines: `## <include>` wherever the include changes, then `<line>: <text>`. summary: The URI of the excerpts resource and its counts. The resource is JSON { corpus, index_uri, excerpts }, each excerpt { take, unit, lines: [{ unit_line, include, include_line, text }] }, or with format lines the plain text; read it with HandlerResource read. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
  *   "properties": {
  *     "summary": {
  *       "type": "object",
@@ -316,12 +316,31 @@ for (const { take, units: read } of takes) {
 /** An include's name as a line shows it: its own name where its address ends in its source, else the address as it is. */
 const includeName = (address) => (String(address).split('/').includes('source') ? ownName(String(address)).toUpperCase() : String(address));
 
-/** A line taken, with its place; one no segment places keeps its unit line: `+<unit line>`. */
-const asLine = (line) =>
-  line.include === undefined ? `+${line.unit_line} ${line.text}` : `${includeName(line.include)}:${line.include_line} ${line.text}`;
+/**
+ * The lines taken of one excerpt, written as the corpus stores code: the
+ * include named once, `## <include>`, wherever it changes, then
+ * `<line>: <text>` by its numbers; a line no segment places keeps its unit
+ * line, `+<unit line>: <text>`.
+ */
+function written(lines) {
+  const out = [];
+  let include;
+  for (const line of lines) {
+    if (line.include === undefined) {
+      out.push(`+${line.unit_line}: ${line.text}`);
+      continue;
+    }
+    if (line.include !== include) {
+      include = line.include;
+      out.push(`## ${includeName(include)}`);
+    }
+    out.push(`${line.include_line}: ${line.text}`);
+  }
+  return out;
+}
 
-/** The excerpts as plain lines: `# <unit>`, then `<INCLUDE>:<line> <text>` per line taken. */
-const asLines = () => excerpts.flatMap((each) => [`# ${each.unit}`, ...each.lines.map(asLine)]).join('\n');
+/** The excerpts as plain lines: `# <unit>`, then its lines as `written` gives them. */
+const asLines = () => excerpts.flatMap((each) => [`# ${each.unit}`, ...written(each.lines)]).join('\n');
 
 const saved = await call(
   'HandlerResource',
@@ -351,5 +370,5 @@ return {
     ],
     next: [{ read: saved.uri, for: 'the lines taken, to quote with their include and line' }],
   },
-  data: { excerpts: excerpts.map((each) => ({ unit: each.unit, lines: each.lines.map(asLine) })) },
+  data: { excerpts: excerpts.map((each) => ({ unit: each.unit, lines: written(each.lines) })) },
 };

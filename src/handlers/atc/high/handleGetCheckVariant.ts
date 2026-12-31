@@ -25,6 +25,7 @@ import {
   type ClassicCheckVariant,
   readClassicCheckVariant,
 } from './classicCheckVariant';
+import { classicVariantAnswer } from './classicVariantAnswer';
 
 /**
  * A check variant with its checks: a repository variant (`CHKV/TYP`) from
@@ -112,7 +113,7 @@ function answeredVariant(context: HandlerContext, args: GetCheckVariantArgs) {
     (variant) =>
       'document' in variant
         ? repositoryAnswer(parseCheckVariant(variant.document), namesOnly)
-        : classicAnswer(variant.classic, namesOnly),
+        : classicVariantAnswer(variant.classic, namesOnly),
   );
 }
 
@@ -143,30 +144,6 @@ function repositoryAnswer(variant: CheckVariantReading, namesOnly: boolean) {
     check_count: variant.checks.length,
     checks: namesOnly
       ? variant.checks.map((each) => each.check)
-      : variant.checks,
-  };
-}
-
-/** A classic variant, its checks by their classes; terse names those alone. */
-function classicAnswer(variant: ClassicCheckVariant, namesOnly: boolean) {
-  return {
-    success: true,
-    ...(namesOnly || variant.unread.length === 0
-      ? {}
-      : { parameters_unread: variant.unread }),
-    name: variant.name,
-    kind: 'classic',
-    route: 'sql',
-    description: variant.description,
-    ...(variant.remoteVariant === undefined
-      ? {}
-      : { referenced_variant: variant.remoteVariant }),
-    check_count: variant.checks.length,
-    named_by: namesOnly
-      ? 'class'
-      : 'class, and each parameter by its internal name',
-    checks: namesOnly
-      ? variant.checks.map((each) => each.class)
       : variant.checks,
   };
 }

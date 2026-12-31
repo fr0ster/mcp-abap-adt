@@ -65,9 +65,26 @@ const VARIANTS: Readonly<Record<string, JsonObject>> = {
       { check: 'CI_SEARCH_PATTERN', parameters: [] },
     ],
   },
+  ZSTANDIN: {
+    name: 'ZSTANDIN',
+    kind: 'classic',
+    remote_variant: 'ZREMOTE',
+  },
   ZCLASSIC: {
     name: 'ZCLASSIC',
     kind: 'classic',
+    checks: [
+      {
+        class: 'CL_CHECK_WHERE',
+        parameters: [{ name: 'P_WHERE', value: 'X' }],
+      },
+      { class: 'CL_CHECK_GONE', parameters: [] },
+    ],
+  },
+  ZHELD: {
+    name: 'ZHELD',
+    kind: 'classic',
+    remote_variant: 'ZREMOTE',
     checks: [
       {
         class: 'CL_CHECK_WHERE',
@@ -234,6 +251,17 @@ for (const set of SETS) {
       ]);
     });
 
+    it('a copy of a variant kept in a remote check system too: the checks held here, and that is said', async () => {
+      const server = new StepServer(system());
+      const answer = await run({ ...NEW, copy_from: 'ZHELD' }, server);
+      assert.deepEqual(answer.checks, [{ check: 'CI_ANALYZE_WHERE' }]);
+      const left = answer.not_taken;
+      assert.ok(Array.isArray(left));
+      assert.deepEqual(left[0], {
+        why: 'ZHELD is kept as ZREMOTE in a remote check system: only the checks held here are copied',
+      });
+    });
+
     it('what the system does not have, and a value of another form, is refused before any write', async () => {
       const cases: [JsonObject, RegExp][] = [
         [{ checks: [{ check: 'NONE' }] }, /has no check NONE/],
@@ -258,6 +286,10 @@ for (const set of SETS) {
             ],
           },
           /holds a list of values/,
+        ],
+        [
+          { copy_from: 'ZSTANDIN' },
+          /ZREMOTE of a remote check system, which keeps the checks: there is nothing to copy here/,
         ],
         [{ checks: chosen, copy_from: 'ZCLASSIC' }, /one of checks and/],
         [{}, /one of checks and/],

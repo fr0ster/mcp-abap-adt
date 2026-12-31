@@ -1,7 +1,8 @@
 /**
  * @script read-enhancements
  * @description Reads the implementations of BAdIs and customer exits, which ADT does not list:
- * for each its spot, interface, implementations with their classes and whether each is active; stores each in a session resource, returns the index and counts.
+ * for each its spot, interface, implementations with their classes and whether each is active;
+ * stores each in a session resource, returns the index and counts.
  * @input {
  *   "type": "object",
  *   "description": "Reads the implementations of enhancements, which ADT lists for none of them: each one by ADT first, then what only SAP's tables hold by the SQL read, else by a temporary helper class; routes names the ways that gave it. adt: a new BAdI's definition found by its exact name, its spot and interface read, the interface's where-used list naming its enhancement implementations, each read for its implementations, classes and active state; a classic BAdI's interface IF_EX_<name> (SAP's convention) and the classes its where-used list names, SAP's proxy left out; a customer exit's function, its group and the code of the includes it names. sql (--enable-data-tools) adds what only the tables hold: for a new BAdI BADI_MAIN (single use, default class), and where ADT could not read it BADI_SPOT and BADI_IMPL (its active implementations); for a classic BAdI SXS_ATTR, SXS_INTER and SXC_EXIT, SXC_ATTR, SXC_CLASS; for a customer exit function MODSAP, MODACT and MODATTR, and who calls it from SAP's cross-reference index (CROSS, type F: CALL FUNCTION and CALL CUSTOMER-FUNCTION) with the programs of each calling include (D010INC). temporary-class (--allow-workaround, no SQL read): the same tables read by a temporary helper class in the package and under the name the server gives, deleted at the end, also when a step failed. adt alone (neither): what only the tables hold (a customer exit's callers included) is a named gap. A customer exit's callers come from the index alone, no source is searched: the answer names the script that searches the source, workaround/search-exit-callers-in-source.js, a heavy operation. Takes the names, or the enhancement_calls table of a code-facts run. Creates nothing but the helper class.",
@@ -34,7 +35,7 @@
  *   },
  *   "required": ["routes", "stored_in", "resources", "next", "counts", "stored"]
  * }
- * @purpose Reads the implementations of BAdIs and customer exits: new and classic BAdIs, their classes, and the exits, projects and callers of customer exits.
+ * @purpose Reads the implementations of BAdIs and customer exits, each with its classes or its project and whether it is active.
  * @calls [CreateClass]
  * @calls [UpdateClass]
  * @calls [ActivateClass]

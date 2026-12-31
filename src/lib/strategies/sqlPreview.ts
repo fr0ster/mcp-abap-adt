@@ -61,7 +61,7 @@ export interface SqlColumn {
 /**
  * A message SAP put beside the rows (`dataPreview:message`), its words and
  * severity as SAP gave them: on premise it says, for one, that a binary
- * value longer than 255 bytes was cut (measured 2026-12-28) — the rows are
+ * value was cut at 255 characters of hex (measured 2026-12-28) — the rows are
  * then not whole, and the answer says so first.
  */
 export interface SqlMessage {

@@ -493,6 +493,23 @@ script's answer in code; a model reads the answer as it comes and needs nothing.
 | the record of the runs of `explain-development`, `examine-change` and `write-specification` (`runs_uri`): each run's answer | each run's `summary` |
 | the gap `include_enhancements_unread`: the number of includes in its `message` | in its `includes`; the message is the same for every object |
 | `corpus` with `root` alone read the changes of the root's whole development | it reads those of what the root reaches; the others are named in the index, `changes_elsewhere`, and by `explain-development` in `facts.changes_elsewhere`. Give `packages` or `transports` to read them |
+| `route: "<one>"` | `routes: ["<each way that gave something>"]`, in every library script |
+| `helper-class` | `temporary-class` |
+| `temporary-link` (`abapgit-branch-info`) | `adt` |
+| `routes`, each `{ route, gave, … }` (`background-jobs`, `read-sapscript-texts`) | `by_route`, the same rows; `routes` is the list of names |
+| a written screen's answer named no route (`screens`) | `routes: ["temporary-class-write"]` |
+| `stored_in`, `resources`, `next`, `counts` of `read-application-logs`, `read-class-enhancement`, `read-documentation`, `read-modifications`, `read-transport-keys`, `read-version-history` | `{ summary, data }`: `data` holds what was stored. Above `--script-answer-max-kb` the run answers `summary` and `data_stored`, the resources that hold `data` |
+
+The names are `adt`, `sql`, `rfc-table`, `rfc`, `temporary-class` and `library`; a script with several ways of
+one kind names each (`rfc-read`, `rfc-write`, `temporary-class-write`).
+
+Three of the six answer differently in content too:
+
+- **`read-version-history`** by the SQL read numbers the stored versions as SAP lists them, so a number it answers
+  is the number to read. SAP's table does not hold the active version: `summary.unread` says so first.
+- **`read-documentation`** says `no document in language <language>` where it said `no such document`: it reads one
+  language, and the document may be there in another.
+- **`read-modifications`** takes `objects`, `packages` and `requests` together.
 
 ## Compact transport writes under one name
 

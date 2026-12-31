@@ -105,6 +105,13 @@ for (const set of SETS) {
           {
             name: 'DEFAULT_GENERATED',
             check_variant: 'ZSYSTEM',
+            checked_at_release:
+              'nothing but the tasks of a correction transport (attribute SAPCORR): for any other transport blocks_release and informs_at_release have no effect',
+            release_check_flags: {
+              check_tasks: false,
+              check_requests: false,
+              check_tocs: false,
+            },
             blocks_release: { value: '2', means: 'On priority 1 and 2' },
             informs_at_release: { value: '9' },
             release_check: { value: 'C' },
@@ -135,6 +142,78 @@ for (const set of SETS) {
         priorities?.endsWith('WHERE p~priority <> p~default_priority'),
         'the unchanged priorities are not read',
       );
+    });
+
+    /** The setup with the configuration's `fields`: what is said of the release, and what stays unread. */
+    const released = async (fields: JsonObject) => {
+      const read = tables({
+        ...SETUP,
+        satc_ci_cf: SETUP.satc_ci_cf.map((row) => ({ ...row, ...fields })),
+      });
+      const summary = part(
+        await run(
+          new StepServer((step, args) => ADT(step, args) ?? read(step, args)),
+        ),
+        'summary',
+      );
+      const [first] = Array.isArray(summary.configurations)
+        ? summary.configurations
+        : [];
+      assert.ok(first !== null && typeof first === 'object');
+      assert.ok(!Array.isArray(first) && first !== undefined);
+      return {
+        said: String(first.checked_at_release),
+        flags: first.release_check_flags,
+        unread: JSON.stringify(summary.unread ?? []),
+        opens: Object.keys(summary)[0],
+      };
+    };
+
+    it('the policy C checks at release the transports whose flag is set, those alone', async () => {
+      const { said, flags } = await released({
+        CHECK_TASKS: null,
+        CHECK_REQUESTS: 'X',
+        CHECK_TOCS: 'X',
+      });
+      assert.ok(said.startsWith('requests, transports of copies; of a corr'));
+      assert.deepEqual(flags, {
+        check_tasks: false,
+        check_requests: true,
+        check_tocs: true,
+      });
+    });
+
+    it("the policy G leaves it to the Transport Organizer's setting, whatever the flags: said unread first", async () => {
+      const { said, unread, opens } = await released({
+        TRANSPORT_CHECK_POLICY: 'G',
+        CHECK_REQUESTS: 'X',
+      });
+      assert.ok(said.includes('not read here'), said);
+      assert.equal(opens, 'unread');
+      assert.ok(unread.includes("Transport Organizer's global setting"));
+    });
+
+    it('a policy that is neither checks nothing, whatever the flags', async () => {
+      const { said } = await released({
+        TRANSPORT_CHECK_POLICY: '',
+        CHECK_REQUESTS: 'X',
+      });
+      assert.ok(said.startsWith('nothing but the tasks'), said);
+    });
+
+    it('a default variant that stands for a remote one: its checks said unread, never counted', async () => {
+      const read = tables(SETUP);
+      const answer = await run(
+        new StepServer((step, args) =>
+          step === 'GetCheckVariant'
+            ? answered({ kind: 'classic', remote_variant: 'ZREMOTE' })
+            : (ADT(step, args) ?? read(step, args)),
+        ),
+      );
+      const summary = part(answer, 'summary');
+      assert.ok(JSON.stringify(summary.unread).includes('ZREMOTE'));
+      assert.equal('checks' in part(summary, 'counts'), false);
+      assert.equal('checks' in part(answer, 'data'), false);
     });
 
     it('without the SQL read: what stays unread is said first, asked once', async () => {

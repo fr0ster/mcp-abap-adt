@@ -50,7 +50,7 @@ import type { XmlRead } from '../../../lib/xml/tree';
 export interface SqlQueryResponse {
   /**
    * SAP's messages beside the rows, first, present when SAP gave any (a
-   * value cut at 255 bytes, for one): the rows may not be whole.
+   * value cut at 255 characters, for one): the rows may not be whole.
    */
   sap_messages?: Array<{ severity: string; text: string }> | undefined;
   sql_query: string;
@@ -201,7 +201,7 @@ function dataLists(columns: readonly string[]): RowSchemas<DataListing> {
 export const DATA_HEADS = [
   headShape(
     'sap_message',
-    'a message SAP gave beside the records, its severity and words as SAP gave them (a value cut at 255 bytes, for one): the records may not be whole',
+    'a message SAP gave beside the records, its severity and words as SAP gave them (a binary value cut at 255 characters, for one): the records may not be whole',
   ),
   headShape(
     'total_rows',

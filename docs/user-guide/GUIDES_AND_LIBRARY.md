@@ -1158,7 +1158,7 @@ the reverse graph name their own includes and lines.
 
 ### development
 
-Two scripts, each in a core and a compact version: `create-check-variant` and
+Scripts, each in a core and a compact version: `create-check-variant` and
 `activate-inactive-parts`. They write, so a server that serves no write (`--set ro`) does not list
 them. `mcp-abap://library/development` carries the text below.
 
@@ -1951,15 +1951,17 @@ in transaction `ATC`.
 
 - **`adt`**: the check variant a run uses by default, its checks, and the reasons and validities an
   exemption may name.
-- **`sql`** (`--enable-data-tools`): what ADT serves nowhere — the configuration (`SATC_CI_CF`: what
-  blocks a transport release, what is only told at it, what pseudo comments do), each setting with
+- **`sql`** (`--enable-data-tools`): what ADT serves nowhere — the configuration (`SATC_CI_CF`:
+  which transports are checked at release, which findings block it, which are only told at it, what
+  pseudo comments do), each setting with
   SAP's own words for its value in the logon language; the priorities that differ from their defaults
   (`SATC_CI_CF_P_E`, those alone); and the exemption policy (`SATC_CI_CHECK_POLICY`).
 
 Without the SQL read the answer opens with `unread`, naming what is missing and how to open it.
 It takes no args. It returns `{ summary, data }`: `summary` `{ unread?, routes, system_variant, configurations,
-counts }`, each configuration `{ name, check_variant, blocks_release, informs_at_release, release_check,
-pseudo_comments, changed_at, changed_by }` with the settings as `{ value, means? }`; `data` `{ checks,
+counts }`, each configuration `{ name, check_variant, checked_at_release, release_check_flags, blocks_release, informs_at_release, release_check,
+pseudo_comments, changed_at, changed_by }` with the settings as `{ value, means? }` (`checked_at_release`: see
+[ATC](ATC.md#what-is-checked-at-transport-release)); `data` `{ checks,
 named_by, exemption_reasons, exemption_validities, changed_priorities, exemption_policy }`. Measured on premise,
 2026-12-31, on a system with no exemption policy and no changed priority. On premise only.
 

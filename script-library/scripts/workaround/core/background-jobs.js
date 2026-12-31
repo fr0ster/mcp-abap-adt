@@ -457,30 +457,37 @@ const literal = (text) => `'${String(text).split("'").join("''")}'`;
 /**
  * `column LIKE` for a value where * stands for any characters: a _ or a %
  * of the value is itself, not a wildcard of LIKE, behind the escape
- * character.
+ * character. With `bySql`, for the SQL read, a blank is written as _: SAP
+ * makes a run of blanks in a quoted text one, and cuts a longer statement at
+ * a blank inside it (measured, 2026-12-31). What LIKE finds besides is left
+ * out by the exact comparison of the rows.
  */
-function likePattern(column, value) {
-  if (!value.includes('_') && !value.includes('%')) return `${column} LIKE ${literal(value.split('*').join('%'))}`;
-  const pattern = [...value].map((character) => (character === '*' ? '%' : '_%#'.includes(character) ? `#${character}` : character));
+function likePattern(column, value, bySql) {
+  const blank = bySql ? '_' : ' ';
+  if (!value.includes('_') && !value.includes('%')) return `${column} LIKE ${literal(value.split('*').join('%').split(' ').join(blank))}`;
+  const pattern = [...value].map((character) => (character === '*' ? '%' : character === ' ' ? blank : '_%#'.includes(character) ? `#${character}` : character));
   return `${column} LIKE ${literal(pattern.join(''))} ESCAPE '#'`;
 }
 
+/** `column` is `value`: with `bySql`, a value with blanks as {@link likePattern} writes it. */
+const equals = (column, value, bySql) => (bySql && value.includes(' ') ? likePattern(column, value, true) : `${column} = ${literal(value)}`);
+
 /**
  * The job table's condition, as its parts: joined with blanks they are one
- * condition of the SQL read.
+ * condition; `bySql` for the SQL read, whose blanks differ (see likePattern).
  */
-function conditionParts() {
+function conditionParts(bySql) {
   const parts = [];
   if (named.length > 0) {
     named.forEach((job, at) => {
       const open = at === 0 ? '( ' : '';
       const close = at === named.length - 1 ? ' )' : ' OR';
-      parts.push(`${open}( jobname = ${literal(job.name)} AND jobcount = ${literal(job.count)} )${close}`);
+      parts.push(`${open}( ${equals('jobname', job.name, bySql)} AND jobcount = ${literal(job.count)} )${close}`);
     });
   } else if (pattern.includes('*')) {
-    parts.push(likePattern('jobname', pattern));
+    parts.push(likePattern('jobname', pattern, bySql));
   } else {
-    parts.push(`jobname = ${literal(pattern)}`);
+    parts.push(equals('jobname', pattern, bySql));
   }
   if (from !== undefined) parts.push(`AND strtdate >= ${literal(from)}`);
   if (to !== undefined) parts.push(`AND strtdate <= ${literal(to)}`);
@@ -497,9 +504,9 @@ const LOG_COLUMNS = 'jobname, jobcount, linenumber, enterdate, entertime, msgid,
 /** The field names of an SQL column list, as RFC_READ_TABLE takes them. */
 const fieldsOf = (columns) => columns.split(', ').map((column) => column.toUpperCase());
 
-/** The condition that selects each of `jobs` by name and count. */
-function jobKeys(jobs) {
-  return jobs.map((job) => `( jobname = ${literal(job.name)} AND jobcount = ${literal(job.count)} )`).join(' OR ');
+/** The condition that selects each of `jobs` by name and count; `bySql` for the SQL read. */
+function jobKeys(jobs, bySql) {
+  return jobs.map((job) => `( ${equals('jobname', job.name, bySql)} AND jobcount = ${literal(job.count)} )`).join(' OR ');
 }
 
 /** `YYYYMMDD` and `HHMMSS` as `YYYY-MM-DD HH:MM:SS`; nothing for an initial date. */
@@ -641,8 +648,8 @@ async function logsBySql(inTables, incomplete) {
     for (const piece of chunks(members, KEYS_PER_READ)) pieces.push({ table, piece });
   }
   const reads = await inLanes(pieces, ({ table, piece }, key) => {
-    const where = jobKeys(piece);
-    const sql = `SELECT ${LOG_COLUMNS} ${JOBLOG_FROM[Number(table.slice(-1))]} WHERE ${where}`;
+    const where = jobKeys(piece, false);
+    const sql = `SELECT ${LOG_COLUMNS} ${JOBLOG_FROM[Number(table.slice(-1))]} WHERE ${jobKeys(piece, true)}`;
     return tableRows({ sql, table, fields: fieldsOf(LOG_COLUMNS), where }, piece.length * 20, key, `the job logs (${table})`);
   });
   const rows = new Map();
@@ -665,9 +672,10 @@ async function logsBySql(inTables, incomplete) {
   return [...rows.values()].filter((lines) => lines.length > 0).length;
 }
 
-/** Whether a job's name matches the pattern, as SQL's LIKE may match more. */
+/** Whether a job is one asked for, as SQL's LIKE may match more. */
 function wanted(job) {
-  return pattern === undefined || matches(pattern, job.name);
+  if (pattern === undefined) return named.some((asked) => asked.name === job.name && asked.count === job.count);
+  return matches(pattern, job.name);
 }
 
 /** Each job asked for by its name and count that is not among `jobs`: absent, with why. */
@@ -912,8 +920,8 @@ function summaryOf(facts) {
  */
 async function selected() {
   const incomplete = [];
-  const condition = conditionParts().join(' ');
-  const jobsRead = { sql: `SELECT ${COLUMNS} FROM tbtco WHERE ${condition}`, table: 'TBTCO', fields: fieldsOf(COLUMNS), where: condition };
+  const condition = conditionParts(false).join(' ');
+  const jobsRead = { sql: `SELECT ${COLUMNS} FROM tbtco WHERE ${conditionParts(true).join(' ')}`, table: 'TBTCO', fields: fieldsOf(COLUMNS), where: condition };
   const read = await tableRows(jobsRead, Math.max(named.length, 1), 0, 'the jobs (TBTCO)');
   let jobs;
   let absent = [];
@@ -1029,8 +1037,8 @@ const STATUS_GET = 'BAPI_XBP_JOB_STATUS_GET';
  * allow list holds it; what neither gives is unread, said first.
  */
 async function statusOf() {
-  const where = jobKeys(named);
-  const read = await tableRows({ sql: `SELECT jobname, jobcount, status FROM tbtco WHERE ${where}`, table: 'TBTCO', fields: ['JOBNAME', 'JOBCOUNT', 'STATUS'], where }, named.length, 0, 'the status (TBTCO)');
+  const where = jobKeys(named, false);
+  const read = await tableRows({ sql: `SELECT jobname, jobcount, status FROM tbtco WHERE ${jobKeys(named, true)}`, table: 'TBTCO', fields: ['JOBNAME', 'JOBCOUNT', 'STATUS'], where }, named.length, 0, 'the status (TBTCO)');
   const data = [];
   const absent = [];
   if (read.refused === undefined) {

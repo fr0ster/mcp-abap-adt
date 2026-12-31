@@ -6955,7 +6955,14 @@ for (const set of SETS) {
       const answer = objectOf(
         await runScript(
           codeOf(set, 'background-jobs'),
-          { action: 'log', jobs: [{ name: 'ZGONE', count: '00000009' }] },
+          {
+            action: 'log',
+            jobs: [
+              { name: 'Z_JOB', count: '00000001' },
+              { name: 'Z_JOB', count: '00000002' },
+              { name: 'ZGONE', count: '00000009' },
+            ],
+          },
           server,
         ),
       );

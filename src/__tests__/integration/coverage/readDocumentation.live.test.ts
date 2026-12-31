@@ -11,6 +11,8 @@
  * - the message's long text, which DOKHL holds in another language but not
  *   in E, is answered missing, and the words say it is not there in this
  *   language — never that there is no such document;
+ * - a method's document, whose name pads the class with blanks, is found:
+ *   the first DOKHL lists with two blanks or more in its name;
  * - the answer of this small read carries its documents inline;
  * - compact answers the same documents as core on each route, and the
  *   helper class is deleted by its run.
@@ -59,6 +61,8 @@ interface Expected {
   readonly lines: readonly string[];
   /** The languages DOKHL holds NA V1001 in. */
   readonly messageLanguages: readonly string[];
+  /** A method's active document in E: its name holds two blanks or more in a row. */
+  readonly method: string;
 }
 
 let expected: Promise<Expected> | undefined;
@@ -87,8 +91,17 @@ function expectedOn(core: ScriptServer): Promise<Expected> {
       messageLanguages.length > 0 && !messageLanguages.includes('E'),
       `DOKHL holds NA V1001 in ${messageLanguages.join(', ') || 'no language'}: the case needs it in another language than E only`,
     );
+    const methods = await sqlRows(
+      core,
+      "SELECT object FROM dokhl WHERE id = 'IO' AND langu = 'E' AND typ = 'E' AND dokstate = 'A' AND object LIKE 'IF_EX_WXP%'",
+    );
+    const method = methods
+      .map((row) => col(row, 'OBJECT'))
+      .find((name) => name.includes('  '));
+    assert.ok(method !== undefined, 'DOKHL holds no such method document in E');
     return {
       version,
+      method,
       lines: lines.map((row) => col(row, 'DOKTEXT')),
       messageLanguages,
     };
@@ -166,6 +179,20 @@ function routeCases(
     const ran = await run();
     if (ran === undefined) return;
     assertCarriedInline(ran.result, 'documents', ran.units);
+  });
+
+  it(`${binary}, route ${route}: a method's document, its name padded with blanks, is found`, async () => {
+    const started = server();
+    if (started === undefined) return;
+    const { method } = await facts(started);
+    const result = await finished(started, SCRIPT, {
+      language: 'E',
+      documents: [{ id: 'IO', object: method }],
+    });
+    const [unit]: unknown[] = await unitsOf(started, result, 'documents');
+    assert.equal(member(unit, 'object'), method, JSON.stringify(unit));
+    assert.equal(member(unit, 'missing'), undefined, JSON.stringify(unit));
+    assert.ok(Array.isArray(member(unit, 'lines')), JSON.stringify(unit));
   });
 
   if (route === 'temporary-class') {

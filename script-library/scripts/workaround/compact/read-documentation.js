@@ -302,10 +302,22 @@ function itfLine(format, text) {
 /** `text` as a literal of ABAP and of its SQL: in quotes, a quote in it doubled. */
 const literal = (text) => `'${String(text).split("'").join("''")}'`;
 
+/**
+ * `column` is `value`: a value with blanks as a LIKE with _ for each. SAP
+ * makes a run of blanks in a quoted text one, and cuts a longer statement at
+ * a blank inside it (measured, 2026-12-31). What LIKE finds besides is left
+ * out by `rowOf`.
+ */
+function equals(column, value) {
+  if (!value.includes(' ')) return `${column} = ${literal(value)}`;
+  const pattern = [...value].map((character) => (character === ' ' ? '_' : '_%#'.includes(character) ? `#${character}` : character));
+  return `${column} LIKE ${literal(pattern.join(''))} ESCAPE '#'`;
+}
+
 /** The SQL condition naming one asked document. */
 function conditionOf(document, prefix) {
   const type = document.type === undefined ? '' : ` AND ${prefix}typ = ${literal(document.type)}`;
-  return `( ${prefix}id = ${literal(document.id)} AND ${prefix}object = ${literal(document.object)} AND ${prefix}langu = ${literal(document.language)}${type} )`;
+  return `( ${prefix}id = ${literal(document.id)} AND ${equals(`${prefix}object`, document.object)} AND ${prefix}langu = ${literal(document.language)}${type} )`;
 }
 
 /** Whether an SQL row is one of `document`'s. */

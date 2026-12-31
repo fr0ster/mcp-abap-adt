@@ -400,22 +400,30 @@ const literal = (text) => `'${String(text).split("'").join("''")}'`;
 /**
  * `column LIKE` for a value where * stands for any characters: a _ or a %
  * of the value is itself, not a wildcard of LIKE, behind the escape
- * character.
+ * character. With `bySql`, for the SQL read, a blank is written as _: SAP
+ * makes a run of blanks in a quoted text one, and cuts a longer statement at
+ * a blank inside it (measured, 2026-12-31). What LIKE finds besides is left
+ * out by the exact comparison of the rows.
  */
-function likePattern(column, value) {
-  if (!value.includes('_') && !value.includes('%')) return `${column} LIKE ${literal(value.split('*').join('%'))}`;
-  const pattern = [...value].map((character) => (character === '*' ? '%' : '_%#'.includes(character) ? `#${character}` : character));
+function likePattern(column, value, bySql) {
+  const blank = bySql ? '_' : ' ';
+  if (!value.includes('_') && !value.includes('%')) return `${column} LIKE ${literal(value.split('*').join('%').split(' ').join(blank))}`;
+  const pattern = [...value].map((character) => (character === '*' ? '%' : character === ' ' ? blank : '_%#'.includes(character) ? `#${character}` : character));
   return `${column} LIKE ${literal(pattern.join(''))} ESCAPE '#'`;
 }
+
+/** `column` is `value`: with `bySql`, a value with blanks as {@link likePattern} writes it. */
+const equals = (column, value, bySql) => (bySql && value.includes(' ') ? likePattern(column, value, true) : `${column} = ${literal(value)}`);
 
 /**
  * The header table's condition for `of`, the same in the SQL read, in
  * RFC_READ_TABLE and in ABAP SQL, as its parts: joined with blanks it is
  * one condition, and in the temporary class each part is a line of its own.
+ * `bySql` is for the SQL read alone: its blanks (see likePattern).
  */
-function conditionParts(of) {
+function conditionParts(of, bySql = false) {
   return of.map((key, at) => {
-    const name = key.name.includes('*') ? likePattern('tdname', key.name) : `tdname = ${literal(key.name)}`;
+    const name = key.name.includes('*') ? likePattern('tdname', key.name, bySql) : equals('tdname', key.name, bySql);
     const language = key.language === undefined ? '' : ` AND tdspras = ${literal(key.language)}`;
     return `${at === 0 ? '' : 'OR '}( tdobject = ${literal(key.object)} AND ${name} AND tdid = ${literal(key.id)}${language} )`;
   });
@@ -927,7 +935,7 @@ const exact = keys.filter(whole);
 const fitting = keys.filter((key) => optionLines(conditionParts([key])[0]) !== undefined);
 const headerRead = await tableRows(
   {
-    sql: `SELECT ${HEADER_COLUMNS} FROM stxh WHERE ${conditionParts(keys).join(' ')}`,
+    sql: `SELECT ${HEADER_COLUMNS} FROM stxh WHERE ${conditionParts(keys, true).join(' ')}`,
     table: 'STXH',
     fields: HEADER_COLUMNS.split(', ').map((column) => column.toUpperCase()),
     where: fitting.length === 0 ? undefined : conditionParts(fitting).join(' '),

@@ -8,7 +8,9 @@
  * Over any destination:
  * - a new form is created, read and deleted through the tools alone;
  * - a copy of a classic form is refused where the run has no RFC
- *   connection, naming the module, nothing written.
+ *   connection, naming the module, nothing written;
+ * - a classic form of SAP's is read whole, its interface with it, by a
+ *   temporary class.
  *
  * On an RFC destination (`environment.connection_type: rfc`), with the
  * config file the binary's `--init-conf` writes and ABAP4_CALL_TRANSACTION
@@ -162,6 +164,24 @@ function newFormCases(binary: Binary): void {
     });
     assert.ok(words.includes('ABAP4_CALL_TRANSACTION'), words);
     assert.ok(words.endsWith('nothing was done'), words);
+  });
+
+  it(`${binary}: a classic form is read whole with its interface`, async () => {
+    const started = server();
+    if (started === undefined) return;
+    const answer = await finished(started, SCRIPT, {
+      action: 'read',
+      name: SOURCE,
+    });
+    const summary = member(answer, 'summary');
+    assert.equal(member(summary, 'unread'), undefined, JSON.stringify(summary));
+    assert.equal(member(summary, 'class_deleted'), true);
+    assert.deepEqual(member(summary, 'languages'), ['D', 'E']);
+    const data = member(answer, 'data');
+    assert.ok(String(member(data, 'document')).includes('<cls:CL_FP_CONTEXT'));
+    const held = String(member(data, 'interface_document'));
+    assert.ok(held.includes('<NAME>TEXTLINES</NAME>'), held);
+    assert.ok(held.includes('<TYPENAME>TSFTEXT</TYPENAME>'), held);
   });
 }
 

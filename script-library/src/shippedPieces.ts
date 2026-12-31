@@ -7068,12 +7068,12 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           ],
           required: ['action', 'name'],
           description:
-            "Works on one Adobe form (on premise). A form is new (made through ADT, its data from a service definition) or classic (transaction SFP, its data from an interface). The run asks the repository search first which kind the form is and says it in its answer. A new form goes through the server's tools alone. A classic form: read whole by the function module SVRS_GET_VERSION_SFPF_40 over the run's RFC destination (without it, one layout through ADT, the rest named in unread); copy, create and delete by the module ABAP4_CALL_TRANSACTION, which runs transaction SFP in the background; update of its layouts by a temporary class (CL_FP_WB_FORM, SAP's own authorization check and lock), only where the server allows temporary objects; activate through ADT. The writes of a classic form are served for the local package $TMP alone. Every write is read back; what a route needs and the server does not give is refused before anything is written; an existing form is never overwritten by copy or create.",
+            "Works on one Adobe form (on premise). A form is new (made through ADT, its data from a service definition) or classic (transaction SFP, its data from an interface). The run asks the repository search first which kind the form is and says it in its answer. A new form goes through the server's tools alone. A classic form: read whole, its interface with it, by the function modules SVRS_GET_VERSION_SFPF_40 and SVRS_GET_VERSION_SFPI_40: over the run's RFC destination, or, where it does not allow them, called by a temporary class (only where the server allows temporary objects); without either, one layout through ADT, the rest named in unread; copy, create and delete by the module ABAP4_CALL_TRANSACTION, which runs transaction SFP in the background; update of its layouts by a temporary class (CL_FP_WB_FORM, SAP's own authorization check and lock), only where the server allows temporary objects; activate through ADT. The writes of a classic form are served for the local package $TMP alone. Every write is read back; what a route needs and the server does not give is refused before anything is written; an existing form is never overwritten by copy or create.",
         },
         inputSource: {
           type: 'object',
           description:
-            "Works on one Adobe form (on premise). A form is new (made through ADT, its data from a service definition) or classic (transaction SFP, its data from an interface). The run asks the repository search first which kind the form is and says it in its answer. A new form goes through the server's tools alone. A classic form: read whole by the function module SVRS_GET_VERSION_SFPF_40 over the run's RFC destination (without it, one layout through ADT, the rest named in unread); copy, create and delete by the module ABAP4_CALL_TRANSACTION, which runs transaction SFP in the background; update of its layouts by a temporary class (CL_FP_WB_FORM, SAP's own authorization check and lock), only where the server allows temporary objects; activate through ADT. The writes of a classic form are served for the local package $TMP alone. Every write is read back; what a route needs and the server does not give is refused before anything is written; an existing form is never overwritten by copy or create.",
+            "Works on one Adobe form (on premise). A form is new (made through ADT, its data from a service definition) or classic (transaction SFP, its data from an interface). The run asks the repository search first which kind the form is and says it in its answer. A new form goes through the server's tools alone. A classic form: read whole, its interface with it, by the function modules SVRS_GET_VERSION_SFPF_40 and SVRS_GET_VERSION_SFPI_40: over the run's RFC destination, or, where it does not allow them, called by a temporary class (only where the server allows temporary objects); without either, one layout through ADT, the rest named in unread; copy, create and delete by the module ABAP4_CALL_TRANSACTION, which runs transaction SFP in the background; update of its layouts by a temporary class (CL_FP_WB_FORM, SAP's own authorization check and lock), only where the server allows temporary objects; activate through ADT. The writes of a classic form are served for the local package $TMP alone. Every write is read back; what a route needs and the server does not give is refused before anything is written; an existing form is never overwritten by copy or create.",
           properties: {
             action: {
               type: 'string',
@@ -7166,12 +7166,12 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           ],
           required: ['summary', 'data'],
           description:
-            "{ summary, data }. summary: unread first, only where something was not read, each { what, why, how? }; then action, name, kind (new or classic), package, routes (the routes taken, by the names this script declares; adt stands for the form tools, a new form's writes and an activation included), and by action: version, languages (read: the languages with a layout), source (copy), interface (create), written (update: what was written; for a classic form the languages), left (update, classic: the languages whose layout was left as it is), activated (true where the run activated the form), deleted (delete), class_name with class_deleted and class_delete_failed? where a temporary class was created. data: read, new form { source (the form's JSON), layout (the XDP, null for none), schema? (the XSD of its data provider) }; read, classic form { interface?, descriptions? (by language), layouts (each { language?, layout }: the XDP; no language where ADT names none), document? (the whole form as SAP writes it in asXML — the context's nodes and conditions, the layout's type — each layout and its document taken out, as layouts gives it) }; a write: empty.",
+            "{ summary, data }. summary: unread first, only where something was not read, each { what, why, how? }; then action, name, kind (new or classic), package, routes (the routes taken, by the names this script declares; adt stands for the form tools, a new form's writes and an activation included), and by action: version, languages (read: the languages with a layout), source (copy), interface (create), written (update: what was written; for a classic form the languages), left (update, classic: the languages whose layout was left as it is), activated (true where the run activated the form), deleted (delete), class_name with class_deleted and class_delete_failed? where a temporary class was created. data: read, new form { source (the form's JSON), layout (the XDP, null for none), schema? (the XSD of its data provider) }; read, classic form { interface? (its name), interface_document? (the interface as SAP writes it in asXML: its parameters with their types, global data, initialization code), descriptions? (by language), layouts (each { language?, layout }: the XDP; no language where ADT names none), document? (the whole form as SAP writes it in asXML — the context's nodes and conditions, the layout's type — each layout and its document taken out, as layouts gives it) }; a write: empty.",
         },
         outputSource: {
           type: 'object',
           description:
-            "{ summary, data }. summary: unread first, only where something was not read, each { what, why, how? }; then action, name, kind (new or classic), package, routes (the routes taken, by the names this script declares; adt stands for the form tools, a new form's writes and an activation included), and by action: version, languages (read: the languages with a layout), source (copy), interface (create), written (update: what was written; for a classic form the languages), left (update, classic: the languages whose layout was left as it is), activated (true where the run activated the form), deleted (delete), class_name with class_deleted and class_delete_failed? where a temporary class was created. data: read, new form { source (the form's JSON), layout (the XDP, null for none), schema? (the XSD of its data provider) }; read, classic form { interface?, descriptions? (by language), layouts (each { language?, layout }: the XDP; no language where ADT names none), document? (the whole form as SAP writes it in asXML — the context's nodes and conditions, the layout's type — each layout and its document taken out, as layouts gives it) }; a write: empty.",
+            "{ summary, data }. summary: unread first, only where something was not read, each { what, why, how? }; then action, name, kind (new or classic), package, routes (the routes taken, by the names this script declares; adt stands for the form tools, a new form's writes and an activation included), and by action: version, languages (read: the languages with a layout), source (copy), interface (create), written (update: what was written; for a classic form the languages), left (update, classic: the languages whose layout was left as it is), activated (true where the run activated the form), deleted (delete), class_name with class_deleted and class_delete_failed? where a temporary class was created. data: read, new form { source (the form's JSON), layout (the XDP, null for none), schema? (the XSD of its data provider) }; read, classic form { interface? (its name), interface_document? (the interface as SAP writes it in asXML: its parameters with their types, global data, initialization code), descriptions? (by language), layouts (each { language?, layout }: the XDP; no language where ADT names none), document? (the whole form as SAP writes it in asXML — the context's nodes and conditions, the layout's type — each layout and its document taken out, as layouts gives it) }; a write: empty.",
           properties: { summary: { type: 'object' }, data: { type: 'object' } },
           required: ['summary', 'data'],
         },
@@ -7193,6 +7193,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'calls', text: '[RuntimeRunClass]' },
           { name: 'calls', text: '[DeleteClass]' },
           { name: 'rfc', text: '[SVRS_GET_VERSION_SFPF_40]' },
+          { name: 'rfc', text: '[SVRS_GET_VERSION_SFPI_40]' },
           { name: 'rfc', text: '[ABAP4_CALL_TRANSACTION] writes' },
           {
             name: 'route',
@@ -7204,11 +7205,15 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           },
           {
             name: 'route',
-            text: "rfc-read: rfc SVRS_GET_VERSION_SFPF_40; when read of a classic form's active version, whole",
+            text: "rfc-read: rfc SVRS_GET_VERSION_SFPF_40, rfc SVRS_GET_VERSION_SFPI_40; when read of a classic form's active version, whole",
           },
           {
             name: 'route',
             text: 'sfp-transaction: rfc ABAP4_CALL_TRANSACTION; when copy, create and delete of a classic form',
+          },
+          {
+            name: 'route',
+            text: "class-read: temporary-class; when read of a classic form's active version where the RFC read leaves it",
           },
           {
             name: 'route',
@@ -7238,7 +7243,11 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       runs: [],
       stores: [],
       rfc: [],
-      rfcWhenAllowed: ['SVRS_GET_VERSION_SFPF_40', 'ABAP4_CALL_TRANSACTION'],
+      rfcWhenAllowed: [
+        'SVRS_GET_VERSION_SFPF_40',
+        'SVRS_GET_VERSION_SFPI_40',
+        'ABAP4_CALL_TRANSACTION',
+      ],
       rfcWrites: ['ABAP4_CALL_TRANSACTION'],
       tables: ['FPCONTEXT', 'FPINTERFACE', 'FPLAYOUTT'],
       purpose:
@@ -7258,6 +7267,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           name: 'rfc-read',
           needs: [
             { kind: 'rfc', module: 'SVRS_GET_VERSION_SFPF_40', writes: false },
+            { kind: 'rfc', module: 'SVRS_GET_VERSION_SFPI_40', writes: false },
           ],
           when: "read of a classic form's active version, whole",
         },
@@ -7267,6 +7277,11 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
             { kind: 'rfc', module: 'ABAP4_CALL_TRANSACTION', writes: true },
           ],
           when: 'copy, create and delete of a classic form',
+        },
+        {
+          name: 'class-read',
+          needs: [{ kind: 'temporary-class', writes: false }],
+          when: "read of a classic form's active version where the RFC read leaves it",
         },
         {
           name: 'temporary-class',
@@ -7283,7 +7298,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/workaround/adobe-form.js',
       signature:
         'adobe-form(action: "read"|"copy"|"create"|"update"|"activate"|"delete", name, source?, version?: "active"|"inactive", kind?: "new"|"classic", package?, description?, interface?, data_provider?, layout?, layouts?: {…}[], abap_language_version?: "standard"|"cloudDevelopment", transport?, activate?: boolean) → { summary, data } — Reads, creates, copies, changes, activates and deletes an Adobe form of either kind: a new one through the tools, a classic one (transaction SFP) by the routes ADT leaves; returns { summary, data }, what was not read said first in the summary.',
-      bytes: 40018,
+      bytes: 45125,
       block:
         '## adobe-form\n\nReads and writes an Adobe form, new or classic (transaction SFP): reads, creates, copies, changes, activates and deletes it.\n\nAnswers and changes: one Adobe form, of the new kind (made through ADT) or a classic one (transaction\nSFP) — `read`, `copy`, `create`, `update`, `activate`, `delete`; the answer says which kind the form\nis and the routes taken. Use it for a classic form, whose writes the form tools refuse: it reads the\nform whole, copies, creates and deletes it by running SFP, and changes its layouts by language.\nA new form it reads and writes with the form tools. A classic form is written in the local package\nalone. What stayed unread comes first in the answer, with how to get it.\n\n- Args: action: "read"|"copy"|"create"|"update"|"activate"|"delete", name: string, source?: string, version?: "active"|"inactive", kind?: "new"|"classic", package?: string, description?: string, interface?: string, data_provider?: string, layout?: string, layouts?: { language: string, layout: string }[], abap_language_version?: "standard"|"cloudDevelopment", transport?: string, activate?: boolean',
       run: {
@@ -10980,12 +10995,12 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           ],
           required: ['action', 'name'],
           description:
-            "Works on one Adobe form (on premise). A form is new (made through ADT, its data from a service definition) or classic (transaction SFP, its data from an interface). The run asks the repository search first which kind the form is and says it in its answer. A new form goes through the server's tools alone. A classic form: read whole by the function module SVRS_GET_VERSION_SFPF_40 over the run's RFC destination (without it, one layout through ADT, the rest named in unread); copy, create and delete by the module ABAP4_CALL_TRANSACTION, which runs transaction SFP in the background; update of its layouts by a temporary class (CL_FP_WB_FORM, SAP's own authorization check and lock), only where the server allows temporary objects; activate through ADT. The writes of a classic form are served for the local package $TMP alone. Every write is read back; what a route needs and the server does not give is refused before anything is written; an existing form is never overwritten by copy or create.",
+            "Works on one Adobe form (on premise). A form is new (made through ADT, its data from a service definition) or classic (transaction SFP, its data from an interface). The run asks the repository search first which kind the form is and says it in its answer. A new form goes through the server's tools alone. A classic form: read whole, its interface with it, by the function modules SVRS_GET_VERSION_SFPF_40 and SVRS_GET_VERSION_SFPI_40: over the run's RFC destination, or, where it does not allow them, called by a temporary class (only where the server allows temporary objects); without either, one layout through ADT, the rest named in unread; copy, create and delete by the module ABAP4_CALL_TRANSACTION, which runs transaction SFP in the background; update of its layouts by a temporary class (CL_FP_WB_FORM, SAP's own authorization check and lock), only where the server allows temporary objects; activate through ADT. The writes of a classic form are served for the local package $TMP alone. Every write is read back; what a route needs and the server does not give is refused before anything is written; an existing form is never overwritten by copy or create.",
         },
         inputSource: {
           type: 'object',
           description:
-            "Works on one Adobe form (on premise). A form is new (made through ADT, its data from a service definition) or classic (transaction SFP, its data from an interface). The run asks the repository search first which kind the form is and says it in its answer. A new form goes through the server's tools alone. A classic form: read whole by the function module SVRS_GET_VERSION_SFPF_40 over the run's RFC destination (without it, one layout through ADT, the rest named in unread); copy, create and delete by the module ABAP4_CALL_TRANSACTION, which runs transaction SFP in the background; update of its layouts by a temporary class (CL_FP_WB_FORM, SAP's own authorization check and lock), only where the server allows temporary objects; activate through ADT. The writes of a classic form are served for the local package $TMP alone. Every write is read back; what a route needs and the server does not give is refused before anything is written; an existing form is never overwritten by copy or create.",
+            "Works on one Adobe form (on premise). A form is new (made through ADT, its data from a service definition) or classic (transaction SFP, its data from an interface). The run asks the repository search first which kind the form is and says it in its answer. A new form goes through the server's tools alone. A classic form: read whole, its interface with it, by the function modules SVRS_GET_VERSION_SFPF_40 and SVRS_GET_VERSION_SFPI_40: over the run's RFC destination, or, where it does not allow them, called by a temporary class (only where the server allows temporary objects); without either, one layout through ADT, the rest named in unread; copy, create and delete by the module ABAP4_CALL_TRANSACTION, which runs transaction SFP in the background; update of its layouts by a temporary class (CL_FP_WB_FORM, SAP's own authorization check and lock), only where the server allows temporary objects; activate through ADT. The writes of a classic form are served for the local package $TMP alone. Every write is read back; what a route needs and the server does not give is refused before anything is written; an existing form is never overwritten by copy or create.",
           properties: {
             action: {
               type: 'string',
@@ -11078,12 +11093,12 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           ],
           required: ['summary', 'data'],
           description:
-            "{ summary, data }. summary: unread first, only where something was not read, each { what, why, how? }; then action, name, kind (new or classic), package, routes (the routes taken, by the names this script declares; adt stands for the form tools, a new form's writes and an activation included), and by action: version, languages (read: the languages with a layout), source (copy), interface (create), written (update: what was written; for a classic form the languages), left (update, classic: the languages whose layout was left as it is), activated (true where the run activated the form), deleted (delete), class_name with class_deleted and class_delete_failed? where a temporary class was created. data: read, new form { source (the form's JSON), layout (the XDP, null for none), schema? (the XSD of its data provider) }; read, classic form { interface?, descriptions? (by language), layouts (each { language?, layout }: the XDP; no language where ADT names none), document? (the whole form as SAP writes it in asXML — the context's nodes and conditions, the layout's type — each layout and its document taken out, as layouts gives it) }; a write: empty.",
+            "{ summary, data }. summary: unread first, only where something was not read, each { what, why, how? }; then action, name, kind (new or classic), package, routes (the routes taken, by the names this script declares; adt stands for the form tools, a new form's writes and an activation included), and by action: version, languages (read: the languages with a layout), source (copy), interface (create), written (update: what was written; for a classic form the languages), left (update, classic: the languages whose layout was left as it is), activated (true where the run activated the form), deleted (delete), class_name with class_deleted and class_delete_failed? where a temporary class was created. data: read, new form { source (the form's JSON), layout (the XDP, null for none), schema? (the XSD of its data provider) }; read, classic form { interface? (its name), interface_document? (the interface as SAP writes it in asXML: its parameters with their types, global data, initialization code), descriptions? (by language), layouts (each { language?, layout }: the XDP; no language where ADT names none), document? (the whole form as SAP writes it in asXML — the context's nodes and conditions, the layout's type — each layout and its document taken out, as layouts gives it) }; a write: empty.",
         },
         outputSource: {
           type: 'object',
           description:
-            "{ summary, data }. summary: unread first, only where something was not read, each { what, why, how? }; then action, name, kind (new or classic), package, routes (the routes taken, by the names this script declares; adt stands for the form tools, a new form's writes and an activation included), and by action: version, languages (read: the languages with a layout), source (copy), interface (create), written (update: what was written; for a classic form the languages), left (update, classic: the languages whose layout was left as it is), activated (true where the run activated the form), deleted (delete), class_name with class_deleted and class_delete_failed? where a temporary class was created. data: read, new form { source (the form's JSON), layout (the XDP, null for none), schema? (the XSD of its data provider) }; read, classic form { interface?, descriptions? (by language), layouts (each { language?, layout }: the XDP; no language where ADT names none), document? (the whole form as SAP writes it in asXML — the context's nodes and conditions, the layout's type — each layout and its document taken out, as layouts gives it) }; a write: empty.",
+            "{ summary, data }. summary: unread first, only where something was not read, each { what, why, how? }; then action, name, kind (new or classic), package, routes (the routes taken, by the names this script declares; adt stands for the form tools, a new form's writes and an activation included), and by action: version, languages (read: the languages with a layout), source (copy), interface (create), written (update: what was written; for a classic form the languages), left (update, classic: the languages whose layout was left as it is), activated (true where the run activated the form), deleted (delete), class_name with class_deleted and class_delete_failed? where a temporary class was created. data: read, new form { source (the form's JSON), layout (the XDP, null for none), schema? (the XSD of its data provider) }; read, classic form { interface? (its name), interface_document? (the interface as SAP writes it in asXML: its parameters with their types, global data, initialization code), descriptions? (by language), layouts (each { language?, layout }: the XDP; no language where ADT names none), document? (the whole form as SAP writes it in asXML — the context's nodes and conditions, the layout's type — each layout and its document taken out, as layouts gives it) }; a write: empty.",
           properties: { summary: { type: 'object' }, data: { type: 'object' } },
           required: ['summary', 'data'],
         },
@@ -11098,6 +11113,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'calls', text: '[HandlerGetData]' },
           { name: 'calls', text: '[HandlerRun]' },
           { name: 'rfc', text: '[SVRS_GET_VERSION_SFPF_40]' },
+          { name: 'rfc', text: '[SVRS_GET_VERSION_SFPI_40]' },
           { name: 'rfc', text: '[ABAP4_CALL_TRANSACTION] writes' },
           {
             name: 'route',
@@ -11109,11 +11125,15 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           },
           {
             name: 'route',
-            text: "rfc-read: rfc SVRS_GET_VERSION_SFPF_40; when read of a classic form's active version, whole",
+            text: "rfc-read: rfc SVRS_GET_VERSION_SFPF_40, rfc SVRS_GET_VERSION_SFPI_40; when read of a classic form's active version, whole",
           },
           {
             name: 'route',
             text: 'sfp-transaction: rfc ABAP4_CALL_TRANSACTION; when copy, create and delete of a classic form',
+          },
+          {
+            name: 'route',
+            text: "class-read: temporary-class; when read of a classic form's active version where the RFC read leaves it",
           },
           {
             name: 'route',
@@ -11136,7 +11156,11 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       runs: [],
       stores: [],
       rfc: [],
-      rfcWhenAllowed: ['SVRS_GET_VERSION_SFPF_40', 'ABAP4_CALL_TRANSACTION'],
+      rfcWhenAllowed: [
+        'SVRS_GET_VERSION_SFPF_40',
+        'SVRS_GET_VERSION_SFPI_40',
+        'ABAP4_CALL_TRANSACTION',
+      ],
       rfcWrites: ['ABAP4_CALL_TRANSACTION'],
       tables: ['FPCONTEXT', 'FPINTERFACE', 'FPLAYOUTT'],
       purpose:
@@ -11156,6 +11180,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           name: 'rfc-read',
           needs: [
             { kind: 'rfc', module: 'SVRS_GET_VERSION_SFPF_40', writes: false },
+            { kind: 'rfc', module: 'SVRS_GET_VERSION_SFPI_40', writes: false },
           ],
           when: "read of a classic form's active version, whole",
         },
@@ -11165,6 +11190,11 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
             { kind: 'rfc', module: 'ABAP4_CALL_TRANSACTION', writes: true },
           ],
           when: 'copy, create and delete of a classic form',
+        },
+        {
+          name: 'class-read',
+          needs: [{ kind: 'temporary-class', writes: false }],
+          when: "read of a classic form's active version where the RFC read leaves it",
         },
         {
           name: 'temporary-class',
@@ -11181,7 +11211,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/workaround/adobe-form.js',
       signature:
         'adobe-form(action: "read"|"copy"|"create"|"update"|"activate"|"delete", name, source?, version?: "active"|"inactive", kind?: "new"|"classic", package?, description?, interface?, data_provider?, layout?, layouts?: {…}[], abap_language_version?: "standard"|"cloudDevelopment", transport?, activate?: boolean) → { summary, data } — Reads, creates, copies, changes, activates and deletes an Adobe form of either kind: a new one through the tools, a classic one (transaction SFP) by the routes ADT leaves; returns { summary, data }, what was not read said first in the summary.',
-      bytes: 43089,
+      bytes: 48196,
       block:
         '## adobe-form\n\nReads and writes an Adobe form, new or classic (transaction SFP): reads, creates, copies, changes, activates and deletes it.\n\nAnswers and changes: one Adobe form, of the new kind (made through ADT) or a classic one (transaction\nSFP) — `read`, `copy`, `create`, `update`, `activate`, `delete`; the answer says which kind the form\nis and the routes taken. Use it for a classic form, whose writes the form tools refuse: it reads the\nform whole, copies, creates and deletes it by running SFP, and changes its layouts by language.\nA new form it reads and writes with the form tools. A classic form is written in the local package\nalone. What stayed unread comes first in the answer, with how to get it.\n\n- Args: action: "read"|"copy"|"create"|"update"|"activate"|"delete", name: string, source?: string, version?: "active"|"inactive", kind?: "new"|"classic", package?: string, description?: string, interface?: string, data_provider?: string, layout?: string, layouts?: { language: string, layout: string }[], abap_language_version?: "standard"|"cloudDevelopment", transport?: string, activate?: boolean',
       run: {

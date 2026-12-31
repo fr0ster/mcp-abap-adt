@@ -5,7 +5,7 @@
  * { summary, data }, what was not read said first in the summary.
  * @input {
  *   "type": "object",
- *   "description": "Works on one Adobe form (on premise). A form is new (made through ADT, its data from a service definition) or classic (transaction SFP, its data from an interface). The run asks the repository search first which kind the form is and says it in its answer. A new form goes through the server's tools alone. A classic form: read whole by the function module SVRS_GET_VERSION_SFPF_40 over the run's RFC destination (without it, one layout through ADT, the rest named in unread); copy, create and delete by the module ABAP4_CALL_TRANSACTION, which runs transaction SFP in the background; update of its layouts by a temporary class (CL_FP_WB_FORM, SAP's own authorization check and lock), only where the server allows temporary objects; activate through ADT. The writes of a classic form are served for the local package $TMP alone. Every write is read back; what a route needs and the server does not give is refused before anything is written; an existing form is never overwritten by copy or create.",
+ *   "description": "Works on one Adobe form (on premise). A form is new (made through ADT, its data from a service definition) or classic (transaction SFP, its data from an interface). The run asks the repository search first which kind the form is and says it in its answer. A new form goes through the server's tools alone. A classic form: read whole, its interface with it, by the function modules SVRS_GET_VERSION_SFPF_40 and SVRS_GET_VERSION_SFPI_40: over the run's RFC destination, or, where it does not allow them, called by a temporary class (only where the server allows temporary objects); without either, one layout through ADT, the rest named in unread; copy, create and delete by the module ABAP4_CALL_TRANSACTION, which runs transaction SFP in the background; update of its layouts by a temporary class (CL_FP_WB_FORM, SAP's own authorization check and lock), only where the server allows temporary objects; activate through ADT. The writes of a classic form are served for the local package $TMP alone. Every write is read back; what a route needs and the server does not give is refused before anything is written; an existing form is never overwritten by copy or create.",
  *   "properties": {
  *     "action": {"type": "string", "enum": ["read", "copy", "create", "update", "activate", "delete"], "description": "read: the form's documents; copy: a classic form under a new name; create: a form, of the kind given; update: a new form's data provider and layout, a classic form's layouts; activate: this form alone; delete: the form."},
  *     "name": {"type": "string", "description": "The form worked on; copy, create: the new form's name."},
@@ -26,7 +26,7 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "{ summary, data }. summary: unread first, only where something was not read, each { what, why, how? }; then action, name, kind (new or classic), package, routes (the routes taken, by the names this script declares; adt stands for the form tools, a new form's writes and an activation included), and by action: version, languages (read: the languages with a layout), source (copy), interface (create), written (update: what was written; for a classic form the languages), left (update, classic: the languages whose layout was left as it is), activated (true where the run activated the form), deleted (delete), class_name with class_deleted and class_delete_failed? where a temporary class was created. data: read, new form { source (the form's JSON), layout (the XDP, null for none), schema? (the XSD of its data provider) }; read, classic form { interface?, descriptions? (by language), layouts (each { language?, layout }: the XDP; no language where ADT names none), document? (the whole form as SAP writes it in asXML — the context's nodes and conditions, the layout's type — each layout and its document taken out, as layouts gives it) }; a write: empty.",
+ *   "description": "{ summary, data }. summary: unread first, only where something was not read, each { what, why, how? }; then action, name, kind (new or classic), package, routes (the routes taken, by the names this script declares; adt stands for the form tools, a new form's writes and an activation included), and by action: version, languages (read: the languages with a layout), source (copy), interface (create), written (update: what was written; for a classic form the languages), left (update, classic: the languages whose layout was left as it is), activated (true where the run activated the form), deleted (delete), class_name with class_deleted and class_delete_failed? where a temporary class was created. data: read, new form { source (the form's JSON), layout (the XDP, null for none), schema? (the XSD of its data provider) }; read, classic form { interface? (its name), interface_document? (the interface as SAP writes it in asXML: its parameters with their types, global data, initialization code), descriptions? (by language), layouts (each { language?, layout }: the XDP; no language where ADT names none), document? (the whole form as SAP writes it in asXML — the context's nodes and conditions, the layout's type — each layout and its document taken out, as layouts gives it) }; a write: empty.",
  *   "properties": {
  *     "summary": {"type": "object"},
  *     "data": {"type": "object"}
@@ -47,11 +47,13 @@
  * @calls [RuntimeRunClass]
  * @calls [DeleteClass]
  * @rfc [SVRS_GET_VERSION_SFPF_40]
+ * @rfc [SVRS_GET_VERSION_SFPI_40]
  * @rfc [ABAP4_CALL_TRANSACTION] writes
  * @route adt: tool SearchObject; when the kind of every form, a new form's documents, and one layout of a classic form where the RFC read leaves it
  * @route sql: tool GetSqlQuery; when a classic form's interface: its type before a create, its name where the RFC read leaves it
- * @route rfc-read: rfc SVRS_GET_VERSION_SFPF_40; when read of a classic form's active version, whole
+ * @route rfc-read: rfc SVRS_GET_VERSION_SFPF_40, rfc SVRS_GET_VERSION_SFPI_40; when read of a classic form's active version, whole
  * @route sfp-transaction: rfc ABAP4_CALL_TRANSACTION; when copy, create and delete of a classic form
+ * @route class-read: temporary-class; when read of a classic form's active version where the RFC read leaves it
  * @route temporary-class: temporary-class writes; when update of a classic form's layouts
  * @kind onprem
  * @tables FPCONTEXT, FPINTERFACE, FPLAYOUTT
@@ -195,6 +197,7 @@ const LOCAL = '$TMP';
 const temporary = mcp.temporaryObjects;
 
 const READ_MODULE = 'SVRS_GET_VERSION_SFPF_40';
+const READ_INTERFACE_MODULE = 'SVRS_GET_VERSION_SFPI_40';
 const TRANSACTION_MODULE = 'ABAP4_CALL_TRANSACTION';
 
 /** Whether the run can call `module`: an RFC connection whose allow list holds it. */
@@ -364,17 +367,21 @@ function elements(xml, tag) {
     .map((each) => each.slice(0, each.indexOf(`</${tag}>`)));
 }
 
-/** The form's active version, whole, as SAP's version read answers it. */
-async function readWhole(form) {
+/** The bytes `module` answers over RFC for the active version of `name`: its rows' `field`, each to its length. */
+async function versionOver(module, name, field) {
   let outputs;
   try {
-    outputs = await mcp.rfcCall(READ_MODULE, { OBJECT_NAME: form, VERSNO: '00000' });
+    outputs = await mcp.rfcCall(module, { OBJECT_NAME: name, VERSNO: '00000' });
   } catch (error) {
-    if (error?.key === 'NO_VERSION') throw new Error(`${form} has no active version; read it with version inactive`);
+    if (error?.key === 'NO_VERSION') throw new Error(`${name} has no active version; read it with version inactive`);
     throw error;
   }
   took('rfc-read');
-  const bytes = (outputs.RDATA_TAB ?? []).map((row) => atob(row.FORM.$base64).slice(0, Number(row.LENGTH))).join('');
+  return (outputs.RDATA_TAB ?? []).map((row) => atob(row[field].$base64).slice(0, Number(row.LENGTH))).join('');
+}
+
+/** The form's data from the bytes of its active version, as SAP's version read answers it. */
+function wholeOf(form, bytes) {
   const xml = utf8Of(bytes);
   const layouts = [];
   let document = xml;
@@ -395,6 +402,86 @@ async function readWhole(form) {
   return { interface: unescaped(elementText(xml, 'INTERFACE')), descriptions, layouts, document };
 }
 
+/**
+ * The class that calls SAP's version reads where the run's RFC does not:
+ * of the interface of `form`, and of the form too where `withForm`. A line
+ * per row: F or I, the row's length and its bytes in base64; NONE and what
+ * has no active version.
+ */
+function readClass(helper, form, withForm) {
+  const id = helper.toLowerCase();
+  const read = (word, module, type, field, name) => [
+    `    DATA ${field}s TYPE STANDARD TABLE OF ${type}.`,
+    `    CALL FUNCTION '${module}'`,
+    `      EXPORTING object_name = CONV vrsd-objname( ${name} ) versno = '00000'`,
+    `      TABLES rdata_tab = ${field}s`,
+    '      EXCEPTIONS OTHERS = 4.',
+    `    IF sy-subrc <> 0. out->write( |${MARK}NONE ${word}| ). ENDIF.`,
+    `    LOOP AT ${field}s ASSIGNING FIELD-SYMBOL(<${field}>).`,
+    `      out->write( |${MARK}${word} { <${field}>-length } { cl_http_utility=>encode_x_base64( CONV xstring( <${field}>-${field} ) ) }| ).`,
+    '    ENDLOOP.',
+  ];
+  return [
+    `CLASS ${id} DEFINITION PUBLIC FINAL CREATE PUBLIC.`,
+    '  PUBLIC SECTION.',
+    '    INTERFACES if_oo_adt_classrun.',
+    'ENDCLASS.',
+    `CLASS ${id} IMPLEMENTATION.`,
+    '  METHOD if_oo_adt_classrun~main.',
+    ...(withForm ? read('F', READ_MODULE, 'sfpversformr', 'form', `'${form}'`) : []),
+    `    SELECT SINGLE interface FROM fpcontext WHERE name = '${form}' AND state = 'A' INTO @DATA(name).`,
+    ...read('I', READ_INTERFACE_MODULE, 'sfpversinterfacer', 'interface', 'name'),
+    `    out->write( |${MARK}END| ).`,
+    '  ENDMETHOD.',
+    'ENDCLASS.',
+  ].join('\n');
+}
+
+/** The bytes the temporary class reads: `form` where asked, `interface`; each undefined where it has no active version. */
+async function readInClass(form, withForm) {
+  const helper = className('AFR');
+  const ran = await inClass(helper, readClass(helper, form, withForm), 'Temporary: reads a form', 'class-read');
+  if (ran.failed !== undefined) return { failed: ran.failed, facts: ran.facts };
+  const lines = marked(ran.output);
+  if (!lines.includes('END')) return { failed: `the temporary class did not end its answer${ran.left}`, facts: ran.facts };
+  const bytes = (word) => {
+    const rows = lines.filter((line) => line.startsWith(`${word} `)).map((line) => line.split(' '));
+    return rows.length === 0 ? undefined : rows.map(([, length, held]) => atob(held).slice(0, Number(length))).join('');
+  };
+  return { form: bytes('F'), interface: bytes('I'), facts: ran.facts };
+}
+
+/**
+ * A classic form's active version, whole, with its interface: each by SAP's
+ * version read over RFC where the destination allows it, else by the
+ * temporary class. Where neither serves the form: its part through ADT.
+ */
+async function readActive(form) {
+  const overRfc = callable(READ_MODULE);
+  const helped = temporary.allowed && !(overRfc && callable(READ_INTERFACE_MODULE)) ? await readInClass(form, !overRfc) : undefined;
+  const facts = helped?.facts ?? {};
+  if (!overRfc && (helped === undefined || helped.failed !== undefined)) {
+    const part = await readPart(form, 'active');
+    return { ...part, facts, unread: [...part.unread, ...(helped === undefined ? [] : [{ what: 'the form by a temporary class', why: helped.failed }])] };
+  }
+  const bytes = overRfc ? await versionOver(READ_MODULE, form, 'FORM') : helped.form;
+  if (bytes === undefined) throw new Error(`${form} has no active version; read it with version inactive`);
+  const data = wholeOf(form, bytes);
+  const unread = [];
+  const missing = (why, how) => unread.push({ what: `the interface ${data.interface}: its parameters, global data and code`, why, ...(how === undefined ? {} : { how }) });
+  if (data.interface !== '') {
+    try {
+      const held = callable(READ_INTERFACE_MODULE) ? await versionOver(READ_INTERFACE_MODULE, data.interface, 'INTERFACE') : helped?.interface;
+      if (held !== undefined) data.interface_document = utf8Of(held);
+      else if (helped === undefined) missing(rfcWhy(READ_INTERFACE_MODULE), `${rfcHow(READ_INTERFACE_MODULE)}, or a server that allows temporary objects (--allow-workaround)`);
+      else missing(helped.failed ?? 'SAP answers no active version of it');
+    } catch (error) {
+      missing(wordsOf(error));
+    }
+  }
+  return { unread, facts, languages: data.layouts.map((each) => each.language), data };
+}
+
 /** A classic form in part: the layout ADT answers, and its interface and layout languages where the SQL read is served; what is left, in unread. */
 async function readPart(form, version) {
   const { layout } = await call(TOOLS.part(form, 'layout', version));
@@ -406,7 +493,7 @@ async function readPart(form, version) {
   const what = [...(several === undefined ? [] : [several]), "the form's context", 'its descriptions', ...(context.refused === undefined ? [] : ["its interface's name"])];
   const whole =
     version === 'active'
-      ? { why: `ADT answers one layout of a classic form, and ${rfcWhy(READ_MODULE)}`, how: rfcHow(READ_MODULE) }
+      ? { why: `ADT answers one layout of a classic form, and ${rfcWhy(READ_MODULE)}`, how: `${rfcHow(READ_MODULE)}, or a server that allows temporary objects (--allow-workaround)` }
       : { why: `ADT answers one layout of a classic form, and ${READ_MODULE} reads the active version alone`, how: 'activate the form and read its active version' };
   const unread = [{ what: what.join('; '), ...whole }];
   if (context.refused !== undefined) unread.push({ what: "the form's interface and layout languages by the SQL read", why: context.refused, how: `${SQL_TOOL}: start the server with --enable-data-tools` });
@@ -429,11 +516,11 @@ function className(kind) {
 /**
  * Creates the class `helper` with `source`, activates and runs it, and
  * answers its console output; deletes the class at the end, also when a
- * step failed. It answers `{ output, facts }` or `{ failed, facts }`,
+ * step failed; `route` is the route the run takes by it. It answers `{ output, facts }` or `{ failed, facts }`,
  * `failed` the words of the failed step and of what became of the class.
  */
-async function inClass(helper, source, description) {
-  took('temporary-class');
+async function inClass(helper, source, description, route) {
+  took(route);
   let created = false;
   let createFailed = false;
   let failure;
@@ -472,6 +559,14 @@ async function inClass(helper, source, description) {
 
 /** The marker before each line the class writes: lines are told from the run's own text by it. */
 const MARK = 'AFL:';
+
+/** The lines the class wrote in `output`, without their marker. */
+const marked = (output) =>
+  output
+    .split('\n')
+    .map((line) => line.trimEnd())
+    .filter((line) => line.startsWith(MARK))
+    .map((line) => line.slice(MARK.length));
 
 /** `text` as statements that append it to the string `b64`, in literals of 200 characters. */
 function appended(text) {
@@ -562,13 +657,9 @@ function layoutClass(helper, form, given) {
 /** Replaces the layouts `given` of the classic form `form`; answers the languages written and those left, and the class's facts. */
 async function writeLayouts(form, given) {
   const helper = className('AFL');
-  const ran = await inClass(helper, layoutClass(helper, form, given), 'Temporary: writes a form layout');
+  const ran = await inClass(helper, layoutClass(helper, form, given), 'Temporary: writes a form layout', 'temporary-class');
   if (ran.failed !== undefined) throw new Error(`${ran.failed}; whether the layouts of ${form} were written is not known: read the form`);
-  const lines = ran.output
-    .split('\n')
-    .map((line) => line.trimEnd())
-    .filter((line) => line.startsWith(MARK))
-    .map((line) => line.slice(MARK.length));
+  const lines = marked(ran.output);
   const after = (word) => lines.filter((line) => line.startsWith(`${word} `)).map((line) => line.slice(word.length + 1));
   const missing = after('MISSING');
   if (missing.length > 0) throw new Error(`${form} has no layout in the language ${missing.join(' ').split(' ').join(', ')}: this script replaces a layout, and adds none in another language beside those the form has; nothing was written${ran.left}`);
@@ -620,12 +711,8 @@ if (action === 'read') {
   const version = args.version ?? 'active';
   const found = await existing(name);
   if (found.kind === 'classic') {
-    if (version === 'active' && callable(READ_MODULE)) {
-      const data = await readWhole(name);
-      return answered(found, { version, languages: data.layouts.map((each) => each.language) }, data);
-    }
-    const { unread, languages, data } = await readPart(name, version);
-    return answered(found, { unread, version, ...(languages === undefined ? {} : { languages }) }, data);
+    const { unread, facts, languages, data } = version === 'active' ? await readActive(name) : await readPart(name, version);
+    return answered(found, { unread, version, ...(languages === undefined ? {} : { languages }), ...facts }, data);
   }
   const source = JSON.parse((await call(TOOLS.part(name, 'source', version))).source);
   const { layout } = await call(TOOLS.part(name, 'layout', version));

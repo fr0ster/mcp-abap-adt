@@ -1740,7 +1740,7 @@ damage it. The run asks the repository search for the kind first; `summary` says
 
 | `action` | New form | Classic form |
 |---|---|---|
-| `read` | the tools: source, layout, schema | `SVRS_GET_VERSION_SFPF_40` over RFC: the active version whole |
+| `read` | the tools: source, layout, schema | the active version whole, with its interface: `SVRS_GET_VERSION_SFPF_40` and `SVRS_GET_VERSION_SFPI_40`, over RFC or called by a temporary class |
 | `copy` | refused: create it from what `read` gives | SFP over RFC |
 | `create` | the tools | SFP over RFC, with an interface of the type XML schema |
 | `update` | the tools: data provider, layout | a temporary class: the layouts of the languages given |
@@ -1757,8 +1757,10 @@ damage it. The run asks the repository search for the kind first; `summary` says
 
 **What it needs for a classic form.** SFP runs through `ABAP4_CALL_TRANSACTION`: an RFC destination
 whose `rfc.allow` holds it (it can run any transaction the user may, so weigh that before allowing
-it). `read` needs `SVRS_GET_VERSION_SFPF_40` there; without it, or for the inactive version, ADT's one
-layout is answered and `unread` names the rest first. `create` needs the SQL read
+it). `read` calls the two version reads over RFC where `rfc.allow` holds them, else in a temporary
+class (`--allow-workaround`), deleted at the end; `interface_document` holds the interface's
+parameters with their types, its global data and initialization code. Without both, or for the
+inactive version, ADT's one layout is answered and `unread` names the rest first. `create` needs the SQL read
 (`--enable-data-tools`) for the type of the interface: with one of the dictionary SFP ends in a
 short dump, so it is refused. What is missing is refused before anything is written.
 

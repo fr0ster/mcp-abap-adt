@@ -373,6 +373,14 @@ const RFC_ANSWERS: Readonly<
   BAPI_XBP_JOB_DELETE: () => ({ RETURN: DONE }),
   BAPI_XMI_LOGON: () => ({ RETURN: DONE }),
   BAPI_XMI_LOGOFF: () => ({ RETURN: DONE }),
+  SVRS_GET_VERSION_SFPI_40: () => ({
+    RDATA_TAB: [
+      {
+        LENGTH: 4,
+        INTERFACE: { $base64: Buffer.from('<i/>').toString('base64') },
+      },
+    ],
+  }),
   SVRS_GET_VERSION_SFPF_40: () => {
     const form = '<asx:abap><INTERFACE>ZIF</INTERFACE><LAYOUTT/></asx:abap>';
     return {

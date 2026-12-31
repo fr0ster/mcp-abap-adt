@@ -28,6 +28,7 @@ type SetName = (typeof SETS)[number];
 type Kind = 'new' | 'classic';
 
 const READ = 'SVRS_GET_VERSION_SFPF_40';
+const READ_INTERFACE = 'SVRS_GET_VERSION_SFPI_40';
 const TRANSACTION = 'ABAP4_CALL_TRANSACTION';
 
 const codeOf = (set: SetName): string => {
@@ -188,6 +189,25 @@ function putOn(parameters: JsonObject, field: string): string[] {
     .map((row) => textAt(row, 'FVAL'));
 }
 
+/** `text` as SAP's version read answers it: rows of 254 bytes, each with its length and its bytes in base64. */
+function rowsOf(text: string): [number, string][] {
+  const bytes = Buffer.from(text);
+  const rows: [number, string][] = [];
+  for (let at = 0; at < bytes.length; at += 254) {
+    const piece = Buffer.alloc(254);
+    const length = bytes.copy(piece, 0, at, at + 254);
+    rows.push([length, piece.toString('base64')]);
+  }
+  return rows;
+}
+
+/** What the reading class writes: a line per row of `text`. */
+const classLines = (word: string, text: string): string[] =>
+  rowsOf(text).map(([length, held]) => `AFL:${word} ${length} ${held}`);
+
+/** An interface as SAP writes it, longer than one row. */
+const INTERFACE = `<asx:abap><NAME>IV_TEXT</NAME><TYPENAME>CHAR30</TYPENAME>${'<Ä/>'.repeat(90)}</asx:abap>`;
+
 /** An RFC destination: SFP does what its screens ask, and answers 1001 as SAP does on a good run. */
 function destination(
   server: FormServer,
@@ -203,17 +223,25 @@ function destination(
         if (whole === '') {
           return { error: { message: 'failed', key: 'NO_VERSION' } };
         }
-        const bytes = Buffer.from(whole);
-        const rows: JsonObject[] = [];
-        for (let at = 0; at < bytes.length; at += 254) {
-          const piece = Buffer.alloc(254);
-          const length = bytes.copy(piece, 0, at, at + 254);
-          rows.push({
-            LENGTH: length,
-            FORM: { $base64: piece.toString('base64') },
-          });
-        }
-        return { outputs: { RDATA_TAB: rows } };
+        return {
+          outputs: {
+            RDATA_TAB: rowsOf(whole).map(([length, held]) => ({
+              LENGTH: length,
+              FORM: { $base64: held },
+            })),
+          },
+        };
+      }
+      if (module === READ_INTERFACE) {
+        assert.equal(textAt(parameters, 'OBJECT_NAME'), 'ZIF');
+        return {
+          outputs: {
+            RDATA_TAB: rowsOf(INTERFACE).map(([length, held]) => ({
+              LENGTH: length,
+              INTERFACE: { $base64: held },
+            })),
+          },
+        };
       }
       const [code] = putOn(parameters, 'BDC_OKCODE');
       const names = putOn(parameters, 'D_FORM_NAME');
@@ -302,7 +330,9 @@ for (const set of SETS) {
         set,
         server,
         { action: 'read', name: 'zf' },
-        { rfc: destination(server, [READ], 'works', WHOLE) },
+        {
+          rfc: destination(server, [READ, READ_INTERFACE], 'works', WHOLE),
+        },
       );
       assert.deepEqual(summary, {
         action: 'read',
@@ -314,6 +344,7 @@ for (const set of SETS) {
         languages: ['D', 'E'],
       });
       assert.equal(data.interface, 'ZIF');
+      assert.equal(data.interface_document, INTERFACE);
       assert.deepEqual(data.descriptions, { D: 'A & Ä' });
       assert.deepEqual(data.layouts, [
         { language: 'D', layout: LAYOUT_D },
@@ -338,16 +369,77 @@ for (const set of SETS) {
       );
     });
 
-    it('without RFC: one layout, and unread first names the languages left', async () => {
+    it('without RFC: the same, read by one temporary class, deleted at the end', async () => {
+      const server = serverWith({ ZF: CLASSIC });
+      server.classOutput = [
+        ...classLines('F', WHOLE),
+        ...classLines('I', INTERFACE),
+        'AFL:END',
+      ].join('\n');
+      const { summary, data } = await run(set, server, {
+        action: 'read',
+        name: 'ZF',
+      });
+      assert.equal(summary.unread, undefined);
+      assert.deepEqual(summary.routes, ['adt', 'class-read']);
+      assert.equal(summary.class_deleted, true);
+      assert.deepEqual(summary.languages, ['D', 'E']);
+      assert.equal(data.interface, 'ZIF');
+      assert.equal(data.interface_document, INTERFACE);
+      assert.ok(String(data.document).includes('of a node'));
+      assert.ok(server.steps.includes('delete CLASS'));
+      assert.ok(server.classSource.includes(READ));
+      assert.ok(server.classSource.includes(READ_INTERFACE));
+    });
+
+    it('over RFC without the interface read: the class reads the interface alone', async () => {
+      const server = serverWith({ ZF: CLASSIC });
+      server.classOutput = [...classLines('I', INTERFACE), 'AFL:END'].join(
+        '\n',
+      );
+      const { summary, data } = await run(
+        set,
+        server,
+        { action: 'read', name: 'ZF' },
+        { rfc: destination(server, [READ], 'works', WHOLE) },
+      );
+      assert.deepEqual(
+        new Set(Array.isArray(summary.routes) ? summary.routes : []),
+        new Set(['adt', 'class-read', 'rfc-read']),
+      );
+      assert.equal(data.interface_document, INTERFACE);
+      assert.ok(!server.classSource.includes(READ));
+    });
+
+    it('an interface that was not read is named in unread, the form answered', async () => {
+      const server = serverWith({ ZF: CLASSIC });
+      server.classOutput = [
+        ...classLines('F', WHOLE),
+        'AFL:NONE I',
+        'AFL:END',
+      ].join('\n');
+      const { summary, data } = await run(set, server, {
+        action: 'read',
+        name: 'ZF',
+      });
+      assert.equal(Object.keys(summary)[0], 'unread');
+      assert.match(JSON.stringify(summary.unread), /the interface ZIF: /);
+      assert.equal(data.interface_document, undefined);
+      assert.equal(data.interface, 'ZIF');
+    });
+
+    it('without RFC and temporary objects: one layout, and unread first names the languages left', async () => {
       const server = serverWith({ ZF: CLASSIC });
       server.sql = (statement) =>
         statement.includes('fplayoutt')
           ? [{ LANGUAGE: 'D' }, { LANGUAGE: 'E' }]
           : [{ INTERFACE: 'ZIF' }];
-      const { summary, data } = await run(set, server, {
-        action: 'read',
-        name: 'ZF',
-      });
+      const { summary, data } = await run(
+        set,
+        server,
+        { action: 'read', name: 'ZF' },
+        { temporary: NO_TEMPORARY },
+      );
       assert.equal(Object.keys(summary)[0], 'unread');
       const text = JSON.stringify(summary.unread);
       assert.ok(text.includes("1 of the form's 2 layouts (D, E;"), text);

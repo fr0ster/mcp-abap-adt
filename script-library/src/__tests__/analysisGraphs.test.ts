@@ -18,7 +18,7 @@ import type {
 import { shippedLibrary } from '../index';
 import { FixtureServer } from './fixtures/analysisCorpus';
 import { storedCode } from './fixtures/storedCode';
-import { runScript } from './quickjsRun';
+import { runScript, summaryOf } from './quickjsRun';
 
 const SETS = ['core', 'compact'] as const;
 type SetName = (typeof SETS)[number];
@@ -243,7 +243,7 @@ async function graphOf(
 ): Promise<{ graph: JsonObject; answer: JsonObject; server: FixtureServer }> {
   const server = new FixtureServer();
   const index = seeded(server, gaps, corpus);
-  const answer = objectOf(
+  const answer = summaryOf(
     await runScript(codeOf(set, name), { index }, server),
   );
   return { graph: held(server, answer.graph_uri), answer, server };
@@ -612,7 +612,7 @@ for (const set of SETS) {
       it(`takes the lines of ${include}`, async () => {
         const server = new FixtureServer();
         const index = seeded(server);
-        const answer = objectOf(
+        const answer = summaryOf(
           await runScript(
             codeOf(set, 'excerpt'),
             { index, take: [{ include }] },
@@ -653,7 +653,7 @@ for (const set of SETS) {
         ],
       );
       const found = async (include: string) => {
-        const answer = objectOf(
+        const answer = summaryOf(
           await runScript(
             codeOf(set, 'excerpt'),
             { index, take: [{ include }] },
@@ -676,7 +676,7 @@ for (const set of SETS) {
     it('no include is named by a word every address holds', async () => {
       const server = new FixtureServer();
       const index = seeded(server);
-      const answer = objectOf(
+      const answer = summaryOf(
         await runScript(
           codeOf(set, 'excerpt'),
           { index, take: [{ include: 'main' }, { include: '%' }] },

@@ -1,8 +1,10 @@
 Scripts that analyse ABAP code without bringing it into the conversation. Each reads what it needs,
-writes what it finds to resources of this session, and answers only what to read next: its counts,
+writes what it finds to resources of this session, and answers `{ summary, data }`. `summary`: `unread`
+first, where something was not read, `{ what, why }` each; its counts and URIs;
 `resources` — each resource it wrote with one line saying what it holds — and `next` — the steps
 that read on, each a resource to read (`read`) or a script to run (`run`) with its arguments ready
-(`args`), and what it is for. The corpus also writes an overview — each object it read by its role,
+(`args`), and what it is for. `data`: the result in short; where it is large the run
+answers `data_stored`, its resources, in its place. The corpus also writes an overview — each object it read by its role,
 with the URI of its own resource —: read the overview, then the one object's resource you need, or
 find lines with `excerpt`; never read the code again from SAP. Read a
 resource with `ReadResource` (compact: `HandlerResource` `read`) when you need its content, or find
@@ -34,8 +36,8 @@ const run = async (script_uri, args) => {
   if (ran.state !== 'finished') throw new Error(JSON.stringify(ran));
   return ran.result;
 };
-// const answer = await run('<script_uri>', { … });   // a library script's answer
-// const overview = await read(answer.overview_uri);   // a resource it names
+// const { summary, data } = await run('<script_uri>', { … });   // a library script's answer
+// const overview = await read(summary.overview_uri);   // a resource it names
 ```
 
 Every script spreads its independent calls over the run's session keys, `0` to

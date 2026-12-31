@@ -35,7 +35,12 @@ import {
   type SetName,
   transportRead,
 } from './parallelFixture';
-import { canonical, canonicalResources, runScript } from './quickjsRun';
+import {
+  canonical,
+  canonicalResources,
+  runScript,
+  summaryOf,
+} from './quickjsRun';
 
 /** The fixture server that keeps what reaches it: each read, recorded or not, and each request that carries many. */
 class CountingServer extends FixtureServer {
@@ -91,7 +96,7 @@ async function scriptOn(
   args: JsonObject,
   bound?: number,
 ): Promise<JsonObject> {
-  return objectOf(await runScript(codeOf(set, name), args, server, bound));
+  return summaryOf(await runScript(codeOf(set, name), args, server, bound));
 }
 
 for (const set of SETS) {

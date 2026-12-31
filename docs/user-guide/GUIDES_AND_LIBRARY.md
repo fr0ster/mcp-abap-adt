@@ -204,11 +204,11 @@ the compact binaries), so their code never enters its context.
 
 `ListResources({ query: "library" })` lists each catalog and then each script of its group, the
 script described by its interface on one line, `name(args: types) → { answer's fields } — what it
-does` — for example `excerpt(index: string, take: {…}[], format?: "json"|"lines") → { excerpts_uri:
-string, excerpts: integer, lines: integer, stored_in: string, resources, next } — Excerpts a corpus's
+does` — for example `excerpt(index: string, take: {…}[], format?: "json"|"lines") → { summary: {
+excerpts_uri: string, excerpts: integer, lines: integer, routes, resources, next }, data: { excerpts } } — Excerpts a corpus's
 stored code …; stores them in a session resource, returns its URI.` The answer's fields are the
-top-level members of the header's `@output`, a scalar one with its type, an object or array one by
-its name: a chained script reads `index_uri`, not a guessed `index`.
+members of the header's `@output`, a scalar one with its type, an array by its name, an object by its
+own members, one level down: a chained script reads `summary.index_uri`, not a guessed `index`.
 The model calls a script right from that line alone; it never needs the script's code. The line
 comes from the script's typed header ([Script runs](SCRIPT_RUNS.md#a-scripts-typed-header)), and
 `RunScript` checks a run's `args` against the header's input schema before it starts; a refusal
@@ -227,7 +227,7 @@ an array's items spelled out, an enum's values), `?` after an optional one, the 
 ```
 - mcp-abap://library/analysis/excerpt.js: Excerpts a corpus's stored code by unit, include, line range or text, from the stored resources alone; stores them in a session resource, returns its URI.
   args: index: string, take: { unit?: string, include?: string, from?: integer, to?: integer, pattern?: string }[], format?: "json"|"lines"
-  returns: { excerpts_uri: string, excerpts: integer, lines: integer, stored_in: string, resources, next }
+  returns: { summary: { excerpts_uri: string, excerpts: integer, lines: integer, routes, resources, next }, data: { excerpts } }
 ```
 
 The tool list is what a model always has in its context; listed there, a script is called right
@@ -315,13 +315,14 @@ data }`: `summary` what the task needs, `data` the rest. The run measures the an
 server's threshold (`--script-answer-max-kb`): at or below it the model gets it whole; above it the
 model gets the `summary` and `data_stored`, the session resources that hold the `data`, read with
 `ReadResource`. A script stores a resource itself only for what another script reads next. The
-analysis scripts and four of the workaround scripts (`read-callers`, `read-enhancements`,
-`read-program-enhancements`, `search-exit-callers-in-source`) still store what they read in session
-resources and answer `stored_in` (one sentence: "Stored in N resources of this session; read <URI>
-first."), `resources` (each resource it wrote, `{ uri, holds }`, its URI always in the answer's
-text), `next` (the steps that read on: `{ read: <uri>, for }`, or `{ run: <script URI>, args, for }`
-with the arguments ready) and the data the next step needs — counts, the URIs a chain passes on, a
-workaround's helper class. The library's unit tests check every run of a shipped script against its header
+analysis scripts do: the code and the tables they read stay in session resources. Their `summary` opens
+with `unread` where something was not read — `{ what, why }` each, one entry for each kind of gap,
+naming all it concerns —, then has counts, the URIs a chain passes on, `resources` (each resource it
+wrote, `{ uri, holds }`) and `next` (the steps that read on: `{ read: <uri>, for }`, or `{ run: <script
+URI>, args, for }` with the arguments ready); their `data` is the result in short, so a small one
+needs no further read. Four of the workaround scripts (`read-callers`, `read-enhancements`,
+`read-program-enhancements`, `search-exit-callers-in-source`) still answer flat, with `resources`,
+`next` and `stored_in` (one sentence: "Stored in N resources of this session; read <URI> first."). The library's unit tests check every run of a shipped script against its header
 ([the library README](../../script-library/README.md#what-a-script-answers)).
 
 ### analysis
@@ -423,7 +424,7 @@ development: `corpus` and `impact` take its URI as `development`.
 The resource is JSON `{ name, development, members, boundary, markers, dropped_requests,
 requests_checked, request_entries, modified_sources, source_outcomes, gaps }` (`modified_sources`:
 each modified source with the code of its blocks; `source_outcomes`: what each source read came
-to); the answer is its URI and its counts. Give the URI as `development` to any script below that
+to); `summary` has its URI and its counts, `data` its `members` and `boundary`. Give the URI as `development` to any script below that
 takes one; `corpus` and `impact` carry its gaps on as their own. It is the development as it was
 when the script ran: after a change in the system, run `development` again.
 
@@ -576,12 +577,13 @@ refused by itself is not asked again. The
 enhancements of all the hooked objects are one call; on compact their places are one read for each
 host that has some.
 
-It returns `{ index_uri, overview_uri, candidates_uri, objects, units, written, candidates, gaps,
-unread, resources, next }`: the URIs of the corpus index, of its overview and of the dynamic-call
+Its `summary` is `{ unread?, index_uri, overview_uri, candidates_uri, objects, units, written, candidates,
+gaps, objects_unread, resources, next }` (`objects_unread`: how many objects of the scope hold no code
+this reads): the URIs of the corpus index, of its overview and of the dynamic-call
 candidates, counts, `resources` (the three, each with a line saying what it holds) and `next` (the
 overview and the root's own resource to read, `excerpt`, the graphs and `impact` with their
-arguments ready). What it read, object by object and hop by hop, is not in the answer: it is in
-the overview and the index.
+arguments ready). Its `data` is `{ objects }`, the objects of the overview, each by its role with its
+URI; the units, hop by hop, are in the index.
 
 It writes:
 
@@ -652,7 +654,8 @@ its classes; where it also uses that object by name, the one edge has both kinds
 function group's main program (`SAPL…`, `/NS/SAPL…` in a namespace) stands for its group, and a
 function module for the group whose outline names it, read whole or not.
 
-It returns `{ graph_uri, overview_uri, nodes, edges, gaps }`: the URIs of the graph and of its
+Its `data` is `{ uses }`: each object that uses others, `{ object, uses: [{ object, kinds }] }`. Its
+`summary` is `{ unread?, graph_uri, overview_uri, nodes, edges, gaps, … }`: the URIs of the graph and of its
 overview, and counts. Read the overview first, `<corpus> / dependency graph overview`: every node with
 `slice` — the URI of its slice and its uses and users counted, `null` for a node with neither — and
 `incomplete_units`. A slice, `<corpus> / dependency graph of <TYPE> <NAME>`, holds the node, `uses`
@@ -694,7 +697,8 @@ since its class is known at run time. The dynamic part of a call — a name held
 `(lv_name)` — is no edge; the statement's other calls are. A chain member's call is at the member's
 own line.
 
-It returns `{ graph_uri, overview_uri, nodes, edges, unresolved, gaps }`: the URIs of the graph and of
+Its `data` is `{ calls }`: each unit that calls others, `{ unit, calls }`. Its
+`summary` is `{ unread?, graph_uri, overview_uri, nodes, edges, unresolved, gaps, … }`: the URIs of the graph and of
 its overview, and counts. Where the store refuses the whole graph for its bound of one resource,
 `graph_uri` is absent and `not_stored` holds the gap `graph_not_stored`; the overview and the slices
 are written as always. Read the overview first: each object of the corpus with its units, its
@@ -829,7 +833,8 @@ or has no such text, message or field, the row stays, its text or description nu
 (`texts_unread`, `text_missing`, `fields_unread`, `field_unknown`) has SAP's message and the places
 `named_at`; a CDS view's fields are among what is not served.
 
-It returns `{ evidence, overview_uri, facts_uri, gaps_uri?, counts, gaps }`. Read the overview first:
+Its `data` has the rows of each table that has any, by the table's name. Its `summary` is `{ unread?, evidence,
+overview_uri, facts_uri, gaps_uri?, counts, gaps, … }`. Where the rows are stored, read the overview first:
 each table with its URI and its rows by kind, and each object with its counts, its database tables by
 access and its authorization objects. `facts_uri` is the list of the tables, their columns and all
 macros, for a script.
@@ -861,7 +866,8 @@ there. Use it to quote code already read: it reads only the corpus's resources, 
 A unit's lines are mapped to their include and line through the unit's segments, so a line of an
 event block read across an `INCLUDE` names the include it is in.
 
-It returns `{ excerpts_uri, excerpts, lines }`: the URI of the excerpts and their counts.
+Its `data` is `{ excerpts }`, each `{ unit, lines }`, a line as `<INCLUDE>:<line> <text>`; its `summary`
+`{ excerpts_uri, excerpts, lines, … }`, the URI of the excerpts and their counts.
 
 It writes `<corpus> / excerpts`: JSON `{ corpus, index_uri, excerpts }`, each excerpt
 `{ take, unit, lines }` and each line `{ unit_line, include, include_line, text }`; with
@@ -933,7 +939,9 @@ by SAP's text: `line` is the include's own number. Where it cannot be proved, `l
 includes, function modules, structures, tables, table types, data elements, CDS views — are the
 next hop's targets; each is asked once.
 
-It returns `evidence`, counts (`targets`, `users`, `edges`, `gaps`, `boundary`) and URIs.
+Its `data` is `{ uses }`: for each target with users `{ target, uses }`, the rows below; empty where no
+user is named. Its `summary` has `unread`, `evidence`, counts (`targets`, `users`, `edges`, `gaps`,
+`boundary`) and URIs.
 `evidence` says in sentences made from the run's counts what was established: what is missing, by
 name, first; the list the users come from and whether it holds as many usages as SAP counts; how
 many active sources were read of how many; how many lines were found and in which statements; and
@@ -955,7 +963,7 @@ whose source was not read, a use not in code, a CDS source, native SQL.
 
 `overview_uri`, where several targets have users or the users are in several packages, is small: each
 target with its counts and the URI of its uses, whole and by the users' package, each with its size in
-characters. Where it is there, `stored_in` and `next` send to it first, then to the package or object
+characters. Where it is there, `next` sends to it first, then to the package or object
 needed; the whole list is the source for a script, or for a table a script makes. `gaps_uri`, where
 something is missing, lists what and why. Read the uses or the overview; the graph is for a script.
 
@@ -999,12 +1007,13 @@ absent the walk reads the full closure inside the development. For package docum
 
 The script runs `call-graph` and `dependency-graph` on the corpus index. It returns the
 URIs and counts from each run, including `development_uri` for a package scope, and
-`runs_uri` for the record of inputs and answers: `call_overview_uri` and `dependency_overview_uri`
+`runs_uri` for the record of inputs and the summaries answered: `call_overview_uri` and `dependency_overview_uri`
 always, `call_graph_uri` and `dependency_graph_uri` where the store took the graph whole. Read the
 corpus overview and the graphs' overviews; the facts are the same either way.
 Use the `excerpt` run in `next` to collect evidence lines.
 
-It returns `facts`, what a reader needs first, taken from what the runs stored, with no read of SAP
+Its `data` is `{ objects }`, those of the corpus. Its `summary` opens with `unread`, what the runs did not
+read, and has `facts`, what a reader needs first, taken from what the runs stored, with no read of SAP
 more:
 
 - for a `root`: `object` (type, name, package, description), `consists_of` (its units by kind, named,
@@ -1019,8 +1028,7 @@ more:
 - for `packages` or a `transport`: `of`, `consists_of` (its own enhancements too), `entry_points`,
   `uses_outside` and `enhanced_by`, counted by type and package. A transport has no description there: no run reads it;
 - `other_enhancements`, those of the other objects, counted;
-- `not_known`: the gaps in words — each of the root, the others by their code with the first of them —,
-  the names no search found, and how many calls have a target only a run knows.
+- `not_known`: the names no search found, and how many calls have a target only a run knows.
 
 What is counted names in `all` the URI that holds each one.
 
@@ -1035,12 +1043,14 @@ Give `root` and optionally `depth` to run `corpus` on an object, then run `impac
 its index. Read first what the answer names first — the overview of the uses, or the uses of the one
 object —, not the whole graph, and use `excerpt` on the index for evidence.
 
-It returns `facts`, what a reader needs first: `change`, the object to change — with `modifications`, the
+Its `data` is `{ uses }`, those of `impact`. Its `summary` opens with `unread`, what the runs did not read,
+and has `facts`, what a reader needs first: `change`, the object to change — with `modifications`, the
 blocks the development has in it, their requests and where to read them; `{ asked_for, unread }` where it
 was not read —; `direct_users`, those in the development each by name with its package and number of uses,
 in `in_modifications` the standard objects that use it in lines the development modified, those outside by type and package,
 one alone by its name; `users_further`, counted by hop; `users_of_the_rest_of_the_corpus`, those of the
-other objects the corpus holds; `evidence`, what the list rests on; and `not_known`, in words. What is
+other objects the corpus holds; `evidence`, what the list rests on; and `not_known`, in words: the uses in a literal alone, the calls
+whose target only a run knows. What is
 counted names in `all` the URI that holds each one.
 
 For a list of direct users, give `targets`. The script runs `impact` directly with
@@ -1065,7 +1075,8 @@ or checks inside the function modules, classes and programs it calls is found fr
 with `root` and `depth: 1` answers where a report shows a list or an ALV: the table `outputs` (see
 `code-facts`), its URI in `resources`. `depth` applies with `root` only. `packages` and `transport` read as `explain-development` reads them.
 
-It answers:
+Its `data` is `objects`, those of the corpus, and beside it the rows of each table, by its name. Its `summary`
+opens with `unread`, what neither stage read, and has:
 
 - `facts`, the overview `explain-development` answers — what it is, what it consists of, its entry
   points, what it uses, its enhancements and what is not known;

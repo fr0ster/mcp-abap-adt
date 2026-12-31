@@ -50,78 +50,36 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "The facts a reader needs first (facts) and the URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the call graph and its overview (call-graph), the dependency graph and its overview (dependency-graph; a graph the store refused whole has no URI of its own, its overview holds it) —, runs (how many it made), counts (each run's counts by script), gaps (how many each run states), failed (each run that failed, with its error: its URIs are absent, the other runs' results stand; where the first run fails there is no answer but its error) and runs_uri, the record of the runs, each script with its args and its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the corpus overview and the graphs to read, excerpt with the index filled in.",
+ *   "description": "{ summary, data }. data: { objects }, the corpus's: each object with its role, its URI and what it holds. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The facts a reader needs first (facts) and the URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the call graph and its overview (call-graph), the dependency graph and its overview (dependency-graph; a graph the store refused whole has no URI of its own, its overview holds it) —, runs (how many it made), counts (each run's counts by script), gaps (how many each run states), failed (each run that failed, with its error: its URIs are absent, the other runs' results stand; where the first run fails there is no answer but its error) and runs_uri, the record of the runs, each script with its args and the summary of its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the corpus overview and the graphs to read, excerpt with the index filled in.",
  *   "properties": {
- *     "facts": {
+ *     "summary": {
  *       "type": "object",
- *       "description": "What a reader needs first, as facts, read from what the runs stored; absent where the corpus failed. With root: object (type, name, package, description), consists_of (its units by kind, named, its sources with their lines, and modifications: the standard objects the development modifies, with their blocks counted, their requests and the URI to read them), superclass and interfaces of a class, entry_points (a program's events, a group's function modules, a class's public methods, those it implements of its interfaces too), uses (the objects its code names outside itself, by type, in the development and outside; by_what_it_reaches counts those of the other objects by type and package) and enhanced_by (the enhancements that hook into it). For a root that was not read: object { asked_for, unread }, why. With packages or transport: of, consists_of (modifications too), entry_points, uses_outside and enhanced_by, counted by type and package. other_enhancements counts the rest. changes_elsewhere, with a root alone: what the root's development changes in objects the root does not reach, counted, its modifications named with their blocks and requests; their code is not read (give packages, and transports, to read them). not_known says in words what was not read or not found, and how many calls have a target only a run knows. Whatever is counted names in all the URI that holds each one."
+ *       "properties": {
+ *         "unread": {"type": "array"},
+ *         "facts": {"type": "object", "description": "What a reader needs first, as facts, read from what the runs stored; absent where the corpus failed. With root: object (type, name, package, description), consists_of (its units by kind, named, its sources with their lines, and modifications: the standard objects the development modifies, with their blocks counted, their requests and the URI to read them), superclass and interfaces of a class, entry_points (a program's events, a group's function modules, a class's public methods, those it implements of its interfaces too), uses (the objects its code names outside itself, by type, in the development and outside; by_what_it_reaches counts those of the other objects by type and package) and enhanced_by (the enhancements that hook into it). For a root that was not read: object { asked_for, unread }, why. With packages or transport: of, consists_of (modifications too), entry_points, uses_outside and enhanced_by, counted by type and package. other_enhancements counts the rest. changes_elsewhere, with a root alone: what the root's development changes in objects the root does not reach, counted, its modifications named with their blocks and requests; their code is not read (give packages, and transports, to read them). not_known says in words what was not found, and how many calls have a target only a run knows. Whatever is counted names in all the URI that holds each one."},
+ *         "index_uri": {"type": "string"},
+ *         "overview_uri": {"type": "string"},
+ *         "candidates_uri": {"type": "string"},
+ *         "call_graph_uri": {"type": "string"},
+ *         "call_overview_uri": {"type": "string"},
+ *         "dependency_graph_uri": {"type": "string"},
+ *         "dependency_overview_uri": {"type": "string"},
+ *         "runs": {"type": "integer"},
+ *         "failed": {"type": "array", "description": "Only where a run failed: each { script, args, state, stopped_by, error }; the URIs of that run are absent, the other runs' stand."},
+ *         "gaps": {"type": "object", "description": "How many gaps each run states, by script: what it could not read; the gaps themselves are in its resource."},
+ *         "counts": {"type": "object"},
+ *         "runs_uri": {"type": "string"},
+ *         "system": {"type": "string"},
+ *         "routes": {"type": "array", "items": {"enum": ["library"]}},
+ *         "resources": {"type": "array"},
+ *         "next": {"type": "array"},
+ *         "development_uri": {"type": "string", "description": "The development inventory when documenting packages."}
+ *       },
+ *       "required": ["runs", "counts", "gaps", "runs_uri", "routes", "resources", "next"]
  *     },
- *     "index_uri": {
- *       "type": "string"
- *     },
- *     "overview_uri": {
- *       "type": "string"
- *     },
- *     "candidates_uri": {
- *       "type": "string"
- *     },
- *     "call_graph_uri": {
- *       "type": "string"
- *     },
- *     "call_overview_uri": {
- *       "type": "string"
- *     },
- *     "dependency_graph_uri": {
- *       "type": "string"
- *     },
- *     "dependency_overview_uri": {
- *       "type": "string"
- *     },
- *     "runs": {
- *       "type": "integer"
- *     },
- *     "failed": {
- *       "type": "array",
- *       "description": "Only where a run failed: each { script, args, state, stopped_by, error }; the URIs of that run are absent, the other runs' stand."
- *     },
- *     "gaps": {
- *       "type": "object",
- *       "description": "How many gaps each run states, by script: what it could not read; the gaps themselves are in its resource."
- *     },
- *     "counts": {
- *       "type": "object"
- *     },
- *     "runs_uri": {
- *       "type": "string"
- *     },
- *     "system": {
- *       "type": "string"
- *     },
- *     "routes": {"type": "array", "items": {"enum": ["library"]}},
- *     "stored_in": {
- *       "type": "string"
- *     },
- *     "resources": {
- *       "type": "array"
- *     },
- *     "next": {
- *       "type": "array"
- *     },
- *     "development_uri": {
- *       "type": "string",
- *       "description": "The development inventory when documenting packages."
- *     }
+ *     "data": {"type": "object", "properties": {"objects": {"type": "array"}}, "required": ["objects"]}
  *   },
- *   "required": [
- *     "runs",
- *     "counts",
- *     "gaps",
- *     "runs_uri",
- *     "routes",
- *     "stored_in",
- *     "resources",
- *     "next"
- *   ]
+ *   "required": ["summary", "data"]
  * }
  * @purpose Explains an object, packages or a transport in one run: what it is, what it consists of and uses, and what is unknown.
  * @calls HandlerScript run
@@ -152,6 +110,8 @@ function textOf(answer) {
 
 /** The runs made, in order: each script's URI, its args and its answer. */
 const made = [];
+/** The data of each run, by its script. */
+const data = {};
 /** The runs that failed: each script's URI, its args, how it ended and its error. */
 const failed = [];
 /** The SAP system the runs reached, where one named it. */
@@ -193,8 +153,10 @@ function recorded({ script, args: input, ran, failure }) {
     return undefined;
   }
   if (system === undefined && typeof ran.system === 'string') system = ran.system;
-  made.push({ script, args: input, answer: ran.result });
-  return ran.result;
+  // The record keeps the summary alone: the data is in the resources it names.
+  made.push({ script, args: input, answer: ran.result.summary });
+  data[script.slice(LIBRARY.length, -'.js'.length)] = ran.result.data;
+  return ran.result.summary;
 }
 
 /**
@@ -346,15 +308,6 @@ function wordsOf(gap) {
 function unreadWords(index, asked) {
   const own = index.gaps.filter((gap) => (gap.object_name ?? gap.name) === asked.name);
   return own.length > 0 ? own.map((gap) => sapWords(gap.message)) : [`no object was read for it; the gaps of the corpus: ${index.gaps.map(wordsOf).join('; ') || 'none'}`];
-}
-
-/** Gaps in words: each of the object `own` tells, and one alone of its code; of several, their number and the first. */
-function gapsInWords(gaps, own) {
-  const said = gaps.filter(own).map(wordsOf);
-  for (const [code, group] of groupedBy(gaps.filter((gap) => !own(gap)), (gap) => gap.code)) {
-    said.push(group.length === 1 ? wordsOf(group[0]) : `${group.length} gaps ${code}, the first: ${wordsOf(group[0])}`);
-  }
-  return said;
 }
 
 /** Objects ({ type, package, in_development? }) by these, with their number. */
@@ -511,9 +464,7 @@ async function factsOf({ corpus, development, dependencyGraph }) {
     };
   }
 
-  const ownGap = (gap) => args.root !== undefined && (gap.object_name ?? gap.name) === (root?.object_name ?? index.scope.root.name);
   facts.not_known = {
-    gaps: gapsInWords(index.gaps, ownGap),
     ...((index.not_followed ?? []).length === 0
       ? {}
       : { not_found: groupedNames(index.not_followed, rootKey) }),
@@ -530,8 +481,17 @@ function groupedNames(found, rootKey) {
   return { by_the_root: named, by_others: others };
 }
 
+/** What the runs did not read, for the head of the answer: each once, SAP's failures in words; first the runs that failed. */
+function unreadOfRuns(runs) {
+  const all = runs.flatMap((each) => each.unread ?? []).map(({ what, why }) => ({ what, why: sapWords(why) }));
+  return [
+    ...failed.map(({ script, state }) => ({ what: `not read: what ${script} answers`, why: `its run ended ${state}` })),
+    ...new Map(all.map((each) => [JSON.stringify(each), each])).values(),
+  ];
+}
+
 /**
- * The answer: the facts, the record of the runs written to one resource, the URIs the
+ * The answer: what was not read, the facts, the record of the runs written to one resource, the URIs the
  * runs answered (`uris`), the counts of each run, every resource the runs
  * wrote and the record, and the steps that read on — each run's reads, each
  * failed run to make again, then excerpt on `index` where a corpus was read. `first`: the resource to read first.
@@ -558,7 +518,7 @@ async function answer({ label, first, index, uris, facts }) {
   }
   resources.push({
     uri: record,
-    holds: `the record of the ${made.length} runs: each script with its args and its answer${failed.length > 0 ? `, and of the ${failed.length} that failed, with the error` : ''}`,
+    holds: `the record of the ${made.length} runs: each script with its args and the summary of its answer${failed.length > 0 ? `, and of the ${failed.length} that failed, with the error` : ''}`,
   });
   const readSeen = new Set();
   for (const each of made) {
@@ -576,36 +536,40 @@ async function answer({ label, first, index, uris, facts }) {
     counts[name] = countsOf(each.answer);
     if (counts[name].gaps > 0) gaps[name] = counts[name].gaps;
   }
+  const unread = unreadOfRuns(made.map((each) => each.answer));
   return {
-    ...(facts === undefined ? {} : { facts }),
-    ...uris,
-    runs: made.length,
-    ...(failed.length > 0 ? { failed } : {}),
-    counts,
-    gaps,
-    runs_uri: record,
-    ...(system === undefined ? {} : { system }),
-    routes: ['library'],
-    stored_in: `Stored in ${resources.length} resources of this session; read ${first} first.`,
-    resources,
-    next: [
-      ...reads,
-      ...failed.map(({ script, args: input, state }) => ({
-        run: script,
-        args: input,
-        for: `the part this answer lacks: its run ended ${state}`,
-      })),
-      ...(index === undefined
-        ? []
-        : [
-            {
-              run: `${LIBRARY}excerpt.js`,
-              args: { index, take: [{ pattern: '<a text the lines hold>' }] },
-              for: 'the lines a point rests on, each with its unit, include and line — from the corpus, never read again from SAP',
-            },
-          ]),
-      { read: record, for: 'the runs made, each script with its args and its whole answer' },
-    ],
+    summary: {
+      ...(unread.length === 0 ? {} : { unread }),
+      ...(facts === undefined ? {} : { facts }),
+      ...uris,
+      runs: made.length,
+      ...(failed.length > 0 ? { failed } : {}),
+      counts,
+      gaps,
+      runs_uri: record,
+      ...(system === undefined ? {} : { system }),
+      routes: ['library'],
+      resources,
+      next: [
+        ...reads,
+        ...failed.map(({ script, args: input, state }) => ({
+          run: script,
+          args: input,
+          for: `the part this answer lacks: its run ended ${state}`,
+        })),
+        ...(index === undefined
+          ? []
+          : [
+              {
+                run: `${LIBRARY}excerpt.js`,
+                args: { index, take: [{ pattern: '<a text the lines hold>' }] },
+                for: 'the lines a point rests on, each with its unit, include and line — from the corpus, never read again from SAP',
+              },
+            ]),
+        { read: record, for: 'the runs made, each script with its args and the summary of its answer' },
+      ],
+    },
+    data: { objects: data.corpus?.objects ?? [] },
   };
 }
 

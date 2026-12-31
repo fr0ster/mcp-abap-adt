@@ -13,21 +13,28 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URIs of the graph and of its overview, and counts; not_in_edges the names the graph leaves out: those in string literals. The overview is JSON { corpus, index_uri, development?, not_in_edges, objects, incomplete_units, gaps }: each node of the graph with slice { uri, uses, used_by }, the URI of its slice and its edges counted; a slice (`<corpus> / dependency graph of <TYPE> <OBJECT>`) is JSON { object, node, uses, used_by, gaps? }, the edges from it and to it, each with at, its place among the graph's edges, gaps what the corpus could not read of it. Read the overview first, then the slice of the one object you need. not_stored where the store refused the graph whole for its bound of one resource (graph_not_stored, its words): graph_uri is then absent, the overview and the slices hold it all. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units, gaps }, an edge and its site in_development true in lines the development modified in a standard object, gaps what the corpus could not read, as its index lists it: an object named there is a node with unread true, not one outside; read it with HandlerResource read. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready. In the overview a node with zero uses and zero users has slice null; the overview and the slices hold the whole graph, so a reader reads the slices it needs. A slice the store refuses whole is stored in pieces (as impact's record in pieces). In the graph a node read whole has its units by kind, counted, and a class or an interface its definition: { superclass, interfaces, public_methods }; incomplete_units the units the corpus read only in part, read as far as they go. A node is { id, type, name, in_corpus, unread? } (unread true for an object the corpus failed to read; id <TYPE> <NAME>, or the name alone where the code leaves a class and an interface apart untold); an edge is { from, to, kinds, sites }, each site a unit and its line; a site in lines the development modified in a standard object has in_development true, as its edge, while the object's node stays outside. Where the store refuses the whole graph, the run goes on and the overview says so too.",
+ *   "description": "{ summary, data }. data: { uses }: each object that uses others, { object, uses: [{ object, kinds }] }; the sites of each use are in the graph. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The URIs of the graph and of its overview, and counts; not_in_edges the names the graph leaves out: those in string literals. The overview is JSON { corpus, index_uri, development?, not_in_edges, objects, incomplete_units, gaps }: each node of the graph with slice { uri, uses, used_by }, the URI of its slice and its edges counted; a slice (`<corpus> / dependency graph of <TYPE> <OBJECT>`) is JSON { object, node, uses, used_by, gaps? }, the edges from it and to it, each with at, its place among the graph's edges, gaps what the corpus could not read of it. Read the overview first, then the slice of the one object you need. not_stored where the store refused the graph whole for its bound of one resource (graph_not_stored, its words): graph_uri is then absent, the overview and the slices hold it all. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units, gaps }, an edge and its site in_development true in lines the development modified in a standard object, gaps what the corpus could not read, as its index lists it: an object named there is a node with unread true, not one outside; read it with HandlerResource read. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready. In the overview a node with zero uses and zero users has slice null; the overview and the slices hold the whole graph, so a reader reads the slices it needs. A slice the store refuses whole is stored in pieces (as impact's record in pieces). In the graph a node read whole has its units by kind, counted, and a class or an interface its definition: { superclass, interfaces, public_methods }; incomplete_units the units the corpus read only in part, read as far as they go. A node is { id, type, name, in_corpus, unread? } (unread true for an object the corpus failed to read; id <TYPE> <NAME>, or the name alone where the code leaves a class and an interface apart untold); an edge is { from, to, kinds, sites }, each site a unit and its line; a site in lines the development modified in a standard object has in_development true, as its edge, while the object's node stays outside. Where the store refuses the whole graph, the run goes on and the overview says so too.",
  *   "properties": {
- *     "graph_uri": {"type": "string"},
- *     "overview_uri": {"type": "string"},
- *     "not_in_edges": {"type": "string"},
- *     "not_stored": {"type": "array"},
- *     "nodes": {"type": "integer"},
- *     "edges": {"type": "integer"},
- *     "gaps": {"type": "integer"},
- *     "routes": {"type": "array", "items": {"enum": ["library"]}},
- *     "stored_in": {"type": "string"},
- *     "resources": {"type": "array"},
- *     "next": {"type": "array"}
+ *     "summary": {
+ *       "type": "object",
+ *       "properties": {
+ *         "unread": {"type": "array"},
+ *         "graph_uri": {"type": "string"},
+ *         "overview_uri": {"type": "string"},
+ *         "not_in_edges": {"type": "string"},
+ *         "not_stored": {"type": "array"},
+ *         "nodes": {"type": "integer"},
+ *         "edges": {"type": "integer"},
+ *         "gaps": {"type": "integer"},
+ *         "routes": {"type": "array", "items": {"enum": ["library"]}},
+ *         "resources": {"type": "array"},
+ *         "next": {"type": "array"}
+ *       },
+ *       "required": ["overview_uri", "nodes", "edges", "gaps", "routes", "resources", "next"]
+ *     },
+ *     "data": {"type": "object", "properties": {"uses": {"type": "array"}}, "required": ["uses"]}
  *   },
- *   "required": ["overview_uri", "nodes", "edges", "gaps", "routes", "stored_in", "resources", "next"]
+ *   "required": ["summary", "data"]
  * }
  * @purpose Builds the dependency graph of a corpus: which object uses which, from the code of its units and their declarations.
  * @calls HandlerResource read
@@ -911,37 +918,67 @@ const overview = await call(
   0,
 );
 
-// The answer names what is stored and how to read it (README, "What a script answers").
+/**
+ * What was not read, for the head of the answer: each kind of gap once,
+ * `{ what, why }`, `what` naming all it concerns; where one kind has several
+ * reasons `why` is the first, and the gaps stored with the result hold each.
+ */
+function unreadInAnswer(gaps) {
+  const kinds = new Map();
+  for (const gap of gaps) {
+    if (!kinds.has(gap.code)) kinds.set(gap.code, { of: new Set(), reasons: new Set() });
+    const { of, reasons } = kinds.get(gap.code);
+    const name = gap.object_name ?? gap.name ?? (gap.package === undefined ? gap.transport : `package ${gap.package}`);
+    const named = gap.target ?? gap.object ?? [gap.object_type, name].filter((each) => each !== undefined && each !== null).join(' ');
+    if (named !== '') of.add([named, gap.user ?? gap.part].filter((each) => each !== undefined && each !== null).join(' / '));
+    reasons.add(gap.message);
+  }
+  return [...kinds].map(([code, { of, reasons }]) => ({
+    what: `not read or not known: ${of.size === 0 ? code.split('_').join(' ') : [...of].join(', ')}`,
+    why: `${[...reasons][0]}${reasons.size === 1 ? '' : ` (the first of ${reasons.size} reasons)`}`,
+  }));
+}
+
+/** The uses, short: each object with what it uses and how. */
+const usesBy = new Map();
+for (const { from, to, kinds } of graph.edges) usesBy.set(from, [...(usesBy.get(from) ?? []), { object: to, kinds }]);
+const usesOfObjects = [...usesBy].map(([object, uses]) => ({ object, uses }));
+
+// The answer: what was not read first, then the facts and where the parts are, beside the data (README, "What a script answers").
+const unread = unreadInAnswer(gaps);
 return {
-  not_in_edges: NOT_IN_EDGES,
-  ...whole,
-  overview_uri: overview.uri,
-  ...(notStored.length === 0 ? {} : { not_stored: notStored }),
-  nodes: graph.nodes.length,
-  edges: graph.edges.length,
-  gaps: gaps.length,
-  routes: ['library'],
-  stored_in: `Stored in ${saved.uri === undefined ? 1 : 2} resources of this session and a slice of each object; read ${overview.uri} first.`,
-  resources: [
-    {
-      uri: overview.uri,
-      holds: `the dependency graph overview: its ${graph.nodes.length} objects, each with its uses and users counted and the URI of its slice — the uses from it and to it, with their kinds and sites`,
-    },
-    ...(saved.uri === undefined
-      ? []
-      : [
-          {
-            uri: saved.uri,
-            holds: `the dependency graph, whole: ${graph.nodes.length} objects, ${graph.edges.length} uses between them, each with its kinds and sites, and the ${gaps.length} gaps of the corpus, code it could not read`,
-          },
-        ]),
-  ],
-  next: [
-    { read: overview.uri, for: 'which object uses which: read it, then the slice of the one object you need (what it uses, what uses it), not the whole graph' },
-    {
-      run: `${LIBRARY}excerpt.js`,
-      args: { index: args.index, take: [{ unit: '<a unit id it names>' }] },
-      for: 'the lines of a unit it names, each with its include and line, from the corpus — instead of reading the code again',
-    },
-  ],
+  summary: {
+    ...(unread.length === 0 ? {} : { unread }),
+    not_in_edges: NOT_IN_EDGES,
+    ...whole,
+    overview_uri: overview.uri,
+    ...(notStored.length === 0 ? {} : { not_stored: notStored }),
+    nodes: graph.nodes.length,
+    edges: graph.edges.length,
+    gaps: gaps.length,
+    routes: ['library'],
+    resources: [
+      {
+        uri: overview.uri,
+        holds: `the dependency graph overview: its ${graph.nodes.length} objects, each with its uses and users counted and the URI of its slice — the uses from it and to it, with their kinds and sites`,
+      },
+      ...(saved.uri === undefined
+        ? []
+        : [
+            {
+              uri: saved.uri,
+              holds: `the dependency graph, whole: ${graph.nodes.length} objects, ${graph.edges.length} uses between them, each with its kinds and sites, and the ${gaps.length} gaps of the corpus, code it could not read`,
+            },
+          ]),
+    ],
+    next: [
+      { read: overview.uri, for: 'which object uses which: read it, then the slice of the one object you need (what it uses, what uses it), not the whole graph' },
+      {
+        run: `${LIBRARY}excerpt.js`,
+        args: { index: args.index, take: [{ unit: '<a unit id it names>' }] },
+        for: 'the lines of a unit it names, each with its include and line, from the corpus — instead of reading the code again',
+      },
+    ],
+  },
+  data: { uses: usesOfObjects },
 };

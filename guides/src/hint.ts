@@ -261,8 +261,8 @@ function chainItem(
       '**Run a library chain in one script.** Write one script that runs the library scripts in order, passes each one’s URI to the next, and returns only a short summary and the URIs:',
       '   ```js',
       view.setKind === 'compact'
-        ? `   const run = async (uri, args) => JSON.parse((await mcp.call('${run}', { action: 'run', runs: [{ script_uri: uri, args }] })).content[0].text).runs[0].result;`
-        : `   const run = async (uri, args) => JSON.parse((await mcp.call('${run}', { script_uri: uri, args })).content[0].text).result;`,
+        ? `   const run = async (uri, args) => JSON.parse((await mcp.call('${run}', { action: 'run', runs: [{ script_uri: uri, args }] })).content[0].text).runs[0].result.summary;`
+        : `   const run = async (uri, args) => JSON.parse((await mcp.call('${run}', { script_uri: uri, args })).content[0].text).result.summary;`,
       `   const corpus = await run('${ANALYSIS}/corpus.js', { root: { type: 'PROG', name: 'ZMY_REPORT' } });`,
       `   const graph = await run('${ANALYSIS}/call-graph.js', { index: corpus.index_uri });`,
       '   return { index: corpus.index_uri, call_graph: graph.graph_uri };',

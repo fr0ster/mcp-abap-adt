@@ -26,7 +26,7 @@ import {
   SETS,
   type SetName,
 } from './parallelFixture';
-import { canonicalResources, runScript } from './quickjsRun';
+import { canonicalResources, runScript, summaryOf } from './quickjsRun';
 
 const abap = (...lines: string[]): string => `${lines.join('\n')}\n`;
 
@@ -452,7 +452,7 @@ async function corpusOf(
 ) {
   const server = new WorldServer(world);
   server.carries = carries;
-  const answer = objectOf(
+  const answer = summaryOf(
     await runScript(
       codeOf(set, 'corpus'),
       { objects: world.map(({ type, name }) => ({ type, name })) },
@@ -694,7 +694,7 @@ for (const set of SETS) {
         ['PROG', 'ZBEFORE', 'TY_ROW'],
         ['CLAS', 'ZCL_ALL', 'LCL_ONLY'],
       ] as const) {
-        const answer = objectOf(
+        const answer = summaryOf(
           await runScript(
             codeOf(set, 'corpus'),
             { root: { type, name }, namespace: 'Z', depth: 1 },
@@ -712,7 +712,7 @@ for (const set of SETS) {
     it('the graphs gain the true uses of that code and no false one', async () => {
       const { server, answer } = await corpusOf(set, WORLD);
       const graph = async (name: string) => {
-        const built = objectOf(
+        const built = summaryOf(
           await runScript(
             codeOf(set, name),
             { index: answer.index_uri ?? '' },
@@ -791,7 +791,7 @@ for (const set of SETS) {
           '8: ENDFORM.',
         ].join('\n'),
       );
-      const taken = objectOf(
+      const taken = summaryOf(
         await runScript(
           codeOf(set, 'excerpt'),
           {
@@ -814,7 +814,7 @@ for (const set of SETS) {
       for (const [at, line] of main.slice(0, 5).entries()) {
         assert.ok(excerpt?.includes(`\nZTRICKY:${at + 1} ${line}`), line);
       }
-      const graph = objectOf(
+      const graph = summaryOf(
         await runScript(
           codeOf(set, 'call-graph'),
           { index: answer.index_uri ?? '' },
@@ -833,7 +833,7 @@ for (const set of SETS) {
 
     it('the facts come from that code: the fields, the message class, the visibility; no gap but what is missing', async () => {
       const { server, answer } = await corpusOf(set, WORLD);
-      const built = objectOf(
+      const built = summaryOf(
         await runScript(
           codeOf(set, 'code-facts'),
           { index: answer.index_uri ?? '' },

@@ -37,7 +37,7 @@ import {
   type SetName,
   transportRead,
 } from './parallelFixture';
-import { canonical, runScript } from './quickjsRun';
+import { canonical, runScript, summaryOf } from './quickjsRun';
 
 /** A fixture server whose answers a case replaces, and that keeps the reads that reached it. */
 class RefusingServer extends FixtureServer {
@@ -82,7 +82,7 @@ async function run(
   args: JsonObject,
   bound?: number,
 ): Promise<JsonObject> {
-  return objectOf(await runScript(codeOf(set, name), args, server, bound));
+  return summaryOf(await runScript(codeOf(set, name), args, server, bound));
 }
 
 /** The gaps with `code`, each as an object. */

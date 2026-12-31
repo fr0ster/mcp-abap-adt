@@ -14,7 +14,7 @@ import type { JsonObject } from '../../../script-runs/src/runner/wire';
 import { shippedLibrary } from '../index';
 import { type WorldObject, WorldServer } from './fixtures/sourceWorld';
 import { listOf, objectOf } from './parallelFixture';
-import { runScript } from './quickjsRun';
+import { runScript, summaryOf } from './quickjsRun';
 
 const SETS = ['core', 'compact'] as const;
 type SetName = (typeof SETS)[number];
@@ -112,7 +112,7 @@ async function readOf(set: SetName, object: WorldObject) {
         each.group === 'analysis' && each.set === set && each.name === name,
     );
     assert.ok(script !== undefined, name);
-    return objectOf(await runScript(script.code, args, server));
+    return summaryOf(await runScript(script.code, args, server));
   };
   const stored = (uri: unknown) =>
     objectOf(JSON.parse(server.resources.get(String(uri))?.text ?? 'null'));

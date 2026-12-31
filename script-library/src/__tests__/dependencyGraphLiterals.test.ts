@@ -11,7 +11,7 @@ import { describe, it } from 'node:test';
 import { shippedLibrary } from '../index';
 import { FixtureServer } from './fixtures/analysisCorpus';
 import { storedCode } from './fixtures/storedCode';
-import { runScript } from './quickjsRun';
+import { runScript, summaryOf } from './quickjsRun';
 
 /** A program that names a class in a literal and calls a module by its name. */
 const TEXT = ["lv_class = 'ZCL_HIDDEN'.", "CALL FUNCTION 'Z_NAMED'."];
@@ -75,7 +75,9 @@ for (const set of ['core', 'compact'] as const) {
         graph_uri?: string;
         overview_uri?: string;
       } = JSON.parse(
-        JSON.stringify(await runScript(script.code, { index: INDEX }, server)),
+        JSON.stringify(
+          summaryOf(await runScript(script.code, { index: INDEX }, server)),
+        ),
       );
       const held = (uri: string | undefined): string =>
         server.resources.get(String(uri))?.text ?? '';

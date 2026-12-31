@@ -26,7 +26,7 @@ import {
   SETS,
   type SetName,
 } from './parallelFixture';
-import { runScript } from './quickjsRun';
+import { runScript, summaryOf } from './quickjsRun';
 
 /** The index of a corpus of the root, one hop, with `scope` beside the root. */
 async function indexOf(
@@ -34,7 +34,7 @@ async function indexOf(
   scope: JsonObject,
   server = new FixtureServer(),
 ): Promise<JsonObject> {
-  const answer = objectOf(
+  const answer = summaryOf(
     await runScript(
       codeOf(set, 'corpus'),
       { root: ROOT, depth: 1, ...scope },
@@ -131,17 +131,17 @@ for (const set of SETS) {
 
     it('the gap of the includes’ plug-ins counts includes, and says that whether there are any is not known', async () => {
       const index = await indexOf(set, {});
-      const messages = listOf(index.gaps)
+      const gaps = listOf(index.gaps)
         .map(objectOf)
-        .filter((gap) => gap.code === 'include_enhancements_unread')
-        .map((gap) => [gap.includes, String(gap.message)] as const);
-      assert.ok(messages.length > 0);
-      for (const [includes, message] of messages) {
+        .filter((gap) => gap.code === 'include_enhancements_unread');
+      assert.ok(gaps.length > 0);
+      for (const gap of gaps) {
+        assert.ok(Number(gap.includes) > 0);
         assert.ok(
-          message.startsWith(
-            `not read: whether source code plug-ins hook into ${includes === 1 ? 'its one include' : `its ${includes} includes`}`,
+          String(gap.message).startsWith(
+            'whether source code plug-ins hook into its includes, and which, is not known',
           ),
-          message,
+          String(gap.message),
         );
       }
     });

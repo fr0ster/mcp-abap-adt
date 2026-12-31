@@ -78,13 +78,15 @@ function examineCases(
       depth: DEPTH,
     });
     const found = member(result, 'facts');
+    // Absent where no other object of the corpus has a user.
+    const others = member(found, 'users_of_the_rest_of_the_corpus');
     const ran: Ran = {
       result,
       index: await resourceJson(started, result.index_uri),
-      rest: await resourceJson(
-        started,
-        member(member(found, 'users_of_the_rest_of_the_corpus'), 'all'),
-      ),
+      rest:
+        others === undefined
+          ? { used: [] }
+          : await resourceJson(started, member(others, 'all')),
       impactGaps: await resourceJson(
         started,
         member(member(found, 'not_known'), 'all'),

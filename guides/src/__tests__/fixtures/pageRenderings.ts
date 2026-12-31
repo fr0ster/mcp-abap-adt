@@ -266,7 +266,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'core library mcp-abap://guide/index':
     'c3de6c01d0f76a3997965bfe5e60b9e3b9ff057d40c2cb979ac0baf68b1a423c',
   'core library mcp-abap://guide/scripts':
-    '45125ca1d5640f70f0918cf3527bc738d8112ab55b5f66c08fae710437be32b3',
+    'd9b990aeacc49909e773fa8ab6b357bd48af51a6b1c2ac2db82a241a185b7729',
   'core library mcp-abap://guide/reading-much':
     'd7b215adfe42ff1021e2c1c331d1c4c5ed2d94ab4947c6454a0495f3195fe5f2',
   'core library mcp-abap://guide/tool-search':
@@ -382,7 +382,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'core-ro library mcp-abap://guide/index':
     'b8d382be3c1f905337ead82f7a141dd9183826942ea81a5177a34e97cfd411da',
   'core-ro library mcp-abap://guide/scripts':
-    '45125ca1d5640f70f0918cf3527bc738d8112ab55b5f66c08fae710437be32b3',
+    'd9b990aeacc49909e773fa8ab6b357bd48af51a6b1c2ac2db82a241a185b7729',
   'core-ro library mcp-abap://guide/reading-much':
     'd7b215adfe42ff1021e2c1c331d1c4c5ed2d94ab4947c6454a0495f3195fe5f2',
   'core-ro library mcp-abap://guide/tool-search':
@@ -466,7 +466,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'compact library mcp-abap://guide/index':
     '32b6bfa2035bffec6b84669288ca4f4d80f3e7267ed8a43d02831fad97d576cc',
   'compact library mcp-abap://guide/scripts':
-    '0e79010f40b5e0039544441a978ec55c12e86e3c113d52a1ec7ee8f0b37ac8a9',
+    '5fdec02c322953b4c9a5cd43821eddd55896dc2371c41e88a05a3f488d874870',
   'compact library mcp-abap://guide/reading-much':
     'd4e9cb29927aac1907bebc128f0e35687cc3b3ed11c282e64f39b7770a3d4acc',
   'compact library mcp-abap://guide/tool-search':
@@ -582,7 +582,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'compact-ro library mcp-abap://guide/index':
     'f46684cec73f67ac092772a515e11a9ea7e3eb799ba3b6c5e79329ea50c16493',
   'compact-ro library mcp-abap://guide/scripts':
-    '0e79010f40b5e0039544441a978ec55c12e86e3c113d52a1ec7ee8f0b37ac8a9',
+    '5fdec02c322953b4c9a5cd43821eddd55896dc2371c41e88a05a3f488d874870',
   'compact-ro library mcp-abap://guide/reading-much':
     'd4e9cb29927aac1907bebc128f0e35687cc3b3ed11c282e64f39b7770a3d4acc',
   'compact-ro library mcp-abap://guide/tool-search':
@@ -666,7 +666,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny library mcp-abap://guide/index':
     '00ae2c2df2a8578b2a0da3aafe47ff2a8fcd117ace0874da7a1f51b38306e9b6',
   'tiny library mcp-abap://guide/scripts':
-    '45125ca1d5640f70f0918cf3527bc738d8112ab55b5f66c08fae710437be32b3',
+    'd9b990aeacc49909e773fa8ab6b357bd48af51a6b1c2ac2db82a241a185b7729',
   'tiny library mcp-abap://guide/reading-much':
     '9402ba2c9d2d3c1b278a10bb9cc644b5a0ca69babbd0509bdeac300122e043d0',
   'tiny library mcp-abap://guide/tool-search':
@@ -2058,7 +2058,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-ro library mcp-abap://guide/index':
     '1433359b93274432dfc16e00e0a7e6465bbbef7413716949bd2b0e0997b95a4d',
   'tiny-ro library mcp-abap://guide/scripts':
-    '45125ca1d5640f70f0918cf3527bc738d8112ab55b5f66c08fae710437be32b3',
+    'd9b990aeacc49909e773fa8ab6b357bd48af51a6b1c2ac2db82a241a185b7729',
   'tiny-ro library mcp-abap://guide/reading-much':
     '9402ba2c9d2d3c1b278a10bb9cc644b5a0ca69babbd0509bdeac300122e043d0',
   'tiny-ro library mcp-abap://guide/tool-search':
@@ -2922,7 +2922,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http library mcp-abap://guide/index':
     '00ae2c2df2a8578b2a0da3aafe47ff2a8fcd117ace0874da7a1f51b38306e9b6',
   'tiny-http library mcp-abap://guide/scripts':
-    '45125ca1d5640f70f0918cf3527bc738d8112ab55b5f66c08fae710437be32b3',
+    'd9b990aeacc49909e773fa8ab6b357bd48af51a6b1c2ac2db82a241a185b7729',
   'tiny-http library mcp-abap://guide/reading-much':
     '9402ba2c9d2d3c1b278a10bb9cc644b5a0ca69babbd0509bdeac300122e043d0',
   'tiny-http library mcp-abap://guide/tool-search':
@@ -4314,7 +4314,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http-ro library mcp-abap://guide/index':
     '1433359b93274432dfc16e00e0a7e6465bbbef7413716949bd2b0e0997b95a4d',
   'tiny-http-ro library mcp-abap://guide/scripts':
-    '45125ca1d5640f70f0918cf3527bc738d8112ab55b5f66c08fae710437be32b3',
+    'd9b990aeacc49909e773fa8ab6b357bd48af51a6b1c2ac2db82a241a185b7729',
   'tiny-http-ro library mcp-abap://guide/reading-much':
     '9402ba2c9d2d3c1b278a10bb9cc644b5a0ca69babbd0509bdeac300122e043d0',
   'tiny-http-ro library mcp-abap://guide/tool-search':

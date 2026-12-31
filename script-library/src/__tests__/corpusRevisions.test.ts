@@ -17,7 +17,7 @@ import {
 import { declareSystemKind } from '../../../src/lib/systemKind';
 import { FixtureServer } from './fixtures/analysisCorpus';
 import { codeOf, objectOf, SETS } from './parallelFixture';
-import { runScript } from './quickjsRun';
+import { runScript, summaryOf } from './quickjsRun';
 
 const PROGRAMS = '/sap/bc/adt/programs/programs/';
 const SHARED = '/sap/bc/adt/programs/includes/zshared/source/main';
@@ -104,7 +104,7 @@ for (const set of SETS) {
   describe(`analysis/${set}: an include that changes during the run`, () => {
     it('each report holds its units and the code outside them from one revision', async () => {
       const server = new FixtureServer(changingInclude());
-      const answer = objectOf(
+      const answer = summaryOf(
         await runScript(
           codeOf(set, 'corpus'),
           {
@@ -118,7 +118,7 @@ for (const set of SETS) {
         ),
       );
       assert.equal(answer.objects, 2, JSON.stringify(answer));
-      assert.equal(answer.unread, 0);
+      assert.equal(answer.objects_unread, 0);
       assert.deepEqual(sharedLines(server, 'ZRA'), [
         '1: * shared',
         '2: FORM f.',

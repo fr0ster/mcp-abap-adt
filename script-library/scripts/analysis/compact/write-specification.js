@@ -52,82 +52,37 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "What a specification is written from. facts, the overview explain-development answers (what it is, what it consists of, its entry points, what it uses, its enhancements, what is not known); tables, the code facts — their overview_uri to read first, facts_uri, gaps_uri, the rows by table and the evidence of how far they go; the URIs of the corpus and both graphs; runs (how many stages finished), counts and gaps by stage, failed (each stage that failed with its error: its URIs are absent, the others' stand; where explain-development fails, its error is the whole answer; code-facts with state not run where explain-development read no corpus index) and runs_uri, the record of the runs; system, the SAP system the runs reached. The source stays in the corpus's resources, and the conclusions — purpose, business rules — are the reader's. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on.",
+ *   "description": "{ summary, data }. data: objects, those of the corpus by role, and beside it the rows of each table of facts that has any, by the table's name. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. What a specification is written from. facts, the overview explain-development answers (what it is, what it consists of, its entry points, what it uses, its enhancements, what is not known); tables, the code facts — their overview_uri to read first, facts_uri, gaps_uri, the rows by table and the evidence of how far they go; the URIs of the corpus and both graphs; runs (how many stages finished), counts and gaps by stage, failed (each stage that failed with its error: its URIs are absent, the others' stand; where explain-development fails, its error is the whole answer; code-facts with state not run where explain-development read no corpus index) and runs_uri, the record of the runs; system, the SAP system the runs reached. The source stays in the corpus's resources, and the conclusions — purpose, business rules — are the reader's. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on.",
  *   "properties": {
- *     "facts": {
+ *     "summary": {
  *       "type": "object",
- *       "description": "The facts explain-development answers, as it answers them."
+ *       "properties": {
+ *         "unread": {"type": "array"},
+ *         "facts": {"type": "object", "description": "The facts explain-development answers, as it answers them."},
+ *         "tables": {"type": "object", "description": "The code facts: overview_uri, facts_uri, gaps_uri where something is missing, rows (the rows by table) and evidence (what the run established and where its knowledge ends)."},
+ *         "index_uri": {"type": "string"},
+ *         "overview_uri": {"type": "string"},
+ *         "candidates_uri": {"type": "string"},
+ *         "call_graph_uri": {"type": "string"},
+ *         "call_overview_uri": {"type": "string"},
+ *         "dependency_graph_uri": {"type": "string"},
+ *         "dependency_overview_uri": {"type": "string"},
+ *         "development_uri": {"type": "string", "description": "The development inventory, with packages."},
+ *         "runs": {"type": "integer"},
+ *         "failed": {"type": "array", "description": "Only where a stage failed or was not run: each { script, args, state, stopped_by, error }; its URIs are absent, the other stages' stand."},
+ *         "gaps": {"type": "object", "description": "How many gaps each stage states, by script: what it could not read; the gaps themselves are in its resource."},
+ *         "counts": {"type": "object"},
+ *         "runs_uri": {"type": "string"},
+ *         "system": {"type": "string"},
+ *         "routes": {"type": "array", "items": {"enum": ["library"]}},
+ *         "resources": {"type": "array"},
+ *         "next": {"type": "array"}
+ *       },
+ *       "required": ["runs", "counts", "gaps", "runs_uri", "routes", "resources", "next"]
  *     },
- *     "tables": {
- *       "type": "object",
- *       "description": "The code facts: overview_uri, facts_uri, gaps_uri where something is missing, rows (the rows by table) and evidence (what the run established and where its knowledge ends)."
- *     },
- *     "index_uri": {
- *       "type": "string"
- *     },
- *     "overview_uri": {
- *       "type": "string"
- *     },
- *     "candidates_uri": {
- *       "type": "string"
- *     },
- *     "call_graph_uri": {
- *       "type": "string"
- *     },
- *     "call_overview_uri": {
- *       "type": "string"
- *     },
- *     "dependency_graph_uri": {
- *       "type": "string"
- *     },
- *     "dependency_overview_uri": {
- *       "type": "string"
- *     },
- *     "development_uri": {
- *       "type": "string",
- *       "description": "The development inventory, with packages."
- *     },
- *     "runs": {
- *       "type": "integer"
- *     },
- *     "failed": {
- *       "type": "array",
- *       "description": "Only where a stage failed or was not run: each { script, args, state, stopped_by, error }; its URIs are absent, the other stages' stand."
- *     },
- *     "gaps": {
- *       "type": "object",
- *       "description": "How many gaps each stage states, by script: what it could not read; the gaps themselves are in its resource."
- *     },
- *     "counts": {
- *       "type": "object"
- *     },
- *     "runs_uri": {
- *       "type": "string"
- *     },
- *     "system": {
- *       "type": "string"
- *     },
- *     "routes": {"type": "array", "items": {"enum": ["library"]}},
- *     "stored_in": {
- *       "type": "string"
- *     },
- *     "resources": {
- *       "type": "array"
- *     },
- *     "next": {
- *       "type": "array"
- *     }
+ *     "data": {"type": "object", "properties": {"objects": {"type": "array"}}, "required": ["objects"]}
  *   },
- *   "required": [
- *     "runs",
- *     "counts",
- *     "gaps",
- *     "runs_uri",
- *     "routes",
- *     "stored_in",
- *     "resources",
- *     "next"
- *   ]
+ *   "required": ["summary", "data"]
  * }
  * @purpose Reads the code of an object, packages or a transport and tells what it is, uses, asks for, reads, writes, checks, calls and puts out.
  * @calls HandlerScript run
@@ -155,6 +110,8 @@ function textOf(answer) {
 
 /** The runs made, in order: each script's URI, its args and its answer. */
 const made = [];
+/** The data of the runs: the objects of the corpus and the rows of the tables. */
+const data = {};
 /** The runs that failed or could not be made: each script's URI, its args, how it ended and its error. */
 const failed = [];
 /** The SAP system the runs reached, where one named it. */
@@ -184,8 +141,10 @@ async function run(name, input) {
     return undefined;
   }
   if (system === undefined && typeof ran.system === 'string') system = ran.system;
-  made.push({ script, args: input, answer: ran.result });
-  return ran.result;
+  // The record keeps the summary alone: the data is in the resources it names.
+  made.push({ script, args: input, answer: ran.result.summary });
+  Object.assign(data, ran.result.data);
+  return ran.result.summary;
 }
 
 /** An answer's counts: its numbers, and its objects of numbers (rows by table). */
@@ -274,7 +233,7 @@ for (const each of [...explained.resources, ...(facts?.resources ?? [])]) {
 }
 resources.push({
   uri: record,
-  holds: `the record of the ${made.length} runs of this specification: each script with its args and its answer${failed.length > 0 ? `, and of the ${failed.length} that failed, with the error` : ''}`,
+  holds: `the record of the ${made.length} runs of this specification: each script with its args and the summary of its answer${failed.length > 0 ? `, and of the ${failed.length} that failed, with the error` : ''}`,
 });
 
 const next = [];
@@ -290,7 +249,7 @@ for (const { script, args: input, state } of failed) {
   if (state === 'not run') continue;
   next.push({ run: script, args: input, for: `the part this answer lacks: its run ended ${state}` });
 }
-next.push({ read: record, for: 'the runs of this specification, each script with its args and its whole answer' });
+next.push({ read: record, for: 'the runs of this specification, each script with its args and the summary of its answer' });
 
 const counts = { ...explained.counts };
 const gaps = { ...explained.gaps };
@@ -299,29 +258,37 @@ if (facts !== undefined) {
   if (facts.gaps > 0) gaps['code-facts'] = facts.gaps;
 }
 const allFailed = [...(explained.failed ?? []), ...failed];
+/** What the stages did not read, each once; first the stages that failed here. */
+const unread = [
+  ...failed.map(({ script, state }) => ({ what: `not read: what ${script} answers`, why: `its run ended ${state}` })),
+  ...new Map([...(explained.unread ?? []), ...(facts?.unread ?? [])].map((each) => [each.what, each])).values(),
+];
 
 return {
-  ...(explained.facts === undefined ? {} : { facts: explained.facts }),
-  ...(facts === undefined
-    ? {}
-    : {
-        tables: {
-          overview_uri: facts.overview_uri,
-          facts_uri: facts.facts_uri,
-          ...(facts.gaps_uri === undefined ? {} : { gaps_uri: facts.gaps_uri }),
-          rows: facts.counts,
-          evidence: facts.evidence,
-        },
-      }),
-  ...Object.fromEntries(EXPLAIN_URIS.filter((key) => explained[key] !== undefined).map((key) => [key, explained[key]])),
-  runs: explained.runs + (facts === undefined ? 0 : 1),
-  ...(allFailed.length > 0 ? { failed: allFailed } : {}),
-  counts,
-  gaps,
-  runs_uri: record,
-  ...(system === undefined ? {} : { system }),
-  routes: ['library'],
-  stored_in: `Stored in ${resources.length} resources of this session; read ${first} first.`,
-  resources,
-  next,
+  summary: {
+    ...(unread.length === 0 ? {} : { unread }),
+    ...(explained.facts === undefined ? {} : { facts: explained.facts }),
+    ...(facts === undefined
+      ? {}
+      : {
+          tables: {
+            overview_uri: facts.overview_uri,
+            facts_uri: facts.facts_uri,
+            ...(facts.gaps_uri === undefined ? {} : { gaps_uri: facts.gaps_uri }),
+            rows: facts.counts,
+            evidence: facts.evidence,
+          },
+        }),
+    ...Object.fromEntries(EXPLAIN_URIS.filter((key) => explained[key] !== undefined).map((key) => [key, explained[key]])),
+    runs: explained.runs + (facts === undefined ? 0 : 1),
+    ...(allFailed.length > 0 ? { failed: allFailed } : {}),
+    counts,
+    gaps,
+    runs_uri: record,
+    ...(system === undefined ? {} : { system }),
+    routes: ['library'],
+    resources,
+    next,
+  },
+  data,
 };

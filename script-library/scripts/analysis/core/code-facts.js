@@ -24,20 +24,27 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URIs of the tables, their counts and how far they go (evidence). overview_uri, to read first: each table with its URI, its rows and their kinds, and per object how many rows of each table it has, its database tables by access, authorization objects and message classes. Each table is a resource of its own, { corpus, table, columns, macros, rows }, one row a line, absent where it has no row: inputs, data, fields, messages, authorizations, external_calls, function_calls, enhancement_calls, outputs, flow, conditions, screens. Every row has object, unit, include, line and code, the statement as written (of a chain, its keyword and the one part), in_development: true on a line the development modified in a standard object, then the table's own columns, which `columns` explains; dynamic: true where a name is held in a variable, the name then null; macro where the statement stands in a macro's definition, the places that call the macro under `macros`. A row of fields is a field of a table the code names, with what the dictionary says of it and every place that names it. facts_uri: the same list of tables with every macro, for a script. gaps_uri, where something is missing: what and why — code the corpus does not hold, a database write whose table the code alone cannot prove, a message without a known class, a BAdI the code does not name, a text, message class or table SAP did not answer, with SAP's message. counts: the rows by table. resources lists each resource with a line saying what it holds, and next the steps that read on. The corpus holds every line of the sources it read, the code outside events, FORMs, modules, function modules and methods as units of level declarations; where a source went unread, its selection screen, macros or REPORT statement with its MESSAGE-ID give zero rows, and the gap code_outside_units names the lines and the includes left out. The other gaps: a write that is unproven, a message whose class is unknown, native SQL, a class whose definition is outside the corpus (the parameters of its methods have visibility null, those of a public method public), and the corpus's own. Where SAP refuses a read, leaves it unserved or lacks such a text, message or field, the row stays, its text or description null, and the gap (texts_unread, text_missing, fields_unread, field_unknown) has SAP's message and the places named_at; a CDS view's fields are among what SAP leaves unserved.",
+ *   "description": "{ summary, data }. data: the rows of each table that has any, by the table's name. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The URIs of the tables, their counts and how far they go (evidence). overview_uri, to read first: each table with its URI, its rows and their kinds, and per object how many rows of each table it has, its database tables by access, authorization objects and message classes. Each table is a resource of its own, { corpus, table, columns, macros, rows }, one row a line, absent where it has no row: inputs, data, fields, messages, authorizations, external_calls, function_calls, enhancement_calls, outputs, flow, conditions, screens. Every row has object, unit, include, line and code, the statement as written (of a chain, its keyword and the one part), in_development: true on a line the development modified in a standard object, then the table's own columns, which `columns` explains; dynamic: true where a name is held in a variable, the name then null; macro where the statement stands in a macro's definition, the places that call the macro under `macros`. A row of fields is a field of a table the code names, with what the dictionary says of it and every place that names it. facts_uri: the same list of tables with every macro, for a script. gaps_uri, where something is missing: what and why — code the corpus does not hold, a database write whose table the code alone cannot prove, a message without a known class, a BAdI the code does not name, a text, message class or table SAP did not answer, with SAP's message. counts: the rows by table. resources lists each resource with a line saying what it holds, and next the steps that read on. The corpus holds every line of the sources it read, the code outside events, FORMs, modules, function modules and methods as units of level declarations; where a source went unread, its selection screen, macros or REPORT statement with its MESSAGE-ID give zero rows, and the gap code_outside_units names the lines and the includes left out. The other gaps: a write that is unproven, a message whose class is unknown, native SQL, a class whose definition is outside the corpus (the parameters of its methods have visibility null, those of a public method public), and the corpus's own. Where SAP refuses a read, leaves it unserved or lacks such a text, message or field, the row stays, its text or description null, and the gap (texts_unread, text_missing, fields_unread, field_unknown) has SAP's message and the places named_at; a CDS view's fields are among what SAP leaves unserved.",
  *   "properties": {
- *     "evidence": {"type": "string", "description": "What the run established, from its own counts: what is missing first, the code read, the rows found, and where its knowledge ends."},
- *     "overview_uri": {"type": "string"},
- *     "facts_uri": {"type": "string"},
- *     "gaps_uri": {"type": "string"},
- *     "counts": {"type": "object"},
- *     "gaps": {"type": "integer"},
- *     "routes": {"type": "array", "items": {"enum": ["adt", "library"]}},
- *     "stored_in": {"type": "string"},
- *     "resources": {"type": "array"},
- *     "next": {"type": "array"}
+ *     "summary": {
+ *       "type": "object",
+ *       "properties": {
+ *         "unread": {"type": "array"},
+ *         "evidence": {"type": "string", "description": "What the run established, from its own counts: what is missing first, the code read, the rows found, and where its knowledge ends."},
+ *         "overview_uri": {"type": "string"},
+ *         "facts_uri": {"type": "string"},
+ *         "gaps_uri": {"type": "string"},
+ *         "counts": {"type": "object"},
+ *         "gaps": {"type": "integer"},
+ *         "routes": {"type": "array", "items": {"enum": ["adt", "library"]}},
+ *         "resources": {"type": "array"},
+ *         "next": {"type": "array"}
+ *       },
+ *       "required": ["evidence", "overview_uri", "facts_uri", "counts", "gaps", "routes", "resources", "next"]
+ *     },
+ *     "data": {"type": "object"}
  *   },
- *   "required": ["evidence", "overview_uri", "facts_uri", "counts", "gaps", "routes", "stored_in", "resources", "next"]
+ *   "required": ["summary", "data"]
  * }
  * @purpose Determines from a corpus's code what it asks for, reads, writes, checks, calls and puts out: one table of each, everything with its place.
  * @calls ReadResource
@@ -3130,33 +3137,58 @@ function evidenceOf() {
   return said.join(' ');
 }
 
-// The answer names what is stored and how to read it (README, "What a script answers").
+/**
+ * What was not read, for the head of the answer: each kind of gap once,
+ * `{ what, why }`, `what` naming all it concerns; where one kind has several
+ * reasons `why` is the first, and the gaps stored with the result hold each.
+ */
+function unreadInAnswer(gaps) {
+  const kinds = new Map();
+  for (const gap of gaps) {
+    if (!kinds.has(gap.code)) kinds.set(gap.code, { of: new Set(), reasons: new Set() });
+    const { of, reasons } = kinds.get(gap.code);
+    const name = gap.object_name ?? gap.name ?? (gap.package === undefined ? gap.transport : `package ${gap.package}`);
+    const named = gap.target ?? gap.object ?? [gap.object_type, name].filter((each) => each !== undefined && each !== null).join(' ');
+    if (named !== '') of.add([named, gap.user ?? gap.part].filter((each) => each !== undefined && each !== null).join(' / '));
+    reasons.add(gap.message);
+  }
+  return [...kinds].map(([code, { of, reasons }]) => ({
+    what: `not read or not known: ${of.size === 0 ? code.split('_').join(' ') : [...of].join(', ')}`,
+    why: `${[...reasons][0]}${reasons.size === 1 ? '' : ` (the first of ${reasons.size} reasons)`}`,
+  }));
+}
+
+// The answer: what was not read first, then the facts and where the parts are, beside the data (README, "What a script answers").
 const overviewHolds = `the overview: ${some(tables.length, 'table')} of facts, each with its URI and its rows by kind, and the ${some(perObject.length, 'object')} with their counts, database tables and authorization objects`;
 const factsHolds = `for a script: the same tables with their URIs and columns, and ${some(macros.length, 'macro')} with the places that call each`;
 const gapsHolds = `the ${some(gaps.length, 'gap')}: what is missing and why`;
+const unread = unreadInAnswer(gaps);
 return {
-  evidence: evidenceOf(),
-  overview_uri: overviewUri,
-  facts_uri: factsUri,
-  ...(gapsUri === undefined ? {} : { gaps_uri: gapsUri }),
-  counts,
-  gaps: gaps.length,
-  routes: reads.length === 0 ? ['library'] : ['adt', 'library'],
-  stored_in: `Stored in ${tables.length + 2 + (gapsUri === undefined ? 0 : 1)} resources of this session; read ${overviewUri} first.`,
-  resources: [
-    { uri: overviewUri, holds: overviewHolds },
-    ...tables.map(({ table, uri, rows }) => ({ uri, holds: `${table}, ${some(rows, 'row')}: ${HOLDS[table]}` })),
-    ...(gapsUri === undefined ? [] : [{ uri: gapsUri, holds: gapsHolds }]),
-    { uri: factsUri, holds: factsHolds },
-  ],
-  next: [
-    { read: overviewUri, for: 'which facts there are and where: read it, then the tables you need; each row has the statement with its include and line, so the code is not read again' },
-    ...(gapsUri === undefined ? [] : [{ read: gapsUri, for: 'what the tables lack and why, texts and fields SAP did not answer among it: the lines of code the corpus does not hold are read from SAP by their include' }]),
-    {
-      run: `${LIBRARY}excerpt.js`,
-      args: { index: args.index, take: [{ include: '<the include of a row>', from: '<a line>', to: '<a line>' }], format: 'lines' },
-      for: 'the code around a row, where its statement alone does not say enough',
-    },
-    { run: `${LIBRARY}call-graph.js`, args: { index: args.index }, for: 'which unit calls which, methods among them' },
-  ],
+  summary: {
+    ...(unread.length === 0 ? {} : { unread }),
+    evidence: evidenceOf(),
+    overview_uri: overviewUri,
+    facts_uri: factsUri,
+    ...(gapsUri === undefined ? {} : { gaps_uri: gapsUri }),
+    counts,
+    gaps: gaps.length,
+    routes: reads.length === 0 ? ['library'] : ['adt', 'library'],
+    resources: [
+      { uri: overviewUri, holds: overviewHolds },
+      ...tables.map(({ table, uri, rows }) => ({ uri, holds: `${table}, ${some(rows, 'row')}: ${HOLDS[table]}` })),
+      ...(gapsUri === undefined ? [] : [{ uri: gapsUri, holds: gapsHolds }]),
+      { uri: factsUri, holds: factsHolds },
+    ],
+    next: [
+      { read: overviewUri, for: 'which facts there are and where: read it, then the tables you need; each row has the statement with its include and line, so the code is not read again' },
+      ...(gapsUri === undefined ? [] : [{ read: gapsUri, for: 'what the tables lack and why, texts and fields SAP did not answer among it: the lines of code the corpus does not hold are read from SAP by their include' }]),
+      {
+        run: `${LIBRARY}excerpt.js`,
+        args: { index: args.index, take: [{ include: '<the include of a row>', from: '<a line>', to: '<a line>' }], format: 'lines' },
+        for: 'the code around a row, where its statement alone does not say enough',
+      },
+      { run: `${LIBRARY}call-graph.js`, args: { index: args.index }, for: 'which unit calls which, methods among them' },
+    ],
+  },
+  data: Object.fromEntries(filled.map((table) => [table, rowsOf[table]])),
 };

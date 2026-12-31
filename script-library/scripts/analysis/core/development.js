@@ -17,20 +17,27 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URI of the development resource and its counts — members by kind (own, enhancement, modification), foreign modifications at the boundary, the marks found, counted and dropped by rule (not in the system, another development's), and the requests whose standard objects carry no counted modification (a patch: one entry per request, not a gap per object). The resource is JSON { name, development, members, boundary, markers, dropped_requests, requests_checked, request_entries, modified_sources, source_outcomes, gaps }; give its URI to corpus, impact or a graph as development. It is the development as it was when this ran: after a change in the system, run development again. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready. Each entry of dropped_requests names the request, how many of its standard objects there are and were dropped, whether all were, and why: no_marks, patch_marks, foreign_marks, unread_marks, marks_not_read (an entry other than an include or a program), read_failed (its source was refused, a gap that names it; corpus reads it again). modified_sources holds each modified source with the code of its blocks, source_outcomes what each source read came to; markers counts the marks found, counted, and dropped by each rule. corpus and impact carry its gaps on as their own. gaps names what is unread, by its code: package_unread, contents_unread (a package SAP refused to list), not_loaded (a node of a package SAP listed and left unloaded), transport_unread, incomplete_object (an entry of a request that lacks its name or type), function_group_unread (a function module of a request whose group stayed unfound), versions_unread, package_lookup_failed (the root's package lookup failed), read_failed (a modified source), enhancement_unread, enhancement_objects_unread and modifications_unknown: a development given by packages or a namespace with zero known transport requests — modifications are found through the entries of its requests alone, so give transports.",
+ *   "description": "{ summary, data }. data: { members, boundary }: each object with its kind and package, a modification with its blocks. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The URI of the development resource and its counts — members by kind (own, enhancement, modification), foreign modifications at the boundary, the marks found, counted and dropped by rule (not in the system, another development's), and the requests whose standard objects carry no counted modification (a patch: one entry per request, not a gap per object). The resource is JSON { name, development, members, boundary, markers, dropped_requests, requests_checked, request_entries, modified_sources, source_outcomes, gaps }; give its URI to corpus, impact or a graph as development. It is the development as it was when this ran: after a change in the system, run development again. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready. Each entry of dropped_requests names the request, how many of its standard objects there are and were dropped, whether all were, and why: no_marks, patch_marks, foreign_marks, unread_marks, marks_not_read (an entry other than an include or a program), read_failed (its source was refused, a gap that names it; corpus reads it again). modified_sources holds each modified source with the code of its blocks, source_outcomes what each source read came to; markers counts the marks found, counted, and dropped by each rule. corpus and impact carry its gaps on as their own. gaps names what is unread, by its code: package_unread, contents_unread (a package SAP refused to list), not_loaded (a node of a package SAP listed and left unloaded), transport_unread, incomplete_object (an entry of a request that lacks its name or type), function_group_unread (a function module of a request whose group stayed unfound), versions_unread, package_lookup_failed (the root's package lookup failed), read_failed (a modified source), enhancement_unread, enhancement_objects_unread and modifications_unknown: a development given by packages or a namespace with zero known transport requests — modifications are found through the entries of its requests alone, so give transports.",
  *   "properties": {
- *     "development_uri": {"type": "string"},
- *     "members": {"type": "object"},
- *     "boundary": {"type": "integer"},
- *     "markers": {"type": "object"},
- *     "dropped_requests": {"type": "integer"},
- *     "gaps": {"type": "integer"},
- *     "routes": {"type": "array", "items": {"enum": ["adt"]}},
- *     "stored_in": {"type": "string"},
- *     "resources": {"type": "array"},
- *     "next": {"type": "array"}
+ *     "summary": {
+ *       "type": "object",
+ *       "properties": {
+ *         "unread": {"type": "array"},
+ *         "development_uri": {"type": "string"},
+ *         "members": {"type": "object"},
+ *         "boundary": {"type": "integer"},
+ *         "markers": {"type": "object"},
+ *         "dropped_requests": {"type": "integer"},
+ *         "gaps": {"type": "integer"},
+ *         "routes": {"type": "array", "items": {"enum": ["adt"]}},
+ *         "resources": {"type": "array"},
+ *         "next": {"type": "array"}
+ *       },
+ *       "required": ["development_uri", "members", "boundary", "markers", "dropped_requests", "gaps", "routes", "resources", "next"]
+ *     },
+ *     "data": {"type": "object", "properties": {"members": {"type": "array"}, "boundary": {"type": "array"}}, "required": ["members", "boundary"]}
  *   },
- *   "required": ["development_uri", "members", "boundary", "markers", "dropped_requests", "gaps", "routes", "stored_in", "resources", "next"]
+ *   "required": ["summary", "data"]
  * }
  * @purpose Computes a development from a root or packages: its packages, namespace, transports and members, modifications included.
  * @calls GetPackageContents
@@ -1116,33 +1123,58 @@ const saved = await call(
   0,
 );
 
-// The answer names what is stored and how to read it (README, "What a script answers").
+/**
+ * What was not read, for the head of the answer: each kind of gap once,
+ * `{ what, why }`, `what` naming all it concerns; where one kind has several
+ * reasons `why` is the first, and the gaps stored with the result hold each.
+ */
+function unreadInAnswer(gaps) {
+  const kinds = new Map();
+  for (const gap of gaps) {
+    if (!kinds.has(gap.code)) kinds.set(gap.code, { of: new Set(), reasons: new Set() });
+    const { of, reasons } = kinds.get(gap.code);
+    const name = gap.object_name ?? gap.name ?? (gap.package === undefined ? gap.transport : `package ${gap.package}`);
+    const named = gap.target ?? gap.object ?? [gap.object_type, name].filter((each) => each !== undefined && each !== null).join(' ');
+    if (named !== '') of.add([named, gap.user ?? gap.part].filter((each) => each !== undefined && each !== null).join(' / '));
+    reasons.add(gap.message);
+  }
+  return [...kinds].map(([code, { of, reasons }]) => ({
+    what: `not read or not known: ${of.size === 0 ? code.split('_').join(' ') : [...of].join(', ')}`,
+    why: `${[...reasons][0]}${reasons.size === 1 ? '' : ` (the first of ${reasons.size} reasons)`}`,
+  }));
+}
+
+// The answer: what was not read first, then the facts and where the parts are, beside the data (README, "What a script answers").
+const unread = unreadInAnswer(gaps);
 return {
-  development_uri: saved.uri,
-  members: byKind,
-  boundary: boundary.length,
-  markers,
-  dropped_requests: droppedRequests.length,
-  gaps: gaps.length,
-  routes: ['adt'],
-  stored_in: `Stored in 1 resources of this session; read ${saved.uri} first.`,
-  resources: [
-    {
-      uri: saved.uri,
-      holds: `the development: its packages, requests and namespace, its members by kind (${Object.entries(byKind).map(([kind, count]) => `${count} ${kind}`).join(', ')}), ${boundary.length} at its boundary, ${gaps.length} gaps`,
-    },
-  ],
-  next: [
-    {
-      run: `${LIBRARY}corpus.js`,
-      args: { development: saved.uri },
-      for: 'the code of its members, read once into resources',
-    },
-    {
-      run: `${LIBRARY}impact.js`,
-      args: { development: saved.uri, targets: [{ type: '<type>', name: '<name>' }] },
-      for: 'what inside and at the edge of the development uses a target',
-    },
-    { read: saved.uri, for: 'its members, each with its kind and package' },
-  ],
+  summary: {
+    ...(unread.length === 0 ? {} : { unread }),
+    development_uri: saved.uri,
+    members: byKind,
+    boundary: boundary.length,
+    markers,
+    dropped_requests: droppedRequests.length,
+    gaps: gaps.length,
+    routes: ['adt'],
+    resources: [
+      {
+        uri: saved.uri,
+        holds: `the development: its packages, requests and namespace, its members by kind (${Object.entries(byKind).map(([kind, count]) => `${count} ${kind}`).join(', ')}), ${boundary.length} at its boundary, ${gaps.length} gaps`,
+      },
+    ],
+    next: [
+      {
+        run: `${LIBRARY}corpus.js`,
+        args: { development: saved.uri },
+        for: 'the code of its members, read once into resources',
+      },
+      {
+        run: `${LIBRARY}impact.js`,
+        args: { development: saved.uri, targets: [{ type: '<type>', name: '<name>' }] },
+        for: 'what inside and at the edge of the development uses a target',
+      },
+      { read: saved.uri, for: 'its members, each with its kind and package' },
+    ],
+  },
+  data: { members: listed, boundary },
 };

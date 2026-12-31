@@ -9,7 +9,7 @@ import type {
   JsonValue,
 } from '../../../../script-runs/src/runner/wire';
 import { shippedLibrary } from '../../index';
-import { runScript } from '../quickjsRun';
+import { runScript, summaryOf } from '../quickjsRun';
 import { FixtureServer } from './analysisCorpus';
 import { storedCode } from './storedCode';
 
@@ -152,7 +152,7 @@ export async function factsOf(
   scope?: JsonObject,
 ): Promise<Facts> {
   const index = seeded(server, corpus, gaps, scope);
-  const answer = (await runScript(codeOf(set), { index }, server)) as Row;
+  const answer = summaryOf(await runScript(codeOf(set), { index }, server));
   const stored = (uri: JsonValue | undefined): Row => {
     const text = server.resources.get(String(uri))?.text;
     assert.ok(text !== undefined, `${String(uri)} is stored`);

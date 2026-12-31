@@ -34,9 +34,9 @@ export const LAUNCH_PARAGRAPHS: { readonly [C in PromptClient]: string } = {
   claude:
     "Launch: make the call of step 1 once, with wait absent; it waits until the run ends and answers with the result: do not call the tool again and do not poll the run. Claude Code's per-tool time limit bounds that wait, and a call cut by it stops its run: where the work may take longer than the limit, split it into smaller runs that each fit, one call per run.",
   codex:
-    "Launch: hand the call of step 1 to a subagent and go on; the subagent makes that one call, which waits until the run ends, does whatever reading of the stored resources it was asked to do, and returns the run's answer as it came — stored_in with the index URI, resources with each URI and its one-line description, and next — so whoever needs them knows them. Codex needs subagents enabled (`[agents] enabled = true` in config.toml) and this server's `tool_timeout_sec` above the run's time: a call cut by the limit stops its run.",
+    "Launch: hand the call of step 1 to a subagent and go on; the subagent makes that one call, which waits until the run ends, does whatever reading of the stored resources it was asked to do, and returns the run's answer as it came — unread, the URIs, resources with each URI and its one-line description, and next — so whoever needs them knows them. Codex needs subagents enabled (`[agents] enabled = true` in config.toml) and this server's `tool_timeout_sec` above the run's time: a call cut by the limit stops its run.",
   antigravity:
-    "Launch: hand the call of step 1 to a subagent (`invoke_subagent`); the subagent makes that one call, which waits until the run ends, does whatever reading of the stored resources it was asked to do, and returns the run's answer as it came — stored_in with the index URI, resources with each URI and its one-line description, and next — so whoever needs them knows them. Antigravity needs this server's `timeoutSeconds` in mcp_config.json above the run's time: a call cut by the limit stops its run.",
+    "Launch: hand the call of step 1 to a subagent (`invoke_subagent`); the subagent makes that one call, which waits until the run ends, does whatever reading of the stored resources it was asked to do, and returns the run's answer as it came — unread, the URIs, resources with each URI and its one-line description, and next — so whoever needs them knows them. Antigravity needs this server's `timeoutSeconds` in mcp_config.json above the run's time: a call cut by the limit stops its run.",
   other:
     "Launch: make the call of step 1 once; it waits until the run ends and answers with the result. Your client's per-tool time limit bounds that wait, and a call cut by it stops its run: where the work may take longer than the limit, split it into smaller runs that each fit, one call per run.",
 };
@@ -71,11 +71,11 @@ export function scriptRunParagraph(client: PromptClient): string {
  * the stored resources read from the run's index.
  */
 export const READ_PARAGRAPH =
-  "Read: whoever needs what the run stored reads it instead of reading the code again. The run's answer — stored_in, resources and next — names the resources it wrote; list them with ListResources and read each one needed with ReadResource, the index or overview first, then the resources it points to.";
+  "Read: whoever needs what the run stored reads it instead of reading the code again. The run's answer — in its summary unread, what was not read, then resources and next — names the resources it wrote; list them with ListResources and read each one needed with ReadResource, the index or overview first, then the resources it points to.";
 
 /** {@link READ_PARAGRAPH} in compact's names: `HandlerResource` `list` and `read`. */
 export const COMPACT_READ_PARAGRAPH =
-  "Read: whoever needs what the run stored reads it instead of reading the code again. The run's answer — stored_in, resources and next — names the resources it wrote; list them with HandlerResource list and read each one needed with HandlerResource read, the index or overview first, then the resources it points to.";
+  "Read: whoever needs what the run stored reads it instead of reading the code again. The run's answer — in its summary unread, what was not read, then resources and next — names the resources it wrote; list them with HandlerResource list and read each one needed with HandlerResource read, the index or overview first, then the resources it points to.";
 
 /**
  * Where the subagent of codex and antigravity calls from, so the run and

@@ -29,6 +29,7 @@ import {
   sameAsOneKey,
   transportRead,
 } from './parallelFixture';
+import { summaryOf } from './quickjsRun';
 
 for (const set of SETS) {
   describe(`analysis/${set}: lists in their own order, not the order reads end in`, () => {
@@ -55,7 +56,8 @@ for (const set of SETS) {
         server,
       );
       const requests = listOf(
-        resourceOf(server, answer, 'development_uri').request_entries,
+        resourceOf(server, summaryOf(answer), 'development_uri')
+          .request_entries,
       ).map((entry) => objectOf(entry).request);
       assert.ok(requests.length > 1, JSON.stringify(requests));
       // Every entry of the first request before any of the second.
@@ -75,7 +77,9 @@ for (const set of SETS) {
         16,
         server,
       );
-      const unread = listOf(resourceOf(server, answer, 'development_uri').gaps)
+      const unread = listOf(
+        resourceOf(server, summaryOf(answer), 'development_uri').gaps,
+      )
         .map(objectOf)
         .filter((gap) => gap.code === 'package_unread')
         .map((gap) => gap.package);

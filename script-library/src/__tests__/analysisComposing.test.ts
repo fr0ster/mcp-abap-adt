@@ -30,6 +30,7 @@ import {
   canonicalResources,
   inFlightTogether,
   runScript,
+  summaryOf,
 } from './quickjsRun';
 import { runAnswerOf, runItemOf, runToolOf } from './runTool';
 import { compactSet, viewOf } from './stand';
@@ -124,7 +125,7 @@ class RunningServer extends FixtureServer {
     const result = objectOf(
       await runScript(codeOf(this.set, script), inner, this),
     );
-    this.ran.push({ uri, args: inner, result });
+    this.ran.push({ uri, args: inner, result: summaryOf(result) });
     return runAnswerOf(name, {
       ...run,
       state: 'finished',
@@ -161,7 +162,7 @@ async function useCase(
   failing?: string,
 ): Promise<{ answer: JsonObject; server: RunningServer }> {
   const server = new RunningServer(set, failing);
-  const answer = objectOf(await runScript(codeOf(set, name), args, server));
+  const answer = summaryOf(await runScript(codeOf(set, name), args, server));
   return { answer, server };
 }
 
@@ -223,11 +224,7 @@ for (const set of SETS) {
         corpus.units,
       );
       assert.equal(answer.system, SYSTEM);
-      assert.ok(
-        stringOf(answer.stored_in).endsWith(
-          `read ${stringOf(corpus.overview_uri)} first.`,
-        ),
-      );
+      assert.equal(objectOf(listOf(answer.next)[0]).read, corpus.overview_uri);
       holdsNoSource(answer);
       // next: the excerpt run with the index filled in.
       const excerpt = listOf(answer.next)
@@ -243,6 +240,7 @@ for (const set of SETS) {
         runs.map((run) => run.script),
         runsAsked(set, server).map(([uri]) => uri),
       );
+      assert.deepEqual(runs[0]?.answer, corpus);
     });
 
     it('understanding a root with depth passes the depth to corpus; without it, corpus gets none', async () => {
@@ -452,7 +450,7 @@ for (const set of SETS) {
         const failing = runs.at(-1);
         assert.ok(failing !== undefined);
         const server = new RunningServer(set, failing);
-        const answer = objectOf(
+        const answer = summaryOf(
           await runScript(codeOf(set, name), args, server),
         );
         assert.equal(answer.runs, runs.length - 1);
@@ -557,7 +555,7 @@ for (const set of SETS) {
 
       it(`${name}: a failed call-graph leaves the finished dependency-graph's result in the answer and the record`, async () => {
         const server = new RunningServer(set, 'call-graph');
-        const answer = objectOf(
+        const answer = summaryOf(
           await runScript(codeOf(set, name), args, server),
         );
         assert.equal(answer.call_graph_uri, undefined);

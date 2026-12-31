@@ -31,7 +31,7 @@ import {
   SETS,
   type SetName,
 } from './parallelFixture';
-import { runScript } from './quickjsRun';
+import { runScript, summaryOf } from './quickjsRun';
 import { isRunTool, runAnswerOf, runItemOf } from './runTool';
 
 const LIBRARY = 'mcp-abap://library/analysis/';
@@ -186,7 +186,7 @@ async function scriptOn(
   name: string,
   args: JsonObject,
 ): Promise<JsonObject> {
-  return objectOf(await runScript(codeOf(set, name), args, server));
+  return summaryOf(await runScript(codeOf(set, name), args, server));
 }
 
 /** The JSON of a resource the server keeps. */

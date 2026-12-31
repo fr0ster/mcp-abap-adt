@@ -25,7 +25,7 @@ import {
   SETS,
   type SetName,
 } from './parallelFixture';
-import { runScript } from './quickjsRun';
+import { runScript, summaryOf } from './quickjsRun';
 
 const abap = (...lines: string[]): string => `${lines.join('\n')}\n`;
 
@@ -159,7 +159,7 @@ async function corpusOf(
   const server = new WorldServer(world);
   server.listsRefused = refused.lists === true;
   server.placesRefused = refused.places ?? '';
-  const answer = objectOf(
+  const answer = summaryOf(
     await runScript(
       codeOf(set, 'corpus'),
       { objects: world.map(({ type, name }) => ({ type, name })) },
@@ -179,7 +179,7 @@ async function corpusOf(
   const codeOfUnit = (unit: JsonObject | undefined): string =>
     bareText(textOf(unit));
   const script = async (name: string) =>
-    objectOf(
+    summaryOf(
       await runScript(
         codeOf(set, name),
         { index: answer.index_uri ?? '' },
@@ -287,7 +287,11 @@ for (const set of SETS) {
         ],
       );
       const [unread] = gaps;
-      assert.ok(String(unread?.message).includes('its one include'));
+      assert.ok(
+        String(unread?.message).startsWith(
+          'whether source code plug-ins hook into its includes, and which, is not known',
+        ),
+      );
     });
 
     it('asks for the main source of every object once, all in one call, for no include, and for nothing else', async () => {

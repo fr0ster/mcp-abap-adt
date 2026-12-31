@@ -26,7 +26,7 @@ import {
   isStoreCall,
   PACKAGE,
 } from './fixtures/analysisCorpus';
-import { runScript } from './quickjsRun';
+import { runScript, summaryOf } from './quickjsRun';
 import { runAnswerOf, runItemOf, runToolOf } from './runTool';
 import { compactSet, viewOf } from './stand';
 
@@ -112,7 +112,7 @@ class RunningServer extends FixtureServer {
     const result = objectOf(
       await runScript(codeOf(this.set, script), objectOf(call.args), this),
     );
-    this.ran.push({ uri, result });
+    this.ran.push({ uri, result: summaryOf(result) });
     return runAnswerOf(name, {
       ...run,
       state: 'finished',
@@ -148,7 +148,7 @@ async function specify(
   failing?: string,
 ): Promise<{ answer: JsonObject; server: RunningServer }> {
   const server = new RunningServer(set, failing);
-  const answer = objectOf(
+  const answer = summaryOf(
     await runScript(codeOf(set, 'write-specification'), args, server),
   );
   return { answer, server };
@@ -233,11 +233,7 @@ for (const set of SETS) {
       ]);
       assert.equal(answer.failed, undefined);
       assert.equal(answer.system, SYSTEM);
-      assert.ok(
-        stringOf(answer.stored_in).endsWith(
-          `read ${stringOf(facts.overview_uri)} first.`,
-        ),
-      );
+      assert.equal(objectOf(listOf(answer.next)[0]).read, facts.overview_uri);
       // Every resource either stage wrote is listed, and the record of its own runs.
       const listed = listOf(answer.resources).map((each) =>
         stringOf(objectOf(each).uri),
@@ -392,10 +388,9 @@ for (const set of SETS) {
         .map(objectOf)
         .find((step) => step.run === `${LIBRARY}code-facts.js`);
       assert.deepEqual(again?.args, { index: explained.index_uri });
-      assert.ok(
-        stringOf(answer.stored_in).endsWith(
-          `read ${stringOf(explained.overview_uri)} first.`,
-        ),
+      assert.equal(
+        objectOf(listOf(answer.next)[0]).read,
+        explained.overview_uri,
       );
     });
 

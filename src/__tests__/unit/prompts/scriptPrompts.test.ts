@@ -443,7 +443,7 @@ describe('the per-script analysis prompts', () => {
     for (const value of ['codex', 'antigravity'] as const) {
       assert.ok(
         LAUNCH_PARAGRAPHS[value].includes(
-          "does whatever reading of the stored resources it was asked to do, and returns the run's answer as it came — stored_in with the index URI, resources with each URI and its one-line description, and next — so whoever needs them knows them.",
+          "does whatever reading of the stored resources it was asked to do, and returns the run's answer as it came — unread, the URIs, resources with each URI and its one-line description, and next — so whoever needs them knows them.",
         ),
         value,
       );

@@ -38,7 +38,7 @@ import {
   type SetName,
   transportRead,
 } from './parallelFixture';
-import { runScript } from './quickjsRun';
+import { runScript, summaryOf } from './quickjsRun';
 
 /** What a case makes of an answer: another one, or a change of it. */
 type Change = (call: Call, answer: McpResult) => McpResult;
@@ -129,7 +129,9 @@ async function corpusOn(
   server: FixtureServer,
   args: JsonObject,
 ): Promise<{ answer: JsonObject; index: JsonObject }> {
-  const answer = objectOf(await runScript(codeOf(set, 'corpus'), args, server));
+  const answer = summaryOf(
+    await runScript(codeOf(set, 'corpus'), args, server),
+  );
   return { answer, index: resourceOf(server, answer, 'index_uri') };
 }
 
@@ -138,7 +140,7 @@ async function developmentOn(
   server: FixtureServer,
   args: JsonObject = { root: ROOT, ...DEVELOPMENT },
 ): Promise<{ uri: string; resource: JsonObject }> {
-  const answer = objectOf(
+  const answer = summaryOf(
     await runScript(codeOf(set, 'development'), args, server),
   );
   return {
@@ -153,7 +155,7 @@ async function corpusMarks(
   server: FixtureServer,
   transports: string[] = DEVELOPMENT.transports,
 ): Promise<JsonObject> {
-  const answer = objectOf(
+  const answer = summaryOf(
     await runScript(codeOf(set, 'corpus'), { root: ROOT, transports }, server),
   );
   return objectOf(resourceOf(server, answer, 'index_uri').markers);
@@ -418,7 +420,9 @@ for (const set of SETS) {
         { targets, development: uri, depth: 1 },
         { index: String(answer.index_uri), depth: 1 },
       ]) {
-        const impact = await runScript(codeOf(set, 'impact'), args, server);
+        const impact = summaryOf(
+          await runScript(codeOf(set, 'impact'), args, server),
+        );
         assert.equal(times(resourceOf(server, impact, 'graph_uri')), 1);
       }
     });

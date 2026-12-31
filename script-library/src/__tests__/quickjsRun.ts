@@ -6,6 +6,7 @@
  * records when each call's turn began and ended on a logical clock, so a
  * test sees which calls were in flight together.
  */
+import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   schemaProblems,
@@ -225,8 +226,16 @@ export async function runScript(
     }
     // A script that declares stored resources answers by the library's
     // resource contract.
-    if ((output?.properties ?? []).some((each) => each.name === 'resources')) {
+    const summary = output?.properties?.find((each) => each.name === 'summary');
+    if (summary?.schema.properties?.some((each) => each.name === 'resources')) {
       const refusal = answerContractRefusal(end.result);
+      if (refusal !== undefined) {
+        throw new Error(`the answer breaks the contract: ${refusal}`);
+      }
+    }
+    // Three workaround scripts and read-enhancements still answer them flat.
+    if (output?.properties?.some((each) => each.name === 'resources')) {
+      const refusal = storedRefusal(end.result);
       if (refusal !== undefined) {
         throw new Error(`the answer breaks the contract: ${refusal}`);
       }
@@ -260,20 +269,47 @@ function oneLine(value: JsonValue | undefined): boolean {
 
 /**
  * What breaks the library's answer contract in `answer` (the library
- * README, "What a script answers"), or `undefined`: an object whose
- * `resources` lists at least one resource, each `{ uri, holds }` — a
- * session or provider URI and one line saying what it holds —, and whose
- * `next` lists the steps that read on, each `{ read, for }` naming a listed
+ * README, "What a script answers"), or `undefined`: exactly
+ * `{ summary, data }`; what was not read is the first member of the
+ * summary, each `{ what, why }`; the summary names what is stored
+ * ({@link storedRefusal}).
+ */
+export function answerContractRefusal(
+  result: JsonValue | undefined,
+): string | undefined {
+  if (Object.keys(result ?? {}).join() !== 'summary,data') {
+    return `the answer is not { summary, data }: ${Object.keys(result ?? {}).join()}`;
+  }
+  const answer = memberOf(result, 'summary');
+  const unread = memberOf(answer, 'unread');
+  if (unread !== undefined) {
+    if (Object.keys(answer ?? {})[0] !== 'unread') {
+      return 'unread is not the first member of the summary';
+    }
+    if (!Array.isArray(unread) || unread.length === 0) {
+      return 'unread names nothing';
+    }
+    for (const each of unread) {
+      if (
+        !oneLine(memberOf(each, 'what')) ||
+        typeof memberOf(each, 'why') !== 'string'
+      ) {
+        return `an unread entry without what and why: ${JSON.stringify(each)}`;
+      }
+    }
+  }
+  return storedRefusal(answer);
+}
+
+/**
+ * What breaks the words `answer` says of its stored resources, or
+ * `undefined`: `resources` lists at least one resource, each
+ * `{ uri, holds }` — a session or provider URI and one line saying what it
+ * holds —, and `next` lists the steps that read on, each `{ read, for }` naming a listed
  * or earlier resource or `{ run, args, for }` naming a library script with
  * its arguments as an object.
  */
-export function answerContractRefusal(
-  answer: JsonValue | undefined,
-): string | undefined {
-  const storedIn = memberOf(answer, 'stored_in');
-  if (!oneLine(storedIn) || !String(storedIn).startsWith('Stored in ')) {
-    return 'stored_in is not a one-line sentence starting "Stored in "';
-  }
+function storedRefusal(answer: JsonValue | undefined): string | undefined {
   const resources = memberOf(answer, 'resources');
   if (!Array.isArray(resources) || resources.length === 0) {
     return 'resources lists no resource';
@@ -316,6 +352,16 @@ export function answerContractRefusal(
     }
   }
   return undefined;
+}
+
+/** The `summary` of an answer that is exactly `{ summary, data }`. */
+export function summaryOf(result: JsonValue | undefined): JsonObject {
+  assert.deepEqual(Object.keys(result ?? {}), ['summary', 'data']);
+  const summary = memberOf(result, 'summary');
+  assert.ok(
+    summary !== null && typeof summary === 'object' && !Array.isArray(summary),
+  );
+  return summary;
 }
 
 /** Whether two recorded calls were in flight together on distinct keys. */

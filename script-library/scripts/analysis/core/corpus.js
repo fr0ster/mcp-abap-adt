@@ -24,23 +24,30 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URIs of the corpus index, of its overview and of the dynamic-call candidates, and counts (written: the resources the index lists). The overview is small: each object by role (root, logical database, own, function group / class / interface / program called or outside, modification, enhancement) with the URI of its own resource — its outline and units, each unit with the URI of its full code (each line behind its number in its include, `196: code`, after a line `## <INCLUDE>`), and how many readable elements of other kinds it has, which are no units — and the includes its units are read from; read it first, then one object's resource. The index is the whole record: each object with its package, hop from the root and units, modifications of a standard object (the development's: its blocks, each with the units that hold it), with root also the development and by_depth (objects and units read at each hop). resources lists the three with a line saying what each holds, and next the steps that read on — the overview and the root's resource to read, excerpt, the graphs and impact with their arguments ready. What it read, object by object and hop by hop, is in the overview and the index. It writes: <TYPE> <OBJECT> / <level> <PART>: full code for each unit, level one of method, event, form, module, function, declarations, enhancement (a method of a local class is <CLASS>=><METHOD>; a repeated event block <EVENT> (<n>)), the unit's lines as SAP holds them, each behind its number in its include, a line ## <INCLUDE> before the first line of each include (a class's local part as <CLASS> (testclasses)) — the number and the include are what a tool reads that line by; …: incomplete code for an event block read across an INCLUDE SAP left unanswered, the gap in the index. <TYPE> <OBJECT> / object <OBJECT>: outline and units for each object: its elements, the declarations the outline gives, and its units — each with its URI and description, level, part, whether it is complete and its segments (each piece's include and lines) —, sources (each source read with its count of lines), module_includes and not_units. <corpus> / dynamic call candidates: { corpus, candidates }, each candidate the unit, the line in the unit and in its include, the statement and its kind — CALL FUNCTION <var>, CALL METHOD (…), PERFORM (…) IN PROGRAM, SUBMIT (…), CREATE OBJECT … TYPE (…): a call whose target is known at run time alone. <TYPE> <OBJECT> / object <OBJECT>: outline, outside the development for each boundary object (with root): its elements and declarations. The overview { corpus, index_uri, candidates_uri, roles, objects }, each object { role, object, uri, holds, includes? }: role one of root, logical database, own, function group called, class called, interface called, program called (read whole with a standard root), function group outside, class outside, interface outside, program outside (outlines), object (outside root mode), modification, foreign-modification, enhancement, foreign-enhancement (a plug-in of others in code read whole); includes the includes its units are read from (a function group's main program as SAPL<group>). The index lists each object's resource with its URI and description, its count of units, its package, its hop from the root (0 outside root mode), in_development and boundary — the scope and the edge of the development at a glance —, with root the development (its packages, namespace, requests and the objects they carry), a program's logical_database (with logical_database_program and the reference that reached it), the names every search missed (not_followed), by_depth, the candidates' URI, the objects left unread (a table, an include, …), the modifications and enhancements as kind modification | foreign-modification | enhancement with changes (the object they change, or the spot), markers (the marks' counts), dropped_requests, with a root alone changes_elsewhere (the development's changes to objects the walk left unread: { object_type, object_name, kind, changes?, modifications? }), and the gaps: a unit, or an INCLUDE of one, SAP left unanswered, with SAP's error; a part of an outline, an object, a package, a node of a package or an entry of a request left unread; package_lookup_failed, an object whose package lookup failed, so whether the development holds it stays open; the gaps of the development it was given. modifications, in the index and in the resource, lists every block: { kind, request, first_line, last_line, held_by }, held_by the units that hold it with their URIs and lines. Every resource the corpus wrote is reached from the index: the objects' resources name their units.",
+ *   "description": "{ summary, data }. data: { objects }, the overview's: each object with its role, its URI and what it holds. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The URIs of the corpus index, of its overview and of the dynamic-call candidates, and counts (written: the resources the index lists). The overview is small: each object by role (root, logical database, own, function group / class / interface / program called or outside, modification, enhancement) with the URI of its own resource — its outline and units, each unit with the URI of its full code (each line behind its number in its include, `196: code`, after a line `## <INCLUDE>`), and how many readable elements of other kinds it has, which are no units — and the includes its units are read from; read it first, then one object's resource. The index is the whole record: each object with its package, hop from the root and units, modifications of a standard object (the development's: its blocks, each with the units that hold it), with root also the development and by_depth (objects and units read at each hop). resources lists the three with a line saying what each holds, and next the steps that read on — the overview and the root's resource to read, excerpt, the graphs and impact with their arguments ready. What it read, object by object and hop by hop, is in the overview and the index. It writes: <TYPE> <OBJECT> / <level> <PART>: full code for each unit, level one of method, event, form, module, function, declarations, enhancement (a method of a local class is <CLASS>=><METHOD>; a repeated event block <EVENT> (<n>)), the unit's lines as SAP holds them, each behind its number in its include, a line ## <INCLUDE> before the first line of each include (a class's local part as <CLASS> (testclasses)) — the number and the include are what a tool reads that line by; …: incomplete code for an event block read across an INCLUDE SAP left unanswered, the gap in the index. <TYPE> <OBJECT> / object <OBJECT>: outline and units for each object: its elements, the declarations the outline gives, and its units — each with its URI and description, level, part, whether it is complete and its segments (each piece's include and lines) —, sources (each source read with its count of lines), module_includes and not_units. <corpus> / dynamic call candidates: { corpus, candidates }, each candidate the unit, the line in the unit and in its include, the statement and its kind — CALL FUNCTION <var>, CALL METHOD (…), PERFORM (…) IN PROGRAM, SUBMIT (…), CREATE OBJECT … TYPE (…): a call whose target is known at run time alone. <TYPE> <OBJECT> / object <OBJECT>: outline, outside the development for each boundary object (with root): its elements and declarations. The overview { corpus, index_uri, candidates_uri, roles, objects }, each object { role, object, uri, holds, includes? }: role one of root, logical database, own, function group called, class called, interface called, program called (read whole with a standard root), function group outside, class outside, interface outside, program outside (outlines), object (outside root mode), modification, foreign-modification, enhancement, foreign-enhancement (a plug-in of others in code read whole); includes the includes its units are read from (a function group's main program as SAPL<group>). The index lists each object's resource with its URI and description, its count of units, its package, its hop from the root (0 outside root mode), in_development and boundary — the scope and the edge of the development at a glance —, with root the development (its packages, namespace, requests and the objects they carry), a program's logical_database (with logical_database_program and the reference that reached it), the names every search missed (not_followed), by_depth, the candidates' URI, the objects left unread (a table, an include, …), the modifications and enhancements as kind modification | foreign-modification | enhancement with changes (the object they change, or the spot), markers (the marks' counts), dropped_requests, with a root alone changes_elsewhere (the development's changes to objects the walk left unread: { object_type, object_name, kind, changes?, modifications? }), and the gaps: a unit, or an INCLUDE of one, SAP left unanswered, with SAP's error; a part of an outline, an object, a package, a node of a package or an entry of a request left unread; package_lookup_failed, an object whose package lookup failed, so whether the development holds it stays open; the gaps of the development it was given. modifications, in the index and in the resource, lists every block: { kind, request, first_line, last_line, held_by }, held_by the units that hold it with their URIs and lines. Every resource the corpus wrote is reached from the index: the objects' resources name their units.",
  *   "properties": {
- *     "index_uri": {"type": "string"},
- *     "overview_uri": {"type": "string"},
- *     "candidates_uri": {"type": "string"},
- *     "objects": {"type": "integer"},
- *     "units": {"type": "integer"},
- *     "written": {"type": "integer"},
- *     "candidates": {"type": "integer"},
- *     "gaps": {"type": "integer"},
- *     "unread": {"type": "integer"},
- *     "routes": {"type": "array", "items": {"enum": ["adt", "library"]}},
- *     "stored_in": {"type": "string"},
- *     "resources": {"type": "array"},
- *     "next": {"type": "array"}
+ *     "summary": {
+ *       "type": "object",
+ *       "properties": {
+ *         "unread": {"type": "array"},
+ *         "index_uri": {"type": "string"},
+ *         "overview_uri": {"type": "string"},
+ *         "candidates_uri": {"type": "string"},
+ *         "objects": {"type": "integer"},
+ *         "units": {"type": "integer"},
+ *         "written": {"type": "integer"},
+ *         "candidates": {"type": "integer"},
+ *         "gaps": {"type": "integer"},
+ *         "objects_unread": {"type": "integer", "description": "How many objects of the scope hold no code this reads (a table, a view …); the index names each."},
+ *         "routes": {"type": "array", "items": {"enum": ["adt", "library"]}},
+ *         "resources": {"type": "array"},
+ *         "next": {"type": "array"}
+ *       },
+ *       "required": ["index_uri", "overview_uri", "candidates_uri", "objects", "units", "written", "candidates", "gaps", "objects_unread", "routes", "resources", "next"]
+ *     },
+ *     "data": {"type": "object", "properties": {"objects": {"type": "array"}}, "required": ["objects"]}
  *   },
- *   "required": ["index_uri", "overview_uri", "candidates_uri", "objects", "units", "written", "candidates", "gaps", "unread", "routes", "stored_in", "resources", "next"]
+ *   "required": ["summary", "data"]
  * }
  * @purpose Reads the ABAP code of a root and what it reaches, a package, a transport, objects or a development, unit by unit into resources.
  * @calls GetPackageContents
@@ -2985,7 +2992,7 @@ async function readEnhancements(hosts, held, known = []) {
       modificationGaps.push({
         ...gapOfHost(host),
         code: 'include_enhancements_unread',
-        message: `not read: whether source code plug-ins hook into ${host.includes === 1 ? 'its one include' : `its ${host.includes} includes`}, and which; SAP parses the whole program for the list of each include`,
+        message: 'whether source code plug-ins hook into its includes, and which, is not known: SAP parses the whole program for the list of each include',
         includes: host.includes,
       });
     }
@@ -3419,56 +3426,80 @@ const overviewUri = await write(
 );
 const rootEntry = overviewEntries.find((entry) => entry.role === 'root');
 
-// The answer names only what the next step needs (README, "What a script
-// answers"): the counts, the resources with a line on each, the next steps
-// with their arguments ready. What was read, object by object and hop by
-// hop, is in the overview and the index.
+/**
+ * What was not read, for the head of the answer: each kind of gap once,
+ * `{ what, why }`, `what` naming all it concerns; where one kind has several
+ * reasons `why` is the first, and the gaps stored with the result hold each.
+ */
+function unreadInAnswer(gaps) {
+  const kinds = new Map();
+  for (const gap of gaps) {
+    if (!kinds.has(gap.code)) kinds.set(gap.code, { of: new Set(), reasons: new Set() });
+    const { of, reasons } = kinds.get(gap.code);
+    const name = gap.object_name ?? gap.name ?? (gap.package === undefined ? gap.transport : `package ${gap.package}`);
+    const named = gap.target ?? gap.object ?? [gap.object_type, name].filter((each) => each !== undefined && each !== null).join(' ');
+    if (named !== '') of.add([named, gap.user ?? gap.part].filter((each) => each !== undefined && each !== null).join(' / '));
+    reasons.add(gap.message);
+  }
+  return [...kinds].map(([code, { of, reasons }]) => ({
+    what: `not read or not known: ${of.size === 0 ? code.split('_').join(' ') : [...of].join(', ')}`,
+    why: `${[...reasons][0]}${reasons.size === 1 ? '' : ` (the first of ${reasons.size} reasons)`}`,
+  }));
+}
+
+// The answer: what was not read first, then the counts, the resources with
+// a line on each and the next steps with their arguments ready; beside them
+// the objects by role (README, "What a script answers").
+const unread = unreadInAnswer(gaps);
 return {
-  index_uri: indexUri,
-  overview_uri: overviewUri,
-  candidates_uri: candidatesUri,
-  objects: results.length,
-  units: units.length,
-  // The resources the index lists: one per unit, one per object, and the candidates.
-  written: resources,
-  candidates: candidates.length,
-  gaps: gaps.length,
-  unread: notRead.length,
-  routes: args.development === undefined ? ['adt'] : ['adt', 'library'],
-  stored_in: `Stored in 3 resources of this session; read ${overviewUri} first.`,
-  resources: [
-    {
-      uri: overviewUri,
-      holds: `the corpus overview, small: the ${results.length} objects by role (${Object.entries(roleCounts).map(([role, count]) => `${count} ${role}`).join(', ')}), each with the URI of its own resource — its outline and its units, each unit with the URI of its full code`,
-    },
-    {
-      uri: indexUri,
-      holds: `the corpus index, the whole record: every object with its package, hop and units, every unit with its include and lines${args.root !== undefined ? ', the development and the objects read at each hop' : ''}; ${gaps.length} gaps, ${notRead.length} not read`,
-    },
-    {
-      uri: candidatesUri,
-      holds: `${candidates.length} dynamic call candidates: calls whose target is known only at run time, each with its unit and line`,
-    },
-  ],
-  next: [
-    {
-      read: overviewUri,
-      for: 'what is in the corpus: each object by role with the URI of its resource; read one object from there, not the whole index',
-    },
-    ...(rootEntry !== undefined
-      ? [{ read: rootEntry.uri, for: `the root ${rootEntry.object}: its outline and its units, each with the URI of its full code` }]
-      : []),
-    {
-      run: `${LIBRARY}excerpt.js`,
-      args: { index: indexUri, take: [{ pattern: '<a text the lines hold>' }] },
-      for: 'the lines that hold a name or a text, each with its unit, include and line — to find a thing without reading the code whole',
-    },
-    {
-      run: `${LIBRARY}call-graph.js`,
-      args: { index: indexUri },
-      for: 'which unit calls which; for who calls one unit, filter the graph’s edges by `to` inside a script instead of reading it whole',
-    },
-    { run: `${LIBRARY}dependency-graph.js`, args: { index: indexUri }, for: 'which object uses which' },
-    { run: `${LIBRARY}impact.js`, args: { index: indexUri }, for: 'what uses the corpus objects' },
-  ],
+  summary: {
+    ...(unread.length === 0 ? {} : { unread }),
+    index_uri: indexUri,
+    overview_uri: overviewUri,
+    candidates_uri: candidatesUri,
+    objects: results.length,
+    units: units.length,
+    // The resources the index lists: one per unit, one per object, and the candidates.
+    written: resources,
+    candidates: candidates.length,
+    gaps: gaps.length,
+    objects_unread: notRead.length,
+    routes: args.development === undefined ? ['adt'] : ['adt', 'library'],
+    resources: [
+      {
+        uri: overviewUri,
+        holds: `the corpus overview, small: the ${results.length} objects by role (${Object.entries(roleCounts).map(([role, count]) => `${count} ${role}`).join(', ')}), each with the URI of its own resource — its outline and its units, each unit with the URI of its full code`,
+      },
+      {
+        uri: indexUri,
+        holds: `the corpus index, the whole record: every object with its package, hop and units, every unit with its include and lines${args.root !== undefined ? ', the development and the objects read at each hop' : ''}; ${gaps.length} gaps, ${notRead.length} not read`,
+      },
+      {
+        uri: candidatesUri,
+        holds: `${candidates.length} dynamic call candidates: calls whose target is known only at run time, each with its unit and line`,
+      },
+    ],
+    next: [
+      {
+        read: overviewUri,
+        for: 'what is in the corpus: each object by role with the URI of its resource; read one object from there, not the whole index',
+      },
+      ...(rootEntry !== undefined
+        ? [{ read: rootEntry.uri, for: `the root ${rootEntry.object}: its outline and its units, each with the URI of its full code` }]
+        : []),
+      {
+        run: `${LIBRARY}excerpt.js`,
+        args: { index: indexUri, take: [{ pattern: '<a text the lines hold>' }] },
+        for: 'the lines that hold a name or a text, each with its unit, include and line — to find a thing without reading the code whole',
+      },
+      {
+        run: `${LIBRARY}call-graph.js`,
+        args: { index: indexUri },
+        for: 'which unit calls which; for who calls one unit, filter the graph’s edges by `to` inside a script instead of reading it whole',
+      },
+      { run: `${LIBRARY}dependency-graph.js`, args: { index: indexUri }, for: 'which object uses which' },
+      { run: `${LIBRARY}impact.js`, args: { index: indexUri }, for: 'what uses the corpus objects' },
+    ],
+  },
+  data: { objects: overviewEntries },
 };

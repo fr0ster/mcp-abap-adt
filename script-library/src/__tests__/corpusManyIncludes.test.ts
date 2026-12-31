@@ -33,7 +33,12 @@ import {
   SETS,
   type SetName,
 } from './parallelFixture';
-import { canonical, canonicalResources, runScript } from './quickjsRun';
+import {
+  canonical,
+  canonicalResources,
+  runScript,
+  summaryOf,
+} from './quickjsRun';
 
 type Programs = Parameters<typeof largePrograms>[0];
 
@@ -130,7 +135,7 @@ async function corpusOf(
   const args: JsonObject = {
     objects: programs.map(({ name }) => ({ type: 'PROG', name })),
   };
-  const answer = objectOf(
+  const answer = summaryOf(
     await runScript(codeOf(set, 'corpus'), args, server, bound),
   );
   return { server, includes, answer };

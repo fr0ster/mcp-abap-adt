@@ -36,7 +36,7 @@ import {
 } from './fixtures/analysisClasses';
 import type { FixtureServer } from './fixtures/analysisCorpus';
 import { bareText } from './fixtures/storedCode';
-import { overlapOnDistinctKeys, runScript } from './quickjsRun';
+import { overlapOnDistinctKeys, runScript, summaryOf } from './quickjsRun';
 
 const SETS = ['core', 'compact'] as const;
 type SetName = (typeof SETS)[number];
@@ -125,7 +125,7 @@ async function classesOf(
   server: ClassesServer,
   bound?: number,
 ): Promise<JsonObject> {
-  return objectOf(
+  return summaryOf(
     await runScript(
       codeOf(set, 'classes'),
       { classes: CLASSES },
@@ -210,7 +210,6 @@ for (const set of SETS) {
         'next',
         'resources',
         'routes',
-        'stored_in',
         'unread',
       ]);
       const next = listOf(answer.next).map(objectOf);
@@ -223,8 +222,12 @@ for (const set of SETS) {
       // A class SAP does not have is named with SAP's words; the others are read.
       assert.deepEqual(answer.unread, [
         {
-          class: 'ZCL_FIX_MISSING',
-          error: 'Resource CLASS zcl_fix_missing does not exist.',
+          what: 'not read: CLAS/OC ZCL_FIX_MISSING',
+          why: 'Resource CLASS zcl_fix_missing does not exist.',
+        },
+        {
+          what: 'not read or not known: CLAS/OC ZCL_FIX_STORE / local definitions',
+          why: 'The include could not be read.',
         },
       ]);
     });
@@ -464,7 +467,7 @@ for (const set of SETS) {
         .map(objectOf)
         .find((step) => step.run !== undefined);
       const index = stringOf(objectOf(excerptStep?.args).index);
-      const found = objectOf(
+      const found = summaryOf(
         await runScript(
           codeOf(set, 'excerpt'),
           { index, take: [{ pattern: 'lcl_counter=>next' }], format: 'lines' },
@@ -484,10 +487,17 @@ for (const set of SETS) {
       const server = new ClassesServer({ ZCL_FIX_ORDER: { main: 500 } });
       const answer = await classesOf(set, server);
       assert.deepEqual(answer.unread, [
-        { class: 'ZCL_FIX_ORDER', error: 'The include could not be read.' },
         {
-          class: 'ZCL_FIX_MISSING',
-          error: 'Resource CLASS zcl_fix_missing does not exist.',
+          what: 'not read: CLAS/OC ZCL_FIX_ORDER',
+          why: 'The include could not be read.',
+        },
+        {
+          what: 'not read: CLAS/OC ZCL_FIX_MISSING',
+          why: 'Resource CLASS zcl_fix_missing does not exist.',
+        },
+        {
+          what: 'not read or not known: CLAS/OC ZCL_FIX_STORE / local definitions',
+          why: 'The include could not be read.',
         },
       ]);
       assert.deepEqual(
@@ -709,7 +719,7 @@ for (const set of SETS) {
     it('reads no source twice over the served outline: one read per include, each side of each block its own', async () => {
       const connection = world();
       const server = new ServedClass(connection);
-      const answer = objectOf(
+      const answer = summaryOf(
         await runScript(
           codeOf(set, 'classes'),
           { classes: ['ZMCP_D1_276D_CL'] },

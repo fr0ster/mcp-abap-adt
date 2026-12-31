@@ -427,18 +427,26 @@ function isScalar(schema: ScriptSchema): boolean {
 /**
  * What a script answers, on one line, from its `@output`: an object's
  * top-level members by name, each scalar one with its type
- * (`{ index_uri: string, objects: integer, resources, next }`), an object
- * or array member by its name alone; a schema with no members, its type.
+ * (`{ units: integer, resources, next }`), an array member by its name
+ * alone, an object member by its own members, one level down
+ * (`{ summary: { index_uri: string, next }, data: { objects } }`), or by its
+ * name where it declares none; a schema with no members, its type.
  * The names are the fields a caller reads from the answer.
  */
 export function outputText(schema: ScriptSchema): string {
-  const properties = schema.properties ?? [];
-  if (properties.length === 0) return typeText(schema, true);
-  const members = properties.map((property) =>
-    isScalar(property.schema)
-      ? `${property.name}: ${typeText(property.schema)}`
-      : property.name,
-  );
+  return (schema.properties ?? []).length === 0
+    ? typeText(schema, true)
+    : answeredText(schema, true);
+}
+
+/** The members of `schema` as {@link outputText} writes them, those of an object member too where `inner`. */
+function answeredText(schema: ScriptSchema, inner: boolean): string {
+  const members = (schema.properties ?? []).map(({ name, schema: member }) => {
+    if (isScalar(member)) return `${name}: ${typeText(member)}`;
+    return inner && (member.properties ?? []).length > 0
+      ? `${name}: ${answeredText(member, false)}`
+      : name;
+  });
   return `{ ${members.join(', ')} }`;
 }
 

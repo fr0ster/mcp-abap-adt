@@ -53,7 +53,7 @@ import {
   SETS,
   type SetName,
 } from './parallelFixture';
-import { runScript } from './quickjsRun';
+import { runScript, summaryOf } from './quickjsRun';
 
 const CASE = 'where-used-wdyn-same-names';
 const MODULE_DOCUMENT = corpusBody(`${CASE}--01-function-module`);
@@ -346,7 +346,7 @@ async function graphOf(
   targets: JsonValue[],
   lanes?: number,
 ): Promise<{ graph: JsonObject; answer: JsonObject }> {
-  const answer = objectOf(
+  const answer = summaryOf(
     await runScript(
       codeOf(set, 'impact'),
       { targets, depth: 1 },
@@ -1088,10 +1088,8 @@ for (const set of SETS) {
       ]);
       assert.deepEqual(piece.target, { type: 'PROG/I', name: 'RVDIREKT' });
       // One target, one package: the rows alone, then the record.
-      assert.equal(
-        answer.stored_in,
-        `Stored in 2 resources of this session; read ${String(answer.uses_uri)} first.`,
-      );
+      assert.equal(listOf(answer.resources).length, 2);
+      assert.equal(objectOf(listOf(answer.next)[0]).read, answer.uses_uri);
       assert.equal(answer.overview_uri, undefined);
       assert.equal(answer.cautions, undefined);
       assert.equal(answer.gaps_uri, undefined);
@@ -1487,11 +1485,6 @@ for (const set of SETS) {
       assert.equal(first?.read, alone.answer.overview_uri);
       assert.equal(second?.read, alone.answer.uses_uri);
       assert.ok(String(second?.for).includes('the source for a script'));
-      assert.ok(
-        String(alone.answer.stored_in).endsWith(
-          `read ${String(alone.answer.overview_uri)} first.`,
-        ),
-      );
       const textAt = (uri: JsonValue | undefined): string =>
         server.resources.get(String(uri))?.text ?? '';
       const [, whole] = listOf(alone.answer.resources).map(objectOf);

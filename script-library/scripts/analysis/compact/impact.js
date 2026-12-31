@@ -30,27 +30,34 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "What was found and how it was established (evidence), counts, and the URIs. uses_uri, where one target has users: all its uses, one row per use in the order of SAP's list, each { type, name, package, program, include, line, code, before, after } (a function module with its function_group): program, of a program or an include, names the program itself or the one main program SAP's list names with the include, which can be part of others too (the include's own name where SAP names no other); include is there where it is not the object itself; package_of names the main program whose package is given, where SAP names none for the include; code is the source's own line at that number, before and after the other lines of its statement, each { line, text }, absent where the statement is that line alone; left_out names the lines between that belong to other parts of a chain; note says what is not known. overview_uri, where there are several targets or packages: read it first: each target with its counts and the URI of its rows, and of its rows by the users' package, each with its size in characters; uses_uri is then the source for a script or a table a script makes. gaps_uri, where something is missing: what and why. graph_uri: the whole record for a script, JSON { targets, development, lines, nodes, edges, gaps, by_depth }, a node of a program or an include with its program, each edge { target, user, package, include, line, statement, element, found_by }, in_development true in lines the development modified in a standard object: line the number in the include, null with line_in_element (SAP's number, which may count from the start of element, a method) where the include's is not known; found_by 'name' (the line names the target), 'sap' (SAP's own line) or null (a use not in code, or a gap). graph_parts, where the store refused that record whole for its bound of one resource (not_stored: graph_not_stored with the store's words; graph_uri is then absent): the URIs of its parts in order, the first the record without its edges (where the store refused that too, without its nodes, gaps and edges, then its nodes and its gaps in { first, last, nodes } and { first, last, gaps } parts), each next { first, last, edges }, the edges first to last of it. A list of uses, the gaps or the overview the store refused whole is at its URI in pieces, { description, parts }: the URIs of its parts in order. not_stored also names each item the store refused alone (piece_not_stored), left out. The judgement of the impact is the reader's. resources lists the resources to read first with a line saying what each holds, and next the steps that read on. evidence says in sentences made from the run's counts what was established: what is missing, by name, first; the list the users come from and whether it holds as many usages as SAP counts; how many active sources were read of how many; how many lines were found and in which statements; and where the knowledge ends — the search covers SAP's list alone. counts: targets, users, edges, gaps, boundary. cautions is there only where one applies, with its number of lines: names that stand in a literal alone, lines of SAP's whose statement is unknown. The bounds of a statement are its own, from its periods, its chain colon and commas, its literals and comments; of a chain (INCLUDE: a, b.) a row has the lines of the keyword up to the colon and those of the part the use is in, left_out { first_line, last_line }. note covers a line of SAP's whose source went unread, a use outside code, a CDS source, native SQL. Where the overview is there, stored_in and next send to it first, then to the package or object needed. A record in pieces: each piece the record's other members with first, last and its list's items from first to last, halved until the store takes each (an empty list has zero pieces); the pieces' list carries not_stored too; a slice of call-graph and of dependency-graph is stored so too. graph_uri's record is <targets> / reverse dependency graph, <targets> the corpus's name or the first target; lines says how the lines were found, in words; by_depth the targets and users of each hop. A node is { id, type, name, package, depth, in_development, boundary }, a part of a Web Dynpro component named <COMPONENT>|<NAME>; an edge exists per line a user uses a target on (a use outside code, in a table or a data element, lacks the last five members and is a use, outside the gaps). The gaps by code: where_used_unserved (the corpus's enhancements SAP serves zero where-used lists for, a class enhancement; one gap names them), target_not_found, where_used_failed (SAP refused the list), usages_missing (SAP counts more usages than its list holds), user_unresolved (a usage SAP names zero objects for), package_lookup_failed (a user's or the first target's package lookup failed), lines_failed (the line read was refused, for the usages it was refused for) and line_absent (a usage lacking a line, or a statement SAP gave lacking one), the last two with the user and the addresses of its usages; and the gaps of the corpus index or the development it was given, as they state them.",
+ *   "description": "{ summary, data }. data: { uses }: { target, uses } each, one row per use as in uses_uri; empty where no user is named. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. What was found and how it was established (evidence), counts, and the URIs. uses_uri, where one target has users: all its uses, one row per use in the order of SAP's list, each { type, name, package, program, include, line, code, before, after } (a function module with its function_group): program, of a program or an include, names the program itself or the one main program SAP's list names with the include, which can be part of others too (the include's own name where SAP names no other); include is there where it is not the object itself; package_of names the main program whose package is given, where SAP names none for the include; code is the source's own line at that number, before and after the other lines of its statement, each { line, text }, absent where the statement is that line alone; left_out names the lines between that belong to other parts of a chain; note says what is not known. overview_uri, where there are several targets or packages: read it first: each target with its counts and the URI of its rows, and of its rows by the users' package, each with its size in characters; uses_uri is then the source for a script or a table a script makes. gaps_uri, where something is missing: what and why. graph_uri: the whole record for a script, JSON { targets, development, lines, nodes, edges, gaps, by_depth }, a node of a program or an include with its program, each edge { target, user, package, include, line, statement, element, found_by }, in_development true in lines the development modified in a standard object: line the number in the include, null with line_in_element (SAP's number, which may count from the start of element, a method) where the include's is not known; found_by 'name' (the line names the target), 'sap' (SAP's own line) or null (a use not in code, or a gap). graph_parts, where the store refused that record whole for its bound of one resource (not_stored: graph_not_stored with the store's words; graph_uri is then absent): the URIs of its parts in order, the first the record without its edges (where the store refused that too, without its nodes, gaps and edges, then its nodes and its gaps in { first, last, nodes } and { first, last, gaps } parts), each next { first, last, edges }, the edges first to last of it. A list of uses, the gaps or the overview the store refused whole is at its URI in pieces, { description, parts }: the URIs of its parts in order. not_stored also names each item the store refused alone (piece_not_stored), left out. The judgement of the impact is the reader's. resources lists the resources to read first with a line saying what each holds, and next the steps that read on. evidence says in sentences made from the run's counts what was established: what is missing, by name, first; the list the users come from and whether it holds as many usages as SAP counts; how many active sources were read of how many; how many lines were found and in which statements; and where the knowledge ends — the search covers SAP's list alone. counts: targets, users, edges, gaps, boundary. cautions is there only where one applies, with its number of lines: names that stand in a literal alone, lines of SAP's whose statement is unknown. The bounds of a statement are its own, from its periods, its chain colon and commas, its literals and comments; of a chain (INCLUDE: a, b.) a row has the lines of the keyword up to the colon and those of the part the use is in, left_out { first_line, last_line }. note covers a line of SAP's whose source went unread, a use outside code, a CDS source, native SQL. Where the overview is there, stored_in and next send to it first, then to the package or object needed. A record in pieces: each piece the record's other members with first, last and its list's items from first to last, halved until the store takes each (an empty list has zero pieces); the pieces' list carries not_stored too; a slice of call-graph and of dependency-graph is stored so too. graph_uri's record is <targets> / reverse dependency graph, <targets> the corpus's name or the first target; lines says how the lines were found, in words; by_depth the targets and users of each hop. A node is { id, type, name, package, depth, in_development, boundary }, a part of a Web Dynpro component named <COMPONENT>|<NAME>; an edge exists per line a user uses a target on (a use outside code, in a table or a data element, lacks the last five members and is a use, outside the gaps). The gaps by code: where_used_unserved (the corpus's enhancements SAP serves zero where-used lists for, a class enhancement; one gap names them), target_not_found, where_used_failed (SAP refused the list), usages_missing (SAP counts more usages than its list holds), user_unresolved (a usage SAP names zero objects for), package_lookup_failed (a user's or the first target's package lookup failed), lines_failed (the line read was refused, for the usages it was refused for) and line_absent (a usage lacking a line, or a statement SAP gave lacking one), the last two with the user and the addresses of its usages; and the gaps of the corpus index or the development it was given, as they state them.",
  *   "properties": {
- *     "evidence": {"type": "string", "description": "What the run established, from its own counts: what is missing first, where the list comes from and whether it is whole, the sources read, the lines found, and where its knowledge ends."},
- *     "cautions": {"type": "array", "items": {"type": "string"}, "description": "Only where one applies to this result: each with the number of lines it applies to."},
- *     "uses_uri": {"type": "string"},
- *     "overview_uri": {"type": "string"},
- *     "gaps_uri": {"type": "string"},
- *     "graph_uri": {"type": "string"},
- *     "graph_parts": {"type": "array", "items": {"type": "string"}},
- *     "not_stored": {"type": "array"},
- *     "targets": {"type": "integer"},
- *     "users": {"type": "integer"},
- *     "edges": {"type": "integer"},
- *     "gaps": {"type": "integer"},
- *     "boundary": {"type": "integer"},
- *     "routes": {"type": "array", "items": {"enum": ["adt", "library"]}},
- *     "stored_in": {"type": "string"},
- *     "resources": {"type": "array"},
- *     "next": {"type": "array"}
+ *     "summary": {
+ *       "type": "object",
+ *       "properties": {
+ *         "unread": {"type": "array"},
+ *         "evidence": {"type": "string", "description": "What the run established, from its own counts: what is missing first, where the list comes from and whether it is whole, the sources read, the lines found, and where its knowledge ends."},
+ *         "cautions": {"type": "array", "items": {"type": "string"}, "description": "Only where one applies to this result: each with the number of lines it applies to."},
+ *         "uses_uri": {"type": "string"},
+ *         "overview_uri": {"type": "string"},
+ *         "gaps_uri": {"type": "string"},
+ *         "graph_uri": {"type": "string"},
+ *         "graph_parts": {"type": "array", "items": {"type": "string"}},
+ *         "not_stored": {"type": "array"},
+ *         "targets": {"type": "integer"},
+ *         "users": {"type": "integer"},
+ *         "edges": {"type": "integer"},
+ *         "gaps": {"type": "integer"},
+ *         "boundary": {"type": "integer"},
+ *         "routes": {"type": "array", "items": {"enum": ["adt", "library"]}},
+ *         "resources": {"type": "array"},
+ *         "next": {"type": "array"}
+ *       },
+ *       "required": ["evidence", "targets", "users", "edges", "gaps", "boundary", "routes", "resources", "next"]
+ *     },
+ *     "data": {"type": "object", "properties": {"uses": {"type": "array"}}, "required": ["uses"]}
  *   },
- *   "required": ["evidence", "targets", "users", "edges", "gaps", "boundary", "routes", "stored_in", "resources", "next"]
+ *   "required": ["summary", "data"]
  * }
  * @purpose Finds every user of an object, each use with its place in the code, and inside a development who uses the users.
  * @calls HandlerResource read
@@ -1970,7 +1977,28 @@ if (usedTargets.length > 1 || usedTargets.some((target) => target.packages.lengt
   await write(overview, 0);
 }
 
-// The answer names what is stored and how to read it (README, "What a script answers").
+/**
+ * What was not read, for the head of the answer: each kind of gap once,
+ * `{ what, why }`, `what` naming all it concerns; where one kind has several
+ * reasons `why` is the first, and the gaps stored with the result hold each.
+ */
+function unreadInAnswer(gaps) {
+  const kinds = new Map();
+  for (const gap of gaps) {
+    if (!kinds.has(gap.code)) kinds.set(gap.code, { of: new Set(), reasons: new Set() });
+    const { of, reasons } = kinds.get(gap.code);
+    const name = gap.object_name ?? gap.name ?? (gap.package === undefined ? gap.transport : `package ${gap.package}`);
+    const named = gap.target ?? gap.object ?? [gap.object_type, name].filter((each) => each !== undefined && each !== null).join(' ');
+    if (named !== '') of.add([named, gap.user ?? gap.part].filter((each) => each !== undefined && each !== null).join(' / '));
+    reasons.add(gap.message);
+  }
+  return [...kinds].map(([code, { of, reasons }]) => ({
+    what: `not read or not known: ${of.size === 0 ? code.split('_').join(' ') : [...of].join(', ')}`,
+    why: `${[...reasons][0]}${reasons.size === 1 ? '' : ` (the first of ${reasons.size} reasons)`}`,
+  }));
+}
+
+// The answer: what was not read first, then the facts and where the parts are, beside the data (README, "What a script answers").
 const userCount = new Set(edges.map((edge) => edge.user)).size;
 const sized = (text) => `; ${text.length} characters`;
 const steps = [];
@@ -2000,24 +2028,28 @@ if (gapsPiece !== undefined) {
 }
 const recordHolds = `the whole record for a script, not for reading: ${some(roots.length, 'target')}, ${some(userCount, 'user')}, ${some(edges.length, 'use')} as nodes and edges${sized(graphPiece.text)}${graphParts === undefined ? '' : `, in ${graphParts.length} parts, read in order: this one without the uses, the next with the uses`}`;
 const cautions = cautionsOf();
+const unread = unreadInAnswer(graph.gaps);
 return {
-  evidence: evidenceOf(),
-  ...(cautions.length === 0 ? {} : { cautions }),
-  ...(single === undefined ? {} : { uses_uri: single.whole.uri }),
-  ...(overview === undefined ? {} : { overview_uri: overview.uri }),
-  ...(gapsPiece === undefined ? {} : { gaps_uri: gapsPiece.uri }),
-  ...(graphParts === undefined ? { graph_uri: graphPiece.uri } : { graph_parts: graphParts }),
-  ...(notStored.length === 0 ? {} : { not_stored: notStored }),
-  targets: roots.length,
-  users: userCount,
-  edges: edges.length,
-  gaps: graph.gaps.length,
-  boundary: graph.nodes.filter((node) => node.boundary).length,
-  routes: args.index === undefined && args.development === undefined ? ['adt'] : ['adt', 'library'],
-  stored_in: `Stored in ${pieces.length + (graphParts?.length ?? 1) + (overview === undefined ? 0 : 1)} resources of this session; read ${steps[0]?.uri ?? recordUri} first.`,
-  resources: [...steps.map(({ uri, holds }) => ({ uri, holds })), { uri: recordUri, holds: recordHolds }],
-  next:
-    steps.length === 0
-      ? [{ read: recordUri, for: 'the record of the search: the objects asked for; no use was found' }]
-      : steps.map((step) => ({ read: step.uri, for: step.for })),
+  summary: {
+    ...(unread.length === 0 ? {} : { unread }),
+    evidence: evidenceOf(),
+    ...(cautions.length === 0 ? {} : { cautions }),
+    ...(single === undefined ? {} : { uses_uri: single.whole.uri }),
+    ...(overview === undefined ? {} : { overview_uri: overview.uri }),
+    ...(gapsPiece === undefined ? {} : { gaps_uri: gapsPiece.uri }),
+    ...(graphParts === undefined ? { graph_uri: graphPiece.uri } : { graph_parts: graphParts }),
+    ...(notStored.length === 0 ? {} : { not_stored: notStored }),
+    targets: roots.length,
+    users: userCount,
+    edges: edges.length,
+    gaps: graph.gaps.length,
+    boundary: graph.nodes.filter((node) => node.boundary).length,
+    routes: args.index === undefined && args.development === undefined ? ['adt'] : ['adt', 'library'],
+    resources: [...steps.map(({ uri, holds }) => ({ uri, holds })), { uri: recordUri, holds: recordHolds }],
+    next:
+      steps.length === 0
+        ? [{ read: recordUri, for: 'the record of the search: the objects asked for; no use was found' }]
+        : steps.map((step) => ({ read: step.uri, for: step.for })),
+  },
+  data: { uses: usedTargets.map(({ key }) => ({ target: key, uses: usesOf.get(key) })) },
 };

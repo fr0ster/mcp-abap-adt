@@ -90,7 +90,7 @@ describe('a script in words, and the pointer of the run tools', () => {
       does: 'Reads the sample; stores nothing, returns its count.',
       args: 'package?: string (with package), objects?: { type: "CLAS"|"INTF", name: string }[] (with objects), depth?: integer (without package), number?: integer|string, format?: "json"|"lines"; give package, or objects',
       returns:
-        '{ index_uri: string, count: integer, mode: "a"|"b", resources, facts }',
+        '{ index_uri: string, count: integer, mode: "a"|"b", resources, facts: { x: string } }',
     });
   });
 

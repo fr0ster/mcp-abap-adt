@@ -53,6 +53,7 @@ import {
   inFlightTogether,
   overlapOnDistinctKeys,
   runScript,
+  summaryOf,
 } from './quickjsRun';
 import { compactSet, viewOf } from './stand';
 
@@ -147,7 +148,7 @@ async function corpusOf(
   server: FixtureServer,
   args: JsonObject = { package: PACKAGE },
 ): Promise<JsonObject> {
-  return objectOf(await runScript(codeOf(set, 'corpus'), args, server));
+  return summaryOf(await runScript(codeOf(set, 'corpus'), args, server));
 }
 
 /** The index URI of a fresh corpus of the package, the server's calls then cleared. */
@@ -387,7 +388,7 @@ for (const set of SETS) {
     it('writes the corpus’s dependency graph: ZCL_FIX_A → ZCL_FIX_B, no edge for a dynamic call', async () => {
       const server = new FixtureServer();
       const index = await indexOn(set, server);
-      const answer = objectOf(
+      const answer = summaryOf(
         await runScript(codeOf(set, 'dependency-graph'), { index }, server),
       );
       const uri = stringOf(answer.graph_uri);
@@ -412,7 +413,6 @@ for (const set of SETS) {
         'overview_uri',
         'resources',
         'routes',
-        'stored_in',
       ]);
       // The overview first, then the graph, each said in one line what it holds.
       assert.deepEqual(
@@ -426,7 +426,7 @@ for (const set of SETS) {
     it('writes the corpus’s call graph: the PERFORM and the static method call', async () => {
       const server = new FixtureServer();
       const index = await indexOn(set, server);
-      const answer = objectOf(
+      const answer = summaryOf(
         await runScript(codeOf(set, 'call-graph'), { index }, server),
       );
       const uri = stringOf(answer.graph_uri);
@@ -592,7 +592,7 @@ async function graphOf(
   server: FixtureServer,
   index: string,
 ): Promise<JsonObject> {
-  const answer = objectOf(
+  const answer = summaryOf(
     await runScript(codeOf(set, name), { index }, server),
   );
   return resourceJson(server, stringOf(answer.graph_uri));
@@ -1154,7 +1154,7 @@ for (const set of SETS) {
       ];
       for (const [name, args, uri] of others) {
         const other = new FixtureServer();
-        const made = objectOf(await runScript(codeOf(set, name), args, other));
+        const made = summaryOf(await runScript(codeOf(set, name), args, other));
         const held = objectOf(
           resourceJson(other, stringOf(made[uri])).development,
         );
@@ -1256,7 +1256,7 @@ for (const set of SETS) {
       const server = new FixtureServer();
       const index = stringOf((await corpusOf(set, server, args)).index_uri);
       server.calls.splice(0);
-      const answer = objectOf(
+      const answer = summaryOf(
         await runScript(codeOf(set, 'excerpt'), { index, take }, server),
       );
       const stored = server.resources.get(stringOf(answer.excerpts_uri));
@@ -1289,7 +1289,7 @@ for (const set of SETS) {
           })
         ).index_uri,
       );
-      const answer = objectOf(
+      const answer = summaryOf(
         await runScript(
           codeOf(set, 'excerpt'),
           {
@@ -1344,7 +1344,6 @@ for (const set of SETS) {
         'next',
         'resources',
         'routes',
-        'stored_in',
       ]);
       assert.deepEqual(listOf(answer.next), [
         {
@@ -1411,7 +1410,7 @@ for (const set of SETS) {
           objects: [{ uri: 'mcp-abap://resource/object' }],
         }),
       );
-      const answer = objectOf(
+      const answer = summaryOf(
         await runScript(
           codeOf(set, 'excerpt'),
           { index: 'mcp-abap://resource/index', take },
@@ -1530,7 +1529,7 @@ for (const set of SETS) {
       server: FixtureServer,
       args: JsonObject,
     ): Promise<{ graph: JsonObject; answer: JsonObject; description: string }> {
-      const answer = objectOf(
+      const answer = summaryOf(
         await runScript(codeOf(set, 'impact'), args, server),
       );
       const uri = stringOf(answer.graph_uri);
@@ -1811,7 +1810,7 @@ for (const set of SETS) {
         );
       const graphAt = async (bound: number): Promise<JsonObject> => {
         const server = new RefusingServer();
-        const answer = objectOf(
+        const answer = summaryOf(
           await runScript(codeOf(set, 'impact'), args, server, bound),
         );
         return resourceJson(server, stringOf(answer.graph_uri));
@@ -1997,7 +1996,7 @@ async function developmentOn(
   set: SetName,
   server: FixtureServer,
 ): Promise<{ answer: JsonObject; resource: JsonObject }> {
-  const answer = objectOf(
+  const answer = summaryOf(
     await runScript(
       codeOf(set, 'development'),
       { root: { type: 'PROG', name: 'ZROOT' }, ...DEVELOPMENT },
@@ -2023,7 +2022,7 @@ for (const set of SETS) {
   describe(`analysis/${set}/development.js: the development, its members and its marks`, () => {
     it('a standard root has no development of its own: no package, so no member, whatever its package holds', async () => {
       const server = new FixtureServer();
-      const answer = objectOf(
+      const answer = summaryOf(
         await runScript(
           codeOf(set, 'development'),
           { root: { type: 'PROG', name: 'RSTDROOT' }, transports: [] },
@@ -2254,7 +2253,7 @@ for (const set of SETS) {
 
     it('takes packages without a root; refuses neither', async () => {
       const server = new FixtureServer();
-      const answer = objectOf(
+      const answer = summaryOf(
         await runScript(
           codeOf(set, 'development'),
           { packages: ['ZFIX_SUB'] },
@@ -2325,7 +2324,7 @@ for (const set of SETS) {
 
     it('impact given transports reads them itself, with no development computed before', async () => {
       const server = new FixtureServer();
-      const answer = objectOf(
+      const answer = summaryOf(
         await runScript(
           codeOf(set, 'impact'),
           {
@@ -2346,7 +2345,7 @@ for (const set of SETS) {
     it('impact with a development URI stays in that development', async () => {
       const server = new FixtureServer();
       const { answer: development } = await developmentOn(set, server);
-      const answer = objectOf(
+      const answer = summaryOf(
         await runScript(
           codeOf(set, 'impact'),
           {
@@ -2435,7 +2434,7 @@ for (const set of SETS) {
 
     it('a patch request: its standard objects with no counted modification are one summary entry, neither members nor gaps', async () => {
       const server = new FixtureServer();
-      const answer = objectOf(
+      const answer = summaryOf(
         await runScript(
           codeOf(set, 'development'),
           {
@@ -2483,14 +2482,14 @@ for (const set of SETS) {
         const server = new FixtureServer();
         const index = await indexOn(set, server);
         // A development of ZFIX_SUB alone: the package corpus's classes are outside it.
-        const development = objectOf(
+        const development = summaryOf(
           await runScript(
             codeOf(set, 'development'),
             { packages: ['ZFIX_SUB'] },
             server,
           ),
         );
-        const answer = objectOf(
+        const answer = summaryOf(
           await runScript(
             codeOf(set, graphName),
             { index, development: stringOf(development.development_uri) },
@@ -2508,7 +2507,7 @@ for (const set of SETS) {
           fixA.every((node) => node.in_development === false),
           JSON.stringify(fixA),
         );
-        const plain = objectOf(
+        const plain = summaryOf(
           await runScript(codeOf(set, graphName), { index }, server),
         );
         const plainNodes = listOf(

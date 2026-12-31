@@ -103,7 +103,11 @@ export function analysisServerFor(
   };
 }
 
-/** An analysis script run to its end: its result, or the case fails with the run. */
+/**
+ * An analysis script run to its end: the members of its `summary` in their
+ * order, then `data` (or `data_stored`, where the run stored it), or the
+ * case fails with the run.
+ */
 export async function analysisRun(
   started: ScriptServer,
   name: string,
@@ -127,7 +131,17 @@ export async function analysisRun(
     result !== null && typeof result === 'object' && !Array.isArray(result),
     `${name} answered no result object: ${JSON.stringify(run).slice(0, 2000)}`,
   );
-  return result as Record<string, unknown>;
+  const { summary, ...rest } = result as Record<string, unknown>;
+  assert.deepEqual(
+    Object.keys(rest).map((key) => key === 'data' || key === 'data_stored'),
+    [true],
+    `${name} answers ${Object.keys(result).join(', ')}`,
+  );
+  assert.ok(
+    summary !== null && typeof summary === 'object' && !Array.isArray(summary),
+    `${name} answered no summary: ${JSON.stringify(result).slice(0, 2000)}`,
+  );
+  return { ...(summary as Record<string, unknown>), ...rest };
 }
 
 /** A session resource's text and MIME type, as the server answers it. */
@@ -205,7 +219,7 @@ export function urisMasked(value: unknown): unknown {
 export function inlinePart(result: Record<string, unknown>): string {
   const own: Record<string, unknown> = {};
   for (const [key, item] of Object.entries(result)) {
-    if (key === 'resources' || key === 'next' || key === 'stored_in') continue;
+    if (key === 'resources' || key === 'next') continue;
     own[key] = item;
   }
   return JSON.stringify(own);
@@ -275,7 +289,7 @@ export function assertSaysIncompleteFirst(
   if (gaps.length === 0) return;
   const own: Record<string, unknown> = {};
   for (const [key, item] of Object.entries(result)) {
-    if (key === 'resources' || key === 'next' || key === 'stored_in') continue;
+    if (key === 'resources' || key === 'next') continue;
     own[key] = item;
   }
   const first = firstText(own) ?? '';

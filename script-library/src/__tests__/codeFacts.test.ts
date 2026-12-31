@@ -1580,10 +1580,6 @@ describe('code-facts.js: what is missing, and the answer', () => {
         answer.gaps_uri,
         answer.facts_uri,
       ]);
-      assert.equal(
-        String(answer.stored_in),
-        `Stored in ${listed.length} resources of this session; read ${String(answer.overview_uri)} first.`,
-      );
       assert.equal(JSON.stringify(answer).includes('MESSAGE e001'), false);
     },
   );

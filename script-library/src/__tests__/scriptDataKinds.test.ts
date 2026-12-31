@@ -88,7 +88,10 @@ function holdsWord(text: string, word: string): boolean {
 
 /** The URI fields a script answers. */
 function uriFields(header: LibraryHeader): string[] {
-  return (header.script.output?.properties ?? [])
+  const summary = header.script.output?.properties?.find(
+    (property) => property.name === 'summary',
+  );
+  return (summary?.schema.properties ?? [])
     .map((property) => property.name)
     .filter((name) => name.endsWith('_uri'));
 }

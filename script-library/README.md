@@ -113,13 +113,13 @@ key beside them. The run measures the answer against the server's threshold
 the `summary` and `data_stored`, the URIs of session resources that hold the `data`, read with
 `ReadResource` (a result of any other shape is stored whole and the model gets its shape). A script
 stores a resource itself only for what another script reads next — a chain passes its URIs on. The
-analysis scripts and four of the workaround scripts (`read-callers`, `read-enhancements`,
-`read-program-enhancements`, `search-exit-callers-in-source`) still keep what they read out of the
-model's context by that route: they store their results in session resources (`WriteResource`), say
-so in their description, and declare in `@output`
+analysis scripts do: the code and the tables they read stay in session resources (`WriteResource`),
+which the next script or `excerpt` reads by its URI, and their descriptions say so. In `summary` they
+answer, as `@output` declares,
 
-- `stored_in`: one sentence, "Stored in N resources of this session; read <URI> first." (a
-  workaround's `stored` is its count of units);
+- `unread`, the first member and only where something is missing: `{ what, why }` each, one entry for
+  each kind of gap, `what` naming all it concerns; the gaps one by one are in the resources. What is
+  not known is said so, never answered as none;
 - `resources`: each resource it wrote, `{ uri, holds }`, `holds` one line saying what it holds —
   the URIs are always in the answer's text;
 - `next`: the steps that read on, each `{ read: <uri>, for }` (a resource to read) or
@@ -130,8 +130,17 @@ so in their description, and declare in `@output`
   the script ends; never more than the run established. `cautions`, only where one applies to the
   result, each with the number of lines it applies to; the general limits of a method stay in the
   header;
-- the data the next step needs: counts, the URIs a chain passes on (`index_uri`, `graph_uri`, …),
-  the route a workaround took and its helper class.
+- what the next step needs: counts, the URIs a chain passes on (`index_uri`, `graph_uri`, …).
+
+Their `data` is the result itself in short — the objects, the uses, the calls, the rows of the
+tables —, so a small one is in the answer whole and needs no further read. A composing script answers
+the `unread` of its runs together and the `data` of the run its question is about; its record holds
+the summaries of the runs, not their `data`.
+
+Four workaround scripts (`read-callers`, `read-enhancements`, `read-program-enhancements`,
+`search-exit-callers-in-source`) still answer flat: `resources` and `next` as above, `stored_in` (one
+sentence: "Stored in N resources of this session; read <URI> first."), `stored`, the count of units,
+the route taken and the class.
 
 The handler's threshold is the server operator's, not the script's. The store has a limit per
 resource too (the server operator's `--resource-max-mb`): a result that can grow with what it
@@ -141,7 +150,7 @@ with the store's words, and the rest is stored.
 
 The library's unit tests check every run of a shipped script against its header
 (`src/__tests__/quickjsRun.ts`): args its `@input` refuses must make the script fail too, its
-answer must match its `@output`, and where `@output` declares `resources` the answer keeps the
+answer must match its `@output`, and where its `summary` declares `resources` the answer keeps the
 contract above (`answerContractRefusal`).
 
 ## The header
@@ -166,9 +175,16 @@ header, which any saved script may carry too, is in
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URI of the index resource and the counts.",
- *   "properties": {"index_uri": {"type": "string"}, "units": {"type": "integer"}},
- *   "required": ["index_uri", "units"]
+ *   "description": "{ summary, data }. summary: the URI of the index resource and the counts. data: { objects }.",
+ *   "properties": {
+ *     "summary": {
+ *       "type": "object",
+ *       "properties": {"index_uri": {"type": "string"}, "units": {"type": "integer"}},
+ *       "required": ["index_uri", "units"]
+ *     },
+ *     "data": {"type": "object"}
+ *   },
+ *   "required": ["summary", "data"]
  * }
  * @calls GetPackageContents
  * @calls ReadResource

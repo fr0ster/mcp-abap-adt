@@ -13,15 +13,21 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "Resources lists every resource written, each { uri, holds } with one line saying what it holds — per class its overview first, then its definition, its method implementations, its local and test classes, its units for excerpt —, then the interfaces and the index; next says to read each class's overview and to find lines with excerpt. unread names a class whose metadata, outline or main source could not be read, with SAP's words; a unit whose lines were not all read is described as incomplete code, or not written where none were, and the class's overview and the index name it in gaps. The overview is plain text; every declaration in it carries its line in the class's source, and every unit of code the URI of its resource, where each line stands behind its number in its include (`196: code`) after a line `## <INCLUDE>`.",
+ *   "description": "{ summary, data }. data: { classes }: { class, overview } each, the overview as its resource holds it. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. Resources lists every resource written, each { uri, holds } with one line saying what it holds — per class its overview first, then its definition, its method implementations, its local and test classes, its units for excerpt —, then the interfaces and the index; next says to read each class's overview and to find lines with excerpt. unread names a class whose metadata, outline or main source could not be read, with SAP's words; a unit whose lines were not all read is described as incomplete code, or not written where none were, and the class's overview and the index name it in gaps. The overview is plain text; every declaration in it carries its line in the class's source, and every unit of code the URI of its resource, where each line stands behind its number in its include (`196: code`) after a line `## <INCLUDE>`.",
  *   "properties": {
- *     "routes": {"type": "array", "items": {"enum": ["adt"]}},
- *     "stored_in": {"type": "string"},
- *     "resources": {"type": "array"},
- *     "next": {"type": "array"},
- *     "unread": {"type": "array"}
+ *     "summary": {
+ *       "type": "object",
+ *       "properties": {
+ *         "unread": {"type": "array"},
+ *         "routes": {"type": "array", "items": {"enum": ["adt"]}},
+ *         "resources": {"type": "array"},
+ *         "next": {"type": "array"}
+ *       },
+ *       "required": ["routes", "resources", "next"]
+ *     },
+ *     "data": {"type": "object", "properties": {"classes": {"type": "array"}}, "required": ["classes"]}
  *   },
- *   "required": ["routes", "stored_in", "resources", "next"]
+ *   "required": ["summary", "data"]
  * }
  * @purpose Reads a few classes by name into session resources, each structured: overview, definition, methods and local classes.
  * @calls GetClass
@@ -1069,6 +1075,7 @@ const written = await inLanes(built, async (each, key) => {
     unitsUri,
     units: each.units.length,
     package: packageOf(each.metadata) ?? null,
+    overview: overview.text,
     resources: [
       {
         uri: overviewUri,
@@ -1104,7 +1111,29 @@ const indexUri = await write(
   0,
 );
 
-// The answer: the resources, each class's overview first, and the next steps.
+/**
+ * What was not read, for the head of the answer: each kind of gap once,
+ * `{ what, why }`, `what` naming all it concerns; where one kind has several
+ * reasons `why` is the first, and the gaps stored with the result hold each.
+ */
+function unreadInAnswer(gaps) {
+  const kinds = new Map();
+  for (const gap of gaps) {
+    if (!kinds.has(gap.code)) kinds.set(gap.code, { of: new Set(), reasons: new Set() });
+    const { of, reasons } = kinds.get(gap.code);
+    const name = gap.object_name ?? gap.name ?? (gap.package === undefined ? gap.transport : `package ${gap.package}`);
+    const named = gap.target ?? gap.object ?? [gap.object_type, name].filter((each) => each !== undefined && each !== null).join(' ');
+    if (named !== '') of.add([named, gap.user ?? gap.part].filter((each) => each !== undefined && each !== null).join(' / '));
+    reasons.add(gap.message);
+  }
+  return [...kinds].map(([code, { of, reasons }]) => ({
+    what: `not read or not known: ${of.size === 0 ? code.split('_').join(' ') : [...of].join(', ')}`,
+    why: `${[...reasons][0]}${reasons.size === 1 ? '' : ` (the first of ${reasons.size} reasons)`}`,
+  }));
+}
+
+// The answer: what was not read first, then the resources, each class's
+// overview first, and the next steps; beside them the overviews themselves.
 const listed = [
   ...written.flatMap((each) => each.resources),
   ...interfaceList
@@ -1118,20 +1147,27 @@ const listed = [
     holds: `the index of the ${written.length} classes: each with the URI of its overview and of its units (what excerpt reads), the interfaces, the classes not read`,
   },
 ];
+const unread = [
+  ...notRead.map((each) => ({ what: `not read: CLAS/OC ${each.class}`, why: each.error })),
+  ...interfaceList.filter((each) => each.failed !== undefined).map((each) => ({ what: `not read: INTF/OI ${each.name}`, why: each.failed })),
+  ...unreadInAnswer(built.flatMap((each) => each.gaps)),
+];
 return {
-  routes: ['adt'],
-  stored_in: `Stored in ${listed.length} resources of this session; read ${indexUri} first.`,
-  resources: listed,
-  next: [
-    ...written.map((each) => ({
-      read: each.overviewUri,
-      for: `CLAS ${each.name}: what it declares and where each piece of its code is; read a method's resource from there, not the class whole`,
-    })),
-    {
-      run: `${LIBRARY}excerpt.js`,
-      args: { index: indexUri, take: [{ pattern: '<a text the lines hold>' }], format: 'lines' },
-      for: 'the lines of the classes that hold a name or a text, each with its unit, include and line — to find a use without reading the code whole',
-    },
-  ],
-  ...(notRead.length > 0 ? { unread: notRead } : {}),
+  summary: {
+    ...(unread.length === 0 ? {} : { unread }),
+    routes: ['adt'],
+    resources: listed,
+    next: [
+      ...written.map((each) => ({
+        read: each.overviewUri,
+        for: `CLAS ${each.name}: what it declares and where each piece of its code is; read a method's resource from there, not the class whole`,
+      })),
+      {
+        run: `${LIBRARY}excerpt.js`,
+        args: { index: indexUri, take: [{ pattern: '<a text the lines hold>' }], format: 'lines' },
+        for: 'the lines of the classes that hold a name or a text, each with its unit, include and line — to find a use without reading the code whole',
+      },
+    ],
+  },
+  data: { classes: written.map((each) => ({ class: each.name, overview: each.overview })) },
 };

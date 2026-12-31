@@ -14,21 +14,28 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URIs of the graph and of its overview, and counts; not_stored where the store refused the graph whole for its bound of one resource (graph_not_stored, its words): graph_uri is then absent and the overview and the slices hold the graph, each object's part. The overview is small: each object of the corpus with its units, calls and callers counted and the URI of its slice, gaps the number of its parts not read; unread, the objects it calls that the corpus could not read, each with its slice and its gaps; and outside_uri, the objects it calls outside the corpus, each with its slice (`<corpus> / call graph of <TYPE> <OBJECT>`: JSON { object, units, calls, called_by, unread?, gaps? }, its calls and the calls to it, unresolved ones and those to an unread target marked, gaps what was not read of it and of what it calls) — read it first, then one slice. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units, gaps }, whole: each edge { from, to, kind, sites } with the line, the include and the line there of each call, in_development true on one in lines the development modified in a standard object, a node with implementation null for an inherited method whose class is not in the corpus, and gaps what the corpus could not read, as its index lists it: a target named there is a node with unread true, not one outside; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready. A slice also holds nodes, its units as the graph records them (implementation, searched_to and the other members of a node); every object with a unit has its slice, one whose units call nothing and have zero callers too. Who calls X is one read of X's slice. A slice the store refuses whole is stored in pieces (as impact's record in pieces). A node is a unit, { id, object_type, object_name, level, part, uri, in_corpus, complete }, its id the unit's description up to the colon (CLAS ZCL_X / method RUN); a target outside the corpus is a node with in_corpus false and an empty URI; one the corpus failed to read, an object or a unit its gaps name, has unread true too. Each site is { line, include, include_line }: the line of the unit, the include it is in and the line there; an unresolved call carries the same. A site in lines the development modified in a standard object has in_development true, as its edge, while the node of the unit that holds it stays outside.",
+ *   "description": "{ summary, data }. data: { calls }: each unit that calls others, { unit, calls: [<unit>, …] }; the place of each call and the unresolved ones are in the graph. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The URIs of the graph and of its overview, and counts; not_stored where the store refused the graph whole for its bound of one resource (graph_not_stored, its words): graph_uri is then absent and the overview and the slices hold the graph, each object's part. The overview is small: each object of the corpus with its units, calls and callers counted and the URI of its slice, gaps the number of its parts not read; unread, the objects it calls that the corpus could not read, each with its slice and its gaps; and outside_uri, the objects it calls outside the corpus, each with its slice (`<corpus> / call graph of <TYPE> <OBJECT>`: JSON { object, units, calls, called_by, unread?, gaps? }, its calls and the calls to it, unresolved ones and those to an unread target marked, gaps what was not read of it and of what it calls) — read it first, then one slice. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units, gaps }, whole: each edge { from, to, kind, sites } with the line, the include and the line there of each call, in_development true on one in lines the development modified in a standard object, a node with implementation null for an inherited method whose class is not in the corpus, and gaps what the corpus could not read, as its index lists it: a target named there is a node with unread true, not one outside; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready. A slice also holds nodes, its units as the graph records them (implementation, searched_to and the other members of a node); every object with a unit has its slice, one whose units call nothing and have zero callers too. Who calls X is one read of X's slice. A slice the store refuses whole is stored in pieces (as impact's record in pieces). A node is a unit, { id, object_type, object_name, level, part, uri, in_corpus, complete }, its id the unit's description up to the colon (CLAS ZCL_X / method RUN); a target outside the corpus is a node with in_corpus false and an empty URI; one the corpus failed to read, an object or a unit its gaps name, has unread true too. Each site is { line, include, include_line }: the line of the unit, the include it is in and the line there; an unresolved call carries the same. A site in lines the development modified in a standard object has in_development true, as its edge, while the node of the unit that holds it stays outside.",
  *   "properties": {
- *     "graph_uri": {"type": "string"},
- *     "overview_uri": {"type": "string"},
- *     "not_stored": {"type": "array"},
- *     "nodes": {"type": "integer"},
- *     "edges": {"type": "integer"},
- *     "unresolved": {"type": "integer"},
- *     "gaps": {"type": "integer"},
- *     "routes": {"type": "array", "items": {"enum": ["library"]}},
- *     "stored_in": {"type": "string"},
- *     "resources": {"type": "array"},
- *     "next": {"type": "array"}
+ *     "summary": {
+ *       "type": "object",
+ *       "properties": {
+ *         "unread": {"type": "array"},
+ *         "graph_uri": {"type": "string"},
+ *         "overview_uri": {"type": "string"},
+ *         "not_stored": {"type": "array"},
+ *         "nodes": {"type": "integer"},
+ *         "edges": {"type": "integer"},
+ *         "unresolved": {"type": "integer"},
+ *         "gaps": {"type": "integer"},
+ *         "routes": {"type": "array", "items": {"enum": ["library"]}},
+ *         "resources": {"type": "array"},
+ *         "next": {"type": "array"}
+ *       },
+ *       "required": ["overview_uri", "nodes", "edges", "unresolved", "gaps", "routes", "resources", "next"]
+ *     },
+ *     "data": {"type": "object", "properties": {"calls": {"type": "array"}}, "required": ["calls"]}
  *   },
- *   "required": ["overview_uri", "nodes", "edges", "unresolved", "gaps", "routes", "stored_in", "resources", "next"]
+ *   "required": ["summary", "data"]
  * }
  * @purpose Builds the call graph of a corpus: which method, event block, FORM and function module calls which.
  * @calls ReadResource
@@ -999,37 +1006,67 @@ const overview = await call(
   0,
 );
 
-// The answer names what is stored and how to read it (README, "What a script answers").
+/**
+ * What was not read, for the head of the answer: each kind of gap once,
+ * `{ what, why }`, `what` naming all it concerns; where one kind has several
+ * reasons `why` is the first, and the gaps stored with the result hold each.
+ */
+function unreadInAnswer(gaps) {
+  const kinds = new Map();
+  for (const gap of gaps) {
+    if (!kinds.has(gap.code)) kinds.set(gap.code, { of: new Set(), reasons: new Set() });
+    const { of, reasons } = kinds.get(gap.code);
+    const name = gap.object_name ?? gap.name ?? (gap.package === undefined ? gap.transport : `package ${gap.package}`);
+    const named = gap.target ?? gap.object ?? [gap.object_type, name].filter((each) => each !== undefined && each !== null).join(' ');
+    if (named !== '') of.add([named, gap.user ?? gap.part].filter((each) => each !== undefined && each !== null).join(' / '));
+    reasons.add(gap.message);
+  }
+  return [...kinds].map(([code, { of, reasons }]) => ({
+    what: `not read or not known: ${of.size === 0 ? code.split('_').join(' ') : [...of].join(', ')}`,
+    why: `${[...reasons][0]}${reasons.size === 1 ? '' : ` (the first of ${reasons.size} reasons)`}`,
+  }));
+}
+
+/** The calls, short: each unit with the units it calls. */
+const callees = new Map();
+for (const { from, to } of graph.edges) callees.set(from, (callees.get(from) ?? new Set()).add(to));
+const callsOfUnits = [...callees].map(([unit, called]) => ({ unit, calls: [...called] }));
+
+// The answer: what was not read first, then the facts and where the parts are, beside the data (README, "What a script answers").
+const unread = unreadInAnswer(gaps);
 return {
-  ...whole,
-  overview_uri: overview.uri,
-  ...(notStored.length === 0 ? {} : { not_stored: notStored }),
-  nodes: graph.nodes.length,
-  edges: graph.edges.length,
-  unresolved: unresolved.length,
-  gaps: gaps.length,
-  routes: ['library'],
-  stored_in: `Stored in ${saved.uri === undefined ? 2 : 3} resources of this session; read ${overview.uri} first.`,
-  resources: [
-    {
-      uri: overview.uri,
-      holds: `the call graph overview, small: the ${entries.filter((entry) => entry.in_corpus).length} objects of the corpus, each with its units, calls and callers counted and the URI of its slice — its calls and the calls to it${unreadEntries.length === 0 ? '' : `; and the ${unreadEntries.length} objects they call that the corpus could not read`}`,
-    },
-    {
-      uri: outsideList.uri,
-      holds: `the ${outsideEntries.length} objects the corpus calls outside it, each with its callers counted and the URI of its slice`,
-    },
-    ...(saved.uri === undefined ? [] : [{
-      uri: saved.uri,
-      holds: `the call graph, whole: ${graph.nodes.length} units, ${graph.edges.length} calls between them, ${unresolved.length} calls through an instance reference not resolved, and the ${gaps.length} gaps of the corpus, code it could not read`,
-    }]),
-  ],
-  next: [
-    { read: overview.uri, for: 'which object calls which: read it, then the slice of the one object you need (who calls it, what it calls), not the whole graph' },
-    {
-      run: `${LIBRARY}excerpt.js`,
-      args: { index: args.index, take: [{ unit: '<a unit id it names>' }], format: 'lines' },
-      for: 'the lines of a unit it names, each with its include and line, from the corpus — instead of reading the code again',
-    },
-  ],
+  summary: {
+    ...(unread.length === 0 ? {} : { unread }),
+    ...whole,
+    overview_uri: overview.uri,
+    ...(notStored.length === 0 ? {} : { not_stored: notStored }),
+    nodes: graph.nodes.length,
+    edges: graph.edges.length,
+    unresolved: unresolved.length,
+    gaps: gaps.length,
+    routes: ['library'],
+    resources: [
+      {
+        uri: overview.uri,
+        holds: `the call graph overview, small: the ${entries.filter((entry) => entry.in_corpus).length} objects of the corpus, each with its units, calls and callers counted and the URI of its slice — its calls and the calls to it${unreadEntries.length === 0 ? '' : `; and the ${unreadEntries.length} objects they call that the corpus could not read`}`,
+      },
+      {
+        uri: outsideList.uri,
+        holds: `the ${outsideEntries.length} objects the corpus calls outside it, each with its callers counted and the URI of its slice`,
+      },
+      ...(saved.uri === undefined ? [] : [{
+        uri: saved.uri,
+        holds: `the call graph, whole: ${graph.nodes.length} units, ${graph.edges.length} calls between them, ${unresolved.length} calls through an instance reference not resolved, and the ${gaps.length} gaps of the corpus, code it could not read`,
+      }]),
+    ],
+    next: [
+      { read: overview.uri, for: 'which object calls which: read it, then the slice of the one object you need (who calls it, what it calls), not the whole graph' },
+      {
+        run: `${LIBRARY}excerpt.js`,
+        args: { index: args.index, take: [{ unit: '<a unit id it names>' }], format: 'lines' },
+        for: 'the lines of a unit it names, each with its include and line, from the corpus — instead of reading the code again',
+      },
+    ],
+  },
+  data: { calls: callsOfUnits },
 };

@@ -27,7 +27,7 @@ import {
   SETS,
   type SetName,
 } from './parallelFixture';
-import { runScript } from './quickjsRun';
+import { runScript, summaryOf } from './quickjsRun';
 import { isRunTool, runAnswerOf, runItemOf } from './runTool';
 
 /** A foreign request of the fixture: in the system, of another development. */
@@ -206,7 +206,7 @@ const run = async (
   server: ChangesServer,
   args: JsonObject,
 ): Promise<JsonObject> =>
-  objectOf(await runScript(codeOf(set, name), args, server));
+  summaryOf(await runScript(codeOf(set, name), args, server));
 
 const jsonAt = (server: ChangesServer, uri: JsonValue | undefined) =>
   objectOf(JSON.parse(server.resources.get(String(uri))?.text ?? 'null'));

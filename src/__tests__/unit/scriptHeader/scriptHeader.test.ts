@@ -203,18 +203,18 @@ describe('scriptSignature', () => {
     );
   });
 
-  it('names the fields of the answer: a scalar with its type, an object or array by its name; none without @output', () => {
+  it('names the fields of the answer: a scalar with its type, an array by its name, an object by its own members one level down; none without @output', () => {
     const read = header(
       script([
         '@script answer',
         '@description Returns the URIs.',
         '@input {"type": "object", "properties": {}}',
-        '@output {"type": "object", "properties": {"index_uri": {"type": "string"}, "count": {"type": ["integer", "null"]}, "mode": {"enum": ["a", "b"]}, "resources": {"type": "array", "items": {"type": "string"}}, "facts": {"type": "object", "properties": {"x": {"type": "string"}}}, "loose": {}}}',
+        '@output {"type": "object", "properties": {"index_uri": {"type": "string"}, "count": {"type": ["integer", "null"]}, "mode": {"enum": ["a", "b"]}, "resources": {"type": "array", "items": {"type": "string"}}, "facts": {"type": "object", "properties": {"x": {"type": "string"}, "deep": {"type": "object", "properties": {"y": {"type": "string"}}}}}, "loose": {}}}',
       ]),
     );
     assert.equal(
       scriptSignature(read),
-      'answer() → { index_uri: string, count: integer|null, mode: "a"|"b", resources, facts, loose } — Returns the URIs.',
+      'answer() → { index_uri: string, count: integer|null, mode: "a"|"b", resources, facts: { x: string, deep }, loose } — Returns the URIs.',
     );
     const bare = header(
       script([

@@ -73,7 +73,15 @@ function impactCases(
     });
     const ran: Ran = {
       result,
-      uses: await resourceJson(started, result.uses_uri),
+      // No user, no resource of uses: the answer's own data says it.
+      uses:
+        result.uses_uri === undefined
+          ? {
+              uses: listOf(member(result.data, 'uses'), 'data.uses').flatMap(
+                (each) => listOf(member(each, 'uses'), 'uses'),
+              ),
+            }
+          : await resourceJson(started, result.uses_uri),
       graph: await resourceJson(started, result.graph_uri),
     };
     answers.set(binary, ran);

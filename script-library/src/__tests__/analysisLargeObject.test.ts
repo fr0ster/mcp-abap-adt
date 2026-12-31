@@ -23,7 +23,7 @@ import {
   SETS,
   type SetName,
 } from './parallelFixture';
-import { runScript } from './quickjsRun';
+import { runScript, summaryOf } from './quickjsRun';
 
 /** The lines a unit holds, as [first, last] of each segment. */
 const linesOf = (unit: JsonObject): JsonValue[][] =>
@@ -37,7 +37,7 @@ const linesOf = (unit: JsonObject): JsonValue[][] =>
 async function corpusOf(set: SetName, formIncludes: number, modules: number) {
   const group = largeGroup(formIncludes, modules);
   const server = new FixtureServer(group.connection);
-  const answer = objectOf(
+  const answer = summaryOf(
     await runScript(
       codeOf(set, 'corpus'),
       { objects: [{ type: 'FUGR', name: 'ZBIG' }] },

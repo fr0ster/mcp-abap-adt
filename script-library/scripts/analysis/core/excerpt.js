@@ -14,17 +14,23 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URI of the excerpts resource and its counts. The resource is JSON { corpus, index_uri, excerpts }, each excerpt { take, unit, lines: [{ unit_line, include, include_line, text }] }, or with format lines the plain text; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
+ *   "description": "{ summary, data }. data: { excerpts }: { unit, lines } each, a line as <INCLUDE>:<line> <text>. summary: The URI of the excerpts resource and its counts. The resource is JSON { corpus, index_uri, excerpts }, each excerpt { take, unit, lines: [{ unit_line, include, include_line, text }] }, or with format lines the plain text; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
  *   "properties": {
- *     "excerpts_uri": {"type": "string"},
- *     "excerpts": {"type": "integer"},
- *     "lines": {"type": "integer"},
- *     "routes": {"type": "array", "items": {"enum": ["library"]}},
- *     "stored_in": {"type": "string"},
- *     "resources": {"type": "array"},
- *     "next": {"type": "array"}
+ *     "summary": {
+ *       "type": "object",
+ *       "properties": {
+ *         "excerpts_uri": {"type": "string"},
+ *         "excerpts": {"type": "integer"},
+ *         "lines": {"type": "integer"},
+ *         "routes": {"type": "array", "items": {"enum": ["library"]}},
+ *         "resources": {"type": "array"},
+ *         "next": {"type": "array"}
+ *       },
+ *       "required": ["excerpts_uri", "excerpts", "lines", "routes", "resources", "next"]
+ *     },
+ *     "data": {"type": "object", "properties": {"excerpts": {"type": "array"}}, "required": ["excerpts"]}
  *   },
- *   "required": ["excerpts_uri", "excerpts", "lines", "routes", "stored_in", "resources", "next"]
+ *   "required": ["summary", "data"]
  * }
  * @purpose Takes excerpts of a corpus's stored code by unit, include, range or text, each with its include and number there.
  * @calls ReadResource
@@ -310,17 +316,12 @@ for (const { take, units: read } of takes) {
 /** An include's name as a line shows it: its own name where its address ends in its source, else the address as it is. */
 const includeName = (address) => (String(address).split('/').includes('source') ? ownName(String(address)).toUpperCase() : String(address));
 
+/** A line taken, with its place; one no segment places keeps its unit line: `+<unit line>`. */
+const asLine = (line) =>
+  line.include === undefined ? `+${line.unit_line} ${line.text}` : `${includeName(line.include)}:${line.include_line} ${line.text}`;
+
 /** The excerpts as plain lines: `# <unit>`, then `<INCLUDE>:<line> <text>` per line taken. */
-const asLines = () =>
-  excerpts
-    .flatMap((each) => [
-      `# ${each.unit}`,
-      // A line no segment places keeps its unit line: `+<unit line>`.
-      ...each.lines.map((line) =>
-        line.include === undefined ? `+${line.unit_line} ${line.text}` : `${includeName(line.include)}:${line.include_line} ${line.text}`,
-      ),
-    ])
-    .join('\n');
+const asLines = () => excerpts.flatMap((each) => [`# ${each.unit}`, ...each.lines.map(asLine)]).join('\n');
 
 const saved = await call(
   'WriteResource',
@@ -333,19 +334,21 @@ const saved = await call(
   0,
 );
 
-// The answer names what is stored and how to read it (README, "What a script answers").
+// The answer: the counts and where the excerpts are, beside the lines themselves (README, "What a script answers").
 const lineCount = excerpts.reduce((sum, each) => sum + each.lines.length, 0);
 return {
-  excerpts_uri: saved.uri,
-  excerpts: excerpts.length,
-  lines: lineCount,
-  routes: ['library'],
-  stored_in: `Stored in 1 resources of this session; read ${saved.uri} first.`,
-  resources: [
-    {
-      uri: saved.uri,
-      holds: `${excerpts.length} excerpts, ${lineCount} lines, each line with its unit line, include and include line`,
-    },
-  ],
-  next: [{ read: saved.uri, for: 'the lines taken, to quote with their include and line' }],
+  summary: {
+    excerpts_uri: saved.uri,
+    excerpts: excerpts.length,
+    lines: lineCount,
+    routes: ['library'],
+    resources: [
+      {
+        uri: saved.uri,
+        holds: `${excerpts.length} excerpts, ${lineCount} lines, each line with its unit line, include and include line`,
+      },
+    ],
+    next: [{ read: saved.uri, for: 'the lines taken, to quote with their include and line' }],
+  },
+  data: { excerpts: excerpts.map((each) => ({ unit: each.unit, lines: each.lines.map(asLine) })) },
 };

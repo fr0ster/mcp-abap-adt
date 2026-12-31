@@ -31,7 +31,7 @@ import {
   SETS,
   type SetName,
 } from './parallelFixture';
-import { runScript } from './quickjsRun';
+import { runScript, summaryOf } from './quickjsRun';
 import { isRunTool, runAnswerOf, runItemOf } from './runTool';
 
 const LIBRARY = 'mcp-abap://library/analysis/';
@@ -127,8 +127,20 @@ class GivenGraph extends RunningCorpus {
       resources: [{ uri: uri ?? null, holds: 'the graph' }],
       next: [{ read: uri ?? null, for: 'x' }],
     };
-    return runAnswerOf(name, { state: 'finished', result });
+    return runAnswerOf(name, {
+      state: 'finished',
+      result: { summary: result, data: { uses: [] } },
+    });
   }
+}
+
+async function answerOn(
+  set: SetName,
+  server: FixtureServer,
+  name: string,
+  args: JsonObject,
+): Promise<JsonObject> {
+  return summaryOf(await runScript(codeOf(set, name), args, server));
 }
 
 async function factsOn(
@@ -137,8 +149,7 @@ async function factsOn(
   name: string,
   args: JsonObject,
 ): Promise<JsonObject> {
-  const answer = objectOf(await runScript(codeOf(set, name), args, server));
-  return objectOf(answer.facts);
+  return objectOf((await answerOn(set, server, name, args)).facts);
 }
 
 /** `facts` without the URIs, each of which must be of a resource the run stored. */
@@ -293,7 +304,7 @@ for (const set of SETS) {
   describe(`analysis/${set}: the facts of the composing scripts`, () => {
     it('a root: what it is, its units, what it uses, the enhancements of the others counted, the gaps in words', async () => {
       const server = new RunningCorpus(set);
-      const facts = await factsOn(set, server, 'explain-development', {
+      const answer = await answerOn(set, server, 'explain-development', {
         root: { type: 'PROG', name: 'ZROOT' },
       });
       const {
@@ -306,7 +317,7 @@ for (const set of SETS) {
         not_known,
         other_enhancements,
         changes_elsewhere,
-      } = objectOf(withoutUris(server, facts));
+      } = objectOf(withoutUris(server, objectOf(answer.facts)));
       assert.deepEqual(object, {
         type: 'PROG/P',
         name: 'ZROOT',
@@ -368,9 +379,16 @@ for (const set of SETS) {
         '2 calls have a target only a run knows',
       );
       assert.ok(
-        listOf(unknown.gaps).includes(
-          'ENHO ZENH_PKG: a class enhancement, or another kind ADT has no read for',
-        ),
+        listOf(answer.unread)
+          .map(objectOf)
+          .some(
+            ({ what, why }) =>
+              String(what).includes('ENHO ZENH_PKG') &&
+              String(why).startsWith(
+                'a class enhancement, or another kind ADT has no read for',
+              ),
+          ),
+        JSON.stringify(answer.unread),
       );
     });
 
@@ -492,14 +510,10 @@ for (const set of SETS) {
 
     it('a change: the direct user with its package and uses, the further one by its hop; a BAdI is asked for, a class enhancement is not', async () => {
       const server = new RunningCorpus(set);
-      const facts = objectOf(
-        withoutUris(
-          server,
-          await factsOn(set, server, 'examine-change', {
-            root: { type: 'CLAS', name: 'ZCL_FIX_B' },
-          }),
-        ),
-      );
+      const answer = await answerOn(set, server, 'examine-change', {
+        root: { type: 'CLAS', name: 'ZCL_FIX_B' },
+      });
+      const facts = objectOf(withoutUris(server, objectOf(answer.facts)));
       assert.deepEqual(facts.change, {
         type: 'CLAS/OC',
         name: 'ZCL_FIX_B',
@@ -523,7 +537,7 @@ for (const set of SETS) {
       );
       assert.ok(asked.includes('"ENHO/XHB"'), asked);
       assert.equal(asked.includes('ZENH_PKG'), false);
-      const gaps = listOf(objectOf(facts.not_known).gaps).map(String);
+      const gaps = listOf(answer.unread).map((each) => JSON.stringify(each));
       assert.equal(
         gaps.filter((gap) => gap.includes('SAP serves no where-used list'))
           .length,
@@ -538,7 +552,7 @@ for (const set of SETS) {
 
     it('a package whose list files every enhancement as a class enhancement: the search tells each kind', async () => {
       const server = new RunningCorpus(set);
-      const answer = objectOf(
+      const answer = summaryOf(
         await runScript(codeOf(set, 'corpus'), { package: 'ZFIX_SUB' }, server),
       );
       const index = objectOf(
@@ -570,7 +584,7 @@ for (const set of SETS) {
     });
 
     it('a package of enhancements alone: each is an object of it', async () => {
-      const answer = objectOf(
+      const answer = summaryOf(
         await runScript(
           codeOf(set, 'explain-development'),
           { packages: ['ZFIX_SUB'] },
@@ -592,13 +606,14 @@ for (const set of SETS) {
         ['explain-development', 'object'],
         ['examine-change', 'change'],
       ] as const) {
-        const facts = await factsOn(
+        const answer = await answerOn(
           set,
           new RefusingWorld(set, [IMPLEMENTING]),
           script,
           { root: { type: 'CLAS', name: 'ZCL_RULE' } },
         );
-        const told = JSON.stringify(facts);
+        const facts = objectOf(answer.facts);
+        const told = JSON.stringify(answer);
         assert.match(told, /ZCL_RULE is gone/, script);
         assert.equal(told.includes('raw_body'), false, told);
         assert.equal(told.includes('<message'), false, told);

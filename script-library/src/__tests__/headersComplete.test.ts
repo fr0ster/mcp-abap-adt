@@ -56,9 +56,13 @@ describe('the shipped scripts’ headers', () => {
       assert.equal(header.script.name, script.name, where);
       // Whether it stores resources is said in words, as its @output
       // declares it.
-      const stores = (header.script.output?.properties ?? []).some(
-        (each) => each.name === 'resources',
+      const summary = header.script.output?.properties?.find(
+        (each) => each.name === 'summary',
       );
+      const stores = [
+        ...(header.script.output?.properties ?? []),
+        ...(summary?.schema.properties ?? []),
+      ].some((each) => each.name === 'resources');
       assert.equal(
         header.script.description.includes('; stores'),
         stores,

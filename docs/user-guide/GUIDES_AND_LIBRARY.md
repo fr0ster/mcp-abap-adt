@@ -515,6 +515,11 @@ SAP once and kept in resources.
     - SAP's package list files every kind as a class enhancement, so the search names the kind of each;
     - one the search names neither — a class enhancement, or another kind ADT has no read for: listed
       unread, a gap `enhancement_unread`.
+- **With a root alone** the development is worked out from the root and only bounds the walk. Of its
+  changes the corpus holds those of an object the walk read, and an enhancement whose target is not
+  known. The others are named in the index, `changes_elsewhere`, each with its kind, what it changes and,
+  of a modification, its blocks. To read them all, give the development (`development`, `packages`,
+  `transports` or `namespace`).
 - **What hooks into the code read whole**, in every mode: the source code plug-ins of each object
   read whole, whoever owns them, listed by its main source (or class) for all objects in one call.
   Those hooked into its includes are not read — SAP parses the whole program for the list of each

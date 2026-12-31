@@ -54,7 +54,7 @@
  *   "properties": {
  *     "facts": {
  *       "type": "object",
- *       "description": "What a reader needs first, as facts, read from what the runs stored; absent where the corpus failed. With root: object (type, name, package, description), consists_of (its units by kind, named, its sources with their lines, and modifications: the standard objects the development modifies, with their blocks counted, their requests and the URI to read them), superclass and interfaces of a class, entry_points (a program's events, a group's function modules, a class's public methods, those it implements of its interfaces too), uses (the objects its code names outside itself, by type, in the development and outside; by_what_it_reaches counts those of the other objects by type and package) and enhanced_by (the enhancements that hook into it). For a root that was not read: object { asked_for, unread }, why. With packages or transport: of, consists_of (modifications too), entry_points, uses_outside and enhanced_by, counted by type and package. other_enhancements counts the rest. not_known says in words what was not read or not found, and how many calls have a target only a run knows. Whatever is counted names in all the URI that holds each one."
+ *       "description": "What a reader needs first, as facts, read from what the runs stored; absent where the corpus failed. With root: object (type, name, package, description), consists_of (its units by kind, named, its sources with their lines, and modifications: the standard objects the development modifies, with their blocks counted, their requests and the URI to read them), superclass and interfaces of a class, entry_points (a program's events, a group's function modules, a class's public methods, those it implements of its interfaces too), uses (the objects its code names outside itself, by type, in the development and outside; by_what_it_reaches counts those of the other objects by type and package) and enhanced_by (the enhancements that hook into it). For a root that was not read: object { asked_for, unread }, why. With packages or transport: of, consists_of (modifications too), entry_points, uses_outside and enhanced_by, counted by type and package. other_enhancements counts the rest. changes_elsewhere, with a root alone: what the root's development changes in objects the root does not reach, counted, its modifications named with their blocks and requests; their code is not read (give packages, and transports, to read them). not_known says in words what was not read or not found, and how many calls have a target only a run knows. Whatever is counted names in all the URI that holds each one."
  *     },
  *     "index_uri": {
  *       "type": "string"
@@ -398,9 +398,11 @@ async function factsOf({ corpus, development, dependencyGraph }) {
   const sources = new Set();
 
   /** What the development modifies in standard objects: each with its marked blocks, their requests and the URI that says where each is read. */
-  const modified = index.objects
-    .filter((object) => object.modifications !== undefined)
-    .map((object) => ({ ...entryOf(object), blocks: object.modifications.length, requests: [...new Set(object.modifications.map((block) => block.request))], uri: object.uri }));
+  const modifiedIn = (objects) =>
+    objects
+      .filter((object) => object.modifications !== undefined)
+      .map((object) => ({ ...entryOf(object), blocks: object.modifications.length, requests: [...new Set(object.modifications.map((block) => block.request))], uri: object.uri }));
+  const modified = modifiedIn(index.objects);
   const modifications = modified.length === 0 ? {} : { modifications: modified };
 
   if (root === undefined && args.root !== undefined) {
@@ -497,6 +499,16 @@ async function factsOf({ corpus, development, dependencyGraph }) {
   const others = enhancements.filter((object) => !enhancedOwn.includes(object));
   if (others.length > 0) {
     facts.other_enhancements = { objects: countedObjects(others.map(entryOf)), all: corpus.overview_uri };
+  }
+
+  if (index.changes_elsewhere !== undefined) {
+    // Changes of the root's development in objects the root does not reach.
+    const known = modifiedIn(index.changes_elsewhere);
+    facts.changes_elsewhere = {
+      objects: countedObjects(index.changes_elsewhere.map(entryOf)),
+      ...(known.length === 0 ? {} : { modifications: known }),
+      all: corpus.index_uri,
+    };
   }
 
   const ownGap = (gap) => args.root !== undefined && (gap.object_name ?? gap.name) === (root?.object_name ?? index.scope.root.name);

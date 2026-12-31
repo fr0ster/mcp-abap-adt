@@ -6,7 +6,7 @@
  * candidates.
  * @input {
  *   "type": "object",
- *   "description": "Reads the ABAP code of a package, of a list of objects, or of everything a root object reaches by its static references, unit by unit into resources: the code of each method (a local class's too), event block, FORM, dialog module and function module, the code outside them (declarations, a class definition, a selection screen, macros) as one unit per source, the source code plug-ins hooked into it each as a unit of its own, a resource per object with its outline and the list of its units, the dynamic-call candidates, and an index of the objects. With root the walk stays inside the development to the full closure and goes exactly one step outside it: an object outside is read as its outline alone (its elements and the signatures its outline gives — what an edge to it needs), marked a boundary, and what it uses stays unfollowed. The root's logical database belongs to the root: read whole with it, its own calls followed one step, while it stays outside the development (in_development false). An object is inside the development when its package is in the package hierarchy, or when it is in one of the development's transport requests and in its namespace (an object a request merely locks stays out). Each object is read once; one that fails to read is a gap and the walk goes on. A call whose target sits in a variable stays a dynamic-call candidate, unfollowed. An INCLUDE is read with its main program. The names of one hop are resolved together (core: one DescribeByList; compact: one search per name, sent together in batches). What a development changes in standard SAP (with root, or development alone) is part of it, the standard object stays outside: in_development is false for the object, true for the modification; with transport, package or objects the scope is the objects alone, modifications unsought. A modification: each standard include or program of the development's requests is read once, and each block the Modification Assistant marked with a request that counts — in the system, and the development's, as development checks it (a development URI's blocks and checks are reused, a source read again only where development failed to read it) — is a development unit, <TYPE> <OBJECT> / modification <line>: <KIND> <request>; the rest of the object stays one step outside. In a source the corpus reads whole its lines stay in the units that hold them. A function module's own include (L<group>Unn) is read as the module: a block marked there stays in the unit of the one module of that group whose code has its lines at its line numbers; where several or zero have them, the block is a unit of its own. A source marked only by another development's requests is listed outside as foreign-modification, its code unread; a mark of a request absent from the system is dropped. A standard object with zero counted blocks — an unmarked change, a note's correction, a function module or method (their marks stay unread) — is counted in dropped_requests, one entry per request, outside the gaps. An enhancement implementation of the development's requests or package hierarchy: a source code plugin (HOOK_IMPL) is read through the objects it hooks — those read whole and those one step outside —, else by its name (GetEnhancementImpl; on compact HandlerRead ENHANCEMENT_IMPLEMENTATION), each a development unit ENHO <NAME> / enhancement <NAME>: full code, linked to the object it hooks where known (one that hooks several places is listed once for each, equal code kept once with the first, each different code a part of its own, enhancement <NAME> (2)); one the hooked object's read leaves without a source is read by its name, and one every read leaves unanswered is listed unread, a gap. A BAdI implementation (BADI_IMPL) is listed, linked to its enhancement spot, with implementation, its implementing classes, each read whole as an object of the development (its metadata names them; where SAP refused it, a gap). SAP's package list files every kind as a class enhancement, so the search names the kind of each; a class enhancement, or a kind ADT reads by other means, is listed unread, the gap enhancement_unread. In every mode the source code plug-ins hooked into the code read whole are read, whoever owns them, listed by main source (or class) for all objects in one call; those hooked into its includes stay unread — SAP parses the whole program for the list of each include —: one gap include_enhancements_unread of the object, includes how many it has; one of the development's own is read by its name all the same. Each is a unit of its own (level enhancement), apart from its host's code, with enhancement, its name; in_development, true, false, or null where the reads leave it open; and hooks, the places it stands in: { object, include, line, option, mode, replacing } — a place SAP left untold has null in the last four, one told without its position null in line; both are the gap enhancement_places_unread. A host whose list SAP refused is the gap enhancements_unread. Each object's outline and all its units of code are read in one call — an include, the outline and the place of a unit are asked once, an object's includes together —: every method implementation (a local class's too), event block, FORM, dialog module and function module, whole. Readable elements of other kinds (a class's definition and sections, a macro) stay outside the units: not_units counts them by kind. An event block that holds an INCLUDE is read across it, piece by piece. The code outside those units is kept too, so every line of a source read is in one unit: the sources of an object are its own (a program's main source, a function group's main program, a class, an interface), every include a program or a function group names — whoever owns it, a logical database's and a standard one among them —, and the four local includes of a class; what the methods, events, FORMs, modules and functions leave of a source is one unit of level declarations, its segments the lines in that source (the REPORT statement, global declarations, a selection screen, macros, code before the first event, a class definition with its sections, an interface's whole text); the include …TOP comes first, the others after the units. An include several programs share is read once; a function module's include (L<group>Unn) is the module's own unit, read once (module_includes). A program's logical database comes from its metadata. Where a read fails — one of its units too — or the outline names a part SAP refused, that is a gap of the object and the rest is kept, its outline and declarations above all; an object whose outline fails is a gap, and the other objects are read. What one request can carry goes to SAP together (a read envelope; on compact a batch), divided evenly over the run's parallel calls: the modified sources and, with more objects than parallel calls, their sources and metadata; on compact also the requests and the searches. With fewer objects each is read on a parallel call of its own, its sources in one request; an object of many sources — at least twice as many as the run has parallel calls — is read after the others, its sources divided over as many parallel calls as get that many reads each, the sources of all such objects together, and it writes the code of its units over the parallel calls too. A request SAP refuses whole is read one by one; a read SAP refused by itself is asked once. The enhancements of all the hooked objects are one call; on compact their places are one read for each host that has some.",
+ *   "description": "Reads the ABAP code of a package, of a list of objects, or of everything a root object reaches by its static references, unit by unit into resources: the code of each method (a local class's too), event block, FORM, dialog module and function module, the code outside them (declarations, a class definition, a selection screen, macros) as one unit per source, the source code plug-ins hooked into it each as a unit of its own, a resource per object with its outline and the list of its units, the dynamic-call candidates, and an index of the objects. With root the walk stays inside the development to the full closure and goes exactly one step outside it: an object outside is read as its outline alone (its elements and the signatures its outline gives — what an edge to it needs), marked a boundary, and what it uses stays unfollowed. The root's logical database belongs to the root: read whole with it, its own calls followed one step, while it stays outside the development (in_development false). An object is inside the development when its package is in the package hierarchy, or when it is in one of the development's transport requests and in its namespace (an object a request merely locks stays out). Each object is read once; one that fails to read is a gap and the walk goes on. A call whose target sits in a variable stays a dynamic-call candidate, unfollowed. An INCLUDE is read with its main program. The names of one hop are resolved together (core: one DescribeByList; compact: one search per name, sent together in batches). What a development changes in standard SAP is part of it where the development is given (development, or a root with development, packages, transports or namespace); with a root alone the development, worked out from the root, bounds the walk, and only its changes to an object the walk read (or an enhancement whose target stays unknown) are part of it, the others listed in the index as changes_elsewhere. The standard object stays outside: in_development is false for the object, true for the modification; with transport, package or objects the scope is the objects alone, modifications unsought. A modification: each standard include or program of the development's requests is read once, and each block the Modification Assistant marked with a request that counts — in the system, and the development's, as development checks it (a development URI's blocks and checks are reused, a source read again only where development failed to read it) — is a development unit, <TYPE> <OBJECT> / modification <line>: <KIND> <request>; the rest of the object stays one step outside. In a source the corpus reads whole its lines stay in the units that hold them. A function module's own include (L<group>Unn) is read as the module: a block marked there stays in the unit of the one module of that group whose code has its lines at its line numbers; where several or zero have them, the block is a unit of its own. A source marked only by another development's requests is listed outside as foreign-modification, its code unread; a mark of a request absent from the system is dropped. A standard object with zero counted blocks — an unmarked change, a note's correction, a function module or method (their marks stay unread) — is counted in dropped_requests, one entry per request, outside the gaps. An enhancement implementation of the development's requests or package hierarchy: a source code plugin (HOOK_IMPL) is read through the objects it hooks — those read whole and those one step outside —, else by its name (GetEnhancementImpl; on compact HandlerRead ENHANCEMENT_IMPLEMENTATION), each a development unit ENHO <NAME> / enhancement <NAME>: full code, linked to the object it hooks where known (one that hooks several places is listed once for each, equal code kept once with the first, each different code a part of its own, enhancement <NAME> (2)); one the hooked object's read leaves without a source is read by its name, and one every read leaves unanswered is listed unread, a gap. A BAdI implementation (BADI_IMPL) is listed, linked to its enhancement spot, with implementation, its implementing classes, each read whole as an object of the development (its metadata names them; where SAP refused it, a gap). SAP's package list files every kind as a class enhancement, so the search names the kind of each; a class enhancement, or a kind ADT reads by other means, is listed unread, the gap enhancement_unread. In every mode the source code plug-ins hooked into the code read whole are read, whoever owns them, listed by main source (or class) for all objects in one call; those hooked into its includes stay unread — SAP parses the whole program for the list of each include —: one gap include_enhancements_unread of the object, includes how many it has; one of the development's own is read by its name all the same. Each is a unit of its own (level enhancement), apart from its host's code, with enhancement, its name; in_development, true, false, or null where the reads leave it open; and hooks, the places it stands in: { object, include, line, option, mode, replacing } — a place SAP left untold has null in the last four, one told without its position null in line; both are the gap enhancement_places_unread. A host whose list SAP refused is the gap enhancements_unread. Each object's outline and all its units of code are read in one call — an include, the outline and the place of a unit are asked once, an object's includes together —: every method implementation (a local class's too), event block, FORM, dialog module and function module, whole. Readable elements of other kinds (a class's definition and sections, a macro) stay outside the units: not_units counts them by kind. An event block that holds an INCLUDE is read across it, piece by piece. The code outside those units is kept too, so every line of a source read is in one unit: the sources of an object are its own (a program's main source, a function group's main program, a class, an interface), every include a program or a function group names — whoever owns it, a logical database's and a standard one among them —, and the four local includes of a class; what the methods, events, FORMs, modules and functions leave of a source is one unit of level declarations, its segments the lines in that source (the REPORT statement, global declarations, a selection screen, macros, code before the first event, a class definition with its sections, an interface's whole text); the include …TOP comes first, the others after the units. An include several programs share is read once; a function module's include (L<group>Unn) is the module's own unit, read once (module_includes). A program's logical database comes from its metadata. Where a read fails — one of its units too — or the outline names a part SAP refused, that is a gap of the object and the rest is kept, its outline and declarations above all; an object whose outline fails is a gap, and the other objects are read. What one request can carry goes to SAP together (a read envelope; on compact a batch), divided evenly over the run's parallel calls: the modified sources and, with more objects than parallel calls, their sources and metadata; on compact also the requests and the searches. With fewer objects each is read on a parallel call of its own, its sources in one request; an object of many sources — at least twice as many as the run has parallel calls — is read after the others, its sources divided over as many parallel calls as get that many reads each, the sources of all such objects together, and it writes the code of its units over the parallel calls too. A request SAP refuses whole is read one by one; a read SAP refused by itself is asked once. The enhancements of all the hooked objects are one call; on compact their places are one read for each host that has some.",
  *   "properties": {
  *     "package": {"type": "string", "description": "With package: the package whose objects are read (the mode: give package, objects, transport, root or development)."},
  *     "objects": {"type": "array", "items": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type", "name"]}, "description": "With objects: the objects to read, each { type, name }: type CLAS, INTF, PROG or FUGR (or CLAS/OC, INTF/OI, PROG/P, FUGR/F); one given twice is one."},
@@ -24,7 +24,7 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URIs of the corpus index, of its overview and of the dynamic-call candidates, and counts (written: the resources the index lists). The overview is small: each object by role (root, logical database, own, function group / class / interface / program called or outside, modification, enhancement) with the URI of its own resource — its outline and units, each unit with the URI of its full code (each line behind its number in its include, `196: code`, after a line `## <INCLUDE>`), and how many readable elements of other kinds it has, which are no units — and the includes its units are read from; read it first, then one object's resource. The index is the whole record: each object with its package, hop from the root and units, modifications of a standard object (the development's: its blocks, each with the units that hold it), with root also the development and by_depth (objects and units read at each hop). resources lists the three with a line saying what each holds, and next the steps that read on — the overview and the root's resource to read, excerpt, the graphs and impact with their arguments ready. What it read, object by object and hop by hop, is in the overview and the index. It writes: <TYPE> <OBJECT> / <level> <PART>: full code for each unit, level one of method, event, form, module, function, declarations, enhancement (a method of a local class is <CLASS>=><METHOD>; a repeated event block <EVENT> (<n>)), the unit's lines as SAP holds them, each behind its number in its include, a line ## <INCLUDE> before the first line of each include (a class's local part as <CLASS> (testclasses)) — the number and the include are what a tool reads that line by; …: incomplete code for an event block read across an INCLUDE SAP left unanswered, the gap in the index. <TYPE> <OBJECT> / object <OBJECT>: outline and units for each object: its elements, the declarations the outline gives, and its units — each with its URI and description, level, part, whether it is complete and its segments (each piece's include and lines) —, sources (each source read with its count of lines), module_includes and not_units. <corpus> / dynamic call candidates: { corpus, candidates }, each candidate the unit, the line in the unit and in its include, the statement and its kind — CALL FUNCTION <var>, CALL METHOD (…), PERFORM (…) IN PROGRAM, SUBMIT (…), CREATE OBJECT … TYPE (…): a call whose target is known at run time alone. <TYPE> <OBJECT> / object <OBJECT>: outline, outside the development for each boundary object (with root): its elements and declarations. The overview { corpus, index_uri, candidates_uri, roles, objects }, each object { role, object, uri, holds, includes? }: role one of root, logical database, own, function group called, class called, interface called, program called (read whole with a standard root), function group outside, class outside, interface outside, program outside (outlines), object (outside root mode), modification, foreign-modification, enhancement, foreign-enhancement (a plug-in of others in code read whole); includes the includes its units are read from (a function group's main program as SAPL<group>). The index lists each object's resource with its URI and description, its count of units, its package, its hop from the root (0 outside root mode), in_development and boundary — the scope and the edge of the development at a glance —, with root the development (its packages, namespace, requests and the objects they carry), a program's logical_database (with logical_database_program and the reference that reached it), the names every search missed (not_followed), by_depth, the candidates' URI, the objects left unread (a table, an include, …), the modifications and enhancements as kind modification | foreign-modification | enhancement with changes (the object they change, or the spot), markers (the marks' counts), dropped_requests, and the gaps: a unit, or an INCLUDE of one, SAP left unanswered, with SAP's error; a part of an outline, an object, a package, a node of a package or an entry of a request left unread; package_lookup_failed, an object whose package lookup failed, so whether the development holds it stays open; the gaps of the development it was given. modifications, in the index and in the resource, lists every block: { kind, request, first_line, last_line, held_by }, held_by the units that hold it with their URIs and lines. Every resource the corpus wrote is reached from the index: the objects' resources name their units.",
+ *   "description": "The URIs of the corpus index, of its overview and of the dynamic-call candidates, and counts (written: the resources the index lists). The overview is small: each object by role (root, logical database, own, function group / class / interface / program called or outside, modification, enhancement) with the URI of its own resource — its outline and units, each unit with the URI of its full code (each line behind its number in its include, `196: code`, after a line `## <INCLUDE>`), and how many readable elements of other kinds it has, which are no units — and the includes its units are read from; read it first, then one object's resource. The index is the whole record: each object with its package, hop from the root and units, modifications of a standard object (the development's: its blocks, each with the units that hold it), with root also the development and by_depth (objects and units read at each hop). resources lists the three with a line saying what each holds, and next the steps that read on — the overview and the root's resource to read, excerpt, the graphs and impact with their arguments ready. What it read, object by object and hop by hop, is in the overview and the index. It writes: <TYPE> <OBJECT> / <level> <PART>: full code for each unit, level one of method, event, form, module, function, declarations, enhancement (a method of a local class is <CLASS>=><METHOD>; a repeated event block <EVENT> (<n>)), the unit's lines as SAP holds them, each behind its number in its include, a line ## <INCLUDE> before the first line of each include (a class's local part as <CLASS> (testclasses)) — the number and the include are what a tool reads that line by; …: incomplete code for an event block read across an INCLUDE SAP left unanswered, the gap in the index. <TYPE> <OBJECT> / object <OBJECT>: outline and units for each object: its elements, the declarations the outline gives, and its units — each with its URI and description, level, part, whether it is complete and its segments (each piece's include and lines) —, sources (each source read with its count of lines), module_includes and not_units. <corpus> / dynamic call candidates: { corpus, candidates }, each candidate the unit, the line in the unit and in its include, the statement and its kind — CALL FUNCTION <var>, CALL METHOD (…), PERFORM (…) IN PROGRAM, SUBMIT (…), CREATE OBJECT … TYPE (…): a call whose target is known at run time alone. <TYPE> <OBJECT> / object <OBJECT>: outline, outside the development for each boundary object (with root): its elements and declarations. The overview { corpus, index_uri, candidates_uri, roles, objects }, each object { role, object, uri, holds, includes? }: role one of root, logical database, own, function group called, class called, interface called, program called (read whole with a standard root), function group outside, class outside, interface outside, program outside (outlines), object (outside root mode), modification, foreign-modification, enhancement, foreign-enhancement (a plug-in of others in code read whole); includes the includes its units are read from (a function group's main program as SAPL<group>). The index lists each object's resource with its URI and description, its count of units, its package, its hop from the root (0 outside root mode), in_development and boundary — the scope and the edge of the development at a glance —, with root the development (its packages, namespace, requests and the objects they carry), a program's logical_database (with logical_database_program and the reference that reached it), the names every search missed (not_followed), by_depth, the candidates' URI, the objects left unread (a table, an include, …), the modifications and enhancements as kind modification | foreign-modification | enhancement with changes (the object they change, or the spot), markers (the marks' counts), dropped_requests, with a root alone changes_elsewhere (the development's changes to objects the walk left unread: { object_type, object_name, kind, changes?, modifications? }), and the gaps: a unit, or an INCLUDE of one, SAP left unanswered, with SAP's error; a part of an outline, an object, a package, a node of a package or an entry of a request left unread; package_lookup_failed, an object whose package lookup failed, so whether the development holds it stays open; the gaps of the development it was given. modifications, in the index and in the resource, lists every block: { kind, request, first_line, last_line, held_by }, held_by the units that hold it with their URIs and lines. Every resource the corpus wrote is reached from the index: the objects' resources name their units.",
  *   "properties": {
  *     "index_uri": {"type": "string"},
  *     "overview_uri": {"type": "string"},
@@ -724,6 +724,15 @@ const BUILT_IN_TYPES = new Set([
 
 const objects = [];
 const notRead = [];
+/**
+ * Whether the development is worked out from the root alone: it then bounds
+ * the walk, and of its changes those are read that touch an object the walk
+ * read. One that is given is asked about: all its changes are read.
+ */
+const boundsOnly = args.root !== undefined && [args.development, args.packages, args.transports, args.namespace].every((given) => given === undefined);
+/** With `boundsOnly`, the development's changes that touch nothing the walk read, by `TYPE NAME`: named, no unit of the corpus. */
+const elsewhere = new Map();
+
 /** What the scope itself lacks: a package or a transport not listed whole. */
 const scopeGaps = [];
 let corpus;
@@ -735,8 +744,9 @@ const shortTexts = new Map();
  * The objects a package listing names, each with the package it is listed
  * under (`listed_in`). A package SAP refused, and a node it listed without
  * loading it, are gaps in `gaps`: what they hold is not in the listing.
+ * `kind`: the main type the listing is read for; a node of another is no gap.
  */
-function contentsOf(contents, gaps) {
+function contentsOf(contents, gaps, kind = '') {
   const items = [];
   for (const listing of contents.packages ?? []) {
     for (const error of listing.errors ?? []) {
@@ -744,6 +754,7 @@ function contentsOf(contents, gaps) {
     }
     for (const item of listing.items ?? []) {
       if (item.not_loaded === true) {
+        if (item.object_type && !item.object_type.startsWith(kind)) continue;
         gaps.push({
           package: item.package ?? listing.package_name,
           code: 'not_loaded',
@@ -1682,6 +1693,7 @@ async function readBoundary(object, key) {
   return {
     object: { object_type: object.type, object_name: object.name, uri, description, units: 0 },
     units: [],
+    outlined: outline.elements.map((element) => sourceName(element.include)),
     gaps: outlineGaps(object, outline),
     candidates: [],
     refs: [],
@@ -2473,6 +2485,24 @@ async function developmentArg(root) {
 const isHostCode = (each) => each.kind === undefined;
 
 /**
+ * Whether a name is one of what the walk read (`read`): an object, a source
+ * its units or its outline name, or an include of one of its function groups
+ * (L<group>…).
+ */
+function namesOf(read) {
+  const hosts = read.filter(isHostCode);
+  const names = new Set(
+    hosts.flatMap((each) => [
+      each.item.name,
+      ...(each.outlined ?? []),
+      ...each.units.flatMap((unit) => unit.segments.map((segment) => sourceName(segment.include))),
+    ]),
+  );
+  const groups = hosts.filter((each) => each.item.type === 'FUGR/F').map((each) => topOfGroup(each.item.name));
+  return (name) => names.has(name) || groups.some((top) => name.length === top.length && name.startsWith(top.slice(0, -3)));
+}
+
+/**
  * The code of each function module the corpus read, by its unit: a module's
  * own include (L<group>Unn) is read as the module, so a block marked in that
  * include is found in it by its lines, with no read more.
@@ -2533,10 +2563,21 @@ function heldIn(read, name, first, last) {
  * the units that hold them. `modifications` lists every block with
  * `held_by`, the units with its lines. A source marked by another
  * development's requests alone is listed outside as a foreign modification,
- * no code read.
+ * no code read. One of an object the walk did not read is left to
+ * `elsewhere`, with its blocks, where the development only bounds the walk.
  */
 async function readModifications(read) {
-  const sources = await modifiedSources();
+  const touched = namesOf(read);
+  const sources = (await modifiedSources()).filter(({ object, own, foreign }) => {
+    if (!boundsOnly || touched(object.name)) return true;
+    elsewhere.set(objectKey(object), {
+      object_type: object.type,
+      object_name: object.name,
+      kind: own.length > 0 ? 'modification' : 'foreign-modification',
+      ...(own.length > 0 ? { modifications: own.map(blockFacts) } : {}),
+    });
+    return false;
+  });
   return inLanes(sources, async ({ object, own, foreign }, key) => {
     const main = object.type.slice(0, 4);
     const units = [];
@@ -2738,7 +2779,7 @@ async function developmentEnhancements() {
         { package_names: [...development.packages], detail: 'full' },
           0,
         );
-        for (const item of contentsOf(contents, modificationGaps)) {
+        for (const item of contentsOf(contents, modificationGaps, 'ENHO')) {
           const type = String(item.object_type ?? '');
           if (!type.startsWith('ENHO')) continue;
           const name = String(item.object_name).toUpperCase();
@@ -2769,17 +2810,29 @@ function insideOf({ requested, types, complete }, name, pkg) {
  * - a BAdI implementation listed, linked to its spot, with its
  *   implementing classes read as objects of the corpus;
  * - a class enhancement, or one the set cannot read, listed unread, a gap.
- * `known` holds the objects the corpus already read (`TYPE NAME`).
+ * `known` holds the objects the corpus already read (`TYPE NAME`),
+ * `touched` tells their names (`namesOf`): where the development only bounds
+ * the walk, one known to change none of them is left to `elsewhere`.
  */
-async function listEnhancements(readNames, known, { types, packages, facts: given }) {
+async function listEnhancements(readNames, known, touched, { types, packages, facts: given }) {
   let facts = given;
-  const names = [...types.keys()].filter((name) => !readNames.has(name)).sort();
+  let names = [...types.keys()].filter((name) => !readNames.has(name)).sort();
   // A request names an enhancement without its subtype: the search knows it, and the package.
   for (const [name, found] of await enhancementTypes(names.filter((name) => types.get(name) === 'ENHO'))) {
     types.set(name, found.type);
     if (found.package !== undefined && !packages.has(name)) packages.set(name, found.package);
   }
   if (facts === undefined && names.length > 0) facts = await enhancementFacts(names, types);
+  if (boundsOnly) {
+    const changesElsewhere = (name) => {
+      const changed = facts?.get(name)?.objects ?? [];
+      return changed.length > 0 && !changed.some((object) => touched(object.object_name) || (object.main_object !== undefined && touched(object.main_object.object_name)));
+    };
+    for (const name of names.filter(changesElsewhere)) {
+      elsewhere.set(`${types.get(name)} ${name}`, { object_type: types.get(name), object_name: name, kind: 'enhancement', changes: changedBy(facts.get(name)) });
+    }
+    names = names.filter((name) => !elsewhere.has(`${types.get(name)} ${name}`));
+  }
   // Each entry answers its gap with it; the gaps are listed in the names'
   // order once all are read, not in the order the reads end in.
   const unread = async (name, message, key) => ({
@@ -2932,7 +2985,7 @@ async function readEnhancements(hosts, held, known = []) {
       modificationGaps.push({
         ...gapOfHost(host),
         code: 'include_enhancements_unread',
-        message: `the source code plug-ins hooked into its includes (${host.includes}) are not read: SAP parses the whole program for the list of each include`,
+        message: `not read: whether source code plug-ins hook into ${host.includes === 1 ? 'its one include' : `its ${host.includes} includes`}, and which; SAP parses the whole program for the list of each include`,
         includes: host.includes,
       });
     }
@@ -3064,6 +3117,7 @@ async function enhancementsOf(read) {
   const others = await listEnhancements(
     new Set(found.map((each) => each.item.name)),
     new Set([...read.filter((each) => each.boundary !== true), ...found].map((each) => objectKey(each.item))),
+    namesOf(read),
     held,
   );
   const places = new Map(read.flatMap((each, at) => (each.boundary === true && each.kind === undefined ? [[objectKey(each.item), at]] : [])));
@@ -3293,6 +3347,7 @@ const indexUri = await write(
         ? { development: developmentEntry(development) }
         : {}),
     ...(development !== undefined ? { markers, dropped_requests: droppedRequests } : {}),
+    ...(elsewhere.size === 0 ? {} : { changes_elsewhere: [...elsewhere.values()] }),
     candidates_uri: candidatesUri,
     unread: notRead,
     gaps,

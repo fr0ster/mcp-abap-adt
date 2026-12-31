@@ -287,7 +287,7 @@ for (const set of SETS) {
         ],
       );
       const [unread] = gaps;
-      assert.ok(String(unread?.message).includes('its includes (1)'));
+      assert.ok(String(unread?.message).includes('its one include'));
     });
 
     it('asks for the main source of every object once, all in one call, for no include, and for nothing else', async () => {

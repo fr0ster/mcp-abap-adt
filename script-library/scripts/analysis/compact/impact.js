@@ -720,7 +720,7 @@ if (args.index !== undefined) {
   indexDevelopment = index.development;
   // What the corpus lacks may be a target, or a user, that is not here.
   developmentGaps.push(...(index.gaps ?? []));
-  for (const object of index.objects) if (object.modifications !== undefined) keepModified(object.object_name, object.modifications);
+  for (const object of [...index.objects, ...(index.changes_elsewhere ?? [])]) if (object.modifications !== undefined) keepModified(object.object_name, object.modifications);
   // The corpus's own objects (in its development) and what its development
   // changes, a standard object it modified among them: an object read only to explain them — one it
   // calls, read whole or as an outline, a plug-in of others — is no target;

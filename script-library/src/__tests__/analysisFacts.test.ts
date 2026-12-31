@@ -305,6 +305,7 @@ for (const set of SETS) {
         logical_database,
         not_known,
         other_enhancements,
+        changes_elsewhere,
       } = objectOf(withoutUris(server, facts));
       assert.deepEqual(object, {
         type: 'PROG/P',
@@ -347,8 +348,15 @@ for (const set of SETS) {
       assert.deepEqual(enhanced_by, []);
       assert.ok(
         listOf(objectOf(other_enhancements).objects).some(
-          (each) => objectOf(each).type === 'ENHO/XHB',
+          (each) => objectOf(each).type === 'ENHO/XHH',
         ),
+      );
+      // What the root's development changes beyond what the root reaches.
+      assert.deepEqual(
+        listOf(objectOf(changes_elsewhere).objects).map(
+          (each) => objectOf(each).type,
+        ),
+        ['PROG/I', 'ENHO/XHB'],
       );
       const unknown = objectOf(not_known);
       assert.deepEqual(unknown.not_found, {

@@ -732,11 +732,19 @@ for (const set of SETS) {
       ]) {
         const server = new ChangesServer(set, [REPORT, root], [REP_ENTRY]);
         const answer = await run(set, 'explain-development', server, args);
-        const { consists_of } = objectOf(answer.facts);
-        const [found, ...more] = listOf(objectOf(consists_of).modifications);
+        const facts = objectOf(answer.facts);
+        // The root alone does not reach the modified object: it is named apart, its code not read.
+        const beyond = args.root !== undefined;
+        const holder = beyond ? facts.changes_elsewhere : facts.consists_of;
+        const [found, ...more] = listOf(objectOf(holder).modifications);
         assert.deepEqual(more, []);
         const { uri, package: _package, ...rest } = objectOf(found);
         assert.deepEqual(rest, named);
+        if (beyond) {
+          assert.equal(uri, undefined);
+          assert.equal(objectOf(facts.consists_of).modifications, undefined);
+          continue;
+        }
         assert.equal(
           listOf(jsonAt(server, uri).modifications).length,
           named.blocks,

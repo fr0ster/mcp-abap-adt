@@ -24,6 +24,7 @@ import {
 import { WorldServer } from './fixtures/sourceWorld';
 import {
   codeOf,
+  DEVELOPMENT,
   listOf,
   objectOf,
   ROOT,
@@ -542,7 +543,10 @@ for (const set of SETS) {
       for (const pieces of [false, true]) {
         const server = new GraphServer(set, pieces);
         server.pieces = pieces;
-        const corpus = await scriptOn(set, server, 'corpus', { root: ROOT });
+        const corpus = await scriptOn(set, server, 'corpus', {
+          root: ROOT,
+          ...DEVELOPMENT,
+        });
         runs.push({
           server,
           answer: await scriptOn(set, server, 'impact', {
@@ -595,7 +599,10 @@ for (const set of SETS) {
       // A use the store refuses alone.
       const server = new GraphServer(set, true);
       server.lost = JSON.stringify(listOf(graph.edges)[0]);
-      const corpus = await scriptOn(set, server, 'corpus', { root: ROOT });
+      const corpus = await scriptOn(set, server, 'corpus', {
+        root: ROOT,
+        ...DEVELOPMENT,
+      });
       const answer = await scriptOn(set, server, 'impact', {
         index: String(corpus.index_uri),
       });
@@ -613,7 +620,10 @@ for (const set of SETS) {
     for (const script of ['call-graph', 'dependency-graph', 'impact']) {
       it(`${script}: any other refusal of the store ends the run`, async () => {
         const server = new GraphServer(set, false, true);
-        const corpus = await scriptOn(set, server, 'corpus', { root: ROOT });
+        const corpus = await scriptOn(set, server, 'corpus', {
+          root: ROOT,
+          ...DEVELOPMENT,
+        });
         await assert.rejects(
           scriptOn(set, server, script, { index: String(corpus.index_uri) }),
           /resource_store_unavailable/,
@@ -625,7 +635,10 @@ for (const set of SETS) {
       const runs = [];
       for (const bounded of [false, true]) {
         const server = new GraphServer(set, bounded);
-        const corpus = await scriptOn(set, server, 'corpus', { root: ROOT });
+        const corpus = await scriptOn(set, server, 'corpus', {
+          root: ROOT,
+          ...DEVELOPMENT,
+        });
         runs.push({
           server,
           answer: await scriptOn(set, server, 'impact', {

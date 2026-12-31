@@ -515,7 +515,7 @@ An unknown handle and another session's handle get the same answer: `script_run_
 
 A script's answer is not always handed to the model whole. Once per run the model started — `RunScript`
 (compact `HandlerScript` `run`), each item of `RunScripts` (compact `HandlerScript` `run` again) — the server measures the JSON text of the `result` against a threshold, `--script-answer-max-kb`
-(default 64 KiB, provisional until measured; [CLI options](CLI_OPTIONS.md),
+(default 32 KiB; [CLI options](CLI_OPTIONS.md),
 [YAML](../configuration/YAML_CONFIG.md): `script-runs.answer-max-kb`). A script that a script runs
 answers its caller whole; only the top run's answer is placed. At or below the threshold the answer is
 as before. Above it:

@@ -15,7 +15,7 @@
 /** What a script run takes, alone or as one of several. */
 const SCRIPT = {
   script:
-    "The program's body, run as an async function: mcp.call(name, args) calls a tool of this session and resolves to the tool's result; the value the body gives back with return is the run's result.",
+    "The program's body, run as an async function: mcp.call(name, args) calls a tool of this session and resolves to the tool's result, its text in content[0].text: JSON, or plain text from many tools that take detail while it is terse, the default, so pass detail medium or full to parse it; the value the body gives back with return is the run's result.",
   script_uri:
     "The uri of a resource of kind script (HandlerResource write with kind script answers one), or another script URI the server's store reads. Supply either script or script_uri.",
   args: 'A JSON object the program reads as the global args, with either script or script_uri; absent, args is {}.',

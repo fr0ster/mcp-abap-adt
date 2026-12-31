@@ -6,10 +6,12 @@
  */
 
 /**
- * The threshold, in KiB, when the host gives none. Provisional until
- * measured; not the released value.
+ * The threshold, in KiB, when the host gives none. Measured on 166 script
+ * runs of the use cases (2026-12-31): the larger answers were lists the model
+ * did not need whole and carried through every later call; those the library's
+ * scripts answer are smaller but for one.
  */
-export const DEFAULT_SCRIPT_ANSWER_MAX_KB = 64;
+export const DEFAULT_SCRIPT_ANSWER_MAX_KB = 32;
 
 /** Whether `value` is a threshold: a whole number of at least 1. */
 export function isAnswerMaxKb(value: number): boolean {

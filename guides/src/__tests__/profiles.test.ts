@@ -196,7 +196,15 @@ describe('the shipped tool profiles', () => {
   it('ships one profile per group of use cases, none of a page or a workaround', async () => {
     assert.deepEqual(
       [...SHIPPED_PROFILE_NAMES],
-      ['analysis', 'development', 'support'],
+      [
+        'code',
+        'model',
+        'changes',
+        'quality',
+        'support',
+        'debug',
+        'development',
+      ],
     );
     for (const [, set] of SETS) {
       assert.deepEqual(
@@ -251,7 +259,7 @@ describe('the shipped tool profiles', () => {
     });
   }
 
-  it('analysis grants read-only model tools and the script runner alone', async () => {
+  it('code, model, changes and quality grant read-only model tools and the script runner alone', async () => {
     for (const [set, runTools] of [
       [fullToolSet, ['RunScript', 'GetScriptRun', 'StopScript']],
       [
@@ -265,26 +273,30 @@ describe('the shipped tool profiles', () => {
       ],
     ] as const) {
       const view = await viewOf(set);
-      const analysis = shippedProfiles(view).get('analysis');
-      assert.ok(analysis);
-      for (const run of runTools) assert.ok(analysis.allow.includes(run), run);
+      const profiles = shippedProfiles(view);
       const others = new Set<string>([
         ...runTools.map((grant) => grant.split('.')[0] ?? grant),
         ...GUIDE_TOOLS,
       ]);
-      assert.deepEqual(
-        analysis.allow.filter((grant) => {
-          const [tool = '', action = ''] = grant.split('.');
-          // HandlerTest is no read as a whole (unit_run runs code): a grant
-          // of it is a read by its action.
-          if (tool === 'HandlerTest') {
-            return !TEST_READS.some((read) => read === action);
-          }
-          const served = view.modelTools.get(tool);
-          return !others.has(tool) && (!served || !isReadTool(served));
-        }),
-        [],
-      );
+      for (const name of ['code', 'model', 'changes', 'quality']) {
+        const reading = profiles.get(name);
+        assert.ok(reading, name);
+        for (const run of runTools) assert.ok(reading.allow.includes(run), run);
+        assert.deepEqual(
+          reading.allow.filter((grant) => {
+            const [tool = '', action = ''] = grant.split('.');
+            // HandlerTest is no read as a whole (unit_run runs code): a grant
+            // of it is a read by its action.
+            if (tool === 'HandlerTest') {
+              return !TEST_READS.some((read) => read === action);
+            }
+            const served = view.modelTools.get(tool);
+            return !others.has(tool) && (!served || !isReadTool(served));
+          }),
+          [],
+          name,
+        );
+      }
     }
   });
 
@@ -442,7 +454,7 @@ describe('the shipped tool profiles', () => {
       'analysis-write-specification-script',
     ];
     for (const name of SHIPPED_PROFILE_NAMES) {
-      const own = name === 'analysis' ? scripts : [];
+      const own = name === 'code' ? scripts : [];
       assert.deepEqual(
         [...profilePromptNames(name)],
         [...named(name), ...OWN_WORK_PROMPTS, ...own],

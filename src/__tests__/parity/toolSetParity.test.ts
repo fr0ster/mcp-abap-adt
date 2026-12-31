@@ -1094,8 +1094,8 @@ for (const transportName of [
             {
               stderr: [
                 familyOf(set) === 'full'
-                  ? `[MCP] --exposition ${GONE}; the debugger is served by ${named('full')} with --profile support or --profile full`
-                  : `[MCP] --exposition ${GONE}; the compact debugger is served by ${named('compact')} with --profile support or --profile full`,
+                  ? `[MCP] --exposition ${GONE}; the debugger is served by ${named('full')} with --profile debug or --profile full`
+                  : `[MCP] --exposition ${GONE}; the compact debugger is served by ${named('compact')} with --profile debug or --profile full`,
               ],
               exits: [1],
             },

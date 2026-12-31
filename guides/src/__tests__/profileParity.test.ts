@@ -1,10 +1,8 @@
 /**
  * A profile name means the same in core and compact (the owner's rule of
- * 2026-12-26): `analysis`, `development` and `support` serve the same
- * operations on the same object types in both families; only the tools that
- * carry them differ. Compact's profiles are declared (`compactProfiles.ts`),
- * core's made from the use cases; this compares them through what each core
- * tool is in compact's members (`coreToCompact.ts`).
+ * 2026-12-26): each serves the same operations on the same object types in
+ * both families; only the tools that carry them differ. This compares them
+ * through what each core tool is in compact's members (`coreToCompact.ts`).
  *
  * The differences found when the compact profiles were first declared are
  * listed (`KNOWN_DIFFERENCES`), kept for the owner to decide: any other one
@@ -82,6 +80,8 @@ function differencesOf(
   const values = new Set(compactGrants.map(grantValue));
   const served = (member: string): boolean =>
     granted.has(member) ||
+    // A part is served by its whole type (`HandlerRead.CLASS`) too.
+    (member.split('.').length === 3 && granted.has(grantValue(member))) ||
     values.has(member) ||
     (compact.tools.get(member)?.field !== undefined && tools.has(member));
   const missing = new Set<string>();
@@ -103,7 +103,11 @@ function differencesOf(
     ),
     ...compactGrants
       .filter(
-        (member) => !reached.has(member) && !reached.has(grantValue(member)),
+        (member) =>
+          !reached.has(member) &&
+          !reached.has(grantValue(member)) &&
+          // A whole type is reached by a part of it.
+          ![...reached].some((each) => each.startsWith(`${member}.`)),
       )
       .map(
         (member): ProfileDifference => ({
@@ -135,7 +139,7 @@ describe('a profile serves the same operations and types in core and compact', (
       const found = differencesOf(
         profile,
         PROFILE_PIECES.core[profile] ?? [],
-        COMPACT_PROFILES[profile],
+        PROFILE_PIECES.compact[profile] ?? [],
       );
       const known = KNOWN_DIFFERENCES.filter((row) => row.profile === profile);
       assert.deepEqual(
@@ -187,7 +191,8 @@ describe('a profile serves the same operations and types in core and compact', (
     const extra = [...compact.members].find(
       (member) =>
         !new Set<string>(COMPACT_PROFILES.development).has(member) &&
-        !reached.has(member),
+        !reached.has(member) &&
+        ![...reached].some((each) => each.startsWith(`${member}.`)),
     );
     assert.ok(extra !== undefined, 'compact has a member to add');
     assert.deepEqual(
@@ -205,8 +210,8 @@ describe('a profile serves the same operations and types in core and compact', (
   it('a core tool with no compact twin is a difference by its own name', () => {
     const tool = CORE_TOOLS.find((each) => CORE_TO_COMPACT[each].length === 0);
     assert.ok(tool !== undefined, 'a core tool has no compact twin');
-    assert.deepEqual(differencesOf('analysis', [tool], []), [
-      { profile: 'analysis', member: tool, servedBy: 'core' },
+    assert.deepEqual(differencesOf('quality', [tool], []), [
+      { profile: 'quality', member: tool, servedBy: 'core' },
     ]);
   });
 
@@ -226,12 +231,12 @@ describe('a profile serves the same operations and types in core and compact', (
       tool === first.tool ? [first.route] : CORE_TO_COMPACT[tool];
     for (const member of first.route.anyOf) {
       assert.deepEqual(
-        differencesOf('analysis', [first.tool], [member], routesOf),
+        differencesOf('quality', [first.tool], [member], routesOf),
         [],
       );
     }
-    assert.deepEqual(differencesOf('analysis', [first.tool], [], routesOf), [
-      { profile: 'analysis', member: nameOf(first.route), servedBy: 'core' },
+    assert.deepEqual(differencesOf('quality', [first.tool], [], routesOf), [
+      { profile: 'quality', member: nameOf(first.route), servedBy: 'core' },
     ]);
   });
 });

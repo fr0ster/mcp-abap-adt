@@ -94,6 +94,7 @@ import { HANDLER_HELP } from '../../../lib/compact/helpGroup';
 import type { YamlConfig } from '../../../lib/config/yamlConfig';
 import { RequestAbortedError } from '../../../lib/requestSignal';
 import { OwnPromptsHost } from '../../../lib/resources/ownPromptsHost';
+import { SHIPPED_PROFILE_NAMES } from '../../../lib/shippedNames';
 import { STATE_UNAVAILABLE_WORDS } from '../../../lib/state/InstanceState';
 import {
   LiveSessionKeys,
@@ -112,20 +113,20 @@ import { fixedProfiles } from '../../helpers/fixedProfiles';
 import { ownProfile, ownPrompt } from '../../helpers/ownDocuments';
 import { settledWithin } from '../scriptRuns/runHarness';
 
-/** The prompts of a start under `profile`, which serves no data tool: `analysis-check-data` needs one. */
+/** The prompts of a start under `profile`, which serves no data tool: `model-check-data` needs one. */
 const promptNamesOf = (profile: string): string[] =>
   profilePromptNames(profile, true).filter(
-    (name) => name !== 'analysis-check-data',
+    (name) => name !== 'model-check-data',
   );
 
 const USER = 'SWITCH_USER';
 const PASSWORD = 'switch-password';
 /** A profile with a tool the other has not. */
-const BIG = 'analysis';
+const BIG = 'code';
 /** The other profile. */
 const SMALL = 'support';
 /** A tool of the first profile and not of the other. */
-const ONLY_BIG = 'GetMetadataExtension';
+const ONLY_BIG = 'GetInterface';
 const SUBSCRIPTION_ID = 'io.modelcontextprotocol/subscriptionId';
 const MODERN_META = {
   _meta: { 'io.modelcontextprotocol/protocolVersion': '2026-07-28' },
@@ -555,7 +556,7 @@ describe('UseProfile on stdio (core)', () => {
     for (const argv of [[], ['--guides=off']]) {
       const server = await stdioStart(CORE, argv);
       try {
-        for (const name of ['analysis', 'development', 'support', 'tiny']) {
+        for (const name of [...SHIPPED_PROFILE_NAMES, 'tiny']) {
           const answer = await server.client.callTool({
             name: USE_PROFILE,
             arguments: { name },
@@ -1316,7 +1317,7 @@ describe('choose-profile', () => {
   it('renders exactly the profiles given, grouped, with both branches, "something else" and the wait', () => {
     const text = chooseProfileText(
       [
-        { name: 'analysis', purpose: 'Understand code.', origin: 'shipped' },
+        { name: 'code', purpose: 'Understand code.', origin: 'shipped' },
         { name: 'mine', origin: 'configured' },
         { name: 'support', purpose: 'purpose of support', origin: 'shipped' },
         { name: 'tiny', purpose: 'purpose of tiny', origin: 'shipped' },
@@ -1328,11 +1329,11 @@ describe('choose-profile', () => {
         { name: 'by the work/x', origin: 'configured' },
         { name: 'any task, by scripts/y', origin: 'configured' },
       ],
-      'analysis',
+      'code',
       { runTool: 'RunScript', findTool: true, longSession: false },
     );
     assert.deepEqual(listedProfiles(text), [
-      'analysis',
+      'code',
       'support',
       'mine',
       'team/reads',
@@ -1356,7 +1357,7 @@ describe('choose-profile', () => {
       );
     };
     // What a profile is decides its section, whatever its name says.
-    assert.deepEqual(under('by the work:'), ['analysis', 'support']);
+    assert.deepEqual(under('by the work:'), ['code', 'support']);
     assert.deepEqual(under('any task, by scripts:'), ['tiny']);
     assert.deepEqual(under("this server's configuration:"), [
       'mine',
@@ -1364,9 +1365,9 @@ describe('choose-profile', () => {
       'by the work/x',
       'any task, by scripts/y',
     ]);
-    assert.ok(lines.includes('- `analysis` — Understand code.'));
+    assert.ok(lines.includes('- `code` — Understand code.'));
     assert.ok(lines.includes('- `team/reads` — Read what the team keeps.'));
-    assert.ok(text.includes('served at the start: `analysis`'));
+    assert.ok(text.includes('served at the start: `code`'));
     assert.ok(text.includes('ask which of these fits their work'));
     assert.ok(text.includes('the one or two profiles that fit it best'));
     assert.ok(text.includes("something else — describe it, or let's discuss"));

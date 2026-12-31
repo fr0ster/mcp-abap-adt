@@ -1,6 +1,6 @@
 /**
  * The text of a prompt, in one section per XML tag: `<goal>`, the values
- * given in `<arguments>`, `<profile>` and `<guides>`; before them, what to do
+ * given in `<arguments>`, `<profile>`, `<other_profiles>` and `<guides>`; before them, what to do
  * first. The prompts of the shipped use cases and a user's own are written by
  * it alike. Every value and text stands as it was given: there is no
  * template language.
@@ -22,6 +22,10 @@ export interface PromptTextParts {
   readonly profile?:
     | { readonly name: string; readonly inUse: boolean }
     | undefined;
+  /** The profiles some steps need beside `profile`, each with the tools it is switched to for. */
+  readonly others?:
+    | readonly { readonly name: string; readonly tools: string }[]
+    | undefined;
   readonly guides: readonly string[];
   /** The call that switches the profile: compact's `HandlerHelp use_profile`; absent: `UseProfile`. */
   readonly switcher?: string | undefined;
@@ -40,7 +44,8 @@ const unended = (text: string): string =>
 
 /** The text `parts` make. A section with nothing in it is left out. */
 export function promptText(parts: PromptTextParts): string {
-  const { goal, purpose, profile, guides } = parts;
+  const { goal, purpose, profile, others = [], guides } = parts;
+  const switcher = parts.switcher ?? USE_PROFILE;
   const wanted = [goal, purpose ?? '']
     .filter((text) => text !== '')
     .map(unended);
@@ -48,7 +53,12 @@ export function promptText(parts: PromptTextParts): string {
     ...(profile === undefined || profile.inUse
       ? []
       : [
-          `First call ${parts.switcher ?? USE_PROFILE} with the profile in <profile>: it gives you the tools the goal needs.`,
+          `First call ${switcher} with the profile in <profile>: it gives you the tools the goal needs.`,
+        ]),
+    ...(others.length === 0
+      ? []
+      : [
+          `For a step that needs a tool in <other_profiles>, call ${switcher} with the profile named there; to go on, call it with the one in <profile>.`,
         ]),
     ...(guides.length === 0
       ? []
@@ -67,6 +77,12 @@ export function promptText(parts: PromptTextParts): string {
       ),
     ),
     ...section('profile', profile === undefined ? [] : [profile.name]),
+    ...section(
+      'other_profiles',
+      others.map(
+        ({ name, tools }) => `<profile name="${name}">${tools}</profile>`,
+      ),
+    ),
     ...section(
       'guides',
       guides.map((uri) => `<guide>${uri}</guide>`),

@@ -1,5 +1,5 @@
 /**
- * The names the profiles had before `analysis`, `development` and `support`
+ * The names the profiles had before `code`, `development` and `support`
  * are in no source, no generated piece and no user document: the twelve
  * tasks, and `analytics`, the former group of the library's scripts. None
  * was released. Of the twelve, `debug` and `prepare-transport` are a word

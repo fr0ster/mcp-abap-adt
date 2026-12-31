@@ -1,0 +1,324 @@
+{
+ "tools": [
+  "GetInclude",
+  "GetMainPrograms",
+  "GetTypeGroup",
+  "GetEnhancements",
+  "GetEnhancementSpot",
+  "GetEnhancementImpl",
+  "GetDdicFields",
+  "GetTextElements",
+  "GetFunctionInclude",
+  "GetTransaction",
+  "GetAbapKeywordDocumentation",
+  "GetWhereUsed",
+  "GetObjectOutline",
+  "GetSourcePart",
+  "DescribeByList",
+  "GetPackageTree",
+  "GetBackgroundRun",
+  "ListBackgroundRuns",
+  "DiscardBackgroundRun",
+  "GetMessageClass",
+  "GetMessageClassMessage",
+  "GetTable",
+  "GetClass",
+  "GetLocalTestClass",
+  "GetLocalTypes",
+  "GetLocalDefinitions",
+  "GetLocalMacros",
+  "GetProgram",
+  "GetInterface",
+  "GetFunctionGroup",
+  "GetFunctionModule",
+  "SearchObject",
+  "SearchSource",
+  "CreateReadEnvelope",
+  "ExecuteReadEnvelope",
+  "DiscardReadEnvelope",
+  "ListReadEnvelopes",
+  "RunScript",
+  "RunScripts",
+  "StopScript",
+  "GetScriptRun",
+  "SessionOpen",
+  "SessionClose",
+  "ReadResource",
+  "WriteResource",
+  "WriteScript",
+  "ListResources",
+  "DiscardResource",
+  "FindGuide",
+  "ReadGuide",
+  "FindTool",
+  "FindScript",
+  "UseProfile"
+ ],
+ "digests": {
+  "GetInclude": {
+   "description": "e109456e4fab07ab4c31f085d8713792c994bfddbc788a944fada752dcbb99fa",
+   "inputSchema": "f06ab0a21081b309fb3e783cb9f28e8e6f82617fa145470252516473c1b0df39",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "GetMainPrograms": {
+   "description": "bc07513be3f4584568457fd29efd5d71b99d9d7723a23767168f7f622c12bd14",
+   "inputSchema": "e515e6fe3e9e0d5ed55e698cce5dd061431b1cc53b6d88431120f747c771575e",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "GetTypeGroup": {
+   "description": "12192fa003e2af4297fe4d81cd68e3f5efabd6642529c32ef302abc32cfc3cc3",
+   "inputSchema": "cf6ae5fc9b1991046266f6e1f1065d4190d68bac35ad8cd42ec51a0a1c67e5f4",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "GetEnhancements": {
+   "description": "bde1384e088ddbc1d54bf7c0805962bb5ab9d617bf21ebfe167892abe19df054",
+   "inputSchema": "6bcc99c4bf2ca901be636b25b35e71a163bd6a0a40c3eb0fdb0dadfa159ab28c",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "GetEnhancementSpot": {
+   "description": "291a01e9bd95b0e399822522e83de473250e76a7ba1798f87db623929b30d706",
+   "inputSchema": "223b6db3d1a71ccb5bde71df069f1907f6fc3c55ef60a96fb54188b57d24ed1b",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "GetEnhancementImpl": {
+   "description": "1f53df8f05924c763d2d95049cc704c7d7c656525468115d4136b41af211b84d",
+   "inputSchema": "107abf9f305c50e59bf6974e7e59d67cc4fbb85955a064d0d5a797d044f74b1a",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "GetDdicFields": {
+   "description": "e1c84b75b3872ce9b2bce2050a3250ee5f69a7c8d6cf36d5d81633f18d23552f",
+   "inputSchema": "d6ce9eb9b8bffbbe98a045caefc717dee5200fccf8137395d076ffbd9dd55336",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "GetTextElements": {
+   "description": "86831ae17da0776945f9dc8d76f32c0cfd05766dba8b4b00579a9303c5a5f947",
+   "inputSchema": "af7a6fbc84dfe78119af5084bdc9a42bafb319ca9ed7909913a456e38ebe6523",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "GetFunctionInclude": {
+   "description": "39abaa4e8993da7058b55d3b46780a04ce9d6b5ab00b135366c8193ee71ab6e4",
+   "inputSchema": "d9e7ed20e3bea2ce2a0e22d6177fbd6270fb079cc50f149a0a3c13de55096143",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "GetTransaction": {
+   "description": "426daebe38856c33e614e201311c77f16b11d2738a1cfc7e174d505ec69df596",
+   "inputSchema": "2e3297006cb5cf842b341ad677dd5cdec06e64ae488c24512545a6e598faba10",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "GetAbapKeywordDocumentation": {
+   "description": "5468a4e95e07f3b7e57ae281c4235b9d0b991873fe17ed18a492eefe831d038a",
+   "inputSchema": "01f50878ab9a8a4ad8cdb77b698a14daa864344a78618b34d69115136764b4a7",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "GetWhereUsed": {
+   "description": "5894025f1c8a623addd3f5d4ebdd65e519d24d4ba612f23c275334c6bd58bb56",
+   "inputSchema": "6b6a8458176932372c5483c887de2ea9ff590f1c8162bd4c0e3bd634644a7389",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "GetObjectOutline": {
+   "description": "8da6db7bf50580def3590276b02c13c91dc6586190c2ed3a925b3b003caad76a",
+   "inputSchema": "ed614d98f5ec17d0751aeb47c02c1bd390ab0f3f6e8da4ef7dc4f5c202486895",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "GetSourcePart": {
+   "description": "80c9591c94e7032865fc1ea04eb7749258752f580c9b61634fb0ab69fa61a841",
+   "inputSchema": "04e306deac2b053f3a5402c70eed047ef7e68eb4ad318b2acadd6320d59e19af",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "DescribeByList": {
+   "description": "37af0e5f4e13d85a04071ecb2e8bf736df97b7750f3ea72aeb6f145d8a5cc454",
+   "inputSchema": "2573addf9882ae8ad85417fcb1d373027ec961620b3cb977181cda11865b6c49",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "GetPackageTree": {
+   "description": "df5582c5571e5d2a40b78918d31d522aadda48fa235483b49cb95f32737fceaa",
+   "inputSchema": "8f868e27d173afa0824b14705d01c0b170d5ea7d213f5c86b8f9c2aa9169b9b7",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "GetBackgroundRun": {
+   "description": "d13e0aa0997fe5b62663fa2f90341529f7e383b455345f2a2ac06a776fd45867",
+   "inputSchema": "337bad821a1b806d1c29fc2eb294314570afc9bb817b837e6f6125ae4ef123b9",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "ListBackgroundRuns": {
+   "description": "efd9a953268886bccc9de1906c9799c69a2d167f407d219a122a0ca4230fd03a",
+   "inputSchema": "9c7a865a65fe722766ced59d53b7ac9c098ac1d85ef8ca0947d11c54c3fb18f3",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "DiscardBackgroundRun": {
+   "description": "bc1003507ad1bbd0956e9cc038abd625c73ea9ed8b983d0efcc48695cb12f80b",
+   "inputSchema": "337bad821a1b806d1c29fc2eb294314570afc9bb817b837e6f6125ae4ef123b9",
+   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
+  "GetMessageClass": {
+   "description": "e613cd46a3c36436e4c62c3a44fd91030251f2b577496524cc9e84d411b04190",
+   "inputSchema": "5f3327a097454a3d744b82a93618b6cdffa43639dd542a67d40eeb993d5e4e62",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "GetMessageClassMessage": {
+   "description": "24eaf4a9d77f97681320121db0032e39044499b254fb266ff13977551d276065",
+   "inputSchema": "535e1a5726025278e0891afb87aa0c39eea7e4c3ee6d333c51d052d15064d255",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "GetTable": {
+   "description": "cb880d76d134252cf826374fed3f4e14bc563d2486e93a0d5aca24a07ef88134",
+   "inputSchema": "a077f7ead4a299ddef4a676a14b418b0f6d95d178f737b033f192979e9b6e36c",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "GetClass": {
+   "description": "29d30381fb8e25d50084fef128e0224633d7f7106b3e02fd69f6fc4063054236",
+   "inputSchema": "ebe2606a9ea7dcf80f718cb107c43cb8e2a2eeb256b33efc1804180f1f7bdcb2",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "GetLocalTestClass": {
+   "description": "f197a66de17b69f79dbcfc0552e6500150bef33ffa10ec202462b03b354c66eb",
+   "inputSchema": "2542c2b3a5e031122e786c6366d88d358f13f91871fc6bde788c5734cb3a0d21",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "GetLocalTypes": {
+   "description": "fc0071aa6657cd76c82eb53dc47a6c37038fa78f0818da85cb1e625d2f270731",
+   "inputSchema": "2542c2b3a5e031122e786c6366d88d358f13f91871fc6bde788c5734cb3a0d21",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "GetLocalDefinitions": {
+   "description": "649d5b1c7f86d4856a250731fa405b1b09037b866969b0242072aa1ac665bdc3",
+   "inputSchema": "2542c2b3a5e031122e786c6366d88d358f13f91871fc6bde788c5734cb3a0d21",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "GetLocalMacros": {
+   "description": "9d19d18dfdf326cbdd0f063d7444198aa85377fe0818fa551b0366b5718abd8b",
+   "inputSchema": "2542c2b3a5e031122e786c6366d88d358f13f91871fc6bde788c5734cb3a0d21",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "GetProgram": {
+   "description": "046d38bb6ff37fd4b72fb832e0a940ad976ec26b539e142d9e114a2721e2e24f",
+   "inputSchema": "71be5549c0f64303e984dee42e7d5d49fcc8d979f319ba1dfe9571ec06eb2037",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "GetInterface": {
+   "description": "662b01494c243489f906aeace6b806561cb5e58d94bbe9214533400874f25303",
+   "inputSchema": "024de4e8254e0abfc46847de33b0d995d5521c0d1bf83faf38ac4bd2da6dd1fe",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "GetFunctionGroup": {
+   "description": "e4165e7cba9ed0b95fc01494c0f6b069659365ed67521fe9b02f860b82461878",
+   "inputSchema": "ea8a05189cdca0b4ffa3e0e071d00ad5db6feb1c1bc42c27482be66e87f7e1dc",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "GetFunctionModule": {
+   "description": "9a429923cad8bbefffe325be9c49b8a8ced6cbc8713487230eca18209e33a45c",
+   "inputSchema": "64c5d1e30857e7249bee42ecaf0d509464b9752da8113f37b898b8112993075a",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "SearchObject": {
+   "description": "8398fa9ff1ce21f0deaba1d0648a89d2c000db455cc9f6ccc75e2b6bd6f10ddd",
+   "inputSchema": "db7854d0496d41d1e8874801247c25f2a2087c43f805edb626f668ac343df71f",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "SearchSource": {
+   "description": "603de80346e3788823406a264d0e75068f0ecda9b6b1fe9f4fadeed8418b8b7b",
+   "inputSchema": "6af7c94c7345bb49218a43e3419782ce0ae14bc84363499612d1af8711bb142f",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "CreateReadEnvelope": {
+   "description": "d156083d397ca099fdd46d009505e451dcbdbf9abf9fe98a427b68c44fb60b35",
+   "inputSchema": "51e6bc4f7100e8d2fa9e36bce2caf4ac328e65f0a61384afaed7edec9cb29abe",
+   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
+  "ExecuteReadEnvelope": {
+   "description": "ef659c555eadb8d2dd5815e0a0a32e1062ed5dc45837155ecf2b2248427afb67",
+   "inputSchema": "034e69fb2468764cd6a2bf4644a7ddaf2c758b27668ad32e2da373b27044c662",
+   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
+  "DiscardReadEnvelope": {
+   "description": "14920d1b826ba502f7749d9359aa1432a7fe88565ec7e00e99520d245ff81672",
+   "inputSchema": "034e69fb2468764cd6a2bf4644a7ddaf2c758b27668ad32e2da373b27044c662",
+   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
+  "ListReadEnvelopes": {
+   "description": "408730008f486f9a9464feafc44d22144e6924187139a6505835bbd1a888eb87",
+   "inputSchema": "bb2e2166f95e67219ef88cf2206c4314fe9120f9dbc376ed7159f5c3f4418595",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "RunScript": {
+   "description": "da9e42923cc32d2e138751a85aa76b38949abc3574d622ece542a3f0822f877b",
+   "inputSchema": "fc83a9a17dda1a775763baa6653a227798270a8a319376813fae0263e2f55642",
+   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
+  "RunScripts": {
+   "description": "4da5a1bce199d980ff2f14b1f6b63a7684ff52f8990bd3658ab7caad68d67ef8",
+   "inputSchema": "fb393f618286e8029621edd503085cbf8cfbb9460073f4df5e948e693d52c478",
+   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
+  "StopScript": {
+   "description": "66d83b0358ceedefced99beb802381966816d8a9f35ccdeabe83d94aef358eec",
+   "inputSchema": "20c68ec665d12b691cfae42ae9c6ec820f7e139e735cb9836f5deb4ca52225ee",
+   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
+  "GetScriptRun": {
+   "description": "cef160f102c680639d98e09c80d4a1c1ba8a5f0004b56525da303a361c7435a2",
+   "inputSchema": "47e6f767e30dc4b849402396356b540a4a9258bed9212f61b7e4bec9eced2738",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "SessionOpen": {
+   "description": "14fcec3bec2e671ba38c3d322e6317256896a820500ebfcff5fea3952229e0a8",
+   "inputSchema": "9c7a865a65fe722766ced59d53b7ac9c098ac1d85ef8ca0947d11c54c3fb18f3",
+   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
+  "SessionClose": {
+   "description": "0aa747f9b969e38808216d75fe2bbd3b67d97ff8420e1ff82e410456ae646468",
+   "inputSchema": "9c7a865a65fe722766ced59d53b7ac9c098ac1d85ef8ca0947d11c54c3fb18f3",
+   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
+  "ReadResource": {
+   "description": "d42c5c9b5410e668bacdc86320f80f556186e05229744b1150e75ba4094ff08e",
+   "inputSchema": "06042ff94f8363e03a07f361f43f0dc00728a5099c5706cfcc51c00df048452d",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "WriteResource": {
+   "description": "8756e268793f269b05c6da7c584adf17fc357811d2a7a4db12a04cd49bcea237",
+   "inputSchema": "a160585f97a025bc026ae3991bf2d2e26f9e3cde42f7f9986aaef88300504feb",
+   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
+  "WriteScript": {
+   "description": "b4527af8d0b388dc9a92a6d5d38e9763256e95b0338304743a08582d5c21ce6d",
+   "inputSchema": "151279462e9d0301acb397c0605d3bf045c6953614f564d85c83f893c81a867f",
+   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
+  "ListResources": {
+   "description": "f6d83de8f8569f897e042689ecdbee40c50d69ab9573f0019af97e296494f8b6",
+   "inputSchema": "cb3ef2631aa7a466e5ec1a3244bb1e598f656fa4e24f34596ed5b96a6256a4b2",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "DiscardResource": {
+   "description": "0230c6821089b41d4d1f5564f06bf2b20351a9a03e7d488ab62fb746435f30df",
+   "inputSchema": "d669b0a57ed95296f5bf551f4cd3a2db14187a25c9d26e1c6725cbfc1fbf51b2",
+   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
+  "FindGuide": {
+   "description": "2f04ff3749556a6ea19f9385a9a86f24fc56bb51f668f6d0ef9cf2f143a76b66",
+   "inputSchema": "bb96c625a01bf521997acc4ba9a52c2a1b3aac52b53286e6ce51f27ef525abde",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "ReadGuide": {
+   "description": "b181779b4f595af2b9471d74c5d8cf916130499f7ccf87501359e700c19e42ae",
+   "inputSchema": "d92bc1d0cb0f474942b4f89af6e5387dc96b0ffe9a65ec97f2153a6c069f8c48",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "FindTool": {
+   "description": "d7b1b1973bbaaef0ab641e0553a9f093a1083b030c2fc8241f97177407ec1802",
+   "inputSchema": "cf432b5476e4fa62ec3f3a91ab926160ebcccf2af73cc8501d106a59c8d5cb7d",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "FindScript": {
+   "description": "ee4174249db122c9a5a5891926b9f52a86ca5035d3cad307477eee03327136fd",
+   "inputSchema": "08492cd71698569bdf85183ea36af9b9d2335342412d2902b0ffaabc8e4b8831",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "UseProfile": {
+   "description": "33d54a733499617803fc50711d04476744fe9203a96b5580b3fdfb854a7f55b3",
+   "inputSchema": "b69924ee7395e16adab61953e581c2cdeb74837fb383bcc1d92c0021c1c9cb68",
+   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  }
+ }
+}

@@ -378,7 +378,7 @@ describe('the rules a host gives none of', () => {
     assert.equal(compact.family, 'compact');
     assert.deepEqual(
       [...compact.taken],
-      ['tiny', 'full', 'analysis', 'development', 'support'].map((name) => [
+      ['tiny', 'full', ...SHIPPED_PROFILE_NAMES].map((name) => [
         name,
         'a shipped profile',
       ]),

@@ -21,7 +21,7 @@ For stdio, the client starts the server itself: `mcp-abap-adt` (or `mcp-abap-adt
 
 **Which tools the client gets** is chosen in the same arguments. Without a word of it the server starts with
 `--set ro --profile tiny`: it changes no development object, and the model works through scripts. Add `--set rw` to let
-it change them, and `--profile full`, `analysis`, `development` or `support` for another list, for example:
+it change them, and `--profile full` or a kind of work (`code`, `model`, `changes`, `quality`, `support`, `debug` or `development`) for another list, for example:
 
 ```json
 {
@@ -667,7 +667,7 @@ A destination with browser login renews its token itself: with the refresh token
 ## MCP Prompts in clients
 
 Every binary lists MCP prompts (`prompts/list`) beside its tools: with the guides, the prompt
-catalog — the prompts that state a goal (`analysis-examine-change`), one per workaround (`workaround-logs`), and the ones that launch
+catalog — the prompts that state a goal (`changes-examine-change`), one per workaround (`workaround-logs`), and the ones that launch
 one script run (`analysis-examine-change-script`, `analysis-corpus`, …), whose `client` argument
 picks how the long run is launched ([MCP Prompts](PROMPTS.md#the-prompt-catalog)); and, with
 `--tool-prompts=on` (off by default since 26.6.0), the operation prompts `create`, `get`,

@@ -1,52 +1,26 @@
 {
  "tools": [
   "GetInclude",
-  "GetMainPrograms",
-  "GetTypeGroup",
+  "GetLongText",
   "GetApplicationLog",
   "GetProgramVariant",
-  "GetEnhancements",
-  "ReadTransportObjects",
-  "GetObjectVersions",
-  "GetObjectVersionSource",
-  "GetObjectVersionDiff",
   "GetBehaviorDefinition",
   "GetClass",
-  "GetLocalDefinitions",
   "GetLocalTypes",
-  "GetLocalMacros",
-  "GetLocalTestClass",
-  "GetDataElement",
-  "GetDdl",
-  "GetDomain",
   "GetDdicFields",
-  "GetTableType",
   "GetTextElements",
-  "GetFunctionGroup",
-  "GetFunctionInclude",
   "GetFunctionModule",
-  "GetInterface",
-  "GetMessageClass",
   "GetMessageClassMessage",
   "GetProgram",
-  "GetServiceBinding",
-  "GetServiceDefinition",
-  "GetStructure",
-  "GetTable",
-  "GetServiceBindingPreviewUrl",
-  "GetTransaction",
   "RuntimeListProfilerTraceFiles",
   "RuntimeGetProfilerTraceData",
   "RuntimeGetDumpById",
   "RuntimeAnalyzeProfilerTrace",
   "RuntimeListFeeds",
-  "GetAbapKeywordDocumentation",
   "RuntimeGetGatewayErrorLog",
   "GetWhereUsed",
   "GetObjectOutline",
   "GetSourcePart",
-  "DescribeByList",
-  "GetPackageTree",
   "SearchObject",
   "SearchSource",
   "GetBackgroundRun",
@@ -64,27 +38,6 @@
   "SessionClose",
   "RuntimeCreateProfilerTraceParameters",
   "RuntimeRunClass",
-  "DebugStartListener",
-  "DebugTakeOverListener",
-  "DebugWait",
-  "DebugSetBreakpoints",
-  "DebugDeleteBreakpoint",
-  "DebugListBreakpoints",
-  "DebugGetStack",
-  "DebugSetStackPosition",
-  "DebugGetVariables",
-  "DebugSetVariable",
-  "DebugStep",
-  "DebugStepToLine",
-  "DebugTerminate",
-  "DebugSetSettings",
-  "DebugCreateWatchpoint",
-  "DebugListWatchpoints",
-  "DebugDeleteWatchpoint",
-  "DebugStop",
-  "DebugBatchBegin",
-  "DebugBatchEnd",
-  "DebugBatchAnswers",
   "ReadResource",
   "WriteResource",
   "WriteScript",
@@ -102,14 +55,9 @@
    "inputSchema": "f06ab0a21081b309fb3e783cb9f28e8e6f82617fa145470252516473c1b0df39",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
-  "GetMainPrograms": {
-   "description": "bc07513be3f4584568457fd29efd5d71b99d9d7723a23767168f7f622c12bd14",
-   "inputSchema": "e515e6fe3e9e0d5ed55e698cce5dd061431b1cc53b6d88431120f747c771575e",
-   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
-  },
-  "GetTypeGroup": {
-   "description": "12192fa003e2af4297fe4d81cd68e3f5efabd6642529c32ef302abc32cfc3cc3",
-   "inputSchema": "cf6ae5fc9b1991046266f6e1f1065d4190d68bac35ad8cd42ec51a0a1c67e5f4",
+  "GetLongText": {
+   "description": "3ac82bcdef44ea8ed32498b9832568f4f39e01eec2261ee7cb845666c2b44f7a",
+   "inputSchema": "11ee0e8f67752065d77c9176b82c7759e32b6235c5bde4b3b478c83887d82efe",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "GetApplicationLog": {
@@ -122,31 +70,6 @@
    "inputSchema": "e95b82885078505f2f367e6711a1c945bb51b9bade9912c84510c1bf2a1b8344",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
-  "GetEnhancements": {
-   "description": "bde1384e088ddbc1d54bf7c0805962bb5ab9d617bf21ebfe167892abe19df054",
-   "inputSchema": "6bcc99c4bf2ca901be636b25b35e71a163bd6a0a40c3eb0fdb0dadfa159ab28c",
-   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
-  },
-  "ReadTransportObjects": {
-   "description": "785e154e60a630428d533843de29d5c6d259446de2b02507f7797a051612b2b7",
-   "inputSchema": "ac223af0421d39437bfc0843e732c079910c5308e22cd9abec44f114f4d1d63f",
-   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
-  },
-  "GetObjectVersions": {
-   "description": "3f15ccfa178347c97422dbdbeecfb79b3388e11f0234e39eb47870989effe770",
-   "inputSchema": "18d765369369d1f7688b3a894b967bfb97d10d2478b038f0e3a482b71e0d2f9c",
-   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
-  },
-  "GetObjectVersionSource": {
-   "description": "8c4f6c16557a523a161bbf39bfc29a2b832c7c103c4e5727b2d0e1f939c8007e",
-   "inputSchema": "144753372282e902331216caa7f99ecea39310919fa75ae0e3b13efb8017832a",
-   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
-  },
-  "GetObjectVersionDiff": {
-   "description": "436c6bd4586d5e8b9ff30a2fede33b9f4d0f50ea65044dfcec84a9d6243e765c",
-   "inputSchema": "1d8e2ec99c0180c7fb3ec79f138ca416777ee110e872f5adb7613fb13402dcb0",
-   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
-  },
   "GetBehaviorDefinition": {
    "description": "c4d61215317616535cc7785728e44279eed6ddd187245e3b81450c9f53879a77",
    "inputSchema": "a1c132c2e4bacb86b8077d18651e51f5dfaef9dda34484a356c339f75424f5b8",
@@ -157,39 +80,9 @@
    "inputSchema": "ebe2606a9ea7dcf80f718cb107c43cb8e2a2eeb256b33efc1804180f1f7bdcb2",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
-  "GetLocalDefinitions": {
-   "description": "649d5b1c7f86d4856a250731fa405b1b09037b866969b0242072aa1ac665bdc3",
-   "inputSchema": "2542c2b3a5e031122e786c6366d88d358f13f91871fc6bde788c5734cb3a0d21",
-   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
-  },
   "GetLocalTypes": {
    "description": "fc0071aa6657cd76c82eb53dc47a6c37038fa78f0818da85cb1e625d2f270731",
    "inputSchema": "2542c2b3a5e031122e786c6366d88d358f13f91871fc6bde788c5734cb3a0d21",
-   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
-  },
-  "GetLocalMacros": {
-   "description": "9d19d18dfdf326cbdd0f063d7444198aa85377fe0818fa551b0366b5718abd8b",
-   "inputSchema": "2542c2b3a5e031122e786c6366d88d358f13f91871fc6bde788c5734cb3a0d21",
-   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
-  },
-  "GetLocalTestClass": {
-   "description": "f197a66de17b69f79dbcfc0552e6500150bef33ffa10ec202462b03b354c66eb",
-   "inputSchema": "2542c2b3a5e031122e786c6366d88d358f13f91871fc6bde788c5734cb3a0d21",
-   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
-  },
-  "GetDataElement": {
-   "description": "696aff6dd13d4864d1eaf19432ef1117deea8483b9080811ee03763371900592",
-   "inputSchema": "c831593bdc297285fcde22db9beea8974de599fbca787cc087be67eb7ec131d0",
-   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
-  },
-  "GetDdl": {
-   "description": "d09e2abb07cd498ffa520bacb163cf2cdbd83fb811e7f89c275741118be0e466",
-   "inputSchema": "3895a8cd41c1308788e89194254afa8683083848c3ee37bef6393c87fa5dd8c7",
-   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
-  },
-  "GetDomain": {
-   "description": "b0ead95dbebb3b9fd5859314d0f662ecb270d607a6649b20c2fba36ce880db3c",
-   "inputSchema": "0280ca72b18d3f7d3a75d0e73ce1192b1ce7d5a16648d8f34b465eb4129d5cc7",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "GetDdicFields": {
@@ -197,39 +90,14 @@
    "inputSchema": "d6ce9eb9b8bffbbe98a045caefc717dee5200fccf8137395d076ffbd9dd55336",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
-  "GetTableType": {
-   "description": "28ec6f22f57d5e61df68cc5a32d8108e8ccc4afc5ec38d3727d4ad45a47422d0",
-   "inputSchema": "9be1888a31539c92b1ed00fb7583d85a3fb370f2b85b129b4efdb9797769adb9",
-   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
-  },
   "GetTextElements": {
    "description": "691155ea9ca80cef6f8b4e9568f50f6cf83f289d5900331c5787e949052bd5e3",
    "inputSchema": "af7a6fbc84dfe78119af5084bdc9a42bafb319ca9ed7909913a456e38ebe6523",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
-  "GetFunctionGroup": {
-   "description": "e4165e7cba9ed0b95fc01494c0f6b069659365ed67521fe9b02f860b82461878",
-   "inputSchema": "ea8a05189cdca0b4ffa3e0e071d00ad5db6feb1c1bc42c27482be66e87f7e1dc",
-   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
-  },
-  "GetFunctionInclude": {
-   "description": "39abaa4e8993da7058b55d3b46780a04ce9d6b5ab00b135366c8193ee71ab6e4",
-   "inputSchema": "d9e7ed20e3bea2ce2a0e22d6177fbd6270fb079cc50f149a0a3c13de55096143",
-   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
-  },
   "GetFunctionModule": {
    "description": "9a429923cad8bbefffe325be9c49b8a8ced6cbc8713487230eca18209e33a45c",
    "inputSchema": "64c5d1e30857e7249bee42ecaf0d509464b9752da8113f37b898b8112993075a",
-   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
-  },
-  "GetInterface": {
-   "description": "662b01494c243489f906aeace6b806561cb5e58d94bbe9214533400874f25303",
-   "inputSchema": "024de4e8254e0abfc46847de33b0d995d5521c0d1bf83faf38ac4bd2da6dd1fe",
-   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
-  },
-  "GetMessageClass": {
-   "description": "e613cd46a3c36436e4c62c3a44fd91030251f2b577496524cc9e84d411b04190",
-   "inputSchema": "5f3327a097454a3d744b82a93618b6cdffa43639dd542a67d40eeb993d5e4e62",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "GetMessageClassMessage": {
@@ -240,36 +108,6 @@
   "GetProgram": {
    "description": "046d38bb6ff37fd4b72fb832e0a940ad976ec26b539e142d9e114a2721e2e24f",
    "inputSchema": "71be5549c0f64303e984dee42e7d5d49fcc8d979f319ba1dfe9571ec06eb2037",
-   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
-  },
-  "GetServiceBinding": {
-   "description": "2f7c119d219313afc535828c1f0d8bacc1407ad9ac2b8225d0350d69336afe21",
-   "inputSchema": "5da759a447db685b85822c938e6288455cbecfe4f3dfba6c6e3b5f6a8114c576",
-   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
-  },
-  "GetServiceDefinition": {
-   "description": "f93c6117201333ffa24aada88f2453a69c6f1e21ee1d158b4402f136f479092b",
-   "inputSchema": "32191ac638438421175846fa1b35e3a27e3af53fb36e3f2c9ab416dfbb8ecf1c",
-   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
-  },
-  "GetStructure": {
-   "description": "39ae18329b8fff411d2a54ef49ef24d46fd34d5cd9124f624e9b2799270b3937",
-   "inputSchema": "69cd35478b389f4b93e8bad1a0d7f669315de7a751ef56bbf620e22f837e98d8",
-   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
-  },
-  "GetTable": {
-   "description": "cb880d76d134252cf826374fed3f4e14bc563d2486e93a0d5aca24a07ef88134",
-   "inputSchema": "a077f7ead4a299ddef4a676a14b418b0f6d95d178f737b033f192979e9b6e36c",
-   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
-  },
-  "GetServiceBindingPreviewUrl": {
-   "description": "7463224d5f940bfb35dd7d890bc5fd01dfa542cff778773a71fed087ab7c099d",
-   "inputSchema": "1a4963e72688ec2e96420d3d059f6f9838dc04b1a257d8dd49798e3064e0148f",
-   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
-  },
-  "GetTransaction": {
-   "description": "426daebe38856c33e614e201311c77f16b11d2738a1cfc7e174d505ec69df596",
-   "inputSchema": "2e3297006cb5cf842b341ad677dd5cdec06e64ae488c24512545a6e598faba10",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "RuntimeListProfilerTraceFiles": {
@@ -297,11 +135,6 @@
    "inputSchema": "8ede230c0e537dfbaa20d6937beafb9e365613c56bfa7f7f427e9e9a833e16a9",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
-  "GetAbapKeywordDocumentation": {
-   "description": "5468a4e95e07f3b7e57ae281c4235b9d0b991873fe17ed18a492eefe831d038a",
-   "inputSchema": "01f50878ab9a8a4ad8cdb77b698a14daa864344a78618b34d69115136764b4a7",
-   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
-  },
   "RuntimeGetGatewayErrorLog": {
    "description": "5c9f0c11730ae7d28cec628454c3516b07c1d12d70cb3e5123593c83781546e6",
    "inputSchema": "e7e5e1bfd152ecefe8a55700d777f27864cab21d0e4d655bb3fb5df524695a84",
@@ -320,16 +153,6 @@
   "GetSourcePart": {
    "description": "80c9591c94e7032865fc1ea04eb7749258752f580c9b61634fb0ab69fa61a841",
    "inputSchema": "04e306deac2b053f3a5402c70eed047ef7e68eb4ad318b2acadd6320d59e19af",
-   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
-  },
-  "DescribeByList": {
-   "description": "37af0e5f4e13d85a04071ecb2e8bf736df97b7750f3ea72aeb6f145d8a5cc454",
-   "inputSchema": "2573addf9882ae8ad85417fcb1d373027ec961620b3cb977181cda11865b6c49",
-   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
-  },
-  "GetPackageTree": {
-   "description": "df5582c5571e5d2a40b78918d31d522aadda48fa235483b49cb95f32737fceaa",
-   "inputSchema": "8f868e27d173afa0824b14705d01c0b170d5ea7d213f5c86b8f9c2aa9169b9b7",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "SearchObject": {
@@ -417,111 +240,6 @@
    "inputSchema": "5ea80afdb5005dc77409216b6d7a8f0f85e5451262b9048017ead74da90e39ca",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
-  "DebugStartListener": {
-   "description": "14f8cf5cece888393a782d05b09ed7e7f8ce0370a37096a1d6a14af29b3148f9",
-   "inputSchema": "321525a81dec3b488a5d78ef027c8c442e685e1014a563d3a6668f8ad88d9f13",
-   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
-  },
-  "DebugTakeOverListener": {
-   "description": "a4e4698079782084825d830bed0a9363d158f75f9a02daf09050de0888d2e675",
-   "inputSchema": "321525a81dec3b488a5d78ef027c8c442e685e1014a563d3a6668f8ad88d9f13",
-   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
-  },
-  "DebugWait": {
-   "description": "b20922e48d38a20c21d415243451a415a024eb9e55dd8c4b4436cfe4ceb3cd52",
-   "inputSchema": "ecab378d4a72684840be289f506fa568d2cadae644ea158068451ac47c8e3dd4",
-   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
-  },
-  "DebugSetBreakpoints": {
-   "description": "337d20308882f02d3da1b16b85a83b7dab90165e2e18819d032f3de9a017ccdf",
-   "inputSchema": "a70f57c4350c080b951fcef54c243bc48735ba568d36f09645d85ab1db87cd83",
-   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
-  },
-  "DebugDeleteBreakpoint": {
-   "description": "8b393b19abc5124e0bedd628d20bf07ac7e93a8921af7397f416688c79e7d38f",
-   "inputSchema": "8226c5aea2ecaf60132b7bc5f5901ba6e2b079d179106b2b80c6fb1496ad741f",
-   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
-  },
-  "DebugListBreakpoints": {
-   "description": "611c253e2e123e28fa9729dea4b87dfef5f836da333ef7899b73e43c68fc4032",
-   "inputSchema": "5b796dd0455ba1acfd5269e3b2d2ff60f855aa6c1ca47ebdbfeb16be1429fa4c",
-   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
-  },
-  "DebugGetStack": {
-   "description": "33be31e3abe3d0d7cb7cf538bddeb0e9ab369e431ac31ad4f2824ea34da2a4d6",
-   "inputSchema": "5b796dd0455ba1acfd5269e3b2d2ff60f855aa6c1ca47ebdbfeb16be1429fa4c",
-   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
-  },
-  "DebugSetStackPosition": {
-   "description": "0e25d39442be7f5c233ad9845b2f9f334fbd1899e9a037903fa7f0c49afbdf83",
-   "inputSchema": "4ee07970ea199944dd90f1f5c84a6ec36e05731e0225f5ddbf2023abbecf92a2",
-   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
-  },
-  "DebugGetVariables": {
-   "description": "7ddf364a4f7b02cd188b22d12c4648bd61adf02440a8c553656825e37efcd027",
-   "inputSchema": "43275cf7ca33eacbba6ee2d3765e4be5dc8e30b40f53b3f6d0cfeb79b13a286d",
-   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
-  },
-  "DebugSetVariable": {
-   "description": "83f0f776e21d29eadda5d6fa82216c2d0cf94a7c8b3337576c0ef927df672869",
-   "inputSchema": "18f0a1172c6c25648b4fd8272ffa23c7e0b7dc2bf5e000d0d53bba1de1c41fad",
-   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
-  },
-  "DebugStep": {
-   "description": "e5eac132e6d1be15543150ad57f43fbb2b835904b080e0e41744b473089a752a",
-   "inputSchema": "3a67ab7dc17b77d6d06fa87310773bc0044d27d78bd5a1c0d2066f16f107bdb5",
-   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
-  },
-  "DebugStepToLine": {
-   "description": "c3b9868f095c3eaec508189ecdcbefa83d649ccf97e4ed193a5259a2711b66be",
-   "inputSchema": "711814e6a91f7632a7605fe8d1eea4456d9772a6c65d17f007f220239614bf89",
-   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
-  },
-  "DebugTerminate": {
-   "description": "877af0cfd809ac843baee794aa41c8a8008f816488a85da2d80d872ed531a044",
-   "inputSchema": "5b796dd0455ba1acfd5269e3b2d2ff60f855aa6c1ca47ebdbfeb16be1429fa4c",
-   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
-  },
-  "DebugSetSettings": {
-   "description": "dbfa05f65f18304b14bfdf957a9bd1efa5a75b45e645aa6c693e6fc15e610be9",
-   "inputSchema": "a20e2e86e76ffc67471520e8a9924496f8a4a07c99f8317a89b89021775796f8",
-   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
-  },
-  "DebugCreateWatchpoint": {
-   "description": "9214ae5eff3a83f8155771a74d97fce44b6358c45336e26e3bd299b30867e2a8",
-   "inputSchema": "36b7c75ff39735c70f277e8167c8d5007e630c221836d536be911e4400c411bc",
-   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
-  },
-  "DebugListWatchpoints": {
-   "description": "dabc8721b7b5f8314d7fdf29f923f7fca49e1af6aa56c35dafe26859d1a4ebf0",
-   "inputSchema": "5b796dd0455ba1acfd5269e3b2d2ff60f855aa6c1ca47ebdbfeb16be1429fa4c",
-   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
-  },
-  "DebugDeleteWatchpoint": {
-   "description": "569bae035edf8dcc49836074c670dea7eb2f681082471a160240465a7863ed53",
-   "inputSchema": "296e2bbbc8a4823a470ccb63482d52c45918905dac03fb2be3e45508c8124f5b",
-   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
-  },
-  "DebugStop": {
-   "description": "b8f81e61414ad79efb81937deb02b71d0bae0b27b9f8cd4c3f6ee34c097db8ed",
-   "inputSchema": "5b796dd0455ba1acfd5269e3b2d2ff60f855aa6c1ca47ebdbfeb16be1429fa4c",
-   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
-  },
-  "DebugBatchBegin": {
-   "description": "89ba8d5c998301b4e5e204cbcb619455727f6bb3daadd7fc6af4fd44cad97542",
-   "inputSchema": "9c7a865a65fe722766ced59d53b7ac9c098ac1d85ef8ca0947d11c54c3fb18f3",
-   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
-  },
-  "DebugBatchEnd": {
-   "description": "3a1041f72149dd3cf9f6f9827ecbf8b85504b5e9faf5c3ace539a67b2e96a037",
-   "inputSchema": "9c7a865a65fe722766ced59d53b7ac9c098ac1d85ef8ca0947d11c54c3fb18f3",
-   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
-  },
-  "DebugBatchAnswers": {
-   "description": "e243b45878e439108a43115a9f181e4d50b276e3c6cf00cee99937df5576bd77",
-   "inputSchema": "6e75e9642b93f90338658f159b72e91bbad195bea6ec6a18725b815ce16365b9",
-   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
-  },
   "ReadResource": {
    "description": "d42c5c9b5410e668bacdc86320f80f556186e05229744b1150e75ba4094ff08e",
    "inputSchema": "06042ff94f8363e03a07f361f43f0dc00728a5099c5706cfcc51c00df048452d",
@@ -559,7 +277,7 @@
   },
   "FindTool": {
    "description": "d7b1b1973bbaaef0ab641e0553a9f093a1083b030c2fc8241f97177407ec1802",
-   "inputSchema": "8551f739317c388f5131e85c33110e13e810b20bdf82a2505238586827848c6d",
+   "inputSchema": "79958e235e5994f20394b6b84dae1fcdbbf6cbcaebc29aa8eb2e19bd47d1fd48",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "FindScript": {
@@ -568,7 +286,7 @@
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "UseProfile": {
-   "description": "688d046e80aeffe23122ef32a234aad603df19b37249b1d4656f32c9814ce26a",
+   "description": "33d54a733499617803fc50711d04476744fe9203a96b5580b3fdfb854a7f55b3",
    "inputSchema": "b69924ee7395e16adab61953e581c2cdeb74837fb383bcc1d92c0021c1c9cb68",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   }

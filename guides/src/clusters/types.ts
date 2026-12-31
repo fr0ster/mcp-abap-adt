@@ -34,10 +34,10 @@ export interface FamilyClusters {
   readonly alone: readonly string[];
   /**
    * The ones that interfere with a running program (a debug variable
-   * changed, the stopped program ended): `support` holds them, and no other
+   * changed, the stopped program ended): `debug` holds them, and no other
    * profile.
    */
-  readonly supportOnly: readonly string[];
+  readonly debugOnly: readonly string[];
   /**
    * The tools that start a run, with the tool that reads its result by the
    * run id alone: a profile holds no value of the one without a value of

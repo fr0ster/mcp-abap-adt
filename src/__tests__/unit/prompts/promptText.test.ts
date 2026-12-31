@@ -29,7 +29,7 @@ describe('the text of a prompt', () => {
           { name: 'object', value: 'ZCL_A' },
           { name: 'depth', value: '2' },
         ],
-        profile: { name: 'analysis', inUse: false },
+        profile: { name: 'code', inUse: false },
         guides: [GUIDE, 'mcp-abap://guide/scripts'],
       }),
       [
@@ -47,7 +47,7 @@ describe('the text of a prompt', () => {
         '</arguments>',
         '',
         '<profile>',
-        'analysis',
+        'code',
         '</profile>',
         '',
         '<guides>',
@@ -100,20 +100,53 @@ describe('the text of a prompt', () => {
   });
 
   it('asks for the switch only where the profile is not in use', () => {
-    const section = '<profile>\nanalysis\n</profile>';
+    const section = '<profile>\ncode\n</profile>';
     const other = promptText({
       ...BARE,
-      profile: { name: 'analysis', inUse: false },
+      profile: { name: 'code', inUse: false },
     });
     assert.ok(other.includes(section), other);
     assert.ok(other.includes('UseProfile'), other);
     assert.ok(other.indexOf('UseProfile') < other.indexOf('<goal>\n'), other);
     const same = promptText({
       ...BARE,
-      profile: { name: 'analysis', inUse: true },
+      profile: { name: 'code', inUse: true },
     });
     assert.ok(same.includes(section), same);
     assert.ok(!same.includes('UseProfile'), same);
+  });
+
+  it('names the profiles some steps need, each with its tools, and asks for the switch there and back', () => {
+    const text = promptText({
+      ...BARE,
+      profile: { name: 'support', inUse: true },
+      others: [
+        { name: 'changes', tools: 'GetObjectVersions' },
+        { name: 'debug', tools: 'DebugStartListener, DebugWait' },
+      ],
+    });
+    assert.ok(
+      text.startsWith(
+        'For a step that needs a tool in <other_profiles>, call UseProfile with the profile named there; to go on, call it with the one in <profile>.',
+      ),
+      text,
+    );
+    assert.ok(
+      text.includes(
+        '<profile>\nsupport\n</profile>\n\n<other_profiles>\n<profile name="changes">GetObjectVersions</profile>\n<profile name="debug">DebugStartListener, DebugWait</profile>\n</other_profiles>',
+      ),
+      text,
+    );
+    const compact = promptText({
+      ...BARE,
+      others: [{ name: 'debug', tools: 'HandlerDebug listen' }],
+      switcher: 'HandlerHelp use_profile',
+    });
+    assert.ok(
+      compact.includes('call HandlerHelp use_profile with the profile named'),
+      compact,
+    );
+    assert.ok(!promptText({ ...BARE, others: [] }).includes('other_profiles'));
   });
 
   it('names the guides, each by its URI, and asks to read them', () => {

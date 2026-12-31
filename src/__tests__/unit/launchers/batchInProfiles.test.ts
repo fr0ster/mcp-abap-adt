@@ -1,6 +1,5 @@
 /**
- * The batch read under the shipped profiles: `analysis`, `development` and
- * `support` list it on both families and transports (core its envelope tools,
+ * The batch read under the shipped profiles: every one but `debug` lists it on both families and transports (core its envelope tools,
  * compact `HandlerBatch`), the reads it takes say so, and a read is recorded
  * with nothing sent, then sent with the others and answered by its number.
  * The debugger's own batch is listed where the debugger is, and the
@@ -29,6 +28,7 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import * as z from 'zod';
+import { SHIPPED_USE_CASES } from '../../../../guides/src/useCases';
 import { readHttpConfig } from '../../../../server-runtime/src/http/config/httpParameters';
 import { launch as launchHttp } from '../../../../server-runtime/src/http/launcher';
 import { readCoreConfig } from '../../../../server-runtime/src/stdio/config/coreParameters';
@@ -44,6 +44,19 @@ import {
 import { type AdtStandIn, adtStandIn } from '../../helpers/adtStandIn';
 import { envelopeResponse, innerRequests } from '../../helpers/batchEnvelope';
 import { clientTransport } from '../../helpers/clientTransport';
+
+/** The profiles that describe several objects in one call. */
+const DESCRIBES: readonly string[] = [
+  'code',
+  'model',
+  'quality',
+  'development',
+];
+
+/** The prompts of the use cases but those of the user's own work. */
+const USE_CASE_PROMPTS = SHIPPED_USE_CASES.filter(
+  ({ group }) => group !== 'tiny',
+).map(({ group, name }) => `${group}-${name}`);
 
 const FAMILIES = {
   core: coreToolSets,
@@ -402,27 +415,45 @@ for (const transport of ['stdio', 'http'] as const) {
         ]);
       };
 
-      for (const profile of ['analysis', 'development', 'support']) {
+      for (const profile of [
+        'code',
+        'model',
+        'changes',
+        'quality',
+        'support',
+        'debug',
+        'development',
+      ]) {
         it(`${profile}: several reads go in one request`, async () => {
           const { client, stop } = await start(profile);
           try {
             const { tools } = await client.listTools();
             const listed = new Map(tools.map((tool) => [tool.name, tool]));
             for (const name of BATCH[family]) {
-              assert.ok(listed.has(name), name);
+              assert.equal(listed.has(name), profile !== 'debug', name);
             }
             for (const name of DEBUG_BATCH[family]) {
-              assert.equal(listed.has(name), profile !== 'analysis', name);
+              assert.equal(
+                listed.has(name),
+                profile === 'debug' || profile === 'development',
+                name,
+              );
             }
             if (family === 'core') {
-              assert.ok(listed.has('DescribeByList'));
+              assert.equal(
+                listed.has('DescribeByList'),
+                DESCRIBES.includes(profile),
+              );
             } else {
-              assert.ok(
+              assert.equal(
                 JSON.stringify(
                   listed.get('HandlerSearch')?.inputSchema,
                 ).includes('"describe"'),
+                DESCRIBES.includes(profile),
               );
             }
+            // `debug` reads no batch: its reads are followed one by one.
+            if (profile === 'debug') return;
             const { tool, sentence } = READ[family];
             const description = listed.get(tool)?.description ?? '';
             if (sentence === undefined) {
@@ -567,11 +598,7 @@ describe('a goal is offered where a call of its own reaches it', () => {
     it(`${family}: the keyword documentation and a list of names alone offer none`, async () => {
       const { prompts } = await listedWith(family, allowing(...helpers));
       assert.deepEqual(
-        prompts.filter((name) =>
-          ['analysis-', 'development-', 'support-'].some((group) =>
-            name.startsWith(group),
-          ),
-        ),
+        prompts.filter((name) => USE_CASE_PROMPTS.includes(name)),
         [],
       );
     });
@@ -586,9 +613,16 @@ for (const family of ['core', 'compact'] as const) {
   describe(`${family}: the batch sentence names what is served`, () => {
     const denied = family === 'core' ? 'GetTable' : 'HandlerRead.TABLE';
     for (const [title, argv] of [
-      ...['analysis', 'development', 'support', 'full'].map(
-        (profile) => [profile, [`--profile=${profile}`]] as const,
-      ),
+      ...[
+        'code',
+        'model',
+        'changes',
+        'quality',
+        'support',
+        'debug',
+        'development',
+        'full',
+      ].map((profile) => [profile, [`--profile=${profile}`]] as const),
       [
         `full without ${denied}`,
         ['--profile=full', `--deny-actions=${denied}`],

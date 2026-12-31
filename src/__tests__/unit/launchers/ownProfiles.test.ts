@@ -45,7 +45,10 @@ import { main as mainStdio } from '../../../../server-runtime/src/stdio/launcher
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import { OWN_GUIDES_UNREAD_WORDS } from '../../../lib/resources/guideTools';
 import { parseOwnProfile } from '../../../lib/resources/ownProfiles';
-import { SHIPPED_PROMPT_NAMES } from '../../../lib/shippedNames';
+import {
+  SHIPPED_PROFILE_NAMES,
+  SHIPPED_PROMPT_NAMES,
+} from '../../../lib/shippedNames';
 import { LiveSessionKeys } from '../../../lib/state/sessionKeys';
 import {
   compactToolSetsOf,
@@ -1708,7 +1711,7 @@ for (const transport of TRANSPORTS) {
         const ofUseCases = SHIPPED_USE_CASES.map(
           ({ group, name }) => `${group}-${name}`,
         );
-        assert.equal(ofUseCases.length, 34);
+        assert.equal(ofUseCases.length, 36);
         for (const name of [...ofUseCases, ...SHIPPED_PROMPT_NAMES, ...names]) {
           const answer = await notStored(own, ownPrompt([`name: ${name}`]));
           assert.ok(
@@ -1718,13 +1721,7 @@ for (const transport of TRANSPORTS) {
             answer,
           );
         }
-        for (const name of [
-          'analysis',
-          'development',
-          'support',
-          'tiny',
-          'full',
-        ]) {
+        for (const name of [...SHIPPED_PROFILE_NAMES, 'tiny', 'full']) {
           const answer = await own.call('WriteResource', {
             kind: 'profile',
             text: ownProfile({ name }),
@@ -1885,7 +1882,7 @@ describe('whose own prompts are seen', () => {
       const own = await session('stdio', server);
       const listed = async () =>
         (await promptNames(server.client)).includes('of-own');
-      await switched(own, 'analysis');
+      await switched(own, 'code');
       assert.equal(await listed(), true);
       assert.equal(told, 1);
       await switched(own, 'support');
@@ -1901,7 +1898,7 @@ describe('whose own prompts are seen', () => {
       fs.rmSync(changed.file);
       await kept(ownProfile({ allow: ['GetSqlQuery'] }));
       assert.equal(await listed(), true);
-      await switched(own, 'analysis');
+      await switched(own, 'code');
       assert.equal(await listed(), false);
       assert.equal(told, 2);
     } finally {
@@ -1986,7 +1983,7 @@ describe('the prompts that have own work written', () => {
     ['compact', compactToolSets, 'http'],
   ] as const) {
     it(`${family}: under every shipped profile each is there without a switch, and its example is stored as it stands`, async () => {
-      for (const profile of ['tiny', 'analysis', 'support', 'full']) {
+      for (const profile of ['tiny', 'code', 'support', 'full']) {
         // Each start has a directory of its own: the examples have one name.
         process.env.MCP_RESOURCE_DIR = path.join(root, `of-${profile}`);
         const server = await started(

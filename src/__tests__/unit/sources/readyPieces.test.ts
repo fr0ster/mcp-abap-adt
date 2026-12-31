@@ -103,7 +103,8 @@ const BUILD_ONLY = ['useCases', 'clusters'].flatMap((directory) =>
 describe('what a server loads to answer', () => {
   it('the use cases and the clusters are found', () => {
     for (const file of [
-      'guides/src/useCases/analysis.ts',
+      'guides/src/useCases/code.ts',
+      'guides/src/useCases/debug.ts',
       'guides/src/useCases/types.ts',
       'guides/src/clusters/core.ts',
       'guides/src/clusters/types.ts',

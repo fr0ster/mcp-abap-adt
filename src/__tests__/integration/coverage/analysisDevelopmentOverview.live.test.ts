@@ -1,7 +1,7 @@
 /**
  * `analysis/development-overview.js`, live, on premise: the stdio binaries
  * of core and compact, each started from the build with `--set=rw
- * --profile=analysis` alone (`analysisScripts.ts`), explain the report
+ * --profile=code` alone (`analysisScripts.ts`), explain the report
  * `PROG ZZAA_R_ADOBE_FORM` given as `root` with `depth: 1` (the script
  * runs development, corpus and the two graphs itself). Each fact is checked
  * against a direct read of a core server with the data tools

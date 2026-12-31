@@ -8,7 +8,7 @@
  */
 import type { AbapSystemKind, Caller } from '@mcp-abap-adt/lib/embeddable';
 import type { ToolGroup } from './groups.js';
-import type { UseCaseGroup } from './profileNames.js';
+import type { UseCaseGroup, UseCaseProfile } from './profileNames.js';
 import type { PromptGroup, PromptSet, PromptSubgroup } from './promptRows.js';
 import type { DispatchField } from './render.js';
 import type { OwnDocument, OwnExample } from './useCases/types.js';
@@ -258,6 +258,10 @@ export interface UseCasePiece {
 /** One call of a use case: its tool, on compact with the value it dispatches on. */
 export interface CallPiece {
   readonly tool: string;
+  /** The profile whose work it is, where not the use case's own. */
+  readonly profile?: UseCaseProfile;
+  /** Of another profile's `HandlerRead`: the part it reads. */
+  readonly part?: { readonly field: string; readonly value: string };
   readonly value?: string;
   /** Only a script makes it: the model needs the script run for it. */
   readonly inScript?: true;

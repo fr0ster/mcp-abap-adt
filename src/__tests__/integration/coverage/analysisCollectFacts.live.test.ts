@@ -1,7 +1,7 @@
 /**
  * `analysis/collect-facts.js`, live, on premise: the stdio binaries
  * of core and compact, each started from the build with `--set=rw
- * --profile=analysis` alone (`analysisScripts.ts`), write the specification
+ * --profile=code` alone (`analysisScripts.ts`), write the specification
  * of the report `PROG ZZAA_R_ADOBE_FORM` given as `root` with `depth: 1`
  * (the script runs development-overview, then code-facts on its corpus).
  * Each fact is checked against a direct read of a core server with the

@@ -7,7 +7,7 @@
  * intersection, never the union), and the prompts are the use cases'
  * (with the operation prompts beside them under `--tool-prompts=on`, each
  * where the profile serves its tools: no write prompt under
- * `analysis`, which grants reads alone). An
+ * `code`, which grants reads alone). An
  * unknown profile, a custom one named like a shipped one, one none of
  * whose tools this launch serves, and any faulty entry of the config file's
  * profiles stop the start, naming the profile. The
@@ -97,10 +97,10 @@ import { fixedProfiles } from '../../helpers/fixedProfiles';
 import { ownProfile } from '../../helpers/ownDocuments';
 import { repositoryRoot } from '../../helpers/repoRoot';
 
-/** The prompts of a start under `profile`, which serves no data tool: `analysis-check-data` needs one. */
+/** The prompts of a start under `profile`, which serves no data tool: `model-check-data` needs one. */
 const promptNamesOf = (profile: string): string[] =>
   profilePromptNames(profile, true).filter(
-    (name) => name !== 'analysis-check-data',
+    (name) => name !== 'model-check-data',
   );
 
 const USER = 'PROFILE_USER';
@@ -547,7 +547,7 @@ function objectTypes(schema: unknown): string[] {
   return parsed.success ? parsed.data.properties.object_type.enum : [];
 }
 
-const ANALYSIS = 'analysis';
+const CODE = 'code';
 const SUPPORT = 'support';
 const DEVELOPMENT = 'development';
 
@@ -692,9 +692,9 @@ for (const [label, start] of [
 
     it('core: lists exactly the tools the profile leaves, far fewer', async () => {
       const whole = surface(await start(CORE, [WHOLE]));
-      const profiled = surface(await start(CORE, [`--profile=${ANALYSIS}`]));
+      const profiled = surface(await start(CORE, [`--profile=${CODE}`]));
       const allowed = toolsOf(
-        shipped(CORE, ANALYSIS, label === 'stdio' ? 'stdio' : 'http').allow,
+        shipped(CORE, CODE, label === 'stdio' ? 'stdio' : 'http').allow,
       );
       // RunScripts takes RunScript's verdict. UseProfile is served beside every profile.
       allowed.add('RunScripts');
@@ -713,10 +713,7 @@ for (const [label, start] of [
 
     it('core: a restrictions deny still closes a profile tool (intersection)', async () => {
       const profiled = surface(
-        await start(CORE, [
-          `--profile=${ANALYSIS}`,
-          '--deny-actions=GetProgram',
-        ]),
+        await start(CORE, [`--profile=${CODE}`, '--deny-actions=GetProgram']),
       );
       const names = profiled.tools.map((tool) => tool.name);
       assert.equal(names.includes('GetProgram'), false);
@@ -726,7 +723,7 @@ for (const [label, start] of [
     it('core: a restrictions allow-list beside the profile serves only what both allow', async () => {
       const profiled = surface(
         await start(CORE, [
-          `--profile=${ANALYSIS}`,
+          `--profile=${CODE}`,
           '--allow-actions=GetProgram,CreateServiceBinding,ReadResource',
         ]),
       );
@@ -739,11 +736,11 @@ for (const [label, start] of [
     });
 
     it('compact: HandlerRead offers only the profile’s values', async () => {
-      const profiled = surface(await start(COMPACT, [`--profile=${ANALYSIS}`]));
+      const profiled = surface(await start(COMPACT, [`--profile=${CODE}`]));
       const get = profiled.tools.find((tool) => tool.name === 'HandlerRead');
       assert.ok(get !== undefined);
       assert.ok(profiled.tools.some((tool) => tool.name === 'HandlerScript'));
-      const expected = shipped(COMPACT, ANALYSIS)
+      const expected = shipped(COMPACT, CODE)
         .allow.filter((grant) => grant.startsWith('HandlerRead.'))
         // A grant names a type, or a type's part (`HandlerRead.CLASS.source`).
         .map((grant) => grant.slice('HandlerRead.'.length).split('.')[0] ?? '')
@@ -752,14 +749,14 @@ for (const [label, start] of [
       assert.deepEqual(objectTypes(get.inputSchema).sort(), expected);
       assert.ok(objectTypes(get.inputSchema).includes('PROGRAM'));
       assert.ok(objectTypes(get.inputSchema).includes('CLASS'));
-      // A type analysis reads nothing of (runtime traces are support's).
+      // A type `code` reads nothing of (runtime traces are support's).
       assert.ok(!objectTypes(get.inputSchema).includes('RUNTIME_PROFILE'));
     });
 
     it('compact: a restrictions deny of one value narrows the profile’s values further', async () => {
       const profiled = surface(
         await start(COMPACT, [
-          `--profile=${ANALYSIS}`,
+          `--profile=${CODE}`,
           '--deny-actions=HandlerRead.INCLUDE',
         ]),
       );
@@ -772,18 +769,25 @@ for (const [label, start] of [
     });
 
     it("lists the use cases' prompts and the profile's scripts', the operation prompts with --tool-prompts=on, each where the profile serves its tools", async () => {
-      const profiled = surface(await start(CORE, [`--profile=${ANALYSIS}`]));
+      const profiled = surface(await start(CORE, [`--profile=${CODE}`]));
       assert.deepEqual(
         [...profiled.prompts].sort(),
-        [...promptNamesOf(ANALYSIS), 'choose-profile'].sort(),
+        [...promptNamesOf(CODE), 'choose-profile'].sort(),
       );
       assert.ok(profiled.prompts.includes('analysis-examine-change-script'));
       const withOperations = surface(
-        await start(CORE, [`--profile=${ANALYSIS}`, '--tool-prompts=on']),
+        await start(CORE, [`--profile=${CODE}`, '--tool-prompts=on']),
       );
       assert.deepEqual(
         withOperations.prompts.filter((name) => OPERATIONS.includes(name)),
-        // `analysis` checks a saved change's syntax, and writes nothing.
+        ['get'],
+      );
+      const checking = surface(
+        await start(CORE, ['--profile=quality', '--tool-prompts=on']),
+      );
+      assert.deepEqual(
+        checking.prompts.filter((name) => OPERATIONS.includes(name)),
+        // `quality` checks a saved change's syntax, and writes nothing.
         ['get', 'check'],
       );
       const writing = surface(
@@ -818,7 +822,7 @@ for (const [label, start] of [
         assert.ok(
           refused.lines.some((line) =>
             line.includes(
-              `Tool profile "${name}": no such profile on this start; there are: analysis, development, support, tiny, full;`,
+              `Tool profile "${name}": no such profile on this start; there are: code, model, changes, quality, support, debug, development, tiny, full;`,
             ),
           ),
           refused.lines.join('\n'),
@@ -839,12 +843,12 @@ for (const [label, start] of [
     it('refuses a custom profile named like a shipped one', async () => {
       const refused = stopped(
         await start(CORE, [], {
-          profiles: { [ANALYSIS]: { 'allow-actions': ['GetProgram'] } },
+          profiles: { [CODE]: { 'allow-actions': ['GetProgram'] } },
         }),
       );
       assert.ok(
         refused.lines.some((line) =>
-          line.includes(`Tool profile "${ANALYSIS}": the config file`),
+          line.includes(`Tool profile "${CODE}": the config file`),
         ),
         refused.lines.join('\n'),
       );
@@ -964,13 +968,13 @@ for (const [label, start] of [
           },
           sound: { 'allow-actions': ['GetClass'] },
           second: { 'allow-actions': [] },
-          [ANALYSIS]: { 'allow-actions': ['GetClass'] },
+          [CODE]: { 'allow-actions': ['GetClass'] },
         },
       });
       for (const words of [
         `Tool profile "first": profiles.first.allow-actions (config file) ${NOTHING} "GetClas", "GetProgramm"; `,
         'Tool profile "second": profiles.second.allow-actions (config file) is missing or empty',
-        `Tool profile "${ANALYSIS}": the config file’s profiles name a shipped profile`,
+        `Tool profile "${CODE}": the config file’s profiles name a shipped profile`,
       ]) {
         assert.ok(line.includes(words), line);
       }
@@ -1690,10 +1694,10 @@ for (const [label, start] of [
     });
 
     it('instructions: the profile of the start and what it is for; none under full, no purpose of a custom one', async () => {
-      const profiled = surface(await start(CORE, [`--profile=${ANALYSIS}`]));
+      const profiled = surface(await start(CORE, [`--profile=${CODE}`]));
       assert.ok(
         profiled.instructions.includes(
-          `The server starts with the tool profile "${ANALYSIS}". ${profilePurpose(ANALYSIS)} UseProfile switches the tools`,
+          `The server starts with the tool profile "${CODE}". ${profilePurpose(CODE)} UseProfile switches the tools`,
         ),
         profiled.instructions,
       );
@@ -1724,7 +1728,7 @@ for (const [label, start] of [
         ['compact', COMPACT],
       ] as const) {
         const sizes: string[] = [];
-        for (const profile of ['full', 'tiny', ANALYSIS, SUPPORT]) {
+        for (const profile of ['full', 'tiny', CODE, SUPPORT]) {
           const each = surface(await start(set, [`--profile=${profile}`]));
           sizes.push(
             `${profile}: ${each.tools.length} tools, ${each.bytes} bytes`,

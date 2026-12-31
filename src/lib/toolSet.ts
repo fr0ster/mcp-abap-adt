@@ -578,7 +578,8 @@ ${listed(rw)}
 
   --profile=tiny (the default): script runs, guides, resources, and UseProfile
   to switch. --profile=full: every tool of the set.
-  --profile=analysis, development or support: the tools of that work.
+  --profile=code, model, changes, quality, support, debug or development: the
+  tools of that work.
 
   ${what}: ${install(transport, other)}
 

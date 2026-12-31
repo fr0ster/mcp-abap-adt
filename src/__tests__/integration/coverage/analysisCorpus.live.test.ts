@@ -7,7 +7,7 @@
  * that wrote it, so the five share one file and one server per binary).
  *
  * The chain runs on the stdio binaries of core and compact, each started
- * from the build with `--set=rw --profile=analysis` alone
+ * from the build with `--set=rw --profile=code` alone
  * (`analysisScripts.ts`), on the report `PROG ZZAA_R_ADOBE_FORM` (a main
  * program and three includes in `ZZAA_PRINT_FORMS`) with `depth: 1`; the
  * excerpt takes `pattern: SELECT`. Each fact is checked against a direct

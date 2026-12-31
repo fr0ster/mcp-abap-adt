@@ -55,6 +55,8 @@ import type {
   ScriptPromptPiece,
   UseCasePiece,
 } from './pieces.js';
+import { USE_CASE_PROFILES } from './profileNames.js';
+import { profileOfGroup } from './profiles.js';
 import type { PromptGroup, PromptSet } from './promptRows.js';
 import { descriptionOf, requiredOf } from './render.js';
 import {
@@ -427,9 +429,10 @@ function ownScriptsPrompt(
 
 /**
  * Whether one of `calls` that reach a goal can be made with `profile` in
- * use: by the model, or by a script where the model has the script run. Where another profile
- * is in use, the model's tools are those after the switch; a script's are
- * the launch's whatever the profile.
+ * use: by the model, or by a script where the model has the script run. With
+ * a profile in use, a step of another profile's work alone reaches no goal. Where another profile
+ * is in use, the model's tools are those after the switch; a script's are the
+ * launch's whatever the profile.
  */
 function callReached(
   { view, profiles }: PromptKit,
@@ -445,9 +448,47 @@ function callReached(
   return calls.some(
     (call) =>
       call.beside !== true &&
+      (inUse === undefined || call.profile === undefined) &&
       ((call.inScript !== true && byModel(call)) ||
         (scripts && toolServed(view, call, 'script'))),
   );
+}
+
+/** The tools of `calls` in words, each once with what it is called for: `HandlerRead CLASS versions`. */
+function callWords(calls: readonly CallPiece[]): string {
+  return [
+    ...new Set(
+      calls.map(({ tool, value, part }) =>
+        [tool, ...(value?.split('.') ?? []), part?.value]
+          .filter((word) => word !== undefined)
+          .join(' '),
+      ),
+    ),
+  ].join(', ');
+}
+
+/**
+ * The profiles beside its own that the steps of a use case reach into, each
+ * with the tools it is switched to for; none where no profile is in use, and
+ * none that no switch takes or that serves none of them.
+ */
+function otherProfiles(
+  { profiles }: PromptKit,
+  calls: readonly CallPiece[],
+): readonly { readonly name: string; readonly tools: string }[] {
+  const { inUse, switchable, serves } = profiles;
+  if (inUse === undefined) return [];
+  return USE_CASE_PROFILES.flatMap((name) => {
+    const taken = calls.filter(
+      (call) =>
+        call.profile === name &&
+        call.beside !== true &&
+        serves(name, call.tool, call.value),
+    );
+    return taken.length === 0 || !switchable.includes(name)
+      ? []
+      : [{ name, tools: callWords(taken) }];
+  });
 }
 
 /** The arguments that say, in the user's words, what is wanted: they stand with the goal. */
@@ -458,6 +499,8 @@ interface Stated {
   readonly title: string;
   readonly goal: string;
   readonly profile: string | undefined;
+  /** The profiles its steps reach into beside that one. */
+  readonly others: ReturnType<typeof otherProfiles>;
   readonly arguments: UseCasePiece['arguments'];
   readonly guides: readonly string[];
 }
@@ -486,6 +529,7 @@ function statedOf(
       title: said.title,
       goal: said.task,
       profile,
+      others: otherProfiles(kit, calls),
       arguments: said.arguments,
       // Which way fits: said in the guide, never in the goal.
       guides: pages.flatMap((page) =>
@@ -502,6 +546,7 @@ function statedOf(
         title,
         goal: work.goal,
         profile: work.profile,
+        others: [],
         arguments: work.changes
           ? useCase.arguments
           : useCase.arguments.filter(({ name }) => name !== 'uri'),
@@ -560,6 +605,7 @@ function useCasePrompt(
             stated.profile === undefined
               ? undefined
               : statedProfile(kit.profiles, stated.profile),
+          others: stated.others,
           guides: stated.guides,
           ...(kit.view.setKind === 'compact'
             ? { switcher: 'HandlerHelp use_profile' }
@@ -604,7 +650,7 @@ export function providedPrompts(
   // cases are; a workaround is no profile's. Under tiny every script is the
   // model's way of working.
   const listed = ({ group }: { readonly group: PromptGroup }): boolean =>
-    kit.view.ceiling || profileReached(kit.profiles, group);
+    kit.view.ceiling || profileReached(kit.profiles, profileOfGroup(group));
   return [
     ...useCases.flatMap((each) => useCasePrompt(kit, links, each) ?? []),
     ...prompts.flatMap((row) => {

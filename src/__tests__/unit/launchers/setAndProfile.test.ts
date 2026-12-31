@@ -75,7 +75,15 @@ type Transport = (typeof TRANSPORTS)[number];
 type System = (typeof SYSTEMS)[number];
 
 /** The shipped profiles: each starts on either set. */
-const SHIPPED = ['analysis', 'development', 'support'];
+const SHIPPED = [
+  'code',
+  'model',
+  'changes',
+  'quality',
+  'support',
+  'debug',
+  'development',
+];
 
 // ------------------------------------------------------------- the record --
 
@@ -348,25 +356,27 @@ const GONE_PROMPTS = [
 
 /**
  * The prompts of the use cases, listed under every profile and without one:
- * by what a start without the data tools serves (`analysis-check-data` needs
+ * by what a start without the data tools serves (`model-check-data` needs
  * them). A legacy system serves none of their tools but abapGit's.
  */
 const READING_USE_CASES = [
-  'analysis-explain-development',
-  'analysis-examine-change',
-  'analysis-write-specification',
-  'analysis-find-business-rule',
-  'analysis-find-enhancements',
-  'analysis-trace-field',
-  'analysis-find-reusable-api',
-  'analysis-package-overview',
-  'analysis-find-authorization-checks',
+  'code-explain-development',
+  'changes-examine-change',
+  'code-write-specification',
+  'code-find-business-rule',
+  'code-find-enhancements',
+  'model-trace-field',
+  'model-find-reusable-api',
+  'model-package-overview',
+  'code-find-authorization-checks',
+  'quality-check-quality',
   'development-test-code',
   'support-analyze-dump',
   'support-analyze-execution',
   'support-analyze-failing-request',
   'support-find-message-origin',
   'support-find-missing-authorization',
+  'debug-debug-program',
 ];
 const CHANGING_USE_CASES = [
   'development-write-code',
@@ -973,8 +983,12 @@ describe('the deny list of the migration guide gives the former -ro', () => {
           assert.deepEqual(now.scriptTools, was.scriptTools);
           assert.deepEqual(
             now.prompts,
-            // No test is written or run there: the goal of testing is out of reach.
-            without(was.prompts, ['choose-profile', 'development-test-code']),
+            // No test is written or run there, and nothing is debugged: these goals are out of reach.
+            without(was.prompts, [
+              'choose-profile',
+              'debug-debug-program',
+              'development-test-code',
+            ]),
           );
         });
       }
@@ -1265,7 +1279,7 @@ for (const transport of TRANSPORTS) {
         }
       });
 
-      it(`${family}: UseProfile and choose-profile offer tiny and the three kinds of work on either set`, async () => {
+      it(`${family}: UseProfile and choose-profile offer tiny and the kinds of work on either set`, async () => {
         for (const set of ['ro', 'rw']) {
           const started = await at([`--set=${set}`], null, FAMILIES[family]);
           try {
@@ -1729,7 +1743,7 @@ describe('under tiny the model’s list is fixed and the lists decide what scrip
       [
         '--system-type=onprem',
         '--profile=support',
-        '--allow-actions=DebugGetStack,ReadGuide',
+        '--allow-actions=RuntimeListFeeds,ReadGuide',
       ],
       { profiles: { guides: { 'allow-actions': ['ReadGuide'] } } },
     );
@@ -1748,7 +1762,7 @@ describe('under tiny the model’s list is fixed and the lists decide what scrip
       [
         coreToolSets,
         'GetClass',
-        'analysis-explain-development',
+        'code-explain-development',
         'support-analyze-dump',
       ],
       [
@@ -1760,13 +1774,13 @@ describe('under tiny the model’s list is fixed and the lists decide what scrip
       [
         compactToolSets,
         'HandlerRead.CLASS',
-        'analysis-explain-development',
+        'code-explain-development',
         'support-analyze-dump',
       ],
       [
         compactToolSets,
         'HandlerSearch.search_object',
-        'analysis-find-reusable-api',
+        'model-find-reusable-api',
         'support-find-message-origin',
       ],
       [
@@ -2082,7 +2096,7 @@ describe('FindTool names what the set and the profile serve now', () => {
             const cards = await cardsOf(first, 'the default start');
             assert.ok(cards.size > first.size, `${cards.size} found`);
             assert.ok((await one())?.call !== undefined);
-            for (const name of ['analysis', 'support', 'tiny']) {
+            for (const name of ['code', 'support', 'tiny']) {
               const answer = await callOf(
                 client,
                 switcher,
@@ -2093,7 +2107,7 @@ describe('FindTool names what the set and the profile serve now', () => {
                 .object({ tools: z.array(z.string()) })
                 .parse(JSON.parse(answer.text));
               await cardsOf(new Set(tools), name);
-              if (name === 'analysis') {
+              if (name === 'code') {
                 assert.ok(tools.includes(read), read);
                 assert.equal((await one())?.call, undefined);
               }

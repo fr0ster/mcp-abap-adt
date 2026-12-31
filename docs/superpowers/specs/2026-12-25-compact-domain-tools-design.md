@@ -630,3 +630,43 @@ These are field names that collide and are renamed once:
   - plus TRANSACTION, TRANSFORMATION and ACCESS_CONTROL;
   - plus the history parts on the version kinds (C4).
 
+
+## 13. The profiles by kind of work (owner, 2026-12-31)
+
+The owner divided the reading work into six profiles; `analysis` goes and is not kept beside them. `development`, `tiny` and `full` stay. No released version has `analysis`, so there is no old name to serve. The names are the same in core and compact and mean the same work (12.8).
+
+### 13.1 What each is for
+
+| Profile | Work | Use cases |
+|---|---|---|
+| `code` | read a program, a class, a function group, its enhancements, its rules and checks | explain-development, write-specification, find-business-rule, find-enhancements, find-authorization-checks |
+| `model` | tables, CDS, RAP, services, forms, packages | trace-field, find-reusable-api, package-overview, check-data |
+| `changes` | versions, drafts, transports | examine-change |
+| `quality` | ATC and syntax checks, read only | check-quality (new: the ATC and check steps of examine-change, as a goal of its own) |
+| `support` | dumps, logs, Gateway errors, traces | analyze-dump, analyze-execution, analyze-failing-request, find-message-origin, find-missing-authorization |
+| `debug` | the debugger | debug-program (new: the debugger steps of analyze-execution, as a goal of its own) |
+
+### 13.2 What each holds
+
+- **Base of `code`, `model`, `changes`, `quality`, `support`:** SearchObject, SearchSource, GetObjectOutline, GetSourcePart, GetProgram, GetInclude, GetClass, GetFunctionModule, GetDdicFields, GetWhereUsed, GetSqlQuery, and `RunScripts`.
+- **`code`:** GetInterface, GetLocalTypes, GetLocalDefinitions, GetLocalMacros, GetFunctionInclude, GetFunctionGroup, GetMainPrograms, GetTextElements, GetMessageClassMessage, GetEnhancements, GetEnhancementImpl, GetEnhancementSpot, GetAbapKeywordDocumentation, GetTransaction, DescribeByList, GetPackageTree, GetTypeGroup, GetTable, GetLocalTestClass, GetMessageClass.
+- **`model`:** GetTable, GetStructure, GetTableType, GetDataElement, GetDomain, GetDdl, GetMetadataExtension, GetBehaviorDefinition, GetServiceDefinition, GetServiceBinding, GetServiceBindingPreviewUrl, GetPackage, GetPackageTree, GetInterface, GetLocalTypes, DescribeByList, GetAdobeForm, GetStructuresList.
+- **`changes`:** GetObjectVersions, GetObjectVersionSource, GetObjectVersionDiff, GetObjectDraft, GetInactiveObjects, GetTransport, ListTransports, ReadTransportObjects, ReadTransportActionLog, GetPackageTree, CheckProgram.
+- **`quality`:** GetATCChecks, GetATCCustomizing, GetATCResult, ListATCResults, GetCheckVariant, ListCheckVariants, the object checks (CheckTable, CheckStructure, CheckFunctionModule, CheckDdl, CheckBehaviorDefinition, CheckClass, CheckInterface, CheckProgram), GetInactiveObjects, DescribeByList.
+- **`support`:** RuntimeListFeeds, RuntimeGetDumpById, RuntimeGetGatewayErrorLog, the profiler tools, RuntimeRunClass, RuntimeRunProgram, GetApplicationLog, GetLongText, GetMessageClassMessage, GetTextElements, GetProgramVariant, GetLocalTypes, GetBehaviorDefinition.
+- **`debug`:** every debugger tool `support` holds today, SearchObject, SearchSource, GetObjectOutline, GetSourcePart, RuntimeRunClass, RuntimeRunProgram. No other code read: a debugging session needs the place, not the analysis.
+- What every profile holds beside its SAP tools (`profileGrants.ts`) stays: guides, scripts, resources, results of background runs.
+- A cluster stays whole. Where a cluster above would be cut (the read envelopes, the checks), the cluster decides, and the difference is named in the report.
+- Compact grants the same work by its own members.
+
+### 13.3 A step that is another profile's work
+
+- A use case may reach into another profile: a dump leads to the debugger, a development to its service. Such a call carries the profile it belongs to. It grants nothing to the use case's own profile. The prompt keeps the step and asks for the switch, by the mechanism that already asks for it where the model lacks a tool.
+- The build refuses a call marked with a profile that does not hold the tool, and an unmarked call whose tool its own profile does not hold by 13.2. A reading use case marks no call as `development`: a read has a reading profile.
+- A step of another profile does not by itself list a prompt: with a profile in use, a prompt is listed where that profile, or one the model can switch to, does its own work.
+
+### 13.4 Checks
+
+- Interfering with a running program (`supportOnly`) belongs to `debug` alone.
+- The five reading profiles and `debug` change no development object; `ro` serves each of them whole.
+- The frozen lists, ceilings and matrices are recorded again for the eight profiles. The sizes reported to the owner on 2026-12-31 were computed by hand and leave out what every profile holds beside; the recorded ones replace them.

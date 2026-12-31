@@ -44,7 +44,7 @@ each of them serves.
 | Parameter | Values | What it decides |
 | --- | --- | --- |
 | `--set` (`MCP_SET`, YAML `set`) | `ro` (default), `rw` | whether development objects may be changed |
-| `--profile` (`MCP_PROFILE`, YAML `profile`) | `tiny` (default), `full`, `analysis`, `development`, `support`, a profile of your own | which tools the model sees |
+| `--profile` (`MCP_PROFILE`, YAML `profile`) | `tiny` (default), `full`, `code`, `model`, `changes`, `quality`, `support`, `debug`, `development`, a profile of your own | which tools the model sees |
 
 ### A start without parameters
 
@@ -285,8 +285,10 @@ until you turn them back on.
 
 ## Tool profiles (new)
 
-Beside `tiny` and `full`, `--profile` takes a kind of work, for example `--profile analysis`: the model then sees the
-tools that work needs. Three are shipped, `analysis`, `development` and `support`, and your own stand in YAML `profiles` or are
+Beside `tiny` and `full`, `--profile` takes a kind of work, for example `--profile code`: the model then sees the
+tools that work needs. Seven are shipped: `code` (reading code), `model` (tables, CDS views, services, forms, packages),
+`changes` (versions, saved changes, transports), `quality` (what the checks say), `support` (finding a fault without
+the debugger), `debug` (following a running program) and `development` (changing). Your own stand in YAML `profiles` or are
 [kept in the server](#your-own-profiles-prompts-and-guides-new). The set and the restrictions still apply. See
 [Tool profiles](user-guide/ACCESS_RESTRICTIONS.md#tool-profiles).
 

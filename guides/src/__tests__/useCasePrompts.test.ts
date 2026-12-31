@@ -64,15 +64,16 @@ const NAMES = USE_CASES.map(({ group, name }) => `${group}-${name}`);
 
 /** Those whose task reads many objects or much code. */
 const READS_MUCH = [
-  'analysis-explain-development',
-  'analysis-examine-change',
-  'analysis-write-specification',
-  'analysis-find-business-rule',
-  'analysis-find-enhancements',
-  'analysis-trace-field',
-  'analysis-find-reusable-api',
-  'analysis-package-overview',
-  'analysis-find-authorization-checks',
+  'code-explain-development',
+  'changes-examine-change',
+  'code-write-specification',
+  'code-find-business-rule',
+  'code-find-enhancements',
+  'model-trace-field',
+  'model-find-reusable-api',
+  'model-package-overview',
+  'code-find-authorization-checks',
+  'quality-check-quality',
   'development-write-code',
   'development-build-alv-report',
   'development-implement-badi',
@@ -173,7 +174,7 @@ describe('a use case’s prompt', () => {
 
   it('its goal, then what the user said of it; the other values as given; its profile; the guide on reading much where it is named', async () => {
     for (const [family, set] of FAMILIES) {
-      for (const prompt of await promptsOf(set, switching('analysis'))) {
+      for (const prompt of await promptsOf(set, switching('code'))) {
         const useCase = USE_CASES.find(
           ({ group, name }) => `${group}-${name}` === prompt.name,
         );
@@ -217,7 +218,7 @@ describe('a use case’s prompt', () => {
 
   it('names no guide this server does not serve', async () => {
     const prompt = await promptNamed(
-      'analysis-explain-development',
+      'code-explain-development',
       CORE,
       undefined,
       {
@@ -229,7 +230,7 @@ describe('a use case’s prompt', () => {
   });
 
   it('a value is passed as it was given; an argument not given is in no section', async () => {
-    const prompt = await promptNamed('analysis-explain-development', CORE);
+    const prompt = await promptNamed('code-explain-development', CORE);
     const purpose = '  a < b & "c"\n  second line  ';
     const text = renderInstruction(
       prompt.instruction({ object: ' zfoo ', purpose }),
@@ -249,16 +250,58 @@ describe('a use case’s prompt', () => {
         ),
       );
     assert.ok(
-      (await textWith(switching('analysis'))).startsWith(
+      (await textWith(switching('code'))).startsWith(
         'First call UseProfile with the profile in <profile>',
       ),
     );
     const own = await textWith(switching('support'));
-    assert.ok(!own.includes('UseProfile'), own);
+    assert.ok(!own.includes('First call UseProfile'), own);
     assert.equal(sectionOf(own, 'profile'), 'support');
     const none = await textWith();
     assert.ok(!none.includes('UseProfile'), none);
     assert.equal(sectionOf(none, 'profile'), undefined);
+  });
+
+  it('a step of another profile’s work is named with that profile and its tools, where a switch takes it and serves them', async () => {
+    const othersOf = async (
+      set: Parameters<typeof viewOf>[0],
+      profiles?: ServedProfiles,
+    ) =>
+      sectionOf(
+        renderInstruction(
+          (
+            await promptNamed('support-analyze-dump', set, profiles)
+          ).instruction({ dump: 'D' }),
+        ),
+        'other_profiles',
+      );
+    const named = (others: string | undefined): readonly string[] =>
+      (others ?? '')
+        .split('\n')
+        .flatMap((line) => line.split('"')[1] ?? [])
+        .sort();
+    const core = await othersOf(CORE, switching('support'));
+    assert.deepEqual(named(core), ['changes', 'code', 'debug', 'model']);
+    assert.ok(core?.includes('DebugStartListener'), core);
+    // The use case's own tools and those that only help are not in it.
+    assert.ok(!core?.includes('RuntimeGetDumpById'), core);
+    assert.ok(!core?.includes('DescribeByList'), core);
+    const compact = await othersOf(compactSet, switching('support'));
+    assert.ok(compact?.includes('HandlerDebug listen'), compact);
+    assert.ok(compact?.includes('HandlerRead CLASS versions'), compact);
+    // Only what the switch leaves; none without the switch, none under full.
+    assert.equal(
+      await othersOf(
+        CORE,
+        switching('support', (_profile, tool) => tool === 'DebugWait'),
+      ),
+      '<profile name="debug">DebugWait</profile>',
+    );
+    assert.equal(
+      await othersOf(CORE, { ...NO_PROFILES, inUse: 'support' }),
+      undefined,
+    );
+    assert.equal(await othersOf(CORE), undefined);
   });
 
   it('without UseProfile only the prompts of the profile in use; none of a profile of the user’s own', async () => {
@@ -353,7 +396,7 @@ describe('a use case’s prompt', () => {
       const names = await namesOf(set, undefined, { dataTools: false });
       assert.deepEqual(
         names,
-        NAMES.filter((name) => name !== 'analysis-check-data'),
+        NAMES.filter((name) => name !== 'model-check-data'),
       );
     }
     // A legacy system serves none of their tools but abapGit's.
@@ -401,7 +444,7 @@ describe('a use case’s prompt', () => {
         await said(
           rw,
           switching(
-            'analysis',
+            'code',
             (_profile, tool, value) =>
               !changes.some(
                 (change) =>
@@ -450,39 +493,35 @@ describe('a use case’s prompt', () => {
   it('the tools a goal is out of reach without: one alone lists its use case, the others of it do not', async () => {
     /** Per use case, a call it needs and one that reaches nothing without it. */
     const cases = [
-      ['analysis-check-data', 'GetSqlQuery', 'GetDdicFields'],
-      ['analysis-check-data', 'HandlerGetData', 'HandlerRead.TABLE'],
-      ['analysis-find-business-rule', 'SearchSource', 'GetInclude'],
+      ['model-check-data', 'GetSqlQuery', 'GetDdicFields'],
+      ['model-check-data', 'HandlerGetData', 'HandlerRead.TABLE'],
+      ['code-find-business-rule', 'SearchSource', 'GetInclude'],
       [
-        'analysis-find-business-rule',
+        'code-find-business-rule',
         'HandlerSearch.search_source',
         'HandlerRead.INCLUDE',
       ],
-      ['analysis-find-enhancements', 'GetEnhancements', 'GetClass'],
+      ['code-find-enhancements', 'GetEnhancements', 'GetClass'],
       [
-        'analysis-find-enhancements',
+        'code-find-enhancements',
         'HandlerRead.ENHANCEMENT_SPOT',
         'HandlerRead.CLASS',
       ],
-      ['analysis-find-reusable-api', 'SearchObject', 'GetClass'],
+      ['model-find-reusable-api', 'SearchObject', 'GetClass'],
       [
-        'analysis-find-reusable-api',
+        'model-find-reusable-api',
         'HandlerSearch.search_object',
         'HandlerRead.INTERFACE',
       ],
-      ['analysis-package-overview', 'GetPackageTree', 'GetProgram'],
+      ['model-package-overview', 'GetPackageTree', 'GetProgram'],
       [
-        'analysis-package-overview',
+        'model-package-overview',
         'HandlerSearch.package_tree',
         'HandlerSearch.where_used',
       ],
       // A batch alone reaches no goal.
-      ['analysis-explain-development', 'GetClass', 'CreateReadEnvelope'],
-      [
-        'analysis-explain-development',
-        'HandlerRead.CLASS',
-        'HandlerBatch.begin',
-      ],
+      ['code-explain-development', 'GetClass', 'CreateReadEnvelope'],
+      ['code-explain-development', 'HandlerRead.CLASS', 'HandlerBatch.begin'],
       ['development-build-data-model', 'UpdateTable', 'ExecuteReadEnvelope'],
       ['development-test-code', 'RunAbapUnit', 'GetClass'],
       ['development-test-code', 'HandlerRun.unit_run', 'HandlerRead.CLASS'],
@@ -518,6 +557,19 @@ describe('a use case’s prompt', () => {
         `${name} without ${needed}`,
       );
     }
+  });
+
+  it('a step of another profile alone reaches no goal while a profile is in use', async () => {
+    const DEBUG_ALONE = { allowed: ['DebugStartListener'] };
+    const NAME = 'support-analyze-execution';
+    assert.ok((await namesOf(CORE, undefined, DEBUG_ALONE)).includes(NAME));
+    const debugging = await namesOf(
+      CORE,
+      switching('debug', (_profile, tool) => tool === 'DebugStartListener'),
+      DEBUG_ALONE,
+    );
+    assert.ok(debugging.includes('debug-debug-program'), debugging.join());
+    assert.ok(!debugging.includes(NAME), debugging.join());
   });
 
   it('a goal a script reaches needs the script run and the call it makes', async () => {
@@ -566,7 +618,7 @@ describe('a use case’s prompt', () => {
         (
           await namesOf(
             set,
-            switching('analysis', (profile, tool, given) => {
+            switching('quality', (profile, tool, given) => {
               asked.push(profile);
               return tool === reader && given === value;
             }),
@@ -575,13 +627,13 @@ describe('a use case’s prompt', () => {
         name,
       );
       assert.ok(asked.includes('support'));
-      assert.ok(!asked.includes('analysis'), 'the profile in use is the view');
+      // The profile in use is the view: with a switch that leaves nothing, its own prompts stay.
       assert.deepEqual(
         await namesOf(
           set,
-          switching('analysis', () => false),
+          switching('quality', () => false),
         ),
-        NAMES.filter((each) => each.startsWith('analysis-')),
+        NAMES.filter((each) => each.startsWith('quality-')),
       );
     }
   });
@@ -604,7 +656,11 @@ describe('a use case’s prompt', () => {
         assert.deepEqual(
           listedWith({ ...NO_PROFILES, inUse }),
           all.filter(
-            (name) => name.startsWith(`${inUse}-`) || OWN_WORK.includes(name),
+            (name) =>
+              name.startsWith(`${inUse}-`) ||
+              // The library group `analysis` reads code.
+              (inUse === 'code' && name.startsWith('analysis-')) ||
+              OWN_WORK.includes(name),
           ),
           inUse,
         );

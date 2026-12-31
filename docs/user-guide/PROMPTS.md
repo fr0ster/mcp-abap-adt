@@ -35,7 +35,7 @@ A prompt lists only the `object_type` values supported by tools available under 
 
 New in 26.6.0. No argument. Listed only where [`UseProfile`](ACCESS_RESTRICTIONS.md#switching-the-profile-at-run-time-useprofile)
 is served. Its text lists exactly the profiles `UseProfile` takes on this start — the ones the restrictions leave a tool,
-and the one it started with —, the three kinds of work, `tiny`, the config file's own and
+and the one it started with —, the kinds of work, `tiny`, the config file's own and
 [those kept in the server](OWN_PROFILES_PROMPTS_GUIDES.md#a-tool-profile), each with its one-line purpose where it states one, and the profile served at the
 start. It tells the agent to work from the conversation: no task yet → ask which profile fits the work; a task
 already given → offer the one or two profiles that fit it best, each with one line on why; every offer ends with "something else — describe it, or let's discuss"; it switches with `UseProfile` only after the user
@@ -47,7 +47,7 @@ and that `FindTool` follows the switch.
 
 Beside the operation prompts, the guides provider offers a prompt per use case of the shipped profiles and per use case of your own work, per workaround and per library script. [Your own prompts](OWN_PROFILES_PROMPTS_GUIDES.md#a-prompt) follow them. Without the guides (`--guides off`, a plain registration, an embedder without the guides provider) no catalog prompt is listed: the operation prompts with `--tool-prompts=on`, your own, and `choose-profile` where `UseProfile` is served.
 
-- **Use cases** — `<profile>-<use case>` (`analysis-explain-development`, `support-analyze-dump`): the goal, the values you give, each passed on as you wrote it, and the profile whose tools reach the goal, in the sections `<goal>`, `<arguments>` and `<profile>`. What you want to know (`purpose`) or ask for (`request`) is stated with the goal. Where another profile is in use the text asks for the switch with `UseProfile` first; under `--profile full` it names no profile. Getting a prompt changes nothing on the server. A required argument that is blank, or none of those of which one is needed, is refused by name (`<prompt>: give a or b.`). Listed on every set, where a tool its goal needs is served: on `--set ro` none that creates, changes or deletes; and, where `UseProfile` is not served, only those of the profile in use. The text does not say which tools to call or in which order: it says what a good answer holds, and the profile and the guides give the means. Where the task reads many objects or much code, the section `<guides>` names the guide on [reading much](GUIDES_AND_LIBRARY.md#the-guides), where that guide is served.
+- **Use cases** — `<profile>-<use case>` (`code-explain-development`, `support-analyze-dump`): the goal, the values you give, each passed on as you wrote it, and the profile whose tools reach the goal, in the sections `<goal>`, `<arguments>` and `<profile>`. What you want to know (`purpose`) or ask for (`request`) is stated with the goal. Where another profile is in use the text asks for the switch with `UseProfile` first; under `--profile full` it names no profile. Getting a prompt changes nothing on the server. A required argument that is blank, or none of those of which one is needed, is refused by name (`<prompt>: give a or b.`). Listed on every set, where a tool its goal needs is served: on `--set ro` none that creates, changes or deletes; and, where `UseProfile` is not served, only those of the profile in use. The text does not say which tools to call or in which order: it says what a good answer holds, and the profile and the guides give the means. Where the task reads many objects or much code, the section `<guides>` names the guide on [reading much](GUIDES_AND_LIBRARY.md#the-guides), where that guide is served.
 - **Your own work** — `tiny-write-script`, `tiny-write-prompt`, `tiny-write-guide`, `tiny-write-profile`: a document of your own written and stored, a new one or, with `uri`, a change of a stored one (`uri` only where `ReadResource` and `DiscardResource` are served too). The goal states the format, the call that writes it, the scopes this server keeps it in, how a stored one is changed (a copy in the scope of the old one, and nothing is discarded where the store does not take that kind there; a prompt or a profile written for the other family's tools is left alone, since this server could not write it again) and an example. The example names only calls that this server serves to scripts: who uses each of the objects given, in parallel, the lists stored and their counts and URIs answered, or, where that is not served (`legacy`, a denied call), the stored texts; where those are denied too there is none. Listed under every profile, where the writing call is served there or after a switch to `tiny` and the server keeps the kind; the text asks for `--profile tiny`'s tools with `UseProfile` only where the profile in use lacks one it needs.
 - **Workarounds, with tools** — `workaround-<name>` (`workaround-logs`): the steps of the guide `mcp-abap://guide/workaround/<name>` the model takes with the tools it calls itself, every tool named one the model is served (a tool only scripts may call is left out, and so is a step that needs one) and no script at all — a step the page words as work inside a script (`In one script: …`) is left out; listed only where one of its steps can be taken. Listed on core and compact, not on tiny (whose model calls no such tool), and there under `--profile full` alone. Its arguments are the subject the page starts from, in its own words.
 - **Scripts** — `<group>-<name>-script` (`analysis-examine-change-script`, `workaround-logs-script`): the script route alone: one run of a library script, by its URI (`RunScript`, compact `HandlerScript` `run`), what the run does, what follows it (the composing analysis scripts: the excerpt script on the corpus index the run answered) and the read notes — never the steps of the workaround, which the script takes. On tiny, whose model calls no ABAP tool, the workaround's steps that need a tool are kept, worded as calls inside a script of the model's own, where a script may call that tool. `analysis-explain-development-script` and `analysis-examine-change-script` run a composing script and are listed only where a script may run a script; `analysis-write-specification-script` runs one that runs a composing script and is listed only where the nesting depth is at least 2; the workarounds with a script run it, each listed only where one of its script's ways of reading is given ([What a run does here](GUIDES_AND_LIBRARY.md#the-script-library)). Beside them, the eight per-script prompts `analysis-<script>`, one run of each analysis script. Listed on core, compact and tiny, under `tiny` and `full`, and under `analysis` its three composing ones and under `support` `support-script-generation-script`, under no other profile; and only where the model can run a script by its URI and code runs on the system (not on `legacy`, where nothing runs code through ADT: no scripts prompt and no library script is listed there).
@@ -63,14 +63,76 @@ Any other value is refused `<prompt>: client is one of claude, codex, antigravit
 
 ### Goals
 
-#### `analysis-explain-development`
+#### `code-explain-development`
 
 Explain a development.
 
 - `object` (required): What to explain, by its type and name: a program, a class, a BAdI, an enhancement, a view, a service binding or another object.
 - `purpose`: What you want to know, in your own words: how the total is computed, who uses it. Not given, the whole task is answered.
 
-#### `analysis-examine-change`
+#### `code-write-specification`
+
+Write a specification.
+
+- `object`: One object to specify, by its type and name: a transaction, a report, a class, a function module or a CDS view.
+- `package`: The package whose development is specified.
+- `transport`: The transport request whose objects are specified.
+- `kind`: A functional or a technical specification.
+
+#### `code-find-business-rule`
+
+Find a business rule.
+
+- `effect` (required): What you know of the rule: a message with its class and number, or its text; a status value; a customizing table; or a term the code uses.
+- `package`: The package whose source is searched.
+- `object`: An object you suspect, by its type and name.
+
+#### `code-find-enhancements`
+
+Find the enhancements and BAdIs of a process.
+
+- `process` (required): The transaction or the program the process starts with.
+- `package`: The package of the process whose source is searched for BAdI calls.
+- `class`: A class of the process whose enhancements you want.
+
+#### `code-find-authorization-checks`
+
+Which authorizations the code checks.
+
+- `scope` (required): The transaction, report, class, function module, CDS view or package to look at.
+- `authorization_object`: The one authorization object you are interested in.
+
+#### `model-trace-field`
+
+Trace a field.
+
+- `field` (required): The field, with the table, structure or CDS view it belongs to.
+- `package`: The package whose source is searched for the code that fills it.
+
+#### `model-find-reusable-api`
+
+Find a reusable API.
+
+- `need` (required): What the API is to do, in your own words, with the names or terms it may carry.
+- `package`: A package to look in.
+- `kind`: The kind you want: a class, an interface, a function module or a CDS view.
+
+#### `model-package-overview`
+
+Overview of a package.
+
+- `package` (required): The package, by its name.
+- `purpose`: What you want to know, in your own words: what it is for, who uses its tables. Not given, the whole task is answered.
+
+#### `model-check-data`
+
+Check data against an assumption.
+
+- `object` (required): The table or CDS view, with the field in question.
+- `assumption` (required): What the data is assumed to be.
+- `selection`: The client, keys or values that narrow the rows.
+
+#### `changes-examine-change`
 
 Examine a change.
 
@@ -81,67 +143,57 @@ Examine a change.
 - `change`: The planned change, in words or as the new source.
 - `purpose`: What you want to know, in your own words: why it was made, who is affected. Not given, the whole task is answered.
 
-#### `analysis-write-specification`
+#### `quality-check-quality`
 
-Write a specification.
+Check the quality of code.
 
-- `object`: One object to specify, by its type and name: a transaction, a report, a class, a function module or a CDS view.
-- `package`: The package whose development is specified.
-- `transport`: The transport request whose objects are specified.
-- `kind`: A functional or a technical specification.
+- `object` (required): What to check, by its type and name: one object, several, or those of yours that are not activated yet.
+- `purpose`: What you want to know, in your own words: whether it can be released, which findings are serious. Not given, the whole task is answered.
 
-#### `analysis-find-business-rule`
+#### `support-analyze-dump`
 
-Find a business rule.
+Analyze a short dump.
 
-- `effect` (required): What you know of the rule: a message with its class and number, or its text; a status value; a customizing table; or a term the code uses.
-- `package`: The package whose source is searched.
-- `object`: An object you suspect, by its type and name.
+- `dump` (required): The dump: its ID, or the user, the program and the time it happened at.
+- `purpose`: What you want to know, in your own words. Not given, the whole task is answered.
 
-#### `analysis-find-enhancements`
+#### `support-analyze-execution`
 
-Find the enhancements and BAdIs of a process.
+Analyze how a program runs.
 
-- `process` (required): The transaction or the program the process starts with.
-- `package`: The package of the process whose source is searched for BAdI calls.
-- `class`: A class of the process whose enhancements you want.
+- `purpose` (required): What you want to know, in your own words: why the total is wrong, when the status changes, why the run takes so long.
+- `object`: What runs, by its type and name: a report, a class, a transaction, a function module or a service, and how it is started.
 
-#### `analysis-trace-field`
+#### `support-analyze-failing-request`
 
-Trace a field.
+Analyze a failing OData or RAP request.
 
-- `field` (required): The field, with the table, structure or CDS view it belongs to.
-- `package`: The package whose source is searched for the code that fills it.
+- `service` (required): The service, its binding or the URL of the request that fails.
+- `error`: What was answered: the message, the HTTP status, the user and the time.
+- `purpose`: What you want to know, in your own words. Not given, the whole task is answered.
 
-#### `analysis-find-reusable-api`
+#### `support-find-message-origin`
 
-Find a reusable API.
+Find where an error message comes from.
 
-- `need` (required): What the API is to do, in your own words, with the names or terms it may carry.
-- `package`: A package to look in.
-- `kind`: The kind you want: a class, an interface, a function module or a CDS view.
+- `message` (required): The message: its class and number, or its text as it is shown.
+- `object`: Where it appears: the transaction, the report, the service or the package to look in.
+- `purpose`: What you want to know, in your own words. Not given, the whole task is answered.
 
-#### `analysis-package-overview`
+#### `support-find-missing-authorization`
 
-Overview of a package.
+Find the authorization a user is missing.
 
-- `package` (required): The package, by its name.
-- `purpose`: What you want to know, in your own words: what it is for, who uses its tables. Not given, the whole task is answered.
+- `object` (required): What the user was refused: the transaction, the report, the service or the function, and the step.
+- `message`: What was shown: the message, or the failed check as transaction SU53 or a trace names it.
+- `user`: The SAP user who was refused.
 
-#### `analysis-find-authorization-checks`
+#### `debug-debug-program`
 
-Which authorizations the code checks.
+Debug a program.
 
-- `scope` (required): The transaction, report, class, function module, CDS view or package to look at.
-- `authorization_object`: The one authorization object you are interested in.
-
-#### `analysis-check-data`
-
-Check data against an assumption.
-
-- `object` (required): The table or CDS view, with the field in question.
-- `assumption` (required): What the data is assumed to be.
-- `selection`: The client, keys or values that narrow the rows.
+- `purpose` (required): What you want to know, in your own words: which value a variable has at a line, when the status changes, why a branch is not taken.
+- `object`: What runs, by its type and name: a report, a class, a function module or a service, and how it is started.
 
 #### `development-write-code`
 
@@ -261,44 +313,6 @@ Work with abapGit.
 - `package`: The package the repository is linked to.
 - `repository`: The HTTPS address of the remote repository, for a new link.
 - `branch`: The branch; without it, the one the repository is linked on.
-
-#### `support-analyze-dump`
-
-Analyze a short dump.
-
-- `dump` (required): The dump: its ID, or the user, the program and the time it happened at.
-- `purpose`: What you want to know, in your own words. Not given, the whole task is answered.
-
-#### `support-analyze-execution`
-
-Analyze how a program runs.
-
-- `purpose` (required): What you want to know, in your own words: why the total is wrong, when the status changes, why the run takes so long.
-- `object`: What runs, by its type and name: a report, a class, a transaction, a function module or a service, and how it is started.
-
-#### `support-analyze-failing-request`
-
-Analyze a failing OData or RAP request.
-
-- `service` (required): The service, its binding or the URL of the request that fails.
-- `error`: What was answered: the message, the HTTP status, the user and the time.
-- `purpose`: What you want to know, in your own words. Not given, the whole task is answered.
-
-#### `support-find-message-origin`
-
-Find where an error message comes from.
-
-- `message` (required): The message: its class and number, or its text as it is shown.
-- `object`: Where it appears: the transaction, the report, the service or the package to look in.
-- `purpose`: What you want to know, in your own words. Not given, the whole task is answered.
-
-#### `support-find-missing-authorization`
-
-Find the authorization a user is missing.
-
-- `object` (required): What the user was refused: the transaction, the report, the service or the function, and the step.
-- `message`: What was shown: the message, or the failed check as transaction SU53 or a trace names it.
-- `user`: The SAP user who was refused.
 
 ### Your own work
 
@@ -585,16 +599,23 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `unit_test` - `object_type`: `class`, `program`, `function_group`, `function_module`, `ddl`, `package`; `include_subpackages`: `true`, `false`
 - `where_used` - `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `function_module`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`, `text_elements`; `container`: `program`, `function_group`
 - `transport` - `action`: `create`, `create_task`, `list`, `get`, `objects`, `log`, `add_object`, `remove_object`, `move_objects`, `sort_compress`; `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`
-- `analysis-explain-development`
-- `analysis-examine-change`
-- `analysis-write-specification`
-- `analysis-find-business-rule`
-- `analysis-find-enhancements`
-- `analysis-trace-field`
-- `analysis-find-reusable-api`
-- `analysis-package-overview`
-- `analysis-find-authorization-checks`
-- `analysis-check-data`
+- `code-explain-development`
+- `code-write-specification`
+- `code-find-business-rule`
+- `code-find-enhancements`
+- `code-find-authorization-checks`
+- `model-trace-field`
+- `model-find-reusable-api`
+- `model-package-overview`
+- `model-check-data`
+- `changes-examine-change`
+- `quality-check-quality`
+- `support-analyze-dump`
+- `support-analyze-execution`
+- `support-analyze-failing-request`
+- `support-find-message-origin`
+- `support-find-missing-authorization`
+- `debug-debug-program`
 - `development-write-code`
 - `development-build-alv-report`
 - `development-implement-badi`
@@ -610,11 +631,6 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `development-restore-version`
 - `development-delete-objects`
 - `development-use-abapgit`
-- `support-analyze-dump`
-- `support-analyze-execution`
-- `support-analyze-failing-request`
-- `support-find-message-origin`
-- `support-find-missing-authorization`
 - `tiny-write-script`
 - `tiny-write-prompt`
 - `tiny-write-guide`
@@ -649,22 +665,24 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `unit_test` - `object_type`: `class`, `program`, `function_group`, `function_module`, `ddl`, `package`; `include_subpackages`: `true`, `false`
 - `where_used` - `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `function_module`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`, `text_elements`; `container`: `program`, `function_group`
 - `transport` - `action`: `list`, `get`, `objects`, `log`
-- `analysis-explain-development`
-- `analysis-examine-change`
-- `analysis-write-specification`
-- `analysis-find-business-rule`
-- `analysis-find-enhancements`
-- `analysis-trace-field`
-- `analysis-find-reusable-api`
-- `analysis-package-overview`
-- `analysis-find-authorization-checks`
-- `analysis-check-data`
-- `development-test-code`
+- `code-explain-development`
+- `code-write-specification`
+- `code-find-business-rule`
+- `code-find-enhancements`
+- `code-find-authorization-checks`
+- `model-trace-field`
+- `model-find-reusable-api`
+- `model-package-overview`
+- `model-check-data`
+- `changes-examine-change`
+- `quality-check-quality`
 - `support-analyze-dump`
 - `support-analyze-execution`
 - `support-analyze-failing-request`
 - `support-find-message-origin`
 - `support-find-missing-authorization`
+- `debug-debug-program`
+- `development-test-code`
 - `tiny-write-script`
 - `tiny-write-prompt`
 - `tiny-write-guide`
@@ -694,16 +712,23 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `unit_test` - `object_type`: `class`, `program`, `function_group`, `function_module`, `ddl`, `package`; `include_subpackages`: `true`, `false`
 - `where_used` - `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `function_module`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`, `text_elements`; `container`: `program`, `function_group`
 - `transport` - `action`: `create`, `create_task`, `list`, `get`, `objects`, `log`, `add_object`, `remove_object`, `move_objects`, `sort_compress`; `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`
-- `analysis-explain-development`
-- `analysis-examine-change`
-- `analysis-write-specification`
-- `analysis-find-business-rule`
-- `analysis-find-enhancements`
-- `analysis-trace-field`
-- `analysis-find-reusable-api`
-- `analysis-package-overview`
-- `analysis-find-authorization-checks`
-- `analysis-check-data`
+- `code-explain-development`
+- `code-write-specification`
+- `code-find-business-rule`
+- `code-find-enhancements`
+- `code-find-authorization-checks`
+- `model-trace-field`
+- `model-find-reusable-api`
+- `model-package-overview`
+- `model-check-data`
+- `changes-examine-change`
+- `quality-check-quality`
+- `support-analyze-dump`
+- `support-analyze-execution`
+- `support-analyze-failing-request`
+- `support-find-message-origin`
+- `support-find-missing-authorization`
+- `debug-debug-program`
 - `development-write-code`
 - `development-build-alv-report`
 - `development-implement-badi`
@@ -719,11 +744,6 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `development-restore-version`
 - `development-delete-objects`
 - `development-use-abapgit`
-- `support-analyze-dump`
-- `support-analyze-execution`
-- `support-analyze-failing-request`
-- `support-find-message-origin`
-- `support-find-missing-authorization`
 - `tiny-write-script`
 - `tiny-write-prompt`
 - `tiny-write-guide`
@@ -753,16 +773,23 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 
 ### `mcp-abap-adt --set rw --profile tiny`, `mcp-abap-adt-http --set rw --profile tiny`
 
-- `analysis-explain-development`
-- `analysis-examine-change`
-- `analysis-write-specification`
-- `analysis-find-business-rule`
-- `analysis-find-enhancements`
-- `analysis-trace-field`
-- `analysis-find-reusable-api`
-- `analysis-package-overview`
-- `analysis-find-authorization-checks`
-- `analysis-check-data`
+- `code-explain-development`
+- `code-write-specification`
+- `code-find-business-rule`
+- `code-find-enhancements`
+- `code-find-authorization-checks`
+- `model-trace-field`
+- `model-find-reusable-api`
+- `model-package-overview`
+- `model-check-data`
+- `changes-examine-change`
+- `quality-check-quality`
+- `support-analyze-dump`
+- `support-analyze-execution`
+- `support-analyze-failing-request`
+- `support-find-message-origin`
+- `support-find-missing-authorization`
+- `debug-debug-program`
 - `development-write-code`
 - `development-build-alv-report`
 - `development-implement-badi`
@@ -778,11 +805,6 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `development-restore-version`
 - `development-delete-objects`
 - `development-use-abapgit`
-- `support-analyze-dump`
-- `support-analyze-execution`
-- `support-analyze-failing-request`
-- `support-find-message-origin`
-- `support-find-missing-authorization`
 - `tiny-write-script`
 - `tiny-write-prompt`
 - `tiny-write-guide`
@@ -803,22 +825,24 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 
 ### `mcp-abap-adt --set ro --profile tiny`, `mcp-abap-adt-http --set ro --profile tiny`
 
-- `analysis-explain-development`
-- `analysis-examine-change`
-- `analysis-write-specification`
-- `analysis-find-business-rule`
-- `analysis-find-enhancements`
-- `analysis-trace-field`
-- `analysis-find-reusable-api`
-- `analysis-package-overview`
-- `analysis-find-authorization-checks`
-- `analysis-check-data`
-- `development-test-code`
+- `code-explain-development`
+- `code-write-specification`
+- `code-find-business-rule`
+- `code-find-enhancements`
+- `code-find-authorization-checks`
+- `model-trace-field`
+- `model-find-reusable-api`
+- `model-package-overview`
+- `model-check-data`
+- `changes-examine-change`
+- `quality-check-quality`
 - `support-analyze-dump`
 - `support-analyze-execution`
 - `support-analyze-failing-request`
 - `support-find-message-origin`
 - `support-find-missing-authorization`
+- `debug-debug-program`
+- `development-test-code`
 - `tiny-write-script`
 - `tiny-write-prompt`
 - `tiny-write-guide`
@@ -848,16 +872,23 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `unit_test` - `object_type`: `class`, `program`, `function_group`, `function_module`, `ddl`, `package`; `include_subpackages`: `true`, `false`
 - `where_used` - `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `function_module`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`, `text_elements`; `container`: `program`, `function_group`
 - `transport` - `action`: `create`, `create_task`, `list`, `get`, `objects`, `log`, `add_object`, `remove_object`, `move_objects`, `sort_compress`; `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`
-- `analysis-explain-development`
-- `analysis-examine-change`
-- `analysis-write-specification`
-- `analysis-find-business-rule`
-- `analysis-find-enhancements`
-- `analysis-trace-field`
-- `analysis-find-reusable-api`
-- `analysis-package-overview`
-- `analysis-find-authorization-checks`
-- `analysis-check-data`
+- `code-explain-development`
+- `code-write-specification`
+- `code-find-business-rule`
+- `code-find-enhancements`
+- `code-find-authorization-checks`
+- `model-trace-field`
+- `model-find-reusable-api`
+- `model-package-overview`
+- `model-check-data`
+- `changes-examine-change`
+- `quality-check-quality`
+- `support-analyze-dump`
+- `support-analyze-execution`
+- `support-analyze-failing-request`
+- `support-find-message-origin`
+- `support-find-missing-authorization`
+- `debug-debug-program`
 - `development-write-code`
 - `development-build-alv-report`
 - `development-implement-badi`
@@ -873,11 +904,6 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `development-restore-version`
 - `development-delete-objects`
 - `development-use-abapgit`
-- `support-analyze-dump`
-- `support-analyze-execution`
-- `support-analyze-failing-request`
-- `support-find-message-origin`
-- `support-find-missing-authorization`
 - `tiny-write-script`
 - `tiny-write-prompt`
 - `tiny-write-guide`
@@ -922,16 +948,23 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `unit_test` - `object_type`: `class`, `program`, `function_group`, `function_module`, `ddl`, `package`; `include_subpackages`: `true`, `false`
 - `where_used` - `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `function_module`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`, `text_elements`; `container`: `program`, `function_group`
 - `transport` - `action`: `create`, `create_task`, `list`, `get`, `objects`, `log`, `add_object`, `remove_object`, `move_objects`, `sort_compress`; `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`
-- `analysis-explain-development`
-- `analysis-examine-change`
-- `analysis-write-specification`
-- `analysis-find-business-rule`
-- `analysis-find-enhancements`
-- `analysis-trace-field`
-- `analysis-find-reusable-api`
-- `analysis-package-overview`
-- `analysis-find-authorization-checks`
-- `analysis-check-data`
+- `code-explain-development`
+- `code-write-specification`
+- `code-find-business-rule`
+- `code-find-enhancements`
+- `code-find-authorization-checks`
+- `model-trace-field`
+- `model-find-reusable-api`
+- `model-package-overview`
+- `model-check-data`
+- `changes-examine-change`
+- `quality-check-quality`
+- `support-analyze-dump`
+- `support-analyze-execution`
+- `support-analyze-failing-request`
+- `support-find-message-origin`
+- `support-find-missing-authorization`
+- `debug-debug-program`
 - `development-write-code`
 - `development-build-alv-report`
 - `development-implement-badi`
@@ -947,11 +980,6 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `development-restore-version`
 - `development-delete-objects`
 - `development-use-abapgit`
-- `support-analyze-dump`
-- `support-analyze-execution`
-- `support-analyze-failing-request`
-- `support-find-message-origin`
-- `support-find-missing-authorization`
 - `tiny-write-script`
 - `tiny-write-prompt`
 - `tiny-write-guide`
@@ -998,16 +1026,23 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `unit_test` - `object_type`: `class`, `program`, `function_group`, `function_module`, `ddl`, `package`; `include_subpackages`: `true`, `false`
 - `where_used` - `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `function_module`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`, `text_elements`; `container`: `program`, `function_group`
 - `transport` - `action`: `create`, `create_task`, `list`, `get`, `objects`, `log`, `add_object`, `remove_object`, `move_objects`, `sort_compress`; `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`
-- `analysis-explain-development`
-- `analysis-examine-change`
-- `analysis-write-specification`
-- `analysis-find-business-rule`
-- `analysis-find-enhancements`
-- `analysis-trace-field`
-- `analysis-find-reusable-api`
-- `analysis-package-overview`
-- `analysis-find-authorization-checks`
-- `analysis-check-data`
+- `code-explain-development`
+- `code-write-specification`
+- `code-find-business-rule`
+- `code-find-enhancements`
+- `code-find-authorization-checks`
+- `model-trace-field`
+- `model-find-reusable-api`
+- `model-package-overview`
+- `model-check-data`
+- `changes-examine-change`
+- `quality-check-quality`
+- `support-analyze-dump`
+- `support-analyze-execution`
+- `support-analyze-failing-request`
+- `support-find-message-origin`
+- `support-find-missing-authorization`
+- `debug-debug-program`
 - `development-write-code`
 - `development-implement-badi`
 - `development-build-data-model`
@@ -1018,11 +1053,6 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `development-restore-version`
 - `development-delete-objects`
 - `development-use-abapgit`
-- `support-analyze-dump`
-- `support-analyze-execution`
-- `support-analyze-failing-request`
-- `support-find-message-origin`
-- `support-find-missing-authorization`
 - `tiny-write-script`
 - `tiny-write-prompt`
 - `tiny-write-guide`
@@ -1049,22 +1079,24 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `unit_test` - `object_type`: `class`, `program`, `function_group`, `function_module`, `ddl`, `package`; `include_subpackages`: `true`, `false`
 - `where_used` - `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `function_module`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`, `text_elements`; `container`: `program`, `function_group`
 - `transport` - `action`: `list`, `get`, `objects`, `log`
-- `analysis-explain-development`
-- `analysis-examine-change`
-- `analysis-write-specification`
-- `analysis-find-business-rule`
-- `analysis-find-enhancements`
-- `analysis-trace-field`
-- `analysis-find-reusable-api`
-- `analysis-package-overview`
-- `analysis-find-authorization-checks`
-- `analysis-check-data`
-- `development-test-code`
+- `code-explain-development`
+- `code-write-specification`
+- `code-find-business-rule`
+- `code-find-enhancements`
+- `code-find-authorization-checks`
+- `model-trace-field`
+- `model-find-reusable-api`
+- `model-package-overview`
+- `model-check-data`
+- `changes-examine-change`
+- `quality-check-quality`
 - `support-analyze-dump`
 - `support-analyze-execution`
 - `support-analyze-failing-request`
 - `support-find-message-origin`
 - `support-find-missing-authorization`
+- `debug-debug-program`
+- `development-test-code`
 - `tiny-write-script`
 - `tiny-write-prompt`
 - `tiny-write-guide`
@@ -1093,16 +1125,23 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `unit_test` - `object_type`: `class`, `program`, `function_group`, `function_module`, `ddl`, `package`; `include_subpackages`: `true`, `false`
 - `where_used` - `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `function_module`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`, `text_elements`; `container`: `program`, `function_group`
 - `transport` - `action`: `create`, `create_task`, `list`, `get`, `objects`, `log`, `add_object`, `remove_object`, `move_objects`, `sort_compress`; `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`
-- `analysis-explain-development`
-- `analysis-examine-change`
-- `analysis-write-specification`
-- `analysis-find-business-rule`
-- `analysis-find-enhancements`
-- `analysis-trace-field`
-- `analysis-find-reusable-api`
-- `analysis-package-overview`
-- `analysis-find-authorization-checks`
-- `analysis-check-data`
+- `code-explain-development`
+- `code-write-specification`
+- `code-find-business-rule`
+- `code-find-enhancements`
+- `code-find-authorization-checks`
+- `model-trace-field`
+- `model-find-reusable-api`
+- `model-package-overview`
+- `model-check-data`
+- `changes-examine-change`
+- `quality-check-quality`
+- `support-analyze-dump`
+- `support-analyze-execution`
+- `support-analyze-failing-request`
+- `support-find-message-origin`
+- `support-find-missing-authorization`
+- `debug-debug-program`
 - `development-write-code`
 - `development-implement-badi`
 - `development-build-data-model`
@@ -1113,11 +1152,6 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `development-restore-version`
 - `development-delete-objects`
 - `development-use-abapgit`
-- `support-analyze-dump`
-- `support-analyze-execution`
-- `support-analyze-failing-request`
-- `support-find-message-origin`
-- `support-find-missing-authorization`
 - `tiny-write-script`
 - `tiny-write-prompt`
 - `tiny-write-guide`
@@ -1139,16 +1173,23 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 
 ### `mcp-abap-adt --set rw --profile tiny`, `mcp-abap-adt-http --set rw --profile tiny`
 
-- `analysis-explain-development`
-- `analysis-examine-change`
-- `analysis-write-specification`
-- `analysis-find-business-rule`
-- `analysis-find-enhancements`
-- `analysis-trace-field`
-- `analysis-find-reusable-api`
-- `analysis-package-overview`
-- `analysis-find-authorization-checks`
-- `analysis-check-data`
+- `code-explain-development`
+- `code-write-specification`
+- `code-find-business-rule`
+- `code-find-enhancements`
+- `code-find-authorization-checks`
+- `model-trace-field`
+- `model-find-reusable-api`
+- `model-package-overview`
+- `model-check-data`
+- `changes-examine-change`
+- `quality-check-quality`
+- `support-analyze-dump`
+- `support-analyze-execution`
+- `support-analyze-failing-request`
+- `support-find-message-origin`
+- `support-find-missing-authorization`
+- `debug-debug-program`
 - `development-write-code`
 - `development-implement-badi`
 - `development-build-data-model`
@@ -1159,11 +1200,6 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `development-restore-version`
 - `development-delete-objects`
 - `development-use-abapgit`
-- `support-analyze-dump`
-- `support-analyze-execution`
-- `support-analyze-failing-request`
-- `support-find-message-origin`
-- `support-find-missing-authorization`
 - `tiny-write-script`
 - `tiny-write-prompt`
 - `tiny-write-guide`
@@ -1183,22 +1219,24 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 
 ### `mcp-abap-adt --set ro --profile tiny`, `mcp-abap-adt-http --set ro --profile tiny`
 
-- `analysis-explain-development`
-- `analysis-examine-change`
-- `analysis-write-specification`
-- `analysis-find-business-rule`
-- `analysis-find-enhancements`
-- `analysis-trace-field`
-- `analysis-find-reusable-api`
-- `analysis-package-overview`
-- `analysis-find-authorization-checks`
-- `analysis-check-data`
-- `development-test-code`
+- `code-explain-development`
+- `code-write-specification`
+- `code-find-business-rule`
+- `code-find-enhancements`
+- `code-find-authorization-checks`
+- `model-trace-field`
+- `model-find-reusable-api`
+- `model-package-overview`
+- `model-check-data`
+- `changes-examine-change`
+- `quality-check-quality`
 - `support-analyze-dump`
 - `support-analyze-execution`
 - `support-analyze-failing-request`
 - `support-find-message-origin`
 - `support-find-missing-authorization`
+- `debug-debug-program`
+- `development-test-code`
 - `tiny-write-script`
 - `tiny-write-prompt`
 - `tiny-write-guide`
@@ -1229,16 +1267,23 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `unit_test` - `object_type`: `class`, `program`, `function_group`, `function_module`, `ddl`, `package`; `include_subpackages`: `true`, `false`
 - `where_used` - `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `function_module`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`, `text_elements`; `container`: `program`, `function_group`
 - `transport` - `action`: `create`, `create_task`, `list`, `get`, `objects`, `log`, `add_object`, `remove_object`, `move_objects`, `sort_compress`; `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`
-- `analysis-explain-development`
-- `analysis-examine-change`
-- `analysis-write-specification`
-- `analysis-find-business-rule`
-- `analysis-find-enhancements`
-- `analysis-trace-field`
-- `analysis-find-reusable-api`
-- `analysis-package-overview`
-- `analysis-find-authorization-checks`
-- `analysis-check-data`
+- `code-explain-development`
+- `code-write-specification`
+- `code-find-business-rule`
+- `code-find-enhancements`
+- `code-find-authorization-checks`
+- `model-trace-field`
+- `model-find-reusable-api`
+- `model-package-overview`
+- `model-check-data`
+- `changes-examine-change`
+- `quality-check-quality`
+- `support-analyze-dump`
+- `support-analyze-execution`
+- `support-analyze-failing-request`
+- `support-find-message-origin`
+- `support-find-missing-authorization`
+- `debug-debug-program`
 - `development-write-code`
 - `development-build-alv-report`
 - `development-implement-badi`
@@ -1254,11 +1299,6 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `development-restore-version`
 - `development-delete-objects`
 - `development-use-abapgit`
-- `support-analyze-dump`
-- `support-analyze-execution`
-- `support-analyze-failing-request`
-- `support-find-message-origin`
-- `support-find-missing-authorization`
 - `tiny-write-script`
 - `tiny-write-prompt`
 - `tiny-write-guide`
@@ -1285,22 +1325,24 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `unit_test` - `object_type`: `class`, `program`, `function_group`, `function_module`, `ddl`, `package`; `include_subpackages`: `true`, `false`
 - `where_used` - `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `function_module`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`, `text_elements`; `container`: `program`, `function_group`
 - `transport` - `action`: `list`, `get`, `objects`, `log`
-- `analysis-explain-development`
-- `analysis-examine-change`
-- `analysis-write-specification`
-- `analysis-find-business-rule`
-- `analysis-find-enhancements`
-- `analysis-trace-field`
-- `analysis-find-reusable-api`
-- `analysis-package-overview`
-- `analysis-find-authorization-checks`
-- `analysis-check-data`
-- `development-test-code`
+- `code-explain-development`
+- `code-write-specification`
+- `code-find-business-rule`
+- `code-find-enhancements`
+- `code-find-authorization-checks`
+- `model-trace-field`
+- `model-find-reusable-api`
+- `model-package-overview`
+- `model-check-data`
+- `changes-examine-change`
+- `quality-check-quality`
 - `support-analyze-dump`
 - `support-analyze-execution`
 - `support-analyze-failing-request`
 - `support-find-message-origin`
 - `support-find-missing-authorization`
+- `debug-debug-program`
+- `development-test-code`
 - `tiny-write-script`
 - `tiny-write-prompt`
 - `tiny-write-guide`
@@ -1329,16 +1371,23 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `unit_test` - `object_type`: `class`, `program`, `function_group`, `function_module`, `ddl`, `package`; `include_subpackages`: `true`, `false`
 - `where_used` - `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `function_module`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`, `text_elements`; `container`: `program`, `function_group`
 - `transport` - `action`: `create`, `create_task`, `list`, `get`, `objects`, `log`, `add_object`, `remove_object`, `move_objects`, `sort_compress`; `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`
-- `analysis-explain-development`
-- `analysis-examine-change`
-- `analysis-write-specification`
-- `analysis-find-business-rule`
-- `analysis-find-enhancements`
-- `analysis-trace-field`
-- `analysis-find-reusable-api`
-- `analysis-package-overview`
-- `analysis-find-authorization-checks`
-- `analysis-check-data`
+- `code-explain-development`
+- `code-write-specification`
+- `code-find-business-rule`
+- `code-find-enhancements`
+- `code-find-authorization-checks`
+- `model-trace-field`
+- `model-find-reusable-api`
+- `model-package-overview`
+- `model-check-data`
+- `changes-examine-change`
+- `quality-check-quality`
+- `support-analyze-dump`
+- `support-analyze-execution`
+- `support-analyze-failing-request`
+- `support-find-message-origin`
+- `support-find-missing-authorization`
+- `debug-debug-program`
 - `development-write-code`
 - `development-build-alv-report`
 - `development-implement-badi`
@@ -1354,11 +1403,6 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `development-restore-version`
 - `development-delete-objects`
 - `development-use-abapgit`
-- `support-analyze-dump`
-- `support-analyze-execution`
-- `support-analyze-failing-request`
-- `support-find-message-origin`
-- `support-find-missing-authorization`
 - `tiny-write-script`
 - `tiny-write-prompt`
 - `tiny-write-guide`
@@ -1380,16 +1424,23 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 
 ### `mcp-abap-adt --set rw --profile tiny`, `mcp-abap-adt-http --set rw --profile tiny`
 
-- `analysis-explain-development`
-- `analysis-examine-change`
-- `analysis-write-specification`
-- `analysis-find-business-rule`
-- `analysis-find-enhancements`
-- `analysis-trace-field`
-- `analysis-find-reusable-api`
-- `analysis-package-overview`
-- `analysis-find-authorization-checks`
-- `analysis-check-data`
+- `code-explain-development`
+- `code-write-specification`
+- `code-find-business-rule`
+- `code-find-enhancements`
+- `code-find-authorization-checks`
+- `model-trace-field`
+- `model-find-reusable-api`
+- `model-package-overview`
+- `model-check-data`
+- `changes-examine-change`
+- `quality-check-quality`
+- `support-analyze-dump`
+- `support-analyze-execution`
+- `support-analyze-failing-request`
+- `support-find-message-origin`
+- `support-find-missing-authorization`
+- `debug-debug-program`
 - `development-write-code`
 - `development-build-alv-report`
 - `development-implement-badi`
@@ -1405,11 +1456,6 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `development-restore-version`
 - `development-delete-objects`
 - `development-use-abapgit`
-- `support-analyze-dump`
-- `support-analyze-execution`
-- `support-analyze-failing-request`
-- `support-find-message-origin`
-- `support-find-missing-authorization`
 - `tiny-write-script`
 - `tiny-write-prompt`
 - `tiny-write-guide`
@@ -1429,22 +1475,24 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 
 ### `mcp-abap-adt --set ro --profile tiny`, `mcp-abap-adt-http --set ro --profile tiny`
 
-- `analysis-explain-development`
-- `analysis-examine-change`
-- `analysis-write-specification`
-- `analysis-find-business-rule`
-- `analysis-find-enhancements`
-- `analysis-trace-field`
-- `analysis-find-reusable-api`
-- `analysis-package-overview`
-- `analysis-find-authorization-checks`
-- `analysis-check-data`
-- `development-test-code`
+- `code-explain-development`
+- `code-write-specification`
+- `code-find-business-rule`
+- `code-find-enhancements`
+- `code-find-authorization-checks`
+- `model-trace-field`
+- `model-find-reusable-api`
+- `model-package-overview`
+- `model-check-data`
+- `changes-examine-change`
+- `quality-check-quality`
 - `support-analyze-dump`
 - `support-analyze-execution`
 - `support-analyze-failing-request`
 - `support-find-message-origin`
 - `support-find-missing-authorization`
+- `debug-debug-program`
+- `development-test-code`
 - `tiny-write-script`
 - `tiny-write-prompt`
 - `tiny-write-guide`

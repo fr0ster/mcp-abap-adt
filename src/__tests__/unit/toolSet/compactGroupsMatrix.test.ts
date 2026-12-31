@@ -1,7 +1,7 @@
 /**
  * The matrix check of the compact regroup (spec D12, M9; report R§5.4): one
  * generated test over every compact start — profile × set (`ro`, `rw`) ×
- * system kind (`onprem`, `cloud`) × transport (`stdio`, `http`), 40 starts
+ * system kind (`onprem`, `cloud`) × transport (`stdio`, `http`), 72 starts
  * with a deferred logon against the local ADT stand-in; nothing leaves the
  * machine. Each is started twice: with the data tools
  * (`--enable-data-tools`), so that `HandlerGetData` is held to the matrix,
@@ -488,14 +488,15 @@ function callsOf(
     (start.data || !DATA_TOOLS.some((tool) => tool === call.tool));
   const calls: { useCase: UseCase; call: UseCaseCall }[] = [];
   for (const useCase of SHIPPED_USE_CASES) {
-    // A use case's calls are made on the whole set, and on `ro` for one that only reads.
-    const onThisSet = start.set === 'rw' || useCase.group === 'analysis';
-    const ours =
-      start.profile === 'full'
-        ? onThisSet
-        : declared !== undefined && useCase.group === declared && onThisSet;
     for (const call of useCase.compact) {
       if (!forLaunch(call)) continue;
+      // A call is made on the whole set, and on `ro` for work that changes no development object.
+      const work = call.profile ?? useCase.group;
+      const onThisSet = start.set === 'rw' || work !== 'development';
+      const ours =
+        onThisSet &&
+        (start.profile === 'full' ||
+          (declared !== undefined && work === declared));
       // A script's call is granted by no profile: the whole set serves it.
       if (ours && (start.profile === 'full' || call.inScript !== true)) {
         calls.push({ useCase, call });
@@ -584,10 +585,10 @@ after(async () => {
 });
 
 describe('compact groups matrix (profile × set × kind × transport)', () => {
-  it('makes the 40 starts twice, each listing tools', () => {
-    assert.equal(DATA_STARTS.length, 40);
-    assert.equal(DEFAULT_STARTS.length, 40);
-    assert.equal(new Set(STARTS.map(({ where }) => where)).size, 80);
+  it('makes the 72 starts twice, each listing tools', () => {
+    assert.equal(DATA_STARTS.length, 72);
+    assert.equal(DEFAULT_STARTS.length, 72);
+    assert.equal(new Set(STARTS.map(({ where }) => where)).size, 144);
     for (const start of STARTS) {
       assert.ok(listingOf(start).length > 0, `${start.where} lists nothing`);
     }

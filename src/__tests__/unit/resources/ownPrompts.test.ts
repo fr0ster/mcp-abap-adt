@@ -46,7 +46,7 @@ describe('parseOwnPrompt', () => {
             '  - { name: object, description: The class, required: true }',
             '  - { name: depth, required: false }',
             '  - name: note',
-            'profile: analysis',
+            'profile: code',
             'guides: [a, b]',
           ],
           body,
@@ -56,7 +56,7 @@ describe('parseOwnPrompt', () => {
         name: 'check',
         description: 'What it does',
         tools: 'compact',
-        profile: 'analysis',
+        profile: 'code',
         guides: ['a', 'b'],
         arguments: [
           { name: 'object', description: 'The class', required: true },

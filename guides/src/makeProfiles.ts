@@ -1,21 +1,23 @@
 /**
- * The shipped profiles' tools: core's made from the use cases (`useCases/`)
- * and the clusters (`clusters/`), compact's declared (`compactProfiles.ts`)
- * and checked against the use cases' compact calls. What
- * `npm run pieces:generate` writes into `profilePieces.ts`, and
- * `useCaseProfiles.test.ts` compares it with. No server runs this: it picks
- * from the finished lists what its set serves (`profiles.ts`).
+ * The shipped profiles' tools: declared for the profiles by kind of work
+ * (`coreProfiles.ts`, `compactProfiles.ts`) and checked against the use
+ * cases (`useCases/`); core's `development` made from its use cases and the
+ * clusters (`clusters/`). What `npm run pieces:generate` writes into
+ * `profilePieces.ts`, and `useCaseProfiles.test.ts` compares it with. No
+ * server runs this: it picks from the finished lists what its set serves
+ * (`profiles.ts`).
  *
- * A declared profile must serve every call of its use cases on every launch
- * the call is for (`checkCalls` with the table), and every grant of it is
- * read by the allow grammar's parser and names a member of the family
- * (`checkDeclared`).
+ * A call belongs to the profile of its use case, or to the one it is marked
+ * with (`UseCaseCall.profile`). That profile must serve it on every launch
+ * the call is for (`checkCalls`); a marked call grants the use case's own
+ * profile nothing. Every declared grant is read by the allow grammar's
+ * parser and names a member of the family (`checkDeclared`).
  *
- * A use case's call grants its tool with the cluster of it, whole; a call a
- * script makes grants nothing. The part of a cluster that changes
+ * A call of a made profile grants its tool with the cluster of it, whole; a
+ * call a script makes grants nothing. The part of a cluster that changes
  * development objects goes to `development` alone, and the set `ro` serves
  * none of it; the tools that interfere with a running program go to
- * `support` alone. A cluster is whole on every launch: each transport, kind
+ * `debug` alone. A cluster is whole on every launch: each transport, kind
  * of system and set. Whatever breaks these rules fails the build, with the
  * name of what to correct.
  */
@@ -43,7 +45,8 @@ import {
   tinyProfileOptions,
 } from '@mcp-abap-adt/lib/tool-set';
 import type { FamilyClusters, ToolCluster } from './clusters/types.js';
-import { COMPACT_PROFILES, type CompactGrant } from './compactProfiles.js';
+import { COMPACT_PROFILES } from './compactProfiles.js';
+import { CORE_PROFILES } from './coreProfiles.js';
 import { grantedCodes, profileGrants, toolName } from './profileGrants.js';
 import {
   OWN_WORK,
@@ -54,18 +57,19 @@ import {
 import type { ProfileTools } from './profiles.js';
 import type { SystemKind, UseCase, UseCaseCall } from './useCases/types.js';
 
-/** Profiles declared as a table, instead of made from the use cases: compact's. */
-export type DeclaredProfiles = Readonly<
-  Record<UseCaseProfile, readonly CompactGrant[]>
->;
-
-/** The declared profiles of `family`: compact's table; none for core, which makes its own. */
-const declaredOf = (family: Family): DeclaredProfiles | undefined =>
-  family === 'compact' ? COMPACT_PROFILES : undefined;
+/** The declared profiles of `family`: every one of compact, all but `development` of core. */
+const declaredOf = (family: Family): ProfileTools =>
+  family === 'compact' ? COMPACT_PROFILES : CORE_PROFILES;
 
 /** The profile of a use case's group; `undefined` for the user's own work. */
 const profileOf = (group: UseCaseGroup): UseCaseProfile | undefined =>
   USE_CASE_PROFILES.find((profile) => profile === group);
+
+/** The profile whose work `call` of `useCase` is; `undefined` for the user's own work. */
+const profileOfCall = (
+  useCase: UseCase,
+  call: UseCaseCall,
+): UseCaseProfile | undefined => call.profile ?? profileOf(useCase.group);
 
 /** The two families a use case states its calls for. */
 export type Family = 'core' | 'compact';
@@ -377,10 +381,10 @@ export function checkClusters(
       );
     }
   }
-  for (const member of clusters.supportOnly) {
+  for (const member of clusters.debugOnly) {
     if (!family.members.has(member)) {
       faults.push(
-        `the tools of support alone name ${member}, which ${family.name} has not`,
+        `the tools of debug alone name ${member}, which ${family.name} has not`,
       );
     }
   }
@@ -544,31 +548,33 @@ function holds(members: ReadonlySet<string>, grant: string): boolean {
 /**
  * Checks that every server serves what the use cases call: a call without
  * `system` on both kinds of system, one with it on that kind. The whole set
- * is asked, and for `analysis`, which only reads, the set `ro` too. With
- * `declared` profiles, a use case's call that is not a script's is asked of
- * its declared profile there: the grants of it the launch serves; one that
- * names no value of its tool also for the ADT codes it names.
+ * is asked, and for a profile that changes no development object the set
+ * `ro` too. With the finished `profiles`, a call that is not a script's is
+ * asked of the profile it belongs to: the grants of it the launch serves; one
+ * that names no value of its tool also for the ADT codes it names.
  */
 export function checkCalls(
   family: ToolFamily,
   useCases: readonly UseCase[],
-  declared?: DeclaredProfiles,
+  profiles?: ProfileTools,
 ): void {
   const faults: string[] = [];
   for (const useCase of useCases) {
     for (const call of useCase[family.name]) {
       const member = askedOf(call, grantOf(family, useCase, call));
+      const belongsTo = profileOfCall(useCase, call);
+      const underRo = belongsTo !== undefined && belongsTo !== 'development';
       const profile =
-        declared === undefined || call.inScript === true
+        profiles === undefined || call.inScript === true
           ? undefined
-          : profileOf(useCase.group);
+          : belongsTo;
       const grants =
-        declared === undefined || profile === undefined
+        profiles === undefined || profile === undefined
           ? undefined
-          : declared[profile];
+          : (profiles[profile] ?? []);
       const without = family.launches.filter(
         ({ set, systemType, members }) =>
-          (set === 'rw' || useCase.group === 'analysis') &&
+          (set === 'rw' || underRo) &&
           systemType !== 'legacy' &&
           (call.system === undefined || call.system === systemType) &&
           !holds(
@@ -615,8 +621,8 @@ function leftOut(
   return profile === 'development' ? [] : (cluster.writes ?? []);
 }
 
-/** Why a tool of `supportOnly` is no other profile's. */
-const INTERFERES = 'to interfere with a running program belongs to support';
+/** Why a tool of `debugOnly` is no other profile's. */
+const INTERFERES = 'to interfere with a running program belongs to debug';
 
 /** Why `profile` does not grant `member`; `undefined` where it may. */
 function refusalOf(
@@ -625,15 +631,22 @@ function refusalOf(
   profile: UseCaseProfile,
   member: string,
 ): string | undefined {
+  if (profile !== 'debug' && clusters.debugOnly.includes(member)) {
+    return INTERFERES;
+  }
   switch (profile) {
-    case 'analysis':
+    case 'code':
+    case 'model':
+    case 'changes':
+    case 'quality':
       return family.reads.has(member) ? undefined : 'it only reads';
     case 'support':
+    case 'debug':
       return family.underRo.has(member)
         ? undefined
         : 'it changes no development object';
     case 'development':
-      return clusters.supportOnly.includes(member) ? INTERFERES : undefined;
+      return undefined;
   }
 }
 
@@ -678,13 +691,15 @@ export function makeProfile(
   const unnamed: { readonly call: UseCaseCall; readonly says: string }[] = [];
   for (const useCase of own) {
     for (const call of useCase[family.name]) {
+      // Another profile's work grants this one nothing.
+      if (call.profile !== undefined && call.profile !== profile) continue;
       const called = grantOf(family, useCase, call);
       // An activation by a list or a code is asked by its codes, as a call
       // naming no value of its tool: granted nothing of its own.
       const byCodes = codesOf(call).length > 0;
       const says = `the use case ${useCase.name} calls ${byCodes ? call.tool : called}`;
       if (call.inScript === true) {
-        if (profile !== 'support' && clusters.supportOnly.includes(called)) {
+        if (profile !== 'debug' && clusters.debugOnly.includes(called)) {
           throw new Error(
             `${says} in a script, which ${profile} does not do: ${INTERFERES}`,
           );
@@ -736,18 +751,19 @@ export function makeProfile(
  * Checks a family's declared profiles: each is sorted, holds a grant once,
  * every grant is read by the allow grammar's parser, names a member of the
  * family and is one its profile may grant; a profile that starts a run
- * holds what reads its result; and no use case of a profile but support
+ * holds what reads its result; and no call of a profile but debug
  * interferes with a running program, in a script either.
  */
 export function checkDeclared(
   family: ToolFamily,
   clusters: FamilyClusters,
   useCases: readonly UseCase[],
-  declared: DeclaredProfiles,
+  declared: ProfileTools,
 ): void {
   const faults: string[] = [];
   for (const profile of USE_CASE_PROFILES) {
     const grants = declared[profile];
+    if (grants === undefined) continue;
     const where = `the declared profile ${profile} of ${family.name}`;
     grants.forEach((grant, at) => {
       const before = grants[at - 1];
@@ -777,11 +793,11 @@ export function checkDeclared(
     }
   }
   for (const useCase of useCases) {
-    const profile = profileOf(useCase.group);
-    if (profile === undefined || profile === 'support') continue;
     for (const call of useCase[family.name]) {
+      const profile = profileOfCall(useCase, call);
+      if (profile === undefined || profile === 'debug') continue;
       const called = grantOf(family, useCase, call);
-      if (clusters.supportOnly.includes(called)) {
+      if (clusters.debugOnly.includes(called)) {
         faults.push(
           `the use case ${useCase.name} calls ${called}${call.inScript === true ? ' in a script' : ''}, which ${profile} does not do: ${INTERFERES}`,
         );
@@ -792,39 +808,39 @@ export function checkDeclared(
 }
 
 /**
- * The tools of every profile that has use cases, in one family: made from
- * the use cases and clusters, or, where the family declares them
- * (`declared`, compact's table by default), the declared ones, checked.
+ * The tools of every profile in one family: the declared ones (`declared`,
+ * the family's table by default), checked and whole; any other made from its
+ * use cases and the clusters, left out where it has no use case.
  */
 export function makeProfiles(
   family: ToolFamily,
   clusters: FamilyClusters,
   useCases: readonly UseCase[],
-  declared: DeclaredProfiles | undefined = declaredOf(family.name),
+  declared: ProfileTools = declaredOf(family.name),
 ): ProfileTools {
   checkClusters(family, clusters);
-  if (declared !== undefined) {
-    checkDeclared(family, clusters, useCases, declared);
-    // Kept beside the compact matrix's item 6 (T24 M9): the matrix starts
-    // each launch and asks for the calls' tools and values; this asks, at
-    // build time, for what the matrix does not see — a call naming no value
-    // of a tool the profile holds values of, an ADT code its activation does
-    // not open (`unnamedFaults`).
-    checkCalls(family, useCases, declared);
-    const listed: ProfileTools = {
-      analysis: [...declared.analysis],
-      development: [...declared.development],
-      support: [...declared.support],
-    };
-    checkOwnWork(family, useCases, listed);
-    return listed;
-  }
+  checkDeclared(family, clusters, useCases, declared);
   checkCalls(family, useCases);
   const made: { [profile in UseCaseProfile]?: readonly string[] } = {};
   for (const profile of USE_CASE_PROFILES) {
-    const grants = makeProfile(family, clusters, useCases, profile);
+    const table = declared[profile];
+    // Compact's development states what its use cases write, by kind: a kind
+    // may be activated there and not written (a type group).
+    if (table !== undefined && profile !== 'development') {
+      checkWhole(family, clusters, profile, table);
+    }
+    const grants =
+      table === undefined
+        ? makeProfile(family, clusters, useCases, profile)
+        : [...table];
     if (grants !== undefined) made[profile] = grants;
   }
+  // Kept beside the compact matrix's item 6 (T24 M9): the matrix starts
+  // each launch and asks for the calls' tools and values; this asks, at
+  // build time, for what the matrix does not see: a call naming no value
+  // of a tool the profile holds values of, an ADT code its activation does
+  // not open (`unnamedFaults`).
+  checkCalls(family, useCases, made);
   checkOwnWork(family, useCases, made);
   return made;
 }
@@ -891,7 +907,7 @@ export function uncalledMembers(
   family: ToolFamily,
   clusters: FamilyClusters,
   useCases: readonly UseCase[],
-  declared: DeclaredProfiles | undefined = declaredOf(family.name),
+  declared: ProfileTools = declaredOf(family.name),
 ): readonly {
   readonly cluster: string;
   readonly members: readonly string[];
@@ -904,7 +920,7 @@ export function uncalledMembers(
   const granted = new Set(
     USE_CASE_PROFILES.flatMap(
       (profile) =>
-        declared?.[profile] ??
+        declared[profile] ??
         makeProfile(family, clusters, useCases, profile) ??
         [],
     ),

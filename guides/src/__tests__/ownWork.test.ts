@@ -94,7 +94,7 @@ const switching = (
   serves: ServedProfiles['serves'] = () => true,
 ): ServedProfiles => ({
   inUse,
-  switchable: ['tiny', 'analysis', 'support'],
+  switchable: ['tiny', 'code', 'support'],
   serves,
 });
 
@@ -134,7 +134,7 @@ describe('the prompts of the user’s own work', () => {
     for (const [family, set, tiny] of FAMILIES) {
       for (const [served, profiles] of [
         [set, undefined],
-        [set, switching('analysis')],
+        [set, switching('code')],
         [set, switching('support')],
         [set, { ...NO_PROFILES, inUse: 'support' }],
         [set, { ...NO_PROFILES, inUse: 'mine' }],
@@ -602,7 +602,7 @@ describe('what the build holds of the user’s own work', () => {
       // Core's discard is a tool of its own; compact's is HandlerResource,
       // which every one of the four calls more than once.
       const discard = family === 'core' ? 'DiscardResource' : 'HandlerResource';
-      for (const profile of ['tiny', 'analysis', 'support']) {
+      for (const profile of ['tiny', 'code', 'support']) {
         assert.throws(
           () =>
             checkOwnWork(
@@ -655,9 +655,13 @@ describe('what the build holds of the user’s own work', () => {
   it('no profile is made of the group, and its pieces hold the document its first call writes', () => {
     for (const family of ['core', 'compact'] as const) {
       assert.deepEqual(Object.keys(PROFILE_PIECES[family]), [
-        'analysis',
-        'development',
+        'code',
+        'model',
+        'changes',
+        'quality',
         'support',
+        'debug',
+        'development',
       ]);
       const pieces = GUIDE_PIECES[family].useCases.filter(
         ({ profile }) => profile === 'tiny',

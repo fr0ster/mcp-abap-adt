@@ -17,7 +17,7 @@ Three independent layers decide which tools a server serves and to whom. Each is
 | Layer | Parameter | Question it answers | Holds for |
 |---|---|---|---|
 | **Set** | `--set ro` (default) or `rw` | May the server change development objects? | the model, its scripts and its background runs |
-| **Profile** | `--profile tiny` (default), `full`, `analysis`, `development`, `support` or your own | Which tools does the model see? | the model alone |
+| **Profile** | `--profile tiny` (default), `full`, `code`, `model`, `changes`, `quality`, `support`, `debug`, `development` or your own | Which tools does the model see? | the model alone |
 | **Restrictions** | `--allow-actions`, `--deny-actions`, `--default-action`, `--script-only-actions`, and the lists of packages, requests and tables | What does the administrator take away? | the model and its scripts, with one exception under `tiny` |
 
 **The set.** `rw` serves every tool. `ro` serves every tool but those that create, change, activate, delete or
@@ -32,7 +32,7 @@ by the authorizations of the SAP user and by the program's own checks. Nothing c
   22.0 to 22.12, a portable build), it reaches SAP only after `UseProfile`: start there with a kind of work or `full`.
 - `full` — every tool of the set, and no `UseProfile`. A long list makes it harder for a model to choose, so prefer
   `tiny` or a kind of work.
-- a kind of work, `analysis`, `development` or `support` — the tools that work needs ([Tool profiles](#tool-profiles)).
+- a kind of work, `code`, `model`, `changes`, `quality`, `support`, `debug` or `development` — the tools that work needs ([Tool profiles](#tool-profiles)).
 - your own, in the config file or kept in the server ([Tool profiles](#tool-profiles)).
 
 `UseProfile` switches the profile at run time, never the set. A script is never limited by the profile: it reaches the
@@ -62,8 +62,8 @@ mcp-abap-adt --set rw --deny-actions='Delete*' --mcp=<destination> --system-type
 # The model sees two tools and nothing else; no scripts
 mcp-abap-adt --profile full --allow-actions=GetClass,GetProgram --mcp=<destination> --system-type=<onprem|cloud>
 
-# Finding a fault, with the debugger in the model's list
-mcp-abap-adt --profile support --mcp=<destination> --system-type=<onprem|cloud>
+# Following a running program, with the debugger in the model's list
+mcp-abap-adt --profile debug --mcp=<destination> --system-type=<onprem|cloud>
 ```
 
 SAP's authorization of the connected user stays the boundary under all three.
@@ -841,21 +841,25 @@ A tool profile selects the tools the model sees for a kind of work. Choose one a
 switch within what the launch allows. The start takes it from the CLI, then the environment, then YAML.
 See [Switching the profile at run time](#switching-the-profile-at-run-time-useprofile).
 
-Five are shipped:
+Nine are shipped:
 
 | Profile | For | Tools, core | Tools, compact |
 |---|---|---|---|
-| `tiny` (default) | any work, done by scripts | 13, 26 KB (`rw`: 13, 34 KB) | 13, 26 KB (`rw`: 13, 34 KB) |
-| `analysis` | understanding code and data | 81, 136 KB (`rw`: 81, 144 KB) | 23, 72 KB (`rw`: 23, 80 KB) |
-| `development` | writing, testing and correcting code | 114, 186 KB (`rw`: 170, 293 KB) | 35, 99 KB (`rw`: 41, 142 KB) |
-| `support` | finding a fault | 92, 157 KB (`rw`: 92, 165 KB) | 33, 89 KB (`rw`: 33, 98 KB) |
-| `full` | a client that chooses among all tools itself | 203, 290 KB (`rw`: 320, 463 KB) | 45, 121 KB (`rw`: 53, 175 KB) |
+| `tiny` (default) | any work, done by scripts | 14, 19 KB (`rw`: 14, 19 KB) | 3, 13 KB (`rw`: 3, 13 KB) |
+| `code` | reading code | 51, 87 KB (`rw`: 51, 87 KB) | 6, 37 KB (`rw`: 6, 37 KB) |
+| `model` | tables, CDS views, services, forms, packages | 49, 85 KB (`rw`: 49, 85 KB) | 6, 36 KB (`rw`: 6, 36 KB) |
+| `changes` | versions, saved changes, transports | 42, 71 KB (`rw`: 42, 71 KB) | 7, 38 KB (`rw`: 7, 38 KB) |
+| `quality` | what the checks say | 47, 74 KB (`rw`: 47, 74 KB) | 7, 39 KB (`rw`: 7, 39 KB) |
+| `support` | finding a fault without the debugger | 47, 84 KB (`rw`: 47, 84 KB) | 8, 45 KB (`rw`: 8, 45 KB) |
+| `debug` | following a running program | 44, 67 KB (`rw`: 44, 67 KB) | 7, 40 KB (`rw`: 7, 40 KB) |
+| `development` | writing, testing and correcting code | 126, 199 KB (`rw`: 188, 308 KB) | 11, 70 KB (`rw`: 12, 91 KB) |
+| `full` | a client that chooses among all tools itself | 214, 304 KB (`rw`: 338, 479 KB) | 13, 87 KB (`rw`: 14, 110 KB) |
 
 Each cell is the number of tools and the size of the list the client reads at the start, for `--set ro` and then for
-`--set rw`. Measured on 2026-12-20 on the built 26.6.0 servers: the UTF-8 bytes of the `tools` array of the `tools/list` answer alone,
+`--set rw`. Measured on 2026-12-31 on the built 26.6.0 servers: the UTF-8 bytes of the `tools` array of the `tools/list` answer alone,
 written as JSON without white space (`Buffer.byteLength(JSON.stringify(result.tools))`), divided by 1000. Over stdio,
 with `--system-type=onprem`, script runs, the guides and the script library served, the data tools off and no access
-list. `cloud` lists up to 14 tools fewer or one more. The part that is the same in every row is mostly the description of the run tools, which
+list. `cloud` lists up to 24 tools fewer. The part that is the same in every row is mostly the description of the run tools, which
 names each library script; under `rw` on an on-premise system it names more of them.
 
 | Setting | CLI | Environment | YAML (`--conf`) |
@@ -972,54 +976,76 @@ Two rules, for a profile of the config file and a stored one alike:
 - **For a switch** the access lists count too: `UseProfile` offers a profile only where they leave it a tool. The profile
   the server started with stays offered, so the model can come back to it.
 
-#### The three kinds of work
+#### The kinds of work
 
 Each profile holds the tools its work calls, and beside them
 the available guide, resource, session and script-run tools. The [prompts](PROMPTS.md#the-prompt-catalog) that begin
 with its name state the goals it is made for. A script can call
 what the launch's restrictions allow, whatever the profile.
 
-`analysis` is for understanding code and data: explain a development, write a specification, examine a
-change of an object or a whole transport, find a business rule, find the enhancements and BAdIs of a
-process, trace a field, find a reusable API, describe a package, find the authorizations the code
-checks, and check data against an assumption. Tools of no use apart come together, such as
-the list of stored ATC results with the read of one. It grants only `[read-only]` SAP
-tools, under `--set rw` too.
+`code` is for reading code: explain a development, write a specification, find a business rule, find the
+enhancements and BAdIs of a process, and find the authorizations the code checks. It reads the source with its
+includes, types, texts, messages and local test classes, and who uses it; of the data model it reads a table and the fields a source names.
+
+`model` is for the data model: trace a field, find a reusable API, describe a package, and check data against an
+assumption. It reads tables, structures and what they embed, table types, data elements and domains, CDS views with their metadata extensions, behavior and
+service definitions and bindings, Adobe forms and packages.
+
+`changes` is for what changed: examine a change of an object or a whole transport. It reads versions and their
+differences, the saved changes nobody has activated, and transports.
+
+`quality` is for what the checks say: the syntax check of an object, the stored ATC results of an object, a package or a
+transport, and what a check variant looks at. Starting an ATC run is `development`'s.
+
+These four grant only `[read-only]` SAP tools, under `--set rw` too.
 
 `development` is for changing them: write or change code, build a data model, build a RAP
 application or an OData service, write and run tests, correct the findings of ATC and activation errors,
 prepare a transport, restore an earlier version, delete objects, and work with abapGit. An object is read,
 checked and activated with the tools that come with its change, on compact under its lock too, and what
 was written is run, tested and debugged. It changes no variable of a debugged program and ends none:
-`support` does. Deleting objects and abapGit go by a script, so the profile shows no tool that deletes an object
+`debug` does. Deleting objects and abapGit go by a script, so the profile shows no tool that deletes an object
 or calls abapGit; a script reaches them under `--set rw`, as far as the restrictions allow.
 
-`support` is for finding a fault: analyze a short dump, analyze how a program runs (a wrong result, a
-value that changes, time, memory, an AMDP method), analyze a failing OData or RAP request, find where an error
-message comes from, and find the authorization a user is missing. It holds the debugger's breakpoints, watchpoints, steps,
-stack, variables and batch, as `development` does (the rest of the debugger is under `full`), and it alone
-changes a variable of a stopped program or ends that program; it runs and traces code, reads dumps and the
-Gateway error log, and changes no development object. Memory snapshots and the AMDP debugger go by a script. No
+`support` is for finding a fault without the debugger: analyze a short dump, analyze how a program runs (a wrong
+result, time, memory), analyze a failing OData or RAP request, find where an error
+message comes from, and find the authorization a user is missing. It runs and traces code, reads dumps, application
+logs and the Gateway error log, and the source around a fault, and changes no development object. No
 tool reads a recorded failed authorization check. On compact no tool reads the detail of a Gateway error or the
 content of a memory snapshot.
+
+`debug` is for following a running program: the debugger's breakpoints, watchpoints, steps, stack, variables and
+batch, as `development` has them (the rest of the debugger is under `full`), the start of a program or class, and the outline
+of a source to find the line. It alone changes a variable of a stopped program or ends that program, and it changes no
+development object. Memory snapshots and the AMDP debugger go by a script. It lists no read envelope: its reads are
+followed one by one.
+
+**A task that crosses the line.** Some tasks need a step of another profile: a dump is read under `support`, and what it
+does not show the debugger does. The task's prompt keeps the step, names the profile that has its tools under
+`<other_profiles>`, and asks the model to switch there and back with `UseProfile`. Where the switch is not served, it
+names none.
 
 A background run keeps the result tools where served. On compact a profile
 grants an action or object type by its value, such as `HandlerRead.PROGRAM`.
 
 | Profile | Scope | core | compact | with `--set ro` |
 |---|---|---|---|---|
-| `analysis` | Understand code and data without changing them: explain a development, examine a change, find a business rule, trace a field, check authorizations and data. | yes | yes | yes |
+| `code` | Read code: explain a program, a class or a function group, find a business rule, enhancements and authorization checks, write a specification. | yes | yes | yes |
+| `model` | Read the data model: tables, CDS views, RAP, services, forms and packages; trace a field, find a reusable API, check data. | yes | yes | yes |
+| `changes` | Read what changed: the versions of an object, saved changes nobody has activated, and transports. | yes | yes | yes |
+| `quality` | Read what the checks say: syntax checks, stored ATC results, check variants. | yes | yes | yes |
+| `support` | Find a fault without the debugger: a dump, a log, a failing request, a trace of a run, an error message, a missing authorization. | yes | yes | yes |
+| `debug` | Follow a running program with the debugger: breakpoints, watchpoints, the stack, variables, steps. | yes | yes | yes |
 | `development` | Write, test and correct code, data models and services, and prepare transports; where the server’s tool set is ro, read, run, test and debug only. | yes | yes | yes |
-| `support` | Find a fault: analyze a dump, debug or trace a run, follow a failing request, an error message or a missing authorization. | yes | yes | yes |
 
 The table covers stdio and Streamable HTTP. The steps available on a launch depend on the SAP
 system type, tool set and access restrictions. Under `--set ro`, `development` starts and is offered
 without its writing tools: it still reads, runs code and unit tests, runs ATC and debugs.
 
-**Under a profile** the guides' prompt catalog lists the prompts of all three kinds of work, each where a tool it needs
+**Under a profile** the guides' prompt catalog lists the prompts of every kind of work, each where a tool it needs
 is served on this launch, the four that have a document of your own written (`tiny-write-script`,
 `tiny-write-prompt`, `tiny-write-guide`, `tiny-write-profile`), and the prompts that run a library script of the profile's own work
-(`analysis`: `analysis-explain-development-script`, `analysis-examine-change-script`). A prompt of another profile
+(`code`: `analysis-explain-development-script`, `analysis-examine-change-script`). A prompt of another profile
 asks the model to switch to it with `UseProfile` first; getting a prompt changes nothing. The operation prompts still
 follow `--tool-prompts`. The server's instructions name the profile it starts with and what that is for; after a
 switch `UseProfile`'s answer names the one in use.
@@ -1037,7 +1063,7 @@ written.
 
 New in 26.6.0. Under every profile but `full`, every binary serves the tool `UseProfile { name }` beside the session
 and store tools, and the prompt [`choose-profile`](PROMPTS.md#choose-profile) beside it, unless a list
-[takes it away](#tool-profiles). It takes `tiny`, the three kinds of work, the config file's profiles and
+[takes it away](#tool-profiles). It takes `tiny`, the kinds of work, the config file's profiles and
 [those kept in the server](OWN_PROFILES_PROMPTS_GUIDES.md#a-tool-profile), never `full`. Its
 description tells the model to switch to the profile the user named and, when the user has yet to name one, to agree
 one with the user first (the `choose-profile` prompt, where served).
@@ -1052,7 +1078,7 @@ in any list or profile stops the start (`UseProfile` is not read as `HandlerHelp
 - **`--profile` is only the start; the set and the restrictions are the bound.** A switch never changes the set. A
   profile is offered (in the description of `UseProfile`'s `name` and in `choose-profile`) where the
   restrictions leave it a tool ([the profile of the start always](#a-profile-with-no-tool-left)). `name` is a string and not a closed list, because a profile can be stored at any time; an
-  unknown one is answered with the names there are. Started with `--profile support`, the model switches to
+  unknown one is answered with the names there are. Started with `--profile code`, the model switches to
   `development`. A denied tool stays closed whatever the profile, and each profile's tools carry the
   narrowing a start with it gives them.
 - **What a switch serves** is what a start with `--profile <name>` serves the model: the profile's tools with their

@@ -7,6 +7,7 @@
  * runs this, and no piece is made from a tool's schema: what a schema
  * decides is a need, looked up in the view.
  */
+import { HANDLER_READ } from '@mcp-abap-adt/lib/compact-shared';
 import type { ProviderSetKind } from '@mcp-abap-adt/lib/embeddable';
 import { type Advice, TOOL_ADVICE } from './advice.js';
 import { CLIENT_HINTS } from './clientHints.js';
@@ -172,40 +173,49 @@ function pagesOf(set: ProviderSetKind): ListedPage[] {
   ];
 }
 
-/** The calls of `useCase`, each once by what it is granted as; a script's only where the model never makes it. */
+/** The calls of `useCase`, each once by what it is granted as and whose work it is; a script's only where the model never makes it. */
 function callPieces(
   family: ToolFamily,
   useCase: UseCase,
-): ReadonlyMap<string, CallPiece> {
+): readonly CallPiece[] {
   const pieces = new Map<string, CallPiece>();
   for (const call of useCase[family.name]) {
     const grant = grantOf(family, useCase, call);
     const { tool } = call;
     const value = grant === tool ? {} : { value: grant.slice(tool.length + 1) };
     const beside = call.beside === true ? { beside: call.beside } : {};
-    if (call.inScript !== true)
-      pieces.set(grant, { tool, ...value, ...beside });
-    else if (!pieces.has(grant)) {
-      pieces.set(grant, { tool, ...value, inScript: true, ...beside });
-    }
+    const { part } = call.args;
+    // Another profile's work, named to the model: its part says which read.
+    const other: Pick<CallPiece, 'profile' | 'part'> =
+      call.profile === undefined
+        ? {}
+        : {
+            profile: call.profile,
+            ...(tool === HANDLER_READ && typeof part === 'string'
+              ? { part: { field: 'part', value: part } }
+              : {}),
+          };
+    const key = [grant, other.profile, other.part?.value].join(' ');
+    const piece = { tool, ...value, ...other, ...beside };
+    if (call.inScript !== true) pieces.set(key, piece);
+    else if (!pieces.has(key)) pieces.set(key, { ...piece, inScript: true });
   }
-  return pieces;
+  return [...pieces.values()];
 }
 
 /** Those of `calls` that `onlyWith` names, as a tool, as `Tool.value` or as the first value of a pair (`HandlerWrite.update`); fails for one that is no call of `useCase`. */
 function neededCalls(
   useCase: UseCase,
-  calls: ReadonlyMap<string, CallPiece>,
+  calls: readonly CallPiece[],
   onlyWith: readonly string[],
 ): CallPiece[] {
   return onlyWith.flatMap((needed) => {
-    const named = [...calls].flatMap(([grant, piece]) =>
-      grant === needed ||
-      piece.tool === needed ||
-      grant.startsWith(`${needed}.`)
-        ? [piece]
-        : [],
-    );
+    const named = calls.filter(({ tool, value }) => {
+      const grant = value === undefined ? tool : `${tool}.${value}`;
+      return (
+        grant === needed || tool === needed || grant.startsWith(`${needed}.`)
+      );
+    });
     if (named.length === 0) {
       throw new Error(
         `the use case ${useCase.name} names ${needed}, which is none of its calls`,
@@ -262,7 +272,7 @@ export function useCasePiece(
     task: more === undefined ? task : `${task} ${more}`,
     arguments: useCase.arguments.map((each) => ({ ...each })),
     ...(oneOf === undefined ? {} : { oneOf }),
-    calls: [...calls.values()],
+    calls,
     ...(onlyWith === undefined
       ? {}
       : { onlyWith: neededCalls(useCase, calls, onlyWith[set]) }),

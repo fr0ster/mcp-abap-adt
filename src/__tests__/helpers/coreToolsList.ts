@@ -20,9 +20,13 @@ import { repositoryRoot } from './repoRoot';
 export const MATRIX_PROFILES = [
   'full',
   'tiny',
-  'analysis',
+  'code',
+  'model',
+  'changes',
+  'quality',
   'development',
   'support',
+  'debug',
 ] as const;
 export const MATRIX_SETS = ['ro', 'rw'] as const;
 export const MATRIX_KINDS = ['onprem', 'cloud'] as const;

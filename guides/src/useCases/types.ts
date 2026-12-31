@@ -1,12 +1,12 @@
 /**
  * A use case describes a goal, or a class of goals, with the calls that
- * reach it. The profile of its group is made from them at build
- * (`makeProfiles.ts`): nothing else lists a profile's tools. It is the
- * server's own source, never shown to the model as something to choose.
+ * reach it. `development` of the core tools is made from them at build; every
+ * other profile is declared (`coreProfiles.ts`, `compactProfiles.ts`), and
+ * the calls are its check (`makeProfiles.ts`). It is the server's own source, never shown to the model as something to choose.
  */
 import type { UseCaseArgument } from '@mcp-abap-adt/lib/embeddable';
 import type { Example } from '../compactExamples.js';
-import type { UseCaseGroup } from '../profileNames.js';
+import type { ReadingProfile, UseCaseGroup } from '../profileNames.js';
 
 /** The arguments of a call, as it is made. */
 export type JsonObject = Example;
@@ -27,6 +27,14 @@ export interface UseCaseCall {
   readonly inScript?: true;
   /** The call only serves the others, as a batch they are sent in or the meaning of a keyword: alone it reaches no goal, so no prompt is offered for it. */
   readonly beside?: true;
+  /**
+   * The profile whose work the call is, where the use case's own is another:
+   * a dump that leads to the debugger. It grants its own profile nothing;
+   * the prompt asks for the switch (`prompts.ts`), and the build fails where
+   * the named profile does not serve the call. Never `development`: a read
+   * has a reading profile.
+   */
+  readonly profile?: ReadingProfile;
   /** The variant of the goal the call belongs to; absent, every one. */
   readonly when?: string;
   /** The one kind of system the call is for; absent, both. */

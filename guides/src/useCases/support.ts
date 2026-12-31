@@ -1,25 +1,31 @@
 /**
  * The use cases of `support`: classes of tasks of somebody who finds out why
- * something fails or behaves as it does. They change no development object;
- * changing a variable of a stopped program and ending it belong here alone.
+ * something fails or behaves as it does. They change no development object.
+ * What the debugger shows, the code around a fault and its versions are the
+ * work of other profiles: such a call carries the profile it belongs to.
  * A name in an argument is an example; a value in angle brackets comes from
  * an earlier answer.
  */
 import { COMPACT_ACTIVATE_ROUTES as ADT_CODES } from '@mcp-abap-adt/lib/compact-shared';
 import { READING_MUCH } from '../readingPages.js';
 import {
-  CLASS_MAIN,
+  belongingTo,
   COMPACT_BATCH_READ,
   COMPACT_DEBUG,
   COMPACT_DESCRIBE,
   COMPACT_DUMPS,
+  COMPACT_EXECUTION,
+  COMPACT_EXECUTION_SCRIPTS,
+  COMPACT_FRAME,
   COMPACT_KEYWORD,
   CORE_BATCH_READ,
   CORE_DEBUG,
   CORE_DESCRIBE,
   CORE_DUMPS,
+  CORE_EXECUTION,
+  CORE_EXECUTION_SCRIPTS,
+  CORE_FRAME,
   CORE_KEYWORD,
-  compactVersions,
 } from './calls.js';
 import type { DescribedArgument, UseCase, UseCaseCall } from './types.js';
 
@@ -47,14 +53,25 @@ const CORE_CODE: readonly UseCaseCall[] = [
     },
   },
   { tool: 'GetClass', args: { class_name: 'ZCL_DEMO' } },
-  { tool: 'GetLocalDefinitions', args: { class_name: 'ZCL_DEMO' } },
+  {
+    tool: 'GetLocalDefinitions',
+    args: { class_name: 'ZCL_DEMO' },
+    profile: 'code',
+  },
   { tool: 'GetLocalTypes', args: { class_name: 'ZCL_DEMO' } },
-  { tool: 'GetLocalMacros', args: { class_name: 'ZCL_DEMO' } },
-  { tool: 'GetLocalTestClass', args: { class_name: 'ZCL_DEMO' } },
-  { tool: 'GetInterface', args: { interface_name: 'ZIF_DEMO' } },
-  { tool: 'GetPackageTree', args: { package_name: 'ZDEMO' } },
-  CORE_KEYWORD,
-  CORE_DESCRIBE,
+  { tool: 'GetLocalMacros', args: { class_name: 'ZCL_DEMO' }, profile: 'code' },
+  {
+    tool: 'GetLocalTestClass',
+    args: { class_name: 'ZCL_DEMO' },
+    profile: 'code',
+  },
+  {
+    tool: 'GetInterface',
+    args: { interface_name: 'ZIF_DEMO' },
+    profile: 'code',
+  },
+  { tool: 'GetPackageTree', args: { package_name: 'ZDEMO' }, profile: 'code' },
+  ...belongingTo('code', [CORE_KEYWORD, CORE_DESCRIBE]),
   ...CORE_BATCH_READ,
 ];
 const COMPACT_CODE: readonly UseCaseCall[] = [
@@ -110,13 +127,14 @@ const COMPACT_CODE: readonly UseCaseCall[] = [
   {
     tool: 'HandlerRead',
     args: { object_type: 'INTERFACE', object_name: 'ZIF_DEMO' },
+    profile: 'code',
   },
   {
     tool: 'HandlerSearch',
     args: { action: 'package_tree', package_name: 'ZDEMO' },
+    profile: 'code',
   },
-  COMPACT_KEYWORD,
-  COMPACT_DESCRIBE,
+  ...belongingTo('code', [COMPACT_KEYWORD, COMPACT_DESCRIBE]),
   ...COMPACT_BATCH_READ,
 ];
 
@@ -124,12 +142,20 @@ const COMPACT_CODE: readonly UseCaseCall[] = [
 const CORE_PROGRAM_CODE: readonly UseCaseCall[] = [
   { tool: 'GetProgram', args: { program_name: 'ZDEMO' } },
   { tool: 'GetInclude', args: { include_name: 'ZDEMO_F01' } },
-  { tool: 'GetMainPrograms', args: { include_name: 'ZDEMO_F01' } },
+  {
+    tool: 'GetMainPrograms',
+    args: { include_name: 'ZDEMO_F01' },
+    profile: 'code',
+  },
   {
     tool: 'GetTextElements',
     args: { object_kind: 'program', object_name: 'ZDEMO' },
   },
-  { tool: 'GetFunctionGroup', args: { function_group_name: 'ZDEMO' } },
+  {
+    tool: 'GetFunctionGroup',
+    args: { function_group_name: 'ZDEMO' },
+    profile: 'code',
+  },
   {
     tool: 'GetFunctionModule',
     args: { function_module_name: 'Z_DEMO' },
@@ -137,6 +163,7 @@ const CORE_PROGRAM_CODE: readonly UseCaseCall[] = [
   {
     tool: 'GetFunctionInclude',
     args: { function_group_name: 'ZDEMO', include_name: 'LZDEMOTOP' },
+    profile: 'code',
   },
 ];
 const COMPACT_PROGRAM_CODE: readonly UseCaseCall[] = [
@@ -164,6 +191,7 @@ const COMPACT_PROGRAM_CODE: readonly UseCaseCall[] = [
   {
     tool: 'HandlerRead',
     args: { object_type: 'FUNCTION_GROUP', object_name: 'ZDEMO' },
+    profile: 'code',
   },
   {
     tool: 'HandlerRead',
@@ -203,39 +231,60 @@ const COMPACT_PROGRAM_CODE: readonly UseCaseCall[] = [
 
 /** The dictionary types a value or a parameter in that code has. */
 const CORE_TYPES: readonly UseCaseCall[] = [
-  { tool: 'GetTable', args: { table_name: 'ZDEMO_TAB' } },
-  { tool: 'GetStructure', args: { structure_name: 'ZDEMO_S' } },
-  { tool: 'GetTableType', args: { table_type_name: 'ZDEMO_TT' } },
-  { tool: 'GetDataElement', args: { data_element_name: 'ZDEMO_DTEL' } },
-  { tool: 'GetDomain', args: { domain_name: 'ZDEMO_DOM' } },
-  { tool: 'GetTypeGroup', args: { type_group_name: 'ZDEMO' } },
+  { tool: 'GetTable', args: { table_name: 'ZDEMO_TAB' }, profile: 'model' },
+  {
+    tool: 'GetStructure',
+    args: { structure_name: 'ZDEMO_S' },
+    profile: 'model',
+  },
+  {
+    tool: 'GetTableType',
+    args: { table_type_name: 'ZDEMO_TT' },
+    profile: 'model',
+  },
+  {
+    tool: 'GetDataElement',
+    args: { data_element_name: 'ZDEMO_DTEL' },
+    profile: 'model',
+  },
+  { tool: 'GetDomain', args: { domain_name: 'ZDEMO_DOM' }, profile: 'model' },
+  { tool: 'GetTypeGroup', args: { type_group_name: 'ZDEMO' }, profile: 'code' },
 ];
 const COMPACT_TYPES: readonly UseCaseCall[] = [
   {
     tool: 'HandlerRead',
     args: { object_type: 'STRUCTURE', object_name: 'ZDEMO_S' },
+    profile: 'model',
   },
   {
     tool: 'HandlerRead',
     args: { object_type: 'TABLE_TYPE', object_name: 'ZDEMO_TT' },
+    profile: 'model',
   },
   {
     tool: 'HandlerRead',
     args: { object_type: 'DATA_ELEMENT', object_name: 'ZDEMO_DTEL' },
+    profile: 'model',
   },
   {
     tool: 'HandlerRead',
     args: { object_type: 'DOMAIN', object_name: 'ZDEMO_DOM' },
+    profile: 'model',
   },
   {
     tool: 'HandlerRead',
     args: { object_type: 'TYPE_GROUP', object_name: 'ZDEMO' },
+    profile: 'code',
   },
 ];
 
 /** A transaction's program, on premise where table data may be read. */
 const CORE_TRANSACTION: readonly UseCaseCall[] = [
-  { tool: 'GetTransaction', args: { transaction_name: 'ZDEMO' } },
+  {
+    tool: 'GetTransaction',
+    args: { transaction_name: 'ZDEMO' },
+    profile: 'code',
+  },
   {
     tool: 'GetSqlQuery',
     args: {
@@ -254,6 +303,7 @@ const COMPACT_TRANSACTION: readonly UseCaseCall[] = [
       object_name: 'ZDEMO',
       part: 'metadata',
     },
+    profile: 'code',
   },
   {
     tool: 'HandlerGetData',
@@ -271,6 +321,7 @@ const CORE_CHANGES: readonly UseCaseCall[] = [
   {
     tool: 'GetObjectVersions',
     args: { object_type: 'class', object_name: 'ZCL_DEMO' },
+    profile: 'changes',
   },
   {
     tool: 'GetObjectVersionDiff',
@@ -279,6 +330,7 @@ const CORE_CHANGES: readonly UseCaseCall[] = [
       content_uri_from: '<content_uri of the older version>',
       content_uri_to: '<content_uri of the newer version>',
     },
+    profile: 'changes',
   },
   {
     tool: 'GetObjectVersionSource',
@@ -286,46 +338,40 @@ const CORE_CHANGES: readonly UseCaseCall[] = [
       object_type: 'class',
       content_uri: '<content_uri from the list>',
     },
+    profile: 'changes',
   },
   {
     tool: 'ReadTransportObjects',
     args: { transport_number: 'DEVK900002' },
+    profile: 'changes',
   },
 ];
 const COMPACT_CHANGES: readonly UseCaseCall[] = [
-  ...compactVersions(),
+  {
+    tool: 'HandlerRead',
+    args: { object_type: 'CLASS', object_name: 'ZCL_DEMO', part: 'versions' },
+    profile: 'changes',
+  },
   {
     tool: 'HandlerRead',
     args: { object_type: 'TRANSPORT', object_name: 'DEVK900002' },
+    profile: 'changes',
   },
 ];
-
-/** The stop moved to a caller's variables. */
-const CORE_FRAME: UseCaseCall = {
-  tool: 'DebugSetStackPosition',
-  args: { state_handle: '<state_handle>', position: 1 },
-};
-const COMPACT_FRAME: UseCaseCall = {
-  tool: 'HandlerDebug',
-  args: {
-    state_handle: '<state_handle>',
-    kind: 'abap',
-    action: 'set_stack_position',
-    position: 1,
-  },
-};
 
 /** The code outside an object that runs inside it, and the source of one. */
 const CORE_ENHANCEMENTS: readonly UseCaseCall[] = [
   {
     tool: 'GetEnhancements',
     args: { object_type: 'class', object_name: 'ZCL_DEMO' },
+    profile: 'code',
   },
   {
     tool: 'GetEnhancementImpl',
     args: { enhancement_spot: 'enhoxhh', enhancement_name: 'ZDEMO_ENH' },
     when: 'a source code plug-in',
     system: 'onprem',
+    profile: 'code',
   },
 ];
 /** On compact part `enhancements` of a program's, an include's or a class's read lists them. */
@@ -337,6 +383,7 @@ const COMPACT_ENHANCEMENT: UseCaseCall = {
   },
   when: 'a source code plug-in',
   system: 'onprem',
+  profile: 'code',
 };
 
 export const SUPPORT_USE_CASES: readonly UseCase[] = [
@@ -379,8 +426,7 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
         args: { object_name: 'ZCL_DEMO', object_type: 'class' },
       },
       ...CORE_CHANGES,
-      ...CORE_DEBUG,
-      CORE_FRAME,
+      ...belongingTo('debug', [...CORE_DEBUG, CORE_FRAME]),
     ],
     compact: [
       ...COMPACT_DUMPS,
@@ -426,8 +472,7 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
         },
       },
       ...COMPACT_CHANGES,
-      ...COMPACT_DEBUG,
-      COMPACT_FRAME,
+      ...belongingTo('debug', [...COMPACT_DEBUG, COMPACT_FRAME]),
     ],
   },
   {
@@ -503,112 +548,8 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
           view: 'statements',
         },
       },
-      ...CORE_DEBUG,
-      {
-        tool: 'DebugSetBreakpoints',
-        args: {
-          state_handle: '<state_handle>',
-          breakpoints: [
-            {
-              object_type: CLASS_MAIN,
-              object_name: 'ZCL_DEMO',
-              line: 40,
-              condition: 'LV_TOTAL < 0',
-            },
-          ],
-        },
-      },
-      CORE_FRAME,
-      {
-        tool: 'DebugCreateWatchpoint',
-        args: { state_handle: '<state_handle>', name: 'LV_TOTAL' },
-      },
-      {
-        tool: 'DebugSetVariable',
-        args: { state_handle: '<state_handle>', name: 'LV_TOTAL', value: '0' },
-        when: 'the user agrees to change the running program',
-      },
-      {
-        tool: 'DebugTerminate',
-        args: { state_handle: '<state_handle>' },
-        when: 'the user agrees to end the running program',
-      },
-      {
-        tool: 'DebugGetMemorySizes',
-        args: { state_handle: '<state_handle>' },
-        inScript: true,
-        when: 'memory',
-      },
-      {
-        tool: 'DebugCreateMemorySnapshot',
-        args: { state_handle: '<state_handle>' },
-        inScript: true,
-        when: 'memory',
-      },
-      {
-        tool: 'MemorySnapshotList',
-        args: { user: 'DEVELOPER' },
-        inScript: true,
-        when: 'memory',
-      },
-      {
-        tool: 'MemorySnapshotGet',
-        args: {
-          snapshot_id: '<snapshot id from the list>',
-          view: 'ranking',
-          max_objects: 20,
-        },
-        inScript: true,
-        when: 'memory',
-      },
-      {
-        tool: 'MemorySnapshotDelta',
-        args: {
-          from_id: '<id of the first snapshot>',
-          to_id: '<id of the second snapshot>',
-          view: 'ranking',
-          max_objects: 20,
-        },
-        inScript: true,
-        when: 'memory',
-      },
-      {
-        tool: 'AmdpDebugStart',
-        args: {
-          breakpoints: [{ class_name: 'ZCL_DEMO_AMDP', line: 30 }],
-          run: { kind: 'class', name: 'ZCL_DEMO' },
-        },
-        inScript: true,
-        when: 'an AMDP method',
-      },
-      {
-        tool: 'AmdpDebugWait',
-        args: { state_handle: '<state_handle>', hold_seconds: 30 },
-        inScript: true,
-        when: 'an AMDP method',
-      },
-      {
-        tool: 'AmdpDebugGetTable',
-        args: {
-          state_handle: '<state_handle>',
-          variable: 'LT_ITEMS',
-          row_number: 20,
-        },
-        inScript: true,
-        when: 'an AMDP method',
-      },
-      {
-        tool: 'AmdpDebugStep',
-        args: { state_handle: '<state_handle>', action: 'over' },
-        inScript: true,
-        when: 'an AMDP method',
-      },
-      {
-        tool: 'AmdpDebugStop',
-        args: { state_handle: '<state_handle>' },
-        inScript: true,
-        when: 'an AMDP method',
-      },
+      ...belongingTo('debug', CORE_EXECUTION),
+      ...CORE_EXECUTION_SCRIPTS,
     ],
     compact: [
       ...COMPACT_TRANSACTION,
@@ -660,109 +601,8 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
           top: 20,
         },
       },
-      ...COMPACT_DEBUG,
-      COMPACT_FRAME,
-      {
-        tool: 'HandlerDebug',
-        args: {
-          state_handle: '<state_handle>',
-          kind: 'abap',
-          action: 'create_watchpoint',
-          variable_name: 'LV_TOTAL',
-        },
-      },
-      {
-        tool: 'HandlerDebug',
-        args: {
-          state_handle: '<state_handle>',
-          kind: 'abap',
-          action: 'set_variable_value',
-          variable_name: 'LV_TOTAL',
-          value: '0',
-        },
-        when: 'the user agrees to change the running program',
-      },
-      {
-        tool: 'HandlerDebug',
-        args: {
-          state_handle: '<state_handle>',
-          kind: 'abap',
-          action: 'terminate_debuggee',
-        },
-        when: 'the user agrees to end the running program',
-      },
-      {
-        tool: 'HandlerDebug',
-        args: {
-          state_handle: '<state_handle>',
-          kind: 'abap',
-          action: 'get_memory_sizes',
-        },
-        inScript: true,
-        when: 'memory',
-      },
-      {
-        tool: 'HandlerDebug',
-        args: {
-          state_handle: '<state_handle>',
-          kind: 'abap',
-          action: 'create_memory_snapshot',
-        },
-        inScript: true,
-        when: 'memory',
-      },
-      {
-        tool: 'HandlerDebug',
-        args: { kind: 'amdp', action: 'start' },
-        inScript: true,
-        when: 'an AMDP method',
-      },
-      {
-        tool: 'HandlerDebug',
-        args: {
-          state_handle: '<state_handle>',
-          kind: 'amdp',
-          action: 'sync_breakpoints',
-          breakpoints: [
-            { object_type: 'CLASS', object_name: 'ZCL_DEMO_AMDP', line: 30 },
-          ],
-        },
-        inScript: true,
-        when: 'an AMDP method',
-      },
-      {
-        tool: 'HandlerDebug',
-        args: {
-          state_handle: '<state_handle>',
-          kind: 'amdp',
-          action: 'get_events',
-        },
-        inScript: true,
-        when: 'an AMDP method',
-      },
-      {
-        tool: 'HandlerDebug',
-        args: {
-          state_handle: '<state_handle>',
-          kind: 'amdp',
-          action: 'get_data_preview',
-          debuggee_id: '<debuggee_id of the break event>',
-          variable_name: 'LT_ITEMS',
-          row_number: 20,
-        },
-        inScript: true,
-        when: 'an AMDP method',
-      },
-      {
-        tool: 'HandlerDebug',
-        args: {
-          state_handle: '<state_handle>',
-          kind: 'amdp',
-          action: 'stop',
-        },
-        inScript: true,
-        when: 'an AMDP method',
-      },
+      ...belongingTo('debug', COMPACT_EXECUTION),
+      ...COMPACT_EXECUTION_SCRIPTS,
     ],
   },
   {
@@ -795,16 +635,19 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
       {
         tool: 'GetServiceBinding',
         args: { service_binding_name: 'ZUI_DEMO_O4' },
+        profile: 'model',
       },
       {
         tool: 'GetServiceBindingPreviewUrl',
         args: { service_binding_name: 'ZUI_DEMO_O4' },
+        profile: 'model',
       },
       {
         tool: 'GetServiceDefinition',
         args: { service_definition_name: 'ZUI_DEMO' },
+        profile: 'model',
       },
-      { tool: 'GetDdl', args: { ddl_name: 'ZI_DEMO' } },
+      { tool: 'GetDdl', args: { ddl_name: 'ZI_DEMO' }, profile: 'model' },
       {
         tool: 'GetBehaviorDefinition',
         args: { behavior_definition_name: 'ZI_DEMO' },
@@ -816,8 +659,7 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
         args: { object_name: 'ZI_DEMO', object_type: 'view' },
       },
       ...CORE_CHANGES,
-      ...CORE_DEBUG,
-      CORE_FRAME,
+      ...belongingTo('debug', [...CORE_DEBUG, CORE_FRAME]),
     ],
     compact: [
       {
@@ -843,6 +685,7 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
           object_name: 'ZUI_DEMO_O4',
           part: 'urls',
         },
+        profile: 'model',
       },
       {
         tool: 'HandlerRead',
@@ -850,10 +693,12 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
           object_type: 'SERVICE_DEFINITION',
           object_name: 'ZUI_DEMO',
         },
+        profile: 'model',
       },
       {
         tool: 'HandlerRead',
         args: { object_type: 'DDL', object_name: 'ZI_DEMO' },
+        profile: 'model',
       },
       {
         tool: 'HandlerRead',
@@ -872,8 +717,7 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
         },
       },
       ...COMPACT_CHANGES,
-      ...COMPACT_DEBUG,
-      COMPACT_FRAME,
+      ...belongingTo('debug', [...COMPACT_DEBUG, COMPACT_FRAME]),
     ],
   },
   {
@@ -910,7 +754,11 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
         tool: 'GetMessageClassMessage',
         args: { message_class_name: 'ZDEMO', msgno: '001' },
       },
-      { tool: 'GetMessageClass', args: { message_class_name: 'ZDEMO' } },
+      {
+        tool: 'GetMessageClass',
+        args: { message_class_name: 'ZDEMO' },
+        profile: 'code',
+      },
       {
         tool: 'GetWhereUsed',
         args: { object_name: 'ZDEMO', object_type: 'MSAG/N' },
@@ -923,15 +771,16 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
       ...CORE_CODE,
       ...CORE_PROGRAM_CODE,
       ...CORE_ENHANCEMENTS,
-      ...CORE_DEBUG,
+      ...belongingTo('debug', CORE_DEBUG),
       {
         tool: 'DebugSetBreakpoints',
         args: {
           state_handle: '<state_handle>',
           breakpoints: [{ message: { id: 'ZDEMO', number: '001', type: 'E' } }],
         },
+        profile: 'debug',
       },
-      CORE_FRAME,
+      ...belongingTo('debug', [CORE_FRAME]),
     ],
     compact: [
       {
@@ -945,6 +794,7 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
       {
         tool: 'HandlerRead',
         args: { object_type: 'MESSAGE_CLASS', object_name: 'ZDEMO' },
+        profile: 'code',
       },
       {
         tool: 'HandlerSearch',
@@ -967,7 +817,7 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
       ...COMPACT_CODE,
       ...COMPACT_PROGRAM_CODE,
       COMPACT_ENHANCEMENT,
-      ...COMPACT_DEBUG.slice(1),
+      ...belongingTo('debug', COMPACT_DEBUG.slice(1)),
       {
         tool: 'HandlerDebug',
         args: {
@@ -975,8 +825,9 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
           action: 'set_breakpoints',
           breakpoints: [{ message: { id: 'ZDEMO', number: '001', type: 'E' } }],
         },
+        profile: 'debug',
       },
-      COMPACT_FRAME,
+      ...belongingTo('debug', [COMPACT_FRAME]),
     ],
   },
   {
@@ -1005,7 +856,11 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
       },
     ],
     core: [
-      { tool: 'GetTransaction', args: { transaction_name: 'ZDEMO' } },
+      {
+        tool: 'GetTransaction',
+        args: { transaction_name: 'ZDEMO' },
+        profile: 'code',
+      },
       {
         tool: 'SearchSource',
         args: {
@@ -1019,7 +874,7 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
       },
       ...CORE_CODE,
       ...CORE_PROGRAM_CODE,
-      { tool: 'GetDdl', args: { ddl_name: 'ZI_DEMO' } },
+      { tool: 'GetDdl', args: { ddl_name: 'ZI_DEMO' }, profile: 'model' },
       {
         tool: 'GetBehaviorDefinition',
         args: { behavior_definition_name: 'ZI_DEMO' },
@@ -1027,6 +882,7 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
       {
         tool: 'GetObjectVersions',
         args: { object_type: 'access_control', object_name: 'ZDEMO_ACCESS' },
+        profile: 'changes',
       },
       {
         tool: 'GetObjectVersionSource',
@@ -1034,6 +890,7 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
           object_type: 'access_control',
           content_uri: '<content_uri from the list>',
         },
+        profile: 'changes',
       },
       {
         tool: 'GetSqlQuery',
@@ -1046,13 +903,14 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
         system: 'onprem',
       },
       ...CORE_DUMPS,
-      ...CORE_DEBUG,
+      ...belongingTo('debug', CORE_DEBUG),
       {
         tool: 'DebugSetBreakpoints',
         args: {
           state_handle: '<state_handle>',
           breakpoints: [{ statement: 'AUTHORITY-CHECK' }],
         },
+        profile: 'debug',
       },
     ],
     compact: [
@@ -1063,6 +921,7 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
           object_name: 'ZDEMO',
           part: 'metadata',
         },
+        profile: 'code',
       },
       {
         tool: 'HandlerSearch',
@@ -1085,6 +944,7 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
       {
         tool: 'HandlerRead',
         args: { object_type: 'DDL', object_name: 'ZI_DEMO' },
+        profile: 'model',
       },
       {
         tool: 'HandlerRead',
@@ -1100,6 +960,7 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
           object_name: 'ZDEMO_ACCESS',
           part: 'versions',
         },
+        profile: 'changes',
       },
       {
         tool: 'HandlerGetData',
@@ -1112,7 +973,7 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
         system: 'onprem',
       },
       ...COMPACT_DUMPS,
-      ...COMPACT_DEBUG.slice(1),
+      ...belongingTo('debug', COMPACT_DEBUG.slice(1)),
       {
         tool: 'HandlerDebug',
         args: {
@@ -1120,6 +981,7 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
           action: 'set_breakpoints',
           breakpoints: [{ statement: 'AUTHORITY-CHECK' }],
         },
+        profile: 'debug',
       },
     ],
   },

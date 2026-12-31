@@ -859,7 +859,7 @@ export const COMPACT_CLUSTERS: FamilyClusters = {
     'HandlerAbapGit.switch_branch',
     'HandlerAbapGit.unlink',
   ],
-  supportOnly: [
+  debugOnly: [
     'HandlerDebug.set_variable_value',
     'HandlerDebug.terminate_debuggee',
   ],

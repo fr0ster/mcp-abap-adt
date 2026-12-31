@@ -1,0 +1,54 @@
+{
+ "tools": [
+  "HandlerRead",
+  "HandlerSearch",
+  "HandlerTest",
+  "HandlerScript",
+  "HandlerBatch",
+  "HandlerSession",
+  "HandlerResource",
+  "HandlerHelp"
+ ],
+ "digests": {
+  "HandlerRead": {
+   "description": "d25ef097e730fbb1295e4060132f159a45d5722dc2849b6039795852dad3d67a",
+   "inputSchema": "3e2b7156cdedc045f0db3b8b21a478d4764311e064705ccfe238b7e68fb65033",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "HandlerSearch": {
+   "description": "323c4caca33c07aed13219a0860ad1d6e99c65f284d059ae25089f275ab295b1",
+   "inputSchema": "a3cad71fd73eb15810afd69ee9ebf3eb499ad67727f78a4f5861269de1dd3d42",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "HandlerTest": {
+   "description": "dc28e0bbb75f3e1471677e0d2a331c6af4a5562a0631777cf06aec967b15cd98",
+   "inputSchema": "4513cddf10721a17772524ddfe55bbee85651d35980c6cec5df60bdd75586ff4",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "HandlerScript": {
+   "description": "57b568ce645e5f1f665b01a58ef71cf53a476ccf0d5e159fdf57f2cbfcf83844",
+   "inputSchema": "feeaf58e329fdaeaee83620aa5015e0d608194cc11a9f4779e879b36ed3edb29",
+   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
+  "HandlerBatch": {
+   "description": "b96520a54dd48de6bd3b897487b8d3fd6505adc148f4277a472dd1823114c1c0",
+   "inputSchema": "9c660a8487c3806aadc8d29d36fbd6c33112d909d6b24fb43cf3112cc9a9a3e3",
+   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
+  "HandlerSession": {
+   "description": "e0264203b586646772e0e720b8a521e1dab10647b7219ccee540a0ee51f8d975",
+   "inputSchema": "f6bd9059435c57a5378a95f1f5754546e87a335ebfb28209d8502db5a87f0bff",
+   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
+  "HandlerResource": {
+   "description": "04dce35830dea7fd8216b1c7712efea3523d54514da7562fce7496bece57e6c9",
+   "inputSchema": "293118e7932f73597d12bb9a79ccf8d7668abdc35896e7dffe4f4448e36ba7dc",
+   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
+  "HandlerHelp": {
+   "description": "2062d259ad674d7bdb71d96a9f73d328b1d4206d51b704b4205f4f97c994c9ff",
+   "inputSchema": "e94e8c8d9aa2aff66443132fc686cc48aa7f1daa52243c4bd09253ac4bfcc1c1",
+   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  }
+ }
+}

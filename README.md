@@ -55,7 +55,7 @@ compact tool set, onprem an ECC or S/4HANA system, cloud SAP BTP ABAP Cloud. Wha
 **Work with agents**
 - **MCP prompts**: with the guides, the prompt catalog — prompts that state a goal and name the profile it needs, one per workaround and one per library script — that a client shows as slash commands; with `--tool-prompts=on` (off by default since 26.6.0) also nine operation prompts — `create`, `get`, `update`, `delete`, `activate`, `check`, `unit_test`, `where_used`, `transport` — each answering the tools to call in order, on onprem and cloud — [MCP Prompts](docs/user-guide/PROMPTS.md).
 - **Guides and the script library** (new in 26.6.0): every binary serves guides on what to call and how (`mcp-abap://guide/…`) and a library of ready scripts the model runs by their URI (`mcp-abap://library/…`), found through `ListResources` and the server's instructions; `--script-library=off` hides the library and `--guides=off` the guides — [Guides and the script library](docs/user-guide/GUIDES_AND_LIBRARY.md).
-- **Tool profiles** (new in 26.6.0) select the tools of one kind of work: `analysis`, `development` or `support`. Start with `--profile analysis`, for example. The set and the access lists govern what scripts can call. [Tool profiles](docs/user-guide/ACCESS_RESTRICTIONS.md#tool-profiles).
+- **Tool profiles** (new in 26.6.0) select the tools of one kind of work: `code`, `model`, `changes`, `quality`, `support`, `debug` or `development`. Start with `--profile code`, for example. The set and the access lists govern what scripts can call. [Tool profiles](docs/user-guide/ACCESS_RESTRICTIONS.md#tool-profiles).
 - **Your own profiles, prompts and guides** (new in 26.6.0), kept in the server and written by the model on request — [Your own profiles, prompts and guides](docs/user-guide/OWN_PROFILES_PROMPTS_GUIDES.md).
 - **Terse answers**: every tool answers what the next call needs — TSV for a list, every row answered — and `detail` (`terse`, `medium`, `full`, `raw`) chooses the reading before the call — [Answers](#answers).
 - **Batch mode**: record independent calls and send them to SAP together in one ADT batch request (compact binaries) — [Batch Mode](docs/user-guide/BATCH_MODE.md).
@@ -227,7 +227,7 @@ object, and the model works through scripts.
 
 ```bash
 mcp-abap-adt --mcp=TRIAL --system-type=cloud --set rw                               # development objects may be changed
-mcp-abap-adt --mcp=TRIAL --system-type=cloud --profile analysis                     # the tools of one kind of work
+mcp-abap-adt --mcp=TRIAL --system-type=cloud --profile code                         # the tools of one kind of work
 mcp-abap-adt --mcp=TRIAL --system-type=cloud --set rw --profile full                # every tool in the model's list
 ```
 
@@ -270,13 +270,16 @@ See [Handler Exporter](docs/architecture/HANDLER_EXPORTER.md) for the options, a
 
 Each kind of work below has a profile with its tools, and the [prompt catalog](docs/user-guide/PROMPTS.md#the-prompt-catalog) has a prompt for each goal.
 
-- **Analysis** — explain a development, examine a change, write a specification, find where a business rule
-  is decided, the enhancements of a process, a reusable API or the authorization checks, trace a field,
-  describe a package, and check stored data.
+- **Code** — explain a development, write a specification, find where a business rule is decided, the
+  enhancements of a process or the authorization checks.
+- **Model** — trace a field, find a reusable API, describe a package, and check stored data.
+- **Changes** — examine a change of an object or a whole transport.
+- **Quality** — read what the syntax check and the stored ATC results say of an object, a package or a transport.
 - **Development** — write or change code, build a data model or a RAP service, test code, correct what a
   check reports, prepare a transport, restore an earlier version, delete objects, and work with abapGit.
-- **Support** — analyze a short dump, a running program or a failing request, and find where a message
+- **Support** — analyze a short dump, how a program ran or a failing request, and find where a message
   comes from or which authorization a user is missing.
+- **Debug** — follow a running program with the debugger.
 
 See the [profile names, scopes and availability](docs/user-guide/ACCESS_RESTRICTIONS.md#tool-profiles).
 
@@ -516,7 +519,7 @@ and a prompt with none left is not listed. [PROMPTS.md](docs/user-guide/PROMPTS.
 prompts and values per binary and kind.
 
 With the guides, the prompt catalog follows the nine (or stands alone, the default): a prompt per
-goal (`analysis-examine-change`: the goal, your values and the profile whose tools reach it), per workaround a
+goal (`changes-examine-change`: the goal, your values and the profile whose tools reach it), per workaround a
 tools prompt (`workaround-logs`: the steps with the tools the model calls) and, where it has a library script, a
 scripts prompt (`workaround-logs-script`: one run of the script, its `client` argument picking how the long run is
 launched), and one prompt per analysis script (`analysis-corpus`, …), each listed only where what it needs is

@@ -478,6 +478,6 @@ export const CORE_CLUSTERS: FamilyClusters = {
     'RunScripts',
     'WriteScript',
   ],
-  supportOnly: ['DebugSetVariable', 'DebugTerminate'],
+  debugOnly: ['DebugSetVariable', 'DebugTerminate'],
   runs: [],
 };

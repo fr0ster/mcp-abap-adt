@@ -894,8 +894,8 @@ after(async () => {
 });
 
 describe('the compact tool contract (spec §12) over every group and matrix start', () => {
-  it('makes the 80 starts, each listing tools', () => {
-    assert.equal(STARTS.length, 80);
+  it('makes the 144 starts, each listing tools', () => {
+    assert.equal(STARTS.length, 144);
     for (const start of STARTS) {
       assert.ok((listings.get(start.where) ?? []).length > 0, start.where);
     }

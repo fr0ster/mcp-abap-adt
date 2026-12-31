@@ -1,6 +1,6 @@
 /**
  * The shipped profiles, one per group of use cases (`profileNames.ts`). A profile's tools are
- * made from its use cases at build (`makeProfiles.ts`, written into
+ * declared or made at build (`makeProfiles.ts`, written into
  * `profilePieces.ts`); here a server picks the ones its set serves, so
  * under `ro` the writing ones drop out. `profileGrants.ts` adds what every
  * profile holds. `tiny` and `full` are no group's: the launcher serves them.
@@ -19,6 +19,7 @@ import {
   type UseCaseProfile,
 } from './profileNames.js';
 import { PROFILE_PIECES } from './profilePieces.js';
+import type { PromptGroup } from './promptRows.js';
 
 export type { ProfileGrants } from './profileGrants.js';
 
@@ -63,8 +64,12 @@ export function profilePurpose(name: string): string | undefined {
   return profile === undefined ? undefined : PROFILE_PURPOSES[profile];
 }
 
-/** The profile whose work the library group `analysis` does. */
-const SCRIPTS_PROFILE: UseCaseProfile = 'analysis';
+/** The library group whose prompts `code` lists. */
+const SCRIPTS_GROUP: PromptGroup = 'analysis';
+
+/** The profile a prompt of `group` is listed under: the scripts of the library group `analysis` read code. */
+export const profileOfGroup = (group: PromptGroup): string =>
+  group === SCRIPTS_GROUP ? 'code' : group;
 
 /**
  * The guides' prompts listed under the profile `name`: one per use case, its
@@ -84,9 +89,9 @@ export function profilePromptNames(
         ({ profile }) => switches || profile === name || profile === OWN_WORK,
       )
       .map((each) => each.name),
-    ...(name === SCRIPTS_PROFILE
+    ...(name === profileOfGroup(SCRIPTS_GROUP)
       ? prompts
-          .filter((each) => each.group === SCRIPTS_PROFILE)
+          .filter((each) => each.group === SCRIPTS_GROUP)
           .map((each) => each.name)
       : []),
   ];

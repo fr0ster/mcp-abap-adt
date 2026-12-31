@@ -42,7 +42,17 @@ interface Loaded {
 }
 
 const TRANSPORTS: readonly Transport[] = ['stdio', 'http'];
-const PROFILES = ['full', 'tiny', 'analysis', 'development', 'support'];
+const PROFILES = [
+  'full',
+  'tiny',
+  'code',
+  'model',
+  'changes',
+  'quality',
+  'support',
+  'debug',
+  'development',
+];
 const SETS = ['ro', 'rw'] as const;
 const KINDS = ['onprem', 'cloud'] as const;
 

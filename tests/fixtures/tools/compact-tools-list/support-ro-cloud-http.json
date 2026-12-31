@@ -7,19 +7,18 @@
   "HandlerScript",
   "HandlerBatch",
   "HandlerSession",
-  "HandlerDebug",
   "HandlerResource",
   "HandlerHelp"
  ],
  "digests": {
   "HandlerRead": {
-   "description": "a56426b3524e45b0c38bcca06870cdbb83e0667fece5a2a4238a09fa4c7cf78a",
-   "inputSchema": "8daf19d16903afc8ae42f252a2b1796c42543e9db1698a13a1ec54be903827fe",
+   "description": "17c244c811b958661f24b291b113dd0ddf8e870537a6c7aeb2dd6b625f6eb9ed",
+   "inputSchema": "401f0797740cdd0bb2d57f592d1d614c89eb9aee28be5fb378b482f013a0f717",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "HandlerSearch": {
-   "description": "e68fe43ecfb6b754a93f54b96405779fd2c267194209e39df45a978debe324de",
-   "inputSchema": "9b98eea97b64d651c3dbee4aa897cd5e68eba8ffb1530be41ac69b77ca7fa079",
+   "description": "9624455e2bbe7d14291e195f068b179dc238be2c07333b453b95a387d978e7a6",
+   "inputSchema": "e4dbfbd0634d3ca3623a109ecda952d0c9da842702b74dd8988460d318761131",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "HandlerFeed": {
@@ -47,19 +46,14 @@
    "inputSchema": "f6bd9059435c57a5378a95f1f5754546e87a335ebfb28209d8502db5a87f0bff",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
-  "HandlerDebug": {
-   "description": "20f7aeeeb4caa370c2b8c751ac58c0bc082df3ab7525829dccc8507e2c098fbf",
-   "inputSchema": "33fe13ae755dc951a6cab981aeb0a3850a2e3886ab782b235297fca16ab8a264",
-   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
-  },
   "HandlerResource": {
    "description": "04dce35830dea7fd8216b1c7712efea3523d54514da7562fce7496bece57e6c9",
    "inputSchema": "293118e7932f73597d12bb9a79ccf8d7668abdc35896e7dffe4f4448e36ba7dc",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
   "HandlerHelp": {
-   "description": "681b89ce9b51f7744c568aba61a8d9c74025f0bdbc4c06e073ecd29e7f3dec26",
-   "inputSchema": "035857c4d897968b237818598839449e48133efce06b4b2ecabb69e2756f9890",
+   "description": "2062d259ad674d7bdb71d96a9f73d328b1d4206d51b704b4205f4f97c994c9ff",
+   "inputSchema": "fa88db8727d56113d8cc1d23f7e08e06cc4a8150c2d732bfd57deb93f0460486",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   }
  }

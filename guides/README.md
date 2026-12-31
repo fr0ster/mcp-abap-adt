@@ -82,16 +82,21 @@ prompt is listed where its profile is in use or the model can switch to it, and 
 
 ## The profiles
 
-`shippedProfiles(view)` answers the three profiles of a set. The tools of a profile are made from
+`shippedProfiles(view)` answers the profiles of a set, one per kind of work. The tools of a reading profile are
+declared (`src/coreProfiles.ts`, `src/compactProfiles.ts`); those of `development` are made, on core, from its
 use cases (`src/useCases/`: a goal with the calls that reach it, on core and on compact) and clusters
-(`src/clusters/`: tools of no use apart, such as a lock with its write, check and activation). `npm run
+(`src/clusters/`: tools of no use apart, such as a lock with its write, check and activation). A call that reaches into
+the work of another profile names it (`profile`): it grants its own profile nothing, and its prompt asks for the
+switch at that step. A mark never names `development`: a read has a reading profile, and the type of `profile` holds
+no other. `npm run
 pieces:generate` writes them into `src/profilePieces.ts`, which is committed; `useCaseProfiles.test.ts`
 fails when it differs. A server picks from them what its set serves. The generator stops, naming what to
-correct, where a use case calls a tool its family has not, or that a kind of system does not serve and the call
+correct, where a use case calls a tool its profile does not hold and names no other profile, where the profile a
+call names does not hold the tool, where a use case calls a tool its family has not, or that a kind of system does not serve and the call
 does not say so; where a tool is in no cluster and not listed as standing alone; where a transport, a kind of
 system or a set leaves a profile a part of a cluster; where an example names an ADT code its profile
-does not open; and where `development` would change a debug variable or end the debugged
-program, itself or by a script, which `support` alone does. It lists the members no use case calls. With the variable `CI`
+does not open; and where a profile but `debug` would change a debug variable or end the debugged
+program, itself or by a script. It lists the members no use case calls. With the variable `CI`
 set it writes nothing and ends with the name of a file that is not current.
 
 ## The tables

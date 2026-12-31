@@ -1,0 +1,48 @@
+{
+ "tools": [
+  "HandlerRead",
+  "HandlerSearch",
+  "HandlerTest",
+  "HandlerScript",
+  "HandlerBatch",
+  "HandlerResource",
+  "HandlerHelp"
+ ],
+ "digests": {
+  "HandlerRead": {
+   "description": "d25ef097e730fbb1295e4060132f159a45d5722dc2849b6039795852dad3d67a",
+   "inputSchema": "1fd496447e7d1e260b1e919020368780f1fd39730838ea0829144f1966a122b4",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "HandlerSearch": {
+   "description": "323c4caca33c07aed13219a0860ad1d6e99c65f284d059ae25089f275ab295b1",
+   "inputSchema": "82991b229ce9eab061d6a089397a3693c04a302e747d3b314a11b05b8e5aa195",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "HandlerTest": {
+   "description": "dc28e0bbb75f3e1471677e0d2a331c6af4a5562a0631777cf06aec967b15cd98",
+   "inputSchema": "68aad7d3749ed0054ecc6ac40741cfc557613ebe2780e981e3b25449b66c35f9",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "HandlerScript": {
+   "description": "57b568ce645e5f1f665b01a58ef71cf53a476ccf0d5e159fdf57f2cbfcf83844",
+   "inputSchema": "9203a0ea02e84de921c92d44a1d741d95b325f1614651e5b28427656162d65e1",
+   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
+  "HandlerBatch": {
+   "description": "b96520a54dd48de6bd3b897487b8d3fd6505adc148f4277a472dd1823114c1c0",
+   "inputSchema": "757566614f453341241d237a51589578eb6bc1058932ef57ed44f68886b3da78",
+   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
+  "HandlerResource": {
+   "description": "04dce35830dea7fd8216b1c7712efea3523d54514da7562fce7496bece57e6c9",
+   "inputSchema": "5689969754ed255f64accb549e72441ad5b33f0b2e5062bbe6d49a3b67caa66d",
+   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
+  "HandlerHelp": {
+   "description": "8b3e501b28caf5af48b6e3868b1f51621c39bd9bfbfbe2828bbed5072ae6d28e",
+   "inputSchema": "b573c7bb223b512b071df251ab4d86744c85bc134706b38c978184e093d34e9d",
+   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  }
+ }
+}

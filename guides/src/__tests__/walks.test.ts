@@ -1,7 +1,7 @@
 /**
  * Every use case walked offline, from its data: each call is made on a
- * server instance started with the profile the use case names, as its model
- * makes it or, where it is a script's, as a script run there makes it, with
+ * server instance started with the profile it belongs to — the use case's,
+ * or the one the call is marked with —, as its model makes it or, where it is a script's, as a script run there makes it, with
  * a plausible value for every placeholder. The handlers that work on SAP are
  * stand-ins that answer at once: what is proven is the server's part: the
  * tool is served there, and the schema it registered, narrowed by the
@@ -72,6 +72,7 @@ import { renderInstruction } from '../../../src/lib/prompts/instruction';
 import { ScriptRunOwner } from '../../../src/lib/scriptRuns/owner';
 import { registryOf, tinyProfileOptions } from '../../../src/lib/toolSet';
 import { guidesProvider } from '../index';
+import { USE_CASE_PROFILES } from '../profileNames';
 import { shippedProfiles } from '../profiles';
 import { SHIPPED_USE_CASES } from '../useCases';
 import type { JsonObject as Example, UseCase } from '../useCases/types';
@@ -503,11 +504,11 @@ function needsLock(args: Example): boolean {
   return needs;
 }
 
-/** What is wrong with the calls of `useCase` on a server `on` of `launch`. */
+/** What is wrong with the calls of `useCase`, each on the server of `launch` that `serverOf` its profile answers. */
 async function faultsOf(
   useCase: UseCase,
   launch: Launch,
-  on: Started,
+  serverOf: (profile: UseCase['group']) => Promise<Started>,
 ): Promise<readonly string[]> {
   const faults: string[] = [];
   const answered: Answered = {};
@@ -520,6 +521,7 @@ async function faultsOf(
       ({ tool, args }) => tool === 'HandlerWrite' && args.action === 'lock',
     );
     assert.ok(call, `${useCase.name} writes under a lock and takes none`);
+    const on = await serverOf(useCase.group);
     const { payload } = await on.client.call(
       call.tool,
       filled(call.args, answered),
@@ -529,7 +531,8 @@ async function faultsOf(
   };
   /** The last call before that starts a debugger: one that takes no handle of it. */
   let start: JsonObject | null = null;
-  for (const { tool, args, inScript } of calls) {
+  for (const { tool, args, inScript, profile } of calls) {
+    const on = await serverOf(profile ?? useCase.group);
     if (answered.lock === undefined && needsLock(args)) await lock();
     const given = filled(args, answered);
     const fault = (words: string): void => {
@@ -582,14 +585,14 @@ async function faultsOf(
   return faults;
 }
 
-const GROUPS = ['analysis', 'development', 'support', 'tiny'] as const;
+const GROUPS = [...USE_CASE_PROFILES, 'tiny'] as const;
 const of = (group: string): readonly UseCase[] =>
   SHIPPED_USE_CASES.filter((useCase) => useCase.group === group);
 
 describe('every use case, walked on a server of the profile it names', () => {
-  it('34 of them, in four groups', () => {
-    assert.equal(SHIPPED_USE_CASES.length, 34);
-    assert.equal(GROUPS.flatMap(of).length, 34);
+  it('36 of them, in eight groups', () => {
+    assert.equal(SHIPPED_USE_CASES.length, 36);
+    assert.equal(GROUPS.flatMap(of).length, 36);
   });
 
   it('every placeholder of a call has a value, and no value is left over', () => {
@@ -618,17 +621,22 @@ describe('every use case, walked on a server of the profile it names', () => {
           for (const transport of ['stdio', 'http'] as const) {
             for (const systemType of ['onprem', 'cloud'] as const) {
               const launch = { family, set, transport, systemType };
-              const on = await started(launch, group);
+              const servers = new Map<string, Promise<Started>>();
+              const serverOf = (profile: string): Promise<Started> => {
+                const on = servers.get(profile) ?? started(launch, profile);
+                servers.set(profile, on);
+                return on;
+              };
               try {
                 for (const useCase of of(group)) {
                   faults.push(
-                    ...(await faultsOf(useCase, launch, on)).map(
+                    ...(await faultsOf(useCase, launch, serverOf)).map(
                       (each) => `${transport}, ${systemType}: ${each}`,
                     ),
                   );
                 }
               } finally {
-                await on.stop();
+                for (const on of servers.values()) await (await on).stop();
               }
             }
           }

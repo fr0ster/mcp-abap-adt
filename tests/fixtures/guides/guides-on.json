@@ -1804,40 +1804,68 @@
     ],
     "prompts": [
       {
-        "name": "analysis-explain-development",
+        "name": "code-explain-development",
         "description": "Explain a development."
       },
       {
-        "name": "analysis-examine-change",
-        "description": "Examine a change."
-      },
-      {
-        "name": "analysis-write-specification",
+        "name": "code-write-specification",
         "description": "Write a specification."
       },
       {
-        "name": "analysis-find-business-rule",
+        "name": "code-find-business-rule",
         "description": "Find a business rule."
       },
       {
-        "name": "analysis-find-enhancements",
+        "name": "code-find-enhancements",
         "description": "Find the enhancements and BAdIs of a process."
       },
       {
-        "name": "analysis-trace-field",
+        "name": "code-find-authorization-checks",
+        "description": "Which authorizations the code checks."
+      },
+      {
+        "name": "model-trace-field",
         "description": "Trace a field."
       },
       {
-        "name": "analysis-find-reusable-api",
+        "name": "model-find-reusable-api",
         "description": "Find a reusable API."
       },
       {
-        "name": "analysis-package-overview",
+        "name": "model-package-overview",
         "description": "Overview of a package."
       },
       {
-        "name": "analysis-find-authorization-checks",
-        "description": "Which authorizations the code checks."
+        "name": "changes-examine-change",
+        "description": "Examine a change."
+      },
+      {
+        "name": "quality-check-quality",
+        "description": "Check the quality of code."
+      },
+      {
+        "name": "support-analyze-dump",
+        "description": "Analyze a short dump."
+      },
+      {
+        "name": "support-analyze-execution",
+        "description": "Analyze how a program runs."
+      },
+      {
+        "name": "support-analyze-failing-request",
+        "description": "Analyze a failing OData or RAP request."
+      },
+      {
+        "name": "support-find-message-origin",
+        "description": "Find where an error message comes from."
+      },
+      {
+        "name": "support-find-missing-authorization",
+        "description": "Find the authorization a user is missing."
+      },
+      {
+        "name": "debug-debug-program",
+        "description": "Debug a program."
       },
       {
         "name": "development-write-code",
@@ -1898,26 +1926,6 @@
       {
         "name": "development-use-abapgit",
         "description": "Work with abapGit."
-      },
-      {
-        "name": "support-analyze-dump",
-        "description": "Analyze a short dump."
-      },
-      {
-        "name": "support-analyze-execution",
-        "description": "Analyze how a program runs."
-      },
-      {
-        "name": "support-analyze-failing-request",
-        "description": "Analyze a failing OData or RAP request."
-      },
-      {
-        "name": "support-find-message-origin",
-        "description": "Find where an error message comes from."
-      },
-      {
-        "name": "support-find-missing-authorization",
-        "description": "Find the authorization a user is missing."
       },
       {
         "name": "workaround-helper-class",
@@ -2064,40 +2072,68 @@
     ],
     "prompts": [
       {
-        "name": "analysis-explain-development",
+        "name": "code-explain-development",
         "description": "Explain a development."
       },
       {
-        "name": "analysis-examine-change",
-        "description": "Examine a change."
-      },
-      {
-        "name": "analysis-write-specification",
+        "name": "code-write-specification",
         "description": "Write a specification."
       },
       {
-        "name": "analysis-find-business-rule",
+        "name": "code-find-business-rule",
         "description": "Find a business rule."
       },
       {
-        "name": "analysis-find-enhancements",
+        "name": "code-find-enhancements",
         "description": "Find the enhancements and BAdIs of a process."
       },
       {
-        "name": "analysis-trace-field",
+        "name": "code-find-authorization-checks",
+        "description": "Which authorizations the code checks."
+      },
+      {
+        "name": "model-trace-field",
         "description": "Trace a field."
       },
       {
-        "name": "analysis-find-reusable-api",
+        "name": "model-find-reusable-api",
         "description": "Find a reusable API."
       },
       {
-        "name": "analysis-package-overview",
+        "name": "model-package-overview",
         "description": "Overview of a package."
       },
       {
-        "name": "analysis-find-authorization-checks",
-        "description": "Which authorizations the code checks."
+        "name": "changes-examine-change",
+        "description": "Examine a change."
+      },
+      {
+        "name": "quality-check-quality",
+        "description": "Check the quality of code."
+      },
+      {
+        "name": "support-analyze-dump",
+        "description": "Analyze a short dump."
+      },
+      {
+        "name": "support-analyze-execution",
+        "description": "Analyze how a program runs."
+      },
+      {
+        "name": "support-analyze-failing-request",
+        "description": "Analyze a failing OData or RAP request."
+      },
+      {
+        "name": "support-find-message-origin",
+        "description": "Find where an error message comes from."
+      },
+      {
+        "name": "support-find-missing-authorization",
+        "description": "Find the authorization a user is missing."
+      },
+      {
+        "name": "debug-debug-program",
+        "description": "Debug a program."
       },
       {
         "name": "development-write-code",
@@ -2158,26 +2194,6 @@
       {
         "name": "development-use-abapgit",
         "description": "Work with abapGit."
-      },
-      {
-        "name": "support-analyze-dump",
-        "description": "Analyze a short dump."
-      },
-      {
-        "name": "support-analyze-execution",
-        "description": "Analyze how a program runs."
-      },
-      {
-        "name": "support-analyze-failing-request",
-        "description": "Analyze a failing OData or RAP request."
-      },
-      {
-        "name": "support-find-message-origin",
-        "description": "Find where an error message comes from."
-      },
-      {
-        "name": "support-find-missing-authorization",
-        "description": "Find the authorization a user is missing."
       },
       {
         "name": "workaround-helper-class",

@@ -127,10 +127,11 @@ compact `HandlerScript` `run`: denied, outside an allow list or a profile, or no
 instructions name no run, no library catalog and no `scripts` guide, and the library adds no line
 (owner, 2026-12-16: never a route or a tool for something switched off).
 
-**Profiles.** The tasks come in three profiles, `analysis`, `development` and `support`: start with `--profile
-analysis`, or let the model switch with `UseProfile`. A profile serves the tools its tasks call, plus the available
+**Profiles.** The tasks come in seven profiles, `code`, `model`, `changes`, `quality`, `support`, `debug` and
+`development`: start with `--profile code`, or let the model switch with `UseProfile`. A profile serves the tools its tasks call, plus the available
 guide, resource and script-run tools. Tool hints grant
-nothing. `analysis` grants only read-only SAP tools directly. The launch's tool set and restrictions govern what a
+nothing. `code`, `model`, `changes` and `quality` grant only read-only SAP tools directly. Where a step of a task
+needs a tool of another profile, its prompt names that profile with the tools and asks for the switch there and back. The launch's tool set and restrictions govern what a
 script can call.
 The full availability
 table and custom profile settings are in [Tool profiles](ACCESS_RESTRICTIONS.md#tool-profiles).
@@ -296,7 +297,7 @@ of its routes needs — `--enable-data-tools`, the module in `rfc.allow`; a temp
 by `--allow-workaround` itself, on premise.
 `--set ro` or `rw` is no condition of its own: it counts only through the tools it serves.
 
-The groups are the kinds of work, `analysis`, `development` and `support`, and `workaround`,
+The groups are `analysis` (reading code), `development` and `support`, and `workaround`,
 which holds the scripts of the workaround guides. Today `analysis`, `development` and `workaround` hold
 scripts; `support` holds only its intro, and a group with no script is not listed.
 
@@ -2032,20 +2033,23 @@ operations (lib, every registration)    create, get, update, delete, activate, c
                                         unit_test, where_used, transport
 core | compact
 ├─ goals        <profile>-<goal>        under every profile
-│  ├─ analysis     explain-development, examine-change, write-specification, find-business-rule,
-│  │               find-enhancements, trace-field, find-reusable-api, package-overview,
-│  │               find-authorization-checks, check-data
+│  ├─ code         explain-development, write-specification, find-business-rule,
+│  │               find-enhancements, find-authorization-checks
+│  ├─ model        trace-field, find-reusable-api, package-overview, check-data
+│  ├─ changes      examine-change
+│  ├─ quality      check-quality
 │  ├─ development  write-code, build-alv-report, implement-badi, modify-standard,
 │  │               build-pdf-form, change-sapscript-form, user-exit, build-data-model,
 │  │               build-service, test-code, fix-findings, prepare-transport,
 │  │               restore-version, delete-objects, use-abapgit
 │  ├─ support      analyze-dump, analyze-execution, analyze-failing-request,
 │  │               find-message-origin, find-missing-authorization
+│  ├─ debug        debug-program
 │  └─ tiny         write-script, write-prompt, write-guide, write-profile (your own work)
 ├─ tools        workaround-<name>       under the profile `full` alone
 │                  helper-class, run-sequence, customizing, logs, texts,
 │                  field-catalog, transport-keys, version-history, class-enhancement
-└─ scripts      <group>-<name>-script   under `tiny` and `full`; under `analysis` the next three
+└─ scripts      <group>-<name>-script   under `tiny` and `full`; under `code` the next three
    ├─ analysis     explain-development, examine-change, write-specification
    │               (each its composing script), and the eight per-script prompts
    │               analysis-corpus, -where-used, -development, -call-graph,
@@ -2056,8 +2060,8 @@ core | compact
                    class-enhancement
 ```
 
-Core and compact with `--set rw --profile full`, on `onprem` with the library and the default nesting depth of 3, list 55 catalog prompts
-(28 use cases, 9 workarounds with tools, 18 scripts) where the data tools are on too, which `analysis-check-data` needs; the
+Core and compact with `--set rw --profile full`, on `onprem` with the library and the default nesting depth of 3 list, without `--allow-workaround`, 59 catalog prompts
+(36 use cases with the four of your own work, 9 workarounds with tools, 14 scripts) where the data tools are on too, which `model-check-data` needs; the
 profile `tiny` lists all but the nine. A nesting depth below 2 leaves out `analysis-write-specification-script`, whose
 script runs a composing one. A use case's prompt
 holds the goal, what you want to know or ask for, the values you give as you gave them, and the profile, in XML
@@ -2081,7 +2085,7 @@ and no library script for something the server does not serve:
 - **on `legacy`** no scripts and no workaround prompt: no code runs there;
 - **no tool a goal needs**: its prompt is not listed; where another profile is in use, by the tools
   `UseProfile` would leave the model, and a goal a script reaches needs the script run (`--set ro`: none that creates, changes or
-  deletes; without the data tools: no `analysis-check-data`); without `UseProfile`, none of a profile not in use but
+  deletes; without the data tools: no `model-check-data`); without `UseProfile`, none of a profile not in use but
   the four of your own work, which are listed under every profile where their writing tool is served;
 - **a tool or a value denied** (or script-only, for a tools prompt): a step that needs it
   is left out, a page or a row that requires it is not listed, and a tools prompt with no step left

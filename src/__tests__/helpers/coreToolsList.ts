@@ -20,7 +20,7 @@ import { repositoryRoot } from './repoRoot';
 export const MATRIX_PROFILES = [
   'full',
   'tiny',
-  'code',
+  'read-code',
   'model',
   'changes',
   'quality',

@@ -56,22 +56,30 @@ const CORE_CODE: readonly UseCaseCall[] = [
   {
     tool: 'GetLocalDefinitions',
     args: { class_name: 'ZCL_DEMO' },
-    profile: 'code',
+    profile: 'read-code',
   },
   { tool: 'GetLocalTypes', args: { class_name: 'ZCL_DEMO' } },
-  { tool: 'GetLocalMacros', args: { class_name: 'ZCL_DEMO' }, profile: 'code' },
+  {
+    tool: 'GetLocalMacros',
+    args: { class_name: 'ZCL_DEMO' },
+    profile: 'read-code',
+  },
   {
     tool: 'GetLocalTestClass',
     args: { class_name: 'ZCL_DEMO' },
-    profile: 'code',
+    profile: 'read-code',
   },
   {
     tool: 'GetInterface',
     args: { interface_name: 'ZIF_DEMO' },
-    profile: 'code',
+    profile: 'read-code',
   },
-  { tool: 'GetPackageTree', args: { package_name: 'ZDEMO' }, profile: 'code' },
-  ...belongingTo('code', [CORE_KEYWORD, CORE_DESCRIBE]),
+  {
+    tool: 'GetPackageTree',
+    args: { package_name: 'ZDEMO' },
+    profile: 'read-code',
+  },
+  ...belongingTo('read-code', [CORE_KEYWORD, CORE_DESCRIBE]),
   ...CORE_BATCH_READ,
 ];
 const COMPACT_CODE: readonly UseCaseCall[] = [
@@ -127,14 +135,14 @@ const COMPACT_CODE: readonly UseCaseCall[] = [
   {
     tool: 'HandlerRead',
     args: { object_type: 'INTERFACE', object_name: 'ZIF_DEMO' },
-    profile: 'code',
+    profile: 'read-code',
   },
   {
     tool: 'HandlerSearch',
     args: { action: 'package_tree', package_name: 'ZDEMO' },
-    profile: 'code',
+    profile: 'read-code',
   },
-  ...belongingTo('code', [COMPACT_KEYWORD, COMPACT_DESCRIBE]),
+  ...belongingTo('read-code', [COMPACT_KEYWORD, COMPACT_DESCRIBE]),
   ...COMPACT_BATCH_READ,
 ];
 
@@ -145,7 +153,7 @@ const CORE_PROGRAM_CODE: readonly UseCaseCall[] = [
   {
     tool: 'GetMainPrograms',
     args: { include_name: 'ZDEMO_F01' },
-    profile: 'code',
+    profile: 'read-code',
   },
   {
     tool: 'GetTextElements',
@@ -154,7 +162,7 @@ const CORE_PROGRAM_CODE: readonly UseCaseCall[] = [
   {
     tool: 'GetFunctionGroup',
     args: { function_group_name: 'ZDEMO' },
-    profile: 'code',
+    profile: 'read-code',
   },
   {
     tool: 'GetFunctionModule',
@@ -163,7 +171,7 @@ const CORE_PROGRAM_CODE: readonly UseCaseCall[] = [
   {
     tool: 'GetFunctionInclude',
     args: { function_group_name: 'ZDEMO', include_name: 'LZDEMOTOP' },
-    profile: 'code',
+    profile: 'read-code',
   },
 ];
 const COMPACT_PROGRAM_CODE: readonly UseCaseCall[] = [
@@ -191,7 +199,7 @@ const COMPACT_PROGRAM_CODE: readonly UseCaseCall[] = [
   {
     tool: 'HandlerRead',
     args: { object_type: 'FUNCTION_GROUP', object_name: 'ZDEMO' },
-    profile: 'code',
+    profile: 'read-code',
   },
   {
     tool: 'HandlerRead',
@@ -248,7 +256,11 @@ const CORE_TYPES: readonly UseCaseCall[] = [
     profile: 'model',
   },
   { tool: 'GetDomain', args: { domain_name: 'ZDEMO_DOM' }, profile: 'model' },
-  { tool: 'GetTypeGroup', args: { type_group_name: 'ZDEMO' }, profile: 'code' },
+  {
+    tool: 'GetTypeGroup',
+    args: { type_group_name: 'ZDEMO' },
+    profile: 'read-code',
+  },
 ];
 const COMPACT_TYPES: readonly UseCaseCall[] = [
   {
@@ -274,7 +286,7 @@ const COMPACT_TYPES: readonly UseCaseCall[] = [
   {
     tool: 'HandlerRead',
     args: { object_type: 'TYPE_GROUP', object_name: 'ZDEMO' },
-    profile: 'code',
+    profile: 'read-code',
   },
 ];
 
@@ -283,7 +295,7 @@ const CORE_TRANSACTION: readonly UseCaseCall[] = [
   {
     tool: 'GetTransaction',
     args: { transaction_name: 'ZDEMO' },
-    profile: 'code',
+    profile: 'read-code',
   },
   {
     tool: 'GetSqlQuery',
@@ -303,7 +315,7 @@ const COMPACT_TRANSACTION: readonly UseCaseCall[] = [
       object_name: 'ZDEMO',
       part: 'metadata',
     },
-    profile: 'code',
+    profile: 'read-code',
   },
   {
     tool: 'HandlerGetData',
@@ -366,14 +378,14 @@ const CORE_ENHANCEMENTS: readonly UseCaseCall[] = [
   {
     tool: 'GetEnhancements',
     args: { object_type: 'class', object_name: 'ZCL_DEMO' },
-    profile: 'code',
+    profile: 'read-code',
   },
   {
     tool: 'GetEnhancementImpl',
     args: { enhancement_spot: 'enhoxhh', enhancement_name: 'ZDEMO_ENH' },
     when: 'a source code plug-in',
     system: 'onprem',
-    profile: 'code',
+    profile: 'read-code',
   },
 ];
 /** On compact part `enhancements` of a program's, an include's or a class's read lists them. */
@@ -385,7 +397,7 @@ const COMPACT_ENHANCEMENT: UseCaseCall = {
   },
   when: 'a source code plug-in',
   system: 'onprem',
-  profile: 'code',
+  profile: 'read-code',
 };
 
 export const SUPPORT_USE_CASES: readonly UseCase[] = [
@@ -759,7 +771,7 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
       {
         tool: 'GetMessageClass',
         args: { message_class_name: 'ZDEMO' },
-        profile: 'code',
+        profile: 'read-code',
       },
       {
         tool: 'GetWhereUsed',
@@ -796,7 +808,7 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
       {
         tool: 'HandlerRead',
         args: { object_type: 'MESSAGE_CLASS', object_name: 'ZDEMO' },
-        profile: 'code',
+        profile: 'read-code',
       },
       {
         tool: 'HandlerSearch',
@@ -861,7 +873,7 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
       {
         tool: 'GetTransaction',
         args: { transaction_name: 'ZDEMO' },
-        profile: 'code',
+        profile: 'read-code',
       },
       {
         tool: 'SearchSource',
@@ -924,7 +936,7 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
           object_name: 'ZDEMO',
           part: 'metadata',
         },
-        profile: 'code',
+        profile: 'read-code',
       },
       {
         tool: 'HandlerSearch',

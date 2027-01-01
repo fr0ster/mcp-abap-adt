@@ -45,7 +45,7 @@ const TRANSPORTS: readonly Transport[] = ['stdio', 'http'];
 const PROFILES = [
   'full',
   'tiny',
-  'code',
+  'read-code',
   'model',
   'changes',
   'quality',

@@ -197,7 +197,7 @@ describe('the shipped tool profiles', () => {
     assert.deepEqual(
       [...SHIPPED_PROFILE_NAMES],
       [
-        'code',
+        'read-code',
         'model',
         'changes',
         'quality',
@@ -278,7 +278,7 @@ describe('the shipped tool profiles', () => {
         ...runTools.map((grant) => grant.split('.')[0] ?? grant),
         ...GUIDE_TOOLS,
       ]);
-      for (const name of ['code', 'model', 'changes', 'quality']) {
+      for (const name of ['read-code', 'model', 'changes', 'quality']) {
         const reading = profiles.get(name);
         assert.ok(reading, name);
         for (const run of runTools) assert.ok(reading.allow.includes(run), run);
@@ -454,7 +454,7 @@ describe('the shipped tool profiles', () => {
       'analysis-write-specification-script',
     ];
     for (const name of SHIPPED_PROFILE_NAMES) {
-      const own = name === 'code' ? scripts : [];
+      const own = name === 'read-code' ? scripts : [];
       assert.deepEqual(
         [...profilePromptNames(name)],
         [...named(name), ...OWN_WORK_PROMPTS, ...own],

@@ -1,7 +1,7 @@
 /**
  * `analysis/development.js`, live, on premise: the stdio binaries of core
  * and compact, each started from the build with `--set=rw
- * --profile=code` alone (`analysisScripts.ts`), compute the development
+ * --profile=read-code` alone (`analysisScripts.ts`), compute the development
  * of the report `PROG ZZAA_R_ADOBE_FORM` given as `root` alone, so every
  * default of the script's contract applies. Each fact is checked against a
  * direct read of a core server with the data tools:

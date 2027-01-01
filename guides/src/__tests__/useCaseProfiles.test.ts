@@ -177,7 +177,7 @@ describe('the shipped use cases', () => {
   it('are those of each profile, each with a name of its own and calls on both families', () => {
     for (const [profile, names] of [
       [
-        'code',
+        'read-code',
         [
           'explain-development',
           'write-specification',
@@ -533,7 +533,7 @@ describe('what a profile holds on one family it holds on the other', () => {
   it('the main programs of an include, the objects of a package, the keyword documentation and type groups are read', () => {
     for (const [group, core, compact] of [
       [
-        'code',
+        'read-code',
         [
           'GetMainPrograms',
           'GetPackageTree',
@@ -589,12 +589,14 @@ describe('what a profile holds on one family it holds on the other', () => {
     );
   });
 
-  it('a package is created, changed and checked in development alone, and never deleted', () => {
+  it('a package is created, changed and deleted in development alone; what reads the checks checks it', () => {
     const CHANGES = {
-      core: ['CheckPackage', 'CreatePackage', 'UpdatePackage'],
+      core: ['CreatePackage', 'DeletePackage', 'UpdatePackage'],
       compact: [
         'HandlerWrite.activate.PACKAGE',
         'HandlerWrite.create.PACKAGE',
+        'HandlerWrite.delete.PACKAGE',
+        'HandlerWrite.delete_check.PACKAGE',
         'HandlerWrite.lock.PACKAGE',
         'HandlerWrite.unlock.PACKAGE',
         'HandlerWrite.update.PACKAGE',
@@ -610,10 +612,18 @@ describe('what a profile holds on one family it holds on the other', () => {
               (grant) =>
                 grant !== read &&
                 (grant.endsWith('.PACKAGE') ||
-                  /^(Create|Update|Check|Activate|Delete)Package$/.test(grant)),
+                  /^(Create|Update|Activate|Delete)Package$/.test(grant)),
             )
             .sort(),
           group === 'development' ? CHANGES[family] : [],
+          `${family}: ${group}`,
+        );
+        // Compact's syntax check takes a package, so core's does there too.
+        assert.equal(
+          grantsOf(family, group).includes(
+            family === 'core' ? 'CheckPackage' : 'HandlerTest.syntax',
+          ),
+          ['changes', 'quality', 'development'].includes(group),
           `${family}: ${group}`,
         );
       }
@@ -631,7 +641,7 @@ describe('what a profile holds on one family it holds on the other', () => {
       ],
     };
     const EXPECTED = {
-      code: {
+      'read-code': {
         core: [
           'GetLocalDefinitions',
           'GetLocalMacros',
@@ -717,7 +727,7 @@ describe('what a profile holds on one family it holds on the other', () => {
       },
     } as const;
     for (const group of [
-      'code',
+      'read-code',
       'model',
       'changes',
       'support',
@@ -787,7 +797,7 @@ describe('what a profile holds on one family it holds on the other', () => {
     ] as const) {
       const set = TOOL_SETS[name];
       assert.ok(set);
-      for (const group of ['code', 'development'] as const) {
+      for (const group of ['read-code', 'development'] as const) {
         assert.ok(grantsOf(name, group).includes(grant), group);
         for (const systemType of SYSTEM_KINDS) {
           const allow = shippedProfiles(await viewOf(set, { systemType })).get(
@@ -849,9 +859,9 @@ describe('the use cases of development', () => {
     }
   });
 
-  it('a deletion and abapGit go by script, and no other use case grants their writes', () => {
+  it('abapGit goes by script, and no other use case grants its writes', () => {
     for (const useCase of DEVELOPMENT) {
-      const byScript = ['delete-objects', 'use-abapgit'].includes(useCase.name);
+      const byScript = useCase.name === 'use-abapgit';
       for (const { name } of FAMILIES) {
         if (byScript) {
           assert.ok(
@@ -863,12 +873,7 @@ describe('the use cases of development', () => {
     }
     for (const { name } of FAMILIES) {
       assert.deepEqual(
-        profileOf(name).filter(
-          (grant) =>
-            grant.startsWith('Delete') ||
-            grant.startsWith('HandlerDelet') ||
-            grant.includes('AbapGit'),
-        ),
+        profileOf(name).filter((grant) => grant.includes('AbapGit')),
         [],
         name,
       );

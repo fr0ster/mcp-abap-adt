@@ -17,7 +17,7 @@ import type { UseCaseProfile } from './profileNames.js';
 export const CORE_PROFILES: Readonly<
   Record<Exclude<UseCaseProfile, 'development'>, readonly string[]>
 > = {
-  code: [
+  'read-code': [
     'CreateReadEnvelope',
     'DescribeByList',
     'DiscardReadEnvelope',
@@ -91,7 +91,20 @@ export const CORE_PROFILES: Readonly<
     'SearchSource',
   ],
   changes: [
+    'CheckBehaviorDefinition',
+    'CheckClass',
+    'CheckDataElement',
+    'CheckDdl',
+    'CheckDomain',
+    'CheckFunctionGroup',
+    'CheckFunctionModule',
+    'CheckInterface',
+    'CheckMetadataExtension',
+    'CheckPackage',
     'CheckProgram',
+    'CheckStructure',
+    'CheckTable',
+    'CheckTableType',
     'CreateReadEnvelope',
     'DiscardReadEnvelope',
     'ExecuteReadEnvelope',
@@ -121,12 +134,18 @@ export const CORE_PROFILES: Readonly<
   quality: [
     'CheckBehaviorDefinition',
     'CheckClass',
+    'CheckDataElement',
     'CheckDdl',
+    'CheckDomain',
+    'CheckFunctionGroup',
     'CheckFunctionModule',
     'CheckInterface',
+    'CheckMetadataExtension',
+    'CheckPackage',
     'CheckProgram',
     'CheckStructure',
     'CheckTable',
+    'CheckTableType',
     'CreateReadEnvelope',
     'DescribeByList',
     'DiscardReadEnvelope',

@@ -122,7 +122,7 @@ const promptNamesOf = (profile: string): string[] =>
 const USER = 'SWITCH_USER';
 const PASSWORD = 'switch-password';
 /** A profile with a tool the other has not. */
-const BIG = 'code';
+const BIG = 'read-code';
 /** The other profile. */
 const SMALL = 'support';
 /** A tool of the first profile and not of the other. */
@@ -1317,7 +1317,7 @@ describe('choose-profile', () => {
   it('renders exactly the profiles given, grouped, with both branches, "something else" and the wait', () => {
     const text = chooseProfileText(
       [
-        { name: 'code', purpose: 'Understand code.', origin: 'shipped' },
+        { name: 'read-code', purpose: 'Understand code.', origin: 'shipped' },
         { name: 'mine', origin: 'configured' },
         { name: 'support', purpose: 'purpose of support', origin: 'shipped' },
         { name: 'tiny', purpose: 'purpose of tiny', origin: 'shipped' },
@@ -1329,11 +1329,11 @@ describe('choose-profile', () => {
         { name: 'by the work/x', origin: 'configured' },
         { name: 'any task, by scripts/y', origin: 'configured' },
       ],
-      'code',
+      'read-code',
       { runTool: 'RunScript', findTool: true, longSession: false },
     );
     assert.deepEqual(listedProfiles(text), [
-      'code',
+      'read-code',
       'support',
       'mine',
       'team/reads',
@@ -1357,7 +1357,7 @@ describe('choose-profile', () => {
       );
     };
     // What a profile is decides its section, whatever its name says.
-    assert.deepEqual(under('by the work:'), ['code', 'support']);
+    assert.deepEqual(under('by the work:'), ['read-code', 'support']);
     assert.deepEqual(under('any task, by scripts:'), ['tiny']);
     assert.deepEqual(under("this server's configuration:"), [
       'mine',
@@ -1365,9 +1365,9 @@ describe('choose-profile', () => {
       'by the work/x',
       'any task, by scripts/y',
     ]);
-    assert.ok(lines.includes('- `code` — Understand code.'));
+    assert.ok(lines.includes('- `read-code` — Understand code.'));
     assert.ok(lines.includes('- `team/reads` — Read what the team keeps.'));
-    assert.ok(text.includes('served at the start: `code`'));
+    assert.ok(text.includes('served at the start: `read-code`'));
     assert.ok(text.includes('ask which of these fits their work'));
     assert.ok(text.includes('the one or two profiles that fit it best'));
     assert.ok(text.includes("something else — describe it, or let's discuss"));

@@ -47,7 +47,7 @@ and that `FindTool` follows the switch.
 
 Beside the operation prompts, the guides provider offers a prompt per use case of the shipped profiles and per use case of your own work, per workaround and per library script. [Your own prompts](OWN_PROFILES_PROMPTS_GUIDES.md#a-prompt) follow them. Without the guides (`--guides off`, a plain registration, an embedder without the guides provider) no catalog prompt is listed: the operation prompts with `--tool-prompts=on`, your own, and `choose-profile` where `UseProfile` is served.
 
-- **Use cases** — `<profile>-<use case>` (`code-explain-development`, `support-analyze-dump`): the goal, the values you give, each passed on as you wrote it, and the profile whose tools reach the goal, in the sections `<goal>`, `<arguments>` and `<profile>`. What you want to know (`purpose`) or ask for (`request`) is stated with the goal. Where another profile is in use the text asks for the switch with `UseProfile` first; under `--profile full` it names no profile. Getting a prompt changes nothing on the server. A required argument that is blank, or none of those of which one is needed, is refused by name (`<prompt>: give a or b.`). Listed on every set, where a tool its goal needs is served: on `--set ro` none that creates, changes or deletes; and, where `UseProfile` is not served, only those of the profile in use. The text does not say which tools to call or in which order: it says what a good answer holds, and the profile and the guides give the means. Where the task reads many objects or much code, the section `<guides>` names the guide on [reading much](GUIDES_AND_LIBRARY.md#the-guides), where that guide is served.
+- **Use cases** — `<profile>-<use case>` (`read-code-explain-development`, `support-analyze-dump`): the goal, the values you give, each passed on as you wrote it, and the profile whose tools reach the goal, in the sections `<goal>`, `<arguments>` and `<profile>`. What you want to know (`purpose`) or ask for (`request`) is stated with the goal. Where another profile is in use the text asks for the switch with `UseProfile` first; under `--profile full` it names no profile. Getting a prompt changes nothing on the server. A required argument that is blank, or none of those of which one is needed, is refused by name (`<prompt>: give a or b.`). Listed on every set, where a tool its goal needs is served: on `--set ro` none that creates, changes or deletes; and, where `UseProfile` is not served, only those of the profile in use. The text does not say which tools to call or in which order: it says what a good answer holds, and the profile and the guides give the means. Where the task reads many objects or much code, the section `<guides>` names the guide on [reading much](GUIDES_AND_LIBRARY.md#the-guides), where that guide is served.
 - **Your own work** — `tiny-write-script`, `tiny-write-prompt`, `tiny-write-guide`, `tiny-write-profile`: a document of your own written and stored, a new one or, with `uri`, a change of a stored one (`uri` only where `ReadResource` and `DiscardResource` are served too). The goal states the format, the call that writes it, the scopes this server keeps it in, how a stored one is changed (a copy in the scope of the old one, and nothing is discarded where the store does not take that kind there; a prompt or a profile written for the other family's tools is left alone, since this server could not write it again) and an example. The example names only calls that this server serves to scripts: who uses each of the objects given, in parallel, the lists stored and their counts and URIs answered, or, where that is not served (`legacy`, a denied call), the stored texts; where those are denied too there is none. Listed under every profile, where the writing call is served there or after a switch to `tiny` and the server keeps the kind; the text asks for `--profile tiny`'s tools with `UseProfile` only where the profile in use lacks one it needs.
 - **Workarounds, with tools** — `workaround-<name>` (`workaround-logs`): the steps of the guide `mcp-abap://guide/workaround/<name>` the model takes with the tools it calls itself, every tool named one the model is served (a tool only scripts may call is left out, and so is a step that needs one) and no script at all — a step the page words as work inside a script (`In one script: …`) is left out; listed only where one of its steps can be taken. Listed on core and compact, not on tiny (whose model calls no such tool), and there under `--profile full` alone. Its arguments are the subject the page starts from, in its own words.
 - **Scripts** — `<group>-<name>-script` (`analysis-examine-change-script`, `workaround-logs-script`): the script route alone: one run of a library script, by its URI (`RunScript`, compact `HandlerScript` `run`), what the run does, what follows it (the composing analysis scripts: the excerpt script on the corpus index the run answered) and the read notes — never the steps of the workaround, which the script takes. On tiny, whose model calls no ABAP tool, the workaround's steps that need a tool are kept, worded as calls inside a script of the model's own, where a script may call that tool. `analysis-explain-development-script` and `analysis-examine-change-script` run a composing script and are listed only where a script may run a script; `analysis-write-specification-script` runs one that runs a composing script and is listed only where the nesting depth is at least 2; the workarounds with a script run it, each listed only where one of its script's ways of reading is given ([What a run does here](GUIDES_AND_LIBRARY.md#the-script-library)). Beside them, the eight per-script prompts `analysis-<script>`, one run of each analysis script. Listed on core, compact and tiny, under `tiny` and `full`, and under `analysis` its three composing ones and under `support` `support-script-generation-script`, under no other profile; and only where the model can run a script by its URI and code runs on the system (not on `legacy`, where nothing runs code through ADT: no scripts prompt and no library script is listed there).
@@ -63,14 +63,14 @@ Any other value is refused `<prompt>: client is one of claude, codex, antigravit
 
 ### Goals
 
-#### `code-explain-development`
+#### `read-code-explain-development`
 
 Explain a development.
 
 - `object` (required): What to explain, by its type and name: a program, a class, a BAdI, an enhancement, a view, a service binding or another object.
 - `purpose`: What you want to know, in your own words: how the total is computed, who uses it. Not given, the whole task is answered.
 
-#### `code-write-specification`
+#### `read-code-write-specification`
 
 Write a specification.
 
@@ -79,7 +79,7 @@ Write a specification.
 - `transport`: The transport request whose objects are specified.
 - `kind`: A functional or a technical specification.
 
-#### `code-find-business-rule`
+#### `read-code-find-business-rule`
 
 Find a business rule.
 
@@ -87,7 +87,7 @@ Find a business rule.
 - `package`: The package whose source is searched.
 - `object`: An object you suspect, by its type and name.
 
-#### `code-find-enhancements`
+#### `read-code-find-enhancements`
 
 Find the enhancements and BAdIs of a process.
 
@@ -95,7 +95,7 @@ Find the enhancements and BAdIs of a process.
 - `package`: The package of the process whose source is searched for BAdI calls.
 - `class`: A class of the process whose enhancements you want.
 
-#### `code-find-authorization-checks`
+#### `read-code-find-authorization-checks`
 
 Which authorizations the code checks.
 
@@ -599,11 +599,11 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `unit_test` - `object_type`: `class`, `program`, `function_group`, `function_module`, `ddl`, `package`; `include_subpackages`: `true`, `false`
 - `where_used` - `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `function_module`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`, `text_elements`; `container`: `program`, `function_group`
 - `transport` - `action`: `create`, `create_task`, `list`, `get`, `objects`, `log`, `add_object`, `remove_object`, `move_objects`, `sort_compress`; `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`
-- `code-explain-development`
-- `code-write-specification`
-- `code-find-business-rule`
-- `code-find-enhancements`
-- `code-find-authorization-checks`
+- `read-code-explain-development`
+- `read-code-write-specification`
+- `read-code-find-business-rule`
+- `read-code-find-enhancements`
+- `read-code-find-authorization-checks`
 - `model-trace-field`
 - `model-find-reusable-api`
 - `model-package-overview`
@@ -665,11 +665,11 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `unit_test` - `object_type`: `class`, `program`, `function_group`, `function_module`, `ddl`, `package`; `include_subpackages`: `true`, `false`
 - `where_used` - `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `function_module`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`, `text_elements`; `container`: `program`, `function_group`
 - `transport` - `action`: `list`, `get`, `objects`, `log`
-- `code-explain-development`
-- `code-write-specification`
-- `code-find-business-rule`
-- `code-find-enhancements`
-- `code-find-authorization-checks`
+- `read-code-explain-development`
+- `read-code-write-specification`
+- `read-code-find-business-rule`
+- `read-code-find-enhancements`
+- `read-code-find-authorization-checks`
 - `model-trace-field`
 - `model-find-reusable-api`
 - `model-package-overview`
@@ -712,11 +712,11 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `unit_test` - `object_type`: `class`, `program`, `function_group`, `function_module`, `ddl`, `package`; `include_subpackages`: `true`, `false`
 - `where_used` - `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `function_module`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`, `text_elements`; `container`: `program`, `function_group`
 - `transport` - `action`: `create`, `create_task`, `list`, `get`, `objects`, `log`, `add_object`, `remove_object`, `move_objects`, `sort_compress`; `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`
-- `code-explain-development`
-- `code-write-specification`
-- `code-find-business-rule`
-- `code-find-enhancements`
-- `code-find-authorization-checks`
+- `read-code-explain-development`
+- `read-code-write-specification`
+- `read-code-find-business-rule`
+- `read-code-find-enhancements`
+- `read-code-find-authorization-checks`
 - `model-trace-field`
 - `model-find-reusable-api`
 - `model-package-overview`
@@ -773,11 +773,11 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 
 ### `mcp-abap-adt --set rw --profile tiny`, `mcp-abap-adt-http --set rw --profile tiny`
 
-- `code-explain-development`
-- `code-write-specification`
-- `code-find-business-rule`
-- `code-find-enhancements`
-- `code-find-authorization-checks`
+- `read-code-explain-development`
+- `read-code-write-specification`
+- `read-code-find-business-rule`
+- `read-code-find-enhancements`
+- `read-code-find-authorization-checks`
 - `model-trace-field`
 - `model-find-reusable-api`
 - `model-package-overview`
@@ -825,11 +825,11 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 
 ### `mcp-abap-adt --set ro --profile tiny`, `mcp-abap-adt-http --set ro --profile tiny`
 
-- `code-explain-development`
-- `code-write-specification`
-- `code-find-business-rule`
-- `code-find-enhancements`
-- `code-find-authorization-checks`
+- `read-code-explain-development`
+- `read-code-write-specification`
+- `read-code-find-business-rule`
+- `read-code-find-enhancements`
+- `read-code-find-authorization-checks`
 - `model-trace-field`
 - `model-find-reusable-api`
 - `model-package-overview`
@@ -872,11 +872,11 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `unit_test` - `object_type`: `class`, `program`, `function_group`, `function_module`, `ddl`, `package`; `include_subpackages`: `true`, `false`
 - `where_used` - `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `function_module`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`, `text_elements`; `container`: `program`, `function_group`
 - `transport` - `action`: `create`, `create_task`, `list`, `get`, `objects`, `log`, `add_object`, `remove_object`, `move_objects`, `sort_compress`; `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`
-- `code-explain-development`
-- `code-write-specification`
-- `code-find-business-rule`
-- `code-find-enhancements`
-- `code-find-authorization-checks`
+- `read-code-explain-development`
+- `read-code-write-specification`
+- `read-code-find-business-rule`
+- `read-code-find-enhancements`
+- `read-code-find-authorization-checks`
 - `model-trace-field`
 - `model-find-reusable-api`
 - `model-package-overview`
@@ -948,11 +948,11 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `unit_test` - `object_type`: `class`, `program`, `function_group`, `function_module`, `ddl`, `package`; `include_subpackages`: `true`, `false`
 - `where_used` - `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `function_module`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`, `text_elements`; `container`: `program`, `function_group`
 - `transport` - `action`: `create`, `create_task`, `list`, `get`, `objects`, `log`, `add_object`, `remove_object`, `move_objects`, `sort_compress`; `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`
-- `code-explain-development`
-- `code-write-specification`
-- `code-find-business-rule`
-- `code-find-enhancements`
-- `code-find-authorization-checks`
+- `read-code-explain-development`
+- `read-code-write-specification`
+- `read-code-find-business-rule`
+- `read-code-find-enhancements`
+- `read-code-find-authorization-checks`
 - `model-trace-field`
 - `model-find-reusable-api`
 - `model-package-overview`
@@ -1026,11 +1026,11 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `unit_test` - `object_type`: `class`, `program`, `function_group`, `function_module`, `ddl`, `package`; `include_subpackages`: `true`, `false`
 - `where_used` - `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `function_module`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`, `text_elements`; `container`: `program`, `function_group`
 - `transport` - `action`: `create`, `create_task`, `list`, `get`, `objects`, `log`, `add_object`, `remove_object`, `move_objects`, `sort_compress`; `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`
-- `code-explain-development`
-- `code-write-specification`
-- `code-find-business-rule`
-- `code-find-enhancements`
-- `code-find-authorization-checks`
+- `read-code-explain-development`
+- `read-code-write-specification`
+- `read-code-find-business-rule`
+- `read-code-find-enhancements`
+- `read-code-find-authorization-checks`
 - `model-trace-field`
 - `model-find-reusable-api`
 - `model-package-overview`
@@ -1079,11 +1079,11 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `unit_test` - `object_type`: `class`, `program`, `function_group`, `function_module`, `ddl`, `package`; `include_subpackages`: `true`, `false`
 - `where_used` - `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `function_module`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`, `text_elements`; `container`: `program`, `function_group`
 - `transport` - `action`: `list`, `get`, `objects`, `log`
-- `code-explain-development`
-- `code-write-specification`
-- `code-find-business-rule`
-- `code-find-enhancements`
-- `code-find-authorization-checks`
+- `read-code-explain-development`
+- `read-code-write-specification`
+- `read-code-find-business-rule`
+- `read-code-find-enhancements`
+- `read-code-find-authorization-checks`
 - `model-trace-field`
 - `model-find-reusable-api`
 - `model-package-overview`
@@ -1125,11 +1125,11 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `unit_test` - `object_type`: `class`, `program`, `function_group`, `function_module`, `ddl`, `package`; `include_subpackages`: `true`, `false`
 - `where_used` - `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `function_module`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`, `text_elements`; `container`: `program`, `function_group`
 - `transport` - `action`: `create`, `create_task`, `list`, `get`, `objects`, `log`, `add_object`, `remove_object`, `move_objects`, `sort_compress`; `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`
-- `code-explain-development`
-- `code-write-specification`
-- `code-find-business-rule`
-- `code-find-enhancements`
-- `code-find-authorization-checks`
+- `read-code-explain-development`
+- `read-code-write-specification`
+- `read-code-find-business-rule`
+- `read-code-find-enhancements`
+- `read-code-find-authorization-checks`
 - `model-trace-field`
 - `model-find-reusable-api`
 - `model-package-overview`
@@ -1173,11 +1173,11 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 
 ### `mcp-abap-adt --set rw --profile tiny`, `mcp-abap-adt-http --set rw --profile tiny`
 
-- `code-explain-development`
-- `code-write-specification`
-- `code-find-business-rule`
-- `code-find-enhancements`
-- `code-find-authorization-checks`
+- `read-code-explain-development`
+- `read-code-write-specification`
+- `read-code-find-business-rule`
+- `read-code-find-enhancements`
+- `read-code-find-authorization-checks`
 - `model-trace-field`
 - `model-find-reusable-api`
 - `model-package-overview`
@@ -1219,11 +1219,11 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 
 ### `mcp-abap-adt --set ro --profile tiny`, `mcp-abap-adt-http --set ro --profile tiny`
 
-- `code-explain-development`
-- `code-write-specification`
-- `code-find-business-rule`
-- `code-find-enhancements`
-- `code-find-authorization-checks`
+- `read-code-explain-development`
+- `read-code-write-specification`
+- `read-code-find-business-rule`
+- `read-code-find-enhancements`
+- `read-code-find-authorization-checks`
 - `model-trace-field`
 - `model-find-reusable-api`
 - `model-package-overview`
@@ -1267,11 +1267,11 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `unit_test` - `object_type`: `class`, `program`, `function_group`, `function_module`, `ddl`, `package`; `include_subpackages`: `true`, `false`
 - `where_used` - `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `function_module`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`, `text_elements`; `container`: `program`, `function_group`
 - `transport` - `action`: `create`, `create_task`, `list`, `get`, `objects`, `log`, `add_object`, `remove_object`, `move_objects`, `sort_compress`; `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`
-- `code-explain-development`
-- `code-write-specification`
-- `code-find-business-rule`
-- `code-find-enhancements`
-- `code-find-authorization-checks`
+- `read-code-explain-development`
+- `read-code-write-specification`
+- `read-code-find-business-rule`
+- `read-code-find-enhancements`
+- `read-code-find-authorization-checks`
 - `model-trace-field`
 - `model-find-reusable-api`
 - `model-package-overview`
@@ -1325,11 +1325,11 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `unit_test` - `object_type`: `class`, `program`, `function_group`, `function_module`, `ddl`, `package`; `include_subpackages`: `true`, `false`
 - `where_used` - `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `function_module`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`, `text_elements`; `container`: `program`, `function_group`
 - `transport` - `action`: `list`, `get`, `objects`, `log`
-- `code-explain-development`
-- `code-write-specification`
-- `code-find-business-rule`
-- `code-find-enhancements`
-- `code-find-authorization-checks`
+- `read-code-explain-development`
+- `read-code-write-specification`
+- `read-code-find-business-rule`
+- `read-code-find-enhancements`
+- `read-code-find-authorization-checks`
 - `model-trace-field`
 - `model-find-reusable-api`
 - `model-package-overview`
@@ -1371,11 +1371,11 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 - `unit_test` - `object_type`: `class`, `program`, `function_group`, `function_module`, `ddl`, `package`; `include_subpackages`: `true`, `false`
 - `where_used` - `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `function_module`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`, `text_elements`; `container`: `program`, `function_group`
 - `transport` - `action`: `create`, `create_task`, `list`, `get`, `objects`, `log`, `add_object`, `remove_object`, `move_objects`, `sort_compress`; `object_type`: `class`, `interface`, `program`, `include`, `function_group`, `package`, `ddl`, `table`, `structure`, `table_type`, `domain`, `data_element`, `behavior_definition`, `metadata_extension`, `service_definition`, `service_binding`
-- `code-explain-development`
-- `code-write-specification`
-- `code-find-business-rule`
-- `code-find-enhancements`
-- `code-find-authorization-checks`
+- `read-code-explain-development`
+- `read-code-write-specification`
+- `read-code-find-business-rule`
+- `read-code-find-enhancements`
+- `read-code-find-authorization-checks`
 - `model-trace-field`
 - `model-find-reusable-api`
 - `model-package-overview`
@@ -1424,11 +1424,11 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 
 ### `mcp-abap-adt --set rw --profile tiny`, `mcp-abap-adt-http --set rw --profile tiny`
 
-- `code-explain-development`
-- `code-write-specification`
-- `code-find-business-rule`
-- `code-find-enhancements`
-- `code-find-authorization-checks`
+- `read-code-explain-development`
+- `read-code-write-specification`
+- `read-code-find-business-rule`
+- `read-code-find-enhancements`
+- `read-code-find-authorization-checks`
 - `model-trace-field`
 - `model-find-reusable-api`
 - `model-package-overview`
@@ -1475,11 +1475,11 @@ Reads a SAPscript form whole — header, pages, windows with their placement, pa
 
 ### `mcp-abap-adt --set ro --profile tiny`, `mcp-abap-adt-http --set ro --profile tiny`
 
-- `code-explain-development`
-- `code-write-specification`
-- `code-find-business-rule`
-- `code-find-enhancements`
-- `code-find-authorization-checks`
+- `read-code-explain-development`
+- `read-code-write-specification`
+- `read-code-find-business-rule`
+- `read-code-find-enhancements`
+- `read-code-find-authorization-checks`
 - `model-trace-field`
 - `model-find-reusable-api`
 - `model-package-overview`

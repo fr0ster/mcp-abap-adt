@@ -1,8 +1,8 @@
 /**
  * What the live suites of the analysis library scripts share
  * (`script-library/scripts/analysis/{core,compact}/`): the stdio binary of
- * either set started from the build as the `code` profile serves it
- * (`--set=rw --profile=code`, no data tools, no helper classes: every
+ * either set started from the build as the `read-code` profile serves it
+ * (`--set=rw --profile=read-code`, no data tools, no helper classes: every
  * analysis script reads ADT alone), a script run by its library URI to its
  * end, the resources it wrote read back, the direct reads its facts are
  * checked against (on a core server with the data tools,
@@ -59,7 +59,7 @@ export function analysisUri(name: string): string {
   return `mcp-abap://library/analysis/${name}.js`;
 }
 
-/** The stdio binary of `binary` on the configured destination, `--set=rw --profile=code`, nothing else. */
+/** The stdio binary of `binary` on the configured destination, `--set=rw --profile=read-code`, nothing else. */
 export async function startAnalysisServer(
   binary: Binary,
 ): Promise<ScriptServer> {
@@ -69,7 +69,7 @@ export async function startAnalysisServer(
       binaryPath('stdio', binary === 'core' ? 'full' : 'compact'),
       '--system-type=onprem',
       '--set=rw',
-      '--profile=code',
+      '--profile=read-code',
       ...destinationArgs(getHardModeConfig(config), config),
     ],
     env: childEnvironment(),

@@ -55,7 +55,7 @@ compact tool set, onprem an ECC or S/4HANA system, cloud SAP BTP ABAP Cloud. Wha
 **Work with agents**
 - **MCP prompts**: with the guides, the prompt catalog — prompts that state a goal and name the profile it needs, one per workaround and one per library script — that a client shows as slash commands; with `--tool-prompts=on` (off by default since 26.6.0) also nine operation prompts — `create`, `get`, `update`, `delete`, `activate`, `check`, `unit_test`, `where_used`, `transport` — each answering the tools to call in order, on onprem and cloud — [MCP Prompts](docs/user-guide/PROMPTS.md).
 - **Guides and the script library** (new in 26.6.0): every binary serves guides on what to call and how (`mcp-abap://guide/…`) and a library of ready scripts the model runs by their URI (`mcp-abap://library/…`), found through `ListResources` and the server's instructions; `--script-library=off` hides the library and `--guides=off` the guides — [Guides and the script library](docs/user-guide/GUIDES_AND_LIBRARY.md).
-- **Tool profiles** (new in 26.6.0) select the tools of one kind of work: `code`, `model`, `changes`, `quality`, `support`, `debug` or `development`. Start with `--profile code`, for example. The set and the access lists govern what scripts can call. [Tool profiles](docs/user-guide/ACCESS_RESTRICTIONS.md#tool-profiles).
+- **Tool profiles** (new in 26.6.0) select the tools of one kind of work: `read-code`, `model`, `changes`, `quality`, `support`, `debug` or `development`. Start with `--profile read-code`, for example. The set and the access lists govern what scripts can call. [Tool profiles](docs/user-guide/ACCESS_RESTRICTIONS.md#tool-profiles).
 - **Your own profiles, prompts and guides** (new in 26.6.0), kept in the server and written by the model on request — [Your own profiles, prompts and guides](docs/user-guide/OWN_PROFILES_PROMPTS_GUIDES.md).
 - **Terse answers**: every tool answers what the next call needs — TSV for a list, every row answered — and `detail` (`terse`, `medium`, `full`, `raw`) chooses the reading before the call — [Answers](#answers).
 - **Batch mode**: record independent calls and send them to SAP together in one ADT batch request (compact binaries) — [Batch Mode](docs/user-guide/BATCH_MODE.md).
@@ -227,7 +227,7 @@ object, and the model works through scripts.
 
 ```bash
 mcp-abap-adt --mcp=TRIAL --system-type=cloud --set rw                               # development objects may be changed
-mcp-abap-adt --mcp=TRIAL --system-type=cloud --profile code                         # the tools of one kind of work
+mcp-abap-adt --mcp=TRIAL --system-type=cloud --profile read-code                    # the tools of one kind of work
 mcp-abap-adt --mcp=TRIAL --system-type=cloud --set rw --profile full                # every tool in the model's list
 ```
 

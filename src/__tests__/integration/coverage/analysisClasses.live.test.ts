@@ -1,6 +1,6 @@
 /**
  * `analysis/classes.js`, live, on premise: the stdio binaries of core and
- * compact, each started from the build with `--set=rw --profile=code`
+ * compact, each started from the build with `--set=rw --profile=read-code`
  * alone (`analysisScripts.ts`), read three classes — `ZCL_ZAA_DEVICE_FACTORY`
  * (an interface), `ZCL_ZAA_KEYBOARD` (a superclass) and SAP's
  * `CL_ABAP_TYPEDESCR` (attributes, constants, types, an abstract method).

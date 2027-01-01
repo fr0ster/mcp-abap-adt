@@ -16,13 +16,19 @@
   "GetBackgroundRun",
   "ListBackgroundRuns",
   "DiscardBackgroundRun",
+  "CheckTableType",
   "GetClass",
   "GetProgram",
   "GetFunctionModule",
   "CheckBehaviorDefinition",
   "CheckClass",
+  "CheckDataElement",
+  "CheckDomain",
+  "CheckFunctionGroup",
   "CheckFunctionModule",
   "CheckInterface",
+  "CheckMetadataExtension",
+  "CheckPackage",
   "CheckProgram",
   "CheckStructure",
   "CheckTable",
@@ -129,6 +135,11 @@
    "inputSchema": "29f27c7e4c94bf74d07244b69ef2f6c00943a3b8b77baaf6b0b8111c9044a986",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
+  "CheckTableType": {
+   "description": "bced411901eef7c15dbefbb8b14ae974854df34789eae13c04f73938add66558",
+   "inputSchema": "054ddaa5d6882988c49609868cf2a32c3fb01d4680b1a1fd2a7a376cdbdc4325",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
   "GetClass": {
    "description": "29d30381fb8e25d50084fef128e0224633d7f7106b3e02fd69f6fc4063054236",
    "inputSchema": "7c6f4d1282f9655c99b9b03153a96e6d5523345e830e4f06e1d72ab3ead95469",
@@ -154,6 +165,21 @@
    "inputSchema": "a0856847bf282d644bae1b3650b4117e2f16bf5be413890c6dabe596df5d2ae6",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
+  "CheckDataElement": {
+   "description": "6997321fe59c47854e5dc75677bb837b1ab6317ccf82b53192280d75a7df4760",
+   "inputSchema": "b1865978c6d2411387d1e994071ec1529f40644718478b4883dcb8aefdbafb04",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "CheckDomain": {
+   "description": "9b3cf1362f9879ad2208aa48f4df15f87061f5c5b4bddb94704f8b165eba9c1d",
+   "inputSchema": "498e2ff7032ce1ca22df7604d570f5b953334cc680bceee88caabcc8daf78b90",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "CheckFunctionGroup": {
+   "description": "0d257955b7cdeae3e78b0919100d25f03ef4df91f061f02327ce18bfe3e36c30",
+   "inputSchema": "4a70eb6d4a8fbbfbc15703a63c91f26a539f49093b592015cda09cb2e3874d0a",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
   "CheckFunctionModule": {
    "description": "b873137c6267d3267a1787df3d14aaae1be87cd2efdbce155dd804781cf0cba9",
    "inputSchema": "584caff04a72518c74f72a5e0deedec44a86b2fce545d63d3e48a3ee523cb6c7",
@@ -162,6 +188,16 @@
   "CheckInterface": {
    "description": "9a90f79c57ac4b4d8a287928b62fe164bd0c86a8ab3d4e0dad4339ee811c59e3",
    "inputSchema": "3fd53c59814c132e1d3f5278915c03fdc6d613eac5109cc0cad76972af66a0a1",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "CheckMetadataExtension": {
+   "description": "2c0c6c02ebd81d8a34046b28a853fa3ad13280beba9c49ef04f3f4bdf0a10eec",
+   "inputSchema": "8fbe503f14d29f21ac9ff77fe9b55e9c64ff49c4968a6c36d4b51832ca08d2e1",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "CheckPackage": {
+   "description": "fa29f5c0c89837cf656107c34d7ac88e4a86c8f74aed934e49182fc5f61bf35d",
+   "inputSchema": "276aa0b74caf6dc6c588a43ed7dc18038ef5155ea742c59b3817fc2c756ca41f",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "CheckProgram": {
@@ -280,7 +316,7 @@
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "UseProfile": {
-   "description": "d07e36e33039bab4c4fecbfa4c57c00072aeec631253a51381588cd78516c8ba",
+   "description": "ac24adbe44c4a01e7f4ee0964f00b174300cfa262281b44b1379f3c6693151c2",
    "inputSchema": "044eaa7cba25a41c96bc778ddfd06e831fe620c7c59e5a7ae18ca22a364c73a2",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   }

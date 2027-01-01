@@ -94,7 +94,6 @@ export const CHANGES_USE_CASES: readonly UseCase[] = [
           source_code: '<the whole planned source of the class>',
         },
         when: 'a planned change',
-        profile: 'quality',
       },
       {
         tool: 'GetWhereUsed',
@@ -110,7 +109,7 @@ export const CHANGES_USE_CASES: readonly UseCase[] = [
           interface_name: 'ZIF_DEMO',
           version: 'active',
         },
-        profile: 'code',
+        profile: 'read-code',
       },
       {
         tool: 'CheckInterface',
@@ -118,7 +117,6 @@ export const CHANGES_USE_CASES: readonly UseCase[] = [
           interface_name: 'ZIF_DEMO',
           version: 'inactive',
         },
-        profile: 'quality',
       },
       {
         tool: 'GetProgram',
@@ -149,7 +147,6 @@ export const CHANGES_USE_CASES: readonly UseCase[] = [
           function_group_name: 'ZDEMO',
           version: 'inactive',
         },
-        profile: 'quality',
       },
       {
         tool: 'GetDdl',
@@ -165,7 +162,6 @@ export const CHANGES_USE_CASES: readonly UseCase[] = [
           ddl_name: 'ZI_DEMO',
           version: 'inactive',
         },
-        profile: 'quality',
       },
       {
         tool: 'GetBehaviorDefinition',
@@ -181,7 +177,6 @@ export const CHANGES_USE_CASES: readonly UseCase[] = [
           name: 'ZI_DEMO',
           version: 'inactive',
         },
-        profile: 'quality',
       },
       {
         tool: 'GetTable',
@@ -197,7 +192,6 @@ export const CHANGES_USE_CASES: readonly UseCase[] = [
           table_name: 'ZDEMO_TAB',
           version: 'inactive',
         },
-        profile: 'quality',
       },
       {
         tool: 'GetStructure',
@@ -213,7 +207,6 @@ export const CHANGES_USE_CASES: readonly UseCase[] = [
           structure_name: 'ZDEMO_S',
           version: 'inactive',
         },
-        profile: 'quality',
       },
       {
         tool: 'ListATCResults',
@@ -322,7 +315,7 @@ export const CHANGES_USE_CASES: readonly UseCase[] = [
           object_type: 'program',
           include_nested: true,
         },
-        profile: 'code',
+        profile: 'read-code',
       },
       {
         tool: 'GetDataElement',
@@ -344,29 +337,29 @@ export const CHANGES_USE_CASES: readonly UseCase[] = [
       {
         tool: 'GetMainPrograms',
         args: { include_name: 'ZDEMO_F01' },
-        profile: 'code',
+        profile: 'read-code',
       },
       {
         tool: 'GetLocalDefinitions',
         args: { class_name: 'ZCL_DEMO', version: 'inactive' },
-        profile: 'code',
+        profile: 'read-code',
       },
       {
         tool: 'GetLocalTypes',
         args: { class_name: 'ZCL_DEMO', version: 'inactive' },
-        profile: 'code',
+        profile: 'read-code',
       },
       {
         tool: 'GetLocalMacros',
         args: { class_name: 'ZCL_DEMO', version: 'inactive' },
-        profile: 'code',
+        profile: 'read-code',
       },
       {
         tool: 'GetLocalTestClass',
         args: { class_name: 'ZCL_DEMO', version: 'inactive' },
-        profile: 'code',
+        profile: 'read-code',
       },
-      ...belongingTo('code', [CORE_DESCRIBE]),
+      ...belongingTo('read-code', [CORE_DESCRIBE]),
       ...CORE_BATCH_READ,
     ],
     compact: [
@@ -410,7 +403,7 @@ export const CHANGES_USE_CASES: readonly UseCase[] = [
           object_name: 'ZIF_DEMO',
           version: 'active',
         },
-        profile: 'code',
+        profile: 'read-code',
       },
       {
         tool: 'HandlerTest',
@@ -429,7 +422,7 @@ export const CHANGES_USE_CASES: readonly UseCase[] = [
           part: 'enhancements',
           include_nested: true,
         },
-        profile: 'code',
+        profile: 'read-code',
       },
       {
         tool: 'HandlerTest',
@@ -661,7 +654,7 @@ export const CHANGES_USE_CASES: readonly UseCase[] = [
           version: 'inactive',
         },
       },
-      ...belongingTo('code', [COMPACT_DESCRIBE]),
+      ...belongingTo('read-code', [COMPACT_DESCRIBE]),
       ...COMPACT_BATCH_READ,
     ],
   },

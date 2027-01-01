@@ -581,7 +581,7 @@ export const COMPACT_CLUSTERS: FamilyClusters = {
       ],
     },
     // A CDS view's unit tests: written, run and read as one, as core's
-    // cds-unit-tests (owner, 2026-12-26); deleting one goes by script.
+    // cds-unit-tests (owner, 2026-12-26); deleting one is a cluster of its own.
     {
       name: 'cds-unit-tests',
       members: [

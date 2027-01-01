@@ -64,15 +64,15 @@ const NAMES = USE_CASES.map(({ group, name }) => `${group}-${name}`);
 
 /** Those whose task reads many objects or much code. */
 const READS_MUCH = [
-  'code-explain-development',
+  'read-code-explain-development',
   'changes-examine-change',
-  'code-write-specification',
-  'code-find-business-rule',
-  'code-find-enhancements',
+  'read-code-write-specification',
+  'read-code-find-business-rule',
+  'read-code-find-enhancements',
   'model-trace-field',
   'model-find-reusable-api',
   'model-package-overview',
-  'code-find-authorization-checks',
+  'read-code-find-authorization-checks',
   'quality-check-quality',
   'development-write-code',
   'development-build-alv-report',
@@ -174,7 +174,7 @@ describe('a use case’s prompt', () => {
 
   it('its goal, then what the user said of it; the other values as given; its profile; the guide on reading much where it is named', async () => {
     for (const [family, set] of FAMILIES) {
-      for (const prompt of await promptsOf(set, switching('code'))) {
+      for (const prompt of await promptsOf(set, switching('read-code'))) {
         const useCase = USE_CASES.find(
           ({ group, name }) => `${group}-${name}` === prompt.name,
         );
@@ -218,7 +218,7 @@ describe('a use case’s prompt', () => {
 
   it('names no guide this server does not serve', async () => {
     const prompt = await promptNamed(
-      'code-explain-development',
+      'read-code-explain-development',
       CORE,
       undefined,
       {
@@ -230,7 +230,7 @@ describe('a use case’s prompt', () => {
   });
 
   it('a value is passed as it was given; an argument not given is in no section', async () => {
-    const prompt = await promptNamed('code-explain-development', CORE);
+    const prompt = await promptNamed('read-code-explain-development', CORE);
     const purpose = '  a < b & "c"\n  second line  ';
     const text = renderInstruction(
       prompt.instruction({ object: ' zfoo ', purpose }),
@@ -250,7 +250,7 @@ describe('a use case’s prompt', () => {
         ),
       );
     assert.ok(
-      (await textWith(switching('code'))).startsWith(
+      (await textWith(switching('read-code'))).startsWith(
         'First call UseProfile with the profile in <profile>',
       ),
     );
@@ -281,7 +281,7 @@ describe('a use case’s prompt', () => {
         .flatMap((line) => line.split('"')[1] ?? [])
         .sort();
     const core = await othersOf(CORE, switching('support'));
-    assert.deepEqual(named(core), ['changes', 'code', 'debug', 'model']);
+    assert.deepEqual(named(core), ['changes', 'debug', 'model', 'read-code']);
     assert.ok(core?.includes('DebugStartListener'), core);
     // The use case's own tools and those that only help are not in it.
     assert.ok(!core?.includes('RuntimeGetDumpById'), core);
@@ -444,7 +444,7 @@ describe('a use case’s prompt', () => {
         await said(
           rw,
           switching(
-            'code',
+            'read-code',
             (_profile, tool, value) =>
               !changes.some(
                 (change) =>
@@ -495,15 +495,15 @@ describe('a use case’s prompt', () => {
     const cases = [
       ['model-check-data', 'GetSqlQuery', 'GetDdicFields'],
       ['model-check-data', 'HandlerGetData', 'HandlerRead.TABLE'],
-      ['code-find-business-rule', 'SearchSource', 'GetInclude'],
+      ['read-code-find-business-rule', 'SearchSource', 'GetInclude'],
       [
-        'code-find-business-rule',
+        'read-code-find-business-rule',
         'HandlerSearch.search_source',
         'HandlerRead.INCLUDE',
       ],
-      ['code-find-enhancements', 'GetEnhancements', 'GetClass'],
+      ['read-code-find-enhancements', 'GetEnhancements', 'GetClass'],
       [
-        'code-find-enhancements',
+        'read-code-find-enhancements',
         'HandlerRead.ENHANCEMENT_SPOT',
         'HandlerRead.CLASS',
       ],
@@ -520,8 +520,12 @@ describe('a use case’s prompt', () => {
         'HandlerSearch.where_used',
       ],
       // A batch alone reaches no goal.
-      ['code-explain-development', 'GetClass', 'CreateReadEnvelope'],
-      ['code-explain-development', 'HandlerRead.CLASS', 'HandlerBatch.begin'],
+      ['read-code-explain-development', 'GetClass', 'CreateReadEnvelope'],
+      [
+        'read-code-explain-development',
+        'HandlerRead.CLASS',
+        'HandlerBatch.begin',
+      ],
       ['development-build-data-model', 'UpdateTable', 'ExecuteReadEnvelope'],
       ['development-test-code', 'RunAbapUnit', 'GetClass'],
       ['development-test-code', 'HandlerRun.unit_run', 'HandlerRead.CLASS'],
@@ -572,7 +576,7 @@ describe('a use case’s prompt', () => {
     assert.ok(!debugging.includes(NAME), debugging.join());
   });
 
-  it('a goal a script reaches needs the script run and the call it makes', async () => {
+  it('a goal a script alone reaches needs the script run and the call it makes', async () => {
     for (const [set, run, remove, git] of [
       [CORE, 'RunScript', 'DeleteClass', 'PullAbapGitRepo'],
       [
@@ -587,7 +591,8 @@ describe('a use case’s prompt', () => {
         ['development-use-abapgit', git],
       ] as const) {
         for (const [allowed, listed] of [
-          [[call], false],
+          // A deletion is the model's own call too: it needs no script.
+          [[call], call === remove],
           [[run], false],
           [[run, call], true],
         ] as const) {
@@ -659,7 +664,7 @@ describe('a use case’s prompt', () => {
             (name) =>
               name.startsWith(`${inUse}-`) ||
               // The library group `analysis` reads code.
-              (inUse === 'code' && name.startsWith('analysis-')) ||
+              (inUse === 'read-code' && name.startsWith('analysis-')) ||
               OWN_WORK.includes(name),
           ),
           inUse,

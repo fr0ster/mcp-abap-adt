@@ -41,7 +41,7 @@ import { repositoryRoot } from '../../helpers/repoRoot';
 const PROFILES = [
   'full',
   'tiny',
-  'code',
+  'read-code',
   'model',
   'changes',
   'quality',

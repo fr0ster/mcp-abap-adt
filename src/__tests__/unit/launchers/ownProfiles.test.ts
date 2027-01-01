@@ -1882,7 +1882,7 @@ describe('whose own prompts are seen', () => {
       const own = await session('stdio', server);
       const listed = async () =>
         (await promptNames(server.client)).includes('of-own');
-      await switched(own, 'code');
+      await switched(own, 'read-code');
       assert.equal(await listed(), true);
       assert.equal(told, 1);
       await switched(own, 'support');
@@ -1898,7 +1898,7 @@ describe('whose own prompts are seen', () => {
       fs.rmSync(changed.file);
       await kept(ownProfile({ allow: ['GetSqlQuery'] }));
       assert.equal(await listed(), true);
-      await switched(own, 'code');
+      await switched(own, 'read-code');
       assert.equal(await listed(), false);
       assert.equal(told, 2);
     } finally {
@@ -1983,7 +1983,7 @@ describe('the prompts that have own work written', () => {
     ['compact', compactToolSets, 'http'],
   ] as const) {
     it(`${family}: under every shipped profile each is there without a switch, and its example is stored as it stands`, async () => {
-      for (const profile of ['tiny', 'code', 'support', 'full']) {
+      for (const profile of ['tiny', 'read-code', 'support', 'full']) {
         // Each start has a directory of its own: the examples have one name.
         process.env.MCP_RESOURCE_DIR = path.join(root, `of-${profile}`);
         const server = await started(

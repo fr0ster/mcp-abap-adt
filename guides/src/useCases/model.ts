@@ -427,7 +427,7 @@ export const MODEL_USE_CASES: readonly UseCase[] = [
         args: {
           function_group_name: 'ZDEMO',
         },
-        profile: 'code',
+        profile: 'read-code',
       },
       {
         tool: 'GetTable',

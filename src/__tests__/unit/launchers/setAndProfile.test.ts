@@ -76,7 +76,7 @@ type System = (typeof SYSTEMS)[number];
 
 /** The shipped profiles: each starts on either set. */
 const SHIPPED = [
-  'code',
+  'read-code',
   'model',
   'changes',
   'quality',
@@ -360,15 +360,15 @@ const GONE_PROMPTS = [
  * them). A legacy system serves none of their tools but abapGit's.
  */
 const READING_USE_CASES = [
-  'code-explain-development',
+  'read-code-explain-development',
   'changes-examine-change',
-  'code-write-specification',
-  'code-find-business-rule',
-  'code-find-enhancements',
+  'read-code-write-specification',
+  'read-code-find-business-rule',
+  'read-code-find-enhancements',
   'model-trace-field',
   'model-find-reusable-api',
   'model-package-overview',
-  'code-find-authorization-checks',
+  'read-code-find-authorization-checks',
   'quality-check-quality',
   'development-test-code',
   'support-analyze-dump',
@@ -1762,7 +1762,7 @@ describe('under tiny the model’s list is fixed and the lists decide what scrip
       [
         coreToolSets,
         'GetClass',
-        'code-explain-development',
+        'read-code-explain-development',
         'support-analyze-dump',
       ],
       [
@@ -1774,7 +1774,7 @@ describe('under tiny the model’s list is fixed and the lists decide what scrip
       [
         compactToolSets,
         'HandlerRead.CLASS',
-        'code-explain-development',
+        'read-code-explain-development',
         'support-analyze-dump',
       ],
       [
@@ -1815,14 +1815,14 @@ describe('under tiny the model’s list is fixed and the lists decide what scrip
       '--system-type=onprem',
       '--set=rw',
       '--profile=full',
-      '--allow-actions=DeleteClass',
+      '--allow-actions=PullAbapGitRepo',
     ]);
     try {
       const client = served(full);
       const names = client.getServerCapabilities()?.prompts
         ? (await client.listPrompts()).prompts.map(({ name }) => name)
         : [];
-      assert.ok(!names.includes('development-delete-objects'));
+      assert.ok(!names.includes('development-use-abapgit'));
     } finally {
       await full.stop();
     }
@@ -2096,7 +2096,7 @@ describe('FindTool names what the set and the profile serve now', () => {
             const cards = await cardsOf(first, 'the default start');
             assert.ok(cards.size > first.size, `${cards.size} found`);
             assert.ok((await one())?.call !== undefined);
-            for (const name of ['code', 'support', 'tiny']) {
+            for (const name of ['read-code', 'support', 'tiny']) {
               const answer = await callOf(
                 client,
                 switcher,
@@ -2107,7 +2107,7 @@ describe('FindTool names what the set and the profile serve now', () => {
                 .object({ tools: z.array(z.string()) })
                 .parse(JSON.parse(answer.text));
               await cardsOf(new Set(tools), name);
-              if (name === 'code') {
+              if (name === 'read-code') {
                 assert.ok(tools.includes(read), read);
                 assert.equal((await one())?.call, undefined);
               }

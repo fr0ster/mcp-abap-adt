@@ -214,10 +214,10 @@ const withTools = (
 const ONE_FACT: ReadonlyArray<readonly [string, Partial<StartFacts>]> = [
   ['the registry', { registry: {} }],
   ['the state handle', { stateHandle: true }],
-  ['the profile in use', { profiles: { ...NO_PROFILES, inUse: 'code' } }],
+  ['the profile in use', { profiles: { ...NO_PROFILES, inUse: 'read-code' } }],
   [
     'the profiles a switch takes',
-    { profiles: { ...NO_PROFILES, switchable: ['code'] } },
+    { profiles: { ...NO_PROFILES, switchable: ['read-code'] } },
   ],
   [
     'what a switch serves',

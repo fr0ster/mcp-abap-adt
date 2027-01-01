@@ -29,7 +29,7 @@ describe('the text of a prompt', () => {
           { name: 'object', value: 'ZCL_A' },
           { name: 'depth', value: '2' },
         ],
-        profile: { name: 'code', inUse: false },
+        profile: { name: 'read-code', inUse: false },
         guides: [GUIDE, 'mcp-abap://guide/scripts'],
       }),
       [
@@ -47,7 +47,7 @@ describe('the text of a prompt', () => {
         '</arguments>',
         '',
         '<profile>',
-        'code',
+        'read-code',
         '</profile>',
         '',
         '<guides>',
@@ -100,17 +100,17 @@ describe('the text of a prompt', () => {
   });
 
   it('asks for the switch only where the profile is not in use', () => {
-    const section = '<profile>\ncode\n</profile>';
+    const section = '<profile>\nread-code\n</profile>';
     const other = promptText({
       ...BARE,
-      profile: { name: 'code', inUse: false },
+      profile: { name: 'read-code', inUse: false },
     });
     assert.ok(other.includes(section), other);
     assert.ok(other.includes('UseProfile'), other);
     assert.ok(other.indexOf('UseProfile') < other.indexOf('<goal>\n'), other);
     const same = promptText({
       ...BARE,
-      profile: { name: 'code', inUse: true },
+      profile: { name: 'read-code', inUse: true },
     });
     assert.ok(same.includes(section), same);
     assert.ok(!same.includes('UseProfile'), same);

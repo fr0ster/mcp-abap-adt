@@ -7,12 +7,18 @@
   "GetProgram",
   "CheckBehaviorDefinition",
   "CheckClass",
+  "CheckDataElement",
   "CheckDdl",
+  "CheckMetadataExtension",
+  "CheckDomain",
+  "CheckFunctionGroup",
   "CheckFunctionModule",
   "CheckInterface",
+  "CheckPackage",
   "CheckProgram",
   "CheckStructure",
   "CheckTable",
+  "CheckTableType",
   "ListATCResults",
   "GetATCResult",
   "GetATCCustomizing",
@@ -85,9 +91,29 @@
    "inputSchema": "60b2aecbf76501384ee955389c8bfdaac4f37de98394559c9bbf7ad4305f579d",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
+  "CheckDataElement": {
+   "description": "6997321fe59c47854e5dc75677bb837b1ab6317ccf82b53192280d75a7df4760",
+   "inputSchema": "237785a8a61ced9cb4c2e19c2b56e0bdb43efff229c25ae9b14d4b9f5ff08bc4",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
   "CheckDdl": {
    "description": "0ccc37324a61d266a9ce10d6981804b8d46318c2e0762414b395870c85b3943f",
    "inputSchema": "3aff21654c0b897d586b0e7077fec1d9e406d558a1bc280652de290bae7d78a7",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "CheckMetadataExtension": {
+   "description": "2c0c6c02ebd81d8a34046b28a853fa3ad13280beba9c49ef04f3f4bdf0a10eec",
+   "inputSchema": "6387eee279f5eaaa0e24238406db6b8e9d3221cfc2d3a054d4b6927d2fb625a1",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "CheckDomain": {
+   "description": "9b3cf1362f9879ad2208aa48f4df15f87061f5c5b4bddb94704f8b165eba9c1d",
+   "inputSchema": "cc3e6b2fa3a0cd366a180a50128a89c0fbdab8a1e76510f669dff6e1a4b3614a",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "CheckFunctionGroup": {
+   "description": "0d257955b7cdeae3e78b0919100d25f03ef4df91f061f02327ce18bfe3e36c30",
+   "inputSchema": "ba356a63737e65ea05e7c9d571eb5b66b706aef0bdd6bc09c42fc06d6a9e9a3b",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "CheckFunctionModule": {
@@ -98,6 +124,11 @@
   "CheckInterface": {
    "description": "9a90f79c57ac4b4d8a287928b62fe164bd0c86a8ab3d4e0dad4339ee811c59e3",
    "inputSchema": "cb9f6659fdb135f518313b8a566b90010b7130e3cad3c65b39c0d4f37717b69f",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "CheckPackage": {
+   "description": "fa29f5c0c89837cf656107c34d7ac88e4a86c8f74aed934e49182fc5f61bf35d",
+   "inputSchema": "2080b0512b7e980c1ac2eac2108f027131e2f2d08584e0453b545811c76b2d73",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "CheckProgram": {
@@ -113,6 +144,11 @@
   "CheckTable": {
    "description": "50859a1756531985b9756c3c1d4503b0b1e88dc88cb34a82df26ef7207652ad9",
    "inputSchema": "73ea3e4f8f8fe46fcc5f559880c6bed167c1c651a1aa1e5311fcdf92fac382db",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "CheckTableType": {
+   "description": "bced411901eef7c15dbefbb8b14ae974854df34789eae13c04f73938add66558",
+   "inputSchema": "0fd93884e24163eb7d70bf91278605f40529d22efdb1664b08c6f4fa9231f7ff",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "ListATCResults": {
@@ -277,7 +313,7 @@
   },
   "FindTool": {
    "description": "d7b1b1973bbaaef0ab641e0553a9f093a1083b030c2fc8241f97177407ec1802",
-   "inputSchema": "76a0f11d627bd815d0a20efd04cbed6aec75dd222bfb9de2187579ff0e1c8e93",
+   "inputSchema": "fccca826f438a47394a5f8efcede759ba367caf86ef4366cd7d153e8d4215740",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "FindScript": {
@@ -286,7 +322,7 @@
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "UseProfile": {
-   "description": "33d54a733499617803fc50711d04476744fe9203a96b5580b3fdfb854a7f55b3",
+   "description": "02887e99ff8dd6aaf0c0eef35efd1a1ed09ad5df8ac91da77fa9f53b367e40cc",
    "inputSchema": "b69924ee7395e16adab61953e581c2cdeb74837fb383bcc1d92c0021c1c9cb68",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   }

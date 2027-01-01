@@ -47,7 +47,7 @@ import { clientTransport } from '../../helpers/clientTransport';
 
 /** The profiles that describe several objects in one call. */
 const DESCRIBES: readonly string[] = [
-  'code',
+  'read-code',
   'model',
   'quality',
   'development',
@@ -416,7 +416,7 @@ for (const transport of ['stdio', 'http'] as const) {
       };
 
       for (const profile of [
-        'code',
+        'read-code',
         'model',
         'changes',
         'quality',
@@ -614,7 +614,7 @@ for (const family of ['core', 'compact'] as const) {
     const denied = family === 'core' ? 'GetTable' : 'HandlerRead.TABLE';
     for (const [title, argv] of [
       ...[
-        'code',
+        'read-code',
         'model',
         'changes',
         'quality',

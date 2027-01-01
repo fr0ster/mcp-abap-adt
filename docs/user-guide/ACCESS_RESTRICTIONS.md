@@ -17,7 +17,7 @@ Three independent layers decide which tools a server serves and to whom. Each is
 | Layer | Parameter | Question it answers | Holds for |
 |---|---|---|---|
 | **Set** | `--set ro` (default) or `rw` | May the server change development objects? | the model, its scripts and its background runs |
-| **Profile** | `--profile tiny` (default), `full`, `code`, `model`, `changes`, `quality`, `support`, `debug`, `development` or your own | Which tools does the model see? | the model alone |
+| **Profile** | `--profile tiny` (default), `full`, `read-code`, `model`, `changes`, `quality`, `support`, `debug`, `development` or your own | Which tools does the model see? | the model alone |
 | **Restrictions** | `--allow-actions`, `--deny-actions`, `--default-action`, `--script-only-actions`, and the lists of packages, requests and tables | What does the administrator take away? | the model and its scripts, with one exception under `tiny` |
 
 **The set.** `rw` serves every tool. `ro` serves every tool but those that create, change, activate, delete or
@@ -32,7 +32,7 @@ by the authorizations of the SAP user and by the program's own checks. Nothing c
   22.0 to 22.12, a portable build), it reaches SAP only after `UseProfile`: start there with a kind of work or `full`.
 - `full` — every tool of the set, and no `UseProfile`. A long list makes it harder for a model to choose, so prefer
   `tiny` or a kind of work.
-- a kind of work, `code`, `model`, `changes`, `quality`, `support`, `debug` or `development` — the tools that work needs ([Tool profiles](#tool-profiles)).
+- a kind of work, `read-code`, `model`, `changes`, `quality`, `support`, `debug` or `development` — the tools that work needs ([Tool profiles](#tool-profiles)).
 - your own, in the config file or kept in the server ([Tool profiles](#tool-profiles)).
 
 `UseProfile` switches the profile at run time, never the set. A script is never limited by the profile: it reaches the
@@ -846,15 +846,15 @@ Nine are shipped:
 
 | Profile | For | Tools, core | Tools, compact |
 |---|---|---|---|
-| `tiny` (default) | any work, done by scripts | 14, 19 KB (`rw`: 14, 19 KB) | 3, 13 KB (`rw`: 3, 13 KB) |
-| `code` | reading code | 51, 87 KB (`rw`: 51, 87 KB) | 6, 37 KB (`rw`: 6, 37 KB) |
+| `tiny` (default) | any work, done by scripts | 14, 20 KB (`rw`: 14, 20 KB) | 3, 13 KB (`rw`: 3, 13 KB) |
+| `read-code` | reading code | 52, 89 KB (`rw`: 52, 89 KB) | 6, 38 KB (`rw`: 6, 38 KB) |
 | `model` | tables, CDS views, services, forms, packages | 49, 85 KB (`rw`: 49, 85 KB) | 6, 36 KB (`rw`: 6, 36 KB) |
-| `changes` | versions, saved changes, transports | 42, 71 KB (`rw`: 42, 71 KB) | 7, 38 KB (`rw`: 7, 38 KB) |
-| `quality` | what the checks say | 47, 74 KB (`rw`: 47, 74 KB) | 7, 39 KB (`rw`: 7, 39 KB) |
-| `support` | finding a fault without the debugger | 47, 84 KB (`rw`: 47, 84 KB) | 8, 45 KB (`rw`: 8, 45 KB) |
+| `changes` | versions, saved changes, transports | 55, 84 KB (`rw`: 55, 84 KB) | 7, 38 KB (`rw`: 7, 38 KB) |
+| `quality` | what the checks say | 53, 80 KB (`rw`: 53, 80 KB) | 7, 39 KB (`rw`: 7, 39 KB) |
+| `support` | finding a fault without the debugger | 47, 85 KB (`rw`: 47, 85 KB) | 8, 45 KB (`rw`: 8, 45 KB) |
 | `debug` | following a running program | 44, 67 KB (`rw`: 44, 67 KB) | 7, 40 KB (`rw`: 7, 40 KB) |
-| `development` | writing, testing and correcting code | 126, 199 KB (`rw`: 188, 308 KB) | 11, 70 KB (`rw`: 12, 91 KB) |
-| `full` | a client that chooses among all tools itself | 214, 304 KB (`rw`: 338, 479 KB) | 13, 87 KB (`rw`: 14, 110 KB) |
+| `development` | writing, testing and correcting code | 126, 200 KB (`rw`: 211, 332 KB) | 11, 72 KB (`rw`: 12, 92 KB) |
+| `full` | a client that chooses among all tools itself | 214, 307 KB (`rw`: 338, 482 KB) | 13, 88 KB (`rw`: 14, 110 KB) |
 
 Each cell is the number of tools and the size of the list the client reads at the start, for `--set ro` and then for
 `--set rw`. Measured on 2026-12-31 on the built 26.6.0 servers: the UTF-8 bytes of the `tools` array of the `tools/list` answer alone,
@@ -984,7 +984,7 @@ the available guide, resource, session and script-run tools. The [prompts](PROMP
 with its name state the goals it is made for. A script can call
 what the launch's restrictions allow, whatever the profile.
 
-`code` is for reading code: explain a development, write a specification, find a business rule, find the
+`read-code` is for reading code: explain a development, write a specification, find a business rule, find the
 enhancements and BAdIs of a process, and find the authorizations the code checks. It reads the source with its
 includes, types, texts, messages and local test classes, and who uses it; of the data model it reads a table and the fields a source names.
 
@@ -993,9 +993,10 @@ assumption. It reads tables, structures and what they embed, table types, data e
 service definitions and bindings, Adobe forms and packages.
 
 `changes` is for what changed: examine a change of an object or a whole transport. It reads versions and their
-differences, the saved changes nobody has activated, and transports.
+differences, the saved changes nobody has activated, and transports, and checks the syntax of an object of any kind
+that has a check.
 
-`quality` is for what the checks say: the syntax check of an object, the stored ATC results of an object, a package or a
+`quality` is for what the checks say: the syntax check of an object of any kind that has one, the stored ATC results of an object, a package or a
 transport, and what a check variant looks at. Starting an ATC run is `development`'s.
 
 These four grant only `[read-only]` SAP tools, under `--set rw` too.
@@ -1005,8 +1006,9 @@ application or an OData service, write and run tests, correct the findings of AT
 prepare a transport, restore an earlier version, delete objects, and work with abapGit. An object is read,
 checked and activated with the tools that come with its change, on compact under its lock too, and what
 was written is run, tested and debugged. It changes no variable of a debugged program and ends none:
-`debug` does. Deleting objects and abapGit go by a script, so the profile shows no tool that deletes an object
-or calls abapGit; a script reaches them under `--set rw`, as far as the restrictions allow.
+`debug` does. Every type of object it creates it also deletes, on compact with the deletion check beside it;
+under `--set ro` nothing is deleted. abapGit goes by a script, so the profile shows no tool that calls it; a script
+reaches it under `--set rw`, as far as the restrictions allow.
 
 `support` is for finding a fault without the debugger: analyze a short dump, analyze how a program runs (a wrong
 result, time, memory), analyze a failing OData or RAP request, find where an error
@@ -1031,13 +1033,13 @@ grants an action or object type by its value, such as `HandlerRead.PROGRAM`.
 
 | Profile | Scope | core | compact | with `--set ro` |
 |---|---|---|---|---|
-| `code` | Read code: explain a program, a class or a function group, find a business rule, enhancements and authorization checks, write a specification. | yes | yes | yes |
-| `model` | Read the data model: tables, CDS views, RAP, services, forms and packages; trace a field, find a reusable API, check data. | yes | yes | yes |
-| `changes` | Read what changed: the versions of an object, saved changes nobody has activated, and transports. | yes | yes | yes |
-| `quality` | Read what the checks say: syntax checks, stored ATC results, check variants. | yes | yes | yes |
-| `support` | Find a fault without the debugger: a dump, a log, a failing request, a trace of a run, an error message, a missing authorization. | yes | yes | yes |
-| `debug` | Follow a running program with the debugger: breakpoints, watchpoints, the stack, variables, steps. | yes | yes | yes |
-| `development` | Write, test and correct code, data models and services, and prepare transports; where the server’s tool set is ro, read, run, test and debug only. | yes | yes | yes |
+| `read-code` | Analysis, changes no object: explain a program, a class or a function group, find a business rule, enhancements and authorization checks, write a specification. | yes | yes | yes |
+| `model` | Analysis, changes no object: read tables, CDS views, RAP, services, forms and packages, trace a field, find a reusable API, check data. | yes | yes | yes |
+| `changes` | Analysis, changes no object: read the versions of an object, saved changes nobody has activated, and transports, and check the syntax. | yes | yes | yes |
+| `quality` | Analysis, changes no object: read what the checks say — syntax checks, stored ATC results, check variants. | yes | yes | yes |
+| `support` | Analysis, changes no object: find a fault without the debugger by a dump, a log, a failing request, a trace of a run, an error message or a missing authorization. | yes | yes | yes |
+| `debug` | Analysis, changes no object: run a program and control it with the debugger — breakpoints, watchpoints, the stack, steps, its variables read and changed, its end. | yes | yes | yes |
+| `development` | The one that writes: create, change, test, correct and delete code, data models and services, and prepare transports; where the server’s tool set is ro, read, run, test and debug only. | yes | yes | yes |
 
 The table covers stdio and Streamable HTTP. The steps available on a launch depend on the SAP
 system type, tool set and access restrictions. Under `--set ro`, `development` starts and is offered
@@ -1046,7 +1048,7 @@ without its writing tools: it still reads, runs code and unit tests, runs ATC an
 **Under a profile** the guides' prompt catalog lists the prompts of every kind of work, each where a tool it needs
 is served on this launch, the four that have a document of your own written (`tiny-write-script`,
 `tiny-write-prompt`, `tiny-write-guide`, `tiny-write-profile`), and the prompts that run a library script of the profile's own work
-(`code`: `analysis-explain-development-script`, `analysis-examine-change-script`). A prompt of another profile
+(`read-code`: `analysis-explain-development-script`, `analysis-examine-change-script`). A prompt of another profile
 asks the model to switch to it with `UseProfile` first; getting a prompt changes nothing. The operation prompts still
 follow `--tool-prompts`. The server's instructions name the profile it starts with and what that is for; after a
 switch `UseProfile`'s answer names the one in use.
@@ -1079,7 +1081,7 @@ in any list or profile stops the start (`UseProfile` is not read as `HandlerHelp
 - **`--profile` is only the start; the set and the restrictions are the bound.** A switch never changes the set. A
   profile is offered (in the description of `UseProfile`'s `name` and in `choose-profile`) where the
   restrictions leave it a tool ([the profile of the start always](#a-profile-with-no-tool-left)). `name` is a string and not a closed list, because a profile can be stored at any time; an
-  unknown one is answered with the names there are. Started with `--profile code`, the model switches to
+  unknown one is answered with the names there are. Started with `--profile read-code`, the model switches to
   `development`. A denied tool stays closed whatever the profile, and each profile's tools carry the
   narrowing a start with it gives them.
 - **What a switch serves** is what a start with `--profile <name>` serves the model: the profile's tools with their

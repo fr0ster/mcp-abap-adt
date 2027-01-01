@@ -333,7 +333,7 @@ export function offersValueOrPart(tool: ViewTool, value: string): boolean {
  * tag every tool that changes nothing in the system carries and no other
  * does (`descriptionsFunctional.test.ts`, `readOnlyPlacement.test.ts`). The
  * one classification of a tool as a read or a write — the guides
- * check by it that `code`, `model`, `changes` and `quality` grant reads alone.
+ * check by it that `read-code`, `model`, `changes` and `quality` grant reads alone.
  */
 export function isReadTool(tool: ViewTool): boolean {
   return opensWithTag(tool.description, 'read-only');

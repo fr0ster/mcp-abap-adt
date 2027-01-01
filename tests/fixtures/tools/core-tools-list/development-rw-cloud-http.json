@@ -45,22 +45,27 @@
   "ActivateObjects",
   "CreatePackage",
   "UpdatePackage",
+  "DeletePackage",
   "GetPackage",
   "CreateDomain",
   "GetDomain",
   "GetTableType",
   "CreateTableType",
   "UpdateTableType",
+  "DeleteTableType",
   "CheckTableType",
   "UpdateDomain",
+  "DeleteDomain",
   "GetMessageClass",
   "CreateMessageClass",
   "UpdateMessageClass",
+  "DeleteMessageClass",
   "GetMessageClassMessage",
   "UpdateMessageClassMessage",
   "CreateDataElement",
   "GetDataElement",
   "UpdateDataElement",
+  "DeleteDataElement",
   "CreateTransport",
   "CreateTransportTask",
   "RemoveTransportObject",
@@ -72,25 +77,32 @@
   "UpdateTable",
   "UpdateTableSettings",
   "UpdateTextElements",
+  "DeleteTable",
   "CreateStructure",
   "GetStructure",
   "UpdateStructure",
+  "DeleteStructure",
   "CreateDdl",
   "GetDdl",
   "UpdateDdl",
+  "DeleteDdl",
   "CreateServiceDefinition",
   "GetServiceDefinition",
   "UpdateServiceDefinition",
+  "DeleteServiceDefinition",
   "CreateServiceBinding",
   "ListServiceBindingTypes",
   "GetServiceBinding",
   "UpdateServiceBinding",
+  "DeleteServiceBinding",
   "GetClass",
   "CreateClass",
   "UpdateClass",
+  "DeleteClass",
   "GetUnitTestResult",
   "CreateCdsUnitTest",
   "UpdateCdsUnitTest",
+  "DeleteCdsUnitTest",
   "RunCdsUnitTest",
   "GetCdsUnitTest",
   "GetCdsUnitTestStatus",
@@ -109,23 +121,30 @@
   "CreateInterface",
   "GetInterface",
   "UpdateInterface",
+  "DeleteInterface",
   "CreateFunctionGroup",
   "GetFunctionGroup",
   "UpdateFunctionGroup",
+  "DeleteFunctionGroup",
   "CreateFunctionModule",
   "GetFunctionModule",
   "UpdateFunctionModule",
+  "DeleteFunctionModule",
   "CreateFunctionInclude",
   "UpdateFunctionInclude",
+  "DeleteFunctionInclude",
   "CreateBehaviorDefinition",
   "GetBehaviorDefinition",
   "UpdateBehaviorDefinition",
+  "DeleteBehaviorDefinition",
   "CreateBehaviorImplementation",
   "GetBehaviorImplementation",
   "UpdateBehaviorImplementation",
+  "DeleteBehaviorImplementation",
   "CreateMetadataExtension",
   "GetMetadataExtension",
   "UpdateMetadataExtension",
+  "DeleteMetadataExtension",
   "CheckBehaviorDefinition",
   "CheckClass",
   "CheckDataElement",
@@ -404,6 +423,11 @@
    "inputSchema": "7dae328d2f072064a89311682f0ec340380c3ea9a1a6fff3be411bc0b69ec735",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
+  "DeletePackage": {
+   "description": "9b25296bd4921fdb7c55e89516cf4875cc87cc75074bec97bb64c7861e9a4fdd",
+   "inputSchema": "e749b1a45bd1ca035dd285908617382c34e9a3d47d3946d49672920d91912bdd",
+   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
   "GetPackage": {
    "description": "424752353260f66b20afcd21f1c3dd8780fc9d215029bf93e5638942c371fc71",
    "inputSchema": "d0edc0b78418583508ee66fe6849e892f5bb68ad2c90784e5dc230a849994c1e",
@@ -434,6 +458,11 @@
    "inputSchema": "ca2a6e3a22a7d377f558ed94ec84050d72ead009f29aeb4bf8649ec65fee8b13",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
+  "DeleteTableType": {
+   "description": "a783bdd1adb5a94c116348b6abb6e2ff441a913200d61a8794840777f9d577b7",
+   "inputSchema": "e706f77c68a97aa715ec8b6c9f26f6893605f52108c30f16912d030ffece90c2",
+   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
   "CheckTableType": {
    "description": "bced411901eef7c15dbefbb8b14ae974854df34789eae13c04f73938add66558",
    "inputSchema": "0fd93884e24163eb7d70bf91278605f40529d22efdb1664b08c6f4fa9231f7ff",
@@ -442,6 +471,11 @@
   "UpdateDomain": {
    "description": "06299c9f7cd20c954b75bc6eb08f49a2eebb6ddb6d0b9054a9334bceb5203c7a",
    "inputSchema": "b2592c5368c46b2daf93374d5c08d420a62b5a72ead270ee364d2b895790fb5a",
+   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
+  "DeleteDomain": {
+   "description": "49d17da2207f0cd79e3fd48cc5d84c0ceb708ec5c4e2f515c9ec4e4ddf8ed5e0",
+   "inputSchema": "21bf7fe5362da731226f6aeee6716d3be8306c21b160eb362a92257e7f9eff7c",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
   "GetMessageClass": {
@@ -457,6 +491,11 @@
   "UpdateMessageClass": {
    "description": "ba1c305744ee5a9759af5850f760870bb5627a889da4e9d5317f2c5822a064c5",
    "inputSchema": "6bba1ce2fcb560102dab018dde0d09986966b6ab8597da5a99e2237412105084",
+   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
+  "DeleteMessageClass": {
+   "description": "b516bffe041384ecb3b9265a395a92a4ff83031c054107f0a8a2d238263c237d",
+   "inputSchema": "069d6dc625936da0eaec06221647b0f6e7e96a9805f905b001c97e40f9bedbc5",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
   "GetMessageClassMessage": {
@@ -482,6 +521,11 @@
   "UpdateDataElement": {
    "description": "22d84d6d3ed4fdf59ed194850e1870d63262bd819ce1c918dbfd447f16ed7076",
    "inputSchema": "3820f9a7c05384a8529b134e85e8bef1a725c5c7704e4cb9cb58eb4cee27ea7e",
+   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
+  "DeleteDataElement": {
+   "description": "7c29ba9c443773ee71e626efcac99c4e8f490f86d36ca7f025e4d1dd6500750b",
+   "inputSchema": "65417f4ae2871ed63f4f29dd13d0a4dd3fc82f475a41d40eef682648674daf37",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
   "CreateTransport": {
@@ -539,6 +583,11 @@
    "inputSchema": "711579d25617aaf7811d3f70d7d9e13138137b963a9e58c9b9389ea4918415c5",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
+  "DeleteTable": {
+   "description": "7b9d0dc48ea1ca50dabe0f4d63b25c0a79a86aa4133f44d64de5dfcde0256fa9",
+   "inputSchema": "e594b9ac3a239ce5decf854a00821a3662c95a26c700446eb7d6e0289bb24744",
+   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
   "CreateStructure": {
    "description": "fc077feff86d8fd6cff96fab6b847330e08236ce76b626bddfe0259c99b916a1",
    "inputSchema": "3ab9cb65176541a85465b472eb895dc764fd4eebb5c62cc627fb506973ab1149",
@@ -552,6 +601,11 @@
   "UpdateStructure": {
    "description": "a2256c6879b918688293f64851fe5aee127cd865566dd4d69a64b63e70e0f0a7",
    "inputSchema": "ce17da021cb87f51e650587a615526d4be888c49acec209a62e21cc03cc19bcd",
+   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
+  "DeleteStructure": {
+   "description": "15a1571009b450098f3d0827683967030f563ac66cc44ecde9a5465c3b2276bb",
+   "inputSchema": "e408f643621fd834a678400aa98a1544eb3188011883308d028ebe83d539347e",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
   "CreateDdl": {
@@ -569,6 +623,11 @@
    "inputSchema": "2f8ed33c8e3bf8f4c3bff54e5cceeadc07b0a30fe001a5a764af21110ed1865a",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
+  "DeleteDdl": {
+   "description": "05e2dda2d5f968d50f90655900d80285badaea7eb471a4a2f86e528205f4456d",
+   "inputSchema": "c8e4952bb0da2de1e9851a003b1cd163dd013e757eba2a0b3cda3358815f5d0f",
+   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
   "CreateServiceDefinition": {
    "description": "0880efb6e4b1d1385461b543870aa53ff564d293ade748d17e94642fe08c4cde",
    "inputSchema": "899c261944bcddce9dd92bea171cbc71bcabcbe1dff03f152be49b80cdc9bcef",
@@ -582,6 +641,11 @@
   "UpdateServiceDefinition": {
    "description": "9994b6d5cfe8f8af45e10c207fa98c521ae6261605da64c1465639057e71a042",
    "inputSchema": "c7d42599c8a5a2ce203f767c6d2343df0d5a26012b5a6c10d6aa5caef5458421",
+   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
+  "DeleteServiceDefinition": {
+   "description": "c1ff523c5e697b9022795c0221c72daad7329026b730b0aee93d2c036d8ebb6c",
+   "inputSchema": "7b1becc97fd252924ce3390bee89806317811b2971b9a88bc0f9d968654d0e19",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
   "CreateServiceBinding": {
@@ -604,6 +668,11 @@
    "inputSchema": "b60349e1e1623d8b76b7d488800c9485d7ca81c113237752df1346c063313c55",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
+  "DeleteServiceBinding": {
+   "description": "d226fc1f1899f055230770a187232133b99f32e6e4d847036fa0e89f30895990",
+   "inputSchema": "40ee0318274f96e5c702459c286f25c87d3c9c1b5fc7262133ea2a2fdc5e825c",
+   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
   "GetClass": {
    "description": "29d30381fb8e25d50084fef128e0224633d7f7106b3e02fd69f6fc4063054236",
    "inputSchema": "ebe2606a9ea7dcf80f718cb107c43cb8e2a2eeb256b33efc1804180f1f7bdcb2",
@@ -619,6 +688,11 @@
    "inputSchema": "a813435ca89b76f77d943a7f00ca1b502a42adfd3d7d1bcfc9d509161eb5e8d9",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
+  "DeleteClass": {
+   "description": "1a8b8e020d461a7a692c2d8dabc19e27cb289e70b7a2c9525fba49effd9912a7",
+   "inputSchema": "1a5ecc673f924b4422b1269cdb05d9d727128c24e3d423d6f2fb523900642187",
+   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
   "GetUnitTestResult": {
    "description": "00290f7a834fdf27ce0f761b37fbba202e40b975f662be9fc25040d1744f1f72",
    "inputSchema": "3dd4826f864a59f7c4d546ced7da3e1429a86fc1150556b294d96c77a396c824",
@@ -632,6 +706,11 @@
   "UpdateCdsUnitTest": {
    "description": "7c500c87f802134f72ffd4fbda3033946fe99776dd1ea075b304075c2d7bb57c",
    "inputSchema": "536001c71e2e73a1252668590f02c0f84d2997d8627e072aa49223c9f5989122",
+   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
+  "DeleteCdsUnitTest": {
+   "description": "995e7526229300ff7c086c9005006c41bb91bcc954a7157a2083ba57292e6c21",
+   "inputSchema": "c93b4b0c8c6fe4b35c1ab51af02156fcdf3b9ae490e4fed39369dd228a345af3",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
   "RunCdsUnitTest": {
@@ -724,6 +803,11 @@
    "inputSchema": "e3ee2946325a4f76881f59669448066c8f5c7cbbf613d3379bb463327cab94b1",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
+  "DeleteInterface": {
+   "description": "1f92f79a7f87be2afe5bcdb9bd5e1ad79002909f378c7f2dc3048a292df2bd74",
+   "inputSchema": "bda974e948c4b8c404cdfe458f5dcf245502171be42f72b27d51501e733db8e5",
+   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
   "CreateFunctionGroup": {
    "description": "dfe5b1e52838ef7edfc812ec7897f894ce3418268a93f39ea046144915a4ef0e",
    "inputSchema": "950b5491297af47d649247cc5c9aef92d6cfcbda78d99d9c95f7db34810e2cac",
@@ -737,6 +821,11 @@
   "UpdateFunctionGroup": {
    "description": "3fac7fdb0853516083046083a0bac26fc633289890168fcc61c36126e15b18c9",
    "inputSchema": "04a49dbac53d449d82566ebf41ef85a84e411f1473e279b42433f27637c15889",
+   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
+  "DeleteFunctionGroup": {
+   "description": "d8862321a9153c05ee054ab79ba694cc805cf2c60aee71d3792f671f2321f8e9",
+   "inputSchema": "9da6e62a7251625f41aaf9062545c2d8ef73dcc6596895f74b5daa3d2096c2b5",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
   "CreateFunctionModule": {
@@ -754,6 +843,11 @@
    "inputSchema": "8c1a28a089dd587ba3683f8bf91b992c510231f0ecaaafc4498a8e8a97c70c29",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
+  "DeleteFunctionModule": {
+   "description": "451bb5e9258fbcc49d27bc13bbfe2c72e21a41c46381b7141e0d0c61756a1bbc",
+   "inputSchema": "9050c2f0937e683e86c12dd9e3737f1d345fe8e662cfb273d97a7290ac6c3064",
+   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
   "CreateFunctionInclude": {
    "description": "4651a37e26dee25abbf345e776934cfb38f7a72388ce078e0da6480fa086fb94",
    "inputSchema": "0124a428cba7bf7ae200c2f40a6c7b870e824de356707e142bf2d0ec3dee62cd",
@@ -762,6 +856,11 @@
   "UpdateFunctionInclude": {
    "description": "07e3d69125961e9d91e1c1d289aced3a07c87d3b7bbd8145d74fa14eb3474ed1",
    "inputSchema": "037eec233f34a2447a35f357d2750785586e019863cd771fba24192ef954b44b",
+   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
+  "DeleteFunctionInclude": {
+   "description": "575d3108c6937be63c2dd808b4fc6a0b5e68b02cb1476a1c166ccb64441a2447",
+   "inputSchema": "01036253f33bcec66d3f42de9e77ebc77057b51786e80fd267614ec450fa299c",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
   "CreateBehaviorDefinition": {
@@ -779,6 +878,11 @@
    "inputSchema": "04daa049d218b1f333695027e612ba450304e0fc99e172a6efb21cfd6e8f904b",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
+  "DeleteBehaviorDefinition": {
+   "description": "af7992115ee793c6f50ca302b95b3025c6350a9309dab0b1ba25f7f19fdc59d9",
+   "inputSchema": "7d2e75b59d6730db84f8eb9b333b2ac251a392520f51c5dd056d74f3e89b4018",
+   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
   "CreateBehaviorImplementation": {
    "description": "88c79606656e26d99a5739b41658c67f1f0d861acfa5763e315db4952cc8d6b8",
    "inputSchema": "d3adf5420d4a24b29afa86fbb7b77dbaf48897ea7f6dde4c30f757066bea9ef8",
@@ -794,6 +898,11 @@
    "inputSchema": "eefb78e5255a9a015b9ed0143d13f463d401c1aec0a279c8309c320ec9389d48",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
+  "DeleteBehaviorImplementation": {
+   "description": "91619324acb6032f5c80c540bdd6c79f3ff213c9590d6550ec6bebc501329725",
+   "inputSchema": "44a4e3a30f818ad9a2658d8c1c85cb1ebacb7b96b341cc72d0eb1a5df369a589",
+   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
   "CreateMetadataExtension": {
    "description": "367b13baceb5733b8eda163788afe584543d4fb07554c4ecea27c09126dd726c",
    "inputSchema": "7bbc68e796765d9762c12d64e7e7a613182fb18d817dab695c66787f16d57764",
@@ -807,6 +916,11 @@
   "UpdateMetadataExtension": {
    "description": "7f92e3ffed585dcce9e0c9e3b4ca07cc29d8286f781b1999a1abe6ac55bb40db",
    "inputSchema": "6cecb427a803b78235c8519228f2ead0f5a426dcb3f028894d366f22ec154994",
+   "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+  },
+  "DeleteMetadataExtension": {
+   "description": "97df4c8fbfdb56cd7d6cd00fe79b130e76d2e08e12805a18d24c34626859811b",
+   "inputSchema": "cc4be8bc0995201d9a90ea209bd40dc4586306248a86caaa37ca83107d366317",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
   "CheckBehaviorDefinition": {
@@ -1051,7 +1165,7 @@
   },
   "FindTool": {
    "description": "d7b1b1973bbaaef0ab641e0553a9f093a1083b030c2fc8241f97177407ec1802",
-   "inputSchema": "1e8dad80307a0d6cc2a6b5c0a458a1881dc40732a3ce9e8801fefc32e82ba707",
+   "inputSchema": "f262e4fd878cc36eb24dbbbbd47fcfc773c60c6296e15a59322c68543a25c992",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "FindScript": {
@@ -1060,7 +1174,7 @@
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "UseProfile": {
-   "description": "33d54a733499617803fc50711d04476744fe9203a96b5580b3fdfb854a7f55b3",
+   "description": "02887e99ff8dd6aaf0c0eef35efd1a1ed09ad5df8ac91da77fa9f53b367e40cc",
    "inputSchema": "b69924ee7395e16adab61953e581c2cdeb74837fb383bcc1d92c0021c1c9cb68",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   }

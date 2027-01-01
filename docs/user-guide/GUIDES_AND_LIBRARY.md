@@ -1724,7 +1724,7 @@ screen); `titles` by language, `{ E: … }`; `field_texts` by element and langua
 containers, fields and params with SAP's component names in lower case, a component left out where
 it is initial; `flow_logic` its source lines. `elements`, in place of header, containers and
 fields where RFC read the screen: each `{ type, name, text, line, column, length, format, input?,
-required?, output?, from_dictionary?, function_code?, in?, step_loop? }`, `type` SAP's own word
+required?, output?, from_dictionary?, function_code?, group1? … group4?, in?, step_loop? }`, `type` SAP's own word
 (`TEXT`, `I/O`, `PUSH`, `CHECK`, `RADIO`, `CHTXT` and `RDTXT` the text of a check box and of a radio
 button, `FRAME`, `OK`, `TABLE`, `TBSTR`, `SUBSC`, `CUCTR`), `in` its table control or tabstrip.
 

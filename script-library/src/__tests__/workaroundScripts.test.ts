@@ -8007,6 +8007,8 @@ const ELEMENT_ROWS: readonly JsonObject[] = [
   elementRow({
     FNAM: 'SHOWN',
     FTYPE: 'I/O',
+    GRP1: '',
+    GRP4: 'ATL',
     FLG1: rawOf(0x80),
     FLG3: rawOf(0x80),
   }),
@@ -8067,6 +8069,7 @@ const ELEMENTS: readonly JsonObject[] = [
     ...AT,
     format: 'CHAR',
     output: true,
+    group4: 'ATL',
   },
   {
     type: 'PUSH',

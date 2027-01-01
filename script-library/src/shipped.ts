@@ -42402,19 +42402,20 @@ return answered(answerOf(read.versions, read.code, read.enhancement, read.defini
  * returns { summary, data }, what was not read said first in the summary.
  * @input {
  *   "type": "object",
- *   "description": "Reads or writes the screens (dynpros) of programs, which ADT does not serve. action read: each screen's type, its titles and its field texts in every language from the screen tables (D020S, D020T, D021T) by the SQL read where the server serves it (--enable-data-tools), one read per table for every screen; its header, containers, fields, flow logic and params by RPY_DYNPRO_READ inside one temporary class, only where the server allows temporary objects (--allow-workaround), which also selects the screen tables the SQL read did not give. A route refused for one table leaves the others read. action write: one screen in the shape read answers it (program, screen, header, containers, fields, flow_logic, params) is written by RPY_DYNPRO_INSERT inside a temporary class, only where the server allows temporary objects: a screen number the program does not have yet creates the screen, one it has is replaced; RPY_DYNPRO_INSERT takes and releases the screen's lock itself (RS_ACCESS_PERMISSION), records it in the transport request given (RS_CORR_INSERT; none for a local package), generates the screen (GENERATE DYNPRO) and commits; the same class then reads the screen back with RPY_DYNPRO_READ. SAP's refusal (its exception and message) is the run's error, as SAP gives it; nothing is retried. The class is created in the package and under the name the server gives (the server's prefix, RSC_ or WSC_ and 8 hex digits), runs as the user, its result read from its console output, and is deleted at the end, also when a step failed.",
+ *   "description": "Reads or writes the screens (dynpros) of programs, which ADT does not serve. action read: each screen's type, its titles and its field texts in every language from the screen tables (D020S, D020T, D021T) by the SQL read where the server serves it (--enable-data-tools), one read per table for every screen; its elements and flow logic, the active version, by SVRS_GET_VERSION_DYNP_40 over the run's RFC destination where its allow list holds the module, one call per screen, no class; else, or with for_write, its header, containers, fields, flow logic and params by RPY_DYNPRO_READ inside one temporary class, only where the server allows temporary objects (--allow-workaround), which also selects the screen tables the SQL read did not give and reads the screens RFC refused. A route refused for one table leaves the others read. action write: one screen in the shape read answers it (program, screen, header, containers, fields, flow_logic, params) is written by RPY_DYNPRO_INSERT inside a temporary class, only where the server allows temporary objects: a screen number the program does not have yet creates the screen, one it has is replaced; RPY_DYNPRO_INSERT takes and releases the screen's lock itself (RS_ACCESS_PERMISSION), records it in the transport request given (RS_CORR_INSERT; none for a local package), generates the screen (GENERATE DYNPRO) and commits; the same class then reads the screen back with RPY_DYNPRO_READ. SAP's refusal (its exception and message) is the run's error, as SAP gives it; nothing is retried. The class is created in the package and under the name the server gives (the server's prefix, RSC_ or WSC_ and 8 hex digits), runs as the user, its result read from its console output, and is deleted at the end, also when a step failed.",
  *   "properties": {
  *     "action": {"type": "string", "enum": ["read", "write"], "description": "read: read screens; write: write one screen."},
  *     "programs": {"type": "array", "items": {"type": "string"}, "description": "read: the programs whose screens are read: a report, a module pool, or a function group's main program (SAPL and the group's name)."},
  *     "screens": {"type": "array", "items": {"type": "string"}, "description": "read: the screen numbers to read of each program, up to four digits each (absent: every screen of each program)."},
- *     "screen": {"type": "object", "description": "write: the screen, as read answers it in data: program, screen (its number), header (RPY_DYHEAD's components in lower case: language, descript, type, nextscreen, lines, columns, …), containers and fields (DYCATT and DYFATC rows, the same way), flow_logic (its source lines) and params where it has any; type, titles and field_texts are not written: SAP takes them from the header and the fields.", "properties": {"program": {"type": "string"}, "screen": {"type": "string"}, "header": {"type": "object"}, "containers": {"type": "array", "items": {"type": "object"}}, "fields": {"type": "array", "items": {"type": "object"}}, "flow_logic": {"type": "array", "items": {"type": "string"}}, "params": {"type": "array", "items": {"type": "object"}}}, "required": ["program", "screen", "header", "containers", "fields", "flow_logic"]},
+ *     "for_write": {"type": "boolean", "description": "read: read by the temporary class alone, whole, in the shape action write takes."},
+ *     "screen": {"type": "object", "description": "write: the screen, as read with for_write answers it in data: program, screen (its number), header (RPY_DYHEAD's components in lower case: language, descript, type, nextscreen, lines, columns, …), containers and fields (DYCATT and DYFATC rows, the same way), flow_logic (its source lines) and params where it has any; type, titles and field_texts are not written: SAP takes them from the header and the fields.", "properties": {"program": {"type": "string"}, "screen": {"type": "string"}, "header": {"type": "object"}, "containers": {"type": "array", "items": {"type": "object"}}, "fields": {"type": "array", "items": {"type": "object"}}, "flow_logic": {"type": "array", "items": {"type": "string"}}, "params": {"type": "array", "items": {"type": "object"}}}, "required": ["program", "screen", "header", "containers", "fields", "flow_logic"]},
  *     "transport": {"type": "string", "description": "write: the transport request the change is recorded in, where the program's package needs one."}
  *   },
  *   "required": ["action"]
  * }
  * @output {
  *   "type": "object",
- *   "description": "{ summary, data }. read: summary — unread first, only where something was not read: each { what, why, how? }: what was not read (of every screen, or of the screens it names), why, and the option that opens a route; then routes, those that gave something, and screens, each { program, screen, type, field_texts, fields?, flow_lines?, routes } (field_texts the number of texts, fields and flow_lines where the class read them, routes those that gave it something: sql, temporary-class), absent: each program, or program and screen, asked for with no screen found, and class_name, deleted and delete_failed? where a temporary class was created: deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. data — each screen { program, screen, type, size?, titles, field_texts, header?, containers?, fields?, flow_logic?, params?, unread? }: its type (N normal, M modal dialog box, I subscreen, S selection screen; from D020S, else from the header), its size from D020S, each value named — size.defined { lines, columns } the size the screen's attributes set (the header's lines and columns), size.used { lines, columns } the area its elements occupy —, its titles and its field texts by language ({ E: text } and { FIELD: { E: text } }), and, where the class read it, RPY_DYNPRO_READ's header, containers and fields (each with SAP's component names in lower case, a component left out where it is initial) and the flow logic as its source lines; params where the screen has any; unread says why one screen's header, fields and flow logic were not read. write: summary { routes (temporary-class-write), written: { program, screen, created }, transport?, generated, fields, flow_lines, class_name, deleted, delete_failed? }: created true where the screen was new; data — the screen as SAP holds it after the write, read back by RPY_DYNPRO_READ in the read's shape, without titles and field texts.",
+ *   "description": "{ summary, data }. read: summary — unread first, only where something was not read: each { what, why, how? }: what was not read (of every screen, or of the screens it names), why, and the option that opens a route; then routes, those that gave something, and screens, each { program, screen, type, field_texts, fields?, elements?, flow_lines?, routes } (field_texts the number of texts, fields and flow_lines where the class read them, routes those that gave it something: sql, rfc, temporary-class), absent: each program, or program and screen, asked for with no screen found, and class_name, deleted and delete_failed? where a temporary class was created: deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. data — each screen { program, screen, type, size?, titles, field_texts, header?, containers?, fields?, elements?, flow_logic?, params?, unread? }: its type (N normal, M modal dialog box, I subscreen, S selection screen; from D020S, else from the header), its size from D020S, each value named — size.defined { lines, columns } the size the screen's attributes set (the header's lines and columns), size.used { lines, columns } the area its elements occupy —, its titles and its field texts by language ({ E: text } and { FIELD: { E: text } }), and, where the class read it, RPY_DYNPRO_READ's header, containers and fields (each with SAP's component names in lower case, a component left out where it is initial) and the flow logic as its source lines; read over RFC, in place of header, containers and fields, elements: each { type (SAP's word: TEXT, I/O, PUSH, CHECK, RADIO, CHTXT and RDTXT the text of a check box and of a radio button, FRAME, OK, TABLE, TBSTR, SUBSC, CUCTR), name, text, line, column, length, format, input?, required?, output?, from_dictionary?, function_code?, in? (its table control or tabstrip), step_loop? }; params where the screen has any; unread says why one screen's header, fields and flow logic were not read. write: summary { routes (temporary-class-write), written: { program, screen, created }, transport?, generated, fields, flow_lines, class_name, deleted, delete_failed? }: created true where the screen was new; data — the screen as SAP holds it after the write, read back by RPY_DYNPRO_READ in the read's shape, without titles and field texts.",
  *   "properties": {
  *     "summary": {"type": "object"},
  *     "data": {"type": "array"}
@@ -42428,8 +42429,10 @@ return answered(answerOf(read.versions, read.code, read.enhancement, read.defini
  * @calls [ActivateClass]
  * @calls [RuntimeRunClass]
  * @calls [DeleteClass]
+ * @rfc [SVRS_GET_VERSION_DYNP_40]
  * @route sql: tool GetSqlQuery; when read: the screens, their types, titles and element texts
- * @route temporary-class: temporary-class; when read: the header, containers, elements, flow logic and params, and the screen tables the SQL read left open
+ * @route sql+rfc: tool GetSqlQuery, rfc SVRS_GET_VERSION_DYNP_40; when read: the elements and the flow logic
+ * @route temporary-class: temporary-class; when read for a write, or where RFC left it open: the header, containers, elements, flow logic and params, and the screen tables the SQL read left open
  * @route temporary-class-write: temporary-class writes; when write: one screen written, generated and read back
  * @kind onprem
  * @tables D020S, D020T, D021T
@@ -42556,6 +42559,76 @@ const HOW = {
 const NO_CLASS = \`a temporary class is the one way to RPY_DYNPRO_READ and RPY_DYNPRO_INSERT, which are not RFC-enabled, and \${
   temporary.refused === 'abap-cloud' ? 'ABAP Cloud has no local package for one' : 'the server allows no temporary objects'
 }\`;
+
+// ---- the RFC read ----------------------------------------------------------------
+
+/** The RFC-enabled module that reads a screen: version 00000 is the active one. */
+const RFC_READER = 'SVRS_GET_VERSION_DYNP_40';
+
+/** Whether the run's RFC destination may call it. */
+const overRfc = mcp.rfc.connected && mcp.rfc.modules.includes(RFC_READER);
+
+/** A byte field of an RFC row, as a number: the high byte first. */
+function byteNumber(value) {
+  const bytes = atob(value?.$base64 ?? '');
+  let number = 0;
+  for (let at = 0; at < bytes.length; at += 1) number = number * 256 + bytes.charCodeAt(at);
+  return number;
+}
+
+/** The kinds of D021S-FILL that hold others: subscreen area, table control, tabstrip, custom control. */
+const HOLDERS = ['B', 'T', 'I', 'U'];
+
+/**
+ * The elements of a screen from its D021S rows, as SAP decodes them in
+ * RPY_DYNPRO_CVT_INTO_EXTFORMAT (includes LSIFPF12, MSEUSBIT): \`type\` is
+ * SAP's own word (D021SE-FTYPE: TEXT, I/O, PUSH, CHECK and its text CHTXT,
+ * RADIO and RDTXT, FRAME, OK, TABLE, TBSTR, SUBSC, CUCTR); a flag is there
+ * where it is set. \`in\` names the table control or tabstrip the element
+ * stands in, \`step_loop\` says it stands in a step loop.
+ */
+function elementsOf(rows) {
+  const text = (value) => String(value ?? '').trimEnd();
+  const held = (row) => row.LTYP === 'T' || row.LTYP === 'I';
+  return rows.map((row) => {
+    const flag = (field, bit) => Math.floor(byteNumber(row[field]) / bit) % 2 === 1;
+    const loop = byteNumber(row.LANF);
+    const ok = row.LTYP === 'O';
+    const holder = HOLDERS.includes(row.FILL);
+    const more = String(row.RES1 ?? '');
+    const required = flag('FLG3', 0x20);
+    const input = !holder && (required || more.slice(253, 254).trim() !== '' || (!flag('FMB1', 0x20) && !flag('FMB1', 0x10)));
+    const button = ['A', 'C', 'P'].includes(row.FILL) || (text(row.FILL) === '' && more.slice(1, 2).trim() !== '');
+    const fcode = button ? more.slice(168, 188).trim() : '';
+    const parent = held(row) ? rows.find((other) => other.FILL === row.LTYP && byteNumber(other.LANF) === loop) : undefined;
+    return {
+      type: text(row.FTYPE),
+      name: text(row.FNAM),
+      text: text(row.STXT),
+      ...(ok ? {} : { line: byteNumber(row.LINE), column: byteNumber(row.COLN) - (held(row) && !holder ? 0 : 1) }),
+      length: byteNumber(row.LENG),
+      ...(holder ? {} : { format: text(row.TYPE) || 'CHAR' }),
+      ...(input ? { input: true } : {}),
+      ...(required ? { required: true } : {}),
+      ...(!holder && flag('FLG1', 0x80) && flag('FLG3', 0x80) ? { output: true } : {}),
+      ...(!holder && flag('FLG1', 0x20) ? { from_dictionary: true } : {}),
+      ...(fcode === '' ? {} : { function_code: fcode }),
+      ...(parent === undefined ? {} : { in: text(parent.FNAM) }),
+      ...(loop !== 0 && !ok && !holder && !held(row) ? { step_loop: true } : {}),
+    };
+  });
+}
+
+/** A screen's elements and flow logic read over RFC, or \`refused\` with SAP's words. */
+async function screenByRfc(program, number) {
+  let given;
+  try {
+    given = await mcp.rfcCall(RFC_READER, { OBJECT_NAME: \`\${program.padEnd(40)}\${number}\`, VERSNO: '00000' });
+  } catch (error) {
+    return { refused: \`\${RFC_READER}: \${wordsOf(error)}\` };
+  }
+  return { elements: elementsOf(given.D021S_TAB ?? []), flow: (given.D022S_TAB ?? []).map((line) => String(line.LINE ?? '').trimEnd()) };
+}
 
 // ---- the SQL read ----------------------------------------------------------------
 
@@ -42860,6 +42933,8 @@ function screensOf(listed, titleRows, textRows, read, order) {
     const found = read?.get(key);
     if (found === undefined) return answer;
     if (found.unread !== undefined) return { ...answer, unread: found.unread };
+    // D020S holds a blank for a normal screen, and the RFC read gives no other word for it.
+    if (found.elements !== undefined) return { ...answer, type: answer.type === '' ? 'N' : answer.type, elements: found.elements, flow_logic: found.flow };
     const header = { ...(found.header ?? {}) };
     delete header.program;
     delete header.screen;
@@ -42927,9 +43002,24 @@ async function readScreens() {
   let texts = textRead.rows;
   let read;
   let helper = {};
-  const wanted = listed === undefined || listed.length > 0;
+  // The screens whose elements and flow logic the class reads: those the RFC read did not give.
+  let open = listed;
+  const byRfc = new Map();
+  const rfcRefused = new Map();
+  if (overRfc && args.for_write !== true && listed !== undefined) {
+    for (const row of listed) {
+      const key = \`\${cell(row, 'PROG')} \${cell(row, 'DNUM')}\`;
+      const found = await screenByRfc(cell(row, 'PROG'), cell(row, 'DNUM'));
+      if (found.refused === undefined) byRfc.set(key, found);
+      else rfcRefused.set(key, found.refused);
+    }
+    open = listed.filter((row) => rfcRefused.has(\`\${cell(row, 'PROG')} \${cell(row, 'DNUM')}\`));
+  }
+  const tablesOpen = listed !== undefined && listed.length > 0 && (titles === undefined || texts === undefined);
+  const wanted = open === undefined || open.length > 0 || tablesOpen;
   if (temporary.allowed && wanted) {
     const name = className('RSC');
+    const ofClass = \`the header, containers, fields and flow logic of \${byRfc.size === 0 ? 'every screen' : 'each screen the RFC read refused'}\`;
     const lower = name.toLowerCase();
     const whereLines = (column) => conditionParts(column).map((part) => \`        \${part}\`);
     const fill = [];
@@ -42944,7 +43034,7 @@ async function readScreens() {
         '    ENDLOOP.',
       );
     } else {
-      fill.push(...listed.map((row) => \`    APPEND VALUE #( prog = \${literal(cell(row, 'PROG'))} dnum = \${literal(cell(row, 'DNUM'))} type = \${literal(cell(row, 'TYPE'))} ) TO screens.\`));
+      fill.push(...open.map((row) => \`    APPEND VALUE #( prog = \${literal(cell(row, 'PROG'))} dnum = \${literal(cell(row, 'DNUM'))} type = \${literal(cell(row, 'TYPE'))} ) TO screens.\`));
     }
     if (titles === undefined) {
       fill.push(\`    \${TITLES}\`, '      WHERE', ...whereLines('dynr'), '      INTO TABLE @DATA(titles).', '    LOOP AT titles INTO DATA(title).', \`      out->write( |\${MARK}T{ title-prog };{ title-dynr };{ title-lang };{ title-dtxt }| ).\`, '    ENDLOOP.');
@@ -42977,14 +43067,14 @@ async function readScreens() {
     const ran = await inClass(name, source, 'Temporary: reads screens');
     helper = ran.helper;
     if (ran.failed !== undefined) {
-      unread.push({ what: 'the header, containers, fields and flow logic of every screen', why: ran.failed });
+      unread.push({ what: ofClass, why: ran.failed });
     } else {
       let result;
       try {
         result = readOutput(ran.output);
       } catch (error) {
         const left = ran.helper.deleted ? \`the temporary class \${name} was deleted\` : \`the temporary class \${name} could not be deleted: \${ran.helper.delete_failed}\`;
-        unread.push({ what: 'the header, containers, fields and flow logic of every screen', why: \`\${wordsOf(error)}; \${left}\` });
+        unread.push({ what: ofClass, why: \`\${wordsOf(error)}; \${left}\` });
       }
       if (result !== undefined) {
         read = result.read;
@@ -42993,8 +43083,12 @@ async function readScreens() {
         if (texts === undefined) texts = result.texts;
       }
     }
-  } else if (wanted) {
+  } else if (open === undefined || (open.length > 0 && rfcRefused.size === 0)) {
     unread.push({ what: 'the header, containers, fields and flow logic of every screen', why: NO_CLASS, how: HOW.temporary });
+  }
+  if (byRfc.size > 0) read = new Map([...(read ?? []), ...byRfc]);
+  for (const [key, why] of rfcRefused) {
+    if (read?.get(key)?.fields === undefined) unread.push({ what: \`the elements and flow logic of \${key}\`, why });
   }
   const refused = (what, sqlRead) => ({ what, why: \`\${SQL_TOOL}: \${sqlRead.refused}\`, ...(temporary.allowed ? {} : { how: HOW.sql }) });
   if (listed === undefined) {
@@ -43023,7 +43117,8 @@ async function readScreens() {
     type: screen.type,
     field_texts: Object.keys(screen.field_texts).length,
     ...(screen.fields === undefined ? {} : { fields: screen.fields.length, flow_lines: screen.flow_logic.length }),
-    routes: [...(sqlGave ? ['sql'] : []), ...(screen.fields !== undefined || !sqlGave ? ['temporary-class'] : [])],
+    ...(screen.elements === undefined ? {} : { elements: screen.elements.length, flow_lines: screen.flow_logic.length }),
+    routes: [...(sqlGave ? ['sql'] : []), ...(screen.elements === undefined ? [] : ['rfc']), ...(screen.fields !== undefined || !sqlGave ? ['temporary-class'] : [])],
   }));
   return {
     summary: {
@@ -53427,19 +53522,20 @@ return answered(answerOf(read.versions, read.code, read.enhancement, read.defini
  * returns { summary, data }, what was not read said first in the summary.
  * @input {
  *   "type": "object",
- *   "description": "Reads or writes the screens (dynpros) of programs, which ADT does not serve. action read: each screen's type, its titles and its field texts in every language from the screen tables (D020S, D020T, D021T) by the SQL read where the server serves it (--enable-data-tools), one read per table for every screen; its header, containers, fields, flow logic and params by RPY_DYNPRO_READ inside one temporary class, only where the server allows temporary objects (--allow-workaround), which also selects the screen tables the SQL read did not give. A route refused for one table leaves the others read. action write: one screen in the shape read answers it (program, screen, header, containers, fields, flow_logic, params) is written by RPY_DYNPRO_INSERT inside a temporary class, only where the server allows temporary objects: a screen number the program does not have yet creates the screen, one it has is replaced; RPY_DYNPRO_INSERT takes and releases the screen's lock itself (RS_ACCESS_PERMISSION), records it in the transport request given (RS_CORR_INSERT; none for a local package), generates the screen (GENERATE DYNPRO) and commits; the same class then reads the screen back with RPY_DYNPRO_READ. SAP's refusal (its exception and message) is the run's error, as SAP gives it; nothing is retried. The class is created in the package and under the name the server gives (the server's prefix, RSC_ or WSC_ and 8 hex digits), runs as the user, its result read from its console output, and is deleted at the end, also when a step failed.",
+ *   "description": "Reads or writes the screens (dynpros) of programs, which ADT does not serve. action read: each screen's type, its titles and its field texts in every language from the screen tables (D020S, D020T, D021T) by the SQL read where the server serves it (--enable-data-tools), one read per table for every screen; its elements and flow logic, the active version, by SVRS_GET_VERSION_DYNP_40 over the run's RFC destination where its allow list holds the module, one call per screen, no class; else, or with for_write, its header, containers, fields, flow logic and params by RPY_DYNPRO_READ inside one temporary class, only where the server allows temporary objects (--allow-workaround), which also selects the screen tables the SQL read did not give and reads the screens RFC refused. A route refused for one table leaves the others read. action write: one screen in the shape read answers it (program, screen, header, containers, fields, flow_logic, params) is written by RPY_DYNPRO_INSERT inside a temporary class, only where the server allows temporary objects: a screen number the program does not have yet creates the screen, one it has is replaced; RPY_DYNPRO_INSERT takes and releases the screen's lock itself (RS_ACCESS_PERMISSION), records it in the transport request given (RS_CORR_INSERT; none for a local package), generates the screen (GENERATE DYNPRO) and commits; the same class then reads the screen back with RPY_DYNPRO_READ. SAP's refusal (its exception and message) is the run's error, as SAP gives it; nothing is retried. The class is created in the package and under the name the server gives (the server's prefix, RSC_ or WSC_ and 8 hex digits), runs as the user, its result read from its console output, and is deleted at the end, also when a step failed.",
  *   "properties": {
  *     "action": {"type": "string", "enum": ["read", "write"], "description": "read: read screens; write: write one screen."},
  *     "programs": {"type": "array", "items": {"type": "string"}, "description": "read: the programs whose screens are read: a report, a module pool, or a function group's main program (SAPL and the group's name)."},
  *     "screens": {"type": "array", "items": {"type": "string"}, "description": "read: the screen numbers to read of each program, up to four digits each (absent: every screen of each program)."},
- *     "screen": {"type": "object", "description": "write: the screen, as read answers it in data: program, screen (its number), header (RPY_DYHEAD's components in lower case: language, descript, type, nextscreen, lines, columns, …), containers and fields (DYCATT and DYFATC rows, the same way), flow_logic (its source lines) and params where it has any; type, titles and field_texts are not written: SAP takes them from the header and the fields.", "properties": {"program": {"type": "string"}, "screen": {"type": "string"}, "header": {"type": "object"}, "containers": {"type": "array", "items": {"type": "object"}}, "fields": {"type": "array", "items": {"type": "object"}}, "flow_logic": {"type": "array", "items": {"type": "string"}}, "params": {"type": "array", "items": {"type": "object"}}}, "required": ["program", "screen", "header", "containers", "fields", "flow_logic"]},
+ *     "for_write": {"type": "boolean", "description": "read: read by the temporary class alone, whole, in the shape action write takes."},
+ *     "screen": {"type": "object", "description": "write: the screen, as read with for_write answers it in data: program, screen (its number), header (RPY_DYHEAD's components in lower case: language, descript, type, nextscreen, lines, columns, …), containers and fields (DYCATT and DYFATC rows, the same way), flow_logic (its source lines) and params where it has any; type, titles and field_texts are not written: SAP takes them from the header and the fields.", "properties": {"program": {"type": "string"}, "screen": {"type": "string"}, "header": {"type": "object"}, "containers": {"type": "array", "items": {"type": "object"}}, "fields": {"type": "array", "items": {"type": "object"}}, "flow_logic": {"type": "array", "items": {"type": "string"}}, "params": {"type": "array", "items": {"type": "object"}}}, "required": ["program", "screen", "header", "containers", "fields", "flow_logic"]},
  *     "transport": {"type": "string", "description": "write: the transport request the change is recorded in, where the program's package needs one."}
  *   },
  *   "required": ["action"]
  * }
  * @output {
  *   "type": "object",
- *   "description": "{ summary, data }. read: summary — unread first, only where something was not read: each { what, why, how? }: what was not read (of every screen, or of the screens it names), why, and the option that opens a route; then routes, those that gave something, and screens, each { program, screen, type, field_texts, fields?, flow_lines?, routes } (field_texts the number of texts, fields and flow_lines where the class read them, routes those that gave it something: sql, temporary-class), absent: each program, or program and screen, asked for with no screen found, and class_name, deleted and delete_failed? where a temporary class was created: deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. data — each screen { program, screen, type, size?, titles, field_texts, header?, containers?, fields?, flow_logic?, params?, unread? }: its type (N normal, M modal dialog box, I subscreen, S selection screen; from D020S, else from the header), its size from D020S, each value named — size.defined { lines, columns } the size the screen's attributes set (the header's lines and columns), size.used { lines, columns } the area its elements occupy —, its titles and its field texts by language ({ E: text } and { FIELD: { E: text } }), and, where the class read it, RPY_DYNPRO_READ's header, containers and fields (each with SAP's component names in lower case, a component left out where it is initial) and the flow logic as its source lines; params where the screen has any; unread says why one screen's header, fields and flow logic were not read. write: summary { routes (temporary-class-write), written: { program, screen, created }, transport?, generated, fields, flow_lines, class_name, deleted, delete_failed? }: created true where the screen was new; data — the screen as SAP holds it after the write, read back by RPY_DYNPRO_READ in the read's shape, without titles and field texts.",
+ *   "description": "{ summary, data }. read: summary — unread first, only where something was not read: each { what, why, how? }: what was not read (of every screen, or of the screens it names), why, and the option that opens a route; then routes, those that gave something, and screens, each { program, screen, type, field_texts, fields?, elements?, flow_lines?, routes } (field_texts the number of texts, fields and flow_lines where the class read them, routes those that gave it something: sql, rfc, temporary-class), absent: each program, or program and screen, asked for with no screen found, and class_name, deleted and delete_failed? where a temporary class was created: deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. data — each screen { program, screen, type, size?, titles, field_texts, header?, containers?, fields?, elements?, flow_logic?, params?, unread? }: its type (N normal, M modal dialog box, I subscreen, S selection screen; from D020S, else from the header), its size from D020S, each value named — size.defined { lines, columns } the size the screen's attributes set (the header's lines and columns), size.used { lines, columns } the area its elements occupy —, its titles and its field texts by language ({ E: text } and { FIELD: { E: text } }), and, where the class read it, RPY_DYNPRO_READ's header, containers and fields (each with SAP's component names in lower case, a component left out where it is initial) and the flow logic as its source lines; read over RFC, in place of header, containers and fields, elements: each { type (SAP's word: TEXT, I/O, PUSH, CHECK, RADIO, CHTXT and RDTXT the text of a check box and of a radio button, FRAME, OK, TABLE, TBSTR, SUBSC, CUCTR), name, text, line, column, length, format, input?, required?, output?, from_dictionary?, function_code?, in? (its table control or tabstrip), step_loop? }; params where the screen has any; unread says why one screen's header, fields and flow logic were not read. write: summary { routes (temporary-class-write), written: { program, screen, created }, transport?, generated, fields, flow_lines, class_name, deleted, delete_failed? }: created true where the screen was new; data — the screen as SAP holds it after the write, read back by RPY_DYNPRO_READ in the read's shape, without titles and field texts.",
  *   "properties": {
  *     "summary": {"type": "object"},
  *     "data": {"type": "array"}
@@ -53450,8 +53546,10 @@ return answered(answerOf(read.versions, read.code, read.enhancement, read.defini
  * @calls [HandlerGetData]
  * @calls [HandlerWrite]
  * @calls [HandlerRun]
+ * @rfc [SVRS_GET_VERSION_DYNP_40]
  * @route sql: tool HandlerGetData; when read: the screens, their types, titles and element texts
- * @route temporary-class: temporary-class; when read: the header, containers, elements, flow logic and params, and the screen tables the SQL read left open
+ * @route sql+rfc: tool HandlerGetData, rfc SVRS_GET_VERSION_DYNP_40; when read: the elements and the flow logic
+ * @route temporary-class: temporary-class; when read for a write, or where RFC left it open: the header, containers, elements, flow logic and params, and the screen tables the SQL read left open
  * @route temporary-class-write: temporary-class writes; when write: one screen written, generated and read back
  * @kind onprem
  * @tables D020S, D020T, D021T
@@ -53592,6 +53690,76 @@ const HOW = {
 const NO_CLASS = \`a temporary class is the one way to RPY_DYNPRO_READ and RPY_DYNPRO_INSERT, which are not RFC-enabled, and \${
   temporary.refused === 'abap-cloud' ? 'ABAP Cloud has no local package for one' : 'the server allows no temporary objects'
 }\`;
+
+// ---- the RFC read ----------------------------------------------------------------
+
+/** The RFC-enabled module that reads a screen: version 00000 is the active one. */
+const RFC_READER = 'SVRS_GET_VERSION_DYNP_40';
+
+/** Whether the run's RFC destination may call it. */
+const overRfc = mcp.rfc.connected && mcp.rfc.modules.includes(RFC_READER);
+
+/** A byte field of an RFC row, as a number: the high byte first. */
+function byteNumber(value) {
+  const bytes = atob(value?.$base64 ?? '');
+  let number = 0;
+  for (let at = 0; at < bytes.length; at += 1) number = number * 256 + bytes.charCodeAt(at);
+  return number;
+}
+
+/** The kinds of D021S-FILL that hold others: subscreen area, table control, tabstrip, custom control. */
+const HOLDERS = ['B', 'T', 'I', 'U'];
+
+/**
+ * The elements of a screen from its D021S rows, as SAP decodes them in
+ * RPY_DYNPRO_CVT_INTO_EXTFORMAT (includes LSIFPF12, MSEUSBIT): \`type\` is
+ * SAP's own word (D021SE-FTYPE: TEXT, I/O, PUSH, CHECK and its text CHTXT,
+ * RADIO and RDTXT, FRAME, OK, TABLE, TBSTR, SUBSC, CUCTR); a flag is there
+ * where it is set. \`in\` names the table control or tabstrip the element
+ * stands in, \`step_loop\` says it stands in a step loop.
+ */
+function elementsOf(rows) {
+  const text = (value) => String(value ?? '').trimEnd();
+  const held = (row) => row.LTYP === 'T' || row.LTYP === 'I';
+  return rows.map((row) => {
+    const flag = (field, bit) => Math.floor(byteNumber(row[field]) / bit) % 2 === 1;
+    const loop = byteNumber(row.LANF);
+    const ok = row.LTYP === 'O';
+    const holder = HOLDERS.includes(row.FILL);
+    const more = String(row.RES1 ?? '');
+    const required = flag('FLG3', 0x20);
+    const input = !holder && (required || more.slice(253, 254).trim() !== '' || (!flag('FMB1', 0x20) && !flag('FMB1', 0x10)));
+    const button = ['A', 'C', 'P'].includes(row.FILL) || (text(row.FILL) === '' && more.slice(1, 2).trim() !== '');
+    const fcode = button ? more.slice(168, 188).trim() : '';
+    const parent = held(row) ? rows.find((other) => other.FILL === row.LTYP && byteNumber(other.LANF) === loop) : undefined;
+    return {
+      type: text(row.FTYPE),
+      name: text(row.FNAM),
+      text: text(row.STXT),
+      ...(ok ? {} : { line: byteNumber(row.LINE), column: byteNumber(row.COLN) - (held(row) && !holder ? 0 : 1) }),
+      length: byteNumber(row.LENG),
+      ...(holder ? {} : { format: text(row.TYPE) || 'CHAR' }),
+      ...(input ? { input: true } : {}),
+      ...(required ? { required: true } : {}),
+      ...(!holder && flag('FLG1', 0x80) && flag('FLG3', 0x80) ? { output: true } : {}),
+      ...(!holder && flag('FLG1', 0x20) ? { from_dictionary: true } : {}),
+      ...(fcode === '' ? {} : { function_code: fcode }),
+      ...(parent === undefined ? {} : { in: text(parent.FNAM) }),
+      ...(loop !== 0 && !ok && !holder && !held(row) ? { step_loop: true } : {}),
+    };
+  });
+}
+
+/** A screen's elements and flow logic read over RFC, or \`refused\` with SAP's words. */
+async function screenByRfc(program, number) {
+  let given;
+  try {
+    given = await mcp.rfcCall(RFC_READER, { OBJECT_NAME: \`\${program.padEnd(40)}\${number}\`, VERSNO: '00000' });
+  } catch (error) {
+    return { refused: \`\${RFC_READER}: \${wordsOf(error)}\` };
+  }
+  return { elements: elementsOf(given.D021S_TAB ?? []), flow: (given.D022S_TAB ?? []).map((line) => String(line.LINE ?? '').trimEnd()) };
+}
 
 // ---- the SQL read ----------------------------------------------------------------
 
@@ -53896,6 +54064,8 @@ function screensOf(listed, titleRows, textRows, read, order) {
     const found = read?.get(key);
     if (found === undefined) return answer;
     if (found.unread !== undefined) return { ...answer, unread: found.unread };
+    // D020S holds a blank for a normal screen, and the RFC read gives no other word for it.
+    if (found.elements !== undefined) return { ...answer, type: answer.type === '' ? 'N' : answer.type, elements: found.elements, flow_logic: found.flow };
     const header = { ...(found.header ?? {}) };
     delete header.program;
     delete header.screen;
@@ -53963,9 +54133,24 @@ async function readScreens() {
   let texts = textRead.rows;
   let read;
   let helper = {};
-  const wanted = listed === undefined || listed.length > 0;
+  // The screens whose elements and flow logic the class reads: those the RFC read did not give.
+  let open = listed;
+  const byRfc = new Map();
+  const rfcRefused = new Map();
+  if (overRfc && args.for_write !== true && listed !== undefined) {
+    for (const row of listed) {
+      const key = \`\${cell(row, 'PROG')} \${cell(row, 'DNUM')}\`;
+      const found = await screenByRfc(cell(row, 'PROG'), cell(row, 'DNUM'));
+      if (found.refused === undefined) byRfc.set(key, found);
+      else rfcRefused.set(key, found.refused);
+    }
+    open = listed.filter((row) => rfcRefused.has(\`\${cell(row, 'PROG')} \${cell(row, 'DNUM')}\`));
+  }
+  const tablesOpen = listed !== undefined && listed.length > 0 && (titles === undefined || texts === undefined);
+  const wanted = open === undefined || open.length > 0 || tablesOpen;
   if (temporary.allowed && wanted) {
     const name = className('RSC');
+    const ofClass = \`the header, containers, fields and flow logic of \${byRfc.size === 0 ? 'every screen' : 'each screen the RFC read refused'}\`;
     const lower = name.toLowerCase();
     const whereLines = (column) => conditionParts(column).map((part) => \`        \${part}\`);
     const fill = [];
@@ -53980,7 +54165,7 @@ async function readScreens() {
         '    ENDLOOP.',
       );
     } else {
-      fill.push(...listed.map((row) => \`    APPEND VALUE #( prog = \${literal(cell(row, 'PROG'))} dnum = \${literal(cell(row, 'DNUM'))} type = \${literal(cell(row, 'TYPE'))} ) TO screens.\`));
+      fill.push(...open.map((row) => \`    APPEND VALUE #( prog = \${literal(cell(row, 'PROG'))} dnum = \${literal(cell(row, 'DNUM'))} type = \${literal(cell(row, 'TYPE'))} ) TO screens.\`));
     }
     if (titles === undefined) {
       fill.push(\`    \${TITLES}\`, '      WHERE', ...whereLines('dynr'), '      INTO TABLE @DATA(titles).', '    LOOP AT titles INTO DATA(title).', \`      out->write( |\${MARK}T{ title-prog };{ title-dynr };{ title-lang };{ title-dtxt }| ).\`, '    ENDLOOP.');
@@ -54013,14 +54198,14 @@ async function readScreens() {
     const ran = await inClass(name, source, 'Temporary: reads screens');
     helper = ran.helper;
     if (ran.failed !== undefined) {
-      unread.push({ what: 'the header, containers, fields and flow logic of every screen', why: ran.failed });
+      unread.push({ what: ofClass, why: ran.failed });
     } else {
       let result;
       try {
         result = readOutput(ran.output);
       } catch (error) {
         const left = ran.helper.deleted ? \`the temporary class \${name} was deleted\` : \`the temporary class \${name} could not be deleted: \${ran.helper.delete_failed}\`;
-        unread.push({ what: 'the header, containers, fields and flow logic of every screen', why: \`\${wordsOf(error)}; \${left}\` });
+        unread.push({ what: ofClass, why: \`\${wordsOf(error)}; \${left}\` });
       }
       if (result !== undefined) {
         read = result.read;
@@ -54029,8 +54214,12 @@ async function readScreens() {
         if (texts === undefined) texts = result.texts;
       }
     }
-  } else if (wanted) {
+  } else if (open === undefined || (open.length > 0 && rfcRefused.size === 0)) {
     unread.push({ what: 'the header, containers, fields and flow logic of every screen', why: NO_CLASS, how: HOW.temporary });
+  }
+  if (byRfc.size > 0) read = new Map([...(read ?? []), ...byRfc]);
+  for (const [key, why] of rfcRefused) {
+    if (read?.get(key)?.fields === undefined) unread.push({ what: \`the elements and flow logic of \${key}\`, why });
   }
   const refused = (what, sqlRead) => ({ what, why: \`\${SQL_TOOL}: \${sqlRead.refused}\`, ...(temporary.allowed ? {} : { how: HOW.sql }) });
   if (listed === undefined) {
@@ -54059,7 +54248,8 @@ async function readScreens() {
     type: screen.type,
     field_texts: Object.keys(screen.field_texts).length,
     ...(screen.fields === undefined ? {} : { fields: screen.fields.length, flow_lines: screen.flow_logic.length }),
-    routes: [...(sqlGave ? ['sql'] : []), ...(screen.fields !== undefined || !sqlGave ? ['temporary-class'] : [])],
+    ...(screen.elements === undefined ? {} : { elements: screen.elements.length, flow_lines: screen.flow_logic.length }),
+    routes: [...(sqlGave ? ['sql'] : []), ...(screen.elements === undefined ? [] : ['rfc']), ...(screen.fields !== undefined || !sqlGave ? ['temporary-class'] : [])],
   }));
   return {
     summary: {

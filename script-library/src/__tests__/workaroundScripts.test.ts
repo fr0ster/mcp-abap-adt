@@ -7966,6 +7966,167 @@ function refusingTexts(words: string): (statement: string) => McpResult {
         });
 }
 
+/** A byte field of an RFC row: one byte, or two with the high one first. */
+const rawOf = (...bytes: number[]): JsonObject => ({
+  $base64: Buffer.from(bytes).toString('base64'),
+});
+
+/** A D021S row as SVRS_GET_VERSION_DYNP_40 answers it over RFC: an element at line 2, column 5, with `set` of its own. */
+const elementRow = (set: JsonObject): JsonObject => ({
+  FNAM: '',
+  FTYPE: 'TEXT',
+  FILL: '',
+  LTYP: '',
+  STXT: '',
+  TYPE: 'CHAR',
+  LINE: rawOf(2),
+  COLN: rawOf(5),
+  LENG: rawOf(10),
+  LANF: rawOf(0),
+  FLG1: rawOf(0),
+  FLG3: rawOf(0),
+  // FMB1GES and FMB1NUM: no input.
+  FMB1: rawOf(0x30),
+  RES1: '',
+  ...set,
+});
+
+/** D021S-RES1 with a function code at its place (D021S_RES1-FUNCCODE). */
+const withCode = (code: string): string => `${' '.repeat(168)}${code}`;
+
+const ELEMENT_ROWS: readonly JsonObject[] = [
+  elementRow({ FNAM: 'LABEL', STXT: 'Order' }),
+  elementRow({
+    FNAM: 'VBAK-VBELN',
+    FTYPE: 'I/O',
+    STXT: '__________',
+    FLG1: rawOf(0xa0),
+    FLG3: rawOf(0xa0),
+    FMB1: rawOf(0),
+  }),
+  elementRow({
+    FNAM: 'SHOWN',
+    FTYPE: 'I/O',
+    FLG1: rawOf(0x80),
+    FLG3: rawOf(0x80),
+  }),
+  elementRow({
+    FNAM: 'SAVE',
+    FTYPE: 'PUSH',
+    FILL: 'P',
+    STXT: 'Save',
+    FLG1: rawOf(0x80),
+    FLG3: rawOf(0x80),
+    RES1: withCode('SAVE'),
+  }),
+  // An element that is no template is no output, whatever its FLG3 says.
+  elementRow({ FNAM: 'BOX', FTYPE: 'FRAME', FILL: 'R', FLG3: rawOf(0x80) }),
+  elementRow({ FNAM: 'ITEMS', FTYPE: 'TABLE', FILL: 'T', LANF: rawOf(101) }),
+  // In a table control COLN is the column's number.
+  elementRow({
+    FNAM: 'POSNR',
+    FTYPE: 'I/O',
+    LTYP: 'T',
+    TYPE: 'NUMC',
+    COLN: rawOf(1),
+    LANF: rawOf(101),
+    FMB1: rawOf(0),
+  }),
+  elementRow({ FNAM: 'TABS', FTYPE: 'TBSTR', FILL: 'I', LANF: rawOf(102) }),
+  // A subscreen area in a tabstrip stands at a column of the screen.
+  elementRow({
+    FNAM: 'AREA',
+    FTYPE: 'SUBSC',
+    FILL: 'B',
+    LTYP: 'I',
+    LANF: rawOf(102),
+    LENG: rawOf(1, 4),
+  }),
+  elementRow({ FNAM: 'LOOPED', LANF: rawOf(103) }),
+  elementRow({ FNAM: 'OK_CODE', FTYPE: 'OK', LTYP: 'O', FMB1: rawOf(0) }),
+];
+
+const AT = { line: 2, column: 4, length: 10 };
+const ELEMENTS: readonly JsonObject[] = [
+  { type: 'TEXT', name: 'LABEL', text: 'Order', ...AT, format: 'CHAR' },
+  {
+    type: 'I/O',
+    name: 'VBAK-VBELN',
+    text: '__________',
+    ...AT,
+    format: 'CHAR',
+    input: true,
+    required: true,
+    output: true,
+    from_dictionary: true,
+  },
+  {
+    type: 'I/O',
+    name: 'SHOWN',
+    text: '',
+    ...AT,
+    format: 'CHAR',
+    output: true,
+  },
+  {
+    type: 'PUSH',
+    name: 'SAVE',
+    text: 'Save',
+    ...AT,
+    format: 'CHAR',
+    output: true,
+    function_code: 'SAVE',
+  },
+  { type: 'FRAME', name: 'BOX', text: '', ...AT, format: 'CHAR' },
+  { type: 'TABLE', name: 'ITEMS', text: '', ...AT },
+  {
+    type: 'I/O',
+    name: 'POSNR',
+    text: '',
+    ...AT,
+    column: 1,
+    format: 'NUMC',
+    input: true,
+    in: 'ITEMS',
+  },
+  { type: 'TBSTR', name: 'TABS', text: '', ...AT },
+  { type: 'SUBSC', name: 'AREA', text: '', ...AT, length: 260, in: 'TABS' },
+  {
+    type: 'TEXT',
+    name: 'LOOPED',
+    text: '',
+    ...AT,
+    format: 'CHAR',
+    step_loop: true,
+  },
+  {
+    type: 'OK',
+    name: 'OK_CODE',
+    text: '',
+    length: 10,
+    format: 'CHAR',
+    input: true,
+  },
+];
+
+const SCREEN_MODULE = 'SVRS_GET_VERSION_DYNP_40';
+
+/** An RFC destination that reads ZPROG 0100 and answers `second` for 0200. */
+const screenRfc = (second: ReturnType<FakeRfc['answer']>): FakeRfc =>
+  fakeRfc([SCREEN_MODULE], (_module, parameters) =>
+    String(parameters.OBJECT_NAME).endsWith('0100')
+      ? {
+          outputs: {
+            D021S_TAB: [...ELEMENT_ROWS],
+            D022S_TAB: [
+              { LINE: 'PROCESS BEFORE OUTPUT.' },
+              { LINE: '  MODULE status_0100.' },
+            ],
+          },
+        }
+      : second,
+  );
+
 for (const set of SETS) {
   describe(`workaround/${set}/screens.js`, () => {
     const code = () => codeOf(set, 'screens');
@@ -8057,6 +8218,116 @@ for (const set of SETS) {
         step.run,
         step.delete,
       ]);
+    });
+
+    it('read over RFC: the elements and flow logic of the active version, one call per screen, no class', async () => {
+      const server = new WorkaroundServer(set, undefined, '', screenRows);
+      const rfc = screenRfc({ outputs: { D021S_TAB: [], D022S_TAB: [] } });
+      const answer = objectOf(
+        await runScript(
+          code(),
+          { action: 'read', programs: ['ZPROG'] },
+          server,
+          undefined,
+          { rfc },
+        ),
+      );
+      assert.deepEqual(
+        rfc.calls.map((call) => call.parameters),
+        ['0200', '0100'].map((screen) => ({
+          OBJECT_NAME: `${'ZPROG'.padEnd(40)}${screen}`,
+          VERSNO: '00000',
+        })),
+      );
+      assert.deepEqual(classSteps(server), []);
+      const [first] = objectsOf(answer.data);
+      assert.deepEqual(first, {
+        ...SCREEN_0100,
+        elements: [...ELEMENTS],
+        flow_logic: ['PROCESS BEFORE OUTPUT.', '  MODULE status_0100.'],
+      });
+      const summary = objectOf(answer.summary);
+      assert.deepEqual(summary.routes, ['sql', 'rfc']);
+      assert.equal(summary.unread, undefined);
+      assert.deepEqual(objectsOf(summary.screens)[0], {
+        program: 'ZPROG',
+        screen: '0100',
+        type: 'N',
+        field_texts: 2,
+        elements: 11,
+        flow_lines: 2,
+        routes: ['sql', 'rfc'],
+      });
+    });
+
+    it('read over RFC: a screen RFC refused is read by the class, and without a class unread says it with SAP’s words', async () => {
+      const refusedSecond = { error: { message: 'no authorization' } };
+      const output = [
+        'RSC:S0;ZPROG;0200;I',
+        'RSC:H',
+        'RSC:VTYPE=I',
+        'RSC:LPROCESS BEFORE OUTPUT.',
+        'RSC:END',
+      ].join('\n');
+      const server = new WorkaroundServer(set, undefined, output, screenRows);
+      const answer = objectOf(
+        await runScript(
+          code(),
+          { action: 'read', programs: ['ZPROG'] },
+          server,
+          undefined,
+          { rfc: screenRfc(refusedSecond) },
+        ),
+      );
+      const source = server.sources[0] ?? '';
+      assert.ok(source.includes("dnum = '0200'"), source);
+      assert.equal(source.includes("dnum = '0100'"), false, source);
+      assert.deepEqual(
+        objectsOf(objectOf(answer.summary).screens).map((each) => each.routes),
+        [
+          ['sql', 'rfc'],
+          ['sql', 'temporary-class'],
+        ],
+      );
+      assert.equal(objectOf(answer.summary).unread, undefined);
+
+      const closed = objectOf(
+        await runScript(
+          code(),
+          { action: 'read', programs: ['ZPROG'] },
+          new WorkaroundServer(set, undefined, '', screenRows),
+          undefined,
+          { rfc: screenRfc(refusedSecond), temporary: NO_TEMPORARY },
+        ),
+      );
+      const unread = JSON.stringify(objectOf(closed.summary).unread);
+      assert.ok(unread.includes('ZPROG 0200'), unread);
+      assert.ok(unread.includes('no authorization'), unread);
+      assert.equal(unread.includes('every screen'), false, unread);
+    });
+
+    it('read for a write: the class alone, whole, though RFC could read', async () => {
+      const server = new WorkaroundServer(
+        set,
+        undefined,
+        SCREEN_OUTPUT,
+        screenRows,
+      );
+      const rfc = screenRfc({ outputs: {} });
+      const answer = objectOf(
+        await runScript(
+          code(),
+          { action: 'read', programs: ['ZPROG'], for_write: true },
+          server,
+          undefined,
+          { rfc },
+        ),
+      );
+      assert.deepEqual(rfc.calls, []);
+      assert.deepEqual(objectsOf(answer.data)[0], {
+        ...SCREEN_0100,
+        ...DETAILS_0100,
+      });
     });
 
     it('read on ABAP Cloud: the class is refused by the system kind, so how names no start option', async () => {

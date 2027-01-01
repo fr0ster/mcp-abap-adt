@@ -1697,9 +1697,12 @@ and a route refused for one table leaves the others read:
 
 1. **SQL** (`--enable-data-tools`): the list (`D020S`), the titles (`D020T`) and the field texts
    (`D021T`), in every language, one read per table, side by side;
-2. **a temporary class** (`--allow-workaround`): the header, the containers, the fields, the
+2. **RFC** (an RFC destination whose `rfc.allow` holds `SVRS_GET_VERSION_DYNP_40`): the elements
+   and the flow logic of the active version, one call per screen, no class;
+3. **a temporary class** (`--allow-workaround`), where RFC does not read them, for a screen RFC
+   refused, and with `for_write`: the header, the containers, the fields, the
    flow logic and the params from `RPY_DYNPRO_READ`, which is not RFC-enabled, in one class for
-   every screen (the server's prefix, `RSC_` and 8 hex digits), which also selects the screen
+   these screens (the server's prefix, `RSC_` and 8 hex digits), which also selects the screen
    tables the SQL read did not give; deleted at the end, also when a step failed.
 
 What was not read comes first in the summary's `unread`, each `{ what, why, how? }`, `how` the
@@ -1708,16 +1711,22 @@ option that opens the route.
 - **`programs`**: the programs whose screens are read — a report, a module pool, or a function
   group's main program (`SAPL` and the group's name).
 - **`screens`** (optional): the screen numbers to read of each program; absent, every screen.
+- **`for_write`** (optional): `true` reads by the temporary class alone, whole, in the shape
+  `write` takes: an RFC read holds no header and no containers.
 - Example: `{ action: 'read', programs: ['ZMY_MODULE_POOL'], screens: ['0100'] }`.
 
-It returns `{ summary, data }`: `summary` holds `unread?`, `routes` (`sql`, `temporary-class`), `screens` (each `{ program, screen, type,
-field_texts, fields?, flow_lines?, routes }`, the counts of what `data` holds), `absent?` and the
+It returns `{ summary, data }`: `summary` holds `unread?`, `routes` (`sql`, `rfc`, `temporary-class`), `screens` (each `{ program, screen, type,
+field_texts, fields?, elements?, flow_lines?, routes }`, the counts of what `data` holds), `absent?` and the
 temporary class (`class_name`, `deleted`, `delete_failed?`); `data` each screen `{ program, screen,
-type, titles, field_texts, header?, containers?, fields?, flow_logic?, params?, unread? }` — `type`
+type, titles, field_texts, header?, containers?, fields?, elements?, flow_logic?, params?, unread? }` — `type`
 from `D020S`, else from the header (`N` normal, `M` modal dialog box, `I` subscreen, `S` selection
 screen); `titles` by language, `{ E: … }`; `field_texts` by element and language; the header,
 containers, fields and params with SAP's component names in lower case, a component left out where
-it is initial; `flow_logic` its source lines.
+it is initial; `flow_logic` its source lines. `elements`, in place of header, containers and
+fields where RFC read the screen: each `{ type, name, text, line, column, length, format, input?,
+required?, output?, from_dictionary?, function_code?, in?, step_loop? }`, `type` SAP's own word
+(`TEXT`, `I/O`, `PUSH`, `CHECK`, `RADIO`, `CHTXT` and `RDTXT` the text of a check box and of a radio
+button, `FRAME`, `OK`, `TABLE`, `TBSTR`, `SUBSC`, `CUCTR`), `in` its table control or tabstrip.
 
 **write** changes the system through a temporary class (`(w)`): one screen, given in the shape
 `read` answers it in `data` (`program`, `screen`, `header`, `containers`, `fields`, `flow_logic`,
@@ -1729,7 +1738,7 @@ screen's lock itself (`RS_ACCESS_PERMISSION`), records the change in the transpo
 commits; the same class reads it back with `RPY_DYNPRO_READ`. SAP's refusal — its exception and its
 message — is the run's error as SAP gives it; nothing is retried.
 
-- **`screen`**: the screen, as `read` answers it; `type`, `titles` and `field_texts` are not
+- **`screen`**: the screen, as `read` with `for_write` answers it; `type`, `titles` and `field_texts` are not
   written: SAP takes them from the header and the fields.
 - **`transport`** (optional): the transport request, where the program's package needs one.
 - Example: `{ action: 'write', screen: { program: 'ZMY_PROGRAM', screen: '0100', header: { … },

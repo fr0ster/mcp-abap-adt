@@ -10511,6 +10511,14 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
               },
             },
             {
+              name: 'for_write',
+              schema: {
+                types: ['boolean'],
+                description:
+                  'read: read by the temporary class alone, whole, in the shape action write takes.',
+              },
+            },
+            {
               name: 'screen',
               schema: {
                 types: ['object'],
@@ -10544,7 +10552,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
                   'flow_logic',
                 ],
                 description:
-                  "write: the screen, as read answers it in data: program, screen (its number), header (RPY_DYHEAD's components in lower case: language, descript, type, nextscreen, lines, columns, …), containers and fields (DYCATT and DYFATC rows, the same way), flow_logic (its source lines) and params where it has any; type, titles and field_texts are not written: SAP takes them from the header and the fields.",
+                  "write: the screen, as read with for_write answers it in data: program, screen (its number), header (RPY_DYHEAD's components in lower case: language, descript, type, nextscreen, lines, columns, …), containers and fields (DYCATT and DYFATC rows, the same way), flow_logic (its source lines) and params where it has any; type, titles and field_texts are not written: SAP takes them from the header and the fields.",
               },
             },
             {
@@ -10558,12 +10566,12 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           ],
           required: ['action'],
           description:
-            "Reads or writes the screens (dynpros) of programs, which ADT does not serve. action read: each screen's type, its titles and its field texts in every language from the screen tables (D020S, D020T, D021T) by the SQL read where the server serves it (--enable-data-tools), one read per table for every screen; its header, containers, fields, flow logic and params by RPY_DYNPRO_READ inside one temporary class, only where the server allows temporary objects (--allow-workaround), which also selects the screen tables the SQL read did not give. A route refused for one table leaves the others read. action write: one screen in the shape read answers it (program, screen, header, containers, fields, flow_logic, params) is written by RPY_DYNPRO_INSERT inside a temporary class, only where the server allows temporary objects: a screen number the program does not have yet creates the screen, one it has is replaced; RPY_DYNPRO_INSERT takes and releases the screen's lock itself (RS_ACCESS_PERMISSION), records it in the transport request given (RS_CORR_INSERT; none for a local package), generates the screen (GENERATE DYNPRO) and commits; the same class then reads the screen back with RPY_DYNPRO_READ. SAP's refusal (its exception and message) is the run's error, as SAP gives it; nothing is retried. The class is created in the package and under the name the server gives (the server's prefix, RSC_ or WSC_ and 8 hex digits), runs as the user, its result read from its console output, and is deleted at the end, also when a step failed.",
+            "Reads or writes the screens (dynpros) of programs, which ADT does not serve. action read: each screen's type, its titles and its field texts in every language from the screen tables (D020S, D020T, D021T) by the SQL read where the server serves it (--enable-data-tools), one read per table for every screen; its elements and flow logic, the active version, by SVRS_GET_VERSION_DYNP_40 over the run's RFC destination where its allow list holds the module, one call per screen, no class; else, or with for_write, its header, containers, fields, flow logic and params by RPY_DYNPRO_READ inside one temporary class, only where the server allows temporary objects (--allow-workaround), which also selects the screen tables the SQL read did not give and reads the screens RFC refused. A route refused for one table leaves the others read. action write: one screen in the shape read answers it (program, screen, header, containers, fields, flow_logic, params) is written by RPY_DYNPRO_INSERT inside a temporary class, only where the server allows temporary objects: a screen number the program does not have yet creates the screen, one it has is replaced; RPY_DYNPRO_INSERT takes and releases the screen's lock itself (RS_ACCESS_PERMISSION), records it in the transport request given (RS_CORR_INSERT; none for a local package), generates the screen (GENERATE DYNPRO) and commits; the same class then reads the screen back with RPY_DYNPRO_READ. SAP's refusal (its exception and message) is the run's error, as SAP gives it; nothing is retried. The class is created in the package and under the name the server gives (the server's prefix, RSC_ or WSC_ and 8 hex digits), runs as the user, its result read from its console output, and is deleted at the end, also when a step failed.",
         },
         inputSource: {
           type: 'object',
           description:
-            "Reads or writes the screens (dynpros) of programs, which ADT does not serve. action read: each screen's type, its titles and its field texts in every language from the screen tables (D020S, D020T, D021T) by the SQL read where the server serves it (--enable-data-tools), one read per table for every screen; its header, containers, fields, flow logic and params by RPY_DYNPRO_READ inside one temporary class, only where the server allows temporary objects (--allow-workaround), which also selects the screen tables the SQL read did not give. A route refused for one table leaves the others read. action write: one screen in the shape read answers it (program, screen, header, containers, fields, flow_logic, params) is written by RPY_DYNPRO_INSERT inside a temporary class, only where the server allows temporary objects: a screen number the program does not have yet creates the screen, one it has is replaced; RPY_DYNPRO_INSERT takes and releases the screen's lock itself (RS_ACCESS_PERMISSION), records it in the transport request given (RS_CORR_INSERT; none for a local package), generates the screen (GENERATE DYNPRO) and commits; the same class then reads the screen back with RPY_DYNPRO_READ. SAP's refusal (its exception and message) is the run's error, as SAP gives it; nothing is retried. The class is created in the package and under the name the server gives (the server's prefix, RSC_ or WSC_ and 8 hex digits), runs as the user, its result read from its console output, and is deleted at the end, also when a step failed.",
+            "Reads or writes the screens (dynpros) of programs, which ADT does not serve. action read: each screen's type, its titles and its field texts in every language from the screen tables (D020S, D020T, D021T) by the SQL read where the server serves it (--enable-data-tools), one read per table for every screen; its elements and flow logic, the active version, by SVRS_GET_VERSION_DYNP_40 over the run's RFC destination where its allow list holds the module, one call per screen, no class; else, or with for_write, its header, containers, fields, flow logic and params by RPY_DYNPRO_READ inside one temporary class, only where the server allows temporary objects (--allow-workaround), which also selects the screen tables the SQL read did not give and reads the screens RFC refused. A route refused for one table leaves the others read. action write: one screen in the shape read answers it (program, screen, header, containers, fields, flow_logic, params) is written by RPY_DYNPRO_INSERT inside a temporary class, only where the server allows temporary objects: a screen number the program does not have yet creates the screen, one it has is replaced; RPY_DYNPRO_INSERT takes and releases the screen's lock itself (RS_ACCESS_PERMISSION), records it in the transport request given (RS_CORR_INSERT; none for a local package), generates the screen (GENERATE DYNPRO) and commits; the same class then reads the screen back with RPY_DYNPRO_READ. SAP's refusal (its exception and message) is the run's error, as SAP gives it; nothing is retried. The class is created in the package and under the name the server gives (the server's prefix, RSC_ or WSC_ and 8 hex digits), runs as the user, its result read from its console output, and is deleted at the end, also when a step failed.",
           properties: {
             action: {
               type: 'string',
@@ -10582,10 +10590,15 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
               description:
                 'read: the screen numbers to read of each program, up to four digits each (absent: every screen of each program).',
             },
+            for_write: {
+              type: 'boolean',
+              description:
+                'read: read by the temporary class alone, whole, in the shape action write takes.',
+            },
             screen: {
               type: 'object',
               description:
-                "write: the screen, as read answers it in data: program, screen (its number), header (RPY_DYHEAD's components in lower case: language, descript, type, nextscreen, lines, columns, …), containers and fields (DYCATT and DYFATC rows, the same way), flow_logic (its source lines) and params where it has any; type, titles and field_texts are not written: SAP takes them from the header and the fields.",
+                "write: the screen, as read with for_write answers it in data: program, screen (its number), header (RPY_DYHEAD's components in lower case: language, descript, type, nextscreen, lines, columns, …), containers and fields (DYCATT and DYFATC rows, the same way), flow_logic (its source lines) and params where it has any; type, titles and field_texts are not written: SAP takes them from the header and the fields.",
               properties: {
                 program: { type: 'string' },
                 screen: { type: 'string' },
@@ -10620,12 +10633,12 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           ],
           required: ['summary', 'data'],
           description:
-            "{ summary, data }. read: summary — unread first, only where something was not read: each { what, why, how? }: what was not read (of every screen, or of the screens it names), why, and the option that opens a route; then routes, those that gave something, and screens, each { program, screen, type, field_texts, fields?, flow_lines?, routes } (field_texts the number of texts, fields and flow_lines where the class read them, routes those that gave it something: sql, temporary-class), absent: each program, or program and screen, asked for with no screen found, and class_name, deleted and delete_failed? where a temporary class was created: deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. data — each screen { program, screen, type, size?, titles, field_texts, header?, containers?, fields?, flow_logic?, params?, unread? }: its type (N normal, M modal dialog box, I subscreen, S selection screen; from D020S, else from the header), its size from D020S, each value named — size.defined { lines, columns } the size the screen's attributes set (the header's lines and columns), size.used { lines, columns } the area its elements occupy —, its titles and its field texts by language ({ E: text } and { FIELD: { E: text } }), and, where the class read it, RPY_DYNPRO_READ's header, containers and fields (each with SAP's component names in lower case, a component left out where it is initial) and the flow logic as its source lines; params where the screen has any; unread says why one screen's header, fields and flow logic were not read. write: summary { routes (temporary-class-write), written: { program, screen, created }, transport?, generated, fields, flow_lines, class_name, deleted, delete_failed? }: created true where the screen was new; data — the screen as SAP holds it after the write, read back by RPY_DYNPRO_READ in the read's shape, without titles and field texts.",
+            "{ summary, data }. read: summary — unread first, only where something was not read: each { what, why, how? }: what was not read (of every screen, or of the screens it names), why, and the option that opens a route; then routes, those that gave something, and screens, each { program, screen, type, field_texts, fields?, elements?, flow_lines?, routes } (field_texts the number of texts, fields and flow_lines where the class read them, routes those that gave it something: sql, rfc, temporary-class), absent: each program, or program and screen, asked for with no screen found, and class_name, deleted and delete_failed? where a temporary class was created: deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. data — each screen { program, screen, type, size?, titles, field_texts, header?, containers?, fields?, elements?, flow_logic?, params?, unread? }: its type (N normal, M modal dialog box, I subscreen, S selection screen; from D020S, else from the header), its size from D020S, each value named — size.defined { lines, columns } the size the screen's attributes set (the header's lines and columns), size.used { lines, columns } the area its elements occupy —, its titles and its field texts by language ({ E: text } and { FIELD: { E: text } }), and, where the class read it, RPY_DYNPRO_READ's header, containers and fields (each with SAP's component names in lower case, a component left out where it is initial) and the flow logic as its source lines; read over RFC, in place of header, containers and fields, elements: each { type (SAP's word: TEXT, I/O, PUSH, CHECK, RADIO, CHTXT and RDTXT the text of a check box and of a radio button, FRAME, OK, TABLE, TBSTR, SUBSC, CUCTR), name, text, line, column, length, format, input?, required?, output?, from_dictionary?, function_code?, in? (its table control or tabstrip), step_loop? }; params where the screen has any; unread says why one screen's header, fields and flow logic were not read. write: summary { routes (temporary-class-write), written: { program, screen, created }, transport?, generated, fields, flow_lines, class_name, deleted, delete_failed? }: created true where the screen was new; data — the screen as SAP holds it after the write, read back by RPY_DYNPRO_READ in the read's shape, without titles and field texts.",
         },
         outputSource: {
           type: 'object',
           description:
-            "{ summary, data }. read: summary — unread first, only where something was not read: each { what, why, how? }: what was not read (of every screen, or of the screens it names), why, and the option that opens a route; then routes, those that gave something, and screens, each { program, screen, type, field_texts, fields?, flow_lines?, routes } (field_texts the number of texts, fields and flow_lines where the class read them, routes those that gave it something: sql, temporary-class), absent: each program, or program and screen, asked for with no screen found, and class_name, deleted and delete_failed? where a temporary class was created: deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. data — each screen { program, screen, type, size?, titles, field_texts, header?, containers?, fields?, flow_logic?, params?, unread? }: its type (N normal, M modal dialog box, I subscreen, S selection screen; from D020S, else from the header), its size from D020S, each value named — size.defined { lines, columns } the size the screen's attributes set (the header's lines and columns), size.used { lines, columns } the area its elements occupy —, its titles and its field texts by language ({ E: text } and { FIELD: { E: text } }), and, where the class read it, RPY_DYNPRO_READ's header, containers and fields (each with SAP's component names in lower case, a component left out where it is initial) and the flow logic as its source lines; params where the screen has any; unread says why one screen's header, fields and flow logic were not read. write: summary { routes (temporary-class-write), written: { program, screen, created }, transport?, generated, fields, flow_lines, class_name, deleted, delete_failed? }: created true where the screen was new; data — the screen as SAP holds it after the write, read back by RPY_DYNPRO_READ in the read's shape, without titles and field texts.",
+            "{ summary, data }. read: summary — unread first, only where something was not read: each { what, why, how? }: what was not read (of every screen, or of the screens it names), why, and the option that opens a route; then routes, those that gave something, and screens, each { program, screen, type, field_texts, fields?, elements?, flow_lines?, routes } (field_texts the number of texts, fields and flow_lines where the class read them, routes those that gave it something: sql, rfc, temporary-class), absent: each program, or program and screen, asked for with no screen found, and class_name, deleted and delete_failed? where a temporary class was created: deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. data — each screen { program, screen, type, size?, titles, field_texts, header?, containers?, fields?, elements?, flow_logic?, params?, unread? }: its type (N normal, M modal dialog box, I subscreen, S selection screen; from D020S, else from the header), its size from D020S, each value named — size.defined { lines, columns } the size the screen's attributes set (the header's lines and columns), size.used { lines, columns } the area its elements occupy —, its titles and its field texts by language ({ E: text } and { FIELD: { E: text } }), and, where the class read it, RPY_DYNPRO_READ's header, containers and fields (each with SAP's component names in lower case, a component left out where it is initial) and the flow logic as its source lines; read over RFC, in place of header, containers and fields, elements: each { type (SAP's word: TEXT, I/O, PUSH, CHECK, RADIO, CHTXT and RDTXT the text of a check box and of a radio button, FRAME, OK, TABLE, TBSTR, SUBSC, CUCTR), name, text, line, column, length, format, input?, required?, output?, from_dictionary?, function_code?, in? (its table control or tabstrip), step_loop? }; params where the screen has any; unread says why one screen's header, fields and flow logic were not read. write: summary { routes (temporary-class-write), written: { program, screen, created }, transport?, generated, fields, flow_lines, class_name, deleted, delete_failed? }: created true where the screen was new; data — the screen as SAP holds it after the write, read back by RPY_DYNPRO_READ in the read's shape, without titles and field texts.",
           properties: { summary: { type: 'object' }, data: { type: 'array' } },
           required: ['summary', 'data'],
         },
@@ -10640,13 +10653,18 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'calls', text: '[ActivateClass]' },
           { name: 'calls', text: '[RuntimeRunClass]' },
           { name: 'calls', text: '[DeleteClass]' },
+          { name: 'rfc', text: '[SVRS_GET_VERSION_DYNP_40]' },
           {
             name: 'route',
             text: 'sql: tool GetSqlQuery; when read: the screens, their types, titles and element texts',
           },
           {
             name: 'route',
-            text: 'temporary-class: temporary-class; when read: the header, containers, elements, flow logic and params, and the screen tables the SQL read left open',
+            text: 'sql+rfc: tool GetSqlQuery, rfc SVRS_GET_VERSION_DYNP_40; when read: the elements and the flow logic',
+          },
+          {
+            name: 'route',
+            text: 'temporary-class: temporary-class; when read for a write, or where RFC left it open: the header, containers, elements, flow logic and params, and the screen tables the SQL read left open',
           },
           {
             name: 'route',
@@ -10670,7 +10688,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       runs: [],
       stores: [],
       rfc: [],
-      rfcWhenAllowed: [],
+      rfcWhenAllowed: ['SVRS_GET_VERSION_DYNP_40'],
       rfcWrites: [],
       tables: ['D020S', 'D020T', 'D021T'],
       purpose:
@@ -10682,9 +10700,17 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           when: 'read: the screens, their types, titles and element texts',
         },
         {
+          name: 'sql+rfc',
+          needs: [
+            { kind: 'tool', tool: 'GetSqlQuery' },
+            { kind: 'rfc', module: 'SVRS_GET_VERSION_DYNP_40', writes: false },
+          ],
+          when: 'read: the elements and the flow logic',
+        },
+        {
           name: 'temporary-class',
           needs: [{ kind: 'temporary-class', writes: false }],
-          when: 'read: the header, containers, elements, flow logic and params, and the screen tables the SQL read left open',
+          when: 'read for a write, or where RFC left it open: the header, containers, elements, flow logic and params, and the screen tables the SQL read left open',
         },
         {
           name: 'temporary-class-write',
@@ -10700,10 +10726,10 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
     pieces: {
       uri: 'mcp-abap://library/workaround/screens.js',
       signature:
-        'screens(action: "read"|"write", programs?: string[], screens?: string[], screen?: {…}, transport?) → { summary, data } — Reads and writes the screens (dynpros) of programs, which ADT does not serve; returns { summary, data }, what was not read said first in the summary.',
-      bytes: 42219,
+        'screens(action: "read"|"write", programs?: string[], screens?: string[], for_write?: boolean, screen?: {…}, transport?) → { summary, data } — Reads and writes the screens (dynpros) of programs, which ADT does not serve; returns { summary, data }, what was not read said first in the summary.',
+      bytes: 48068,
       block:
-        '## screens\n\nReads the screens of programs — titles, element texts, header, elements, flow logic — and writes one screen, generated.\n\nAnswers: the screens (dynpros) of programs, which only this script serves — `read`: their list,\ntitles and element texts, their header, containers, elements and flow logic; `write`: one screen\nwritten in the shape `read` answers it (a new number creates it), generated, and read back. What\nstayed unread comes first in the answer, with how to get it. A write changes the program: give the\ntransport request where its package needs one.\n\n- Args: action: "read"|"write", programs?: string[], screens?: string[], screen?: { program: string, screen: string, header: object, containers: object[], fields: object[], flow_logic: string[], params?: object[] }, transport?: string',
+        '## screens\n\nReads the screens of programs — titles, element texts, header, elements, flow logic — and writes one screen, generated.\n\nAnswers: the screens (dynpros) of programs, which only this script serves — `read`: their list,\ntitles and element texts, their header, containers, elements and flow logic; `write`: one screen\nwritten in the shape `read` answers it (a new number creates it), generated, and read back. What\nstayed unread comes first in the answer, with how to get it. A write changes the program: give the\ntransport request where its package needs one.\n\n- Args: action: "read"|"write", programs?: string[], screens?: string[], for_write?: boolean, screen?: { program: string, screen: string, header: object, containers: object[], fields: object[], flow_logic: string[], params?: object[] }, transport?: string',
       run: {
         model:
           "- Run: `RunScript({ script_uri: 'mcp-abap://library/workaround/screens.js', args: { action } })`",
@@ -14517,6 +14543,14 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
               },
             },
             {
+              name: 'for_write',
+              schema: {
+                types: ['boolean'],
+                description:
+                  'read: read by the temporary class alone, whole, in the shape action write takes.',
+              },
+            },
+            {
               name: 'screen',
               schema: {
                 types: ['object'],
@@ -14550,7 +14584,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
                   'flow_logic',
                 ],
                 description:
-                  "write: the screen, as read answers it in data: program, screen (its number), header (RPY_DYHEAD's components in lower case: language, descript, type, nextscreen, lines, columns, …), containers and fields (DYCATT and DYFATC rows, the same way), flow_logic (its source lines) and params where it has any; type, titles and field_texts are not written: SAP takes them from the header and the fields.",
+                  "write: the screen, as read with for_write answers it in data: program, screen (its number), header (RPY_DYHEAD's components in lower case: language, descript, type, nextscreen, lines, columns, …), containers and fields (DYCATT and DYFATC rows, the same way), flow_logic (its source lines) and params where it has any; type, titles and field_texts are not written: SAP takes them from the header and the fields.",
               },
             },
             {
@@ -14564,12 +14598,12 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           ],
           required: ['action'],
           description:
-            "Reads or writes the screens (dynpros) of programs, which ADT does not serve. action read: each screen's type, its titles and its field texts in every language from the screen tables (D020S, D020T, D021T) by the SQL read where the server serves it (--enable-data-tools), one read per table for every screen; its header, containers, fields, flow logic and params by RPY_DYNPRO_READ inside one temporary class, only where the server allows temporary objects (--allow-workaround), which also selects the screen tables the SQL read did not give. A route refused for one table leaves the others read. action write: one screen in the shape read answers it (program, screen, header, containers, fields, flow_logic, params) is written by RPY_DYNPRO_INSERT inside a temporary class, only where the server allows temporary objects: a screen number the program does not have yet creates the screen, one it has is replaced; RPY_DYNPRO_INSERT takes and releases the screen's lock itself (RS_ACCESS_PERMISSION), records it in the transport request given (RS_CORR_INSERT; none for a local package), generates the screen (GENERATE DYNPRO) and commits; the same class then reads the screen back with RPY_DYNPRO_READ. SAP's refusal (its exception and message) is the run's error, as SAP gives it; nothing is retried. The class is created in the package and under the name the server gives (the server's prefix, RSC_ or WSC_ and 8 hex digits), runs as the user, its result read from its console output, and is deleted at the end, also when a step failed.",
+            "Reads or writes the screens (dynpros) of programs, which ADT does not serve. action read: each screen's type, its titles and its field texts in every language from the screen tables (D020S, D020T, D021T) by the SQL read where the server serves it (--enable-data-tools), one read per table for every screen; its elements and flow logic, the active version, by SVRS_GET_VERSION_DYNP_40 over the run's RFC destination where its allow list holds the module, one call per screen, no class; else, or with for_write, its header, containers, fields, flow logic and params by RPY_DYNPRO_READ inside one temporary class, only where the server allows temporary objects (--allow-workaround), which also selects the screen tables the SQL read did not give and reads the screens RFC refused. A route refused for one table leaves the others read. action write: one screen in the shape read answers it (program, screen, header, containers, fields, flow_logic, params) is written by RPY_DYNPRO_INSERT inside a temporary class, only where the server allows temporary objects: a screen number the program does not have yet creates the screen, one it has is replaced; RPY_DYNPRO_INSERT takes and releases the screen's lock itself (RS_ACCESS_PERMISSION), records it in the transport request given (RS_CORR_INSERT; none for a local package), generates the screen (GENERATE DYNPRO) and commits; the same class then reads the screen back with RPY_DYNPRO_READ. SAP's refusal (its exception and message) is the run's error, as SAP gives it; nothing is retried. The class is created in the package and under the name the server gives (the server's prefix, RSC_ or WSC_ and 8 hex digits), runs as the user, its result read from its console output, and is deleted at the end, also when a step failed.",
         },
         inputSource: {
           type: 'object',
           description:
-            "Reads or writes the screens (dynpros) of programs, which ADT does not serve. action read: each screen's type, its titles and its field texts in every language from the screen tables (D020S, D020T, D021T) by the SQL read where the server serves it (--enable-data-tools), one read per table for every screen; its header, containers, fields, flow logic and params by RPY_DYNPRO_READ inside one temporary class, only where the server allows temporary objects (--allow-workaround), which also selects the screen tables the SQL read did not give. A route refused for one table leaves the others read. action write: one screen in the shape read answers it (program, screen, header, containers, fields, flow_logic, params) is written by RPY_DYNPRO_INSERT inside a temporary class, only where the server allows temporary objects: a screen number the program does not have yet creates the screen, one it has is replaced; RPY_DYNPRO_INSERT takes and releases the screen's lock itself (RS_ACCESS_PERMISSION), records it in the transport request given (RS_CORR_INSERT; none for a local package), generates the screen (GENERATE DYNPRO) and commits; the same class then reads the screen back with RPY_DYNPRO_READ. SAP's refusal (its exception and message) is the run's error, as SAP gives it; nothing is retried. The class is created in the package and under the name the server gives (the server's prefix, RSC_ or WSC_ and 8 hex digits), runs as the user, its result read from its console output, and is deleted at the end, also when a step failed.",
+            "Reads or writes the screens (dynpros) of programs, which ADT does not serve. action read: each screen's type, its titles and its field texts in every language from the screen tables (D020S, D020T, D021T) by the SQL read where the server serves it (--enable-data-tools), one read per table for every screen; its elements and flow logic, the active version, by SVRS_GET_VERSION_DYNP_40 over the run's RFC destination where its allow list holds the module, one call per screen, no class; else, or with for_write, its header, containers, fields, flow logic and params by RPY_DYNPRO_READ inside one temporary class, only where the server allows temporary objects (--allow-workaround), which also selects the screen tables the SQL read did not give and reads the screens RFC refused. A route refused for one table leaves the others read. action write: one screen in the shape read answers it (program, screen, header, containers, fields, flow_logic, params) is written by RPY_DYNPRO_INSERT inside a temporary class, only where the server allows temporary objects: a screen number the program does not have yet creates the screen, one it has is replaced; RPY_DYNPRO_INSERT takes and releases the screen's lock itself (RS_ACCESS_PERMISSION), records it in the transport request given (RS_CORR_INSERT; none for a local package), generates the screen (GENERATE DYNPRO) and commits; the same class then reads the screen back with RPY_DYNPRO_READ. SAP's refusal (its exception and message) is the run's error, as SAP gives it; nothing is retried. The class is created in the package and under the name the server gives (the server's prefix, RSC_ or WSC_ and 8 hex digits), runs as the user, its result read from its console output, and is deleted at the end, also when a step failed.",
           properties: {
             action: {
               type: 'string',
@@ -14588,10 +14622,15 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
               description:
                 'read: the screen numbers to read of each program, up to four digits each (absent: every screen of each program).',
             },
+            for_write: {
+              type: 'boolean',
+              description:
+                'read: read by the temporary class alone, whole, in the shape action write takes.',
+            },
             screen: {
               type: 'object',
               description:
-                "write: the screen, as read answers it in data: program, screen (its number), header (RPY_DYHEAD's components in lower case: language, descript, type, nextscreen, lines, columns, …), containers and fields (DYCATT and DYFATC rows, the same way), flow_logic (its source lines) and params where it has any; type, titles and field_texts are not written: SAP takes them from the header and the fields.",
+                "write: the screen, as read with for_write answers it in data: program, screen (its number), header (RPY_DYHEAD's components in lower case: language, descript, type, nextscreen, lines, columns, …), containers and fields (DYCATT and DYFATC rows, the same way), flow_logic (its source lines) and params where it has any; type, titles and field_texts are not written: SAP takes them from the header and the fields.",
               properties: {
                 program: { type: 'string' },
                 screen: { type: 'string' },
@@ -14626,12 +14665,12 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           ],
           required: ['summary', 'data'],
           description:
-            "{ summary, data }. read: summary — unread first, only where something was not read: each { what, why, how? }: what was not read (of every screen, or of the screens it names), why, and the option that opens a route; then routes, those that gave something, and screens, each { program, screen, type, field_texts, fields?, flow_lines?, routes } (field_texts the number of texts, fields and flow_lines where the class read them, routes those that gave it something: sql, temporary-class), absent: each program, or program and screen, asked for with no screen found, and class_name, deleted and delete_failed? where a temporary class was created: deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. data — each screen { program, screen, type, size?, titles, field_texts, header?, containers?, fields?, flow_logic?, params?, unread? }: its type (N normal, M modal dialog box, I subscreen, S selection screen; from D020S, else from the header), its size from D020S, each value named — size.defined { lines, columns } the size the screen's attributes set (the header's lines and columns), size.used { lines, columns } the area its elements occupy —, its titles and its field texts by language ({ E: text } and { FIELD: { E: text } }), and, where the class read it, RPY_DYNPRO_READ's header, containers and fields (each with SAP's component names in lower case, a component left out where it is initial) and the flow logic as its source lines; params where the screen has any; unread says why one screen's header, fields and flow logic were not read. write: summary { routes (temporary-class-write), written: { program, screen, created }, transport?, generated, fields, flow_lines, class_name, deleted, delete_failed? }: created true where the screen was new; data — the screen as SAP holds it after the write, read back by RPY_DYNPRO_READ in the read's shape, without titles and field texts.",
+            "{ summary, data }. read: summary — unread first, only where something was not read: each { what, why, how? }: what was not read (of every screen, or of the screens it names), why, and the option that opens a route; then routes, those that gave something, and screens, each { program, screen, type, field_texts, fields?, elements?, flow_lines?, routes } (field_texts the number of texts, fields and flow_lines where the class read them, routes those that gave it something: sql, rfc, temporary-class), absent: each program, or program and screen, asked for with no screen found, and class_name, deleted and delete_failed? where a temporary class was created: deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. data — each screen { program, screen, type, size?, titles, field_texts, header?, containers?, fields?, elements?, flow_logic?, params?, unread? }: its type (N normal, M modal dialog box, I subscreen, S selection screen; from D020S, else from the header), its size from D020S, each value named — size.defined { lines, columns } the size the screen's attributes set (the header's lines and columns), size.used { lines, columns } the area its elements occupy —, its titles and its field texts by language ({ E: text } and { FIELD: { E: text } }), and, where the class read it, RPY_DYNPRO_READ's header, containers and fields (each with SAP's component names in lower case, a component left out where it is initial) and the flow logic as its source lines; read over RFC, in place of header, containers and fields, elements: each { type (SAP's word: TEXT, I/O, PUSH, CHECK, RADIO, CHTXT and RDTXT the text of a check box and of a radio button, FRAME, OK, TABLE, TBSTR, SUBSC, CUCTR), name, text, line, column, length, format, input?, required?, output?, from_dictionary?, function_code?, in? (its table control or tabstrip), step_loop? }; params where the screen has any; unread says why one screen's header, fields and flow logic were not read. write: summary { routes (temporary-class-write), written: { program, screen, created }, transport?, generated, fields, flow_lines, class_name, deleted, delete_failed? }: created true where the screen was new; data — the screen as SAP holds it after the write, read back by RPY_DYNPRO_READ in the read's shape, without titles and field texts.",
         },
         outputSource: {
           type: 'object',
           description:
-            "{ summary, data }. read: summary — unread first, only where something was not read: each { what, why, how? }: what was not read (of every screen, or of the screens it names), why, and the option that opens a route; then routes, those that gave something, and screens, each { program, screen, type, field_texts, fields?, flow_lines?, routes } (field_texts the number of texts, fields and flow_lines where the class read them, routes those that gave it something: sql, temporary-class), absent: each program, or program and screen, asked for with no screen found, and class_name, deleted and delete_failed? where a temporary class was created: deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. data — each screen { program, screen, type, size?, titles, field_texts, header?, containers?, fields?, flow_logic?, params?, unread? }: its type (N normal, M modal dialog box, I subscreen, S selection screen; from D020S, else from the header), its size from D020S, each value named — size.defined { lines, columns } the size the screen's attributes set (the header's lines and columns), size.used { lines, columns } the area its elements occupy —, its titles and its field texts by language ({ E: text } and { FIELD: { E: text } }), and, where the class read it, RPY_DYNPRO_READ's header, containers and fields (each with SAP's component names in lower case, a component left out where it is initial) and the flow logic as its source lines; params where the screen has any; unread says why one screen's header, fields and flow logic were not read. write: summary { routes (temporary-class-write), written: { program, screen, created }, transport?, generated, fields, flow_lines, class_name, deleted, delete_failed? }: created true where the screen was new; data — the screen as SAP holds it after the write, read back by RPY_DYNPRO_READ in the read's shape, without titles and field texts.",
+            "{ summary, data }. read: summary — unread first, only where something was not read: each { what, why, how? }: what was not read (of every screen, or of the screens it names), why, and the option that opens a route; then routes, those that gave something, and screens, each { program, screen, type, field_texts, fields?, elements?, flow_lines?, routes } (field_texts the number of texts, fields and flow_lines where the class read them, routes those that gave it something: sql, rfc, temporary-class), absent: each program, or program and screen, asked for with no screen found, and class_name, deleted and delete_failed? where a temporary class was created: deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. data — each screen { program, screen, type, size?, titles, field_texts, header?, containers?, fields?, elements?, flow_logic?, params?, unread? }: its type (N normal, M modal dialog box, I subscreen, S selection screen; from D020S, else from the header), its size from D020S, each value named — size.defined { lines, columns } the size the screen's attributes set (the header's lines and columns), size.used { lines, columns } the area its elements occupy —, its titles and its field texts by language ({ E: text } and { FIELD: { E: text } }), and, where the class read it, RPY_DYNPRO_READ's header, containers and fields (each with SAP's component names in lower case, a component left out where it is initial) and the flow logic as its source lines; read over RFC, in place of header, containers and fields, elements: each { type (SAP's word: TEXT, I/O, PUSH, CHECK, RADIO, CHTXT and RDTXT the text of a check box and of a radio button, FRAME, OK, TABLE, TBSTR, SUBSC, CUCTR), name, text, line, column, length, format, input?, required?, output?, from_dictionary?, function_code?, in? (its table control or tabstrip), step_loop? }; params where the screen has any; unread says why one screen's header, fields and flow logic were not read. write: summary { routes (temporary-class-write), written: { program, screen, created }, transport?, generated, fields, flow_lines, class_name, deleted, delete_failed? }: created true where the screen was new; data — the screen as SAP holds it after the write, read back by RPY_DYNPRO_READ in the read's shape, without titles and field texts.",
           properties: { summary: { type: 'object' }, data: { type: 'array' } },
           required: ['summary', 'data'],
         },
@@ -14643,13 +14682,18 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'calls', text: '[HandlerGetData]' },
           { name: 'calls', text: '[HandlerWrite]' },
           { name: 'calls', text: '[HandlerRun]' },
+          { name: 'rfc', text: '[SVRS_GET_VERSION_DYNP_40]' },
           {
             name: 'route',
             text: 'sql: tool HandlerGetData; when read: the screens, their types, titles and element texts',
           },
           {
             name: 'route',
-            text: 'temporary-class: temporary-class; when read: the header, containers, elements, flow logic and params, and the screen tables the SQL read left open',
+            text: 'sql+rfc: tool HandlerGetData, rfc SVRS_GET_VERSION_DYNP_40; when read: the elements and the flow logic',
+          },
+          {
+            name: 'route',
+            text: 'temporary-class: temporary-class; when read for a write, or where RFC left it open: the header, containers, elements, flow logic and params, and the screen tables the SQL read left open',
           },
           {
             name: 'route',
@@ -14666,7 +14710,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       runs: [],
       stores: [],
       rfc: [],
-      rfcWhenAllowed: [],
+      rfcWhenAllowed: ['SVRS_GET_VERSION_DYNP_40'],
       rfcWrites: [],
       tables: ['D020S', 'D020T', 'D021T'],
       purpose:
@@ -14678,9 +14722,17 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           when: 'read: the screens, their types, titles and element texts',
         },
         {
+          name: 'sql+rfc',
+          needs: [
+            { kind: 'tool', tool: 'HandlerGetData' },
+            { kind: 'rfc', module: 'SVRS_GET_VERSION_DYNP_40', writes: false },
+          ],
+          when: 'read: the elements and the flow logic',
+        },
+        {
           name: 'temporary-class',
           needs: [{ kind: 'temporary-class', writes: false }],
-          when: 'read: the header, containers, elements, flow logic and params, and the screen tables the SQL read left open',
+          when: 'read for a write, or where RFC left it open: the header, containers, elements, flow logic and params, and the screen tables the SQL read left open',
         },
         {
           name: 'temporary-class-write',
@@ -14696,10 +14748,10 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
     pieces: {
       uri: 'mcp-abap://library/workaround/screens.js',
       signature:
-        'screens(action: "read"|"write", programs?: string[], screens?: string[], screen?: {…}, transport?) → { summary, data } — Reads and writes the screens (dynpros) of programs, which ADT does not serve; returns { summary, data }, what was not read said first in the summary.',
-      bytes: 43013,
+        'screens(action: "read"|"write", programs?: string[], screens?: string[], for_write?: boolean, screen?: {…}, transport?) → { summary, data } — Reads and writes the screens (dynpros) of programs, which ADT does not serve; returns { summary, data }, what was not read said first in the summary.',
+      bytes: 48865,
       block:
-        '## screens\n\nReads the screens of programs — titles, element texts, header, elements, flow logic — and writes one screen, generated.\n\nAnswers: the screens (dynpros) of programs, which only this script serves — `read`: their list,\ntitles and element texts, their header, containers, elements and flow logic; `write`: one screen\nwritten in the shape `read` answers it (a new number creates it), generated, and read back. What\nstayed unread comes first in the answer, with how to get it. A write changes the program: give the\ntransport request where its package needs one.\n\n- Args: action: "read"|"write", programs?: string[], screens?: string[], screen?: { program: string, screen: string, header: object, containers: object[], fields: object[], flow_logic: string[], params?: object[] }, transport?: string',
+        '## screens\n\nReads the screens of programs — titles, element texts, header, elements, flow logic — and writes one screen, generated.\n\nAnswers: the screens (dynpros) of programs, which only this script serves — `read`: their list,\ntitles and element texts, their header, containers, elements and flow logic; `write`: one screen\nwritten in the shape `read` answers it (a new number creates it), generated, and read back. What\nstayed unread comes first in the answer, with how to get it. A write changes the program: give the\ntransport request where its package needs one.\n\n- Args: action: "read"|"write", programs?: string[], screens?: string[], for_write?: boolean, screen?: { program: string, screen: string, header: object, containers: object[], fields: object[], flow_logic: string[], params?: object[] }, transport?: string',
       run: {
         model:
           "- Run: `HandlerScript({ action: 'run', runs: [{ script_uri: 'mcp-abap://library/workaround/screens.js', args: { action } }] })`",

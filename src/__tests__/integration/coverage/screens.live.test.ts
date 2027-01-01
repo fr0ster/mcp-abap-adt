@@ -31,8 +31,9 @@
  * script. What the script answers without the class (`unread` first) is
  * the library's unit test (`workaroundScripts.test.ts`).
  *
- * The RFC route is not built: RPY_DYNPRO_READ and RPY_DYNPRO_INSERT are not
- * RFC-enabled (TFDIR-FMODE empty, 2026-12-23).
+ * The RFC route (SVRS_GET_VERSION_DYNP_40) has no case here: it was compared
+ * with the class on 63 screens by hand, 2027-01-01. RPY_DYNPRO_READ and
+ * RPY_DYNPRO_INSERT are not RFC-enabled (TFDIR-FMODE empty).
  *
  * Each run logs the UTF-8 bytes of the answer's `summary` and `data` (read
  * back where the run placed it), whether it was placed, the run's calls and

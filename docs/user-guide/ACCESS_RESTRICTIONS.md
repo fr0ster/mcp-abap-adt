@@ -689,8 +689,8 @@ JSON gives the status alone), and the `step` that read the list. Nothing else is
 
 The other abapGit refusals carry `sap_text` the same way, only for a request that sent no git
 credential. `UnlinkAbapGitRepo` keeps the ordinary ADT error instead: it sends no git credential, and
-SAP's refusal body already reaches its answer as `raw_body`, an exception document read like any ADT
-refusal.
+SAP's refusal already reaches its answer, an exception document read in `messages`, any other text
+in `raw_body`, as any ADT refusal does.
 
 ### Denied actions
 

@@ -34,6 +34,7 @@ import {
 } from './json';
 import { analyseException } from './readings';
 import { readableBody } from './readings/htmlPage';
+import { functionPoolHint } from './readings/refusals/functionPool';
 import type { SourcePosition } from './sourceHref';
 import {
   activationsLeft,
@@ -477,13 +478,20 @@ export function failurePayload(
     payload.still_inactive = error.stillInactive.map(inactiveEntry);
   }
 
+  // A function group's main program asked for as a program.
+  if (payload.hint === undefined) {
+    const group = functionPoolHint(request?.url);
+    if (group !== undefined) payload.hint = group;
+  }
+
   // SAP's body, by who said no.
   //
-  // **A refusal SAP made — any status but a `2xx` — carries it whatever
-  // `detail` says.** Its body is SAP's own account of the refusal (an
-  // `exc:exception`, a T100 message), and the consumer wants everything on
-  // this path; gating it behind a parameter that shapes successes hid it
-  // exactly where it was the point.
+  // **A refusal SAP made — any status but a `2xx` — carries it where
+  // `messages` holds nothing read out of it** (a message of SAP's has its
+  // code or its T100 key; one of the transport's has neither). Where it does,
+  // the document repeats them (500 characters of XML around one sentence,
+  // measured), so it is answered with `detail: 'raw'` alone. A failure read
+  // for another step of ours (no `detail` stated) holds it always.
   //
   // **A failure a strategy raised on a `2xx` carries it only with
   // `detail: 'raw'`.** SAP did not refuse: its body is an ordinary document —
@@ -499,10 +507,15 @@ export function failurePayload(
   const body = wireValueOf(error.response?.data);
   const answeredOk =
     typeof status === 'number' && status >= 200 && status < 300;
+  const told =
+    detail !== undefined &&
+    error.messages?.some(
+      (m) => m.text !== '' && (m.code !== undefined || m.t100 !== undefined),
+    ) === true;
   if (
     body.kind === 'text' &&
     body.text !== '' &&
-    (!answeredOk || detail === 'raw')
+    (detail === 'raw' || !(answeredOk || told))
   ) {
     // An HTML page as its text; `detail: 'raw'` asks for the document itself.
     payload.raw_body = detail === 'raw' ? body.text : readableBody(body.text);

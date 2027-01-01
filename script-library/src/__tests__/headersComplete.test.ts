@@ -96,6 +96,7 @@ describe('the shipped scripts’ headers', () => {
       'workaround/read-callers',
       'workaround/atc-variant-usage',
       'workaround/read-program-enhancements',
+      'workaround/read-program-includes',
     ]);
     for (const script of SHIPPED_SCRIPTS) {
       const header = parseHeader(script.code);

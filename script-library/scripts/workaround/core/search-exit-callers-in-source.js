@@ -2,8 +2,7 @@
  * @script search-exit-callers-in-source
  * @description Searches the source of a customer exit's program, every include of it, for the
  * calls of the exit, which SAP's cross-reference index can miss: a heavy operation, minutes on a
- * large program, run only after the user confirmed it; stores each exit in a session resource,
- * returns the index and counts.
+ * large program, run only after the user confirmed it; returns { summary, data }.
  * @input {
  *   "type": "object",
  *   "description": "A heavy operation: ask the user for confirmation before running it. It reads every include of each program, so a large program takes minutes (about five for SAPMM06E, measured on premise). For each customer exit (EXIT_<program>_<number>) it searches its program's source (SearchSource: the program, or a SAPL program's function group, with every include its source names) for CALL CUSTOMER-FUNCTION '<number>', one search per program, and answers each include whose statement names the exit's number, a comment left out. Use it where read-callers.js or read-enhancements.js, which read SAP's cross-reference index alone, answer no caller of an exit, or to check what the index answered: the index does not always record a CALL CUSTOMER-FUNCTION (measured on premise). Creates nothing.",
@@ -14,23 +13,24 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { exits: [{ exit, program, callers: [{ include, programs }] }], absent?, incomplete? }: each exit asked for, with its program and each include whose source calls it by CALL CUSTOMER-FUNCTION, with the program it was searched in; absent names each exit whose program's source was searched whole and holds no call of it; incomplete is there only when a search was refused or left a source unread, a line for each such search, and the result is then not all there is. It is stored unit by unit, each exit a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+ *   "description": "JSON { summary, data }; data holds exits, summary the rest with the length of each list under its name, what is incomplete first. Together they are { exits: [{ exit, program, callers: [{ include, programs }] }], absent?, incomplete? }: each exit asked for, with its program and each include whose source calls it by CALL CUSTOMER-FUNCTION, with the program it was searched in; absent names each exit whose program's source was searched whole and holds no call of it; incomplete is there only when a search was refused or left a source unread, a line for each such search, and the result is then not all there is.",
  *   "properties": {
- *     "routes": {"type": "array", "items": {"enum": ["adt"]}},
- *     "stored_in": {"type": "string"},
- *     "resources": {"type": "array"},
- *     "next": {"type": "array"},
- *     "counts": {"type": "object"},
- *     "stored": {"type": "integer"},
- *     "refused": {"type": "array"},
- *     "absent": {"type": "array"},
- *     "incomplete": {"type": "array"}
+ *     "summary": {
+ *       "type": "object",
+ *       "properties": {
+ *         "routes": {"type": "array", "items": {"enum": ["adt"]}},
+ *         "absent": {"type": "array"},
+ *         "incomplete": {"type": "array"},
+ *         "exits": {"type": "integer"}
+ *       },
+ *       "required": ["routes"]
+ *     },
+ *     "data": {"type": "object"}
  *   },
- *   "required": ["routes", "stored_in", "resources", "next", "counts", "stored"]
+ *   "required": ["summary", "data"]
  * }
  * @purpose Searches a customer exit's program source, every include, for its CALL CUSTOMER-FUNCTION calls: a heavy operation, run only after asking the user.
  * @calls SearchSource
- * @calls WriteResource
  * @route adt: tool SearchSource
  * @kind onprem
  * @set core
@@ -39,110 +39,25 @@
 
 // ---- the answer ------------------------------------------------------------
 
-/** The script, as its resources' descriptions name it. */
-const SCRIPT = 'search-exit-callers-in-source';
-
-/** The units the result is stored in: one customer exit's callers, each. */
-const UNITS = {
-  exits: {
-    list: true,
-    unit: (exit) => `FUNC ${exit.exit}`,
-    holds: (exit) => `the calls of customer exit ${exit.exit} in the source of ${exit.program}: ${exit.callers.length} includes`,
-  },
-};
+/** The lists of the result, which `data` holds. */
+const LISTS = ['exits'];
 
 /**
- * The answer (the library README, "What a script answers"): the result
- * stored unit by unit, each unit of `UNITS` (a member of a list field, or a
- * whole field) a session resource of its own, so a broad read is never
- * refused whole by the store's bound of one resource; and an index of the
- * units, each with its resource's URI and a line saying what it holds. The
- * model is answered the index, the counts and the run's facts (its routes,
- * the helper class). A unit the store refuses alone is named in `refused`
- * with the store's words, and the others are stored; an index the store
- * refuses whole is stored in halves until each part is taken.
+ * The answer (the library README, "What a script answers"): `data` the
+ * lists, `summary` what the reads left out first, then the run's facts and
+ * the length of each list. The run places it by its size.
  */
-async function stored(result) {
-  const facts = {};
-  const counts = {};
-  const units = [];
+function answered({ incomplete, ...result }) {
+  const summary = { ...(incomplete === undefined ? {} : { incomplete }) };
+  const data = {};
   for (const [field, value] of Object.entries(result)) {
-    const kind = UNITS[field];
-    if (kind === undefined) {
-      if (value !== undefined) facts[field] = value;
-    } else if (kind.list) {
-      counts[field] = value.length;
-      for (const member of value) units.push({ of: field, unit: kind.unit(member), holds: kind.holds(member), value: member });
-    } else if (value !== undefined) {
-      units.push({ of: field, unit: kind.unit(value), holds: kind.holds(value), value });
-    }
+    if (LISTS.includes(field)) {
+      data[field] = value;
+      summary[field] = value.length;
+    } else if (value !== undefined) summary[field] = value;
   }
-  const entries = new Array(units.length);
-  let next = 0;
-  const lane = async (key) => {
-    while (next < units.length) {
-      const at = next;
-      next += 1;
-      const unit = units[at];
-      const written = await writeResource(JSON.stringify(unit.value), `${SCRIPT} / ${unit.holds}`, key);
-      entries[at] = { of: unit.of, unit: unit.unit, holds: unit.holds, ...written };
-    }
-  };
-  const lanes = [];
-  for (let key = 0; key < Math.min(mcp.parallelCalls, units.length); key += 1) lanes.push(lane(key));
-  await Promise.all(lanes);
-  const refused = entries.filter((entry) => entry.refused !== undefined).map((entry) => ({ of: entry.of, unit: entry.unit, refused: entry.refused }));
-  const parts = await indexParts(entries, { script: SCRIPT, ...facts, counts });
-  return {
-    ...facts,
-    counts,
-    stored: entries.length - refused.length,
-    ...(refused.length > 0 ? { refused } : {}),
-    stored_in: `Stored in ${entries.length - refused.length + parts.length} resources of this session; read ${parts[0].uri} first.`,
-    resources: parts,
-    next: parts.map((part) => ({ read: part.uri, for: `the units it lists, each with the URI of the resource holding it: ReadResource the ones you need` })),
-  };
+  return { summary, data };
 }
-
-/**
- * Writes the index of `entries` with `head` as one resource, or, when the
- * store refuses it whole, its two halves the same way: the parts in order,
- * each `{ uri, holds }`. A single entry the store refuses is an error.
- */
-async function indexParts(entries, head, first = 0) {
-  const last = first + entries.length;
-  const span = entries.length === 0 ? 'no unit' : `units ${first + 1} to ${last}`;
-  const holds = `the index of ${SCRIPT}'s result, ${span}: each unit with what it holds and the URI of its resource, or why the store refused it`;
-  const written = await writeResource(JSON.stringify({ ...head, first: first + 1, last, units: entries }), `${SCRIPT} / ${holds}`, 0);
-  if (written.uri !== undefined) return [{ uri: written.uri, holds }];
-  if (entries.length < 2) throw new Error(`WriteResource refused the index of ${SCRIPT}'s result: ${written.refused}`);
-  const half = Math.ceil(entries.length / 2);
-  return [...(await indexParts(entries.slice(0, half), head, first)), ...(await indexParts(entries.slice(half), head, first + half))];
-}
-
-/**
- * Writes `text` as a session resource: `{ uri }`, or `{ refused }` with the
- * store's words when the store refuses it for its bound of one resource
- * (`resource_too_large`, the consumer's to raise). Any other refusal is an
- * error.
- */
-async function writeResource(text, description, key) {
-  const answer = await mcp.call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
-  const words = answer.content
-    .filter((entry) => entry.type === 'text')
-    .map((entry) => entry.text)
-    .join('\n');
-  if (!answer.isError) return { uri: JSON.parse(words).uri };
-  const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
-  if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
-  throw new Error(`WriteResource: ${words}`);
-}
-
-/** `text` on one line: its line breaks as blanks. */
-function oneLine(text) {
-  return String(text).split('\r').join(' ').split('\n').join(' ');
-}
-
 
 /** Whether `text` holds only upper-case letters, digits, `_`, `/` and `$`, at most `most`, and is not empty. */
 function plainName(text, most) {
@@ -276,7 +191,7 @@ const exits = asked.map((name) => {
   return { exit: name, program, callers: [...callers.get(name)].sort().map((include) => ({ include, programs: [program] })) };
 });
 const absent = exits.filter((exit) => exit.callers.length === 0 && searched.has(exit.program)).map((exit) => exit.exit);
-return stored({
+return answered({
   exits,
   ...(absent.length === 0 ? {} : { absent }),
   ...(short.length === 0 ? {} : { incomplete: short }),

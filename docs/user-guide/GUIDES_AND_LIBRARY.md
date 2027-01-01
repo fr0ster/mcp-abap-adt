@@ -321,9 +321,7 @@ with `unread` where something was not read — `{ what, why }` each, one entry f
 naming all it concerns —, then has counts, the URIs a chain passes on, `resources` (each resource it
 wrote, `{ uri, holds }`) and `next` (the steps that read on: `{ read: <uri>, for }`, or `{ run: <script
 URI>, args, for }` with the arguments ready); their `data` is the result in short, so a small one
-needs no further read. Four of the workaround scripts (`read-callers`, `read-enhancements`,
-`read-program-enhancements`, `search-exit-callers-in-source`) still answer flat, with `resources`,
-`next` and `stored_in` (one sentence: "Stored in N resources of this session; read <URI> first."). The library's unit tests check every run of a shipped script against its header
+needs no further read. The library's unit tests check every run of a shipped script against its header
 ([the library README](../../script-library/README.md#what-a-script-answers)).
 
 ### analysis
@@ -756,8 +754,12 @@ outline no unit holds. A row of a line the development modified in a standard ob
 - `inputs` — `PARAMETERS` and `SELECT-OPTIONS`; the parameters of function modules and public methods
   (`of` the method or module, `direction`); the files opened to be read (`OPEN DATASET … FOR INPUT`,
   kind `file`): `kind`, `name`, `type`, `obligatory`, `default`; `text`, the selection text of a field,
-  with `text_from: dictionary` where it is the dictionary's; a frame title or a comment of the selection
-  screen out of a text symbol is a row of kind `screen text`;
+  with `text_from: dictionary` where it is the dictionary's; `screen` and `block`, what a field of the
+  selection screen stands in;
+- `selection_screen` — the layout of the selection screens in the order of the code: `kind` (`screen`,
+  `block`, `tabbed block`, `tab`, `button`, `function key`, `comment`, `include`), `name`, `title`; a
+  title held in a variable (`title_from`) has every text the code gives it in `titles_given`, with its
+  place; `opens_screen` of a tab, `screen` and `block`, what the element stands in;
 - `data` — each table or view with its `access`: `read` (after `FROM` and every `JOIN`, subqueries
   too), `insert`, `update`, `modify`, `delete`; `cluster` for a data cluster. A statement on an
   internal table is none. `unproven` marks a write whose words serve both (`MODIFY x FROM wa`)
@@ -1217,7 +1219,7 @@ serves it); `read-version-history`, the executable form of the version-history w
 `read-application-logs` and `background-jobs` (named by `workaround/logs`), `read-documentation` and
 `read-sapscript-texts` (`workaround/texts`), `read-field-catalog` (`workaround/field-catalog`) and
 `read-transport-keys` (`workaround/transport-keys`), each named by its workaround where the library
-serves it; `screens`, which reads the screens of programs and writes one; `adobe-form`, which reads and writes one Adobe form of either kind; `read-modifications`, SAP's log of modifications; `read-enhancements`, the implementations of BAdIs and customer exits; `search-exit-callers-in-source`, a customer exit's callers from its program's source (a heavy operation, run on the user's word); `read-program-enhancements`, every enhancement of a program from SAP's tables; `read-callers`, who calls function modules and customer exits and where messages are sent, from SAP's cross-reference index; `read-atc-setup`, the system-wide ATC setup; `atc-variant-usage`, where a check variant is used; and, on ABAP Cloud alone, `abapgit-branch-info`. The others are listed on premise on either set, `ro` included: the class tools are optional
+serves it; `screens`, which reads the screens of programs and writes one; `adobe-form`, which reads and writes one Adobe form of either kind; `read-modifications`, SAP's log of modifications; `read-enhancements`, the implementations of BAdIs and customer exits; `search-exit-callers-in-source`, a customer exit's callers from its program's source (a heavy operation, run on the user's word); `read-program-enhancements`, every enhancement of a program from SAP's tables; `read-program-includes`, every include of a program from SAP's program index; `read-callers`, who calls function modules and customer exits and where messages are sent, from SAP's cross-reference index; `read-atc-setup`, the system-wide ATC setup; `atc-variant-usage`, where a check variant is used; and, on ABAP Cloud alone, `abapgit-branch-info`. The others are listed on premise on either set, `ro` included: the class tools are optional
 (`[CreateClass]` …, compact `[HandlerWrite create]` …), a script that reads table rows uses the SQL read
 where it is served (`[GetSqlQuery]`, compact `[HandlerGetData]`), one that needs a function module
 calls it over RFC where the operator allows it (`@rfc [MODULE]`), and a helper class is created only
@@ -1243,11 +1245,9 @@ Most answer `{ summary, data }` ([What a script answers](#what-a-script-answers)
 `unread`, only where something was not read — each entry says what and why, and some say how to have
 it read — and holds the facts of the run and the count of the units; `data` holds the units
 themselves. The run places a `data` above the server's threshold in session resources, never the
-script. `read-callers`, `read-enhancements`, `read-program-enhancements` and
-`search-exit-callers-in-source` still store their result unit by unit: each unit a resource (JSON),
-and an index resource that lists every unit as `{ of, unit, holds, uri }`; they answer the index in
-`resources`, `next`, `counts`, `stored` and the facts of the run, a unit the store refuses alone is
-named in `refused`, and the result their sections describe is the units put back in their fields.
+script. For `read-callers`, `read-enhancements`, `read-program-enhancements` and
+`search-exit-callers-in-source` the result their sections describe is both together: `data` holds
+its lists, `summary` the rest, with the length of each list under its name and what is incomplete first.
 
 `incomplete` is there only where an SQL read served fewer rows than SAP counts, one line for each
 such read: the result is then not all there is, and an object asked for is never said not to exist
@@ -1936,9 +1936,12 @@ another: `ENHINCINX` by main program, the packages (`TADIR`) and kinds (`ENHHEAD
 names, `MODSAP` (type `E`, `EXIT_<program>_<number>`), `MODACT` and `MODATTR`.
 
 - **`programs`**: the main programs, by name — a module pool, a report, a function group's `SAPL`
-  program. Example: `{ programs: ['SAPMV45A'] }`.
+  program. Example: `{ programs: ['SAPMV45A'], packages: ['Z*', '$TMP'] }`.
+- **`packages`**: only the implementations of these packages, each a name or its start and `*`. The
+  others are counted by package in `left_out`; one whose package is not known is given. Customer
+  exits have no package and are given all.
 
-It returns `{ programs, absent?, incomplete?, routes }`: each program `{ program, implementations, exits }`,
+It returns `{ programs, left_out?, absent?, incomplete?, routes }`: each program `{ program, implementations, exits }`,
 each implementation `{ enhancement, package?, kind?, point, mode, include }` — `kind` as `ENHHEADER`
 keeps it (`HOOK_IMPL` a source code plug-in, `BADI_IMPL` a BAdI implementation …), `point` the place
 it is hooked into as SAP names it (`\PR:<program>\EX:<point>` an explicit point or section,
@@ -1948,6 +1951,21 @@ it is hooked into as SAP names it (`\PR:<program>\EX:<point>` an explicit point 
 read with `GetEnhancementImpl` (compact `HandlerRead` `ENHANCEMENT_IMPLEMENTATION`), a customer
 exit's code and callers with `read-enhancements`. `absent` names each program the tables hold no
 enhancement of; `incomplete` is there only where an SQL read served fewer rows than SAP counts.
+
+#### read-program-includes
+
+Answers: which includes a program has, every level, in one SQL read of SAP's program index
+(`D010INC`): the includes its active version was generated with. It needs the SQL read
+(`--enable-data-tools`) and creates nothing.
+
+- **`program`**: the main program. Example: `{ program: 'SAPMV45A' }`.
+
+It returns `{ summary, data }`: `summary` `{ incomplete?, routes, program, absent?, includes, by_start?,
+not_includes? }` — `includes` their number, `by_start` that number by the first six characters of
+the name (a start fewer than five share under `others`), `not_includes` the index's other entries
+counted (`parts` of class pools and enhancement implementations, `type_groups`, `system`), `absent`
+where the index names nothing for the program —; `data` `{ includes }`, every name in order. On
+premise only.
 
 #### read-atc-setup
 

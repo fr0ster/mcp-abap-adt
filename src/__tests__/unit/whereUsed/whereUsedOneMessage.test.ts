@@ -50,7 +50,7 @@ describe('a message class type with a message number reads the message', () => {
     assert.notDeepStrictEqual(await sentBy(MESSAGE), []);
   });
 
-  for (const type of ['MSAG/N', 'msag/n']) {
+  for (const type of ['MSAG/N', 'msag/n', 'MESSAGE', 'message']) {
     it(`GetWhereUsed ${type} 'ZMSG|752' sends what MSAG/NN sends`, async () => {
       assert.deepStrictEqual(
         await sentBy({ object_type: type, object_name: 'ZMSG|752' }),
@@ -89,4 +89,20 @@ describe('a message class type with a message number reads the message', () => {
     );
     assert.deepStrictEqual(sent(connection.requests), await sentBy(MESSAGE));
   });
+});
+
+describe('TABL alone reads as a table', () => {
+  for (const type of ['TABL', 'tabl']) {
+    it(`GetWhereUsed ${type} sends what TABL/DT sends`, async () => {
+      const asTable = await sentBy({
+        object_type: 'TABL/DT',
+        object_name: 'ZTAB',
+      });
+      assert.notDeepStrictEqual(asTable, []);
+      assert.deepStrictEqual(
+        await sentBy({ object_type: type, object_name: 'ZTAB' }),
+        asTable,
+      );
+    });
+  }
 });

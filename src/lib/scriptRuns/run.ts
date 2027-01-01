@@ -89,6 +89,7 @@ import {
   inScriptRun,
   type WireCallOrigin,
 } from '../wireTrace';
+import { withAnswerData } from './answerData';
 import { answerWriteOn, placeAnswer } from './answerPlacement';
 import type { ScriptRunAnswer, ScriptRunListing } from './contract';
 import {
@@ -960,6 +961,7 @@ export class ScriptRun {
             ),
           );
           temporary?.answered(message.name, message.args, answer);
+          answer = withAnswerData(answer);
         }
       } catch {
         answer = {

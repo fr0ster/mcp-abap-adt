@@ -138,6 +138,7 @@ describe('code-facts.js: the inputs', () => {
       flow: 0,
       conditions: 0,
       screens: 0,
+      selection_screen: 0,
     });
   });
 

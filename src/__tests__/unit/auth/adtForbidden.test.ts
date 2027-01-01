@@ -83,7 +83,6 @@ function expectSapsWords(
   // SAP's answer, as it is.
   assert.equal(payload.status, 403);
   assert.equal(payload.adt_type, 'ExceptionResourceNoAuthorization');
-  assert.equal(payload.raw_body, EXCEPTION);
   assert.ok(JSON.stringify(payload.messages).includes(SAP_TEXT));
   // GetClass sends one request: the method's error as it is, no step.
   assert.equal(payload.step, undefined);

@@ -9281,6 +9281,49 @@ for (const set of SETS) {
       assert.deepEqual(classSteps(server), []);
     });
 
+    it('packages: only the implementations of the packages asked for, by name or start; the others counted by package, a program whose implementations are all left out not absent, one of no known package given', async () => {
+      const run = async (packages: string[], rows = programEnhancementRows) => {
+        const server = new WorkaroundServer(set, undefined, '', rows);
+        const answer = objectOf(
+          await runScript(code(), { programs: ['SAPMV45A'], packages }, server),
+        );
+        const summary = objectOf(answer.summary);
+        const [program] = objectsOf(objectOf(answer.data).programs);
+        assert.ok(program !== undefined);
+        // Nothing is stored by the script: the run places the answer.
+        assert.equal(server.resources.size, 0);
+        assert.equal(summary.absent, undefined);
+        assert.equal(objectsOf(program.exits).length, 1);
+        return {
+          left_out: summary.left_out,
+          names: objectsOf(program.implementations).map(
+            (each) => each.enhancement,
+          ),
+        };
+      };
+      assert.deepEqual(await run(['z*']), {
+        left_out: { $TMP: 1 },
+        names: ['ZENH_SAVE_ORDER'],
+      });
+      assert.deepEqual(await run(['$TMP', 'Z*']), {
+        left_out: undefined,
+        names: ['ZENH_POINT', 'ZENH_SAVE_ORDER'],
+      });
+      assert.deepEqual(await run(['ZPKG']), {
+        left_out: { $TMP: 1, ZPKG_ENH: 1 },
+        names: [],
+      });
+      assert.deepEqual(
+        await run(['ZPKG'], (statement) =>
+          statement.includes('FROM tadir')
+            ? []
+            : programEnhancementRows(statement),
+        ),
+        { left_out: undefined, names: ['ZENH_POINT', 'ZENH_SAVE_ORDER'] },
+      );
+      await assert.rejects(run(["Z' OR"]), /packages\[0\] must be/);
+    });
+
     it('without the SQL read it says what it needs, the ADT read include by include named, and reads nothing', async () => {
       const server = new WorkaroundServer(set, undefined, '', undefined);
       await assert.rejects(
@@ -9317,6 +9360,103 @@ for (const set of SETS) {
       );
       assert.equal(answer.absent, undefined, JSON.stringify(answer));
       assert.ok(Array.isArray(answer.incomplete), JSON.stringify(answer));
+    });
+  });
+}
+
+// ---------------------------------------------------------------------------
+// read-program-includes: a program's includes from the program index (D010INC) by SQL
+
+for (const set of SETS) {
+  describe(`workaround/${set}/read-program-includes.js`, () => {
+    const code = () => codeOf(set, 'read-program-includes');
+    const run = async (names: string[] | undefined, most?: number) => {
+      const server = new WorkaroundServer(
+        set,
+        undefined,
+        '',
+        names === undefined
+          ? undefined
+          : () => names.map((name) => ({ INCLUDE: name })),
+        {},
+        most,
+      );
+      const answer = objectOf(
+        await runScript(code(), { program: 'sapmzx' }, server),
+      );
+      return { server, answer };
+    };
+
+    it('the includes in order, counted by the start of the name; parts of class pools, type groups and system entries counted apart', async () => {
+      const { server, answer } = await run([
+        'MZXABCO02',
+        'MZXABCF01',
+        'MZXABCF02',
+        'MZXABCI01',
+        'MZXABCO01',
+        'MZXTOP',
+        `ZCL_SHORT${'='.repeat(21)}CU`,
+        // An owner of 30 characters leaves no filler.
+        `${'ZCL_'.padEnd(30, 'X')}CU`,
+        `ZENH${'='.repeat(26)}E`,
+        // An include's own name may have 30 characters.
+        'MZXABC_'.padEnd(30, 'Y'),
+        '%_CICON',
+        '<SYSINI>',
+        '<ICON>',
+      ]);
+      assert.deepEqual(answer, {
+        summary: {
+          routes: ['sql'],
+          program: 'SAPMZX',
+          includes: 8,
+          by_start: { MZXABC: 6, others: 2 },
+          not_includes: { system: 1, type_groups: 1, parts: 3 },
+        },
+        data: {
+          includes: [
+            '<ICON>',
+            'MZXABCF01',
+            'MZXABCF02',
+            'MZXABCI01',
+            'MZXABCO01',
+            'MZXABCO02',
+            'MZXABC_'.padEnd(30, 'Y'),
+            'MZXTOP',
+          ],
+        },
+      });
+      assert.deepEqual(server.statements, [
+        "SELECT include FROM d010inc WHERE master = 'SAPMZX'",
+      ]);
+      assert.deepEqual(classSteps(server), []);
+    });
+
+    it('a program the index does not name is absent; a short read says so and claims no absence', async () => {
+      assert.deepEqual((await run([])).answer, {
+        summary: {
+          routes: ['sql'],
+          program: 'SAPMZX',
+          absent: true,
+          includes: 0,
+        },
+        data: { includes: [] },
+      });
+      const short = objectOf((await run(['MZXA', 'MZXB'], 1)).answer.summary);
+      assert.equal(Object.keys(short)[0], 'incomplete');
+      assert.equal(short.includes, 1);
+      const none = objectOf((await run(['MZXA', 'MZXB'], 0)).answer.summary);
+      assert.equal(none.absent, undefined);
+      assert.ok(Array.isArray(none.incomplete));
+    });
+
+    it('without the SQL read it says what it needs and reads nothing', async () => {
+      await assert.rejects(
+        run(undefined),
+        (error: Error) =>
+          error.message.includes('--enable-data-tools') &&
+          error.message.includes('nothing was read'),
+      );
     });
   });
 }
@@ -9466,13 +9606,15 @@ for (const set of SETS) {
         truncated: { by_object_cap: false },
       });
       const first = objectOf(
-        await runScript(
-          code(),
-          { modules: ['EXIT_SAPMV45A_002', 'Z_PLAIN'] },
-          server,
-          undefined,
-          { temporary: NO_TEMPORARY },
-        ),
+        objectOf(
+          await runScript(
+            code(),
+            { modules: ['EXIT_SAPMV45A_002', 'Z_PLAIN'] },
+            server,
+            undefined,
+            { temporary: NO_TEMPORARY },
+          ),
+        ).summary,
       );
       assert.equal(
         Object.keys(first)[0],
@@ -10169,13 +10311,15 @@ for (const set of SETS) {
       );
       bySql.sourceAnswers['PROG/P SAPMV45A'] = hits;
       const sql = objectOf(
-        await runScript(
-          code(),
-          { functions: ['EXIT_SAPMV45A_001'] },
-          bySql,
-          undefined,
-          { temporary: NO_TEMPORARY },
-        ),
+        objectOf(
+          await runScript(
+            code(),
+            { functions: ['EXIT_SAPMV45A_001'] },
+            bySql,
+            undefined,
+            { temporary: NO_TEMPORARY },
+          ),
+        ).summary,
       );
       assert.equal(Object.keys(sql)[0], 'callers_from', JSON.stringify(sql));
       assert.equal(sql.callers_from, EXIT_CALLERS_FROM(['EXIT_SAPMV45A_001']));

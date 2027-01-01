@@ -53,7 +53,7 @@ export function runScriptSourceFields(words: {
 /** RunScript's own words of a script's source and args. */
 export const RUN_SCRIPT_SOURCE_FIELDS = runScriptSourceFields({
   script:
-    "The program's body, run as an async function: mcp.call(name, args) calls a tool of this session and resolves to the tool's result, its text in content[0].text: JSON, or plain text from many tools that take detail while it is terse, the default, so pass detail medium or full to parse it; the value the body gives back with return is the run's result.",
+    "The program's body, run as an async function: mcp.call(name, args) calls a tool of this session and resolves to the tool's result: its data in structuredContent.answer.data, and its text in content[0].text. Many tools that take detail answer text while it is terse, the default: data then holds that text alone, as data.text; detail full gives fields; the value the body gives back with return is the run's result.",
   script_uri:
     "The uri WriteScript gave, or of another resource of kind script (WriteResource with kind script gives one, ListResources lists them), or another script URI the server's store reads. Supply either script or script_uri.",
   args: 'A JSON object the program reads as the global args, with either script or script_uri; absent, args is {}.',

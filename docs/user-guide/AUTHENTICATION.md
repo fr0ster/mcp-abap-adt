@@ -485,13 +485,14 @@ it arose. A tool never rewrites it:
 { "message": "Request failed with status code 403", "origin": "connection",
   "step": "read", "status": 403, "adt_type": "ExceptionResourceNoAuthorization",
   "namespace": "com.sap.adt", "request": { "method": "GET", "url": "…" },
-  "messages": [{ "type": "E", "text": "…SAP's text…" }], "raw_body": "<exc:exception …>" }
+  "messages": [{ "type": "E", "text": "…SAP's text…" }] }
 ```
 
 - **SAP refused** — SAP answered, with an error status or with a `2xx` the reading takes as a
   refusal: `origin` (`refusal` or `connection`, as the method gave it), `status` when SAP
   answered with one, `adt_type`, the T100 `messages` and SAP's document in `raw_body`. A
-  refusal with an error status carries `raw_body` at every `detail`; a `2xx` the reading takes
+  refusal with an error status carries `raw_body` where `messages` holds nothing read out of it, and
+  always with `detail: "raw"`; a `2xx` the reading takes
   as a refusal carries it only with `detail: "raw"` — that document is an ordinary answer (the
   whole message class for a number it does not hold), and the rest of the failure already says
   what is wrong with it; a tool without a `detail` parameter answers it without. Never

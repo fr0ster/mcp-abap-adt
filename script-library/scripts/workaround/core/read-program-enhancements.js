@@ -1,34 +1,38 @@
 /**
  * @script read-program-enhancements
  * @description Reads every enhancement of a program from SAP's tables in a few SQL reads, which ADT
- * gives only include by include: its enhancement implementations and its customer exits; stores each program in a session resource, returns the index and counts.
+ * gives only include by include: its enhancement implementations and its customer exits, those of some packages alone when asked;
+ * returns { summary, data }.
  * @input {
  *   "type": "object",
  *   "description": "Reads the enhancements of programs from SAP's tables, with the SQL read where the server serves it (--enable-data-tools; else it says so and reads nothing), in a few reads whatever the program's size: ADT reads a program's enhancements only include by include (GetEnhancements with include_nested: one request for each include, minutes for a large module pool). For each program: every enhancement implementation hooked into it, explicit or implicit (ENHINCINX by main program), with its package (TADIR) and its kind (ENHHEADER); and its customer exits, each function EXIT_<program>_<number> with its SAP enhancement (MODSAP) and the projects that hold it with their status (MODACT, MODATTR). BAdI calls (GET BADI, CL_EXITHANDLER) are in the source, not in these tables: search the includes for them. Creates nothing.",
  *   "properties": {
- *     "programs": {"type": "array", "items": {"type": "string"}, "description": "The main programs, by name: a module pool, a report, a function group's SAPL program."}
+ *     "programs": {"type": "array", "items": {"type": "string"}, "description": "The main programs, by name: a module pool, a report, a function group's SAPL program."},
+ *     "packages": {"type": "array", "items": {"type": "string"}, "description": "Only the enhancement implementations of these packages, each a name or the start of one with * at its end; left_out counts the others by package. Customer exits have no package and are given all."}
  *   },
  *   "required": ["programs"]
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { programs: [{ program, implementations: [{ enhancement, package?, kind?, point, mode, include }], exits: [{ function, enhancement, projects: [{ project, status, active }] }] }], absent?, incomplete? }: each program asked for with each enhancement implementation hooked into it — its name, its package where the object directory holds it, its kind as ENHHEADER keeps it (HOOK_IMPL a source code plug-in, BADI_IMPL a BAdI implementation …), point the place it is hooked into as SAP names it (\\PR:<program>\\EX:<point> an explicit enhancement point or section, \\PR:<program>\\FO:<form>\\SE:BEGIN an implicit one at a form's start …), mode as SAP keeps it (S static, D dynamic), include the enhancement's include — and each customer exit of the program (MODSAP type E), with its SAP enhancement and each project that holds it, active where MODATTR has status A; the code of an implementation is read with GetEnhancementImpl, and a customer exit's code and callers with read-enhancements; absent names each program the tables hold no enhancement of; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each program a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+ *   "description": "JSON { summary, data }; data holds programs, summary the rest with the length of each list under its name, what is incomplete first. Together they are { programs: [{ program, implementations: [{ enhancement, package?, kind?, point, mode, include }], exits: [{ function, enhancement, projects: [{ project, status, active }] }] }], left_out?, absent?, incomplete? }: each program asked for with each enhancement implementation hooked into it — its name, its package where the object directory holds it, its kind as ENHHEADER keeps it (HOOK_IMPL a source code plug-in, BADI_IMPL a BAdI implementation …), point the place it is hooked into as SAP names it (\\PR:<program>\\EX:<point> an explicit enhancement point or section, \\PR:<program>\\FO:<form>\\SE:BEGIN an implicit one at a form's start …), mode as SAP keeps it (S static, D dynamic), include the enhancement's include — and each customer exit of the program (MODSAP type E), with its SAP enhancement and each project that holds it, active where MODATTR has status A; the code of an implementation is read with GetEnhancementImpl, and a customer exit's code and callers with read-enhancements; left_out, only with packages, is each package not asked for with the number of its implementations; one whose package is not known is given, never left out; absent names each program the tables hold no enhancement of; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is.",
  *   "properties": {
- *     "routes": {"type": "array", "items": {"enum": ["sql"]}},
- *     "stored_in": {"type": "string"},
- *     "resources": {"type": "array"},
- *     "next": {"type": "array"},
- *     "counts": {"type": "object"},
- *     "stored": {"type": "integer"},
- *     "refused": {"type": "array"},
- *     "absent": {"type": "array"},
- *     "incomplete": {"type": "array"}
+ *     "summary": {
+ *       "type": "object",
+ *       "properties": {
+ *         "routes": {"type": "array", "items": {"enum": ["sql"]}},
+ *         "left_out": {"type": "object"},
+ *         "absent": {"type": "array"},
+ *         "incomplete": {"type": "array"},
+ *         "programs": {"type": "integer"}
+ *       },
+ *       "required": ["routes"]
+ *     },
+ *     "data": {"type": "object"}
  *   },
- *   "required": ["routes", "stored_in", "resources", "next", "counts", "stored"]
+ *   "required": ["summary", "data"]
  * }
  * @purpose Reads every enhancement of a program in a few SQL reads: its enhancement implementations (explicit and implicit) and its customer exits with their projects.
  * @calls GetSqlQuery
- * @calls WriteResource
  * @route sql: tool GetSqlQuery
  * @kind onprem
  * @needs datapreview/freestyle
@@ -39,111 +43,25 @@
 
 // ---- the answer ------------------------------------------------------------
 
-/** The script, as its resources' descriptions name it. */
-const SCRIPT = 'read-program-enhancements';
-
-/** The units the result is stored in: one program, each. */
-const UNITS = {
-  programs: {
-    list: true,
-    unit: (program) => program.program,
-    holds: (program) => `the enhancements of ${program.program}: ${program.implementations.length} enhancement implementations, ${program.exits.length} customer exits`,
-  },
-};
-
+/** The lists of the result, which `data` holds. */
+const LISTS = ['programs'];
 
 /**
- * The answer (the library README, "What a script answers"): the result
- * stored unit by unit, each unit of `UNITS` (a member of a list field, or a
- * whole field) a session resource of its own, so a broad read is never
- * refused whole by the store's bound of one resource; and an index of the
- * units, each with its resource's URI and a line saying what it holds. The
- * model is answered the index, the counts and the run's facts (its routes,
- * the helper class). A unit the store refuses alone is named in `refused`
- * with the store's words, and the others are stored; an index the store
- * refuses whole is stored in halves until each part is taken.
+ * The answer (the library README, "What a script answers"): `data` the
+ * lists, `summary` what the reads left out first, then the run's facts and
+ * the length of each list. The run places it by its size.
  */
-async function stored(result) {
-  const facts = {};
-  const counts = {};
-  const units = [];
+function answered({ incomplete, ...result }) {
+  const summary = { ...(incomplete === undefined ? {} : { incomplete }) };
+  const data = {};
   for (const [field, value] of Object.entries(result)) {
-    const kind = UNITS[field];
-    if (kind === undefined) {
-      if (value !== undefined) facts[field] = value;
-    } else if (kind.list) {
-      counts[field] = value.length;
-      for (const member of value) units.push({ of: field, unit: kind.unit(member), holds: kind.holds(member), value: member });
-    } else if (value !== undefined) {
-      units.push({ of: field, unit: kind.unit(value), holds: kind.holds(value), value });
-    }
+    if (LISTS.includes(field)) {
+      data[field] = value;
+      summary[field] = value.length;
+    } else if (value !== undefined) summary[field] = value;
   }
-  const entries = new Array(units.length);
-  let next = 0;
-  const lane = async (key) => {
-    while (next < units.length) {
-      const at = next;
-      next += 1;
-      const unit = units[at];
-      const written = await writeResource(JSON.stringify(unit.value), `${SCRIPT} / ${unit.holds}`, key);
-      entries[at] = { of: unit.of, unit: unit.unit, holds: unit.holds, ...written };
-    }
-  };
-  const lanes = [];
-  for (let key = 0; key < Math.min(mcp.parallelCalls, units.length); key += 1) lanes.push(lane(key));
-  await Promise.all(lanes);
-  const refused = entries.filter((entry) => entry.refused !== undefined).map((entry) => ({ of: entry.of, unit: entry.unit, refused: entry.refused }));
-  const parts = await indexParts(entries, { script: SCRIPT, ...facts, counts });
-  return {
-    ...facts,
-    counts,
-    stored: entries.length - refused.length,
-    ...(refused.length > 0 ? { refused } : {}),
-    stored_in: `Stored in ${entries.length - refused.length + parts.length} resources of this session; read ${parts[0].uri} first.`,
-    resources: parts,
-    next: parts.map((part) => ({ read: part.uri, for: `the units it lists, each with the URI of the resource holding it: ReadResource the ones you need` })),
-  };
+  return { summary, data };
 }
-
-/**
- * Writes the index of `entries` with `head` as one resource, or, when the
- * store refuses it whole, its two halves the same way: the parts in order,
- * each `{ uri, holds }`. A single entry the store refuses is an error.
- */
-async function indexParts(entries, head, first = 0) {
-  const last = first + entries.length;
-  const span = entries.length === 0 ? 'no unit' : `units ${first + 1} to ${last}`;
-  const holds = `the index of ${SCRIPT}'s result, ${span}: each unit with what it holds and the URI of its resource, or why the store refused it`;
-  const written = await writeResource(JSON.stringify({ ...head, first: first + 1, last, units: entries }), `${SCRIPT} / ${holds}`, 0);
-  if (written.uri !== undefined) return [{ uri: written.uri, holds }];
-  if (entries.length < 2) throw new Error(`WriteResource refused the index of ${SCRIPT}'s result: ${written.refused}`);
-  const half = Math.ceil(entries.length / 2);
-  return [...(await indexParts(entries.slice(0, half), head, first)), ...(await indexParts(entries.slice(half), head, first + half))];
-}
-
-/**
- * Writes `text` as a session resource: `{ uri }`, or `{ refused }` with the
- * store's words when the store refuses it for its bound of one resource
- * (`resource_too_large`, the consumer's to raise). Any other refusal is an
- * error.
- */
-async function writeResource(text, description, key) {
-  const answer = await mcp.call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
-  const words = answer.content
-    .filter((entry) => entry.type === 'text')
-    .map((entry) => entry.text)
-    .join('\n');
-  if (!answer.isError) return { uri: JSON.parse(words).uri };
-  const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
-  if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
-  throw new Error(`WriteResource: ${words}`);
-}
-
-/** `text` on one line: its line breaks as blanks. */
-function oneLine(text) {
-  return String(text).split('\r').join(' ').split('\n').join(' ');
-}
-
 
 /** Whether `text` holds only upper-case letters, digits, `_`, `/` and `$`, at most `most`, and is not empty. */
 function plainName(text, most) {
@@ -251,6 +169,21 @@ function cell(row, name) {
 const names = namesOf('programs', 40, 'a program name');
 if (names.length === 0) throw new Error('programs must name one, at least');
 
+/** The packages asked for: a name whole, or its start where `*` ended it. */
+const wanted = (args.packages ?? []).map((each, at) => {
+  const text = String(each ?? '').trim().toUpperCase();
+  const start = text.endsWith('*');
+  const name = start ? text.slice(0, -1) : text;
+  if (!plainName(name, 30)) throw new Error(`packages[${at}] must be a package name, or its start and *: letters, digits, _, / and $, at most 30`);
+  return { name, start };
+});
+
+/** Whether an implementation of `name` was asked for: any where no package was named, and one whose package is not known. */
+function isWanted(name) {
+  if (wanted.length === 0 || name === undefined) return true;
+  return wanted.some((each) => (each.start ? name.startsWith(each.name) : name === each.name));
+}
+
 // ---- the tables ------------------------------------------------------------------
 
 /** `text` as a literal of SQL: in quotes, a quote in it doubled. */
@@ -302,6 +235,8 @@ function preferActive(list, key) {
 
 const packages = new Map(rows.tadir.map((row) => [cell(row, 'OBJ_NAME'), cell(row, 'DEVCLASS')]));
 const kinds = preferActive(rows.header, 'ENHNAME');
+/** The implementations not asked for, counted by package. */
+const leftOut = {};
 const programs = names.map((program) => {
   const points = rows.inx.filter((row) => cell(row, 'PROGRAMNAME') === program);
   const seen = new Set();
@@ -313,7 +248,12 @@ const programs = names.map((program) => {
     if (seen.has(`${enhancement} ${point}`)) continue;
     seen.add(`${enhancement} ${point}`);
     const own = { enhancement };
-    if (packages.has(enhancement)) own.package = packages.get(enhancement);
+    const home = packages.get(enhancement);
+    if (!isWanted(home)) {
+      leftOut[home] = (leftOut[home] ?? 0) + 1;
+      continue;
+    }
+    if (home !== undefined) own.package = home;
     const kind = cell(kinds.get(enhancement), 'ENHTOOLTYPE');
     if (kind !== '') own.kind = kind;
     own.point = point;
@@ -342,9 +282,10 @@ const programs = names.map((program) => {
   return { program, implementations, exits };
 });
 // Where a read is short, a program without a row may still have one.
-const absent = short.length === 0 ? programs.filter((each) => each.implementations.length === 0 && each.exits.length === 0).map((each) => each.program) : [];
-return stored({
+const absent = short.length === 0 ? programs.filter((each) => each.exits.length === 0 && !rows.inx.some((row) => cell(row, 'PROGRAMNAME') === each.program)).map((each) => each.program) : [];
+return answered({
   programs,
+  ...(Object.keys(leftOut).length === 0 ? {} : { left_out: leftOut }),
   ...(absent.length === 0 ? {} : { absent }),
   ...(short.length === 0 ? {} : { incomplete: short }),
   routes: ['sql'],

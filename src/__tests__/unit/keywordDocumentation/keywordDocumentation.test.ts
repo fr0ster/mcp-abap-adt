@@ -305,7 +305,7 @@ describe('the answer at each detail', () => {
     }
   });
 
-  it("SAP's 500 of version=1 is its failure at every level: status, message and the page whole", async () => {
+  it("SAP's 500 of version=1 is its failure at every level: status and SAP's words, the page whole at raw", async () => {
     for (const detail of ['terse', 'medium', 'full', 'raw'] as const) {
       const connection = recordingConnection([
         {
@@ -323,7 +323,13 @@ describe('the answer at each detail', () => {
       assert.equal(result.isError, true, detail);
       const payload = JSON.parse(textOf(result));
       assert.equal(payload.status, 500, detail);
-      assert.equal(payload.raw_body, corpusBody(VERSION_1), detail);
+      if (detail === 'raw') {
+        assert.equal(payload.raw_body, corpusBody(VERSION_1));
+      } else {
+        // The page as its text.
+        assert.match(payload.raw_body, /Invalid enumeration value/, detail);
+        assert.equal(payload.raw_body.includes('<html'), false, detail);
+      }
       assert.equal(connection.requests.length, 1, detail);
     }
   });

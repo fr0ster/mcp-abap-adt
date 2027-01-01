@@ -116,8 +116,13 @@ before running it.
 Answers: every enhancement of a program — the enhancement implementations hooked into it, explicit
 and implicit, with their packages, and its customer exits with their projects — from SAP's tables
 (`ENHINCINX`, `MODSAP`) in a few SQL reads, where ADT reads a program's enhancements only include by
-include (minutes for a large module pool). BAdI calls are in the source: search the includes for
-them.
+include (minutes for a large module pool). `packages` keeps the implementations of some packages, the
+others counted. BAdI calls are in the source: search the includes for them.
+
+## read-program-includes
+
+Answers: which includes a program has, every level — how many, how many by the start of the name, and
+every name — from SAP's program index (`D010INC`) in one SQL read.
 
 ## abapgit-branch-info
 

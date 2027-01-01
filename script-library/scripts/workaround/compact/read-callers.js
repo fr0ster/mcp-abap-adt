@@ -2,8 +2,7 @@
  * @script read-callers
  * @description Reads who calls function modules, customer exits included, and where messages are
  * sent, from SAP's cross-reference index, which holds uses the where-used list does not answer:
- * the callers, each include with its programs; stores each module and message in a session
- * resource, returns the index and counts.
+ * the callers, each include with its programs; returns { summary, data }.
  * @input {
  *   "type": "object",
  *   "description": "Reads who calls function modules and where messages are sent, from SAP's cross-reference index (table CROSS: type F for CALL FUNCTION and CALL CUSTOMER-FUNCTION, type N for a MESSAGE statement), with the SQL read where the server serves it (--enable-data-tools; else it says so): each include that calls a module or sends a message, with the programs that include it (D010INC). Use it for the callers of a customer exit (EXIT_<program>_<number>), whose where-used list SAP refuses, and, beside the where-used list of one message (HandlerSearch where_used, MSAG/NN), for where a message is sent as the index records it. A call by a name held in a variable, and a message whose class or number is held in a variable, are uses the index does not name. No source is searched: the index can miss a customer exit's CALL CUSTOMER-FUNCTION, and the answer names the script that searches the source, workaround/search-exit-callers-in-source.js, a heavy operation. Creates nothing.",
@@ -15,24 +14,26 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { callers_from?, modules: [{ module, callers: [{ include, programs }] }], messages: [{ class, number, callers: [{ include, programs }] }], absent?, incomplete? }: each module and each message asked for, with each include whose code calls the module or sends the message, by name, and the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it; a message's number has three digits; callers_from, first, only where a customer exit was asked for: that its callers come from the index alone, no source search ran (the index can miss a call), and the script that searches its program's source, a heavy operation to run only after asking the user; absent names each module, and each message as <class> <number>, the index holds no use of; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each module and each message a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+ *   "description": "JSON { summary, data }; data holds modules and messages, summary the rest with the length of each list under its name, what is incomplete first. Together they are { callers_from?, modules: [{ module, callers: [{ include, programs }] }], messages: [{ class, number, callers: [{ include, programs }] }], absent?, incomplete? }: each module and each message asked for, with each include whose code calls the module or sends the message, by name, and the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it; a message's number has three digits; callers_from, first, only where a customer exit was asked for: that its callers come from the index alone, no source search ran (the index can miss a call), and the script that searches its program's source, a heavy operation to run only after asking the user; absent names each module, and each message as <class> <number>, the index holds no use of; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is.",
  *   "properties": {
- *     "callers_from": {"type": "string"},
- *     "routes": {"type": "array", "items": {"enum": ["sql"]}},
- *     "stored_in": {"type": "string"},
- *     "resources": {"type": "array"},
- *     "next": {"type": "array"},
- *     "counts": {"type": "object"},
- *     "stored": {"type": "integer"},
- *     "refused": {"type": "array"},
- *     "absent": {"type": "array"},
- *     "incomplete": {"type": "array"}
+ *     "summary": {
+ *       "type": "object",
+ *       "properties": {
+ *         "callers_from": {"type": "string"},
+ *         "routes": {"type": "array", "items": {"enum": ["sql"]}},
+ *         "absent": {"type": "array"},
+ *         "incomplete": {"type": "array"},
+ *         "modules": {"type": "integer"},
+ *         "messages": {"type": "integer"}
+ *       },
+ *       "required": ["routes"]
+ *     },
+ *     "data": {"type": "object"}
  *   },
- *   "required": ["routes", "stored_in", "resources", "next", "counts", "stored"]
+ *   "required": ["summary", "data"]
  * }
  * @purpose Reads who calls function modules and customer exits, and where messages are sent, from SAP's cross-reference index: each include and its programs.
  * @calls HandlerGetData
- * @calls HandlerResource write
  * @route sql: tool HandlerGetData
  * @kind onprem
  * @needs datapreview/freestyle
@@ -43,115 +44,25 @@
 
 // ---- the answer ------------------------------------------------------------
 
-/** The script, as its resources' descriptions name it. */
-const SCRIPT = 'read-callers';
-
-/** The units the result is stored in: one function module's callers, or one message's senders, each. */
-const UNITS = {
-  modules: {
-    list: true,
-    unit: (module) => `FUNC ${module.module}`,
-    holds: (module) => `the callers of function module ${module.module}: ${module.callers.length} includes`,
-  },
-  messages: {
-    list: true,
-    unit: (message) => `MESSAGE ${message.class} ${message.number}`,
-    holds: (message) => `where message ${message.class} ${message.number} is sent: ${message.callers.length} includes`,
-  },
-};
+/** The lists of the result, which `data` holds. */
+const LISTS = ['modules', 'messages'];
 
 /**
- * The answer (the library README, "What a script answers"): the result
- * stored unit by unit, each unit of `UNITS` (a member of a list field, or a
- * whole field) a session resource of its own, so a broad read is never
- * refused whole by the store's bound of one resource; and an index of the
- * units, each with its resource's URI and a line saying what it holds. The
- * model is answered the index, the counts and the run's facts (its routes,
- * the helper class). A unit the store refuses alone is named in `refused`
- * with the store's words, and the others are stored; an index the store
- * refuses whole is stored in halves until each part is taken.
+ * The answer (the library README, "What a script answers"): `data` the
+ * lists, `summary` what the reads left out first, then the run's facts and
+ * the length of each list. The run places it by its size.
  */
-async function stored(result) {
-  const facts = {};
-  const counts = {};
-  const units = [];
+function answered({ incomplete, ...result }) {
+  const summary = { ...(incomplete === undefined ? {} : { incomplete }) };
+  const data = {};
   for (const [field, value] of Object.entries(result)) {
-    const kind = UNITS[field];
-    if (kind === undefined) {
-      if (value !== undefined) facts[field] = value;
-    } else if (kind.list) {
-      counts[field] = value.length;
-      for (const member of value) units.push({ of: field, unit: kind.unit(member), holds: kind.holds(member), value: member });
-    } else if (value !== undefined) {
-      units.push({ of: field, unit: kind.unit(value), holds: kind.holds(value), value });
-    }
+    if (LISTS.includes(field)) {
+      data[field] = value;
+      summary[field] = value.length;
+    } else if (value !== undefined) summary[field] = value;
   }
-  const entries = new Array(units.length);
-  let next = 0;
-  const lane = async (key) => {
-    while (next < units.length) {
-      const at = next;
-      next += 1;
-      const unit = units[at];
-      const written = await writeResource(JSON.stringify(unit.value), `${SCRIPT} / ${unit.holds}`, key);
-      entries[at] = { of: unit.of, unit: unit.unit, holds: unit.holds, ...written };
-    }
-  };
-  const lanes = [];
-  for (let key = 0; key < Math.min(mcp.parallelCalls, units.length); key += 1) lanes.push(lane(key));
-  await Promise.all(lanes);
-  const refused = entries.filter((entry) => entry.refused !== undefined).map((entry) => ({ of: entry.of, unit: entry.unit, refused: entry.refused }));
-  const parts = await indexParts(entries, { script: SCRIPT, ...facts, counts });
-  return {
-    ...facts,
-    counts,
-    stored: entries.length - refused.length,
-    ...(refused.length > 0 ? { refused } : {}),
-    stored_in: `Stored in ${entries.length - refused.length + parts.length} resources of this session; read ${parts[0].uri} first.`,
-    resources: parts,
-    next: parts.map((part) => ({ read: part.uri, for: `the units it lists, each with the URI of the resource holding it: read the ones you need with HandlerResource read` })),
-  };
+  return { summary, data };
 }
-
-/**
- * Writes the index of `entries` with `head` as one resource, or, when the
- * store refuses it whole, its two halves the same way: the parts in order,
- * each `{ uri, holds }`. A single entry the store refuses is an error.
- */
-async function indexParts(entries, head, first = 0) {
-  const last = first + entries.length;
-  const span = entries.length === 0 ? 'no unit' : `units ${first + 1} to ${last}`;
-  const holds = `the index of ${SCRIPT}'s result, ${span}: each unit with what it holds and the URI of its resource, or why the store refused it`;
-  const written = await writeResource(JSON.stringify({ ...head, first: first + 1, last, units: entries }), `${SCRIPT} / ${holds}`, 0);
-  if (written.uri !== undefined) return [{ uri: written.uri, holds }];
-  if (entries.length < 2) throw new Error(`HandlerResource write refused the index of ${SCRIPT}'s result: ${written.refused}`);
-  const half = Math.ceil(entries.length / 2);
-  return [...(await indexParts(entries.slice(0, half), head, first)), ...(await indexParts(entries.slice(half), head, first + half))];
-}
-
-/**
- * Writes `text` as a session resource: `{ uri }`, or `{ refused }` with the
- * store's words when the store refuses it for its bound of one resource
- * (`resource_too_large`, the consumer's to raise). Any other refusal is an
- * error.
- */
-async function writeResource(text, description, key) {
-  const answer = await mcp.call('HandlerResource', { action: 'write', kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
-  const words = answer.content
-    .filter((entry) => entry.type === 'text')
-    .map((entry) => entry.text)
-    .join('\n');
-  if (!answer.isError) return { uri: JSON.parse(words).uri };
-  const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
-  if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
-  throw new Error(`HandlerResource write: ${words}`);
-}
-
-/** `text` on one line: its line breaks as blanks. */
-function oneLine(text) {
-  return String(text).split('\r').join(' ').split('\n').join(' ');
-}
-
 
 /** Whether `text` holds only upper-case letters, digits, `_`, `/` and `$`, at most `most`, and is not empty. */
 function plainName(text, most) {
@@ -373,7 +284,7 @@ const absent = [
   ...(sent.incomplete === undefined ? sending.filter((message) => message.callers.length === 0).map((message) => `${message.class} ${message.number}`) : []),
 ];
 const exitsAsked = names.filter(isCustomerExit);
-return stored({
+return answered({
   ...(exitsAsked.length === 0 ? {} : { callers_from: callersFromWords(exitsAsked) }),
   ...(names.length === 0 ? {} : { modules }),
   ...(messages.length === 0 ? {} : { messages: sending }),

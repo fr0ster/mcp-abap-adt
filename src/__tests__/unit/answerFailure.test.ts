@@ -435,3 +435,33 @@ describe('the facts a handler states beside its answer (AnswerContext.beside)', 
     });
   });
 });
+
+describe("SAP's document beside what was read out of it", () => {
+  const failedWith = (message: object, detail: 'terse' | 'raw') =>
+    JSON.parse(
+      return_answer(
+        failure({
+          message: 'Request failed with status code 404',
+          origin: 'connection',
+          messages: [message],
+          response: { status: 404, headers: {}, data: '<said/>' },
+        } as unknown as Partial<IAdtError>),
+        (value) => value,
+        { tool: 'GetClass', detail },
+      ).content[0].text,
+    );
+
+  it('is left out where a message of SAP was read, but at raw', () => {
+    const read = { type: 'E', text: 'Not there', code: 'NotFound' };
+    assert.equal(failedWith(read, 'terse').raw_body, undefined);
+    assert.equal(failedWith(read, 'raw').raw_body, '<said/>');
+  });
+
+  it("stays where the only message is the transport's: SAP's words are there alone", () => {
+    const transport = {
+      type: 'E',
+      text: 'Request failed with status code 404',
+    };
+    assert.equal(failedWith(transport, 'terse').raw_body, '<said/>');
+  });
+});

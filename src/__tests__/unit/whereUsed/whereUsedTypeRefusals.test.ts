@@ -42,26 +42,6 @@ async function refusal(tool: string, args: ToolArgs): Promise<string> {
 }
 
 describe('where-used: a word that is no type code', () => {
-  for (const [tool, args] of [
-    ['GetWhereUsed', {}],
-    ['HandlerSearch', { action: 'where_used' }],
-  ] as const) {
-    it(`${tool}: MESSAGE is answered with the message codes and what each is, nothing sent`, async () => {
-      const text = await refusal(tool, {
-        ...args,
-        object_type: 'MESSAGE',
-        object_name: '752',
-      });
-      assert.ok(
-        text.includes(
-          'object_type "MESSAGE" is no type code; the codes of a kind it names: MSAG/N (message_class), MSAG/NN (message_class_message). ',
-        ),
-        text,
-      );
-      assert.match(text, /is not one of: .*nothing was sent/);
-    });
-  }
-
   it('a word no kind has is refused as before', async () => {
     const text = await refusal('GetWhereUsed', {
       object_type: 'BIMP',

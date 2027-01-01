@@ -803,8 +803,15 @@ function whereUsedCodeOf(connection: object, text: string) {
   return whereUsedCodeOn(variantOf(connection), text);
 }
 
-/** {@link whereUsedCodeOf} on `variant`. */
+/**
+ * {@link whereUsedCodeOf} on `variant`. `TABL` alone reads as a table: SAP
+ * answers a structure's uses under a table's address too, and misses some of
+ * a table's under a structure's (measured). `MESSAGE` is one message.
+ */
 function whereUsedCodeOn(variant: ProjectionVariant, text: string) {
+  const upper = text.toUpperCase();
+  if (upper === TABLE_MAIN_TYPE) return TABLE_CODE;
+  if (upper === 'MESSAGE') return MESSAGE_CODE;
   return acceptedCodeOf(
     text,
     WHERE_USED_CODES[variant],
@@ -926,8 +933,14 @@ const FUNCTION_MODULE_CODE: ReturnType<typeof whereUsedCodeOf> = 'FUGR/FF';
 /** The where-used code of a message class. */
 const MESSAGE_CLASS_CODE: ReturnType<typeof whereUsedCodeOf> = 'MSAG/N';
 
+/** The where-used code of a table. */
+const TABLE_CODE = 'TABL/DT' satisfies AdtTypeCode;
+
+/** The main type a table shares with a structure. */
+const [TABLE_MAIN_TYPE] = TABLE_CODE.split('/');
+
 /** The where-used code of one message, addressed as CLASS|NUMBER. */
-const MESSAGE_CODE: ReturnType<typeof whereUsedCodeOf> = 'MSAG/NN';
+const MESSAGE_CODE = 'MSAG/NN' satisfies AdtTypeCode;
 
 /**
  * `target` with a message class type and a name `CLASS|NUMBER` typed as

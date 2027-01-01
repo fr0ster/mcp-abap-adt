@@ -5,7 +5,8 @@
  * enhances it. What its code does, one table each: inputs (selection screen fields, parameters,
  * files read), database tables with their access and the fields named, messages, authorization
  * checks, external calls, calls of function modules and of enhancements, outputs with the calls that
- * lead to them, events, conditions, screens; every row with its object, include and line. How: reads
+ * lead to them, events, conditions, screens, the layout of the selection screens (screens, blocks,
+ * tabs, with their titles); every row with its object, include and line. How: reads
  * the code from SAP once, builds the call and the dependency graph, takes each statement
  * apart, and reads the texts, messages and table fields the rows need. It concludes nothing, and
  * names what it did not read; stores what it read in session resources.

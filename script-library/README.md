@@ -143,11 +143,6 @@ tables —, so a small one is in the answer whole and needs no further read. A c
 the `unread` of its runs together and the `data` of the run its question is about; its record holds
 the summaries of the runs, not their `data`.
 
-Four workaround scripts (`read-callers`, `read-enhancements`, `read-program-enhancements`,
-`search-exit-callers-in-source`) still answer flat: `resources` and `next` as above, `stored_in` (one
-sentence: "Stored in N resources of this session; read <URI> first."), `stored`, the count of units,
-the route taken and the class.
-
 The handler's threshold is the server operator's, not the script's. The store has a limit per
 resource too (the server operator's `--resource-max-mb`): a result that can grow with what it
 reads is split by its natural unit (a job, a log, a document, an object, a request, a version) into

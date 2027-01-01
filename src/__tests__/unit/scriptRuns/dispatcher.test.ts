@@ -36,6 +36,7 @@ import { CompositeHandlersRegistry } from '../../../lib/handlers/registry/Compos
 import { endConnection } from '../../../lib/ownedConnections';
 import { registerFreshConnectionFactory } from '../../../lib/packageSessions';
 import { RequestAbortedError } from '../../../lib/requestSignal';
+import { withAnswerData } from '../../../lib/scriptRuns/answerData';
 import {
   detachedContext,
   dispatchScriptCall,
@@ -371,7 +372,7 @@ describe("a script's call", () => {
     assert.deepEqual(child.sent[1], {
       type: 'answer',
       id: 1,
-      result: { content: [{ type: 'text', text: 'after' }] },
+      result: withAnswerData({ content: [{ type: 'text', text: 'after' }] }),
     });
     // On the run's own connection.
     assert.equal(w.seen[0]?.context.connection, w.fresh[0]);
@@ -437,7 +438,7 @@ describe("a script's call", () => {
       assert.deepEqual(child.sent[2], {
         type: 'answer',
         id: 2,
-        result: { content: [{ type: 'text', text: 'after' }] },
+        result: withAnswerData({ content: [{ type: 'text', text: 'after' }] }),
       });
       // A new session of the run's own, from the evicted instance's settings.
       const second = seen[1]?.context.connection;

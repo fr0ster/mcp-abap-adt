@@ -254,6 +254,9 @@ const REFUSED = {
   data: '<exc:exception xmlns:exc="http://www.sap.com/abapxml/types/communicationframework"><type id="ExceptionResourceNoAccess"/><message>refused</message></exc:exception>',
 };
 
+/** `REFUSED`'s words, as an answer's `messages` hold them. */
+const SAID = [{ text: 'refused' }];
+
 const wire = (connection: RecordingConnection): string[] =>
   connection.requests.map((r) => `${r.method} ${r.url}`);
 
@@ -867,7 +870,7 @@ describe('the definition SAP stored, read at a stated version', () => {
     assert.equal(connection.requests.length, 10);
     assertMatchObject(answerOf(result), {
       status: 403,
-      raw_body: REFUSED.data,
+      messages: SAID,
       step: 'activate',
       stored_version: 'inactive',
     });
@@ -892,7 +895,7 @@ describe('the definition SAP stored, read at a stated version', () => {
     assert.equal(connection.requests.length, 8);
     assertMatchObject(answerOf(result), {
       status: 403,
-      raw_body: REFUSED.data,
+      messages: SAID,
       step: 'check',
       stored_version: 'inactive',
     });
@@ -908,7 +911,7 @@ describe('the definition SAP stored, read at a stated version', () => {
     assert.equal(connection.requests.length, 8);
     assertMatchObject(answerOf(result), {
       status: 403,
-      raw_body: REFUSED.data,
+      messages: SAID,
       step: 'activate',
       stored_version: 'inactive',
     });
@@ -951,7 +954,7 @@ describe('the definition SAP stored, read at a stated version', () => {
     assert.equal(result.isError, true);
     assert.equal(connection.requests.length, 4);
     const answered = answerOf(result);
-    assertMatchObject(answered, { status: 403, raw_body: REFUSED.data });
+    assertMatchObject(answered, { status: 403, messages: SAID });
     assertNoProperty(answered, 'stored_definition');
     assertNoProperty(answered, 'stored_definition_not_read');
     assertNoProperty(answered, 'stored_version');
@@ -970,7 +973,7 @@ describe('the definition SAP stored, read at a stated version', () => {
     assert.equal(answered.stored_version, 'active');
     assertMatchObject(answered.stored_definition_not_read, {
       status: 403,
-      raw_body: REFUSED.data,
+      messages: SAID,
     });
   });
 
@@ -987,7 +990,7 @@ describe('the definition SAP stored, read at a stated version', () => {
     assert.equal(answered.stored_version, 'inactive');
     assertMatchObject(answered.stored_definition_not_read, {
       status: 403,
-      raw_body: REFUSED.data,
+      messages: SAID,
     });
   });
 
@@ -1016,7 +1019,7 @@ describe('the definition SAP stored, read at a stated version', () => {
     assertMatchObject(answered.stored_definition_not_read, {
       step: 'read stored definition',
       status: 403,
-      raw_body: REFUSED.data,
+      messages: SAID,
     });
   });
 

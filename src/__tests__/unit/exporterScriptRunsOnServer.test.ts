@@ -23,6 +23,7 @@ import {
   HandlerExporter,
   type HandlerExporterOptions,
 } from '../../lib/handlers/HandlerExporter';
+import { withAnswerData } from '../../lib/scriptRuns/answerData';
 import { DEFAULT_PARALLEL_CALLS } from '../../lib/scriptRuns/parallelCalls';
 import type {
   EmbedderScriptRunTools,
@@ -377,7 +378,7 @@ describe('a run started on registerOnServer', () => {
     }
   });
 
-  it("one script calls a library tool and an embedder tool and returns both: list() gets the caller, the run's call gets the args and { signal }, and its answer reaches the script as given", async () => {
+  it("one script calls a library tool and an embedder tool and returns both: list() gets the caller, the run's call gets the args and { signal }, and its answer reaches the script with its data beside the text", async () => {
     const s = stand();
     const seen: {
       name: string;
@@ -424,7 +425,7 @@ describe('a run started on registerOnServer', () => {
       assert.ok(library.content.length > 0);
       child.call(2, 'Mine', { object: 'ZCL_ONE', depth: 2 });
       const embedder = await answerTo(child, 2);
-      assert.deepEqual(embedder, mine);
+      assert.deepEqual(embedder, withAnswerData(mine));
       assert.equal(seen.length, 1);
       const [call] = seen;
       assert.ok(call !== undefined);

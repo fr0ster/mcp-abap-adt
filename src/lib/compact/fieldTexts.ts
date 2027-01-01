@@ -15,7 +15,7 @@
 /** What a script run takes, alone or as one of several. */
 const SCRIPT = {
   script:
-    "The program's body, run as an async function: mcp.call(name, args) calls a tool of this session and resolves to the tool's result, its text in content[0].text: JSON, or plain text from many tools that take detail while it is terse, the default, so pass detail medium or full to parse it; the value the body gives back with return is the run's result.",
+    "The program's body, run as an async function: mcp.call(name, args) calls a tool of this session and resolves to the tool's result: its data in structuredContent.answer.data, and its text in content[0].text. Many tools that take detail answer text while it is terse, the default: data then holds that text alone, as data.text; detail full gives fields; the value the body gives back with return is the run's result.",
   script_uri:
     "The uri of a resource of kind script (HandlerResource write with kind script answers one), or another script URI the server's store reads. Supply either script or script_uri.",
   args: 'A JSON object the program reads as the global args, with either script or script_uri; absent, args is {}.',
@@ -1165,7 +1165,7 @@ export function objectTypeText(
  */
 export const SCRIPT_NOTE_TEXTS = {
   callable:
-    "In the program, mcp.call(name, args) calls a tool and resolves to its result: where structuredContent.answer.data is there, read it, as the text in content may name the same things otherwise. The session-bound tools (long and leftover sessions, the debugger batch), the background-run tools and the script tools stay outside the program; it may start a script and wait for it, down to the server's nesting depth.",
+    "In the program, mcp.call(name, args) calls a tool and resolves to its result: read structuredContent.answer.data, as the text in content may name the same things otherwise. The session-bound tools (long and leftover sessions, the debugger batch), the background-run tools and the script tools stay outside the program; it may start a script and wait for it, down to the server's nesting depth.",
   savedRun:
     'Where the resource tools are available, a program that may run again is better saved once as a script and run by its uri as script_uri than sent again through the context; args carry what changes between runs.',
   longRun:

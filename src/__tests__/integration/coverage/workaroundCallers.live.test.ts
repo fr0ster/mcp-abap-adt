@@ -68,6 +68,8 @@ const SOURCE_SEARCH_URI =
   'mcp-abap://library/workaround/search-exit-callers-in-source.js';
 const PROGRAM_ENHANCEMENTS_URI =
   'mcp-abap://library/workaround/read-program-enhancements.js';
+const PROGRAM_INCLUDES_URI =
+  'mcp-abap://library/workaround/read-program-includes.js';
 
 /** What the child answered `tool` with `args`, as a live answer. */
 async function call(
@@ -112,23 +114,18 @@ async function resource(
   return JSON.parse(String(member(read, 'text')));
 }
 
-/** Every unit a stored result lists, read from its resources: by its field, each unit's value. */
+/** The lists of a script's result: in the answer, or, above the threshold, in the resources it names. */
 async function units(
   server: HardModeClient,
   result: unknown,
 ): Promise<Record<string, unknown[]>> {
-  const parts = member(result, 'resources');
+  const inline = member(result, 'data');
+  if (inline !== undefined) return inline as Record<string, unknown[]>;
+  const parts = member(member(result, 'data_stored'), 'resources');
   assert.ok(Array.isArray(parts), JSON.stringify(result));
   const read: Record<string, unknown[]> = {};
   for (const part of parts) {
-    const index = await resource(server, member(part, 'uri'));
-    const listed = member(index, 'units');
-    assert.ok(Array.isArray(listed), JSON.stringify(index));
-    for (const unit of listed) {
-      const field = String(member(unit, 'of'));
-      read[field] ??= [];
-      read[field].push(await resource(server, member(unit, 'uri')));
-    }
+    Object.assign(read, await resource(server, member(part, 'uri')));
   }
   return read;
 }
@@ -182,7 +179,11 @@ liveSuite(
         modules: [EXIT],
         messages: [{ class: 'FE', number: 752 }],
       });
-      assert.equal(member(result, 'absent'), undefined, JSON.stringify(result));
+      assert.equal(
+        member(member(result, 'summary'), 'absent'),
+        undefined,
+        JSON.stringify(result),
+      );
       const read = await units(started, result);
       const [module] = read.modules ?? [];
       assert.equal(member(module, 'module'), EXIT);
@@ -205,7 +206,7 @@ liveSuite(
         functions: [EXIT],
       });
       assert.deepEqual(
-        member(result, 'routes'),
+        member(member(result, 'summary'), 'routes'),
         ['adt', 'sql'],
         JSON.stringify(result),
       );
@@ -325,7 +326,7 @@ liveSuite(
       const result = await ran(started, CALLERS_URI, {
         modules: [UNRECORDED_EXIT.module],
       });
-      assertIndexOnly(result);
+      assertIndexOnly(member(result, 'summary'));
     });
 
     it("read-enhancements: the exit's callers from the index alone, said first, the heavy source search named", async () => {
@@ -334,7 +335,7 @@ liveSuite(
       const result = await ran(started, ENHANCEMENTS_URI, {
         functions: [UNRECORDED_EXIT.module],
       });
-      assertIndexOnly(result);
+      assertIndexOnly(member(result, 'summary'));
     });
 
     it("search-exit-callers-in-source: the exit's callers are the includes whose source calls it, which the index misses", async () => {
@@ -344,9 +345,13 @@ liveSuite(
       const result = await ran(started, SOURCE_SEARCH_URI, {
         exits: [UNRECORDED_EXIT.module],
       });
-      assert.equal(member(result, 'absent'), undefined, JSON.stringify(result));
       assert.equal(
-        member(result, 'incomplete'),
+        member(member(result, 'summary'), 'absent'),
+        undefined,
+        JSON.stringify(result),
+      );
+      assert.equal(
+        member(member(result, 'summary'), 'incomplete'),
         undefined,
         JSON.stringify(result),
       );
@@ -393,7 +398,7 @@ liveSuite(
         programs: [program],
       });
       assert.equal(
-        member(result, 'incomplete'),
+        member(member(result, 'summary'), 'incomplete'),
         undefined,
         JSON.stringify(result),
       );
@@ -439,6 +444,32 @@ liveSuite(
         exits.map((each) => String(member(each, 'function'))).sort(),
         functions,
       );
+    });
+
+    it("read-program-includes: the program's includes, as a direct read of the program index holds them", async () => {
+      const started = child();
+      if (started === undefined) return;
+      const program = 'SAPMV45A';
+      const result = await ran(started, PROGRAM_INCLUDES_URI, { program });
+      const summary = member(result, 'summary');
+      assert.equal(member(summary, 'incomplete'), undefined);
+      const { includes = [] } = await units(started, result);
+      assert.equal(member(summary, 'includes'), includes.length);
+      const held = (
+        await sqlRowsOf(
+          started,
+          `SELECT include FROM d010inc WHERE master = '${program}'`,
+        )
+      ).map((row) => row.INCLUDE ?? '');
+      const names = new Set(includes.map(String));
+      for (const name of ['MV45ATOP', 'MV45AFZZ', 'MV45AFZB']) {
+        assert.ok(names.has(name), name);
+      }
+      // What it lists and what it counts apart are all the index holds.
+      const apart = Object.values(
+        member(summary, 'not_includes') as Record<string, number>,
+      ).reduce((sum, count) => sum + count, 0);
+      assert.equal(includes.length + apart, new Set(held).size);
     });
   },
 );

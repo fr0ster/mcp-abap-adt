@@ -7,8 +7,8 @@
  ],
  "digests": {
   "HandlerScript": {
-   "description": "6cb7b6d23719423da5b9840ff13e6868a3d5d00cb29cb84acf9c29ab9b2d35cc",
-   "inputSchema": "2f5f90dc3de23a60d6a217800d2d53883f8b66be964dacb35a9fc31c89d796be",
+   "description": "04a4fcdf36bbfdb551019e626f1537c2de7041712251bfd6b2fddb6339143fc1",
+   "inputSchema": "0d64deb197e820e476e5399c8ff526af62dd4a09f5a31cb28531dda4e6d404d3",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
   "HandlerSession": {

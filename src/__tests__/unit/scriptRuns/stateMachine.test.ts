@@ -16,6 +16,7 @@ import {
   capabilitiesJson,
   UNKNOWN_CAPABILITIES,
 } from '../../../lib/capabilities/capabilityMap';
+import { withAnswerData } from '../../../lib/scriptRuns/answerData';
 import {
   childEndedWords,
   MALFORMED_CHILD_MESSAGE_WORDS,
@@ -285,8 +286,8 @@ describe('a script run ends', () => {
     calls[0]?.answer.resolve(textAnswer('first'));
     await until(() => child.sent.length === 3);
     assert.deepEqual(child.sent.slice(1), [
-      { type: 'answer', id: 2, result: textAnswer('second') },
-      { type: 'answer', id: 1, result: textAnswer('first') },
+      { type: 'answer', id: 2, result: withAnswerData(textAnswer('second')) },
+      { type: 'answer', id: 1, result: withAnswerData(textAnswer('first')) },
     ]);
     assert.equal((await s.owner.get(handle, s.runs))?.calls, 2);
     child.done();
@@ -482,9 +483,9 @@ describe('a script run ends', () => {
     assert.deepEqual(child.sent[1], {
       type: 'answer',
       id: 1,
-      result: {
+      result: withAnswerData({
         content: [{ type: 'text', text: 'hello' }],
-      },
+      }),
     });
     const answer = await s.owner.get(handle, s.runs);
     assert.equal(answer?.state, 'running');

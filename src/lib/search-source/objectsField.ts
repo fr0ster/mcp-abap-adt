@@ -21,6 +21,6 @@ export function searchSourceObject(words: {
 /** SearchSource's own words of one object. */
 export const SEARCH_SOURCE_OBJECT = searchSourceObject({
   object_type:
-    'ADT object type: PROG/P a program, PROG/I an include, FUGR/F (or FUGR) a function group, CLAS/OC (or CLAS) a class, INTF/OI (or INTF) an interface, DDLS/DF (or DDLS), BDEF/BDO (or BDEF), DDLX/EX (or DDLX), SRVD/SRV (or SRVD).',
+    'ADT object type: PROG/P (or PROG) a program, PROG/I an include, FUGR/F (or FUGR) a function group, CLAS/OC (or CLAS) a class, INTF/OI (or INTF) an interface, DDLS/DF (or DDLS), BDEF/BDO (or BDEF), DDLX/EX (or DDLX), SRVD/SRV (or SRVD).',
   object_name: 'Name of the object.',
 });

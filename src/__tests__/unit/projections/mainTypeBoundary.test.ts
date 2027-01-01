@@ -320,7 +320,13 @@ describe('a main type is read where it names one code, refused where it names se
     argument.tool.startsWith('ActivateObjects') ||
     argument.tool.startsWith('compact activateObjects');
 
-  for (const [_tool, variant, argument] of namedCases) {
+  /** Where-used reads `TABL` as a table: SAP answers a structure's uses there too. */
+  const whereUsed = (argument: Argument) =>
+    argument.tool.startsWith('GetWhereUsed');
+
+  for (const [_tool, variant, argument] of namedCases.filter(
+    ([, , argument]) => !whereUsed(argument),
+  )) {
     it(
       format(
         '%s on %s: TABL names a table and a structure, so it is refused naming both, nothing sent',

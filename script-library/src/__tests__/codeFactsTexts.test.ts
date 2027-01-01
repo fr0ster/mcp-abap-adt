@@ -314,31 +314,16 @@ describe('code-facts.js: the texts', () => {
       );
       assert.deepEqual(
         pick(
-          rows('inputs'),
+          rows('selection_screen'),
           'line',
           'kind',
           'name',
-          'shown_as',
-          'text',
-          'text_symbols',
+          'title',
+          'block',
         ),
         [
-          {
-            line: 2,
-            kind: 'screen text',
-            name: 'B1',
-            shown_as: 'frame title',
-            text: 'Selection',
-            text_symbols: { 'TEXT-001': 'Selection' },
-          },
-          {
-            line: 3,
-            kind: 'screen text',
-            name: 'P_Y',
-            shown_as: 'comment',
-            text: 'Year',
-            text_symbols: { 'TEXT-A02': 'Year' },
-          },
+          { line: 2, kind: 'block', name: 'B1', title: 'Selection' },
+          { line: 3, kind: 'comment', name: 'P_Y', title: 'Year', block: 'B1' },
         ],
       );
       assert.deepEqual(pick(rows('messages'), 'text_symbols'), [
@@ -353,6 +338,115 @@ describe('code-facts.js: the texts', () => {
         { name: 'TEXT-005', message: 'the object has no text symbol 005' },
       ]);
       assert.deepEqual(server.asked, [`texts ${OF}`]);
+    },
+  );
+
+  inBoth(
+    'the layout of the selection screens: screens, blocks and tabs with their titles, one held in a variable read where the code gives it, and what each field stands in',
+    async (set) => {
+      const server = new SapServer({
+        texts: {
+          [OF]: {
+            symbols: [
+              { key: '051', text: 'Output', max_length: 20 },
+              { key: 'S01', text: 'Choose', max_length: 20 },
+            ],
+            selections: [
+              { name: 'P_A', text: 'A' },
+              { name: 'P_B', text: 'B' },
+              { name: 'P_C', text: 'C' },
+            ],
+          },
+        },
+      });
+      const { rows, sapGaps } = await factsOf(
+        set,
+        program(
+          'REPORT zcf_main.',
+          'SELECTION-SCREEN BEGIN OF SCREEN 30 AS SUBSCREEN.',
+          'SELECTION-SCREEN BEGIN OF BLOCK b1 WITH FRAME TITLE gv_two.',
+          'PARAMETERS p_a TYPE i.',
+          'SELECTION-SCREEN END OF BLOCK b1.',
+          'PARAMETERS p_b TYPE i.',
+          'SELECTION-SCREEN END OF SCREEN 30.',
+          'SELECTION-SCREEN BEGIN OF TABBED BLOCK tabs FOR 10 LINES.',
+          'SELECTION-SCREEN TAB (25) tab30 USER-COMMAND ucom30 DEFAULT SCREEN 0030.',
+          'SELECTION-SCREEN END OF BLOCK tabs.',
+          'SELECTION-SCREEN BEGIN OF SCREEN 2000 TITLE TEXT-s01 AS WINDOW.',
+          'SELECTION-SCREEN PUSHBUTTON /1(20) gv_none USER-COMMAND go.',
+          'SELECTION-SCREEN COMMENT 1(10) FOR FIELD p_b.',
+          'SELECTION-SCREEN END OF SCREEN 2000.',
+          'PARAMETERS p_c TYPE i.',
+          'INITIALIZATION.',
+          '  tab30 = TEXT-051.',
+          "  gv_two = 'One'.",
+          "  MOVE 'Two'(052) TO gv_two.",
+          '  gv_none = lv_other.',
+        ),
+        [],
+        server,
+      );
+      const screens = rows('selection_screen').map(
+        ({
+          object: _object,
+          unit: _unit,
+          include: _include,
+          code: _code,
+          ...own
+        }) => own,
+      );
+      assert.deepEqual(screens, [
+        { line: 2, kind: 'screen', name: '0030', shown_as: 'subscreen' },
+        {
+          line: 3,
+          kind: 'block',
+          name: 'B1',
+          screen: '0030',
+          title: null,
+          title_from: 'GV_TWO',
+          titles_given: [
+            { title: 'One', include: 'ZCF_MAIN', line: 18 },
+            { title: 'Two', include: 'ZCF_MAIN', line: 19 },
+          ],
+        },
+        { line: 8, kind: 'tabbed block', name: 'TABS' },
+        {
+          line: 9,
+          kind: 'tab',
+          name: 'TAB30',
+          user_command: 'UCOM30',
+          opens_screen: '0030',
+          block: 'TABS',
+          title: 'Output',
+          title_from: 'TAB30',
+          titles_given: [{ title: 'Output', include: 'ZCF_MAIN', line: 17 }],
+        },
+        {
+          line: 11,
+          kind: 'screen',
+          name: '2000',
+          shown_as: 'window',
+          title: 'Choose',
+        },
+        {
+          line: 12,
+          kind: 'button',
+          name: 'GV_NONE',
+          user_command: 'GO',
+          screen: '2000',
+          title: null,
+          title_from: 'GV_NONE',
+          titles_given: [],
+        },
+        { line: 13, kind: 'comment', name: 'P_B', screen: '2000' },
+      ]);
+      assert.deepEqual(pick(rows('inputs'), 'name', 'screen', 'block'), [
+        { name: 'P_A', screen: '0030', block: 'B1' },
+        { name: 'P_B', screen: '0030' },
+        { name: 'P_C' },
+      ]);
+      // A symbol the texts lack keeps the text its literal has.
+      assert.deepEqual(sapGaps, []);
     },
   );
 
@@ -385,12 +479,8 @@ describe('code-facts.js: the texts', () => {
         [],
         server,
       );
-      assert.deepEqual(pick(rows('inputs'), 'kind', 'text', 'text_symbols'), [
-        {
-          kind: 'screen text',
-          text: 'Selection',
-          text_symbols: { 'TEXT-001': 'Selection' },
-        },
+      assert.deepEqual(pick(rows('selection_screen'), 'kind', 'title'), [
+        { kind: 'comment', title: 'Selection' },
       ]);
     },
   );

@@ -273,13 +273,13 @@ describe('GetTransport: the request SAP refused', () => {
       { transport_number: 'TRLK900001' } as any,
     );
     assert.equal(result.isError, true);
-    assertMatchObject(
-      payloadOf(result),
-      sapRefusal(
-        '/sap/bc/adt/cts/transportrequests/TRLK900001',
-        'read transport request',
-      ),
+    // SAP's document is said once: its message is read out of it.
+    const { raw_body: _document, ...said } = sapRefusal(
+      '/sap/bc/adt/cts/transportrequests/TRLK900001',
+      'read transport request',
     );
+    assertMatchObject(payloadOf(result), said);
+    assert.equal(payloadOf(result).raw_body, undefined);
   });
 });
 

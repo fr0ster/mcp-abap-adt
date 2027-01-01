@@ -124,9 +124,10 @@ export const SCAN_CODES = [
 
 /**
  * The main types `objects` takes beside the codes: those of one code, read
- * as it (`PROG` has two — a program and an include — so it is not one).
+ * as it, and `PROG`, read as a program (an include is `PROG/I`).
  */
 export const SCAN_MAIN_TYPES_OF_ONE = [
+  'PROG',
   'FUGR',
   'CLAS',
   'INTF',
@@ -150,6 +151,8 @@ export interface ObjectTarget {
 /** The code of an `objects` entry's type: the main type of one code read as it. */
 function codeOfTarget(type: ObjectTargetType): ScanCode {
   switch (type) {
+    case 'PROG':
+      return 'PROG/P';
     case 'FUGR':
       return 'FUGR/F';
     case 'CLAS':

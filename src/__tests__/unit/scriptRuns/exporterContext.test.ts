@@ -38,6 +38,7 @@ import { noConnectionContext } from '../../../lib/handlers/registry/expositionRe
 import { isOwnedBy } from '../../../lib/ownedConnections';
 import { registerFreshConnectionFactory } from '../../../lib/packageSessions';
 import { runWithRequestSignal } from '../../../lib/requestSignal';
+import { withAnswerData } from '../../../lib/scriptRuns/answerData';
 import {
   LOCK_ON_ANOTHER_SESSION_WORDS,
   SESSION_OUT_OF_RANGE_WORDS,
@@ -83,6 +84,9 @@ const CALLER: ScriptCaller = { ...STAND_CALLER };
 const text = (value: string) => ({
   content: [{ type: 'text' as const, text: value }],
 });
+
+/** {@link text} as a script reads it: with its data. */
+const read = (words: string) => withAnswerData(text(words));
 
 /** A connection whose `systeminformation` answers `status` / throws `error`. */
 function answering(
@@ -616,7 +620,7 @@ describe("the exporter's run context: answers", () => {
     const r = exporterRun(s);
     const { child } = await r.start();
     child.call(1, 'Echo', { text: 'a' });
-    assert.deepEqual(await answerTo(child, 1), text('a'));
+    assert.deepEqual(await answerTo(child, 1), read('a'));
     const seen = s.seen[0];
     assert.equal(seen?.context.connection, r.made[0]);
     assert.ok(isOwnedBy(r.made[0] as object, r.run()));
@@ -631,7 +635,7 @@ describe("the exporter's run context: long reads", () => {
     const r = exporterRun(s);
     const { child } = await r.start();
     child.call(1, 'SearchSource', { query: 'Z*' });
-    assert.deepEqual(await answerTo(child, 1), text('searched Z*'));
+    assert.deepEqual(await answerTo(child, 1), read('searched Z*'));
     assert.equal(r.made.length, 1);
     assert.equal(r.longReads[0]?.connection, r.made[0]);
     assert.equal(r.longReads[0]?.ownedByRun, true);
@@ -706,12 +710,12 @@ describe("the exporter's run context: connections", () => {
     // SAP reports the session gone.
     first.isConnected = () => false;
     child.call(2, 'Echo', { text: 'after' });
-    assert.deepEqual(await answerTo(child, 2), text('after'));
+    assert.deepEqual(await answerTo(child, 2), read('after'));
     const seen = s.seen.at(-1);
     assert.equal(seen?.context.connection, r.made[1]);
     assert.equal(seen?.context.heldLocks?.holds('LOCK2'), false);
     child.call(3, 'Echo', { text: 'again' });
-    assert.deepEqual(await answerTo(child, 3), text('again'));
+    assert.deepEqual(await answerTo(child, 3), read('again'));
     assert.equal(r.made.length, 2);
   });
 
@@ -734,7 +738,7 @@ describe("the exporter's run context: connections", () => {
     });
     assert.equal(r.from.logoffs, 0);
     child.call(2, 'Echo', { text: 'on' });
-    assert.deepEqual(await answerTo(child, 2), text('on'));
+    assert.deepEqual(await answerTo(child, 2), read('on'));
   });
 
   it("the run's cleanup ends what it owns; the starting connection is never touched", async () => {
@@ -1067,9 +1071,9 @@ describe("the exporter's run context: sessions by key", () => {
     const second = await answerTo(child, 6);
     assert.notEqual(second.isError, true, second.content[0]?.text);
     child.call(7, 'Echo', { text: 'read' }, [], 1);
-    assert.deepEqual(await answerTo(child, 7), text('read'));
+    assert.deepEqual(await answerTo(child, 7), read('read'));
     child.call(8, 'CreatePackage', { package_name: 'ZPKG' }, [], 1);
-    assert.deepEqual(await answerTo(child, 8), text('created'));
+    assert.deepEqual(await answerTo(child, 8), read('created'));
     child.call(9, 'HandlerWrite', update, [], 1);
     const updated = await answerTo(child, 9);
     assert.notEqual(updated.isError, true, updated.content[0]?.text);

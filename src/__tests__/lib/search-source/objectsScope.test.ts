@@ -412,13 +412,13 @@ describe('SearchSource — objects in the tool', () => {
         JSON.stringify(option),
       );
     }
-    // PROG names two kinds: a program or an include, so it is not taken.
+    // PROG alone is a program; an include is PROG/I.
     assert.equal(
       schema.safeParse({
         query: 'x',
         objects: [{ object_type: 'PROG', object_name: 'ZREP' }],
       }).success,
-      false,
+      true,
     );
   });
 

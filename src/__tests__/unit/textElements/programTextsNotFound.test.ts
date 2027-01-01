@@ -60,7 +60,7 @@ describe('text elements SAP does not serve', () => {
       assert.match(error.message, /does not say that it has no text elements/);
       assert.equal(error.status, 404);
       assert.equal(error.adt_type, 'ExceptionResourceNotFound');
-      assert.match(error.raw_body, /I::000/);
+      assert.match(error.messages[0].text, /I::000/);
       assert.equal(sent, 1);
     });
   }

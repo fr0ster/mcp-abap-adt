@@ -17,6 +17,7 @@ import { afterEach, describe, it } from 'node:test';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import { HandlerExporter } from '../../../lib/handlers/HandlerExporter';
+import { withAnswerData } from '../../../lib/scriptRuns/answerData';
 import type {
   IScriptTools,
   ScriptToolCall,
@@ -230,7 +231,7 @@ describe('a server given an exporter’s registry', () => {
       assert.ok(library.content.length > 0);
       child.call(2, 'Mine', { object: 'ZCL_ONE' });
       const embedder = await answerTo(child, 2);
-      assert.deepEqual(embedder, mine);
+      assert.deepEqual(embedder, withAnswerData(mine));
       assert.deepEqual(seen, [
         {
           name: 'Mine',

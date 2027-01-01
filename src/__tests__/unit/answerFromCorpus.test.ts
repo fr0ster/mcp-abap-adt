@@ -123,11 +123,9 @@ describe('a real refusal, read and then answered', () => {
     assert.ok(payload.messages[0].text.includes('already editing'));
   });
 
-  it('gives the document back at every detail, not only raw', () => {
-    // The real refusal document, character for character, whatever `detail`
-    // the caller asked for. `detail` selects between the layers of a reading
-    // on the SUCCESS path; on this one the consumer wants everything, and a
-    // tool that declares no `detail` must still be able to see what SAP sent.
+  it('gives the document back at detail raw; its messages at every detail', () => {
+    // The messages hold what the document says; the document itself, character
+    // for character, is asked for with `raw`.
     const name = 'refusal-activation-fails--01-activation';
 
     for (const detail of ['terse', 'full', 'raw'] as const) {
@@ -137,7 +135,11 @@ describe('a real refusal, read and then answered', () => {
           detail,
         }).content[0].text,
       );
-      assert.equal(payload.raw_body, corpusBody(name));
+      assert.notEqual(payload.messages[0].text, '');
+      assert.equal(
+        payload.raw_body,
+        detail === 'raw' ? corpusBody(name) : undefined,
+      );
     }
   });
 });

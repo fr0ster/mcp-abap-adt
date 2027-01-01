@@ -171,7 +171,7 @@ describe('ORDER BY refused for the INTO the preview appends', () => {
         payload.messages[0].text,
         '"INTO" is invalid here (due to grammar).',
       );
-      assert.equal(payload.raw_body, INTO_REFUSAL);
+      assert.equal(payload.raw_body, undefined);
     });
 
     it(`${tool}: a sorted answer is answered as it is`, async () => {

@@ -2299,7 +2299,7 @@ return {
  * URIs.
  * @input {
  *   "type": "object",
- *   "description": "The facts of the code a corpus holds, as tables: which fields a user fills in, which tables the code reads and writes, which messages it gives, what it checks, calls outside itself and puts out. Each row stands for one statement, or for one part of a chained statement (\`PARAMETERS: a, b.\` is two rows), with its include and the line there. A keyword inside a literal, a comment or a string template is text and gives no row. What is held in a variable is marked dynamic. Calls of methods are the call graph's (call-graph.js). Use it in place of reading the code for these facts. From SAP it reads the texts, the dictionary and the superclasses, each object once and only what the rows need: the text elements of the objects with a selection field or a text symbol, in one call each with the parts the rows need, the message classes their messages name, the fields of the tables a field is named of, and the superclasses of the classes objects are made of. A statement in a source code plug-in gives rows like any other, enhancement naming the plug-in, include and line those of its own source. The tables and their own columns: inputs — PARAMETERS and SELECT-OPTIONS; the parameters of function modules and public methods (of the method or module, direction); the files opened to be read (OPEN DATASET … FOR INPUT, kind file): kind, name, type, obligatory, default; text, the selection text of a field, with text_from dictionary where it is the dictionary's; a frame title or a comment of the selection screen out of a text symbol is a row of kind screen text. data — each table or view with its access: read (after FROM and every JOIN, subqueries too), insert, update, modify, delete; cluster for a data cluster; a statement on an internal table stays outside; unproven marks a write whose words serve both (MODIFY x FROM wa) and whose name the code read leaves undeclared: each such name is asked of the dictionary once, with the fields, and the mark stays, as the statement may write an internal table of that name; its gap says what the dictionary has: a database table of that name (TABL/DT) is evidence, short of proof, and the fields the code names of it are listed; anything else is outside the database tables; a failed read is told in SAP's words, with zero fields listed. fields — a row is a field the code names of those tables: table, field, description, data_element, type, length, decimals, key as the dictionary has them, and places, each with its object, unit, include, line and clause (SELECT, ON, WHERE, SET, GROUP BY, HAVING, ORDER BY, or by name for TABLE-FIELD); SELECT * is a row with all_fields true, a list or a condition in a variable one with dynamic true, each leaving the table's fields unlisted; a name without its table that two tables of a join have is a row of each, or naming the other; a component of a variable typed as a table stays unfollowed. messages — class, type, number, text as the message class has it; a message whose class is unnamed takes the program's MESSAGE-ID (class_from); free_text for a text in place of a message. authorizations — authorization_object and its fields, each { id, field } or { id, dummy: true }. external_calls — RFC with its destination, background and new tasks, update task, SUBMIT, transactions. function_calls — every CALL FUNCTION, from any unit: name, destination where given, mode (in update task, starting new task, in background); one with either is in external_calls too. enhancement_calls — where code of others can change what the program does: GET BADI, CALL BADI, CL_EXITHANDLER=>GET_INSTANCE and the methods called through its instance, CALL CUSTOMER-FUNCTION: badi where the code proves the name (the declaration of the handle, a literal EXIT_NAME), else null and a gap; handle, method, filters, interface of a classic BAdI, number of a customer function. outputs — what is put out, with its kind: found by the statement, an object by the superclasses of its class as the system has them, a function module by what its code puts out; a list is one row per unit, lines naming each WRITE; field_catalog, the structure an ALV's field catalog is made from and where; through, with a corpus read from a root, the calls that lead from the root to the output, and steps, how many they are, the nearest output first (a corpus of depth 0 holds the root alone: what it calls is said first as not followed, with the number of unread modules that only unreached code calls). flow — the events in the order a report runs through them, calls what each calls by itself. conditions — each IF, ELSEIF, CASE and CHECK: where a business rule may be. screens — each CALL SCREEN, SET SCREEN and LEAVE TO SCREEN, and the PBO and PAI modules. A row whose statement names a text symbol (TEXT-001, 'a text'(001), one in a string template too) has its text in text_symbols; a list row of several lines has them of all its lines, and text_symbol_lines the lines that name each. <object> / <unit> is the unit's id excerpt takes; unit is null for a declaration of the outline outside every unit.",
+ *   "description": "The facts of the code a corpus holds, as tables: which fields a user fills in, which tables the code reads and writes, which messages it gives, what it checks, calls outside itself and puts out. Each row stands for one statement, or for one part of a chained statement (\`PARAMETERS: a, b.\` is two rows), with its include and the line there. A keyword inside a literal, a comment or a string template is text and gives no row. What is held in a variable is marked dynamic. Calls of methods are the call graph's (call-graph.js). Use it in place of reading the code for these facts. From SAP it reads the texts, the dictionary and the superclasses, each object once and only what the rows need: the text elements of the objects with a selection field or a text symbol, in one call each with the parts the rows need, the message classes their messages name, the fields of the tables a field is named of, and the superclasses of the classes objects are made of. A statement in a source code plug-in gives rows like any other, enhancement naming the plug-in, include and line those of its own source. The tables and their own columns: inputs — PARAMETERS and SELECT-OPTIONS; the parameters of function modules and public methods (of the method or module, direction); the files opened to be read (OPEN DATASET … FOR INPUT, kind file): kind, name, type, obligatory, default; text, the selection text of a field, with text_from dictionary where it is the dictionary's; screen and block, what a field stands in. data — each table or view with its access: read (after FROM and every JOIN, subqueries too), insert, update, modify, delete; cluster for a data cluster; a statement on an internal table stays outside; unproven marks a write whose words serve both (MODIFY x FROM wa) and whose name the code read leaves undeclared: each such name is asked of the dictionary once, with the fields, and the mark stays, as the statement may write an internal table of that name; its gap says what the dictionary has: a database table of that name (TABL/DT) is evidence, short of proof, and the fields the code names of it are listed; anything else is outside the database tables; a failed read is told in SAP's words, with zero fields listed. fields — a row is a field the code names of those tables: table, field, description, data_element, type, length, decimals, key as the dictionary has them, and places, each with its object, unit, include, line and clause (SELECT, ON, WHERE, SET, GROUP BY, HAVING, ORDER BY, or by name for TABLE-FIELD); SELECT * is a row with all_fields true, a list or a condition in a variable one with dynamic true, each leaving the table's fields unlisted; a name without its table that two tables of a join have is a row of each, or naming the other; a component of a variable typed as a table stays unfollowed. messages — class, type, number, text as the message class has it; a message whose class is unnamed takes the program's MESSAGE-ID (class_from); free_text for a text in place of a message. authorizations — authorization_object and its fields, each { id, field } or { id, dummy: true }. external_calls — RFC with its destination, background and new tasks, update task, SUBMIT, transactions. function_calls — every CALL FUNCTION, from any unit: name, destination where given, mode (in update task, starting new task, in background); one with either is in external_calls too. enhancement_calls — where code of others can change what the program does: GET BADI, CALL BADI, CL_EXITHANDLER=>GET_INSTANCE and the methods called through its instance, CALL CUSTOMER-FUNCTION: badi where the code proves the name (the declaration of the handle, a literal EXIT_NAME), else null and a gap; handle, method, filters, interface of a classic BAdI, number of a customer function. outputs — what is put out, with its kind: found by the statement, an object by the superclasses of its class as the system has them, a function module by what its code puts out; a list is one row per unit, lines naming each WRITE; field_catalog, the structure an ALV's field catalog is made from and where; through, with a corpus read from a root, the calls that lead from the root to the output, and steps, how many they are, the nearest output first (a corpus of depth 0 holds the root alone: what it calls is said first as not followed, with the number of unread modules that only unreached code calls). flow — the events in the order a report runs through them, calls what each calls by itself. conditions — each IF, ELSEIF, CASE and CHECK: where a business rule may be. screens — each CALL SCREEN, SET SCREEN and LEAVE TO SCREEN, and the PBO and PAI modules. selection_screen — the layout of the selection screens: screens, blocks, tabs, buttons and comments, each with its title, one held in a variable with the texts the code gives it. A row whose statement names a text symbol (TEXT-001, 'a text'(001), one in a string template too) has its text in text_symbols; a list row of several lines has them of all its lines, and text_symbol_lines the lines that name each. <object> / <unit> is the unit's id excerpt takes; unit is null for a declaration of the outline outside every unit.",
  *   "properties": {
  *     "index": {"type": "string", "dataKind": "corpus-index", "description": "The URI of the corpus index the corpus script answered (index_uri)."}
  *   },
@@ -2307,7 +2307,7 @@ return {
  * }
  * @output {
  *   "type": "object",
- *   "description": "{ summary, data }. data: the rows of each table that has any, by the table's name. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The URIs of the tables, their counts and how far they go (evidence). overview_uri, to read first: each table with its URI, its rows and their kinds, and per object how many rows of each table it has, its database tables by access, authorization objects and message classes. Each table is a resource of its own, { corpus, table, columns, macros, rows }, one row a line, absent where it has no row: inputs, data, fields, messages, authorizations, external_calls, function_calls, enhancement_calls, outputs, flow, conditions, screens. Every row has object, unit, include, line and code, the statement as written (of a chain, its keyword and the one part), in_development: true on a line the development modified in a standard object, then the table's own columns, which \`columns\` explains; dynamic: true where a name is held in a variable, the name then null; macro where the statement stands in a macro's definition, the places that call the macro under \`macros\`. A row of fields is a field of a table the code names, with what the dictionary says of it and every place that names it. facts_uri: the same list of tables with every macro, for a script. gaps_uri, where something is missing: what and why — code the corpus does not hold, a database write whose table the code alone cannot prove, a message without a known class, a BAdI the code does not name, a text, message class or table SAP did not answer, with SAP's message. counts: the rows by table. resources lists each resource with a line saying what it holds, and next the steps that read on. The corpus holds every line of the sources it read, the code outside events, FORMs, modules, function modules and methods as units of level declarations; where a source went unread, its selection screen, macros or REPORT statement with its MESSAGE-ID give zero rows, and the gap code_outside_units names the lines and the includes left out. The other gaps: a write that is unproven, a message whose class is unknown, native SQL, a class whose definition is outside the corpus (the parameters of its methods have visibility null, those of a public method public), and the corpus's own. Where SAP refuses a read, leaves it unserved or lacks such a text, message or field, the row stays, its text or description null, and the gap (texts_unread, text_missing, fields_unread, field_unknown) has SAP's message and the places named_at; a CDS view's fields are among what SAP leaves unserved.",
+ *   "description": "{ summary, data }. data: the rows of each table that has any, by the table's name. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The URIs of the tables, their counts and how far they go (evidence). overview_uri, to read first: each table with its URI, its rows and their kinds, and per object how many rows of each table it has, its database tables by access, authorization objects and message classes. Each table is a resource of its own, { corpus, table, columns, macros, rows }, one row a line, absent where it has no row: inputs, data, fields, messages, authorizations, external_calls, function_calls, enhancement_calls, outputs, flow, conditions, screens, selection_screen. Every row has object, unit, include, line and code, the statement as written (of a chain, its keyword and the one part), in_development: true on a line the development modified in a standard object, then the table's own columns, which \`columns\` explains; dynamic: true where a name is held in a variable, the name then null; macro where the statement stands in a macro's definition, the places that call the macro under \`macros\`. A row of fields is a field of a table the code names, with what the dictionary says of it and every place that names it. facts_uri: the same list of tables with every macro, for a script. gaps_uri, where something is missing: what and why — code the corpus does not hold, a database write whose table the code alone cannot prove, a message without a known class, a BAdI the code does not name, a text, message class or table SAP did not answer, with SAP's message. counts: the rows by table. resources lists each resource with a line saying what it holds, and next the steps that read on. The corpus holds every line of the sources it read, the code outside events, FORMs, modules, function modules and methods as units of level declarations; where a source went unread, its selection screen, macros or REPORT statement with its MESSAGE-ID give zero rows, and the gap code_outside_units names the lines and the includes left out. The other gaps: a write that is unproven, a message whose class is unknown, native SQL, a class whose definition is outside the corpus (the parameters of its methods have visibility null, those of a public method public), and the corpus's own. Where SAP refuses a read, leaves it unserved or lacks such a text, message or field, the row stays, its text or description null, and the gap (texts_unread, text_missing, fields_unread, field_unknown) has SAP's message and the places named_at; a CDS view's fields are among what SAP leaves unserved.",
  *   "properties": {
  *     "summary": {
  *       "type": "object",
@@ -3268,14 +3268,60 @@ function symbolsIn(tokens) {
   });
 }
 
-/** The text a SELECTION-SCREEN statement shows out of a text symbol: a frame's title, a comment, a button; undefined for any other statement. */
-function screenTextOf(tokens) {
-  if (tokens[0].v !== 'SELECTION-SCREEN' || symbolsIn(tokens).length === 0) return undefined;
-  const depths = depthsOf(tokens);
-  const field = find(tokens, depths, ['FIELD'], 2);
-  const block = find(tokens, depths, ['BLOCK', 'SCREEN'], 2);
-  const at = field === -1 ? block : field;
-  return { kind: 'screen text', name: at === -1 ? null : (word(tokens, at + 1) ?? null), shown_as: word(tokens, 1) === 'BEGIN' ? 'frame title' : (word(tokens, 1) ?? '').toLowerCase() };
+/** What a title or an assigned text is: the symbol it names, the literal, or the variable that holds it; undefined for anything else. */
+function shownText(tokens, at) {
+  const token = tokens[at];
+  if (token === undefined) return undefined;
+  const [symbol] = symbolsIn(tokens.slice(at, at + 4));
+  if (symbol !== undefined && (token.literal || token.v === \`TEXT-\${symbol.key}\`)) return symbol;
+  if (token.literal) return { literal: token.v };
+  return token.word ? { variable: token.v } : undefined;
+}
+
+/**
+ * What a SELECTION-SCREEN statement puts on the screen: { columns, title },
+ * \`title\` as shownText has it. A screen, a block, a tab, a button, a comment;
+ * undefined for one that only places what follows (LINE, SKIP, POSITION, END).
+ */
+function layoutOf(tokens, depths) {
+  if (tokens[0].v !== 'SELECTION-SCREEN') return undefined;
+  const second = word(tokens, 1);
+  const after = (name) => {
+    const at = find(tokens, depths, [name], 2);
+    return at === -1 ? undefined : at + 1;
+  };
+  const at = (name) => (after(name) === undefined ? undefined : tokens[after(name)]?.v);
+  const titled = (name) => (after(name) === undefined ? undefined : shownText(tokens, after(name)));
+  const number = (name) => at(name)?.padStart(4, '0');
+  if (second === 'BEGIN' && word(tokens, 2) === 'OF') {
+    if (at('SCREEN') !== undefined) {
+      const as = at('AS');
+      return { columns: { kind: 'screen', name: number('SCREEN'), ...(as === undefined ? {} : { shown_as: as.toLowerCase() }) }, title: titled('TITLE') };
+    }
+    if (at('BLOCK') === undefined) return undefined;
+    return { columns: { kind: at('TABBED') === undefined ? 'block' : 'tabbed block', name: at('BLOCK') }, title: titled('TITLE') };
+  }
+  if (second === 'FUNCTION') return { columns: { kind: 'function key', name: tokens[3]?.v ?? null } };
+  if (second === 'INCLUDE') return { columns: { kind: 'include', name: written(tokens.slice(2)) } };
+  if (!['TAB', 'PUSHBUTTON', 'COMMENT'].includes(second)) return undefined;
+  const length = tokens.findIndex((token) => sign(token, ')'));
+  const shown = length === -1 || (word(tokens, length + 1) === 'FOR' && word(tokens, length + 2) === 'FIELD') ? undefined : shownText(tokens, length + 1);
+  const command = at('USER-COMMAND') === undefined ? {} : { user_command: at('USER-COMMAND') };
+  if (second === 'COMMENT') return { columns: { kind: 'comment', name: at('FIELD') ?? null }, title: shown };
+  const opens = number('SCREEN');
+  return { columns: { kind: second === 'TAB' ? 'tab' : 'button', name: shown?.variable ?? null, ...command, ...(opens === undefined ? {} : { opens_screen: opens }) }, title: shown };
+}
+
+/** The variable a statement gives a text of the code, \`v = TEXT-001\`, \`v = 'a text'\`, MOVE … TO v: { name, text }; undefined for any other. */
+function textGiven(tokens) {
+  const moved = tokens[0].v === 'MOVE' && !tokens[0].literal;
+  const to = moved ? tokens.findIndex((token) => token.word && token.v === 'TO') : 0;
+  if (moved ? to < 2 : !sign(tokens[1], '=')) return undefined;
+  const [from, end] = moved ? [1, to] : [2, tokens.length];
+  const text = shownText(tokens.slice(0, end), from);
+  const taken = text?.key !== undefined && text.literal !== undefined ? 4 : 1;
+  const name = word(tokens, moved ? to + 1 : 0);
+  return name === undefined || text === undefined || text.variable !== undefined || end - from !== taken ? undefined : { name, text };
 }
 
 // ---- the fields of the tables ----------------------------------------------------------------
@@ -3882,7 +3928,7 @@ function typedIn(tokens) {
 
 // ---- the walk over the code ---------------------------------------------------------------------
 
-const TABLES = ['inputs', 'data', 'fields', 'messages', 'authorizations', 'external_calls', 'function_calls', 'enhancement_calls', 'outputs', 'flow', 'conditions', 'screens'];
+const TABLES = ['inputs', 'data', 'fields', 'messages', 'authorizations', 'external_calls', 'function_calls', 'enhancement_calls', 'outputs', 'flow', 'conditions', 'screens', 'selection_screen'];
 const rowsOf = Object.fromEntries(TABLES.map((table) => [table, []]));
 
 /** What is known of each object while its units are read, by its place in the index. */
@@ -4005,6 +4051,34 @@ const isVariableOf = (at, unit, name) =>
 
 /** The rows with a text of the object's text elements: { made, part, key, literal?, line? }, the selection field's name or the symbol's key, \`line\` the one naming a symbol. */
 const textRows = [];
+
+/** The titles held in a variable, { made, name }, and the texts the code gives variables, by object: name → { made, text } each. */
+const heldTitles = [];
+const textsGiven = index.objects.map(() => new Map());
+/** The screens and blocks open where a statement stands, by its unit and include. */
+const openOn = new Map();
+
+/** Adds \`title\` to the row \`made\`: a literal at once, a symbol with the texts, a variable once every statement is read. */
+function titleOf(made, title, at, unit) {
+  made.title = title.literal ?? null;
+  if (title.key !== undefined && !isVariableOf(at, unit, 'TEXT')) textRows.push({ made, part: 'symbols', ...title, title: true });
+  if (title.variable !== undefined) heldTitles.push({ at, made, name: title.variable });
+}
+
+/** The selection screen and the block a statement stands in, as its own include opens them; kept up to date with what it opens or ends. */
+function placeOnScreen({ unit, where, tokens }, opened) {
+  const key = \`\${unit.unit}\\n\${where.include}\`;
+  const open = openOn.get(key) ?? [];
+  openOn.set(key, open);
+  const inside = Object.fromEntries(open.map(({ kind, name }) => [kind === 'screen' ? 'screen' : 'block', name]));
+  if (opened !== undefined && ['screen', 'block', 'tabbed block'].includes(opened.kind)) open.push(opened);
+  if (tokens[0].v === 'SELECTION-SCREEN' && word(tokens, 1) === 'END' && ['SCREEN', 'BLOCK'].includes(word(tokens, 3))) {
+    const name = tokens[4]?.v;
+    const from = open.findLastIndex((each) => (each.kind === 'screen') === (word(tokens, 3) === 'SCREEN') && [name, name?.padStart(4, '0')].includes(each.name));
+    if (from !== -1) open.length = from;
+  }
+  return inside;
+}
 
 /** Adds the text symbols \`tokens\` name to the row \`made\`, from line \`line\`. */
 function symbolRows(made, at, unit, tokens, line) {
@@ -4341,11 +4415,22 @@ for (const statement of statements) {
 
   const field = selectionField(tokens);
   if (field !== undefined) {
-    const made = row('inputs', statement, field);
+    const made = row('inputs', statement, { ...field, ...placeOnScreen(statement) });
     if (made.name !== null) textRows.push({ made, part: 'selections', key: made.name });
   }
-  const shown = screenTextOf(tokens);
-  if (shown !== undefined) row('inputs', statement, shown);
+  if (first === 'SELECTION-SCREEN') {
+    const { columns, title } = layoutOf(tokens, depths) ?? {};
+    const inside = placeOnScreen(statement, columns);
+    if (columns !== undefined) {
+      const made = row('selection_screen', { ...statement, symbolTokens: [] }, { ...columns, ...inside });
+      if (title !== undefined) titleOf(made, title, at, unit);
+    }
+  }
+  const given = textGiven(tokens);
+  if (given !== undefined) {
+    const texts = textsGiven[at];
+    texts.set(given.name, [...(texts.get(given.name) ?? []), { statement, text: given.text }]);
+  }
   if (first === 'OPEN' && word(tokens, 1) === 'DATASET' && isKeyword(tokens) && opensForInput(tokens, depths)) row('inputs', statement, { kind: 'file', name: tokens[2]?.raw ?? null });
   if (first === 'FUNCTION' && word(tokens, 1) !== undefined && isKeyword(tokens)) {
     for (const { tokens: own, ...parameter } of parametersOf(tokens)) {
@@ -5063,6 +5148,17 @@ for (const statement of statements) {
 }
 
 /** The kind of text elements an object has, undefined for none an ADT read serves. */
+// A title held in a variable is every text the code gives that variable.
+const titlesGiven = heldTitles.map(({ at, made, name }) => {
+  made.title_from = name;
+  const texts = (textsGiven[at].get(name) ?? []).map(({ statement, text }) => {
+    const each = { ...statement.where };
+    titleOf(each, text, statement.at, statement.unit);
+    return each;
+  });
+  return { made, texts };
+});
+
 const TEXT_KINDS = { PROG: 'program', FUGR: 'function_group', CLAS: 'class' };
 /** What the rows need of each object's text elements: { kind, name, parts }, by the object's id. */
 const textsWanted = new Map();
@@ -5100,7 +5196,7 @@ const lacks = (code, target, name, message, place) => {
 /** Why the list \`name\` of an answer was not read; undefined where it was: only what a read list leaves out is missing. */
 const unreadOf = ({ read, failed }, name) => failed ?? (Array.isArray(read[name]) ? undefined : \`the answer holds no \${name}\`);
 
-for (const { made, part, key, literal, line } of textRows) {
+for (const { made, part, key, literal, line, title } of textRows) {
   const answer = textsOf.get(made.object);
   const unread = answer === undefined ? undefined : unreadOf(answer, part);
   const target = \`text elements of \${made.object}\`;
@@ -5116,7 +5212,11 @@ for (const { made, part, key, literal, line } of textRows) {
     if (entry !== undefined && entry.text !== '') text = entry.text;
     else if (made.no_display !== true) lacks('text_missing', target, key, entry === undefined ? \`the object has no selection text for \${key}: the screen shows the name itself\` : \`SAP gives no text for \${key}\${entry.ddic_reference ? ', whose text is the dictionary\\'s' : ''}\`, made);
   }
-  if (part === 'selections' || made.kind === 'screen text') made.text = text ?? null;
+  if (title === true) {
+    made.title = text ?? null;
+    continue;
+  }
+  if (part === 'selections') made.text = text ?? null;
   if (part === 'symbols') made.text_symbols = { ...made.text_symbols, [\`TEXT-\${key}\`]: text ?? null };
   // A row of several lines (a list) says which of them name each symbol.
   if (part === 'symbols' && made.lines !== undefined) {
@@ -5124,6 +5224,11 @@ for (const { made, part, key, literal, line } of textRows) {
     const lines = made.text_symbol_lines?.[name] ?? [];
     if (!lines.includes(line)) made.text_symbol_lines = { ...made.text_symbol_lines, [name]: [...lines, line] };
   }
+}
+
+for (const { made, texts } of titlesGiven) {
+  made.titles_given = texts.map(({ title, include, line }) => ({ title, include, line }));
+  if (texts.length === 1) made.title = texts[0].title;
 }
 
 for (const made of numbered) {
@@ -5220,7 +5325,7 @@ gaps.push(...lacking.values());
 /** The columns of every table, and of each its own. */
 const COLUMNS = {
   all: 'object, then unit (object + " / " + unit is the id excerpt.js takes, unit null where the corpus has none with the line), include and line there; in_development: true where the line is one the development modified in a standard object; code: the statement as written, of a chain its keyword and the one part; dynamic: true where a name is held in a variable, the name null; macro: the macro whose definition holds the statement, its calls under macros; enhancement: the enhancement whose source code plug-in holds the statement, its include and line those of the plug-in; text_symbols: the text of each text symbol the statement names, by its name, null where it was not read or not found',
-  inputs: 'kind (parameter, select-option, function parameter, method parameter, file: one opened to be read, screen text: a frame title or a comment of the selection screen out of a text symbol, name its block or field); text: the selection text of a field, the text of a screen text, null where it was not read or not found; text_from: dictionary, where the text is the one of the dictionary; name, of a file the expression as written; type as written; obligatory, default, shown_as, no_display of a selection field; of, direction, optional, default of a parameter; visibility of the method of a parameter: public, or null where its section is not known',
+  inputs: 'kind (parameter, select-option, function parameter, method parameter, file: one opened to be read); text: the selection text of a field, null where it was not read or not found; text_from: dictionary, where the text is the one of the dictionary; name, of a file the expression as written; type as written; obligatory, default, shown_as, no_display of a selection field; screen, block: the selection screen and the block it stands in, where its own include opens them; of, direction, optional, default of a parameter; visibility of the method of a parameter: public, or null where its section is not known',
   data: 'table; access (read, insert, update, modify, delete, native SQL); cluster: a data cluster in that table; unproven: the code alone does not prove the name is a table of the database',
   fields: 'a row is a field, not a statement: table, field, description, data_element, type, length, decimals, key as the dictionary has them, null where it was not read or has no such field; all_fields: true for SELECT *, dynamic: true for a list or a condition held in a variable, the field then null; or: the other tables of a join the field may belong to as well; one_of: the tables of a join none of which has it; places: where the code names it, each { object, unit, include, line, clause }, clause the one of its SQL or by name for TABLE-FIELD, with in_development, macro and enhancement as in the other tables. A component of a variable that has the type of a table is not followed',
   messages: 'class, type, number; text: the message as the class has it, its placeholders as written, null where it was not read or not found; class_from where the statement names no class; free_text for a text given in place of a message',
@@ -5232,6 +5337,7 @@ const COLUMNS = {
   flow: 'event, in the order a report runs through its events; calls: what the event calls by itself, each { call, name, program, line }, include where it is another',
   conditions: 'kind (IF, ELSEIF, CASE, CHECK)',
   screens: 'kind (call screen, call selection screen, set screen, leave to screen, PBO module, PAI module); name: the number of the screen or the name of the module',
+  selection_screen: 'in the order of the code: kind (screen, block, tabbed block, tab, button, function key, comment, include: elements of another block); name: the number of a screen, the name of a block, the variable of a tab or a button, the field a comment is for; title: its text, null where it has none in the code read; title_from: the variable that holds it, titles_given then every text the code gives that variable, each { title, include, line }, title the only one; shown_as (window, subscreen) of a screen; user_command; opens_screen of a tab; screen, block: what it stands in, where its own include opens them. The fields are in inputs. What stands on no named screen is on the standard one, 1000',
 };
 
 /** A table's rows object by object, include by include, line by line; the flow by the order of its events. The fields are in order already. */
@@ -5310,6 +5416,7 @@ const HOLDS = {
   flow: 'the events in their order, each with what it calls',
   conditions: 'every IF, ELSEIF, CASE and CHECK: where a business rule may be',
   screens: 'the screens called and the PBO and PAI modules',
+  selection_screen: 'the layout of the selection screens: screens, blocks, tabs, buttons and comments with their titles',
 };
 const KIND = { data: 'access', fields: 'table', function_calls: 'name', messages: 'class', authorizations: 'authorization_object', flow: undefined };
 const stored = filled.map((table, at) => ({
@@ -5488,7 +5595,8 @@ return {
  * enhances it. What its code does, one table each: inputs (selection screen fields, parameters,
  * files read), database tables with their access and the fields named, messages, authorization
  * checks, external calls, calls of function modules and of enhancements, outputs with the calls that
- * lead to them, events, conditions, screens; every row with its object, include and line. How: reads
+ * lead to them, events, conditions, screens, the layout of the selection screens (screens, blocks,
+ * tabs, with their titles); every row with its object, include and line. How: reads
  * the code from SAP once, builds the call and the dependency graph, takes each statement
  * apart, and reads the texts, messages and table fields the rows need. It concludes nothing, and
  * names what it did not read; stores what it read in session resources.
@@ -17891,7 +17999,7 @@ return {
  * URIs.
  * @input {
  *   "type": "object",
- *   "description": "The facts of the code a corpus holds, as tables: which fields a user fills in, which tables the code reads and writes, which messages it gives, what it checks, calls outside itself and puts out. Each row stands for one statement, or for one part of a chained statement (\`PARAMETERS: a, b.\` is two rows), with its include and the line there. A keyword inside a literal, a comment or a string template is text and gives no row. What is held in a variable is marked dynamic. Calls of methods are the call graph's (call-graph.js). Use it in place of reading the code for these facts. From SAP it reads the texts, the dictionary and the superclasses, each object once and only what the rows need: the text elements of the objects with a selection field or a text symbol, in one call each with the parts the rows need, the message classes their messages name, the fields of the tables a field is named of, and the superclasses of the classes objects are made of. A statement in a source code plug-in gives rows like any other, enhancement naming the plug-in, include and line those of its own source. The tables and their own columns: inputs — PARAMETERS and SELECT-OPTIONS; the parameters of function modules and public methods (of the method or module, direction); the files opened to be read (OPEN DATASET … FOR INPUT, kind file): kind, name, type, obligatory, default; text, the selection text of a field, with text_from dictionary where it is the dictionary's; a frame title or a comment of the selection screen out of a text symbol is a row of kind screen text. data — each table or view with its access: read (after FROM and every JOIN, subqueries too), insert, update, modify, delete; cluster for a data cluster; a statement on an internal table stays outside; unproven marks a write whose words serve both (MODIFY x FROM wa) and whose name the code read leaves undeclared: each such name is asked of the dictionary once, with the fields, and the mark stays, as the statement may write an internal table of that name; its gap says what the dictionary has: a database table of that name (TABL/DT) is evidence, short of proof, and the fields the code names of it are listed; anything else is outside the database tables; a failed read is told in SAP's words, with zero fields listed. fields — a row is a field the code names of those tables: table, field, description, data_element, type, length, decimals, key as the dictionary has them, and places, each with its object, unit, include, line and clause (SELECT, ON, WHERE, SET, GROUP BY, HAVING, ORDER BY, or by name for TABLE-FIELD); SELECT * is a row with all_fields true, a list or a condition in a variable one with dynamic true, each leaving the table's fields unlisted; a name without its table that two tables of a join have is a row of each, or naming the other; a component of a variable typed as a table stays unfollowed. messages — class, type, number, text as the message class has it; a message whose class is unnamed takes the program's MESSAGE-ID (class_from); free_text for a text in place of a message. authorizations — authorization_object and its fields, each { id, field } or { id, dummy: true }. external_calls — RFC with its destination, background and new tasks, update task, SUBMIT, transactions. function_calls — every CALL FUNCTION, from any unit: name, destination where given, mode (in update task, starting new task, in background); one with either is in external_calls too. enhancement_calls — where code of others can change what the program does: GET BADI, CALL BADI, CL_EXITHANDLER=>GET_INSTANCE and the methods called through its instance, CALL CUSTOMER-FUNCTION: badi where the code proves the name (the declaration of the handle, a literal EXIT_NAME), else null and a gap; handle, method, filters, interface of a classic BAdI, number of a customer function. outputs — what is put out, with its kind: found by the statement, an object by the superclasses of its class as the system has them, a function module by what its code puts out; a list is one row per unit, lines naming each WRITE; field_catalog, the structure an ALV's field catalog is made from and where; through, with a corpus read from a root, the calls that lead from the root to the output, and steps, how many they are, the nearest output first (a corpus of depth 0 holds the root alone: what it calls is said first as not followed, with the number of unread modules that only unreached code calls). flow — the events in the order a report runs through them, calls what each calls by itself. conditions — each IF, ELSEIF, CASE and CHECK: where a business rule may be. screens — each CALL SCREEN, SET SCREEN and LEAVE TO SCREEN, and the PBO and PAI modules. A row whose statement names a text symbol (TEXT-001, 'a text'(001), one in a string template too) has its text in text_symbols; a list row of several lines has them of all its lines, and text_symbol_lines the lines that name each. <object> / <unit> is the unit's id excerpt takes; unit is null for a declaration of the outline outside every unit.",
+ *   "description": "The facts of the code a corpus holds, as tables: which fields a user fills in, which tables the code reads and writes, which messages it gives, what it checks, calls outside itself and puts out. Each row stands for one statement, or for one part of a chained statement (\`PARAMETERS: a, b.\` is two rows), with its include and the line there. A keyword inside a literal, a comment or a string template is text and gives no row. What is held in a variable is marked dynamic. Calls of methods are the call graph's (call-graph.js). Use it in place of reading the code for these facts. From SAP it reads the texts, the dictionary and the superclasses, each object once and only what the rows need: the text elements of the objects with a selection field or a text symbol, in one call each with the parts the rows need, the message classes their messages name, the fields of the tables a field is named of, and the superclasses of the classes objects are made of. A statement in a source code plug-in gives rows like any other, enhancement naming the plug-in, include and line those of its own source. The tables and their own columns: inputs — PARAMETERS and SELECT-OPTIONS; the parameters of function modules and public methods (of the method or module, direction); the files opened to be read (OPEN DATASET … FOR INPUT, kind file): kind, name, type, obligatory, default; text, the selection text of a field, with text_from dictionary where it is the dictionary's; screen and block, what a field stands in. data — each table or view with its access: read (after FROM and every JOIN, subqueries too), insert, update, modify, delete; cluster for a data cluster; a statement on an internal table stays outside; unproven marks a write whose words serve both (MODIFY x FROM wa) and whose name the code read leaves undeclared: each such name is asked of the dictionary once, with the fields, and the mark stays, as the statement may write an internal table of that name; its gap says what the dictionary has: a database table of that name (TABL/DT) is evidence, short of proof, and the fields the code names of it are listed; anything else is outside the database tables; a failed read is told in SAP's words, with zero fields listed. fields — a row is a field the code names of those tables: table, field, description, data_element, type, length, decimals, key as the dictionary has them, and places, each with its object, unit, include, line and clause (SELECT, ON, WHERE, SET, GROUP BY, HAVING, ORDER BY, or by name for TABLE-FIELD); SELECT * is a row with all_fields true, a list or a condition in a variable one with dynamic true, each leaving the table's fields unlisted; a name without its table that two tables of a join have is a row of each, or naming the other; a component of a variable typed as a table stays unfollowed. messages — class, type, number, text as the message class has it; a message whose class is unnamed takes the program's MESSAGE-ID (class_from); free_text for a text in place of a message. authorizations — authorization_object and its fields, each { id, field } or { id, dummy: true }. external_calls — RFC with its destination, background and new tasks, update task, SUBMIT, transactions. function_calls — every CALL FUNCTION, from any unit: name, destination where given, mode (in update task, starting new task, in background); one with either is in external_calls too. enhancement_calls — where code of others can change what the program does: GET BADI, CALL BADI, CL_EXITHANDLER=>GET_INSTANCE and the methods called through its instance, CALL CUSTOMER-FUNCTION: badi where the code proves the name (the declaration of the handle, a literal EXIT_NAME), else null and a gap; handle, method, filters, interface of a classic BAdI, number of a customer function. outputs — what is put out, with its kind: found by the statement, an object by the superclasses of its class as the system has them, a function module by what its code puts out; a list is one row per unit, lines naming each WRITE; field_catalog, the structure an ALV's field catalog is made from and where; through, with a corpus read from a root, the calls that lead from the root to the output, and steps, how many they are, the nearest output first (a corpus of depth 0 holds the root alone: what it calls is said first as not followed, with the number of unread modules that only unreached code calls). flow — the events in the order a report runs through them, calls what each calls by itself. conditions — each IF, ELSEIF, CASE and CHECK: where a business rule may be. screens — each CALL SCREEN, SET SCREEN and LEAVE TO SCREEN, and the PBO and PAI modules. selection_screen — the layout of the selection screens: screens, blocks, tabs, buttons and comments, each with its title, one held in a variable with the texts the code gives it. A row whose statement names a text symbol (TEXT-001, 'a text'(001), one in a string template too) has its text in text_symbols; a list row of several lines has them of all its lines, and text_symbol_lines the lines that name each. <object> / <unit> is the unit's id excerpt takes; unit is null for a declaration of the outline outside every unit.",
  *   "properties": {
  *     "index": {"type": "string", "dataKind": "corpus-index", "description": "The URI of the corpus index the corpus script answered (index_uri)."}
  *   },
@@ -17899,7 +18007,7 @@ return {
  * }
  * @output {
  *   "type": "object",
- *   "description": "{ summary, data }. data: the rows of each table that has any, by the table's name. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The URIs of the tables, their counts and how far they go (evidence). overview_uri, to read first: each table with its URI, its rows and their kinds, and per object how many rows of each table it has, its database tables by access, authorization objects and message classes. Each table is a resource of its own, { corpus, table, columns, macros, rows }, one row a line, absent where it has no row: inputs, data, fields, messages, authorizations, external_calls, function_calls, enhancement_calls, outputs, flow, conditions, screens. Every row has object, unit, include, line and code, the statement as written (of a chain, its keyword and the one part), in_development: true on a line the development modified in a standard object, then the table's own columns, which \`columns\` explains; dynamic: true where a name is held in a variable, the name then null; macro where the statement stands in a macro's definition, the places that call the macro under \`macros\`. A row of fields is a field of a table the code names, with what the dictionary says of it and every place that names it. facts_uri: the same list of tables with every macro, for a script. gaps_uri, where something is missing: what and why — code the corpus does not hold, a database write whose table the code alone cannot prove, a message without a known class, a BAdI the code does not name, a text, message class or table SAP did not answer, with SAP's message. counts: the rows by table. resources lists each resource with a line saying what it holds, and next the steps that read on. The corpus holds every line of the sources it read, the code outside events, FORMs, modules, function modules and methods as units of level declarations; where a source went unread, its selection screen, macros or REPORT statement with its MESSAGE-ID give zero rows, and the gap code_outside_units names the lines and the includes left out. The other gaps: a write that is unproven, a message whose class is unknown, native SQL, a class whose definition is outside the corpus (the parameters of its methods have visibility null, those of a public method public), and the corpus's own. Where SAP refuses a read, leaves it unserved or lacks such a text, message or field, the row stays, its text or description null, and the gap (texts_unread, text_missing, fields_unread, field_unknown) has SAP's message and the places named_at; a CDS view's fields are among what SAP leaves unserved.",
+ *   "description": "{ summary, data }. data: the rows of each table that has any, by the table's name. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The URIs of the tables, their counts and how far they go (evidence). overview_uri, to read first: each table with its URI, its rows and their kinds, and per object how many rows of each table it has, its database tables by access, authorization objects and message classes. Each table is a resource of its own, { corpus, table, columns, macros, rows }, one row a line, absent where it has no row: inputs, data, fields, messages, authorizations, external_calls, function_calls, enhancement_calls, outputs, flow, conditions, screens, selection_screen. Every row has object, unit, include, line and code, the statement as written (of a chain, its keyword and the one part), in_development: true on a line the development modified in a standard object, then the table's own columns, which \`columns\` explains; dynamic: true where a name is held in a variable, the name then null; macro where the statement stands in a macro's definition, the places that call the macro under \`macros\`. A row of fields is a field of a table the code names, with what the dictionary says of it and every place that names it. facts_uri: the same list of tables with every macro, for a script. gaps_uri, where something is missing: what and why — code the corpus does not hold, a database write whose table the code alone cannot prove, a message without a known class, a BAdI the code does not name, a text, message class or table SAP did not answer, with SAP's message. counts: the rows by table. resources lists each resource with a line saying what it holds, and next the steps that read on. The corpus holds every line of the sources it read, the code outside events, FORMs, modules, function modules and methods as units of level declarations; where a source went unread, its selection screen, macros or REPORT statement with its MESSAGE-ID give zero rows, and the gap code_outside_units names the lines and the includes left out. The other gaps: a write that is unproven, a message whose class is unknown, native SQL, a class whose definition is outside the corpus (the parameters of its methods have visibility null, those of a public method public), and the corpus's own. Where SAP refuses a read, leaves it unserved or lacks such a text, message or field, the row stays, its text or description null, and the gap (texts_unread, text_missing, fields_unread, field_unknown) has SAP's message and the places named_at; a CDS view's fields are among what SAP leaves unserved.",
  *   "properties": {
  *     "summary": {
  *       "type": "object",
@@ -18867,14 +18975,60 @@ function symbolsIn(tokens) {
   });
 }
 
-/** The text a SELECTION-SCREEN statement shows out of a text symbol: a frame's title, a comment, a button; undefined for any other statement. */
-function screenTextOf(tokens) {
-  if (tokens[0].v !== 'SELECTION-SCREEN' || symbolsIn(tokens).length === 0) return undefined;
-  const depths = depthsOf(tokens);
-  const field = find(tokens, depths, ['FIELD'], 2);
-  const block = find(tokens, depths, ['BLOCK', 'SCREEN'], 2);
-  const at = field === -1 ? block : field;
-  return { kind: 'screen text', name: at === -1 ? null : (word(tokens, at + 1) ?? null), shown_as: word(tokens, 1) === 'BEGIN' ? 'frame title' : (word(tokens, 1) ?? '').toLowerCase() };
+/** What a title or an assigned text is: the symbol it names, the literal, or the variable that holds it; undefined for anything else. */
+function shownText(tokens, at) {
+  const token = tokens[at];
+  if (token === undefined) return undefined;
+  const [symbol] = symbolsIn(tokens.slice(at, at + 4));
+  if (symbol !== undefined && (token.literal || token.v === \`TEXT-\${symbol.key}\`)) return symbol;
+  if (token.literal) return { literal: token.v };
+  return token.word ? { variable: token.v } : undefined;
+}
+
+/**
+ * What a SELECTION-SCREEN statement puts on the screen: { columns, title },
+ * \`title\` as shownText has it. A screen, a block, a tab, a button, a comment;
+ * undefined for one that only places what follows (LINE, SKIP, POSITION, END).
+ */
+function layoutOf(tokens, depths) {
+  if (tokens[0].v !== 'SELECTION-SCREEN') return undefined;
+  const second = word(tokens, 1);
+  const after = (name) => {
+    const at = find(tokens, depths, [name], 2);
+    return at === -1 ? undefined : at + 1;
+  };
+  const at = (name) => (after(name) === undefined ? undefined : tokens[after(name)]?.v);
+  const titled = (name) => (after(name) === undefined ? undefined : shownText(tokens, after(name)));
+  const number = (name) => at(name)?.padStart(4, '0');
+  if (second === 'BEGIN' && word(tokens, 2) === 'OF') {
+    if (at('SCREEN') !== undefined) {
+      const as = at('AS');
+      return { columns: { kind: 'screen', name: number('SCREEN'), ...(as === undefined ? {} : { shown_as: as.toLowerCase() }) }, title: titled('TITLE') };
+    }
+    if (at('BLOCK') === undefined) return undefined;
+    return { columns: { kind: at('TABBED') === undefined ? 'block' : 'tabbed block', name: at('BLOCK') }, title: titled('TITLE') };
+  }
+  if (second === 'FUNCTION') return { columns: { kind: 'function key', name: tokens[3]?.v ?? null } };
+  if (second === 'INCLUDE') return { columns: { kind: 'include', name: written(tokens.slice(2)) } };
+  if (!['TAB', 'PUSHBUTTON', 'COMMENT'].includes(second)) return undefined;
+  const length = tokens.findIndex((token) => sign(token, ')'));
+  const shown = length === -1 || (word(tokens, length + 1) === 'FOR' && word(tokens, length + 2) === 'FIELD') ? undefined : shownText(tokens, length + 1);
+  const command = at('USER-COMMAND') === undefined ? {} : { user_command: at('USER-COMMAND') };
+  if (second === 'COMMENT') return { columns: { kind: 'comment', name: at('FIELD') ?? null }, title: shown };
+  const opens = number('SCREEN');
+  return { columns: { kind: second === 'TAB' ? 'tab' : 'button', name: shown?.variable ?? null, ...command, ...(opens === undefined ? {} : { opens_screen: opens }) }, title: shown };
+}
+
+/** The variable a statement gives a text of the code, \`v = TEXT-001\`, \`v = 'a text'\`, MOVE … TO v: { name, text }; undefined for any other. */
+function textGiven(tokens) {
+  const moved = tokens[0].v === 'MOVE' && !tokens[0].literal;
+  const to = moved ? tokens.findIndex((token) => token.word && token.v === 'TO') : 0;
+  if (moved ? to < 2 : !sign(tokens[1], '=')) return undefined;
+  const [from, end] = moved ? [1, to] : [2, tokens.length];
+  const text = shownText(tokens.slice(0, end), from);
+  const taken = text?.key !== undefined && text.literal !== undefined ? 4 : 1;
+  const name = word(tokens, moved ? to + 1 : 0);
+  return name === undefined || text === undefined || text.variable !== undefined || end - from !== taken ? undefined : { name, text };
 }
 
 // ---- the fields of the tables ----------------------------------------------------------------
@@ -19481,7 +19635,7 @@ function typedIn(tokens) {
 
 // ---- the walk over the code ---------------------------------------------------------------------
 
-const TABLES = ['inputs', 'data', 'fields', 'messages', 'authorizations', 'external_calls', 'function_calls', 'enhancement_calls', 'outputs', 'flow', 'conditions', 'screens'];
+const TABLES = ['inputs', 'data', 'fields', 'messages', 'authorizations', 'external_calls', 'function_calls', 'enhancement_calls', 'outputs', 'flow', 'conditions', 'screens', 'selection_screen'];
 const rowsOf = Object.fromEntries(TABLES.map((table) => [table, []]));
 
 /** What is known of each object while its units are read, by its place in the index. */
@@ -19604,6 +19758,34 @@ const isVariableOf = (at, unit, name) =>
 
 /** The rows with a text of the object's text elements: { made, part, key, literal?, line? }, the selection field's name or the symbol's key, \`line\` the one naming a symbol. */
 const textRows = [];
+
+/** The titles held in a variable, { made, name }, and the texts the code gives variables, by object: name → { made, text } each. */
+const heldTitles = [];
+const textsGiven = index.objects.map(() => new Map());
+/** The screens and blocks open where a statement stands, by its unit and include. */
+const openOn = new Map();
+
+/** Adds \`title\` to the row \`made\`: a literal at once, a symbol with the texts, a variable once every statement is read. */
+function titleOf(made, title, at, unit) {
+  made.title = title.literal ?? null;
+  if (title.key !== undefined && !isVariableOf(at, unit, 'TEXT')) textRows.push({ made, part: 'symbols', ...title, title: true });
+  if (title.variable !== undefined) heldTitles.push({ at, made, name: title.variable });
+}
+
+/** The selection screen and the block a statement stands in, as its own include opens them; kept up to date with what it opens or ends. */
+function placeOnScreen({ unit, where, tokens }, opened) {
+  const key = \`\${unit.unit}\\n\${where.include}\`;
+  const open = openOn.get(key) ?? [];
+  openOn.set(key, open);
+  const inside = Object.fromEntries(open.map(({ kind, name }) => [kind === 'screen' ? 'screen' : 'block', name]));
+  if (opened !== undefined && ['screen', 'block', 'tabbed block'].includes(opened.kind)) open.push(opened);
+  if (tokens[0].v === 'SELECTION-SCREEN' && word(tokens, 1) === 'END' && ['SCREEN', 'BLOCK'].includes(word(tokens, 3))) {
+    const name = tokens[4]?.v;
+    const from = open.findLastIndex((each) => (each.kind === 'screen') === (word(tokens, 3) === 'SCREEN') && [name, name?.padStart(4, '0')].includes(each.name));
+    if (from !== -1) open.length = from;
+  }
+  return inside;
+}
 
 /** Adds the text symbols \`tokens\` name to the row \`made\`, from line \`line\`. */
 function symbolRows(made, at, unit, tokens, line) {
@@ -19940,11 +20122,22 @@ for (const statement of statements) {
 
   const field = selectionField(tokens);
   if (field !== undefined) {
-    const made = row('inputs', statement, field);
+    const made = row('inputs', statement, { ...field, ...placeOnScreen(statement) });
     if (made.name !== null) textRows.push({ made, part: 'selections', key: made.name });
   }
-  const shown = screenTextOf(tokens);
-  if (shown !== undefined) row('inputs', statement, shown);
+  if (first === 'SELECTION-SCREEN') {
+    const { columns, title } = layoutOf(tokens, depths) ?? {};
+    const inside = placeOnScreen(statement, columns);
+    if (columns !== undefined) {
+      const made = row('selection_screen', { ...statement, symbolTokens: [] }, { ...columns, ...inside });
+      if (title !== undefined) titleOf(made, title, at, unit);
+    }
+  }
+  const given = textGiven(tokens);
+  if (given !== undefined) {
+    const texts = textsGiven[at];
+    texts.set(given.name, [...(texts.get(given.name) ?? []), { statement, text: given.text }]);
+  }
   if (first === 'OPEN' && word(tokens, 1) === 'DATASET' && isKeyword(tokens) && opensForInput(tokens, depths)) row('inputs', statement, { kind: 'file', name: tokens[2]?.raw ?? null });
   if (first === 'FUNCTION' && word(tokens, 1) !== undefined && isKeyword(tokens)) {
     for (const { tokens: own, ...parameter } of parametersOf(tokens)) {
@@ -20662,6 +20855,17 @@ for (const statement of statements) {
 }
 
 /** The kind of text elements an object has, undefined for none an ADT read serves. */
+// A title held in a variable is every text the code gives that variable.
+const titlesGiven = heldTitles.map(({ at, made, name }) => {
+  made.title_from = name;
+  const texts = (textsGiven[at].get(name) ?? []).map(({ statement, text }) => {
+    const each = { ...statement.where };
+    titleOf(each, text, statement.at, statement.unit);
+    return each;
+  });
+  return { made, texts };
+});
+
 const TEXT_KINDS = { PROG: 'program', FUGR: 'function_group', CLAS: 'class' };
 /** What the rows need of each object's text elements: { kind, name, parts }, by the object's id. */
 const textsWanted = new Map();
@@ -20699,7 +20903,7 @@ const lacks = (code, target, name, message, place) => {
 /** Why the list \`name\` of an answer was not read; undefined where it was: only what a read list leaves out is missing. */
 const unreadOf = ({ read, failed }, name) => failed ?? (Array.isArray(read[name]) ? undefined : \`the answer holds no \${name}\`);
 
-for (const { made, part, key, literal, line } of textRows) {
+for (const { made, part, key, literal, line, title } of textRows) {
   const answer = textsOf.get(made.object);
   const unread = answer === undefined ? undefined : unreadOf(answer, part);
   const target = \`text elements of \${made.object}\`;
@@ -20715,7 +20919,11 @@ for (const { made, part, key, literal, line } of textRows) {
     if (entry !== undefined && entry.text !== '') text = entry.text;
     else if (made.no_display !== true) lacks('text_missing', target, key, entry === undefined ? \`the object has no selection text for \${key}: the screen shows the name itself\` : \`SAP gives no text for \${key}\${entry.ddic_reference ? ', whose text is the dictionary\\'s' : ''}\`, made);
   }
-  if (part === 'selections' || made.kind === 'screen text') made.text = text ?? null;
+  if (title === true) {
+    made.title = text ?? null;
+    continue;
+  }
+  if (part === 'selections') made.text = text ?? null;
   if (part === 'symbols') made.text_symbols = { ...made.text_symbols, [\`TEXT-\${key}\`]: text ?? null };
   // A row of several lines (a list) says which of them name each symbol.
   if (part === 'symbols' && made.lines !== undefined) {
@@ -20723,6 +20931,11 @@ for (const { made, part, key, literal, line } of textRows) {
     const lines = made.text_symbol_lines?.[name] ?? [];
     if (!lines.includes(line)) made.text_symbol_lines = { ...made.text_symbol_lines, [name]: [...lines, line] };
   }
+}
+
+for (const { made, texts } of titlesGiven) {
+  made.titles_given = texts.map(({ title, include, line }) => ({ title, include, line }));
+  if (texts.length === 1) made.title = texts[0].title;
 }
 
 for (const made of numbered) {
@@ -20819,7 +21032,7 @@ gaps.push(...lacking.values());
 /** The columns of every table, and of each its own. */
 const COLUMNS = {
   all: 'object, then unit (object + " / " + unit is the id excerpt.js takes, unit null where the corpus has none with the line), include and line there; in_development: true where the line is one the development modified in a standard object; code: the statement as written, of a chain its keyword and the one part; dynamic: true where a name is held in a variable, the name null; macro: the macro whose definition holds the statement, its calls under macros; enhancement: the enhancement whose source code plug-in holds the statement, its include and line those of the plug-in; text_symbols: the text of each text symbol the statement names, by its name, null where it was not read or not found',
-  inputs: 'kind (parameter, select-option, function parameter, method parameter, file: one opened to be read, screen text: a frame title or a comment of the selection screen out of a text symbol, name its block or field); text: the selection text of a field, the text of a screen text, null where it was not read or not found; text_from: dictionary, where the text is the one of the dictionary; name, of a file the expression as written; type as written; obligatory, default, shown_as, no_display of a selection field; of, direction, optional, default of a parameter; visibility of the method of a parameter: public, or null where its section is not known',
+  inputs: 'kind (parameter, select-option, function parameter, method parameter, file: one opened to be read); text: the selection text of a field, null where it was not read or not found; text_from: dictionary, where the text is the one of the dictionary; name, of a file the expression as written; type as written; obligatory, default, shown_as, no_display of a selection field; screen, block: the selection screen and the block it stands in, where its own include opens them; of, direction, optional, default of a parameter; visibility of the method of a parameter: public, or null where its section is not known',
   data: 'table; access (read, insert, update, modify, delete, native SQL); cluster: a data cluster in that table; unproven: the code alone does not prove the name is a table of the database',
   fields: 'a row is a field, not a statement: table, field, description, data_element, type, length, decimals, key as the dictionary has them, null where it was not read or has no such field; all_fields: true for SELECT *, dynamic: true for a list or a condition held in a variable, the field then null; or: the other tables of a join the field may belong to as well; one_of: the tables of a join none of which has it; places: where the code names it, each { object, unit, include, line, clause }, clause the one of its SQL or by name for TABLE-FIELD, with in_development, macro and enhancement as in the other tables. A component of a variable that has the type of a table is not followed',
   messages: 'class, type, number; text: the message as the class has it, its placeholders as written, null where it was not read or not found; class_from where the statement names no class; free_text for a text given in place of a message',
@@ -20831,6 +21044,7 @@ const COLUMNS = {
   flow: 'event, in the order a report runs through its events; calls: what the event calls by itself, each { call, name, program, line }, include where it is another',
   conditions: 'kind (IF, ELSEIF, CASE, CHECK)',
   screens: 'kind (call screen, call selection screen, set screen, leave to screen, PBO module, PAI module); name: the number of the screen or the name of the module',
+  selection_screen: 'in the order of the code: kind (screen, block, tabbed block, tab, button, function key, comment, include: elements of another block); name: the number of a screen, the name of a block, the variable of a tab or a button, the field a comment is for; title: its text, null where it has none in the code read; title_from: the variable that holds it, titles_given then every text the code gives that variable, each { title, include, line }, title the only one; shown_as (window, subscreen) of a screen; user_command; opens_screen of a tab; screen, block: what it stands in, where its own include opens them. The fields are in inputs. What stands on no named screen is on the standard one, 1000',
 };
 
 /** A table's rows object by object, include by include, line by line; the flow by the order of its events. The fields are in order already. */
@@ -20909,6 +21123,7 @@ const HOLDS = {
   flow: 'the events in their order, each with what it calls',
   conditions: 'every IF, ELSEIF, CASE and CHECK: where a business rule may be',
   screens: 'the screens called and the PBO and PAI modules',
+  selection_screen: 'the layout of the selection screens: screens, blocks, tabs, buttons and comments with their titles',
 };
 const KIND = { data: 'access', fields: 'table', function_calls: 'name', messages: 'class', authorizations: 'authorization_object', flow: undefined };
 const stored = filled.map((table, at) => ({
@@ -21087,7 +21302,8 @@ return {
  * enhances it. What its code does, one table each: inputs (selection screen fields, parameters,
  * files read), database tables with their access and the fields named, messages, authorization
  * checks, external calls, calls of function modules and of enhancements, outputs with the calls that
- * lead to them, events, conditions, screens; every row with its object, include and line. How: reads
+ * lead to them, events, conditions, screens, the layout of the selection screens (screens, blocks,
+ * tabs, with their titles); every row with its object, include and line. How: reads
  * the code from SAP once, builds the call and the dependency graph, takes each statement
  * apart, and reads the texts, messages and table fields the rows need. It concludes nothing, and
  * names what it did not read; stores what it read in session resources.
@@ -35183,8 +35399,7 @@ return {
  * @script read-callers
  * @description Reads who calls function modules, customer exits included, and where messages are
  * sent, from SAP's cross-reference index, which holds uses the where-used list does not answer:
- * the callers, each include with its programs; stores each module and message in a session
- * resource, returns the index and counts.
+ * the callers, each include with its programs; returns { summary, data }.
  * @input {
  *   "type": "object",
  *   "description": "Reads who calls function modules and where messages are sent, from SAP's cross-reference index (table CROSS: type F for CALL FUNCTION and CALL CUSTOMER-FUNCTION, type N for a MESSAGE statement), with the SQL read where the server serves it (--enable-data-tools; else it says so): each include that calls a module or sends a message, with the programs that include it (D010INC). Use it for the callers of a customer exit (EXIT_<program>_<number>), whose where-used list SAP refuses, and, beside the where-used list of one message (GetWhereUsed, MSAG/NN), for where a message is sent as the index records it. A call by a name held in a variable, and a message whose class or number is held in a variable, are uses the index does not name. No source is searched: the index can miss a customer exit's CALL CUSTOMER-FUNCTION, and the answer names the script that searches the source, workaround/search-exit-callers-in-source.js, a heavy operation. Creates nothing.",
@@ -35196,24 +35411,26 @@ return {
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { callers_from?, modules: [{ module, callers: [{ include, programs }] }], messages: [{ class, number, callers: [{ include, programs }] }], absent?, incomplete? }: each module and each message asked for, with each include whose code calls the module or sends the message, by name, and the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it; a message's number has three digits; callers_from, first, only where a customer exit was asked for: that its callers come from the index alone, no source search ran (the index can miss a call), and the script that searches its program's source, a heavy operation to run only after asking the user; absent names each module, and each message as <class> <number>, the index holds no use of; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each module and each message a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+ *   "description": "JSON { summary, data }; data holds modules and messages, summary the rest with the length of each list under its name, what is incomplete first. Together they are { callers_from?, modules: [{ module, callers: [{ include, programs }] }], messages: [{ class, number, callers: [{ include, programs }] }], absent?, incomplete? }: each module and each message asked for, with each include whose code calls the module or sends the message, by name, and the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it; a message's number has three digits; callers_from, first, only where a customer exit was asked for: that its callers come from the index alone, no source search ran (the index can miss a call), and the script that searches its program's source, a heavy operation to run only after asking the user; absent names each module, and each message as <class> <number>, the index holds no use of; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is.",
  *   "properties": {
- *     "callers_from": {"type": "string"},
- *     "routes": {"type": "array", "items": {"enum": ["sql"]}},
- *     "stored_in": {"type": "string"},
- *     "resources": {"type": "array"},
- *     "next": {"type": "array"},
- *     "counts": {"type": "object"},
- *     "stored": {"type": "integer"},
- *     "refused": {"type": "array"},
- *     "absent": {"type": "array"},
- *     "incomplete": {"type": "array"}
+ *     "summary": {
+ *       "type": "object",
+ *       "properties": {
+ *         "callers_from": {"type": "string"},
+ *         "routes": {"type": "array", "items": {"enum": ["sql"]}},
+ *         "absent": {"type": "array"},
+ *         "incomplete": {"type": "array"},
+ *         "modules": {"type": "integer"},
+ *         "messages": {"type": "integer"}
+ *       },
+ *       "required": ["routes"]
+ *     },
+ *     "data": {"type": "object"}
  *   },
- *   "required": ["routes", "stored_in", "resources", "next", "counts", "stored"]
+ *   "required": ["summary", "data"]
  * }
  * @purpose Reads who calls function modules and customer exits, and where messages are sent, from SAP's cross-reference index: each include and its programs.
  * @calls GetSqlQuery
- * @calls WriteResource
  * @route sql: tool GetSqlQuery
  * @kind onprem
  * @needs datapreview/freestyle
@@ -35224,115 +35441,25 @@ return {
 
 // ---- the answer ------------------------------------------------------------
 
-/** The script, as its resources' descriptions name it. */
-const SCRIPT = 'read-callers';
-
-/** The units the result is stored in: one function module's callers, or one message's senders, each. */
-const UNITS = {
-  modules: {
-    list: true,
-    unit: (module) => \`FUNC \${module.module}\`,
-    holds: (module) => \`the callers of function module \${module.module}: \${module.callers.length} includes\`,
-  },
-  messages: {
-    list: true,
-    unit: (message) => \`MESSAGE \${message.class} \${message.number}\`,
-    holds: (message) => \`where message \${message.class} \${message.number} is sent: \${message.callers.length} includes\`,
-  },
-};
+/** The lists of the result, which \`data\` holds. */
+const LISTS = ['modules', 'messages'];
 
 /**
- * The answer (the library README, "What a script answers"): the result
- * stored unit by unit, each unit of \`UNITS\` (a member of a list field, or a
- * whole field) a session resource of its own, so a broad read is never
- * refused whole by the store's bound of one resource; and an index of the
- * units, each with its resource's URI and a line saying what it holds. The
- * model is answered the index, the counts and the run's facts (its routes,
- * the helper class). A unit the store refuses alone is named in \`refused\`
- * with the store's words, and the others are stored; an index the store
- * refuses whole is stored in halves until each part is taken.
+ * The answer (the library README, "What a script answers"): \`data\` the
+ * lists, \`summary\` what the reads left out first, then the run's facts and
+ * the length of each list. The run places it by its size.
  */
-async function stored(result) {
-  const facts = {};
-  const counts = {};
-  const units = [];
+function answered({ incomplete, ...result }) {
+  const summary = { ...(incomplete === undefined ? {} : { incomplete }) };
+  const data = {};
   for (const [field, value] of Object.entries(result)) {
-    const kind = UNITS[field];
-    if (kind === undefined) {
-      if (value !== undefined) facts[field] = value;
-    } else if (kind.list) {
-      counts[field] = value.length;
-      for (const member of value) units.push({ of: field, unit: kind.unit(member), holds: kind.holds(member), value: member });
-    } else if (value !== undefined) {
-      units.push({ of: field, unit: kind.unit(value), holds: kind.holds(value), value });
-    }
+    if (LISTS.includes(field)) {
+      data[field] = value;
+      summary[field] = value.length;
+    } else if (value !== undefined) summary[field] = value;
   }
-  const entries = new Array(units.length);
-  let next = 0;
-  const lane = async (key) => {
-    while (next < units.length) {
-      const at = next;
-      next += 1;
-      const unit = units[at];
-      const written = await writeResource(JSON.stringify(unit.value), \`\${SCRIPT} / \${unit.holds}\`, key);
-      entries[at] = { of: unit.of, unit: unit.unit, holds: unit.holds, ...written };
-    }
-  };
-  const lanes = [];
-  for (let key = 0; key < Math.min(mcp.parallelCalls, units.length); key += 1) lanes.push(lane(key));
-  await Promise.all(lanes);
-  const refused = entries.filter((entry) => entry.refused !== undefined).map((entry) => ({ of: entry.of, unit: entry.unit, refused: entry.refused }));
-  const parts = await indexParts(entries, { script: SCRIPT, ...facts, counts });
-  return {
-    ...facts,
-    counts,
-    stored: entries.length - refused.length,
-    ...(refused.length > 0 ? { refused } : {}),
-    stored_in: \`Stored in \${entries.length - refused.length + parts.length} resources of this session; read \${parts[0].uri} first.\`,
-    resources: parts,
-    next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: ReadResource the ones you need\` })),
-  };
+  return { summary, data };
 }
-
-/**
- * Writes the index of \`entries\` with \`head\` as one resource, or, when the
- * store refuses it whole, its two halves the same way: the parts in order,
- * each \`{ uri, holds }\`. A single entry the store refuses is an error.
- */
-async function indexParts(entries, head, first = 0) {
-  const last = first + entries.length;
-  const span = entries.length === 0 ? 'no unit' : \`units \${first + 1} to \${last}\`;
-  const holds = \`the index of \${SCRIPT}'s result, \${span}: each unit with what it holds and the URI of its resource, or why the store refused it\`;
-  const written = await writeResource(JSON.stringify({ ...head, first: first + 1, last, units: entries }), \`\${SCRIPT} / \${holds}\`, 0);
-  if (written.uri !== undefined) return [{ uri: written.uri, holds }];
-  if (entries.length < 2) throw new Error(\`WriteResource refused the index of \${SCRIPT}'s result: \${written.refused}\`);
-  const half = Math.ceil(entries.length / 2);
-  return [...(await indexParts(entries.slice(0, half), head, first)), ...(await indexParts(entries.slice(half), head, first + half))];
-}
-
-/**
- * Writes \`text\` as a session resource: \`{ uri }\`, or \`{ refused }\` with the
- * store's words when the store refuses it for its bound of one resource
- * (\`resource_too_large\`, the consumer's to raise). Any other refusal is an
- * error.
- */
-async function writeResource(text, description, key) {
-  const answer = await mcp.call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
-  const words = answer.content
-    .filter((entry) => entry.type === 'text')
-    .map((entry) => entry.text)
-    .join('\\n');
-  if (!answer.isError) return { uri: JSON.parse(words).uri };
-  const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
-  if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
-  throw new Error(\`WriteResource: \${words}\`);
-}
-
-/** \`text\` on one line: its line breaks as blanks. */
-function oneLine(text) {
-  return String(text).split('\\r').join(' ').split('\\n').join(' ');
-}
-
 
 /** Whether \`text\` holds only upper-case letters, digits, \`_\`, \`/\` and \`$\`, at most \`most\`, and is not empty. */
 function plainName(text, most) {
@@ -35554,7 +35681,7 @@ const absent = [
   ...(sent.incomplete === undefined ? sending.filter((message) => message.callers.length === 0).map((message) => \`\${message.class} \${message.number}\`) : []),
 ];
 const exitsAsked = names.filter(isCustomerExit);
-return stored({
+return answered({
   ...(exitsAsked.length === 0 ? {} : { callers_from: callersFromWords(exitsAsked) }),
   ...(names.length === 0 ? {} : { modules }),
   ...(messages.length === 0 ? {} : { messages: sending }),
@@ -36675,7 +36802,7 @@ return answerOf({ documents, routes: ['temporary-class'], ...helper });
  * @script read-enhancements
  * @description Reads the implementations of BAdIs and customer exits, which ADT does not list:
  * for each its spot, interface, implementations with their classes and whether each is active;
- * stores each in a session resource, returns the index and counts.
+ * returns { summary, data }.
  * @input {
  *   "type": "object",
  *   "description": "Reads the implementations of enhancements, which ADT lists for none of them: each one by ADT first, then what only SAP's tables hold by the SQL read, else by a temporary helper class; routes names the ways that gave it. adt: a new BAdI's definition found by its exact name, its spot and interface read, the interface's where-used list naming its enhancement implementations, each read for its implementations, classes and active state; a classic BAdI's interface IF_EX_<name> (SAP's convention) and the classes its where-used list names, SAP's proxy left out; a customer exit's function, its group and the code of the includes it names. sql (--enable-data-tools) adds what only the tables hold: for a new BAdI BADI_MAIN (single use, default class), and where ADT could not read it BADI_SPOT and BADI_IMPL (its active implementations); for a classic BAdI SXS_ATTR, SXS_INTER and SXC_EXIT, SXC_ATTR, SXC_CLASS; for a customer exit function MODSAP, MODACT and MODATTR, and who calls it from SAP's cross-reference index (CROSS, type F: CALL FUNCTION and CALL CUSTOMER-FUNCTION) with the programs of each calling include (D010INC). temporary-class (--allow-workaround, no SQL read): the same tables read by a temporary helper class in the package and under the name the server gives, deleted at the end, also when a step failed. adt alone (neither): what only the tables hold (a customer exit's callers included) is a named gap. A customer exit's callers come from the index alone, no source is searched: the answer names the script that searches the source, workaround/search-exit-callers-in-source.js, a heavy operation. Takes the names, or the enhancement_calls table of a code-facts run. Creates nothing but the helper class.",
@@ -36689,24 +36816,28 @@ return answerOf({ documents, routes: ['temporary-class'], ...helper });
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { callers_from?, routes, badis: [{ badi, spot?, interface?, single_use?, default_class?, implementations: [{ implementation, enhancement, class?, default?, active? }] }], classic: [{ badi, interface?, interface_by?, multiple_use?, filter_type?, internal?, migrated_to?, implementations?: [{ implementation, class?, active }], classes?: [], example_classes?: [] }], functions: [{ function, enhancement?, projects?: [{ project, status, active }], callers?: [{ include, programs }], function_group?, includes?: [{ include, lines?, created? }] }], absent?, gaps?, incomplete?, class_name?, deleted?, delete_failed? }: callers_from, first, only where a customer exit SAP knows was asked for: that its callers come from the cross-reference index alone (where only adt was read: that none was), no source search ran (the index can miss a call), and the script that searches its program's source, a heavy operation to run only after asking the user; routes the ways that gave it, as said in the input: adt, then sql or temporary-class; each enhancement asked for that SAP knows, with its implementations, none where none is there. A new BAdI's implementations, classes and active state are ADT's; where ADT could not read the BAdI, those BADI_IMPL holds, all active, its inactive ones a gap. On sql and temporary-class: a classic one's implementations, each active as SXC_ATTR has it, beside the classes its interface's where-used list names where the tables give the same interface; a project is active where MODATTR has status A; a customer exit's callers are each include whose code calls it (CALL FUNCTION, CALL CUSTOMER-FUNCTION), with the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it, a call by a name held in a variable left out as the index leaves it out, beside its group and includes as ADT reads them. On adt alone: a classic one's classes those its interface's where-used list names, SAP's proxy CL_EX_ left out — its implementing classes, SAP's example class CL_EXM_IM_ also named in example_classes, and any class that uses it —, interface_by convention where the interface was taken as IF_EX_<name>; a customer exit's group and the code of each include its function names, created false for one never created; what only the tables hold (single use, default class, a classic implementation, its activity and whether it uses SAP's example class, the SAP enhancement, project and callers of a customer exit) is a gap. absent names each name SAP knows nothing of; gaps names each thing not known, { target, code, message }; incomplete is there only when a read served fewer rows or usages than SAP counts, a line for each such read, and the result is then not all there is; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, each enhancement a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+ *   "description": "JSON { summary, data }; data holds badis, classic and functions, summary the rest with the length of each list under its name, what is incomplete first. Together they are { callers_from?, routes, badis: [{ badi, spot?, interface?, single_use?, default_class?, implementations: [{ implementation, enhancement, class?, default?, active? }] }], classic: [{ badi, interface?, interface_by?, multiple_use?, filter_type?, internal?, migrated_to?, implementations?: [{ implementation, class?, active }], classes?: [], example_classes?: [] }], functions: [{ function, enhancement?, projects?: [{ project, status, active }], callers?: [{ include, programs }], function_group?, includes?: [{ include, lines?, created? }] }], absent?, gaps?, incomplete?, class_name?, deleted?, delete_failed? }: callers_from, first, only where a customer exit SAP knows was asked for: that its callers come from the cross-reference index alone (where only adt was read: that none was), no source search ran (the index can miss a call), and the script that searches its program's source, a heavy operation to run only after asking the user; routes the ways that gave it, as said in the input: adt, then sql or temporary-class; each enhancement asked for that SAP knows, with its implementations, none where none is there. A new BAdI's implementations, classes and active state are ADT's; where ADT could not read the BAdI, those BADI_IMPL holds, all active, its inactive ones a gap. On sql and temporary-class: a classic one's implementations, each active as SXC_ATTR has it, beside the classes its interface's where-used list names where the tables give the same interface; a project is active where MODATTR has status A; a customer exit's callers are each include whose code calls it (CALL FUNCTION, CALL CUSTOMER-FUNCTION), with the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it, a call by a name held in a variable left out as the index leaves it out, beside its group and includes as ADT reads them. On adt alone: a classic one's classes those its interface's where-used list names, SAP's proxy CL_EX_ left out — its implementing classes, SAP's example class CL_EXM_IM_ also named in example_classes, and any class that uses it —, interface_by convention where the interface was taken as IF_EX_<name>; a customer exit's group and the code of each include its function names, created false for one never created; what only the tables hold (single use, default class, a classic implementation, its activity and whether it uses SAP's example class, the SAP enhancement, project and callers of a customer exit) is a gap. absent names each name SAP knows nothing of; gaps names each thing not known, { target, code, message }; incomplete is there only when a read served fewer rows or usages than SAP counts, a line for each such read, and the result is then not all there is; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name.",
  *   "properties": {
- *     "callers_from": {"type": "string"},
- *     "stored_in": {"type": "string"},
- *     "resources": {"type": "array"},
- *     "next": {"type": "array"},
- *     "counts": {"type": "object"},
- *     "stored": {"type": "integer"},
- *     "refused": {"type": "array"},
- *     "routes": {"type": "array", "items": {"enum": ["adt", "sql", "temporary-class"]}},
- *     "absent": {"type": "array"},
- *     "gaps": {"type": "array"},
- *     "incomplete": {"type": "array"},
- *     "class_name": {"type": "string"},
- *     "deleted": {"type": "boolean"},
- *     "delete_failed": {"type": "string"}
+ *     "summary": {
+ *       "type": "object",
+ *       "properties": {
+ *         "callers_from": {"type": "string"},
+ *         "routes": {"type": "array", "items": {"enum": ["adt", "sql", "temporary-class"]}},
+ *         "absent": {"type": "array"},
+ *         "gaps": {"type": "array"},
+ *         "incomplete": {"type": "array"},
+ *         "class_name": {"type": "string"},
+ *         "deleted": {"type": "boolean"},
+ *         "delete_failed": {"type": "string"},
+ *         "badis": {"type": "integer"},
+ *         "classic": {"type": "integer"},
+ *         "functions": {"type": "integer"}
+ *       },
+ *       "required": ["routes"]
+ *     },
+ *     "data": {"type": "object"}
  *   },
- *   "required": ["routes", "stored_in", "resources", "next", "counts", "stored"]
+ *   "required": ["summary", "data"]
  * }
  * @purpose Reads the implementations of BAdIs and customer exits, each with its classes or its project and whether it is active.
  * @calls [CreateClass]
@@ -36722,7 +36853,6 @@ return answerOf({ documents, routes: ['temporary-class'], ...helper });
  * @calls GetFunctionModule
  * @calls GetInclude
  * @calls ReadResource
- * @calls WriteResource
  * @route adt: tool GetEnhancementImpl, tool SearchObject, tool GetEnhancementSpot, tool GetWhereUsed, tool GetFunctionModule, tool GetInclude
  * @route sql: tool GetSqlQuery
  * @route temporary-class: temporary-class
@@ -36734,121 +36864,28 @@ return answerOf({ documents, routes: ['temporary-class'], ...helper });
 
 // ---- the answer ------------------------------------------------------------
 
-/** The script, as its resources' descriptions name it. */
+/** The script's name. */
 const SCRIPT = 'read-enhancements';
 
-/** The units the result is stored in: one enhancement, each. */
-const UNITS = {
-  badis: {
-    list: true,
-    unit: (badi) => \`BAdI \${badi.badi}\`,
-    holds: (badi) => \`the BAdI \${badi.badi}\${badi.spot === undefined ? '' : \` of the spot \${badi.spot}\`}: \${badi.implementations.length} implementations\`,
-  },
-  classic: {
-    list: true,
-    unit: (badi) => \`classic BAdI \${badi.badi}\`,
-    holds: (badi) => \`the classic BAdI \${badi.badi}: \${badi.implementations === undefined ? \`\${badi.classes.length} classes\` : \`\${badi.implementations.length} implementations\`}\`,
-  },
-  functions: {
-    list: true,
-    unit: (exit) => \`FUNC \${exit.function}\`,
-    holds: (exit) => \`the customer exit \${exit.function}\${exit.enhancement === undefined ? '' : \` of \${exit.enhancement}\`}: \${exit.projects === undefined ? \`\${exit.includes.length} includes\` : \`\${exit.projects.length} projects, \${exit.callers.length} calling includes\`}\`,
-  },
-};
-
+/** The lists of the result, which \`data\` holds. */
+const LISTS = ['badis', 'classic', 'functions'];
 
 /**
- * The answer (the library README, "What a script answers"): the result
- * stored unit by unit, each unit of \`UNITS\` (a member of a list field, or a
- * whole field) a session resource of its own, so a broad read is never
- * refused whole by the store's bound of one resource; and an index of the
- * units, each with its resource's URI and a line saying what it holds. The
- * model is answered the index, the counts and the run's facts (its routes,
- * the helper class). A unit the store refuses alone is named in \`refused\`
- * with the store's words, and the others are stored; an index the store
- * refuses whole is stored in halves until each part is taken.
+ * The answer (the library README, "What a script answers"): \`data\` the
+ * lists, \`summary\` what the reads left out first, then the run's facts and
+ * the length of each list. The run places it by its size.
  */
-async function stored(result) {
-  const facts = {};
-  const counts = {};
-  const units = [];
+function answered({ incomplete, gaps, ...result }) {
+  const summary = { ...(incomplete === undefined ? {} : { incomplete }), ...(gaps === undefined ? {} : { gaps }) };
+  const data = {};
   for (const [field, value] of Object.entries(result)) {
-    const kind = UNITS[field];
-    if (kind === undefined) {
-      if (value !== undefined) facts[field] = value;
-    } else if (kind.list) {
-      counts[field] = value.length;
-      for (const member of value) units.push({ of: field, unit: kind.unit(member), holds: kind.holds(member), value: member });
-    } else if (value !== undefined) {
-      units.push({ of: field, unit: kind.unit(value), holds: kind.holds(value), value });
-    }
+    if (LISTS.includes(field)) {
+      data[field] = value;
+      summary[field] = value.length;
+    } else if (value !== undefined) summary[field] = value;
   }
-  const entries = new Array(units.length);
-  let next = 0;
-  const lane = async (key) => {
-    while (next < units.length) {
-      const at = next;
-      next += 1;
-      const unit = units[at];
-      const written = await writeResource(JSON.stringify(unit.value), \`\${SCRIPT} / \${unit.holds}\`, key);
-      entries[at] = { of: unit.of, unit: unit.unit, holds: unit.holds, ...written };
-    }
-  };
-  const lanes = [];
-  for (let key = 0; key < Math.min(mcp.parallelCalls, units.length); key += 1) lanes.push(lane(key));
-  await Promise.all(lanes);
-  const refused = entries.filter((entry) => entry.refused !== undefined).map((entry) => ({ of: entry.of, unit: entry.unit, refused: entry.refused }));
-  const parts = await indexParts(entries, { script: SCRIPT, ...facts, counts });
-  return {
-    ...facts,
-    counts,
-    stored: entries.length - refused.length,
-    ...(refused.length > 0 ? { refused } : {}),
-    stored_in: \`Stored in \${entries.length - refused.length + parts.length} resources of this session; read \${parts[0].uri} first.\`,
-    resources: parts,
-    next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: ReadResource the ones you need\` })),
-  };
+  return { summary, data };
 }
-
-/**
- * Writes the index of \`entries\` with \`head\` as one resource, or, when the
- * store refuses it whole, its two halves the same way: the parts in order,
- * each \`{ uri, holds }\`. A single entry the store refuses is an error.
- */
-async function indexParts(entries, head, first = 0) {
-  const last = first + entries.length;
-  const span = entries.length === 0 ? 'no unit' : \`units \${first + 1} to \${last}\`;
-  const holds = \`the index of \${SCRIPT}'s result, \${span}: each unit with what it holds and the URI of its resource, or why the store refused it\`;
-  const written = await writeResource(JSON.stringify({ ...head, first: first + 1, last, units: entries }), \`\${SCRIPT} / \${holds}\`, 0);
-  if (written.uri !== undefined) return [{ uri: written.uri, holds }];
-  if (entries.length < 2) throw new Error(\`WriteResource refused the index of \${SCRIPT}'s result: \${written.refused}\`);
-  const half = Math.ceil(entries.length / 2);
-  return [...(await indexParts(entries.slice(0, half), head, first)), ...(await indexParts(entries.slice(half), head, first + half))];
-}
-
-/**
- * Writes \`text\` as a session resource: \`{ uri }\`, or \`{ refused }\` with the
- * store's words when the store refuses it for its bound of one resource
- * (\`resource_too_large\`, the consumer's to raise). Any other refusal is an
- * error.
- */
-async function writeResource(text, description, key) {
-  const answer = await mcp.call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
-  const words = answer.content
-    .filter((entry) => entry.type === 'text')
-    .map((entry) => entry.text)
-    .join('\\n');
-  if (!answer.isError) return { uri: JSON.parse(words).uri };
-  const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
-  if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
-  throw new Error(\`WriteResource: \${words}\`);
-}
-
-/** \`text\` on one line: its line breaks as blanks. */
-function oneLine(text) {
-  return String(text).split('\\r').join(' ').split('\\n').join(' ');
-}
-
 
 /** Whether \`text\` holds only upper-case letters, digits, \`_\`, \`/\` and \`$\`, at most \`most\`, and is not empty. */
 function plainName(text, most) {
@@ -37668,7 +37705,7 @@ function callersFromWords(exits, indexRead) {
 }
 
 const exitsKnown = found.functions.map((each) => each.function).filter(isCustomerExit);
-return stored({
+return answered({
   ...(exitsKnown.length === 0 ? {} : { callers_from: callersFromWords(exitsKnown, route !== 'adt') }),
   routes: [...(route === 'adt' || Object.values(byAdt).some((read) => read.size > 0) ? ['adt'] : []), ...(route === 'adt' ? [] : [route])],
   ...found,
@@ -38878,34 +38915,38 @@ return answerOf({
     code: `/**
  * @script read-program-enhancements
  * @description Reads every enhancement of a program from SAP's tables in a few SQL reads, which ADT
- * gives only include by include: its enhancement implementations and its customer exits; stores each program in a session resource, returns the index and counts.
+ * gives only include by include: its enhancement implementations and its customer exits, those of some packages alone when asked;
+ * returns { summary, data }.
  * @input {
  *   "type": "object",
  *   "description": "Reads the enhancements of programs from SAP's tables, with the SQL read where the server serves it (--enable-data-tools; else it says so and reads nothing), in a few reads whatever the program's size: ADT reads a program's enhancements only include by include (GetEnhancements with include_nested: one request for each include, minutes for a large module pool). For each program: every enhancement implementation hooked into it, explicit or implicit (ENHINCINX by main program), with its package (TADIR) and its kind (ENHHEADER); and its customer exits, each function EXIT_<program>_<number> with its SAP enhancement (MODSAP) and the projects that hold it with their status (MODACT, MODATTR). BAdI calls (GET BADI, CL_EXITHANDLER) are in the source, not in these tables: search the includes for them. Creates nothing.",
  *   "properties": {
- *     "programs": {"type": "array", "items": {"type": "string"}, "description": "The main programs, by name: a module pool, a report, a function group's SAPL program."}
+ *     "programs": {"type": "array", "items": {"type": "string"}, "description": "The main programs, by name: a module pool, a report, a function group's SAPL program."},
+ *     "packages": {"type": "array", "items": {"type": "string"}, "description": "Only the enhancement implementations of these packages, each a name or the start of one with * at its end; left_out counts the others by package. Customer exits have no package and are given all."}
  *   },
  *   "required": ["programs"]
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { programs: [{ program, implementations: [{ enhancement, package?, kind?, point, mode, include }], exits: [{ function, enhancement, projects: [{ project, status, active }] }] }], absent?, incomplete? }: each program asked for with each enhancement implementation hooked into it — its name, its package where the object directory holds it, its kind as ENHHEADER keeps it (HOOK_IMPL a source code plug-in, BADI_IMPL a BAdI implementation …), point the place it is hooked into as SAP names it (\\\\PR:<program>\\\\EX:<point> an explicit enhancement point or section, \\\\PR:<program>\\\\FO:<form>\\\\SE:BEGIN an implicit one at a form's start …), mode as SAP keeps it (S static, D dynamic), include the enhancement's include — and each customer exit of the program (MODSAP type E), with its SAP enhancement and each project that holds it, active where MODATTR has status A; the code of an implementation is read with GetEnhancementImpl, and a customer exit's code and callers with read-enhancements; absent names each program the tables hold no enhancement of; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each program a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+ *   "description": "JSON { summary, data }; data holds programs, summary the rest with the length of each list under its name, what is incomplete first. Together they are { programs: [{ program, implementations: [{ enhancement, package?, kind?, point, mode, include }], exits: [{ function, enhancement, projects: [{ project, status, active }] }] }], left_out?, absent?, incomplete? }: each program asked for with each enhancement implementation hooked into it — its name, its package where the object directory holds it, its kind as ENHHEADER keeps it (HOOK_IMPL a source code plug-in, BADI_IMPL a BAdI implementation …), point the place it is hooked into as SAP names it (\\\\PR:<program>\\\\EX:<point> an explicit enhancement point or section, \\\\PR:<program>\\\\FO:<form>\\\\SE:BEGIN an implicit one at a form's start …), mode as SAP keeps it (S static, D dynamic), include the enhancement's include — and each customer exit of the program (MODSAP type E), with its SAP enhancement and each project that holds it, active where MODATTR has status A; the code of an implementation is read with GetEnhancementImpl, and a customer exit's code and callers with read-enhancements; left_out, only with packages, is each package not asked for with the number of its implementations; one whose package is not known is given, never left out; absent names each program the tables hold no enhancement of; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is.",
  *   "properties": {
- *     "routes": {"type": "array", "items": {"enum": ["sql"]}},
- *     "stored_in": {"type": "string"},
- *     "resources": {"type": "array"},
- *     "next": {"type": "array"},
- *     "counts": {"type": "object"},
- *     "stored": {"type": "integer"},
- *     "refused": {"type": "array"},
- *     "absent": {"type": "array"},
- *     "incomplete": {"type": "array"}
+ *     "summary": {
+ *       "type": "object",
+ *       "properties": {
+ *         "routes": {"type": "array", "items": {"enum": ["sql"]}},
+ *         "left_out": {"type": "object"},
+ *         "absent": {"type": "array"},
+ *         "incomplete": {"type": "array"},
+ *         "programs": {"type": "integer"}
+ *       },
+ *       "required": ["routes"]
+ *     },
+ *     "data": {"type": "object"}
  *   },
- *   "required": ["routes", "stored_in", "resources", "next", "counts", "stored"]
+ *   "required": ["summary", "data"]
  * }
  * @purpose Reads every enhancement of a program in a few SQL reads: its enhancement implementations (explicit and implicit) and its customer exits with their projects.
  * @calls GetSqlQuery
- * @calls WriteResource
  * @route sql: tool GetSqlQuery
  * @kind onprem
  * @needs datapreview/freestyle
@@ -38916,111 +38957,25 @@ return answerOf({
 
 // ---- the answer ------------------------------------------------------------
 
-/** The script, as its resources' descriptions name it. */
-const SCRIPT = 'read-program-enhancements';
-
-/** The units the result is stored in: one program, each. */
-const UNITS = {
-  programs: {
-    list: true,
-    unit: (program) => program.program,
-    holds: (program) => \`the enhancements of \${program.program}: \${program.implementations.length} enhancement implementations, \${program.exits.length} customer exits\`,
-  },
-};
-
+/** The lists of the result, which \`data\` holds. */
+const LISTS = ['programs'];
 
 /**
- * The answer (the library README, "What a script answers"): the result
- * stored unit by unit, each unit of \`UNITS\` (a member of a list field, or a
- * whole field) a session resource of its own, so a broad read is never
- * refused whole by the store's bound of one resource; and an index of the
- * units, each with its resource's URI and a line saying what it holds. The
- * model is answered the index, the counts and the run's facts (its routes,
- * the helper class). A unit the store refuses alone is named in \`refused\`
- * with the store's words, and the others are stored; an index the store
- * refuses whole is stored in halves until each part is taken.
+ * The answer (the library README, "What a script answers"): \`data\` the
+ * lists, \`summary\` what the reads left out first, then the run's facts and
+ * the length of each list. The run places it by its size.
  */
-async function stored(result) {
-  const facts = {};
-  const counts = {};
-  const units = [];
+function answered({ incomplete, ...result }) {
+  const summary = { ...(incomplete === undefined ? {} : { incomplete }) };
+  const data = {};
   for (const [field, value] of Object.entries(result)) {
-    const kind = UNITS[field];
-    if (kind === undefined) {
-      if (value !== undefined) facts[field] = value;
-    } else if (kind.list) {
-      counts[field] = value.length;
-      for (const member of value) units.push({ of: field, unit: kind.unit(member), holds: kind.holds(member), value: member });
-    } else if (value !== undefined) {
-      units.push({ of: field, unit: kind.unit(value), holds: kind.holds(value), value });
-    }
+    if (LISTS.includes(field)) {
+      data[field] = value;
+      summary[field] = value.length;
+    } else if (value !== undefined) summary[field] = value;
   }
-  const entries = new Array(units.length);
-  let next = 0;
-  const lane = async (key) => {
-    while (next < units.length) {
-      const at = next;
-      next += 1;
-      const unit = units[at];
-      const written = await writeResource(JSON.stringify(unit.value), \`\${SCRIPT} / \${unit.holds}\`, key);
-      entries[at] = { of: unit.of, unit: unit.unit, holds: unit.holds, ...written };
-    }
-  };
-  const lanes = [];
-  for (let key = 0; key < Math.min(mcp.parallelCalls, units.length); key += 1) lanes.push(lane(key));
-  await Promise.all(lanes);
-  const refused = entries.filter((entry) => entry.refused !== undefined).map((entry) => ({ of: entry.of, unit: entry.unit, refused: entry.refused }));
-  const parts = await indexParts(entries, { script: SCRIPT, ...facts, counts });
-  return {
-    ...facts,
-    counts,
-    stored: entries.length - refused.length,
-    ...(refused.length > 0 ? { refused } : {}),
-    stored_in: \`Stored in \${entries.length - refused.length + parts.length} resources of this session; read \${parts[0].uri} first.\`,
-    resources: parts,
-    next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: ReadResource the ones you need\` })),
-  };
+  return { summary, data };
 }
-
-/**
- * Writes the index of \`entries\` with \`head\` as one resource, or, when the
- * store refuses it whole, its two halves the same way: the parts in order,
- * each \`{ uri, holds }\`. A single entry the store refuses is an error.
- */
-async function indexParts(entries, head, first = 0) {
-  const last = first + entries.length;
-  const span = entries.length === 0 ? 'no unit' : \`units \${first + 1} to \${last}\`;
-  const holds = \`the index of \${SCRIPT}'s result, \${span}: each unit with what it holds and the URI of its resource, or why the store refused it\`;
-  const written = await writeResource(JSON.stringify({ ...head, first: first + 1, last, units: entries }), \`\${SCRIPT} / \${holds}\`, 0);
-  if (written.uri !== undefined) return [{ uri: written.uri, holds }];
-  if (entries.length < 2) throw new Error(\`WriteResource refused the index of \${SCRIPT}'s result: \${written.refused}\`);
-  const half = Math.ceil(entries.length / 2);
-  return [...(await indexParts(entries.slice(0, half), head, first)), ...(await indexParts(entries.slice(half), head, first + half))];
-}
-
-/**
- * Writes \`text\` as a session resource: \`{ uri }\`, or \`{ refused }\` with the
- * store's words when the store refuses it for its bound of one resource
- * (\`resource_too_large\`, the consumer's to raise). Any other refusal is an
- * error.
- */
-async function writeResource(text, description, key) {
-  const answer = await mcp.call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
-  const words = answer.content
-    .filter((entry) => entry.type === 'text')
-    .map((entry) => entry.text)
-    .join('\\n');
-  if (!answer.isError) return { uri: JSON.parse(words).uri };
-  const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
-  if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
-  throw new Error(\`WriteResource: \${words}\`);
-}
-
-/** \`text\` on one line: its line breaks as blanks. */
-function oneLine(text) {
-  return String(text).split('\\r').join(' ').split('\\n').join(' ');
-}
-
 
 /** Whether \`text\` holds only upper-case letters, digits, \`_\`, \`/\` and \`$\`, at most \`most\`, and is not empty. */
 function plainName(text, most) {
@@ -39128,6 +39083,21 @@ function cell(row, name) {
 const names = namesOf('programs', 40, 'a program name');
 if (names.length === 0) throw new Error('programs must name one, at least');
 
+/** The packages asked for: a name whole, or its start where \`*\` ended it. */
+const wanted = (args.packages ?? []).map((each, at) => {
+  const text = String(each ?? '').trim().toUpperCase();
+  const start = text.endsWith('*');
+  const name = start ? text.slice(0, -1) : text;
+  if (!plainName(name, 30)) throw new Error(\`packages[\${at}] must be a package name, or its start and *: letters, digits, _, / and $, at most 30\`);
+  return { name, start };
+});
+
+/** Whether an implementation of \`name\` was asked for: any where no package was named, and one whose package is not known. */
+function isWanted(name) {
+  if (wanted.length === 0 || name === undefined) return true;
+  return wanted.some((each) => (each.start ? name.startsWith(each.name) : name === each.name));
+}
+
 // ---- the tables ------------------------------------------------------------------
 
 /** \`text\` as a literal of SQL: in quotes, a quote in it doubled. */
@@ -39179,6 +39149,8 @@ function preferActive(list, key) {
 
 const packages = new Map(rows.tadir.map((row) => [cell(row, 'OBJ_NAME'), cell(row, 'DEVCLASS')]));
 const kinds = preferActive(rows.header, 'ENHNAME');
+/** The implementations not asked for, counted by package. */
+const leftOut = {};
 const programs = names.map((program) => {
   const points = rows.inx.filter((row) => cell(row, 'PROGRAMNAME') === program);
   const seen = new Set();
@@ -39190,7 +39162,12 @@ const programs = names.map((program) => {
     if (seen.has(\`\${enhancement} \${point}\`)) continue;
     seen.add(\`\${enhancement} \${point}\`);
     const own = { enhancement };
-    if (packages.has(enhancement)) own.package = packages.get(enhancement);
+    const home = packages.get(enhancement);
+    if (!isWanted(home)) {
+      leftOut[home] = (leftOut[home] ?? 0) + 1;
+      continue;
+    }
+    if (home !== undefined) own.package = home;
     const kind = cell(kinds.get(enhancement), 'ENHTOOLTYPE');
     if (kind !== '') own.kind = kind;
     own.point = point;
@@ -39219,13 +39196,184 @@ const programs = names.map((program) => {
   return { program, implementations, exits };
 });
 // Where a read is short, a program without a row may still have one.
-const absent = short.length === 0 ? programs.filter((each) => each.implementations.length === 0 && each.exits.length === 0).map((each) => each.program) : [];
-return stored({
+const absent = short.length === 0 ? programs.filter((each) => each.exits.length === 0 && !rows.inx.some((row) => cell(row, 'PROGRAMNAME') === each.program)).map((each) => each.program) : [];
+return answered({
   programs,
+  ...(Object.keys(leftOut).length === 0 ? {} : { left_out: leftOut }),
   ...(absent.length === 0 ? {} : { absent }),
   ...(short.length === 0 ? {} : { incomplete: short }),
   routes: ['sql'],
 });
+`,
+  },
+  {
+    group: 'workaround',
+    set: 'core',
+    name: 'read-program-includes',
+    code: `/**
+ * @script read-program-includes
+ * @description Reads the includes of a program, every level, from SAP's program index in one SQL
+ * read: their number, their count by the start of the name, and the names; returns { summary, data }.
+ * @input {
+ *   "type": "object",
+ *   "description": "Reads the includes of a program from SAP's program index (D010INC) with one SQL read where the server serves it (--enable-data-tools; else it says so and reads nothing): every include the active program was generated with, down to the last, whatever include names it. It says which includes there are, not where each is included, and an include not yet activated into the program is not there. The index also names, for the same program, what is no include of its own: parts of class pools and of enhancement implementations, type groups and system entries; those are counted, not listed. Creates nothing.",
+ *   "properties": {
+ *     "program": {"type": "string", "description": "The main program, by name: a module pool, a report, a function group's SAPL program."}
+ *   },
+ *   "required": ["program"]
+ * }
+ * @output {
+ *   "type": "object",
+ *   "description": "JSON { summary, data }; summary: incomplete, first, only when the SQL read served fewer rows than SAP counts, and the list is then not all there is; routes; program; includes the number of includes; by_start the includes counted by the first six characters of their names, a start fewer than five share under others; not_includes the other entries of the index, counted: parts (of class pools and enhancement implementations), type_groups, system; absent true where the index names nothing for the program: SAP knows no such active program, or it includes nothing. data: { includes } the names, in order.",
+ *   "properties": {
+ *     "summary": {
+ *       "type": "object",
+ *       "properties": {
+ *         "incomplete": {"type": "array"},
+ *         "routes": {"type": "array", "items": {"enum": ["sql"]}},
+ *         "program": {"type": "string"},
+ *         "absent": {"type": "boolean"},
+ *         "includes": {"type": "integer"},
+ *         "by_start": {"type": "object"},
+ *         "not_includes": {"type": "object"}
+ *       },
+ *       "required": ["routes", "program", "includes"]
+ *     },
+ *     "data": {"type": "object", "properties": {"includes": {"type": "array", "items": {"type": "string"}}}, "required": ["includes"]}
+ *   },
+ *   "required": ["summary", "data"]
+ * }
+ * @purpose Lists every include of a program, with their number and their count by the start of the name.
+ * @calls GetSqlQuery
+ * @route sql: tool GetSqlQuery
+ * @kind onprem
+ * @needs datapreview/freestyle
+ * @tables D010INC
+ * @set core
+ * @group workaround
+ */
+
+/** Whether \`text\` holds only upper-case letters, digits, \`_\`, \`/\` and \`$\`, at most \`most\`, and is not empty. */
+function plainName(text, most) {
+  if (text === '' || text.length > most) return false;
+  for (const character of text) {
+    const letter = character >= 'A' && character <= 'Z';
+    const digit = character >= '0' && character <= '9';
+    if (!letter && !digit && character !== '_' && character !== '/' && character !== '$') return false;
+  }
+  return true;
+}
+
+/** The error of a read with no way here: what it needs, and each way it could take. */
+function lacking(need, ways) {
+  return new Error(\`\${need}: this read needs \${ways.join(', or ')}; none is there, so nothing was read and nothing was created\`);
+}
+
+// ---- calls -----------------------------------------------------------------
+
+function textOf(answer) {
+  return answer.content
+    .filter((entry) => entry.type === 'text')
+    .map((entry) => entry.text)
+    .join('\\n');
+}
+
+/** The largest row count SAP's SQL read accepts. */
+const MOST_ROWS = 2147483646;
+
+/** What an SQL read answered: its rows and the count SAP gave, or, where it answered no table, the words of the refusal. */
+function tableOf(answer) {
+  const text = textOf(answer);
+  const refused = (words) => ({ refused: words.split('\\n').join(' ').trim() });
+  if (answer.isError) return refused(text);
+  const structured = answer.structuredContent?.answer;
+  if (structured !== undefined && structured.kind !== 'unstructured') {
+    return structured.kind === 'answer' ? structured.data : refused(JSON.stringify(structured.errors ?? structured));
+  }
+  return text.startsWith('{') ? JSON.parse(text) : refused(text);
+}
+
+/**
+ * The rows of an SQL read, or \`refused\` with the words where the server
+ * serves no SQL read or its first answer is an error. It asks for \`expected\`
+ * rows and, when there are more than came, reads once more for all of them.
+ * What came is kept: a later read that is refused or brings fewer rows
+ * takes nothing away, and a count SAP gave holds whatever a later read
+ * counts. The rows are all there are only when a read shows it; where none
+ * does, \`incomplete\` says so, \`what\` naming what was read.
+ */
+async function sqlRows(sql, expected, key, what) {
+  let rows = Math.min(Math.max(1, expected), MOST_ROWS);
+  let highest;
+  let best;
+  for (;;) {
+    const answer = await mcp.call('GetSqlQuery', { sql_query: sql, row_number: rows, detail: 'medium' }, { session: key ?? 0 });
+    const table = tableOf(answer);
+    if (table.refused !== undefined && best === undefined) return { refused: \`\${what}: the read was refused: \${table.refused}\` };
+    const listed = table.rows ?? [];
+    const fewer = best !== undefined && listed.length < best.length;
+    if (!fewer) best = listed;
+    if (typeof table.total_rows === 'number') highest = Math.max(table.total_rows, highest ?? 0);
+    const shown = table.refused === undefined && !fewer && (highest === undefined ? listed.length < rows : highest <= listed.length);
+    if (shown || highest === best.length) return { rows: best };
+    const all = Math.min(highest ?? rows * 2, MOST_ROWS);
+    if (table.refused !== undefined || fewer || all <= rows) {
+      const of = highest > best.length ? \`\${best.length} of the \${highest} rows SAP counts were read\` : \`only the first \${best.length} rows were read\`;
+      const refusal = table.refused === undefined ? '' : \`; the read of the rest was refused: \${table.refused}\`;
+      return { rows: best, incomplete: \`\${what}: \${of}\${refusal}\` };
+    }
+    rows = all;
+  }
+}
+
+/** A field of an SQL row, as text without its trailing blanks. */
+function cell(row, name) {
+  return String(row?.[name] ?? row?.[name.toLowerCase()] ?? '').trimEnd();
+}
+
+const program = String(args.program ?? '').trim().toUpperCase();
+if (!plainName(program, 40)) throw new Error('program must be a program name: letters, digits, _, / and $, at most 40');
+
+const read = await sqlRows(\`SELECT include FROM d010inc WHERE master = '\${program}'\`, 5000, 0, 'the includes (D010INC)');
+if (read.refused !== undefined) {
+  throw lacking('the program index (D010INC)', [\`the SQL read (GetSqlQuery: start the server with --enable-data-tools; \${read.refused})\`]);
+}
+
+/**
+ * What an entry of the index is: a part of a class pool or an enhancement
+ * (its owner's name filled to 30 characters, then its kind), a type group, a
+ * system entry, else an include, whose name has 30 characters at most.
+ */
+function kindOf(name) {
+  if (name.startsWith('<SYS')) return 'system';
+  if (name.startsWith('%_C')) return 'type_groups';
+  return name.length > 30 ? 'parts' : 'include';
+}
+
+const includes = [];
+const notIncludes = {};
+for (const name of new Set(read.rows.map((row) => cell(row, 'INCLUDE')))) {
+  const kind = kindOf(name);
+  if (kind === 'include') includes.push(name);
+  else notIncludes[kind] = (notIncludes[kind] ?? 0) + 1;
+}
+includes.sort();
+const starts = new Map();
+for (const name of includes) starts.set(name.slice(0, 6), (starts.get(name.slice(0, 6)) ?? 0) + 1);
+const byStart = Object.fromEntries([...starts].filter(([, count]) => count >= 5));
+const others = [...starts.values()].filter((count) => count < 5).reduce((sum, count) => sum + count, 0);
+return {
+  summary: {
+    ...(read.incomplete === undefined ? {} : { incomplete: [read.incomplete] }),
+    routes: ['sql'],
+    program,
+    ...(read.rows.length === 0 && read.incomplete === undefined ? { absent: true } : {}),
+    includes: includes.length,
+    ...(starts.size === 0 ? {} : { by_start: { ...byStart, ...(others === 0 ? {} : { others }) } }),
+    ...(Object.keys(notIncludes).length === 0 ? {} : { not_includes: notIncludes }),
+  },
+  data: { includes },
+};
 `,
   },
   {
@@ -42659,8 +42807,7 @@ return action === 'read' ? readScreens() : writeScreen();
  * @script search-exit-callers-in-source
  * @description Searches the source of a customer exit's program, every include of it, for the
  * calls of the exit, which SAP's cross-reference index can miss: a heavy operation, minutes on a
- * large program, run only after the user confirmed it; stores each exit in a session resource,
- * returns the index and counts.
+ * large program, run only after the user confirmed it; returns { summary, data }.
  * @input {
  *   "type": "object",
  *   "description": "A heavy operation: ask the user for confirmation before running it. It reads every include of each program, so a large program takes minutes (about five for SAPMM06E, measured on premise). For each customer exit (EXIT_<program>_<number>) it searches its program's source (SearchSource: the program, or a SAPL program's function group, with every include its source names) for CALL CUSTOMER-FUNCTION '<number>', one search per program, and answers each include whose statement names the exit's number, a comment left out. Use it where read-callers.js or read-enhancements.js, which read SAP's cross-reference index alone, answer no caller of an exit, or to check what the index answered: the index does not always record a CALL CUSTOMER-FUNCTION (measured on premise). Creates nothing.",
@@ -42671,23 +42818,24 @@ return action === 'read' ? readScreens() : writeScreen();
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { exits: [{ exit, program, callers: [{ include, programs }] }], absent?, incomplete? }: each exit asked for, with its program and each include whose source calls it by CALL CUSTOMER-FUNCTION, with the program it was searched in; absent names each exit whose program's source was searched whole and holds no call of it; incomplete is there only when a search was refused or left a source unread, a line for each such search, and the result is then not all there is. It is stored unit by unit, each exit a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+ *   "description": "JSON { summary, data }; data holds exits, summary the rest with the length of each list under its name, what is incomplete first. Together they are { exits: [{ exit, program, callers: [{ include, programs }] }], absent?, incomplete? }: each exit asked for, with its program and each include whose source calls it by CALL CUSTOMER-FUNCTION, with the program it was searched in; absent names each exit whose program's source was searched whole and holds no call of it; incomplete is there only when a search was refused or left a source unread, a line for each such search, and the result is then not all there is.",
  *   "properties": {
- *     "routes": {"type": "array", "items": {"enum": ["adt"]}},
- *     "stored_in": {"type": "string"},
- *     "resources": {"type": "array"},
- *     "next": {"type": "array"},
- *     "counts": {"type": "object"},
- *     "stored": {"type": "integer"},
- *     "refused": {"type": "array"},
- *     "absent": {"type": "array"},
- *     "incomplete": {"type": "array"}
+ *     "summary": {
+ *       "type": "object",
+ *       "properties": {
+ *         "routes": {"type": "array", "items": {"enum": ["adt"]}},
+ *         "absent": {"type": "array"},
+ *         "incomplete": {"type": "array"},
+ *         "exits": {"type": "integer"}
+ *       },
+ *       "required": ["routes"]
+ *     },
+ *     "data": {"type": "object"}
  *   },
- *   "required": ["routes", "stored_in", "resources", "next", "counts", "stored"]
+ *   "required": ["summary", "data"]
  * }
  * @purpose Searches a customer exit's program source, every include, for its CALL CUSTOMER-FUNCTION calls: a heavy operation, run only after asking the user.
  * @calls SearchSource
- * @calls WriteResource
  * @route adt: tool SearchSource
  * @kind onprem
  * @set core
@@ -42696,110 +42844,25 @@ return action === 'read' ? readScreens() : writeScreen();
 
 // ---- the answer ------------------------------------------------------------
 
-/** The script, as its resources' descriptions name it. */
-const SCRIPT = 'search-exit-callers-in-source';
-
-/** The units the result is stored in: one customer exit's callers, each. */
-const UNITS = {
-  exits: {
-    list: true,
-    unit: (exit) => \`FUNC \${exit.exit}\`,
-    holds: (exit) => \`the calls of customer exit \${exit.exit} in the source of \${exit.program}: \${exit.callers.length} includes\`,
-  },
-};
+/** The lists of the result, which \`data\` holds. */
+const LISTS = ['exits'];
 
 /**
- * The answer (the library README, "What a script answers"): the result
- * stored unit by unit, each unit of \`UNITS\` (a member of a list field, or a
- * whole field) a session resource of its own, so a broad read is never
- * refused whole by the store's bound of one resource; and an index of the
- * units, each with its resource's URI and a line saying what it holds. The
- * model is answered the index, the counts and the run's facts (its routes,
- * the helper class). A unit the store refuses alone is named in \`refused\`
- * with the store's words, and the others are stored; an index the store
- * refuses whole is stored in halves until each part is taken.
+ * The answer (the library README, "What a script answers"): \`data\` the
+ * lists, \`summary\` what the reads left out first, then the run's facts and
+ * the length of each list. The run places it by its size.
  */
-async function stored(result) {
-  const facts = {};
-  const counts = {};
-  const units = [];
+function answered({ incomplete, ...result }) {
+  const summary = { ...(incomplete === undefined ? {} : { incomplete }) };
+  const data = {};
   for (const [field, value] of Object.entries(result)) {
-    const kind = UNITS[field];
-    if (kind === undefined) {
-      if (value !== undefined) facts[field] = value;
-    } else if (kind.list) {
-      counts[field] = value.length;
-      for (const member of value) units.push({ of: field, unit: kind.unit(member), holds: kind.holds(member), value: member });
-    } else if (value !== undefined) {
-      units.push({ of: field, unit: kind.unit(value), holds: kind.holds(value), value });
-    }
+    if (LISTS.includes(field)) {
+      data[field] = value;
+      summary[field] = value.length;
+    } else if (value !== undefined) summary[field] = value;
   }
-  const entries = new Array(units.length);
-  let next = 0;
-  const lane = async (key) => {
-    while (next < units.length) {
-      const at = next;
-      next += 1;
-      const unit = units[at];
-      const written = await writeResource(JSON.stringify(unit.value), \`\${SCRIPT} / \${unit.holds}\`, key);
-      entries[at] = { of: unit.of, unit: unit.unit, holds: unit.holds, ...written };
-    }
-  };
-  const lanes = [];
-  for (let key = 0; key < Math.min(mcp.parallelCalls, units.length); key += 1) lanes.push(lane(key));
-  await Promise.all(lanes);
-  const refused = entries.filter((entry) => entry.refused !== undefined).map((entry) => ({ of: entry.of, unit: entry.unit, refused: entry.refused }));
-  const parts = await indexParts(entries, { script: SCRIPT, ...facts, counts });
-  return {
-    ...facts,
-    counts,
-    stored: entries.length - refused.length,
-    ...(refused.length > 0 ? { refused } : {}),
-    stored_in: \`Stored in \${entries.length - refused.length + parts.length} resources of this session; read \${parts[0].uri} first.\`,
-    resources: parts,
-    next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: ReadResource the ones you need\` })),
-  };
+  return { summary, data };
 }
-
-/**
- * Writes the index of \`entries\` with \`head\` as one resource, or, when the
- * store refuses it whole, its two halves the same way: the parts in order,
- * each \`{ uri, holds }\`. A single entry the store refuses is an error.
- */
-async function indexParts(entries, head, first = 0) {
-  const last = first + entries.length;
-  const span = entries.length === 0 ? 'no unit' : \`units \${first + 1} to \${last}\`;
-  const holds = \`the index of \${SCRIPT}'s result, \${span}: each unit with what it holds and the URI of its resource, or why the store refused it\`;
-  const written = await writeResource(JSON.stringify({ ...head, first: first + 1, last, units: entries }), \`\${SCRIPT} / \${holds}\`, 0);
-  if (written.uri !== undefined) return [{ uri: written.uri, holds }];
-  if (entries.length < 2) throw new Error(\`WriteResource refused the index of \${SCRIPT}'s result: \${written.refused}\`);
-  const half = Math.ceil(entries.length / 2);
-  return [...(await indexParts(entries.slice(0, half), head, first)), ...(await indexParts(entries.slice(half), head, first + half))];
-}
-
-/**
- * Writes \`text\` as a session resource: \`{ uri }\`, or \`{ refused }\` with the
- * store's words when the store refuses it for its bound of one resource
- * (\`resource_too_large\`, the consumer's to raise). Any other refusal is an
- * error.
- */
-async function writeResource(text, description, key) {
-  const answer = await mcp.call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
-  const words = answer.content
-    .filter((entry) => entry.type === 'text')
-    .map((entry) => entry.text)
-    .join('\\n');
-  if (!answer.isError) return { uri: JSON.parse(words).uri };
-  const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
-  if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
-  throw new Error(\`WriteResource: \${words}\`);
-}
-
-/** \`text\` on one line: its line breaks as blanks. */
-function oneLine(text) {
-  return String(text).split('\\r').join(' ').split('\\n').join(' ');
-}
-
 
 /** Whether \`text\` holds only upper-case letters, digits, \`_\`, \`/\` and \`$\`, at most \`most\`, and is not empty. */
 function plainName(text, most) {
@@ -42933,7 +42996,7 @@ const exits = asked.map((name) => {
   return { exit: name, program, callers: [...callers.get(name)].sort().map((include) => ({ include, programs: [program] })) };
 });
 const absent = exits.filter((exit) => exit.callers.length === 0 && searched.has(exit.program)).map((exit) => exit.exit);
-return stored({
+return answered({
   exits,
   ...(absent.length === 0 ? {} : { absent }),
   ...(short.length === 0 ? {} : { incomplete: short }),
@@ -46271,8 +46334,7 @@ return {
  * @script read-callers
  * @description Reads who calls function modules, customer exits included, and where messages are
  * sent, from SAP's cross-reference index, which holds uses the where-used list does not answer:
- * the callers, each include with its programs; stores each module and message in a session
- * resource, returns the index and counts.
+ * the callers, each include with its programs; returns { summary, data }.
  * @input {
  *   "type": "object",
  *   "description": "Reads who calls function modules and where messages are sent, from SAP's cross-reference index (table CROSS: type F for CALL FUNCTION and CALL CUSTOMER-FUNCTION, type N for a MESSAGE statement), with the SQL read where the server serves it (--enable-data-tools; else it says so): each include that calls a module or sends a message, with the programs that include it (D010INC). Use it for the callers of a customer exit (EXIT_<program>_<number>), whose where-used list SAP refuses, and, beside the where-used list of one message (HandlerSearch where_used, MSAG/NN), for where a message is sent as the index records it. A call by a name held in a variable, and a message whose class or number is held in a variable, are uses the index does not name. No source is searched: the index can miss a customer exit's CALL CUSTOMER-FUNCTION, and the answer names the script that searches the source, workaround/search-exit-callers-in-source.js, a heavy operation. Creates nothing.",
@@ -46284,24 +46346,26 @@ return {
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { callers_from?, modules: [{ module, callers: [{ include, programs }] }], messages: [{ class, number, callers: [{ include, programs }] }], absent?, incomplete? }: each module and each message asked for, with each include whose code calls the module or sends the message, by name, and the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it; a message's number has three digits; callers_from, first, only where a customer exit was asked for: that its callers come from the index alone, no source search ran (the index can miss a call), and the script that searches its program's source, a heavy operation to run only after asking the user; absent names each module, and each message as <class> <number>, the index holds no use of; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each module and each message a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+ *   "description": "JSON { summary, data }; data holds modules and messages, summary the rest with the length of each list under its name, what is incomplete first. Together they are { callers_from?, modules: [{ module, callers: [{ include, programs }] }], messages: [{ class, number, callers: [{ include, programs }] }], absent?, incomplete? }: each module and each message asked for, with each include whose code calls the module or sends the message, by name, and the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it; a message's number has three digits; callers_from, first, only where a customer exit was asked for: that its callers come from the index alone, no source search ran (the index can miss a call), and the script that searches its program's source, a heavy operation to run only after asking the user; absent names each module, and each message as <class> <number>, the index holds no use of; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is.",
  *   "properties": {
- *     "callers_from": {"type": "string"},
- *     "routes": {"type": "array", "items": {"enum": ["sql"]}},
- *     "stored_in": {"type": "string"},
- *     "resources": {"type": "array"},
- *     "next": {"type": "array"},
- *     "counts": {"type": "object"},
- *     "stored": {"type": "integer"},
- *     "refused": {"type": "array"},
- *     "absent": {"type": "array"},
- *     "incomplete": {"type": "array"}
+ *     "summary": {
+ *       "type": "object",
+ *       "properties": {
+ *         "callers_from": {"type": "string"},
+ *         "routes": {"type": "array", "items": {"enum": ["sql"]}},
+ *         "absent": {"type": "array"},
+ *         "incomplete": {"type": "array"},
+ *         "modules": {"type": "integer"},
+ *         "messages": {"type": "integer"}
+ *       },
+ *       "required": ["routes"]
+ *     },
+ *     "data": {"type": "object"}
  *   },
- *   "required": ["routes", "stored_in", "resources", "next", "counts", "stored"]
+ *   "required": ["summary", "data"]
  * }
  * @purpose Reads who calls function modules and customer exits, and where messages are sent, from SAP's cross-reference index: each include and its programs.
  * @calls HandlerGetData
- * @calls HandlerResource write
  * @route sql: tool HandlerGetData
  * @kind onprem
  * @needs datapreview/freestyle
@@ -46312,115 +46376,25 @@ return {
 
 // ---- the answer ------------------------------------------------------------
 
-/** The script, as its resources' descriptions name it. */
-const SCRIPT = 'read-callers';
-
-/** The units the result is stored in: one function module's callers, or one message's senders, each. */
-const UNITS = {
-  modules: {
-    list: true,
-    unit: (module) => \`FUNC \${module.module}\`,
-    holds: (module) => \`the callers of function module \${module.module}: \${module.callers.length} includes\`,
-  },
-  messages: {
-    list: true,
-    unit: (message) => \`MESSAGE \${message.class} \${message.number}\`,
-    holds: (message) => \`where message \${message.class} \${message.number} is sent: \${message.callers.length} includes\`,
-  },
-};
+/** The lists of the result, which \`data\` holds. */
+const LISTS = ['modules', 'messages'];
 
 /**
- * The answer (the library README, "What a script answers"): the result
- * stored unit by unit, each unit of \`UNITS\` (a member of a list field, or a
- * whole field) a session resource of its own, so a broad read is never
- * refused whole by the store's bound of one resource; and an index of the
- * units, each with its resource's URI and a line saying what it holds. The
- * model is answered the index, the counts and the run's facts (its routes,
- * the helper class). A unit the store refuses alone is named in \`refused\`
- * with the store's words, and the others are stored; an index the store
- * refuses whole is stored in halves until each part is taken.
+ * The answer (the library README, "What a script answers"): \`data\` the
+ * lists, \`summary\` what the reads left out first, then the run's facts and
+ * the length of each list. The run places it by its size.
  */
-async function stored(result) {
-  const facts = {};
-  const counts = {};
-  const units = [];
+function answered({ incomplete, ...result }) {
+  const summary = { ...(incomplete === undefined ? {} : { incomplete }) };
+  const data = {};
   for (const [field, value] of Object.entries(result)) {
-    const kind = UNITS[field];
-    if (kind === undefined) {
-      if (value !== undefined) facts[field] = value;
-    } else if (kind.list) {
-      counts[field] = value.length;
-      for (const member of value) units.push({ of: field, unit: kind.unit(member), holds: kind.holds(member), value: member });
-    } else if (value !== undefined) {
-      units.push({ of: field, unit: kind.unit(value), holds: kind.holds(value), value });
-    }
+    if (LISTS.includes(field)) {
+      data[field] = value;
+      summary[field] = value.length;
+    } else if (value !== undefined) summary[field] = value;
   }
-  const entries = new Array(units.length);
-  let next = 0;
-  const lane = async (key) => {
-    while (next < units.length) {
-      const at = next;
-      next += 1;
-      const unit = units[at];
-      const written = await writeResource(JSON.stringify(unit.value), \`\${SCRIPT} / \${unit.holds}\`, key);
-      entries[at] = { of: unit.of, unit: unit.unit, holds: unit.holds, ...written };
-    }
-  };
-  const lanes = [];
-  for (let key = 0; key < Math.min(mcp.parallelCalls, units.length); key += 1) lanes.push(lane(key));
-  await Promise.all(lanes);
-  const refused = entries.filter((entry) => entry.refused !== undefined).map((entry) => ({ of: entry.of, unit: entry.unit, refused: entry.refused }));
-  const parts = await indexParts(entries, { script: SCRIPT, ...facts, counts });
-  return {
-    ...facts,
-    counts,
-    stored: entries.length - refused.length,
-    ...(refused.length > 0 ? { refused } : {}),
-    stored_in: \`Stored in \${entries.length - refused.length + parts.length} resources of this session; read \${parts[0].uri} first.\`,
-    resources: parts,
-    next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: read the ones you need with HandlerResource read\` })),
-  };
+  return { summary, data };
 }
-
-/**
- * Writes the index of \`entries\` with \`head\` as one resource, or, when the
- * store refuses it whole, its two halves the same way: the parts in order,
- * each \`{ uri, holds }\`. A single entry the store refuses is an error.
- */
-async function indexParts(entries, head, first = 0) {
-  const last = first + entries.length;
-  const span = entries.length === 0 ? 'no unit' : \`units \${first + 1} to \${last}\`;
-  const holds = \`the index of \${SCRIPT}'s result, \${span}: each unit with what it holds and the URI of its resource, or why the store refused it\`;
-  const written = await writeResource(JSON.stringify({ ...head, first: first + 1, last, units: entries }), \`\${SCRIPT} / \${holds}\`, 0);
-  if (written.uri !== undefined) return [{ uri: written.uri, holds }];
-  if (entries.length < 2) throw new Error(\`HandlerResource write refused the index of \${SCRIPT}'s result: \${written.refused}\`);
-  const half = Math.ceil(entries.length / 2);
-  return [...(await indexParts(entries.slice(0, half), head, first)), ...(await indexParts(entries.slice(half), head, first + half))];
-}
-
-/**
- * Writes \`text\` as a session resource: \`{ uri }\`, or \`{ refused }\` with the
- * store's words when the store refuses it for its bound of one resource
- * (\`resource_too_large\`, the consumer's to raise). Any other refusal is an
- * error.
- */
-async function writeResource(text, description, key) {
-  const answer = await mcp.call('HandlerResource', { action: 'write', kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
-  const words = answer.content
-    .filter((entry) => entry.type === 'text')
-    .map((entry) => entry.text)
-    .join('\\n');
-  if (!answer.isError) return { uri: JSON.parse(words).uri };
-  const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
-  if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
-  throw new Error(\`HandlerResource write: \${words}\`);
-}
-
-/** \`text\` on one line: its line breaks as blanks. */
-function oneLine(text) {
-  return String(text).split('\\r').join(' ').split('\\n').join(' ');
-}
-
 
 /** Whether \`text\` holds only upper-case letters, digits, \`_\`, \`/\` and \`$\`, at most \`most\`, and is not empty. */
 function plainName(text, most) {
@@ -46642,7 +46616,7 @@ const absent = [
   ...(sent.incomplete === undefined ? sending.filter((message) => message.callers.length === 0).map((message) => \`\${message.class} \${message.number}\`) : []),
 ];
 const exitsAsked = names.filter(isCustomerExit);
-return stored({
+return answered({
   ...(exitsAsked.length === 0 ? {} : { callers_from: callersFromWords(exitsAsked) }),
   ...(names.length === 0 ? {} : { modules }),
   ...(messages.length === 0 ? {} : { messages: sending }),
@@ -47791,7 +47765,7 @@ return answerOf({ documents, routes: ['temporary-class'], ...helper });
  * @script read-enhancements
  * @description Reads the implementations of BAdIs and customer exits, which ADT does not list:
  * for each its spot, interface, implementations with their classes and whether each is active;
- * stores each in a session resource, returns the index and counts.
+ * returns { summary, data }.
  * @input {
  *   "type": "object",
  *   "description": "Reads the implementations of enhancements, which ADT lists for none of them: each one by ADT first, then what only SAP's tables hold by the SQL read, else by a temporary helper class; routes names the ways that gave it. adt: a new BAdI's definition found by its exact name, its spot and interface read, the interface's where-used list naming its enhancement implementations, each read for its implementations, classes and active state; a classic BAdI's interface IF_EX_<name> (SAP's convention) and the classes its where-used list names, SAP's proxy left out; a customer exit's function, its group and the code of the includes it names. sql (--enable-data-tools) adds what only the tables hold: for a new BAdI BADI_MAIN (single use, default class), and where ADT could not read it BADI_SPOT and BADI_IMPL (its active implementations); for a classic BAdI SXS_ATTR, SXS_INTER and SXC_EXIT, SXC_ATTR, SXC_CLASS; for a customer exit function MODSAP, MODACT and MODATTR, and who calls it from SAP's cross-reference index (CROSS, type F: CALL FUNCTION and CALL CUSTOMER-FUNCTION) with the programs of each calling include (D010INC). temporary-class (--allow-workaround, no SQL read): the same tables read by a temporary helper class in the package and under the name the server gives, deleted at the end, also when a step failed. adt alone (neither): what only the tables hold (a customer exit's callers included) is a named gap. A customer exit's callers come from the index alone, no source is searched: the answer names the script that searches the source, workaround/search-exit-callers-in-source.js, a heavy operation. Takes the names, or the enhancement_calls table of a code-facts run. Creates nothing but the helper class.",
@@ -47805,24 +47779,28 @@ return answerOf({ documents, routes: ['temporary-class'], ...helper });
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { callers_from?, routes, badis: [{ badi, spot?, interface?, single_use?, default_class?, implementations: [{ implementation, enhancement, class?, default?, active? }] }], classic: [{ badi, interface?, interface_by?, multiple_use?, filter_type?, internal?, migrated_to?, implementations?: [{ implementation, class?, active }], classes?: [], example_classes?: [] }], functions: [{ function, enhancement?, projects?: [{ project, status, active }], callers?: [{ include, programs }], function_group?, includes?: [{ include, lines?, created? }] }], absent?, gaps?, incomplete?, class_name?, deleted?, delete_failed? }: callers_from, first, only where a customer exit SAP knows was asked for: that its callers come from the cross-reference index alone (where only adt was read: that none was), no source search ran (the index can miss a call), and the script that searches its program's source, a heavy operation to run only after asking the user; routes the ways that gave it, as said in the input: adt, then sql or temporary-class; each enhancement asked for that SAP knows, with its implementations, none where none is there. A new BAdI's implementations, classes and active state are ADT's; where ADT could not read the BAdI, those BADI_IMPL holds, all active, its inactive ones a gap. On sql and temporary-class: a classic one's implementations, each active as SXC_ATTR has it, beside the classes its interface's where-used list names where the tables give the same interface; a project is active where MODATTR has status A; a customer exit's callers are each include whose code calls it (CALL FUNCTION, CALL CUSTOMER-FUNCTION), with the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it, a call by a name held in a variable left out as the index leaves it out, beside its group and includes as ADT reads them. On adt alone: a classic one's classes those its interface's where-used list names, SAP's proxy CL_EX_ left out — its implementing classes, SAP's example class CL_EXM_IM_ also named in example_classes, and any class that uses it —, interface_by convention where the interface was taken as IF_EX_<name>; a customer exit's group and the code of each include its function names, created false for one never created; what only the tables hold (single use, default class, a classic implementation, its activity and whether it uses SAP's example class, the SAP enhancement, project and callers of a customer exit) is a gap. absent names each name SAP knows nothing of; gaps names each thing not known, { target, code, message }; incomplete is there only when a read served fewer rows or usages than SAP counts, a line for each such read, and the result is then not all there is; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, each enhancement a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+ *   "description": "JSON { summary, data }; data holds badis, classic and functions, summary the rest with the length of each list under its name, what is incomplete first. Together they are { callers_from?, routes, badis: [{ badi, spot?, interface?, single_use?, default_class?, implementations: [{ implementation, enhancement, class?, default?, active? }] }], classic: [{ badi, interface?, interface_by?, multiple_use?, filter_type?, internal?, migrated_to?, implementations?: [{ implementation, class?, active }], classes?: [], example_classes?: [] }], functions: [{ function, enhancement?, projects?: [{ project, status, active }], callers?: [{ include, programs }], function_group?, includes?: [{ include, lines?, created? }] }], absent?, gaps?, incomplete?, class_name?, deleted?, delete_failed? }: callers_from, first, only where a customer exit SAP knows was asked for: that its callers come from the cross-reference index alone (where only adt was read: that none was), no source search ran (the index can miss a call), and the script that searches its program's source, a heavy operation to run only after asking the user; routes the ways that gave it, as said in the input: adt, then sql or temporary-class; each enhancement asked for that SAP knows, with its implementations, none where none is there. A new BAdI's implementations, classes and active state are ADT's; where ADT could not read the BAdI, those BADI_IMPL holds, all active, its inactive ones a gap. On sql and temporary-class: a classic one's implementations, each active as SXC_ATTR has it, beside the classes its interface's where-used list names where the tables give the same interface; a project is active where MODATTR has status A; a customer exit's callers are each include whose code calls it (CALL FUNCTION, CALL CUSTOMER-FUNCTION), with the programs that include it (a main program, a function group's SAPL program, a class pool), the include itself where no program includes it, a call by a name held in a variable left out as the index leaves it out, beside its group and includes as ADT reads them. On adt alone: a classic one's classes those its interface's where-used list names, SAP's proxy CL_EX_ left out — its implementing classes, SAP's example class CL_EXM_IM_ also named in example_classes, and any class that uses it —, interface_by convention where the interface was taken as IF_EX_<name>; a customer exit's group and the code of each include its function names, created false for one never created; what only the tables hold (single use, default class, a classic implementation, its activity and whether it uses SAP's example class, the SAP enhancement, project and callers of a customer exit) is a gap. absent names each name SAP knows nothing of; gaps names each thing not known, { target, code, message }; incomplete is there only when a read served fewer rows or usages than SAP counts, a line for each such read, and the result is then not all there is; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name.",
  *   "properties": {
- *     "callers_from": {"type": "string"},
- *     "stored_in": {"type": "string"},
- *     "resources": {"type": "array"},
- *     "next": {"type": "array"},
- *     "counts": {"type": "object"},
- *     "stored": {"type": "integer"},
- *     "refused": {"type": "array"},
- *     "routes": {"type": "array", "items": {"enum": ["adt", "sql", "temporary-class"]}},
- *     "absent": {"type": "array"},
- *     "gaps": {"type": "array"},
- *     "incomplete": {"type": "array"},
- *     "class_name": {"type": "string"},
- *     "deleted": {"type": "boolean"},
- *     "delete_failed": {"type": "string"}
+ *     "summary": {
+ *       "type": "object",
+ *       "properties": {
+ *         "callers_from": {"type": "string"},
+ *         "routes": {"type": "array", "items": {"enum": ["adt", "sql", "temporary-class"]}},
+ *         "absent": {"type": "array"},
+ *         "gaps": {"type": "array"},
+ *         "incomplete": {"type": "array"},
+ *         "class_name": {"type": "string"},
+ *         "deleted": {"type": "boolean"},
+ *         "delete_failed": {"type": "string"},
+ *         "badis": {"type": "integer"},
+ *         "classic": {"type": "integer"},
+ *         "functions": {"type": "integer"}
+ *       },
+ *       "required": ["routes"]
+ *     },
+ *     "data": {"type": "object"}
  *   },
- *   "required": ["routes", "stored_in", "resources", "next", "counts", "stored"]
+ *   "required": ["summary", "data"]
  * }
  * @purpose Reads the implementations of BAdIs and customer exits, each with its classes or its project and whether it is active.
  * @calls [HandlerWrite]
@@ -47835,7 +47813,6 @@ return answerOf({ documents, routes: ['temporary-class'], ...helper });
  * @calls HandlerRead FUNCTION_MODULE
  * @calls HandlerRead INCLUDE
  * @calls HandlerResource read
- * @calls HandlerResource write
  * @route adt: tool HandlerRead, tool HandlerSearch
  * @route sql: tool HandlerGetData
  * @route temporary-class: temporary-class
@@ -47847,121 +47824,28 @@ return answerOf({ documents, routes: ['temporary-class'], ...helper });
 
 // ---- the answer ------------------------------------------------------------
 
-/** The script, as its resources' descriptions name it. */
+/** The script's name. */
 const SCRIPT = 'read-enhancements';
 
-/** The units the result is stored in: one enhancement, each. */
-const UNITS = {
-  badis: {
-    list: true,
-    unit: (badi) => \`BAdI \${badi.badi}\`,
-    holds: (badi) => \`the BAdI \${badi.badi}\${badi.spot === undefined ? '' : \` of the spot \${badi.spot}\`}: \${badi.implementations.length} implementations\`,
-  },
-  classic: {
-    list: true,
-    unit: (badi) => \`classic BAdI \${badi.badi}\`,
-    holds: (badi) => \`the classic BAdI \${badi.badi}: \${badi.implementations === undefined ? \`\${badi.classes.length} classes\` : \`\${badi.implementations.length} implementations\`}\`,
-  },
-  functions: {
-    list: true,
-    unit: (exit) => \`FUNC \${exit.function}\`,
-    holds: (exit) => \`the customer exit \${exit.function}\${exit.enhancement === undefined ? '' : \` of \${exit.enhancement}\`}: \${exit.projects === undefined ? \`\${exit.includes.length} includes\` : \`\${exit.projects.length} projects, \${exit.callers.length} calling includes\`}\`,
-  },
-};
-
+/** The lists of the result, which \`data\` holds. */
+const LISTS = ['badis', 'classic', 'functions'];
 
 /**
- * The answer (the library README, "What a script answers"): the result
- * stored unit by unit, each unit of \`UNITS\` (a member of a list field, or a
- * whole field) a session resource of its own, so a broad read is never
- * refused whole by the store's bound of one resource; and an index of the
- * units, each with its resource's URI and a line saying what it holds. The
- * model is answered the index, the counts and the run's facts (its routes,
- * the helper class). A unit the store refuses alone is named in \`refused\`
- * with the store's words, and the others are stored; an index the store
- * refuses whole is stored in halves until each part is taken.
+ * The answer (the library README, "What a script answers"): \`data\` the
+ * lists, \`summary\` what the reads left out first, then the run's facts and
+ * the length of each list. The run places it by its size.
  */
-async function stored(result) {
-  const facts = {};
-  const counts = {};
-  const units = [];
+function answered({ incomplete, gaps, ...result }) {
+  const summary = { ...(incomplete === undefined ? {} : { incomplete }), ...(gaps === undefined ? {} : { gaps }) };
+  const data = {};
   for (const [field, value] of Object.entries(result)) {
-    const kind = UNITS[field];
-    if (kind === undefined) {
-      if (value !== undefined) facts[field] = value;
-    } else if (kind.list) {
-      counts[field] = value.length;
-      for (const member of value) units.push({ of: field, unit: kind.unit(member), holds: kind.holds(member), value: member });
-    } else if (value !== undefined) {
-      units.push({ of: field, unit: kind.unit(value), holds: kind.holds(value), value });
-    }
+    if (LISTS.includes(field)) {
+      data[field] = value;
+      summary[field] = value.length;
+    } else if (value !== undefined) summary[field] = value;
   }
-  const entries = new Array(units.length);
-  let next = 0;
-  const lane = async (key) => {
-    while (next < units.length) {
-      const at = next;
-      next += 1;
-      const unit = units[at];
-      const written = await writeResource(JSON.stringify(unit.value), \`\${SCRIPT} / \${unit.holds}\`, key);
-      entries[at] = { of: unit.of, unit: unit.unit, holds: unit.holds, ...written };
-    }
-  };
-  const lanes = [];
-  for (let key = 0; key < Math.min(mcp.parallelCalls, units.length); key += 1) lanes.push(lane(key));
-  await Promise.all(lanes);
-  const refused = entries.filter((entry) => entry.refused !== undefined).map((entry) => ({ of: entry.of, unit: entry.unit, refused: entry.refused }));
-  const parts = await indexParts(entries, { script: SCRIPT, ...facts, counts });
-  return {
-    ...facts,
-    counts,
-    stored: entries.length - refused.length,
-    ...(refused.length > 0 ? { refused } : {}),
-    stored_in: \`Stored in \${entries.length - refused.length + parts.length} resources of this session; read \${parts[0].uri} first.\`,
-    resources: parts,
-    next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: read the ones you need with HandlerResource read\` })),
-  };
+  return { summary, data };
 }
-
-/**
- * Writes the index of \`entries\` with \`head\` as one resource, or, when the
- * store refuses it whole, its two halves the same way: the parts in order,
- * each \`{ uri, holds }\`. A single entry the store refuses is an error.
- */
-async function indexParts(entries, head, first = 0) {
-  const last = first + entries.length;
-  const span = entries.length === 0 ? 'no unit' : \`units \${first + 1} to \${last}\`;
-  const holds = \`the index of \${SCRIPT}'s result, \${span}: each unit with what it holds and the URI of its resource, or why the store refused it\`;
-  const written = await writeResource(JSON.stringify({ ...head, first: first + 1, last, units: entries }), \`\${SCRIPT} / \${holds}\`, 0);
-  if (written.uri !== undefined) return [{ uri: written.uri, holds }];
-  if (entries.length < 2) throw new Error(\`HandlerResource write refused the index of \${SCRIPT}'s result: \${written.refused}\`);
-  const half = Math.ceil(entries.length / 2);
-  return [...(await indexParts(entries.slice(0, half), head, first)), ...(await indexParts(entries.slice(half), head, first + half))];
-}
-
-/**
- * Writes \`text\` as a session resource: \`{ uri }\`, or \`{ refused }\` with the
- * store's words when the store refuses it for its bound of one resource
- * (\`resource_too_large\`, the consumer's to raise). Any other refusal is an
- * error.
- */
-async function writeResource(text, description, key) {
-  const answer = await mcp.call('HandlerResource', { action: 'write', kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
-  const words = answer.content
-    .filter((entry) => entry.type === 'text')
-    .map((entry) => entry.text)
-    .join('\\n');
-  if (!answer.isError) return { uri: JSON.parse(words).uri };
-  const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
-  if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
-  throw new Error(\`HandlerResource write: \${words}\`);
-}
-
-/** \`text\` on one line: its line breaks as blanks. */
-function oneLine(text) {
-  return String(text).split('\\r').join(' ').split('\\n').join(' ');
-}
-
 
 /** Whether \`text\` holds only upper-case letters, digits, \`_\`, \`/\` and \`$\`, at most \`most\`, and is not empty. */
 function plainName(text, most) {
@@ -48795,7 +48679,7 @@ function callersFromWords(exits, indexRead) {
 }
 
 const exitsKnown = found.functions.map((each) => each.function).filter(isCustomerExit);
-return stored({
+return answered({
   ...(exitsKnown.length === 0 ? {} : { callers_from: callersFromWords(exitsKnown, route !== 'adt') }),
   routes: [...(route === 'adt' || Object.values(byAdt).some((read) => read.size > 0) ? ['adt'] : []), ...(route === 'adt' ? [] : [route])],
   ...found,
@@ -50016,34 +49900,38 @@ return answerOf({
     code: `/**
  * @script read-program-enhancements
  * @description Reads every enhancement of a program from SAP's tables in a few SQL reads, which ADT
- * gives only include by include: its enhancement implementations and its customer exits; stores each program in a session resource, returns the index and counts.
+ * gives only include by include: its enhancement implementations and its customer exits, those of some packages alone when asked;
+ * returns { summary, data }.
  * @input {
  *   "type": "object",
  *   "description": "Reads the enhancements of programs from SAP's tables, with the SQL read where the server serves it (--enable-data-tools; else it says so and reads nothing), in a few reads whatever the program's size: ADT reads a program's enhancements only include by include (HandlerRead PROGRAM part enhancements with include_nested: one request for each include, minutes for a large module pool). For each program: every enhancement implementation hooked into it, explicit or implicit (ENHINCINX by main program), with its package (TADIR) and its kind (ENHHEADER); and its customer exits, each function EXIT_<program>_<number> with its SAP enhancement (MODSAP) and the projects that hold it with their status (MODACT, MODATTR). BAdI calls (GET BADI, CL_EXITHANDLER) are in the source, not in these tables: search the includes for them. Creates nothing.",
  *   "properties": {
- *     "programs": {"type": "array", "items": {"type": "string"}, "description": "The main programs, by name: a module pool, a report, a function group's SAPL program."}
+ *     "programs": {"type": "array", "items": {"type": "string"}, "description": "The main programs, by name: a module pool, a report, a function group's SAPL program."},
+ *     "packages": {"type": "array", "items": {"type": "string"}, "description": "Only the enhancement implementations of these packages, each a name or the start of one with * at its end; left_out counts the others by package. Customer exits have no package and are given all."}
  *   },
  *   "required": ["programs"]
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { programs: [{ program, implementations: [{ enhancement, package?, kind?, point, mode, include }], exits: [{ function, enhancement, projects: [{ project, status, active }] }] }], absent?, incomplete? }: each program asked for with each enhancement implementation hooked into it — its name, its package where the object directory holds it, its kind as ENHHEADER keeps it (HOOK_IMPL a source code plug-in, BADI_IMPL a BAdI implementation …), point the place it is hooked into as SAP names it (\\\\PR:<program>\\\\EX:<point> an explicit enhancement point or section, \\\\PR:<program>\\\\FO:<form>\\\\SE:BEGIN an implicit one at a form's start …), mode as SAP keeps it (S static, D dynamic), include the enhancement's include — and each customer exit of the program (MODSAP type E), with its SAP enhancement and each project that holds it, active where MODATTR has status A; the code of an implementation is read with HandlerRead ENHANCEMENT_IMPLEMENTATION, and a customer exit's code and callers with read-enhancements; absent names each program the tables hold no enhancement of; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each program a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+ *   "description": "JSON { summary, data }; data holds programs, summary the rest with the length of each list under its name, what is incomplete first. Together they are { programs: [{ program, implementations: [{ enhancement, package?, kind?, point, mode, include }], exits: [{ function, enhancement, projects: [{ project, status, active }] }] }], left_out?, absent?, incomplete? }: each program asked for with each enhancement implementation hooked into it — its name, its package where the object directory holds it, its kind as ENHHEADER keeps it (HOOK_IMPL a source code plug-in, BADI_IMPL a BAdI implementation …), point the place it is hooked into as SAP names it (\\\\PR:<program>\\\\EX:<point> an explicit enhancement point or section, \\\\PR:<program>\\\\FO:<form>\\\\SE:BEGIN an implicit one at a form's start …), mode as SAP keeps it (S static, D dynamic), include the enhancement's include — and each customer exit of the program (MODSAP type E), with its SAP enhancement and each project that holds it, active where MODATTR has status A; the code of an implementation is read with HandlerRead ENHANCEMENT_IMPLEMENTATION, and a customer exit's code and callers with read-enhancements; left_out, only with packages, is each package not asked for with the number of its implementations; one whose package is not known is given, never left out; absent names each program the tables hold no enhancement of; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is.",
  *   "properties": {
- *     "routes": {"type": "array", "items": {"enum": ["sql"]}},
- *     "stored_in": {"type": "string"},
- *     "resources": {"type": "array"},
- *     "next": {"type": "array"},
- *     "counts": {"type": "object"},
- *     "stored": {"type": "integer"},
- *     "refused": {"type": "array"},
- *     "absent": {"type": "array"},
- *     "incomplete": {"type": "array"}
+ *     "summary": {
+ *       "type": "object",
+ *       "properties": {
+ *         "routes": {"type": "array", "items": {"enum": ["sql"]}},
+ *         "left_out": {"type": "object"},
+ *         "absent": {"type": "array"},
+ *         "incomplete": {"type": "array"},
+ *         "programs": {"type": "integer"}
+ *       },
+ *       "required": ["routes"]
+ *     },
+ *     "data": {"type": "object"}
  *   },
- *   "required": ["routes", "stored_in", "resources", "next", "counts", "stored"]
+ *   "required": ["summary", "data"]
  * }
  * @purpose Reads every enhancement of a program in a few SQL reads: its enhancement implementations (explicit and implicit) and its customer exits with their projects.
  * @calls HandlerGetData
- * @calls HandlerResource write
  * @route sql: tool HandlerGetData
  * @kind onprem
  * @needs datapreview/freestyle
@@ -50054,111 +49942,25 @@ return answerOf({
 
 // ---- the answer ------------------------------------------------------------
 
-/** The script, as its resources' descriptions name it. */
-const SCRIPT = 'read-program-enhancements';
-
-/** The units the result is stored in: one program, each. */
-const UNITS = {
-  programs: {
-    list: true,
-    unit: (program) => program.program,
-    holds: (program) => \`the enhancements of \${program.program}: \${program.implementations.length} enhancement implementations, \${program.exits.length} customer exits\`,
-  },
-};
-
+/** The lists of the result, which \`data\` holds. */
+const LISTS = ['programs'];
 
 /**
- * The answer (the library README, "What a script answers"): the result
- * stored unit by unit, each unit of \`UNITS\` (a member of a list field, or a
- * whole field) a session resource of its own, so a broad read is never
- * refused whole by the store's bound of one resource; and an index of the
- * units, each with its resource's URI and a line saying what it holds. The
- * model is answered the index, the counts and the run's facts (its routes,
- * the helper class). A unit the store refuses alone is named in \`refused\`
- * with the store's words, and the others are stored; an index the store
- * refuses whole is stored in halves until each part is taken.
+ * The answer (the library README, "What a script answers"): \`data\` the
+ * lists, \`summary\` what the reads left out first, then the run's facts and
+ * the length of each list. The run places it by its size.
  */
-async function stored(result) {
-  const facts = {};
-  const counts = {};
-  const units = [];
+function answered({ incomplete, ...result }) {
+  const summary = { ...(incomplete === undefined ? {} : { incomplete }) };
+  const data = {};
   for (const [field, value] of Object.entries(result)) {
-    const kind = UNITS[field];
-    if (kind === undefined) {
-      if (value !== undefined) facts[field] = value;
-    } else if (kind.list) {
-      counts[field] = value.length;
-      for (const member of value) units.push({ of: field, unit: kind.unit(member), holds: kind.holds(member), value: member });
-    } else if (value !== undefined) {
-      units.push({ of: field, unit: kind.unit(value), holds: kind.holds(value), value });
-    }
+    if (LISTS.includes(field)) {
+      data[field] = value;
+      summary[field] = value.length;
+    } else if (value !== undefined) summary[field] = value;
   }
-  const entries = new Array(units.length);
-  let next = 0;
-  const lane = async (key) => {
-    while (next < units.length) {
-      const at = next;
-      next += 1;
-      const unit = units[at];
-      const written = await writeResource(JSON.stringify(unit.value), \`\${SCRIPT} / \${unit.holds}\`, key);
-      entries[at] = { of: unit.of, unit: unit.unit, holds: unit.holds, ...written };
-    }
-  };
-  const lanes = [];
-  for (let key = 0; key < Math.min(mcp.parallelCalls, units.length); key += 1) lanes.push(lane(key));
-  await Promise.all(lanes);
-  const refused = entries.filter((entry) => entry.refused !== undefined).map((entry) => ({ of: entry.of, unit: entry.unit, refused: entry.refused }));
-  const parts = await indexParts(entries, { script: SCRIPT, ...facts, counts });
-  return {
-    ...facts,
-    counts,
-    stored: entries.length - refused.length,
-    ...(refused.length > 0 ? { refused } : {}),
-    stored_in: \`Stored in \${entries.length - refused.length + parts.length} resources of this session; read \${parts[0].uri} first.\`,
-    resources: parts,
-    next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: read the ones you need with HandlerResource read\` })),
-  };
+  return { summary, data };
 }
-
-/**
- * Writes the index of \`entries\` with \`head\` as one resource, or, when the
- * store refuses it whole, its two halves the same way: the parts in order,
- * each \`{ uri, holds }\`. A single entry the store refuses is an error.
- */
-async function indexParts(entries, head, first = 0) {
-  const last = first + entries.length;
-  const span = entries.length === 0 ? 'no unit' : \`units \${first + 1} to \${last}\`;
-  const holds = \`the index of \${SCRIPT}'s result, \${span}: each unit with what it holds and the URI of its resource, or why the store refused it\`;
-  const written = await writeResource(JSON.stringify({ ...head, first: first + 1, last, units: entries }), \`\${SCRIPT} / \${holds}\`, 0);
-  if (written.uri !== undefined) return [{ uri: written.uri, holds }];
-  if (entries.length < 2) throw new Error(\`HandlerResource write refused the index of \${SCRIPT}'s result: \${written.refused}\`);
-  const half = Math.ceil(entries.length / 2);
-  return [...(await indexParts(entries.slice(0, half), head, first)), ...(await indexParts(entries.slice(half), head, first + half))];
-}
-
-/**
- * Writes \`text\` as a session resource: \`{ uri }\`, or \`{ refused }\` with the
- * store's words when the store refuses it for its bound of one resource
- * (\`resource_too_large\`, the consumer's to raise). Any other refusal is an
- * error.
- */
-async function writeResource(text, description, key) {
-  const answer = await mcp.call('HandlerResource', { action: 'write', kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
-  const words = answer.content
-    .filter((entry) => entry.type === 'text')
-    .map((entry) => entry.text)
-    .join('\\n');
-  if (!answer.isError) return { uri: JSON.parse(words).uri };
-  const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
-  if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
-  throw new Error(\`HandlerResource write: \${words}\`);
-}
-
-/** \`text\` on one line: its line breaks as blanks. */
-function oneLine(text) {
-  return String(text).split('\\r').join(' ').split('\\n').join(' ');
-}
-
 
 /** Whether \`text\` holds only upper-case letters, digits, \`_\`, \`/\` and \`$\`, at most \`most\`, and is not empty. */
 function plainName(text, most) {
@@ -50266,6 +50068,21 @@ function cell(row, name) {
 const names = namesOf('programs', 40, 'a program name');
 if (names.length === 0) throw new Error('programs must name one, at least');
 
+/** The packages asked for: a name whole, or its start where \`*\` ended it. */
+const wanted = (args.packages ?? []).map((each, at) => {
+  const text = String(each ?? '').trim().toUpperCase();
+  const start = text.endsWith('*');
+  const name = start ? text.slice(0, -1) : text;
+  if (!plainName(name, 30)) throw new Error(\`packages[\${at}] must be a package name, or its start and *: letters, digits, _, / and $, at most 30\`);
+  return { name, start };
+});
+
+/** Whether an implementation of \`name\` was asked for: any where no package was named, and one whose package is not known. */
+function isWanted(name) {
+  if (wanted.length === 0 || name === undefined) return true;
+  return wanted.some((each) => (each.start ? name.startsWith(each.name) : name === each.name));
+}
+
 // ---- the tables ------------------------------------------------------------------
 
 /** \`text\` as a literal of SQL: in quotes, a quote in it doubled. */
@@ -50317,6 +50134,8 @@ function preferActive(list, key) {
 
 const packages = new Map(rows.tadir.map((row) => [cell(row, 'OBJ_NAME'), cell(row, 'DEVCLASS')]));
 const kinds = preferActive(rows.header, 'ENHNAME');
+/** The implementations not asked for, counted by package. */
+const leftOut = {};
 const programs = names.map((program) => {
   const points = rows.inx.filter((row) => cell(row, 'PROGRAMNAME') === program);
   const seen = new Set();
@@ -50328,7 +50147,12 @@ const programs = names.map((program) => {
     if (seen.has(\`\${enhancement} \${point}\`)) continue;
     seen.add(\`\${enhancement} \${point}\`);
     const own = { enhancement };
-    if (packages.has(enhancement)) own.package = packages.get(enhancement);
+    const home = packages.get(enhancement);
+    if (!isWanted(home)) {
+      leftOut[home] = (leftOut[home] ?? 0) + 1;
+      continue;
+    }
+    if (home !== undefined) own.package = home;
     const kind = cell(kinds.get(enhancement), 'ENHTOOLTYPE');
     if (kind !== '') own.kind = kind;
     own.point = point;
@@ -50357,13 +50181,184 @@ const programs = names.map((program) => {
   return { program, implementations, exits };
 });
 // Where a read is short, a program without a row may still have one.
-const absent = short.length === 0 ? programs.filter((each) => each.implementations.length === 0 && each.exits.length === 0).map((each) => each.program) : [];
-return stored({
+const absent = short.length === 0 ? programs.filter((each) => each.exits.length === 0 && !rows.inx.some((row) => cell(row, 'PROGRAMNAME') === each.program)).map((each) => each.program) : [];
+return answered({
   programs,
+  ...(Object.keys(leftOut).length === 0 ? {} : { left_out: leftOut }),
   ...(absent.length === 0 ? {} : { absent }),
   ...(short.length === 0 ? {} : { incomplete: short }),
   routes: ['sql'],
 });
+`,
+  },
+  {
+    group: 'workaround',
+    set: 'compact',
+    name: 'read-program-includes',
+    code: `/**
+ * @script read-program-includes
+ * @description Reads the includes of a program, every level, from SAP's program index in one SQL
+ * read: their number, their count by the start of the name, and the names; returns { summary, data }.
+ * @input {
+ *   "type": "object",
+ *   "description": "Reads the includes of a program from SAP's program index (D010INC) with one SQL read where the server serves it (--enable-data-tools; else it says so and reads nothing): every include the active program was generated with, down to the last, whatever include names it. It says which includes there are, not where each is included, and an include not yet activated into the program is not there. The index also names, for the same program, what is no include of its own: parts of class pools and of enhancement implementations, type groups and system entries; those are counted, not listed. Creates nothing.",
+ *   "properties": {
+ *     "program": {"type": "string", "description": "The main program, by name: a module pool, a report, a function group's SAPL program."}
+ *   },
+ *   "required": ["program"]
+ * }
+ * @output {
+ *   "type": "object",
+ *   "description": "JSON { summary, data }; summary: incomplete, first, only when the SQL read served fewer rows than SAP counts, and the list is then not all there is; routes; program; includes the number of includes; by_start the includes counted by the first six characters of their names, a start fewer than five share under others; not_includes the other entries of the index, counted: parts (of class pools and enhancement implementations), type_groups, system; absent true where the index names nothing for the program: SAP knows no such active program, or it includes nothing. data: { includes } the names, in order.",
+ *   "properties": {
+ *     "summary": {
+ *       "type": "object",
+ *       "properties": {
+ *         "incomplete": {"type": "array"},
+ *         "routes": {"type": "array", "items": {"enum": ["sql"]}},
+ *         "program": {"type": "string"},
+ *         "absent": {"type": "boolean"},
+ *         "includes": {"type": "integer"},
+ *         "by_start": {"type": "object"},
+ *         "not_includes": {"type": "object"}
+ *       },
+ *       "required": ["routes", "program", "includes"]
+ *     },
+ *     "data": {"type": "object", "properties": {"includes": {"type": "array", "items": {"type": "string"}}}, "required": ["includes"]}
+ *   },
+ *   "required": ["summary", "data"]
+ * }
+ * @purpose Lists every include of a program, with their number and their count by the start of the name.
+ * @calls HandlerGetData
+ * @route sql: tool HandlerGetData
+ * @kind onprem
+ * @needs datapreview/freestyle
+ * @tables D010INC
+ * @set compact
+ * @group workaround
+ */
+
+/** Whether \`text\` holds only upper-case letters, digits, \`_\`, \`/\` and \`$\`, at most \`most\`, and is not empty. */
+function plainName(text, most) {
+  if (text === '' || text.length > most) return false;
+  for (const character of text) {
+    const letter = character >= 'A' && character <= 'Z';
+    const digit = character >= '0' && character <= '9';
+    if (!letter && !digit && character !== '_' && character !== '/' && character !== '$') return false;
+  }
+  return true;
+}
+
+/** The error of a read with no way here: what it needs, and each way it could take. */
+function lacking(need, ways) {
+  return new Error(\`\${need}: this read needs \${ways.join(', or ')}; none is there, so nothing was read and nothing was created\`);
+}
+
+// ---- calls -----------------------------------------------------------------
+
+function textOf(answer) {
+  return answer.content
+    .filter((entry) => entry.type === 'text')
+    .map((entry) => entry.text)
+    .join('\\n');
+}
+
+/** The largest row count SAP's SQL read accepts. */
+const MOST_ROWS = 2147483646;
+
+/** What an SQL read answered: its rows and the count SAP gave, or, where it answered no table, the words of the refusal. */
+function tableOf(answer) {
+  const text = textOf(answer);
+  const refused = (words) => ({ refused: words.split('\\n').join(' ').trim() });
+  if (answer.isError) return refused(text);
+  const structured = answer.structuredContent?.answer;
+  if (structured !== undefined && structured.kind !== 'unstructured') {
+    return structured.kind === 'answer' ? structured.data : refused(JSON.stringify(structured.errors ?? structured));
+  }
+  return text.startsWith('{') ? JSON.parse(text) : refused(text);
+}
+
+/**
+ * The rows of an SQL read, or \`refused\` with the words where the server
+ * serves no SQL read or its first answer is an error. It asks for \`expected\`
+ * rows and, when there are more than came, reads once more for all of them.
+ * What came is kept: a later read that is refused or brings fewer rows
+ * takes nothing away, and a count SAP gave holds whatever a later read
+ * counts. The rows are all there are only when a read shows it; where none
+ * does, \`incomplete\` says so, \`what\` naming what was read.
+ */
+async function sqlRows(sql, expected, key, what) {
+  let rows = Math.min(Math.max(1, expected), MOST_ROWS);
+  let highest;
+  let best;
+  for (;;) {
+    const answer = await mcp.call('HandlerGetData', { sql_query: sql, max_rows: rows, detail: 'medium' }, { session: key ?? 0 });
+    const table = tableOf(answer);
+    if (table.refused !== undefined && best === undefined) return { refused: \`\${what}: the read was refused: \${table.refused}\` };
+    const listed = table.rows ?? [];
+    const fewer = best !== undefined && listed.length < best.length;
+    if (!fewer) best = listed;
+    if (typeof table.total_rows === 'number') highest = Math.max(table.total_rows, highest ?? 0);
+    const shown = table.refused === undefined && !fewer && (highest === undefined ? listed.length < rows : highest <= listed.length);
+    if (shown || highest === best.length) return { rows: best };
+    const all = Math.min(highest ?? rows * 2, MOST_ROWS);
+    if (table.refused !== undefined || fewer || all <= rows) {
+      const of = highest > best.length ? \`\${best.length} of the \${highest} rows SAP counts were read\` : \`only the first \${best.length} rows were read\`;
+      const refusal = table.refused === undefined ? '' : \`; the read of the rest was refused: \${table.refused}\`;
+      return { rows: best, incomplete: \`\${what}: \${of}\${refusal}\` };
+    }
+    rows = all;
+  }
+}
+
+/** A field of an SQL row, as text without its trailing blanks. */
+function cell(row, name) {
+  return String(row?.[name] ?? row?.[name.toLowerCase()] ?? '').trimEnd();
+}
+
+const program = String(args.program ?? '').trim().toUpperCase();
+if (!plainName(program, 40)) throw new Error('program must be a program name: letters, digits, _, / and $, at most 40');
+
+const read = await sqlRows(\`SELECT include FROM d010inc WHERE master = '\${program}'\`, 5000, 0, 'the includes (D010INC)');
+if (read.refused !== undefined) {
+  throw lacking('the program index (D010INC)', [\`the SQL read (HandlerGetData: start the server with --enable-data-tools; \${read.refused})\`]);
+}
+
+/**
+ * What an entry of the index is: a part of a class pool or an enhancement
+ * (its owner's name filled to 30 characters, then its kind), a type group, a
+ * system entry, else an include, whose name has 30 characters at most.
+ */
+function kindOf(name) {
+  if (name.startsWith('<SYS')) return 'system';
+  if (name.startsWith('%_C')) return 'type_groups';
+  return name.length > 30 ? 'parts' : 'include';
+}
+
+const includes = [];
+const notIncludes = {};
+for (const name of new Set(read.rows.map((row) => cell(row, 'INCLUDE')))) {
+  const kind = kindOf(name);
+  if (kind === 'include') includes.push(name);
+  else notIncludes[kind] = (notIncludes[kind] ?? 0) + 1;
+}
+includes.sort();
+const starts = new Map();
+for (const name of includes) starts.set(name.slice(0, 6), (starts.get(name.slice(0, 6)) ?? 0) + 1);
+const byStart = Object.fromEntries([...starts].filter(([, count]) => count >= 5));
+const others = [...starts.values()].filter((count) => count < 5).reduce((sum, count) => sum + count, 0);
+return {
+  summary: {
+    ...(read.incomplete === undefined ? {} : { incomplete: [read.incomplete] }),
+    routes: ['sql'],
+    program,
+    ...(read.rows.length === 0 && read.incomplete === undefined ? { absent: true } : {}),
+    includes: includes.length,
+    ...(starts.size === 0 ? {} : { by_start: { ...byStart, ...(others === 0 ? {} : { others }) } }),
+    ...(Object.keys(notIncludes).length === 0 ? {} : { not_includes: notIncludes }),
+  },
+  data: { includes },
+};
 `,
   },
   {
@@ -53848,8 +53843,7 @@ return action === 'read' ? readScreens() : writeScreen();
  * @script search-exit-callers-in-source
  * @description Searches the source of a customer exit's program, every include of it, for the
  * calls of the exit, which SAP's cross-reference index can miss: a heavy operation, minutes on a
- * large program, run only after the user confirmed it; stores each exit in a session resource,
- * returns the index and counts.
+ * large program, run only after the user confirmed it; returns { summary, data }.
  * @input {
  *   "type": "object",
  *   "description": "A heavy operation: ask the user for confirmation before running it. It reads every include of each program, so a large program takes minutes (about five for SAPMM06E, measured on premise). For each customer exit (EXIT_<program>_<number>) it searches its program's source (HandlerSearch search_source: the program, or a SAPL program's function group, with every include its source names) for CALL CUSTOMER-FUNCTION '<number>', one search per program, and answers each include whose statement names the exit's number, a comment left out. Use it where read-callers.js or read-enhancements.js, which read SAP's cross-reference index alone, answer no caller of an exit, or to check what the index answered: the index does not always record a CALL CUSTOMER-FUNCTION (measured on premise). Creates nothing.",
@@ -53860,23 +53854,24 @@ return action === 'read' ? readScreens() : writeScreen();
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { exits: [{ exit, program, callers: [{ include, programs }] }], absent?, incomplete? }: each exit asked for, with its program and each include whose source calls it by CALL CUSTOMER-FUNCTION, with the program it was searched in; absent names each exit whose program's source was searched whole and holds no call of it; incomplete is there only when a search was refused or left a source unread, a line for each such search, and the result is then not all there is. It is stored unit by unit, each exit a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with HandlerResource read; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+ *   "description": "JSON { summary, data }; data holds exits, summary the rest with the length of each list under its name, what is incomplete first. Together they are { exits: [{ exit, program, callers: [{ include, programs }] }], absent?, incomplete? }: each exit asked for, with its program and each include whose source calls it by CALL CUSTOMER-FUNCTION, with the program it was searched in; absent names each exit whose program's source was searched whole and holds no call of it; incomplete is there only when a search was refused or left a source unread, a line for each such search, and the result is then not all there is.",
  *   "properties": {
- *     "routes": {"type": "array", "items": {"enum": ["adt"]}},
- *     "stored_in": {"type": "string"},
- *     "resources": {"type": "array"},
- *     "next": {"type": "array"},
- *     "counts": {"type": "object"},
- *     "stored": {"type": "integer"},
- *     "refused": {"type": "array"},
- *     "absent": {"type": "array"},
- *     "incomplete": {"type": "array"}
+ *     "summary": {
+ *       "type": "object",
+ *       "properties": {
+ *         "routes": {"type": "array", "items": {"enum": ["adt"]}},
+ *         "absent": {"type": "array"},
+ *         "incomplete": {"type": "array"},
+ *         "exits": {"type": "integer"}
+ *       },
+ *       "required": ["routes"]
+ *     },
+ *     "data": {"type": "object"}
  *   },
- *   "required": ["routes", "stored_in", "resources", "next", "counts", "stored"]
+ *   "required": ["summary", "data"]
  * }
  * @purpose Searches a customer exit's program source, every include, for its CALL CUSTOMER-FUNCTION calls: a heavy operation, run only after asking the user.
  * @calls HandlerSearch search_source
- * @calls HandlerResource write
  * @route adt: tool HandlerSearch
  * @kind onprem
  * @set compact
@@ -53885,110 +53880,25 @@ return action === 'read' ? readScreens() : writeScreen();
 
 // ---- the answer ------------------------------------------------------------
 
-/** The script, as its resources' descriptions name it. */
-const SCRIPT = 'search-exit-callers-in-source';
-
-/** The units the result is stored in: one customer exit's callers, each. */
-const UNITS = {
-  exits: {
-    list: true,
-    unit: (exit) => \`FUNC \${exit.exit}\`,
-    holds: (exit) => \`the calls of customer exit \${exit.exit} in the source of \${exit.program}: \${exit.callers.length} includes\`,
-  },
-};
+/** The lists of the result, which \`data\` holds. */
+const LISTS = ['exits'];
 
 /**
- * The answer (the library README, "What a script answers"): the result
- * stored unit by unit, each unit of \`UNITS\` (a member of a list field, or a
- * whole field) a session resource of its own, so a broad read is never
- * refused whole by the store's bound of one resource; and an index of the
- * units, each with its resource's URI and a line saying what it holds. The
- * model is answered the index, the counts and the run's facts (its routes,
- * the helper class). A unit the store refuses alone is named in \`refused\`
- * with the store's words, and the others are stored; an index the store
- * refuses whole is stored in halves until each part is taken.
+ * The answer (the library README, "What a script answers"): \`data\` the
+ * lists, \`summary\` what the reads left out first, then the run's facts and
+ * the length of each list. The run places it by its size.
  */
-async function stored(result) {
-  const facts = {};
-  const counts = {};
-  const units = [];
+function answered({ incomplete, ...result }) {
+  const summary = { ...(incomplete === undefined ? {} : { incomplete }) };
+  const data = {};
   for (const [field, value] of Object.entries(result)) {
-    const kind = UNITS[field];
-    if (kind === undefined) {
-      if (value !== undefined) facts[field] = value;
-    } else if (kind.list) {
-      counts[field] = value.length;
-      for (const member of value) units.push({ of: field, unit: kind.unit(member), holds: kind.holds(member), value: member });
-    } else if (value !== undefined) {
-      units.push({ of: field, unit: kind.unit(value), holds: kind.holds(value), value });
-    }
+    if (LISTS.includes(field)) {
+      data[field] = value;
+      summary[field] = value.length;
+    } else if (value !== undefined) summary[field] = value;
   }
-  const entries = new Array(units.length);
-  let next = 0;
-  const lane = async (key) => {
-    while (next < units.length) {
-      const at = next;
-      next += 1;
-      const unit = units[at];
-      const written = await writeResource(JSON.stringify(unit.value), \`\${SCRIPT} / \${unit.holds}\`, key);
-      entries[at] = { of: unit.of, unit: unit.unit, holds: unit.holds, ...written };
-    }
-  };
-  const lanes = [];
-  for (let key = 0; key < Math.min(mcp.parallelCalls, units.length); key += 1) lanes.push(lane(key));
-  await Promise.all(lanes);
-  const refused = entries.filter((entry) => entry.refused !== undefined).map((entry) => ({ of: entry.of, unit: entry.unit, refused: entry.refused }));
-  const parts = await indexParts(entries, { script: SCRIPT, ...facts, counts });
-  return {
-    ...facts,
-    counts,
-    stored: entries.length - refused.length,
-    ...(refused.length > 0 ? { refused } : {}),
-    stored_in: \`Stored in \${entries.length - refused.length + parts.length} resources of this session; read \${parts[0].uri} first.\`,
-    resources: parts,
-    next: parts.map((part) => ({ read: part.uri, for: \`the units it lists, each with the URI of the resource holding it: read the ones you need with HandlerResource read\` })),
-  };
+  return { summary, data };
 }
-
-/**
- * Writes the index of \`entries\` with \`head\` as one resource, or, when the
- * store refuses it whole, its two halves the same way: the parts in order,
- * each \`{ uri, holds }\`. A single entry the store refuses is an error.
- */
-async function indexParts(entries, head, first = 0) {
-  const last = first + entries.length;
-  const span = entries.length === 0 ? 'no unit' : \`units \${first + 1} to \${last}\`;
-  const holds = \`the index of \${SCRIPT}'s result, \${span}: each unit with what it holds and the URI of its resource, or why the store refused it\`;
-  const written = await writeResource(JSON.stringify({ ...head, first: first + 1, last, units: entries }), \`\${SCRIPT} / \${holds}\`, 0);
-  if (written.uri !== undefined) return [{ uri: written.uri, holds }];
-  if (entries.length < 2) throw new Error(\`HandlerResource write refused the index of \${SCRIPT}'s result: \${written.refused}\`);
-  const half = Math.ceil(entries.length / 2);
-  return [...(await indexParts(entries.slice(0, half), head, first)), ...(await indexParts(entries.slice(half), head, first + half))];
-}
-
-/**
- * Writes \`text\` as a session resource: \`{ uri }\`, or \`{ refused }\` with the
- * store's words when the store refuses it for its bound of one resource
- * (\`resource_too_large\`, the consumer's to raise). Any other refusal is an
- * error.
- */
-async function writeResource(text, description, key) {
-  const answer = await mcp.call('HandlerResource', { action: 'write', kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
-  const words = answer.content
-    .filter((entry) => entry.type === 'text')
-    .map((entry) => entry.text)
-    .join('\\n');
-  if (!answer.isError) return { uri: JSON.parse(words).uri };
-  const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
-  if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
-  throw new Error(\`HandlerResource write: \${words}\`);
-}
-
-/** \`text\` on one line: its line breaks as blanks. */
-function oneLine(text) {
-  return String(text).split('\\r').join(' ').split('\\n').join(' ');
-}
-
 
 /** Whether \`text\` holds only upper-case letters, digits, \`_\`, \`/\` and \`$\`, at most \`most\`, and is not empty. */
 function plainName(text, most) {
@@ -54122,7 +54032,7 @@ const exits = asked.map((name) => {
   return { exit: name, program, callers: [...callers.get(name)].sort().map((include) => ({ include, programs: [program] })) };
 });
 const absent = exits.filter((exit) => exit.callers.length === 0 && searched.has(exit.program)).map((exit) => exit.exit);
-return stored({
+return answered({
   exits,
   ...(absent.length === 0 ? {} : { absent }),
   ...(short.length === 0 ? {} : { incomplete: short }),
@@ -54484,8 +54394,13 @@ before running it.
 Answers: every enhancement of a program — the enhancement implementations hooked into it, explicit
 and implicit, with their packages, and its customer exits with their projects — from SAP's tables
 (\`ENHINCINX\`, \`MODSAP\`) in a few SQL reads, where ADT reads a program's enhancements only include by
-include (minutes for a large module pool). BAdI calls are in the source: search the includes for
-them.
+include (minutes for a large module pool). \`packages\` keeps the implementations of some packages, the
+others counted. BAdI calls are in the source: search the includes for them.
+
+## read-program-includes
+
+Answers: which includes a program has, every level — how many, how many by the start of the name, and
+every name — from SAP's program index (\`D010INC\`) in one SQL read.
 
 ## abapgit-branch-info
 

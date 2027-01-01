@@ -725,7 +725,7 @@ describe('the abapGit tools: failures', () => {
     }
   });
 
-  it("UnlinkAbapGitRepo sends no git credential and keeps the ordinary ADT error: SAP's refusal body is its raw_body", async () => {
+  it("UnlinkAbapGitRepo sends no git credential and keeps the ordinary ADT error: SAP's plain text, no message read out of it, is its raw_body", async () => {
     const sapText = 'Repository could not be unlinked';
     const { text, result } = await run(
       (context) =>

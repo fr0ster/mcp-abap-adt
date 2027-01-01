@@ -37,6 +37,7 @@ import { HandlerExporter } from '../../../lib/handlers/HandlerExporter';
 import type { JsonObject } from '../../../lib/json';
 import { ownedConnections } from '../../../lib/ownedConnections';
 import { runWithRequestSignal } from '../../../lib/requestSignal';
+import { withAnswerData } from '../../../lib/scriptRuns/answerData';
 import {
   scriptArgumentWords,
   scriptExcludedWords,
@@ -343,6 +344,8 @@ const REFUSING_WORDS = 'interfaces are not for scripts here';
 const MINE: ScriptToolAnswer = {
   content: [{ type: 'text', text: 'the embedder answered' }],
 };
+/** `MINE` as a script reads it. */
+const MINE_READ: ScriptToolAnswer = withAnswerData(MINE);
 const MINE_REFUSED: ScriptToolAnswer = {
   content: [{ type: 'text', text: 'the embedder refused: no such object' }],
   isError: true,
@@ -454,7 +457,7 @@ const ROWS: readonly Row[] = [
   {
     what: 'an embedder tool: its answer as given, the strategy not asked',
     calls: [['Mine', { object: 'ZCL_ONE' }]],
-    expected: () => [MINE],
+    expected: () => [MINE_READ],
     admitted: [],
   },
   {
@@ -659,12 +662,12 @@ describe('an embedder tool that starts a run', () => {
         assert.ok(started !== undefined && 'document' in started, path);
         assert.equal(started.document.state, 'running', path);
         assert.deepEqual(refused, { refused: 'script_run_limit' }, path);
-        assert.deepEqual(first, {
-          content: [{ type: 'text', text: JSON.stringify(started) }],
-        });
-        assert.deepEqual(second, {
-          content: [{ type: 'text', text: JSON.stringify(refused) }],
-        });
+        assert.deepEqual(first.content, [
+          { type: 'text', text: JSON.stringify(started) },
+        ]);
+        assert.deepEqual(second.content, [
+          { type: 'text', text: JSON.stringify(refused) },
+        ]);
         assert.equal(s.store.inner.list(on.key()).length, 16);
         // The outer run goes on: it reads as running.
         assert.equal((await runOf(on, outer.handle)).state, 'running', path);
@@ -1066,9 +1069,10 @@ describe('each run reaches the embedder tools its own start offered, through its
     };
   }
 
-  const ran = (who: string, name: string): ScriptToolAnswer => ({
-    content: [{ type: 'text', text: `${who} ran ${name}` }],
-  });
+  const ran = (who: string, name: string): ScriptToolAnswer =>
+    withAnswerData({
+      content: [{ type: 'text', text: `${who} ran ${name}` }],
+    });
   const notOffered = (name: string): ScriptToolAnswer =>
     refusal(`${name} is not a tool of this channel; nothing was sent`);
 

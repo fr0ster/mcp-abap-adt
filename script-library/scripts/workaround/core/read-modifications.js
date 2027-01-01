@@ -22,12 +22,13 @@
  *       "properties": {
  *         "routes": {"type": "array", "items": {"enum": ["sql"]}},
  *         "absent": {"type": "array"},
+ *         "changes": {"type": "integer"},
  *         "note_corrections": {"type": "integer"},
  *         "without_request": {"type": "integer"},
  *         "incomplete": {"type": "array"},
  *         "objects": {"type": "integer"}
  *       },
- *       "required": ["routes", "note_corrections", "without_request", "objects"]
+ *       "required": ["routes", "changes", "note_corrections", "without_request", "objects"]
  *     },
  *     "data": {"type": "array"}
  *   },
@@ -300,6 +301,7 @@ const objects = objectsOf([...once.values()]);
 return answerOf({
   objects,
   ...(absent.length === 0 ? {} : { absent }),
+  changes: objects.reduce((sum, object) => sum + object.changes.length, 0),
   note_corrections: objects.reduce((sum, object) => sum + object.note_corrections, 0),
   without_request: objects.reduce((sum, object) => sum + object.changes.filter((change) => change.request === undefined).length, 0),
   ...(short.length === 0 ? {} : { incomplete: short }),

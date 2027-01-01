@@ -9255,6 +9255,7 @@ for (const set of SETS) {
           },
         ],
         absent: ['ZNONE'],
+        changes: 3,
         note_corrections: 1,
         without_request: 1,
       });
@@ -10212,6 +10213,8 @@ const ENHANCEMENT_TABLES: Readonly<Record<string, JsonObject[]>> = {
       IMP_CLASS: 'ZCL_IM_OFF',
     },
   ],
+  // ZIMP_OFF has no directory entry: no package is said.
+  TADIR: [{ OBJ_NAME: 'ZIMP_ON', DEVCLASS: 'ZPACKAGE' }],
   MODSAP: [{ NAME: 'V45A0001', MEMBER: 'EXIT_SAPMV45A_001' }],
   MODACT: [
     { NAME: 'ZPROJ_OLD', MEMBER: 'V45A0001' },
@@ -10252,6 +10255,7 @@ function helperOutput(tables: Readonly<Record<string, JsonObject[]>>): string {
     SXC_EXIT: 'sxc_exit',
     SXC_ATTR: 'sxc_attr',
     SXC_CLASS: 'sxc_class',
+    TADIR: 'tadir',
     MODSAP: 'modsap',
     MODACT: 'modact',
     MODATTR: 'modattr',
@@ -10403,7 +10407,12 @@ const TABLE_ANSWER = {
       multiple_use: true,
       implementations: [
         { implementation: 'ZIMP_OFF', class: 'ZCL_IM_OFF', active: false },
-        { implementation: 'ZIMP_ON', class: 'ZCL_IM_ON', active: true },
+        {
+          implementation: 'ZIMP_ON',
+          class: 'ZCL_IM_ON',
+          package: 'ZPACKAGE',
+          active: true,
+        },
       ],
     },
   ],

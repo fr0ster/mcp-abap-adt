@@ -1815,7 +1815,8 @@ development's modification: they are counted apart, per object and in all.
 - At least one of the three; given together, the answer holds what any of them finds, a change once.
 - Example: `{ objects: ['SAPMV45A'] }`, or `{ requests: ['<request>'] }`.
 
-`summary` is `{ incomplete?, absent?, note_corrections, without_request, routes, objects }` (`objects`
+`summary` is `{ incomplete?, absent?, changes, note_corrections, without_request, routes, objects }` (`changes`
+the number of changes of all objects, `objects`
 their count), `data` the changed objects: each `{ object_type, object, changes, note_corrections }`, each change `{ part_type, part, element_type?,
 element?, operation, main_program?, include?, user, date, time, request?, attributes? }` by date
 and time — `part_type` and `part` the part changed (`REPS` an include, `METH` a method, `DYNP` a
@@ -1901,7 +1902,7 @@ read, else by a temporary class; `routes` names the ways that gave it:
   interface or its where-used list not read), its spot from `BADI_SPOT` and the implementations
   `BADI_IMPL` holds, all active — its inactive ones, which only ADT lists, are the gap
   `inactive_unknown`. A classic BAdI from `SXS_ATTR`, `SXS_INTER`, `SXC_EXIT`, `SXC_ATTR` and
-  `SXC_CLASS`, with ADT's classes beside where the tables give the interface ADT read; a customer
+  `SXC_CLASS`, the package of each implementation from `TADIR`, with ADT's classes beside where the tables give the interface ADT read; a customer
   exit from `MODSAP`, `MODACT` and `MODATTR` (a project is active where its status is `A`), and who
   calls it from SAP's cross-reference index (`CROSS`, type `F`) with the programs of each calling
   include (`D010INC`), as `read-callers` reads them, beside its group and includes.
@@ -1930,7 +1931,8 @@ It returns `{ callers_from?, routes, badis, classic, functions, absent?, gaps?, 
 delete_failed? }`: each new BAdI `{ badi, spot?, interface?, single_use?, default_class?,
 implementations }`, each implementation `{ implementation, enhancement, class?, default?, active? }`;
 each classic one `{ badi, interface?, interface_by?, multiple_use?, filter_type?, internal?,
-migrated_to?, implementations? | classes?, example_classes? }`; each customer exit `{ function, enhancement?,
+migrated_to?, implementations? | classes?, example_classes? }`, each implementation
+`{ implementation, class?, package?, active }`; each customer exit `{ function, enhancement?,
 projects?, callers? | function_group?, includes? }`, each caller `{ include, programs }` (the
 programs that include it, the include itself where none does), each include `{ include, lines?,
 created? }`. `gaps` names each thing not known, `{ target, code,

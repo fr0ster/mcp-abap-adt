@@ -169,6 +169,7 @@ for (const set of SETS) {
         }),
       );
       assert.deepEqual(answer.summary, {
+        changes: 1,
         note_corrections: 0,
         without_request: 0,
         routes: ['sql'],

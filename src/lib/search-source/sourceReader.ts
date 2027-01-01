@@ -29,6 +29,7 @@ import { carryingFailure } from '../strategies/step';
 import type { EnumeratedObject, ScanObjectType } from './packageEnumerator';
 import { ENVELOPE_DUMPED, readAlone } from './readAlone';
 import {
+  dumpedOverRfc,
   endsTheSearch,
   envelopeFailure,
   failedRead,
@@ -888,10 +889,11 @@ async function perform(deps: SourceReader, read: Read): Promise<PhaseAnswer> {
 /**
  * Every read of `reads` in ADT batch envelopes (`runPhase`), each through
  * the source reader over the phase's batch connection; the answers added to
- * `answers`. The reads of an envelope SAP answered with a 500 are asked again
- * by themselves, at most `inFlight` at once, and the envelopes after it are
- * sent: one source SAP dumps on does not hide the others. A credential
- * failure ends the call, thrown, before any answer is added.
+ * `answers`. The reads of an envelope SAP dumped on (a 500; over RFC the
+ * SDK's return code) are asked again by themselves, at most `inFlight` at
+ * once, and the envelopes after it are sent: one source SAP dumps on does
+ * not hide the others. A credential failure ends the call, thrown, before
+ * any answer is added.
  */
 export async function readSourcesInPhase(
   ctx: HandlerContext,
@@ -939,7 +941,9 @@ export async function readSourcesInPhase(
   }
   // A failed envelope is decided here, once: its parts never reach the
   // per-read classification.
-  if (envelope.outer !== ENVELOPE_DUMPED || endsTheSearch(envelope.error)) {
+  const dumped =
+    envelope.outer === ENVELOPE_DUMPED || dumpedOverRfc(envelope.error);
+  if (!dumped || endsTheSearch(envelope.error)) {
     envelopeFailure(envelope.error);
   }
   const from = envelope.from ?? 0;

@@ -11,6 +11,7 @@
  * decided (a cached or replayed read) is never classified or asked about
  * again. This is the one module that reads a read failure's kind.
  */
+import type { RfcReturnCodeName } from '@mcp-abap-adt/interfaces-adt-connection';
 import { isCredentialFailure } from '../answer';
 import { failureOf, readOwn } from '../auth/failures';
 import { readExceptionRefusal } from '../readings';
@@ -102,12 +103,26 @@ function statusOf(response: unknown): number | undefined {
     : undefined;
 }
 
+/** What the RFC SDK calls a call that ended in an ABAP dump. */
+const RFC_DUMP: RfcReturnCodeName = 'RFC_ABAP_RUNTIME_FAILURE';
+
+/**
+ * Whether `failure`, carried or raw, is a dump of the request over RFC: the
+ * call ends with the SDK's return code there, where HTTP answers a `500`.
+ */
+export function dumpedOverRfc(failure: unknown): boolean {
+  const rfc = methodFailureOf(failure)?.rfc ?? readOwn(failure, 'rfc');
+  return readOwn(rfc, 'codeString') === RFC_DUMP;
+}
+
 /**
  * Whether `failure` is SAP's answer: it carries a response with an integer
  * status, whatever its origin — answered and carried, or a raw transport
- * failure — or it is an ADT failure of origin `refusal`.
+ * failure —, it is a dump over RFC, or it is an ADT failure of origin
+ * `refusal`.
  */
 function isSapAnswer(failure: unknown): boolean {
+  if (dumpedOverRfc(failure)) return true;
   const carried = methodFailureOf(failure);
   if (carried !== undefined) {
     return (

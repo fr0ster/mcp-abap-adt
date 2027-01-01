@@ -302,6 +302,58 @@ describe('SearchSource on internal batches', () => {
     ]);
   });
 
+  /** A call the RFC SDK failed with `codeString`: no response, its fields under `rfc`. */
+  const rfcFailure = (codeString: string) =>
+    Object.assign(
+      new Error(`RFC call to SADT_REST_RFC_ENDPOINT failed: ${codeString}`),
+      { rfc: { key: 'KEY', group: 4, code: 3, codeString } },
+    );
+
+  /** Over RFC: any request that reads ZPROG_A, in an envelope or alone, fails with `codeString`. */
+  const failingOverRfcOnA = (codeString: string) => {
+    const fake = system(
+      {},
+      {
+        envelope: (parts) => {
+          if (parts.some((part) => keyOf(part.url) === 'PROGRAM ZPROG_A')) {
+            throw rfcFailure(codeString);
+          }
+        },
+      },
+    );
+    fake.answerRequests((request, previous) =>
+      !request.url.endsWith('/batch') &&
+      keyOf(request.url, request.params) === 'PROGRAM ZPROG_A'
+        ? Promise.reject(rfcFailure(codeString))
+        : previous(request),
+    );
+    return fake;
+  };
+
+  it('a dump over RFC, which has no status: the one it dumps on named, the others found', async () => {
+    const result = await search(failingOverRfcOnA('RFC_ABAP_RUNTIME_FAILURE'));
+    assert.equal(isError(result), false);
+    assert.deepStrictEqual(hitNames(result), [
+      'ZPROG_O/ZPROG_O',
+      'LZFG_ATOP@ZFG_A',
+      'Z_FM_A@ZFG_A',
+      'ZCL_A/ZCL_A',
+    ]);
+    const unread = payloadOf(result).unread as { object_name: string }[];
+    assert.deepStrictEqual(
+      unread.map((each) => each.object_name),
+      ['ZPROG_A'],
+    );
+  });
+
+  it('another RFC failure fails the call, nothing read again', async () => {
+    const fake = failingOverRfcOnA('RFC_COMMUNICATION_FAILURE');
+    assert.equal(isError(await search(fake)), true);
+    assert.ok(
+      !fake.directs.some((r) => keyOf(r.url, r.params) === 'PROGRAM ZPROG_A'),
+    );
+  });
+
   it('an envelope refused with another status fails the call, nothing read again', async () => {
     const fake = system(
       {},

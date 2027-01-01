@@ -37,7 +37,12 @@ import {
 } from './port.js';
 import { matchesQuery } from './providers.js';
 import type { ProviderView } from './providerView.js';
-import { FIND_SCRIPT, findScript, scriptsMatching } from './scriptTools.js';
+import {
+  FIND_SCRIPT,
+  findScript,
+  scriptsMatching,
+  scriptsNearest,
+} from './scriptTools.js';
 
 export const FIND_GUIDE = 'FindGuide';
 export { FIND_SCRIPT };
@@ -638,13 +643,19 @@ export function findTool(
               );
               return task === undefined ? [] : answered(card, undefined, task);
             });
-      const ready =
+      const named =
         query === undefined || query.trim() === ''
           ? []
-          : scriptsMatching(scripts, query).map(({ uri, header }) => ({
-              uri,
-              does: header.description,
-            }));
+          : scriptsMatching(scripts, query);
+      // No tool has the words and no script has them all: the nearest scripts.
+      const found =
+        named.length === 0 && own.length === 0 && query !== undefined
+          ? scriptsNearest(scripts, query)
+          : named;
+      const ready = found.map(({ uri, header }) => ({
+        uri,
+        does: header.description,
+      }));
       return jsonAnswer({
         ...(ready.length === 0 ? {} : { scripts: ready }),
         matches,

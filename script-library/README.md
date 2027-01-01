@@ -241,8 +241,9 @@ names, on the allow list of the run's RFC destination) or `temporary-class` (the
 temporary objects, and `@calls` names the class create and delete tools); `when` names the case the
 route serves. Its catalog block and `FindScript` (compact: `HandlerScript` `find`) carry the **Here** line, built from the server's
 view (`hereWords`): the routes this server gives, up to the first that serves every case, each with
-what a run does — "reads only, with T / over RFC with M", or "creates a temporary class in $TMP
-under the prefix ZCL_TMP_, runs it to read, and deletes it at the end" (`view.temporaryObjects`, the
+what a run does — "reads only, with T / over RFC with M", or "reads through a temporary
+class of its own, which this server's settings allow, and leaves every existing object as it is: creates it in
+$TMP under the prefix ZCL_TMP_, runs it, and deletes it at the end" (`view.temporaryObjects`, the
 package and prefix the server states). Where the server gives none, the script is not listed
 (`noRouteRuns`), nor its prompt offered: a script none of whose routes runs here is hidden (owner,
 2026-12-23). A script whose routes need only the tools it calls gets no Here line and is not judged by routes.

@@ -174,6 +174,32 @@ function distinctWords(query: string): readonly string[] {
 }
 
 /**
+ * The scripts of `scripts` nearest to `query` where none has all its words
+ * ({@link scriptsMatching}): those with the most of them, two at least, so
+ * one common word names no script.
+ */
+export function scriptsNearest(
+  scripts: readonly LibraryScriptInterface[],
+  query: string,
+): readonly LibraryScriptInterface[] {
+  const ranked = rankedByWords(
+    scripts.map((script) => ({
+      script,
+      uri: script.uri.toLowerCase(),
+      words:
+        `${script.purpose ?? ''} ${script.header.description}`.toLowerCase(),
+    })),
+    distinctWords(query),
+  );
+  const most = ranked[0]?.held ?? 0;
+  return most < 2
+    ? []
+    : ranked
+        .filter(({ held }) => held === most)
+        .map(({ candidate }) => candidate.script);
+}
+
+/**
  * FindScript over `scripts`, and over the own scripts where `own`; none
  * where the model is served no run by URI, or there can be no script.
  */

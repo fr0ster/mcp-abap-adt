@@ -408,7 +408,7 @@ describe('what a run of a script does on this server', () => {
     const here = hereWords(header.routes, view);
     assert.equal(
       here,
-      'Here for read, it creates a temporary class in $TMP under the prefix ZCL_TMP_, runs it to read, and deletes it at the end; for write, it changes the system through a temporary class (w): creates it in $TMP under the prefix ZCL_TMP_, runs it, and deletes it at the end.',
+      "Here for read, it reads through a temporary class of its own, which this server's settings allow, and leaves every existing object as it is: creates it in $TMP under the prefix ZCL_TMP_, runs it, and deletes it at the end; for write, it changes the system through a temporary class (w): creates it in $TMP under the prefix ZCL_TMP_, runs it, and deletes it at the end.",
     );
     assert.deepEqual(noteFaults(here ?? '', 'long'), []);
   });
@@ -440,7 +440,7 @@ describe('what a run of a script does on this server', () => {
       hereOf(
         blockOf(textOf(WORKAROUND, view, rfcOrClass), 'read-class-enhancement'),
       ),
-      '- Here it creates a temporary class in $TMP under the prefix ZCL_TMP_, runs it to read, and deletes it at the end.',
+      "- Here it reads through a temporary class of its own, which this server's settings allow, and leaves every existing object as it is: creates it in $TMP under the prefix ZCL_TMP_, runs it, and deletes it at the end.",
     );
     // With the SQL read the documentation is read by SQL: the later route never runs.
     assert.equal(
@@ -528,7 +528,7 @@ describe('what a run of a script does on this server', () => {
       assert.ok(Array.isArray(scripts) && scripts.length === 1);
       assert.equal(
         Reflect.get(Object(scripts[0]), 'here'),
-        'Here it creates a temporary class in $TMP under the prefix ZCL_TMP_, runs it to read, and deletes it at the end.',
+        "Here it reads through a temporary class of its own, which this server's settings allow, and leaves every existing object as it is: creates it in $TMP under the prefix ZCL_TMP_, runs it, and deletes it at the end.",
       );
     } finally {
       await client.close();

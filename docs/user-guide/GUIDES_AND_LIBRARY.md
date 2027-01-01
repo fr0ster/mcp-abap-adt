@@ -290,8 +290,9 @@ the SQL read where it is served to scripts, a function module over the run's RFC
 the operator's allow list holds it (`rfc.allow` in the config file), a temporary helper class where the server
 allows temporary objects (`--allow-workaround`). Its catalog block and `FindScript` say, for
 this server, which way it takes and whether a run only reads — "Here it reads only, over RFC with
-RFC_READ_TEXT." — or creates a class: "Here it creates a temporary class in $TMP under the prefix
-ZCL_TMP_, runs it to read, and deletes it at the end." Where the server gives none of its ways, the
+RFC_READ_TEXT." — or creates a class: "Here it reads through a temporary class of its own, which this
+server's settings allow, and leaves every existing object as it is: creates it in $TMP under the
+prefix ZCL_TMP_, runs it, and deletes it at the end." Where the server gives none of its ways, the
 script is not listed and its prompt is not offered (owner, 2026-12-23): start the server with what one
 of its routes needs — `--enable-data-tools`, the module in `rfc.allow`; a temporary class is given
 by `--allow-workaround` itself, on premise.

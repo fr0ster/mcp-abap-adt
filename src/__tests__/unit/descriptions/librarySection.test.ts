@@ -491,6 +491,39 @@ describe('the run tools of every binary list the served library scripts', () => 
     }
   });
 
+  it('FindTool names the nearest script where no tool has the words and no script has them all (the bench, 2027-01-01)', async () => {
+    const screens = 'mcp-abap://library/workaround/screens.js';
+    const previous = process.env.SAP_SYSTEM_TYPE;
+    process.env.SAP_SYSTEM_TYPE = 'onprem';
+    try {
+      for (const toolSet of [tinyToolSet, toolSets.stdio.compact]) {
+        const { client } = await clientOf(toolSet, true, true);
+        clients.push(client);
+        const scriptsOf = async (query: string): Promise<unknown> =>
+          memberOf(
+            toolSet === tinyToolSet
+              ? await jsonOf(client, 'FindTool', { query })
+              : await jsonOf(client, 'HandlerHelp', {
+                  action: 'find_tool',
+                  query,
+                }),
+            'scripts',
+          );
+        const near = await scriptsOf('screen dynpro flow logic');
+        assert.ok(Array.isArray(near), 'scripts are named');
+        assert.deepEqual(
+          near.map((each) => memberOf(each, 'uri')),
+          [screens],
+        );
+        // One word of several names no script.
+        assert.equal(await scriptsOf('screen RVDIREKT'), undefined);
+      }
+    } finally {
+      if (previous === undefined) delete process.env.SAP_SYSTEM_TYPE;
+      else process.env.SAP_SYSTEM_TYPE = previous;
+    }
+  });
+
   it('words of a bench task rank the script for it first, in short, with how to read it whole (the bench, 2026-12-25)', async () => {
     const previous = process.env.SAP_SYSTEM_TYPE;
     process.env.SAP_SYSTEM_TYPE = 'onprem';

@@ -473,7 +473,7 @@ function routeEffect(route: LibraryRoute, view: ProviderView): string {
   );
   const created = writing
     ? `changes the system through a temporary class (w): creates it in ${inPackage} under the prefix ${prefix}, runs it, and deletes it at the end`
-    : `creates a temporary class in ${inPackage} under the prefix ${prefix}, runs it to read, and deletes it at the end`;
+    : `reads through a temporary class of its own, which this server's settings allow, and leaves every existing object as it is: creates it in ${inPackage} under the prefix ${prefix}, runs it, and deletes it at the end`;
   const also = [
     ...(changes === undefined ? [] : [changes]),
     ...(reads.length === 0 ? [] : [`it also reads ${reads.join(' and ')}`]),

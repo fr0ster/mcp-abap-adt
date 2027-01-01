@@ -89,7 +89,7 @@
  *   },
  *   "required": ["summary", "data"]
  * }
- * @purpose Collects the facts the code of an object, packages or a transport shows: what it is, uses, asks for, reads, writes, checks, calls and puts out.
+ * @purpose Collects the information to analyse an object, packages or a transport: selection screens, data access, messages, authorizations, calls, events, outputs etc.
  * @calls HandlerScript run
  * @calls HandlerResource write
  * @runs analysis/development-overview

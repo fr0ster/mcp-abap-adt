@@ -837,7 +837,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         tags: [
           {
             name: 'purpose',
-            text: 'Collects the facts the code of an object, packages or a transport shows: what it is, uses, asks for, reads, writes, checks, calls and puts out.',
+            text: 'Collects the information to analyse an object, packages or a transport: selection screens, data access, messages, authorizations, calls, events, outputs etc.',
           },
           { name: 'calls', text: 'RunScript' },
           { name: 'calls', text: 'WriteResource' },
@@ -859,7 +859,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       rfcWrites: [],
       tables: [],
       purpose:
-        'Collects the facts the code of an object, packages or a transport shows: what it is, uses, asks for, reads, writes, checks, calls and puts out.',
+        'Collects the information to analyse an object, packages or a transport: selection screens, data access, messages, authorizations, calls, events, outputs etc.',
       routes: [{ name: 'library', needs: [] }],
       needs: [],
       set: 'core',
@@ -869,9 +869,9 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/analysis/collect-facts.js',
       signature:
         'collect-facts(root?: {…}, depth?: integer, packages?: string[], transports?: string[], transport?; give root, or packages, or transport) → { summary: { unread, facts, tables, index_uri: string, overview_uri: string, candidates_uri: string, call_graph_uri: string, call_overview_uri: string, dependency_graph_uri: string, dependency_overview_uri: string, development_uri: string, runs: integer, failed, gaps, counts, runs_uri: string, system: string, routes, resources, next }, data: { objects } } — Collects the facts that the code of an object, of packages or of a transport shows, in one run. What it is: type, package, what it consists of, its entry points, what it uses, what enhances it. What its code does, one table each: inputs (selection screen fields, parameters, files read), database tables with their access and the fields named, messages, authorization checks, external calls, calls of function modules and of enhancements, outputs with the calls that lead to them, events, conditions, screens, the layout of the selection screens (screens, blocks, tabs, with their titles); every row with its object, include and line. How: reads the code from SAP once, builds the call and the dependency graph, takes each statement apart, and reads the texts, messages and table fields the rows need. It concludes nothing, and names what it did not read; stores what it read in session resources.',
-      bytes: 14485,
+      bytes: 14499,
       block:
-        '## collect-facts\n\nCollects the facts the code of an object, packages or a transport shows: what it is, uses, asks for, reads, writes, checks, calls and puts out.\n\nAnswers: the facts the code shows — what the object is and uses, and a table each of its inputs,\ndatabase tables, messages, authorization checks, calls, outputs, events, conditions and screens, every\nrow with its include and line. The conclusions are yours. Give one scope, as `development-overview`\ntakes it: `root` for a report, class, function group or function module, `packages` (with\n`transports` optionally) for a development, or `transport` for the objects of one request. The script\nruns `development-overview`, then `code-facts` on the corpus index it answered, and answers both. It\nalso answers one question about an object in one run, as where a report puts something out: with\n`root`, give `depth: 1` or more to take in what it calls.\n\n- Args: root?: { type: string, name: string } (with root), depth?: integer (with root only), packages?: string[], transports?: string[] (with packages), transport?: string; give root, or packages, or transport\n- Stores: `corpus-index`, `development`',
+        '## collect-facts\n\nCollects the information to analyse an object, packages or a transport: selection screens, data access, messages, authorizations, calls, events, outputs etc.\n\nAnswers: the facts the code shows — what the object is and uses, and a table each of its inputs,\ndatabase tables, messages, authorization checks, calls, outputs, events, conditions and screens, every\nrow with its include and line. The conclusions are yours. Give one scope, as `development-overview`\ntakes it: `root` for a report, class, function group or function module, `packages` (with\n`transports` optionally) for a development, or `transport` for the objects of one request. The script\nruns `development-overview`, then `code-facts` on the corpus index it answered, and answers both. It\nalso answers one question about an object in one run, as where a report puts something out: with\n`root`, give `depth: 1` or more to take in what it calls.\n\n- Args: root?: { type: string, name: string } (with root), depth?: integer (with root only), packages?: string[], transports?: string[] (with packages), transport?: string; give root, or packages, or transport\n- Stores: `corpus-index`, `development`',
       run: {
         model:
           "- Run: `RunScript({ script_uri: 'mcp-abap://library/analysis/collect-facts.js', args: { root } })`",
@@ -3850,7 +3850,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         tags: [
           {
             name: 'purpose',
-            text: 'Collects the facts the code of an object, packages or a transport shows: what it is, uses, asks for, reads, writes, checks, calls and puts out.',
+            text: 'Collects the information to analyse an object, packages or a transport: selection screens, data access, messages, authorizations, calls, events, outputs etc.',
           },
           { name: 'calls', text: 'HandlerScript run' },
           { name: 'calls', text: 'HandlerResource write' },
@@ -3875,7 +3875,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       rfcWrites: [],
       tables: [],
       purpose:
-        'Collects the facts the code of an object, packages or a transport shows: what it is, uses, asks for, reads, writes, checks, calls and puts out.',
+        'Collects the information to analyse an object, packages or a transport: selection screens, data access, messages, authorizations, calls, events, outputs etc.',
       routes: [{ name: 'library', needs: [] }],
       needs: [],
       set: 'compact',
@@ -3885,9 +3885,9 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/analysis/collect-facts.js',
       signature:
         'collect-facts(root?: {…}, depth?: integer, packages?: string[], transports?: string[], transport?; give root, or packages, or transport) → { summary: { unread, facts, tables, index_uri: string, overview_uri: string, candidates_uri: string, call_graph_uri: string, call_overview_uri: string, dependency_graph_uri: string, dependency_overview_uri: string, development_uri: string, runs: integer, failed, gaps, counts, runs_uri: string, system: string, routes, resources, next }, data: { objects } } — Collects the facts that the code of an object, of packages or of a transport shows, in one run. What it is: type, package, what it consists of, its entry points, what it uses, what enhances it. What its code does, one table each: inputs (selection screen fields, parameters, files read), database tables with their access and the fields named, messages, authorization checks, external calls, calls of function modules and of enhancements, outputs with the calls that lead to them, events, conditions, screens, the layout of the selection screens (screens, blocks, tabs, with their titles); every row with its object, include and line. How: reads the code from SAP once, builds the call and the dependency graph, takes each statement apart, and reads the texts, messages and table fields the rows need. It concludes nothing, and names what it did not read; stores what it read in session resources.',
-      bytes: 14571,
+      bytes: 14585,
       block:
-        '## collect-facts\n\nCollects the facts the code of an object, packages or a transport shows: what it is, uses, asks for, reads, writes, checks, calls and puts out.\n\nAnswers: the facts the code shows — what the object is and uses, and a table each of its inputs,\ndatabase tables, messages, authorization checks, calls, outputs, events, conditions and screens, every\nrow with its include and line. The conclusions are yours. Give one scope, as `development-overview`\ntakes it: `root` for a report, class, function group or function module, `packages` (with\n`transports` optionally) for a development, or `transport` for the objects of one request. The script\nruns `development-overview`, then `code-facts` on the corpus index it answered, and answers both. It\nalso answers one question about an object in one run, as where a report puts something out: with\n`root`, give `depth: 1` or more to take in what it calls.\n\n- Args: root?: { type: string, name: string } (with root), depth?: integer (with root only), packages?: string[], transports?: string[] (with packages), transport?: string; give root, or packages, or transport\n- Stores: `corpus-index`, `development`',
+        '## collect-facts\n\nCollects the information to analyse an object, packages or a transport: selection screens, data access, messages, authorizations, calls, events, outputs etc.\n\nAnswers: the facts the code shows — what the object is and uses, and a table each of its inputs,\ndatabase tables, messages, authorization checks, calls, outputs, events, conditions and screens, every\nrow with its include and line. The conclusions are yours. Give one scope, as `development-overview`\ntakes it: `root` for a report, class, function group or function module, `packages` (with\n`transports` optionally) for a development, or `transport` for the objects of one request. The script\nruns `development-overview`, then `code-facts` on the corpus index it answered, and answers both. It\nalso answers one question about an object in one run, as where a report puts something out: with\n`root`, give `depth: 1` or more to take in what it calls.\n\n- Args: root?: { type: string, name: string } (with root), depth?: integer (with root only), packages?: string[], transports?: string[] (with packages), transport?: string; give root, or packages, or transport\n- Stores: `corpus-index`, `development`',
       run: {
         model:
           "- Run: `HandlerScript({ action: 'run', runs: [{ script_uri: 'mcp-abap://library/analysis/collect-facts.js', args: { root } }] })`",

@@ -18,8 +18,10 @@ import { fullReadOnlyToolSet, fullToolSet } from '@mcp-abap-adt/lib/tool-set';
 import { scriptLibraryProvider } from '../../../script-library/src/provider';
 import { SHIPPED_USE_TEXTS } from '../../../script-library/src/shipped';
 import { tinyToolSet } from '../../../src/__tests__/helpers/tinySets';
+import { parseAllowedEntry } from '../../../src/lib/access/deniedActions';
 import { resetProcessLatchForTests } from '../../../src/lib/activeTools';
 import { GUIDE_PREFIX, guidesProvider, type Link, WORKAROUNDS } from '../index';
+import { shippedProfiles } from '../profiles';
 import { READING_PAGES } from '../readingPages';
 import { DISPATCH_FIELDS } from '../render';
 import { enumOf } from './sourcePages';
@@ -281,6 +283,45 @@ describe('a page whose requirements are gone', () => {
         const text = withLibrary.read(uri, view)?.text ?? '';
         assert.ok(text.includes(`\`${script}\``), `${page}: ${text}`);
         assert.equal(alone.read(uri, view)?.text.includes(script), false);
+      }
+    }
+  });
+
+  it('no workaround is listed or read, and no guide names one, where the class tools are left to scripts and no script can run', async () => {
+    const rows = [
+      [fullToolSet, ['RunScript', 'RunScripts']],
+      [compactSet, ['HandlerScript.run']],
+    ] as const;
+    for (const [set, denied] of rows) {
+      // `changes`: the model reads, its scripts alone may create a class.
+      const name = 'changes';
+      const shipped = shippedProfiles(await viewOf(set)).get(name);
+      assert.ok(shipped !== undefined);
+      const allowed = shipped.allow.map((entry) =>
+        parseAllowedEntry(entry, 'test'),
+      );
+      const profile = { name, allowed };
+      const guide = `${GUIDE_PREFIX}workaround/`;
+      const named = (view: ProviderView) =>
+        withLibrary
+          .list(view)
+          .map((entry) => entry.uri)
+          .filter((uri) => uri.startsWith(guide));
+      const open = await viewOf(set, { profile, temporaryObjects: true });
+      assert.ok(named(open).includes(workaroundUri('version-history')));
+      const shut = await viewOf(set, {
+        profile,
+        denied,
+        temporaryObjects: true,
+      });
+      assert.deepEqual(named(shut), []);
+      assert.equal(
+        withLibrary.read(workaroundUri('version-history'), shut),
+        undefined,
+      );
+      for (const { uri } of withLibrary.list(shut)) {
+        const text = textOf(withLibrary, shut, uri);
+        assert.equal(text.includes(guide), false, `${uri}: ${text}`);
       }
     }
   });

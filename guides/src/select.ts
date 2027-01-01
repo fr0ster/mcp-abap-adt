@@ -7,6 +7,7 @@
  */
 import {
   type Caller,
+  canRunScripts,
   offersValue,
   type ProviderView,
   type ResourceProvider,
@@ -106,12 +107,17 @@ export function libraryServed(
   return (library?.list(view) ?? []).some((entry) => entry.kind === 'catalog');
 }
 
-/** Whether `need` is served. */
+/**
+ * Whether `need` is served. A tool only a script has counts where the model
+ * can start a script: else a guide names a route nobody takes.
+ */
 export function served(links: Links, need: Need): boolean {
-  const { view, library } = links;
+  const { view, library, caller } = links;
   switch (need.kind) {
     case 'tool':
-      return toolServed(view, need, links.caller);
+      return canRunScripts(view.modelTools)
+        ? toolServed(view, need, caller)
+        : caller !== 'script' && toolServed(view, need, 'model');
     case 'hint':
       return links.hint(need.group);
     case 'workaround':

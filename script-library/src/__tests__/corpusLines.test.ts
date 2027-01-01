@@ -26,7 +26,12 @@ import {
   SETS,
   type SetName,
 } from './parallelFixture';
-import { canonicalResources, runScript, summaryOf } from './quickjsRun';
+import {
+  canonicalResources,
+  dataRowsOf,
+  runScript,
+  summaryOf,
+} from './quickjsRun';
 
 const abap = (...lines: string[]): string => `${lines.join('\n')}\n`;
 
@@ -843,18 +848,13 @@ for (const set of SETS) {
 
     it('the facts come from that code: the fields, the message class, the visibility; no gap but what is missing', async () => {
       const { server, answer } = await corpusOf(set, WORLD);
-      const built = summaryOf(
-        await runScript(
-          codeOf(set, 'code-facts'),
-          { index: answer.index_uri ?? '' },
-          server,
-        ),
+      const facts = await runScript(
+        codeOf(set, 'code-facts'),
+        { index: answer.index_uri ?? '' },
+        server,
       );
-      const tables = objectOf(resourceOf(server, built, 'facts_uri').tables);
-      const rows = (name: string) =>
-        listOf(resourceOf(server, objectOf(tables[name]), 'uri').rows).map(
-          objectOf,
-        );
+      const built = summaryOf(facts);
+      const rows = (name: string) => dataRowsOf(facts, name);
       assert.deepEqual(
         rows('inputs').map((row) => [
           row.object,
@@ -887,7 +887,9 @@ for (const set of SETS) {
         .map(objectOf)
         .filter((gap) => !String(gap.code).startsWith('text'))
         // Nor are the calls whose outputs are not known: codeFactsControls.test.ts's.
-        .filter((gap) => gap.code !== 'outputs_not_followed');
+        .filter((gap) => gap.code !== 'outputs_not_followed')
+        // Nor the macros of the logical database, whose include this world has not: codeFactsTexts.test.ts's.
+        .filter((gap) => gap.code !== 'macros_unread');
       assert.deepEqual(
         gaps.map((gap) => [gap.code, gap.includes_without_a_unit ?? null]),
         [

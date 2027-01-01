@@ -234,7 +234,7 @@ describe('code-facts.js: unread modules called from code the root does not reach
     idle: readonly string[],
     scope: { root?: typeof STOCK } = { root: STOCK },
   ) => {
-    const { answer, gaps, table } = await factsOf(
+    const { answer, gaps, text } = await factsOf(
       set,
       withIdleCode(used, idle),
       [],
@@ -243,7 +243,11 @@ describe('code-facts.js: unread modules called from code the root does not reach
     );
     return {
       evidence: String(answer.evidence),
-      head: String(table('outputs').not_followed),
+      head: text('outputs')
+        .split('\n')
+        .filter((line) => line.startsWith('# not followed: '))
+        .map((line) => line.slice('# not followed: '.length))
+        .join('; '),
       named: gaps
         .filter((each) => each.code === 'outputs_not_followed')
         .flatMap((each) => each.not_in_the_corpus),

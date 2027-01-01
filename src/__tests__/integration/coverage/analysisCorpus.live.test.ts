@@ -165,20 +165,26 @@ function placesOf(places: readonly Place[]): string[] {
   return sorted(places.map((place) => `${place.source}:${place.line}`));
 }
 
-/** The rows of a code-facts table, read from the resource its overview names. */
+/** The rows of a code-facts table, from the answer's data: in it, or in the resources it names. */
 async function tableRows(
   started: ScriptServer,
   chain: Chain,
   table: string,
 ): Promise<unknown[]> {
-  const tables = listOf(
-    member(chain.codeFactsOverview, 'tables'),
-    'the code-facts tables',
+  const inline = chain.codeFacts.data;
+  if (inline !== undefined) {
+    return ((inline as Record<string, unknown[]>)[table] ?? []) as unknown[];
+  }
+  const parts = listOf(
+    member(chain.codeFacts.data_stored, 'resources'),
+    'the resources of the data',
   );
-  const entry = tables.find((item) => member(item, 'table') === table);
-  if (entry === undefined) return [];
-  const read = await resourceJson(started, member(entry, 'uri'));
-  return listOf(member(read, 'rows'), `the ${table} rows`);
+  const rows: unknown[] = [];
+  for (const part of parts) {
+    const read = await resourceJson(started, member(part, 'uri'));
+    rows.push(...((read as Record<string, unknown[]>)[table] ?? []));
+  }
+  return rows;
 }
 
 /** The nodes a graph's edges reach from `start`. */

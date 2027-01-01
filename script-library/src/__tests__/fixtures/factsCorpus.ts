@@ -9,7 +9,7 @@ import type {
   JsonValue,
 } from '../../../../script-runs/src/runner/wire';
 import { shippedLibrary } from '../../index';
-import { runScript, summaryOf } from '../quickjsRun';
+import { dataRowsOf, runScript, summaryOf } from '../quickjsRun';
 import { FixtureServer } from './analysisCorpus';
 import { storedCode } from './storedCode';
 
@@ -116,7 +116,8 @@ export type Row = { readonly [column: string]: JsonValue };
 export interface Facts {
   readonly answer: Row;
   readonly rows: (table: string) => readonly Row[];
-  readonly table: (table: string) => Row;
+  /** The table as it is stored to be read: its text. */
+  readonly text: (table: string) => string;
   /** What the code and the corpus lack, and what SAP's texts and dictionary do. */
   readonly gaps: readonly Row[];
   readonly sapGaps: readonly Row[];
@@ -133,6 +134,26 @@ function codeOf(set: SetName): string {
   );
   assert.ok(found !== undefined, `${set}: code-facts.js ships`);
   return found.code;
+}
+
+/** A stored table says how many rows it has and has a line for each, one place under one heading. */
+function holdsEveryRow(text: string, rows: readonly Row[]): void {
+  const lines = text.split('\n');
+  assert.match(
+    lines[1] ?? '',
+    new RegExp(`^# rows ${rows.length}(;|$)`, 'u'),
+    text,
+  );
+  const [columns, ...told] = lines.filter((line) => !line.startsWith('# '));
+  assert.ok(columns !== undefined);
+  assert.equal(told.length, rows.length, text);
+  rows.forEach((row, at) => {
+    const line = told[at] ?? '';
+    for (const column of ['name', 'text', 'title', 'target', 'number']) {
+      const value = row[column];
+      if (typeof value === 'string') assert.ok(line.includes(value), line);
+    }
+  });
 }
 
 /** The gaps of what SAP is read for. */
@@ -152,7 +173,8 @@ export async function factsOf(
   scope?: JsonObject,
 ): Promise<Facts> {
   const index = seeded(server, corpus, gaps, scope);
-  const answer = summaryOf(await runScript(codeOf(set), { index }, server));
+  const result = await runScript(codeOf(set), { index }, server);
+  const answer = summaryOf(result);
   const stored = (uri: JsonValue | undefined): Row => {
     const text = server.resources.get(String(uri))?.text;
     assert.ok(text !== undefined, `${String(uri)} is stored`);
@@ -161,18 +183,25 @@ export async function factsOf(
   const tables = stored(answer.facts_uri).tables as {
     readonly [name: string]: Row;
   };
-  const table = (name: string): Row => {
-    const uri = tables[name]?.uri;
-    return uri === undefined || uri === null ? { rows: [] } : stored(uri);
+  const rows = (name: string): readonly Row[] => dataRowsOf(result, name);
+  const text = (name: string): string => {
+    const found = server.resources.get(String(tables[name]?.uri))?.text;
+    assert.ok(found !== undefined, `${name} is stored`);
+    return found;
   };
+  for (const [name, { uri }] of Object.entries(tables)) {
+    if (uri !== null && name !== 'enhancement_calls') {
+      holdsEveryRow(text(name), rows(name));
+    }
+  }
   const gapsOf =
     answer.gaps_uri === undefined
       ? []
       : (stored(answer.gaps_uri).gaps as readonly Row[]);
   return {
     answer,
-    table,
-    rows: (name) => table(name).rows as readonly Row[],
+    text,
+    rows,
     gaps: gapsOf.filter((gap) => !SAP_GAPS.has(String(gap.code))),
     sapGaps: gapsOf.filter((gap) => SAP_GAPS.has(String(gap.code))),
     overview: stored(answer.overview_uri),

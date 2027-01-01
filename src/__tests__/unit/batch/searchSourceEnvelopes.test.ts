@@ -21,6 +21,7 @@ import {
   readSourcesInPhase,
   sourceReadKey,
 } from '../../../lib/search-source/sourceReader';
+import { statusError } from '../../helpers/batchEnvelope';
 import {
   contextOn,
   type Fake,
@@ -361,6 +362,50 @@ describe('SearchSource: source reads in envelopes', () => {
     assert.ok(first !== undefined && second !== undefined);
     assert.equal(answers.sources.has(sourceReadKey(first)), true);
     assert.equal(answers.sources.has(sourceReadKey(second)), false);
+  });
+
+  it('bound 2, SAP dumps on the second envelope: the answers of the first stay, its own sources are read alone, the third is sent', async () => {
+    const fake = on(programs(6), {
+      envelope: (parts) => {
+        if (parts.some((part) => keyOf(part.url) === 'PROGRAM ZP002')) {
+          throw statusError(500, 'Internal Server Error');
+        }
+      },
+    });
+    const answers = noAnsweredReads();
+    const reads = Array.from(
+      { length: 6 },
+      (_, at): Read => ({
+        reader: 'program',
+        name: `ZP00${at}`,
+        version: 'active',
+      }),
+    );
+    const asked: string[][] = [];
+    await withinTurns(
+      readSourcesInPhase(
+        contextOn(fake, 'served', 2),
+        reads,
+        answers,
+        false,
+        async (answered) => {
+          asked.push(answered.map((read) => read.name));
+          return false;
+        },
+        2,
+      ),
+      TURNS,
+    );
+    assert.deepStrictEqual(
+      fake.directs.map((r) => keyOf(r.url, r.params)),
+      ['PROGRAM ZP002', 'PROGRAM ZP003'],
+    );
+    assert.equal(fake.envelopes.length, 3);
+    assert.ok(reads.every((read) => answers.sources.has(sourceReadKey(read))));
+    assert.deepStrictEqual(asked, [
+      ['ZP000', 'ZP001'],
+      ['ZP002', 'ZP003'],
+    ]);
   });
 
   it('exclude takes more than three substrings', async () => {

@@ -14,7 +14,7 @@ import type { JsonObject } from '../../../script-runs/src/runner/wire';
 import { shippedLibrary } from '../index';
 import { type WorldObject, WorldServer } from './fixtures/sourceWorld';
 import { listOf, objectOf } from './parallelFixture';
-import { runScript, summaryOf } from './quickjsRun';
+import { dataRowsOf, runScript, summaryOf } from './quickjsRun';
 
 const SETS = ['core', 'compact'] as const;
 type SetName = (typeof SETS)[number];
@@ -106,14 +106,16 @@ const NATIVE: WorldObject = {
 
 async function readOf(set: SetName, object: WorldObject) {
   const server = new WorldServer([object]);
-  const run = async (name: string, args: JsonObject) => {
+  const answerOf = (name: string, args: JsonObject) => {
     const script = shippedLibrary().scripts.find(
       (each) =>
         each.group === 'analysis' && each.set === set && each.name === name,
     );
     assert.ok(script !== undefined, name);
-    return summaryOf(await runScript(script.code, args, server));
+    return runScript(script.code, args, server);
   };
+  const run = async (name: string, args: JsonObject) =>
+    summaryOf(await answerOf(name, args));
   const stored = (uri: unknown) =>
     objectOf(JSON.parse(server.resources.get(String(uri))?.text ?? 'null'));
   const corpus = await run('corpus', {
@@ -122,12 +124,8 @@ async function readOf(set: SetName, object: WorldObject) {
   const index = String(corpus.index_uri);
   const calls = stored((await run('call-graph', { index })).graph_uri);
   const uses = stored((await run('dependency-graph', { index })).graph_uri);
-  const facts = stored((await run('code-facts', { index })).facts_uri);
-  const tables = objectOf(facts.tables);
-  const rows = (name: string) =>
-    tables[name] === undefined
-      ? []
-      : listOf(stored(objectOf(tables[name]).uri).rows).map(objectOf);
+  const facts = await answerOf('code-facts', { index });
+  const rows = (name: string) => dataRowsOf(facts, name);
   return {
     candidates: corpus.candidates,
     corpus: stored(index),

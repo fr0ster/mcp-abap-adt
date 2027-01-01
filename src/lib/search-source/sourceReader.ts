@@ -27,6 +27,7 @@ import {
 import { ourUtils } from '../strategies/resultSets';
 import { carryingFailure } from '../strategies/step';
 import type { EnumeratedObject, ScanObjectType } from './packageEnumerator';
+import { ENVELOPE_DUMPED, readAlone } from './readAlone';
 import {
   endsTheSearch,
   envelopeFailure,
@@ -885,10 +886,12 @@ async function perform(deps: SourceReader, read: Read): Promise<PhaseAnswer> {
 }
 
 /**
- * Every read of `reads` in one ADT batch envelope (`runPhase`), each through
+ * Every read of `reads` in ADT batch envelopes (`runPhase`), each through
  * the source reader over the phase's batch connection; the answers added to
- * `answers`. A credential failure ends the call, thrown, before any answer
- * is added.
+ * `answers`. The reads of an envelope SAP answered with a 500 are asked again
+ * by themselves, at most `inFlight` at once, and the envelopes after it are
+ * sent: one source SAP dumps on does not hide the others. A credential
+ * failure ends the call, thrown, before any answer is added.
  */
 export async function readSourcesInPhase(
   ctx: HandlerContext,
@@ -896,18 +899,15 @@ export async function readSourcesInPhase(
   answers: AnsweredReads,
   alone = reads.length < 2,
   afterEnvelope?: (answered: readonly Read[]) => Promise<boolean>,
+  inFlight = 1,
 ): Promise<void> {
   const store = (
     asked: readonly Read[],
-    results: readonly PhaseResult<PhaseAnswer>[],
-    unsent?: ReadonlySet<number>,
+    results: readonly (PhaseResult<PhaseAnswer> | undefined)[],
   ): void => {
     asked.forEach((read, i) => {
       const result = results[i];
-      if (result === undefined) return;
-      // A read whose envelope was not sent has no answer.
-      if (unsent?.has(i) === true) return;
-      keepAnswer(answers, read, result);
+      if (result !== undefined) keepAnswer(answers, read, result);
     });
   };
   // One read (`alone`) goes as a single request.
@@ -928,10 +928,43 @@ export async function readSourcesInPhase(
           },
         },
   );
+  // A read whose envelope was not sent has no answer.
+  const wasSent = (at: number): boolean => unsent?.has(at) !== true;
+  if (!envelope.failed) {
+    store(
+      reads,
+      results.map((result, at) => (wasSent(at) ? result : undefined)),
+    );
+    return;
+  }
   // A failed envelope is decided here, once: its parts never reach the
   // per-read classification.
-  if (envelope.failed) envelopeFailure(envelope.error);
-  store(reads, results, unsent);
+  if (envelope.outer !== ENVELOPE_DUMPED || endsTheSearch(envelope.error)) {
+    envelopeFailure(envelope.error);
+  }
+  const from = envelope.from ?? 0;
+  const failed = reads.filter((_, at) => at >= from && wasSent(at));
+  const later = reads.filter((_, at) => !wasSent(at));
+  store(reads.slice(0, from), results);
+  const deps = createSourceReaderDeps(ctx);
+  store(
+    failed,
+    await readAlone(
+      failed,
+      (read) => perform(deps, read),
+      inFlight,
+      endsTheSearch,
+    ),
+  );
+  if (later.length === 0 || (await afterEnvelope?.(failed)) === true) return;
+  await readSourcesInPhase(
+    ctx,
+    later,
+    answers,
+    later.length < 2,
+    afterEnvelope,
+    inFlight,
+  );
 }
 
 /** One read's settlement kept in `answers`, under its key. */

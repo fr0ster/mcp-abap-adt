@@ -54,6 +54,8 @@ interface World {
   readonly fields?: { readonly [name: string]: readonly JsonObject[] };
   /** By table: its ADT type where it is not a table of the database (TABL/DT). */
   readonly types?: { readonly [name: string]: string };
+  /** The source of each include, by name. */
+  readonly includes?: { readonly [name: string]: readonly string[] };
 }
 
 const TEXT_OBJECTS: { readonly [type: string]: readonly [string, string] } = {
@@ -145,6 +147,14 @@ class SapServer extends FixtureServer {
             object_type: this.world.types?.[of] ?? 'TABL/DT',
             fields: [...found],
           });
+    }
+    if (type === 'GetInclude' || type === 'INCLUDE') {
+      const of = String(given.include_name);
+      this.asked.push(`include ${of}`);
+      const source = this.world.includes?.[of];
+      return source === undefined
+        ? sapRefusal(`${of} does not exist`)
+        : ok({ success: true, include_name: of, source: source.join('\n') });
     }
     return super.answer(name, args);
   }
@@ -447,6 +457,177 @@ describe('code-facts.js: the texts', () => {
       ]);
       // A symbol the texts lack keeps the text its literal has.
       assert.deepEqual(sapGaps, []);
+    },
+  );
+
+  const onDatabase = (): Entry[] => [
+    {
+      type: 'PROG/P',
+      name: 'ZCF_MAIN',
+      index: { logical_database: 'ZDB', logical_database_program: 'SAPDBZDB' },
+      units: [
+        {
+          level: 'declarations',
+          part: 'ZCF_MAIN',
+          text: [
+            'REPORT zcf_main.',
+            'begin_of_screen 1.',
+            'PARAMETERS p_a TYPE i.',
+            'end_of_screen 1.',
+            'PARAMETERS p_b TYPE i.',
+            'SELECTION-SCREEN BEGIN OF TABBED BLOCK tb FOR 9 LINES.',
+            'tabstrip: 1 (25), 2 (30).',
+            'SELECTION-SCREEN END OF BLOCK tb.',
+            'own 1.',
+          ],
+        },
+      ],
+    },
+  ];
+
+  inBoth(
+    'a macro of the logical database has the row of the statement it stands for, and the fields after it their screen',
+    async (set) => {
+      const server = new SapServer({
+        includes: {
+          DBZDBSEL: ['PARAMETERS pd TYPE i.', 'INCLUDE zmacros.'],
+          ZMACROS: [
+            'DEFINE begin_of_screen. SELECTION-SCREEN BEGIN OF SCREEN &1 AS SUBSCREEN.',
+            'END-OF-DEFINITION.',
+            'DEFINE end_of_screen. SELECTION-SCREEN END OF SCREEN &1.',
+            'END-OF-DEFINITION.',
+            'DEFINE tabstrip. SELECTION-SCREEN TAB &2 tab&1 USER-COMMAND u&1',
+            '  DEFAULT SCREEN &1.',
+            'END-OF-DEFINITION.',
+          ],
+        },
+      });
+      const { rows, text, gaps } = await factsOf(set, onDatabase(), [], server);
+      const layout = pick(
+        rows('selection_screen'),
+        'line',
+        'kind',
+        'name',
+        'opens_screen',
+        'stands_for',
+        'code',
+      );
+      const tab = (at: number, length: number): Row => ({
+        line: 7,
+        kind: 'tab',
+        name: `TAB${at}`,
+        opens_screen: `000${at}`,
+        stands_for: `SELECTION-SCREEN TAB (${length}) tab${at} USER-COMMAND u${at} DEFAULT SCREEN ${at}`,
+        code: `tabstrip ${at} (${length})`,
+      });
+      assert.deepEqual(layout, [
+        {
+          line: 2,
+          kind: 'screen',
+          name: '0001',
+          stands_for: 'SELECTION-SCREEN BEGIN OF SCREEN 1 AS SUBSCREEN',
+          code: 'begin_of_screen 1',
+        },
+        {
+          line: 6,
+          kind: 'tabbed block',
+          name: 'TB',
+          code: 'SELECTION-SCREEN BEGIN OF TABBED BLOCK tb FOR 9 LINES',
+        },
+        tab(1, 25),
+        tab(2, 30),
+      ]);
+      assert.deepEqual(pick(rows('inputs'), 'name', 'screen'), [
+        { name: 'P_A', screen: '0001' },
+        { name: 'P_B' },
+      ]);
+      assert.deepEqual(
+        server.asked.filter((each) => each.startsWith('include ')),
+        ['include DBZDBSEL', 'include ZMACROS'],
+      );
+      assert.match(
+        text('inputs'),
+        /^# not followed: the logical database has a selection screen of its own, in the include DBZDBSEL: /mu,
+      );
+      assert.ok(!gaps.some((gap) => gap.code === 'macros_unread'));
+    },
+  );
+
+  inBoth(
+    'an include of the logical database SAP refuses is a gap, the rest of the screen stays',
+    async (set) => {
+      const { rows, gaps, answer } = await factsOf(
+        set,
+        onDatabase(),
+        [],
+        new SapServer({}),
+      );
+      assert.deepEqual(pick(rows('inputs'), 'name', 'screen'), [
+        { name: 'P_A' },
+        { name: 'P_B' },
+      ]);
+      const unread = gaps.filter((gap) => gap.code === 'macros_unread');
+      assert.deepEqual(pick(unread, 'object', 'target'), [
+        { object: 'PROG ZCF_MAIN', target: 'include DBZDBSEL' },
+      ]);
+      assert.match(
+        String(answer.evidence),
+        /1 include of a logical database was not read/u,
+      );
+    },
+  );
+
+  inBoth(
+    'a stored table is text to read: its rows counted, the place said once, a rare column by its name, what an event calls in a line',
+    async (set) => {
+      const { text } = await factsOf(
+        set,
+        program(
+          'REPORT zcf_main.',
+          'PARAMETERS p_a TYPE i OBLIGATORY.',
+          'PARAMETERS p_b TYPE i.',
+          'PARAMETERS p_c TYPE i.',
+          'PARAMETERS p_d TYPE i.',
+          'AT SELECTION-SCREEN ON p_a.',
+          '  PERFORM check.',
+          '  PERFORM check.',
+          "  CALL FUNCTION 'Z_ONE'.",
+        ),
+        [],
+        new SapServer({
+          texts: {
+            [OF]: {
+              symbols: [],
+              selections: ['A', 'B', 'C', 'D'].map((name) => ({
+                name: `P_${name}`,
+                text: `Field ${name}`,
+              })),
+            },
+          },
+        }),
+      );
+      const told = (table: string) =>
+        text(table)
+          .split('\n')
+          .filter((line) => !/^# (of |a heading )/u.test(line));
+      const place = 'PROG ZCF_MAIN / declarations ZCF_MAIN, include ZCF_MAIN';
+      assert.deepEqual(told('inputs'), [
+        '# DEVC ZCF / facts: inputs',
+        '# rows 4; parameter 4; obligatory 1',
+        'line\tkind\tname\ttype\ttext\tcode',
+        `# in ${place}: 4 rows`,
+        '2\tparameter\tP_A\tTYPE i\tField A\tPARAMETERS p_a TYPE i OBLIGATORY\tobligatory=yes',
+        '3\tparameter\tP_B\tTYPE i\tField B\tPARAMETERS p_b TYPE i',
+        '4\tparameter\tP_C\tTYPE i\tField C\tPARAMETERS p_c TYPE i',
+        '5\tparameter\tP_D\tTYPE i\tField D\tPARAMETERS p_d TYPE i',
+      ]);
+      assert.deepEqual(told('flow'), [
+        '# DEVC ZCF / facts: flow',
+        '# rows 1; AT SELECTION-SCREEN 1',
+        'line\tcalls\tcode',
+        `# in ${place}: 1 row`,
+        '6\tform CHECK 7,8; function Z_ONE 9\tAT SELECTION-SCREEN ON p_a',
+      ]);
     },
   );
 

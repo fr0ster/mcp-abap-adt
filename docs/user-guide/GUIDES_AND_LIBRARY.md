@@ -744,8 +744,11 @@ is named of.
 A statement in a source code plug-in gives rows like any other, `enhancement` naming the plug-in,
 `include` and `line` those of its own source.
 
-Each table is a resource of its own, `<corpus> / facts: <table>`: JSON `{ corpus, index_uri, table,
-columns, macros?, rows }`, one row a line. Every row has `object`, `unit`, `include`, `line` and
+Each table is a resource of its own, `<corpus> / facts: <table>`, as text to read: how many rows it
+has, of each kind, what its columns hold, then a tab-separated line a row under a heading that names
+the unit and the include, the headings being the resource's outline. `enhancement_calls`, which
+`read-enhancements` takes by its URI, is JSON `{ corpus, index_uri, table, columns, macros?, rows }`.
+The rows of every table are in the answer's `data` too, for a script. Every row has `object`, `unit`, `include`, `line` and
 `code`, the statement as written; a chained statement gives a row per part, on the part's own line.
 `<object> / <unit>` is the unit's id `excerpt` takes; `unit` is `null` for a declaration of the
 outline no unit holds. A row of a line the development modified in a standard object has
@@ -759,7 +762,10 @@ outline no unit holds. A row of a line the development modified in a standard ob
 - `selection_screen` — the layout of the selection screens in the order of the code: `kind` (`screen`,
   `block`, `tabbed block`, `tab`, `button`, `function key`, `comment`, `include`), `name`, `title`; a
   title held in a variable (`title_from`) has every text the code gives it in `titles_given`, with its
-  place; `opens_screen` of a tab, `screen` and `block`, what the element stands in;
+  place; `opens_screen` of a tab, `screen` and `block`, what the element stands in; a call of a macro
+  the report's logical database defines (in its include `DB<name>SEL` and the includes there) has the
+  row of the statement it puts there, `stands_for`; the logical database's own fields are in no row,
+  which the head of the table says;
 - `data` — each table or view with its `access`: `read` (after `FROM` and every `JOIN`, subqueries
   too), `insert`, `update`, `modify`, `delete`; `cluster` for a data cluster. A statement on an
   internal table is none. `unproven` marks a write whose words serve both (`MODIFY x FROM wa`)

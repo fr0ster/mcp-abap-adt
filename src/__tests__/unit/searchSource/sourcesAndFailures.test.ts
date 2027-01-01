@@ -3276,11 +3276,12 @@ describe('D23b: the fixed classification and the SAP-answer strategy (DO22)', ()
           },
         },
       );
-    for (const [_name, prefix] of [
-      ['a mask-search phase', 'SEARCH '],
-      ['a walk-level phase', 'NODE '],
-      ['a structure-and-source phase', 'STRUCTURE '],
-    ]) {
+    for (const [_name, prefix, status] of [
+      ['a mask-search phase', 'SEARCH ', 500],
+      ['a walk-level phase', 'NODE ', 500],
+      // Its 500 has the sources read by themselves: batch/searchSource.test.ts.
+      ['a structure-and-source phase', 'STRUCTURE ', 503],
+    ] as const) {
       it(
         format(
           'any other envelope failure is thrown, never handed to the strategy: %s',
@@ -3292,7 +3293,7 @@ describe('D23b: the fixed classification and the SAP-answer strategy (DO22)', ()
             await rejectionOf(
               run(
                 failingEnvelope(prefix, () => {
-                  throw statusError(500, 'Internal Server Error');
+                  throw statusError(status, 'Failed');
                 }),
                 false,
                 strategy,

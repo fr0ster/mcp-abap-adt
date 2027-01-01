@@ -1320,7 +1320,7 @@ describe('code-facts.js: macros and places', () => {
   inBoth(
     'a fact in a macro is one row with the macro, its calls listed',
     async (set) => {
-      const { rows, table } = await factsOf(
+      const { rows, text } = await factsOf(
         set,
         program(
           'REPORT zcf_main.',
@@ -1349,7 +1349,11 @@ describe('code-facts.js: macros and places', () => {
         [{ line: 5, name: null, dynamic: true, macro: 'ADD_MSG' }],
       );
       const at = { unit: 'declarations ZCF_MAIN', include: 'ZCF_MAIN' };
-      assert.deepEqual(table('messages').macros, [
+      const macros = text('messages')
+        .split('\n')
+        .filter((line) => line.startsWith('# macro '))
+        .map((line) => JSON.parse(line.slice('# macro '.length)));
+      assert.deepEqual(macros, [
         {
           object: 'PROG ZCF_MAIN',
           macro: 'ADD_MSG',

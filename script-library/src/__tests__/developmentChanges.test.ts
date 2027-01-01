@@ -27,7 +27,7 @@ import {
   SETS,
   type SetName,
 } from './parallelFixture';
-import { runScript, summaryOf } from './quickjsRun';
+import { dataRowsOf, runScript, summaryOf } from './quickjsRun';
 import { isRunTool, runAnswerOf, runItemOf } from './runTool';
 
 /** A foreign request of the fixture: in the system, of another development. */
@@ -210,19 +210,6 @@ const run = async (
 
 const jsonAt = (server: ChangesServer, uri: JsonValue | undefined) =>
   objectOf(JSON.parse(server.resources.get(String(uri))?.text ?? 'null'));
-
-/** The rows of a table of code-facts. */
-function rowsOf(
-  server: ChangesServer,
-  facts: JsonObject,
-  table: string,
-): JsonObject[] {
-  const { tables } = jsonAt(server, facts.facts_uri);
-  const found = objectOf(tables)[table];
-  return found === undefined
-    ? []
-    : listOf(jsonAt(server, objectOf(found).uri).rows).map(objectOf);
-}
 
 const ROOT = { type: 'PROG', name: 'RSTD_REP' };
 const SCOPE = { transports: [DEVELOPMENT_TRANSPORT] };
@@ -596,9 +583,13 @@ for (const set of SETS) {
     it('the facts and the edges of its lines are the development’s, the others of the unit are not', async () => {
       for (const given of [false, true]) {
         const { server, uri } = await modifiedCorpus(set);
-        const facts = await run(set, 'code-facts', server, { index: uri });
+        const facts = await runScript(
+          codeOf(set, 'code-facts'),
+          { index: uri },
+          server,
+        );
         assert.deepEqual(
-          rowsOf(server, facts, 'function_calls').map((row) => [
+          dataRowsOf(facts, 'function_calls').map((row) => [
             row.name,
             row.line,
             row.in_development ?? null,

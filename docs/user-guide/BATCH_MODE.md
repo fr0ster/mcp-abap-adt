@@ -502,7 +502,11 @@ choice, not a rule: an envelope of one part would be as correct.
   after an envelope holding a failure (the first failure is the answer). **The exception is
   `GetObjectInfo`'s metadata phase** (`include_descriptions: true`): a failed metadata read — a part
   SAP refused, or a whole envelope that failed — gives those leaves no description and the call
-  still answers, the next envelope sent; only a credential refusal ends it.
+  still answers, the next envelope sent; only a credential refusal ends it. **And the sources
+  `SearchSource` reads**: an envelope SAP answered with a `500` (a dump over one of its sources) has
+  its sources asked again by themselves, as many at once as `--requests-in-flight` allows (one by
+  default), and the later envelopes are sent: the sources SAP answers are searched, the one it
+  dumps on is named as not read.
 - **`SearchSource` and `max_hits`.** Without `max_hits` every target is read and every hit
   answered: every target's round goes in one phase (in envelopes of at most the bound). With
   `max_hits` the targets are read in rounds. With the consumer's bound

@@ -313,10 +313,10 @@ describe('code-facts.js: what the outputs may lack', () => {
   inBoth(
     'calls held in a variable and calls the corpus does not hold are said first',
     async (set) => {
-      const { answer, gaps, table } = await fromRoot(set, stockCorpus);
+      const { answer, gaps, text } = await fromRoot(set, stockCorpus);
       assert.match(
-        String(table('outputs').not_followed),
-        /^outputs behind 3 calls are not known: /u,
+        text('outputs'),
+        /^# not followed: outputs behind 3 calls are not known: /mu,
       );
       assert.ok(
         String(answer.evidence).startsWith(

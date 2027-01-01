@@ -950,6 +950,7 @@ async function runSearchSourceInPhases(
         sources,
         unique.length < 2,
         limited ? stops : undefined,
+        input.concurrency,
       );
       ended = answeredAnEnd(sources, unique);
       if (ended) break reading;

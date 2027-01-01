@@ -16,7 +16,7 @@
  * URIs.
  * @input {
  *   "type": "object",
- *   "description": "The facts of the code a corpus holds, as tables: which fields a user fills in, which tables the code reads and writes, which messages it gives, what it checks, calls outside itself and puts out. Each row stands for one statement, or for one part of a chained statement (`PARAMETERS: a, b.` is two rows), with its include and the line there. A keyword inside a literal, a comment or a string template is text and gives no row. What is held in a variable is marked dynamic. Calls of methods are the call graph's (call-graph.js). Use it in place of reading the code for these facts. From SAP it reads the texts, the dictionary and the superclasses, each object once and only what the rows need: the text elements of the objects with a selection field or a text symbol, in one call each with the parts the rows need, the message classes their messages name, the fields of the tables a field is named of, and the superclasses of the classes objects are made of. A statement in a source code plug-in gives rows like any other, enhancement naming the plug-in, include and line those of its own source. The tables and their own columns: inputs — PARAMETERS and SELECT-OPTIONS; the parameters of function modules and public methods (of the method or module, direction); the files opened to be read (OPEN DATASET … FOR INPUT, kind file): kind, name, type, obligatory, default; text, the selection text of a field, with text_from dictionary where it is the dictionary's; screen and block, what a field stands in. data — each table or view with its access: read (after FROM and every JOIN, subqueries too), insert, update, modify, delete; cluster for a data cluster; a statement on an internal table stays outside; unproven marks a write whose words serve both (MODIFY x FROM wa) and whose name the code read leaves undeclared: each such name is asked of the dictionary once, with the fields, and the mark stays, as the statement may write an internal table of that name; its gap says what the dictionary has: a database table of that name (TABL/DT) is evidence, short of proof, and the fields the code names of it are listed; anything else is outside the database tables; a failed read is told in SAP's words, with zero fields listed. fields — a row is a field the code names of those tables: table, field, description, data_element, type, length, decimals, key as the dictionary has them, and places, each with its object, unit, include, line and clause (SELECT, ON, WHERE, SET, GROUP BY, HAVING, ORDER BY, or by name for TABLE-FIELD); SELECT * is a row with all_fields true, a list or a condition in a variable one with dynamic true, each leaving the table's fields unlisted; a name without its table that two tables of a join have is a row of each, or naming the other; a component of a variable typed as a table stays unfollowed. messages — class, type, number, text as the message class has it; a message whose class is unnamed takes the program's MESSAGE-ID (class_from); free_text for a text in place of a message. authorizations — authorization_object and its fields, each { id, field } or { id, dummy: true }. external_calls — RFC with its destination, background and new tasks, update task, SUBMIT, transactions. function_calls — every CALL FUNCTION, from any unit: name, destination where given, mode (in update task, starting new task, in background); one with either is in external_calls too. enhancement_calls — where code of others can change what the program does: GET BADI, CALL BADI, CL_EXITHANDLER=>GET_INSTANCE and the methods called through its instance, CALL CUSTOMER-FUNCTION: badi where the code proves the name (the declaration of the handle, a literal EXIT_NAME), else null and a gap; handle, method, filters, interface of a classic BAdI, number of a customer function. outputs — what is put out, with its kind: found by the statement, an object by the superclasses of its class as the system has them, a function module by what its code puts out; a list is one row per unit, lines naming each WRITE; field_catalog, the structure an ALV's field catalog is made from and where; through, with a corpus read from a root, the calls that lead from the root to the output, and steps, how many they are, the nearest output first (a corpus of depth 0 holds the root alone: what it calls is said first as not followed, with the number of unread modules that only unreached code calls). flow — the events in the order a report runs through them, calls what each calls by itself. conditions — each IF, ELSEIF, CASE and CHECK: where a business rule may be. screens — each CALL SCREEN, SET SCREEN and LEAVE TO SCREEN, and the PBO and PAI modules. selection_screen — the layout of the selection screens: screens, blocks, tabs, buttons and comments, each with its title, one held in a variable with the texts the code gives it. A row whose statement names a text symbol (TEXT-001, 'a text'(001), one in a string template too) has its text in text_symbols; a list row of several lines has them of all its lines, and text_symbol_lines the lines that name each. <object> / <unit> is the unit's id excerpt takes; unit is null for a declaration of the outline outside every unit.",
+ *   "description": "The facts of the code a corpus holds, as tables: which fields a user fills in, which tables the code reads and writes, which messages it gives, what it checks, calls outside itself and puts out. Each row stands for one statement, or for one part of a chained statement (`PARAMETERS: a, b.` is two rows), with its include and the line there. A keyword inside a literal, a comment or a string template is text and gives no row. What is held in a variable is marked dynamic. Calls of methods are the call graph's (call-graph.js). Use it in place of reading the code for these facts. From SAP it reads the texts, the dictionary and the superclasses, each object once and only what the rows need: the text elements of the objects with a selection field or a text symbol, in one call each with the parts the rows need, the message classes their messages name, the fields of the tables a field is named of, the superclasses of the classes objects are made of, and the macros the logical database of a report with a selection screen gives it. A statement in a source code plug-in gives rows like any other, enhancement naming the plug-in, include and line those of its own source. The tables and their own columns: inputs — PARAMETERS and SELECT-OPTIONS; the parameters of function modules and public methods (of the method or module, direction); the files opened to be read (OPEN DATASET … FOR INPUT, kind file): kind, name, type, obligatory, default; text, the selection text of a field, with text_from dictionary where it is the dictionary's; screen and block, what a field stands in. data — each table or view with its access: read (after FROM and every JOIN, subqueries too), insert, update, modify, delete; cluster for a data cluster; a statement on an internal table stays outside; unproven marks a write whose words serve both (MODIFY x FROM wa) and whose name the code read leaves undeclared: each such name is asked of the dictionary once, with the fields, and the mark stays, as the statement may write an internal table of that name; its gap says what the dictionary has: a database table of that name (TABL/DT) is evidence, short of proof, and the fields the code names of it are listed; anything else is outside the database tables; a failed read is told in SAP's words, with zero fields listed. fields — a row is a field the code names of those tables: table, field, description, data_element, type, length, decimals, key as the dictionary has them, and places, each with its object, unit, include, line and clause (SELECT, ON, WHERE, SET, GROUP BY, HAVING, ORDER BY, or by name for TABLE-FIELD); SELECT * is a row with all_fields true, a list or a condition in a variable one with dynamic true, each leaving the table's fields unlisted; a name without its table that two tables of a join have is a row of each, or naming the other; a component of a variable typed as a table stays unfollowed. messages — class, type, number, text as the message class has it; a message whose class is unnamed takes the program's MESSAGE-ID (class_from); free_text for a text in place of a message. authorizations — authorization_object and its fields, each { id, field } or { id, dummy: true }. external_calls — RFC with its destination, background and new tasks, update task, SUBMIT, transactions. function_calls — every CALL FUNCTION, from any unit: name, destination where given, mode (in update task, starting new task, in background); one with either is in external_calls too. enhancement_calls — where code of others can change what the program does: GET BADI, CALL BADI, CL_EXITHANDLER=>GET_INSTANCE and the methods called through its instance, CALL CUSTOMER-FUNCTION: badi where the code proves the name (the declaration of the handle, a literal EXIT_NAME), else null and a gap; handle, method, filters, interface of a classic BAdI, number of a customer function. outputs — what is put out, with its kind: found by the statement, an object by the superclasses of its class as the system has them, a function module by what its code puts out; a list is one row per unit, lines naming each WRITE; field_catalog, the structure an ALV's field catalog is made from and where; through, with a corpus read from a root, the calls that lead from the root to the output, and steps, how many they are, the nearest output first (a corpus of depth 0 holds the root alone: what it calls is said first as not followed, with the number of unread modules that only unreached code calls). flow — the events in the order a report runs through them, calls what each calls by itself. conditions — each IF, ELSEIF, CASE and CHECK: where a business rule may be. screens — each CALL SCREEN, SET SCREEN and LEAVE TO SCREEN, and the PBO and PAI modules. selection_screen — the layout of the selection screens: screens, blocks, tabs, buttons and comments, each with its title, one held in a variable with the texts the code gives it; a call of a macro of the report's logical database has the row of the statement it stands for (stands_for). A row whose statement names a text symbol (TEXT-001, 'a text'(001), one in a string template too) has its text in text_symbols; a list row of several lines has them of all its lines, and text_symbol_lines the lines that name each. <object> / <unit> is the unit's id excerpt takes; unit is null for a declaration of the outline outside every unit.",
  *   "properties": {
  *     "index": {"type": "string", "dataKind": "corpus-index", "description": "The URI of the corpus index the corpus script answered (index_uri)."}
  *   },
@@ -24,7 +24,7 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "{ summary, data }. data: the rows of each table that has any, by the table's name. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The URIs of the tables, their counts and how far they go (evidence). overview_uri, to read first: each table with its URI, its rows and their kinds, and per object how many rows of each table it has, its database tables by access, authorization objects and message classes. Each table is a resource of its own, { corpus, table, columns, macros, rows }, one row a line, absent where it has no row: inputs, data, fields, messages, authorizations, external_calls, function_calls, enhancement_calls, outputs, flow, conditions, screens, selection_screen. Every row has object, unit, include, line and code, the statement as written (of a chain, its keyword and the one part), in_development: true on a line the development modified in a standard object, then the table's own columns, which `columns` explains; dynamic: true where a name is held in a variable, the name then null; macro where the statement stands in a macro's definition, the places that call the macro under `macros`. A row of fields is a field of a table the code names, with what the dictionary says of it and every place that names it. facts_uri: the same list of tables with every macro, for a script. gaps_uri, where something is missing: what and why — code the corpus does not hold, a database write whose table the code alone cannot prove, a message without a known class, a BAdI the code does not name, a text, message class or table SAP did not answer, with SAP's message. counts: the rows by table. resources lists each resource with a line saying what it holds, and next the steps that read on. The corpus holds every line of the sources it read, the code outside events, FORMs, modules, function modules and methods as units of level declarations; where a source went unread, its selection screen, macros or REPORT statement with its MESSAGE-ID give zero rows, and the gap code_outside_units names the lines and the includes left out. The other gaps: a write that is unproven, a message whose class is unknown, native SQL, a class whose definition is outside the corpus (the parameters of its methods have visibility null, those of a public method public), and the corpus's own. Where SAP refuses a read, leaves it unserved or lacks such a text, message or field, the row stays, its text or description null, and the gap (texts_unread, text_missing, fields_unread, field_unknown) has SAP's message and the places named_at; a CDS view's fields are among what SAP leaves unserved.",
+ *   "description": "{ summary, data }. data: the rows of each table that has any, by the table's name. summary: unread, only where something is missing: { what, why } each, what naming all it concerns, one entry a kind; then what follows. The URIs of the tables, their counts and how far they go (evidence). overview_uri, to read first: each table with its URI, its rows and their kinds, and per object how many rows of each table it has, its database tables by access, authorization objects and message classes. Each table is a resource of its own, absent where it has no row, as text to read: how many rows it has, of each kind, then its columns and a line a row under a heading that names the unit and the include; enhancement_calls, which read-enhancements takes, as JSON { corpus, table, columns, macros, rows }: inputs, data, fields, messages, authorizations, external_calls, function_calls, enhancement_calls, outputs, flow, conditions, screens, selection_screen. Every row has object, unit, include, line and code, the statement as written (of a chain, its keyword and the one part), in_development: true on a line the development modified in a standard object, then the table's own columns, which its head explains; dynamic: true where a name is held in a variable, the name then null; macro where the statement stands in a macro's definition, the places that call the macro under `macros`. A row of fields is a field of a table the code names, with what the dictionary says of it and every place that names it. facts_uri: the same list of tables with every macro, for a script. gaps_uri, where something is missing: what and why — code the corpus does not hold, a database write whose table the code alone cannot prove, a message without a known class, a BAdI the code does not name, a text, message class or table SAP did not answer, with SAP's message. counts: the rows by table. resources lists each resource with a line saying what it holds, and next the steps that read on. The corpus holds every line of the sources it read, the code outside events, FORMs, modules, function modules and methods as units of level declarations; where a source went unread, its selection screen, macros or REPORT statement with its MESSAGE-ID give zero rows, and the gap code_outside_units names the lines and the includes left out. The other gaps: a write that is unproven, a message whose class is unknown, native SQL, a class whose definition is outside the corpus (the parameters of its methods have visibility null, those of a public method public), and the corpus's own. Where SAP refuses a read, leaves it unserved or lacks such a text, message or field, the row stays, its text or description null, and the gap (texts_unread, text_missing, fields_unread, field_unknown) has SAP's message and the places named_at; a CDS view's fields are among what SAP leaves unserved.",
  *   "properties": {
  *     "summary": {
  *       "type": "object",
@@ -53,6 +53,7 @@
  * @calls [GetMessageClass]
  * @calls [GetDdicFields]
  * @calls [GetClass]
+ * @calls [GetInclude]
  * @calls [CreateReadEnvelope]
  * @calls [ExecuteReadEnvelope]
  * @route adt
@@ -279,6 +280,7 @@ const READS = {
   messages: (name) => ({ tool: 'GetMessageClass', input: { message_class_name: name }, together: true }),
   fields: (name) => ({ tool: 'GetDdicFields', input: { object_name: name }, together: true }),
   opening: (name, lines) => ({ tool: 'GetClass', input: { class_name: name, ...lines }, together: true }),
+  include: (name) => ({ tool: 'GetInclude', input: { include_name: name } }),
 };
 
 // ---- ABAP statements, read by plain code -------------------------------
@@ -2057,6 +2059,108 @@ for (const { at, name, statement } of creations) {
 }
 gaps.push(...unclassified.values());
 
+// ---- the macros a report's logical database gives it ---------------------------------------------------
+
+/** The include of a logical database with its selection screen, DB<name>SEL, which SAP puts before the report's code. */
+const selectionInclude = (database) => {
+  const cut = database.lastIndexOf('/') + 1;
+  return `${database.slice(0, cut)}DB${database.slice(cut)}SEL`;
+};
+
+/** The includes read of logical databases, by name: { text } or { failed }. */
+const databaseIncludes = new Map();
+
+/** The names `include` and the includes in it have, each once; those not read yet are in `open`. */
+function includesIn(include, open = []) {
+  const names = [include];
+  for (const name of names) {
+    const found = databaseIncludes.get(name);
+    if (found === undefined) open.push(name);
+    for (const { tokens } of statementsOf(found?.text ?? '')) {
+      if (word(tokens, 0) === 'INCLUDE' && !['TYPE', 'STRUCTURE'].includes(word(tokens, 1)) && tokens[1] !== undefined && !names.includes(tokens[1].v)) names.push(tokens[1].v);
+    }
+  }
+  return names;
+}
+
+/** Of each object with a selection field or screen, the include of its logical database. */
+const databaseOf = new Map();
+for (const { at, tokens } of statements) {
+  const database = index.objects[at].logical_database;
+  if (typeof database === 'string' && !databaseOf.has(at) && ['SELECTION-SCREEN', 'PARAMETERS', 'SELECT-OPTIONS'].includes(word(tokens, 0))) databaseOf.set(at, selectionInclude(database));
+}
+for (let wanted = [...new Set(databaseOf.values())]; wanted.length > 0; ) {
+  const answers = await readAll(wanted.map((name) => READS.include(name)));
+  wanted.forEach((name, place) => {
+    const { read: source, failed } = answers[place];
+    databaseIncludes.set(name, typeof source?.source === 'string' ? { text: source.source } : { failed: failed ?? 'the answer holds no source' });
+  });
+  const open = [];
+  for (const include of databaseOf.values()) includesIn(include, open);
+  wanted = [...new Set(open)];
+}
+/** The macros each such include defines, with those in it: name → the statements of its definition, as written. */
+const databaseMacros = new Map([...new Set(databaseOf.values())].map((include) => {
+  const defined = new Map();
+  for (const name of includesIn(include)) {
+    let body;
+    for (const { tokens, text } of statementsOf(databaseIncludes.get(name).text ?? '')) {
+      if (word(tokens, 0) === 'DEFINE' && tokens.length === 2) {
+        body = [];
+        if (!defined.has(tokens[1].v)) defined.set(tokens[1].v, body);
+      } else if (word(tokens, 0) === 'END-OF-DEFINITION') body = undefined;
+      else body?.push(text);
+    }
+  }
+  return [include, defined];
+}));
+for (const [at, include] of databaseOf) {
+  for (const name of includesIn(include)) {
+    const { failed } = databaseIncludes.get(name);
+    if (failed !== undefined) gaps.push({ object: ids[at], target: `include ${name}`, code: 'macros_unread', message: `the macros the logical database gives the report are not known: ${failed}` });
+  }
+}
+
+/** The words behind the first of `text`, each up to a blank outside a literal: what a macro is called with. */
+function macroArguments(text) {
+  const found = [];
+  let now = '';
+  let quoted = false;
+  for (const c of `${text} `) {
+    if (c === "'") quoted = !quoted;
+    if (c !== ' ' || quoted) now += c;
+    else if (now !== '') {
+      found.push(now);
+      now = '';
+    }
+  }
+  return found.slice(1);
+}
+
+/** The statements a call of a macro of the logical database stands for; none where `statement` is no such call. */
+function writtenByMacro({ at, tokens, text }) {
+  const body = isKeyword(tokens) ? databaseMacros.get(databaseOf.get(at))?.get(word(tokens, 0)) : undefined;
+  if (body === undefined || facts[at].macros.has(word(tokens, 0))) return [];
+  const given = macroArguments(text);
+  return body.flatMap((line) => statementsOf(`${[1, 2, 3, 4, 5, 6, 7, 8, 9].reduce((made, number) => made.split(`&${number}`).join(given[number - 1] ?? ''), line)}.`));
+}
+
+/** Adds the rows of a selection field and of what lays out the selection screen. */
+function screenRows(statement, more = {}) {
+  const { at, unit, tokens, depths } = statement;
+  const field = selectionField(tokens);
+  if (field !== undefined) {
+    const made = row('inputs', statement, { ...field, ...placeOnScreen(statement), ...more });
+    if (made.name !== null) textRows.push({ made, part: 'selections', key: made.name });
+  }
+  if (word(tokens, 0) !== 'SELECTION-SCREEN') return;
+  const { columns, title } = layoutOf(tokens, depths) ?? {};
+  const inside = placeOnScreen(statement, columns);
+  if (columns === undefined) return;
+  const made = row('selection_screen', { ...statement, symbolTokens: [] }, { ...columns, ...inside, ...more });
+  if (title !== undefined) titleOf(made, title, at, unit);
+}
+
 /** The statement each row of `outputs` stands for. */
 const outputStatements = new Map();
 
@@ -2130,18 +2234,9 @@ for (const statement of statements) {
   for (const source of sourcesOf(tokens, depths)) row('data', statement, source);
   if (first === undefined) continue;
 
-  const field = selectionField(tokens);
-  if (field !== undefined) {
-    const made = row('inputs', statement, { ...field, ...placeOnScreen(statement) });
-    if (made.name !== null) textRows.push({ made, part: 'selections', key: made.name });
-  }
-  if (first === 'SELECTION-SCREEN') {
-    const { columns, title } = layoutOf(tokens, depths) ?? {};
-    const inside = placeOnScreen(statement, columns);
-    if (columns !== undefined) {
-      const made = row('selection_screen', { ...statement, symbolTokens: [] }, { ...columns, ...inside });
-      if (title !== undefined) titleOf(made, title, at, unit);
-    }
+  screenRows(statement);
+  if (macro === undefined) {
+    for (const { tokens: own, text: code } of writtenByMacro(statement)) screenRows({ ...statement, tokens: own, depths: depthsOf(own) }, { stands_for: code });
   }
   const given = textGiven(tokens);
   if (given !== undefined) {
@@ -3039,9 +3134,21 @@ gaps.push(...lacking.values());
 
 // ---- the tables, in order -----------------------------------------------------------------------------
 
+/** What the columns of every table hold: of each row, then those a row has where they apply. */
+const COMMON = {
+  first: 'object, then unit (object + " / " + unit is the id excerpt.js takes, unit null where the corpus has none with the line), include and line there; code: the statement as written, of a chain its keyword and the one part',
+  where: {
+    in_development: 'true where the line is one the development modified in a standard object',
+    dynamic: 'true where a name is held in a variable, the name null',
+    macro: 'the macro whose definition holds the statement, its calls under macros',
+    stands_for: 'the code is a call of a macro of the logical database, and this the statement it puts there',
+    enhancement: 'the enhancement whose source code plug-in holds the statement, its include and line those of the plug-in',
+    text_symbols: 'the text of each text symbol the statement names, by its name, null where it was not read or not found',
+  },
+};
 /** The columns of every table, and of each its own. */
 const COLUMNS = {
-  all: 'object, then unit (object + " / " + unit is the id excerpt.js takes, unit null where the corpus has none with the line), include and line there; in_development: true where the line is one the development modified in a standard object; code: the statement as written, of a chain its keyword and the one part; dynamic: true where a name is held in a variable, the name null; macro: the macro whose definition holds the statement, its calls under macros; enhancement: the enhancement whose source code plug-in holds the statement, its include and line those of the plug-in; text_symbols: the text of each text symbol the statement names, by its name, null where it was not read or not found',
+  all: [COMMON.first, ...Object.entries(COMMON.where).map(([column, holds]) => `${column}: ${holds}`)].join('; '),
   inputs: 'kind (parameter, select-option, function parameter, method parameter, file: one opened to be read); text: the selection text of a field, null where it was not read or not found; text_from: dictionary, where the text is the one of the dictionary; name, of a file the expression as written; type as written; obligatory, default, shown_as, no_display of a selection field; screen, block: the selection screen and the block it stands in, where its own include opens them; of, direction, optional, default of a parameter; visibility of the method of a parameter: public, or null where its section is not known',
   data: 'table; access (read, insert, update, modify, delete, native SQL); cluster: a data cluster in that table; unproven: the code alone does not prove the name is a table of the database',
   fields: 'a row is a field, not a statement: table, field, description, data_element, type, length, decimals, key as the dictionary has them, null where it was not read or has no such field; all_fields: true for SELECT *, dynamic: true for a list or a condition held in a variable, the field then null; or: the other tables of a join the field may belong to as well; one_of: the tables of a join none of which has it; places: where the code names it, each { object, unit, include, line, clause }, clause the one of its SQL or by name for TABLE-FIELD, with in_development, macro and enhancement as in the other tables. A component of a variable that has the type of a table is not followed',
@@ -3086,28 +3193,11 @@ const macrosIn = (rows) => {
 
 const some = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 
-async function store(text, description, key) {
-  return (await call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, key)).uri;
+async function store(text, description, key, mime = 'application/json') {
+  return (await call('WriteResource', { kind: 'transfer', text, description, mime_type: mime }, key)).uri;
 }
 
-const counts = Object.fromEntries(TABLES.map((table) => [table, rowsOf[table].length]));
-const filled = TABLES.filter((table) => counts[table] > 0);
-const refused = [];
-const uris = await inLanes(filled, async (table, key) => {
-  const rows = rowsOf[table];
-  const called = macrosIn(rows);
-  const unseen = table === 'outputs' ? notFollowed() : undefined;
-  const unfollowed = [...(unseen === undefined ? [] : [`${unseen}; named in the gaps, outputs_not_followed`]), ...(table === 'outputs' ? [calledAside() ?? []].flat() : [])];
-  const head = JSON.stringify({ corpus: index.corpus, index_uri: args.index, table, ...(unfollowed.length === 0 ? {} : { not_followed: unfollowed.join('; ') }), columns: table === 'fields' ? COLUMNS.fields : `${COLUMNS.all}. Of this table: ${COLUMNS[table]}`, ...(called.length === 0 ? {} : { macros: called }) });
-  try {
-    return await store(`${head.slice(0, -1)},"rows":[\n${rows.map((each) => JSON.stringify(each)).join(',\n')}\n]}`, `${index.corpus} / facts: ${table}`, key);
-  } catch (error) {
-    refused.push({ table, code: 'table_not_stored', message: String(error?.message ?? error) });
-    return undefined;
-  }
-});
-// In the order of the tables, not the order their writes ended in.
-gaps.push(...filled.flatMap((table) => refused.filter((each) => each.table === table)));
+const KIND = { data: 'access', fields: 'table', function_calls: 'name', messages: 'class', authorizations: 'authorization_object', flow: undefined };
 
 /** The rows of a list by the value of `column`, the most frequent first. */
 function tally(rows, column) {
@@ -3118,6 +3208,105 @@ function tally(rows, column) {
   }
   return Object.fromEntries([...found].sort((a, b) => b[1] - a[1]));
 }
+
+/** A value as a cell: text as it is, one that would break the line or the row, a list and an object as JSON. */
+function cellOf(value) {
+  if (value === true) return 'yes';
+  if (value === false) return 'no';
+  if (typeof value === 'string') return ['\t', '\n', '\r'].some((each) => value.includes(each)) ? JSON.stringify(value) : value;
+  return value === null || typeof value === 'number' ? String(value) : JSON.stringify(value);
+}
+
+/** What an event calls, in the order of the code: `<what> <name> <lines>`, a line of another include with it. */
+function callsCell(calls) {
+  const said = [];
+  for (const { call: what, name, program, include, line, ...more } of calls) {
+    const called = [what, name ?? 'null', ...(program === undefined ? [] : [`(${program})`]), ...(Object.keys(more).length === 0 ? [] : [JSON.stringify(more)])].join(' ');
+    const at = include === undefined ? String(line) : `${include}:${line}`;
+    if (said.at(-1)?.called === called) said.at(-1).at.push(at);
+    else said.push({ called, at: [at] });
+  }
+  return said.length === 0 ? 'none' : said.map(({ called, at }) => `${called} ${at.join(',')}`).join('; ');
+}
+
+/** The events of one kind: those of the selection screen, those of the logical database, each other by its name. */
+const eventKind = (name) => ['AT SELECTION-SCREEN', 'GET'].find((kind) => name === kind || name.startsWith(`${kind} `)) ?? name;
+
+/** The place the rows of a group share; a row of `fields` has its places in itself. */
+const headingOf = (each) => (each.include === undefined ? undefined : `${each.object} / ${each.unit ?? 'null'}, include ${each.include}`);
+
+/** The rows with the value `column` has, and how many hold each mark: counted here, so nobody counts them. */
+function countsOf(rows, column) {
+  const kinds = column !== undefined && rows.some((each) => each[column] !== undefined) ? Object.entries(tally(rows, column)) : [];
+  const marks = new Map();
+  for (const each of rows) for (const [name, value] of Object.entries(each)) if (value === true) marks.set(name, (marks.get(name) ?? 0) + 1);
+  return [kinds, [...marks]].filter((each) => each.length > 0).map((each) => `; ${each.map(([name, count]) => `${name} ${count}`).join(', ')}`).join('');
+}
+
+/**
+ * A table to read: what it is, how many rows of each kind it has, its columns,
+ * then the rows, those of one place under a heading that names it. A column
+ * few rows have stands after the others as `<name>=<value>`.
+ */
+function tableText(table, rows, called, unfollowed) {
+  const shown = rows.map(({ object, unit, include, code, ...own }) => ({ ...own, ...(own.calls === undefined ? {} : { calls: callsCell(own.calls) }), ...(code === undefined ? {} : { code }) }));
+  // An event is its statement in capitals: said where it is not.
+  if (table === 'flow') for (const each of shown) if (each.event === each.code?.toUpperCase()) delete each.event;
+  const held = new Map();
+  for (const each of shown) for (const name of Object.keys(each)) held.set(name, (held.get(name) ?? 0) + 1);
+  const common = [...held].filter(([, count]) => count * 3 >= shown.length).map(([name]) => name);
+  const columns = [...common.filter((name) => name !== 'code'), ...common.filter((name) => name === 'code')];
+  const where = Object.entries(COMMON.where).filter(([column]) => held.has(column));
+  const lines = [
+    `# ${index.corpus} / facts: ${table}`,
+    `# rows ${rows.length}${table === 'flow' ? countsOf(rows.map(({ event: name }) => ({ kind: eventKind(name) })), 'kind') : countsOf(rows, table === 'function_calls' ? undefined : (KIND[table] ?? 'kind'))}`,
+    ...unfollowed.map((each) => `# not followed: ${each}`),
+    `# of this table: ${COLUMNS[table]}`,
+    ...(where.length === 0 ? [] : [`# of any table: ${where.map(([column, holds]) => `${column}: ${holds}`).join('; ')}`]),
+    `# a heading names the unit (excerpt.js takes it) and the include of the rows under it; yes, no: true, false; null: see its column; <name>=<value>: a column few rows have${table === 'flow' ? '; event: where it is not the code in capitals; calls: <call> <name> (<program>) <lines>, <include>:<line> where it is another' : ''}`,
+    ...called.map((each) => `# macro ${JSON.stringify(each)}`),
+    columns.join('\t'),
+  ];
+  const places = rows.map(headingOf);
+  const counted = new Map();
+  for (const place of places) counted.set(place, (counted.get(place) ?? 0) + 1);
+  shown.forEach((each, at) => {
+    if (places[at] !== undefined && places[at] !== places[at - 1]) lines.push(`# in ${places[at]}: ${some(counted.get(places[at]), 'row')}`);
+    const rare = Object.keys(each).filter((name) => !columns.includes(name));
+    const cells = columns.map((name) => (each[name] === undefined ? '' : cellOf(each[name])));
+    while (rare.length === 0 && cells.at(-1) === '') cells.pop();
+    lines.push([...cells, ...rare.map((name) => `${name}=${cellOf(each[name])}`)].join('\t'));
+  });
+  return lines.join('\n');
+}
+
+/** The table another script takes by its URI, as JSON. */
+function tableForScript(table, rows, called) {
+  const head = JSON.stringify({ corpus: index.corpus, index_uri: args.index, table, columns: `${COLUMNS.all}. Of this table: ${COLUMNS[table]}`, ...(called.length === 0 ? {} : { macros: called }) });
+  return `${head.slice(0, -1)},"rows":[\n${rows.map((each) => JSON.stringify(each)).join(',\n')}\n]}`;
+}
+
+const counts = Object.fromEntries(TABLES.map((table) => [table, rowsOf[table].length]));
+const filled = TABLES.filter((table) => counts[table] > 0);
+const refused = [];
+const uris = await inLanes(filled, async (table, key) => {
+  const rows = rowsOf[table];
+  const called = macrosIn(rows);
+  const unseen = table === 'outputs' ? notFollowed() : undefined;
+  const added = ['inputs', 'selection_screen'].includes(table) ? [...new Set(databaseOf.values())].map((include) => `the logical database has a selection screen of its own, in the include ${include}: its fields are in no row`) : [];
+  const unfollowed = [...added, ...(unseen === undefined ? [] : [`${unseen}; named in the gaps, outputs_not_followed`]), ...(table === 'outputs' ? [calledAside() ?? []].flat() : [])];
+  const about = `${index.corpus} / facts: ${table}`;
+  try {
+    return table === 'enhancement_calls'
+      ? await store(tableForScript(table, rows, called), about, key)
+      : await store(tableText(table, rows, called, unfollowed), about, key, 'text/plain');
+  } catch (error) {
+    refused.push({ table, code: 'table_not_stored', message: String(error?.message ?? error) });
+    return undefined;
+  }
+});
+// In the order of the tables, not the order their writes ended in.
+gaps.push(...filled.flatMap((table) => refused.filter((each) => each.table === table)));
 
 /** What a table holds, in a line. */
 const HOLDS = {
@@ -3135,7 +3324,6 @@ const HOLDS = {
   screens: 'the screens called and the PBO and PAI modules',
   selection_screen: 'the layout of the selection screens: screens, blocks, tabs, buttons and comments with their titles',
 };
-const KIND = { data: 'access', fields: 'table', function_calls: 'name', messages: 'class', authorizations: 'authorization_object', flow: undefined };
 const stored = filled.map((table, at) => ({
   table,
   holds: HOLDS[table],
@@ -3218,6 +3406,8 @@ function evidenceOf() {
   const classless = coded('superclass_unknown').length;
   if (classless > 0) missing.push(`whether the objects of ${some(classless, 'class', 'classes')} are shown on the screen is not known`);
   const unread = coded('texts_unread').length + coded('fields_unread').length;
+  const macroless = coded('macros_unread').length;
+  if (macroless > 0) missing.push(`${some(macroless, 'include of a logical database was', 'includes of logical databases were')} not read, so what its macros put on a selection screen is not in the tables`);
   if (unread > 0) missing.push(`${some(unread, 'text pool, message class or table was', 'text pools, message classes and tables were')} not read`);
   const textless = coded('text_missing').length;
   if (textless > 0) missing.push(`${some(textless, 'text was', 'texts were')} not found`);
@@ -3227,7 +3417,7 @@ function evidenceOf() {
   if (missing.length > 0) said.push(`Partial: ${missing.join('; ')}.`);
   const lines = read.reduce((sum, each) => sum + (each.text === '' ? 0 : each.text.split('\n').length), 0);
   said.push(`The code of ${some(read.length, 'unit')} of ${some(new Set(read.map((each) => each.at)).size, 'object')} was read from the corpus: ${some(lines, 'line')}, ${some(statements.length, 'statement')}.`);
-  if (reads.length + superclasses.size > 0) said.push(`From SAP were read: ${[[textsOf, 'object\'s text elements', 'objects\' text elements'], [messagesOf, 'message class', 'message classes'], [fieldsOf, 'table in the dictionary', 'tables in the dictionary'], [superclasses, 'class for its superclass', 'classes for their superclasses']].filter(([answers]) => answers.size > 0).map(([answers, one, many]) => some(answers.size, one, many)).join(', ')}.`);
+  if (reads.length + superclasses.size + databaseIncludes.size > 0) said.push(`From SAP were read: ${[[textsOf, 'object\'s text elements', 'objects\' text elements'], [messagesOf, 'message class', 'message classes'], [fieldsOf, 'table in the dictionary', 'tables in the dictionary'], [superclasses, 'class for its superclass', 'classes for their superclasses'], [databaseIncludes, 'include of a logical database', 'includes of logical databases']].filter(([answers]) => answers.size > 0).map(([answers, one, many]) => some(answers.size, one, many)).join(', ')}.`);
   said.push(`The tables hold ${some(TABLES.reduce((sum, table) => sum + counts[table], 0), 'row')}: ${TABLES.map((table) => `${counts[table]} ${table}`).join(', ')}.`);
   if (beginning !== undefined && counts.outputs > 0) {
     const alone = rowsOf.outputs.filter((each) => each.through === null).length;
@@ -3279,7 +3469,7 @@ return {
     ...(gapsUri === undefined ? {} : { gaps_uri: gapsUri }),
     counts,
     gaps: gaps.length,
-    routes: reads.length === 0 ? ['library'] : ['adt', 'library'],
+    routes: reads.length + superclasses.size + databaseIncludes.size === 0 ? ['library'] : ['adt', 'library'],
     resources: [
       { uri: overviewUri, holds: overviewHolds },
       ...tables.map(({ table, uri, rows }) => ({ uri, holds: `${table}, ${some(rows, 'row')}: ${HOLDS[table]}` })),
@@ -3287,7 +3477,7 @@ return {
       { uri: factsUri, holds: factsHolds },
     ],
     next: [
-      { read: overviewUri, for: 'which facts there are and where: read it, then the tables you need; each row has the statement with its include and line, so the code is not read again' },
+      { read: overviewUri, for: 'which facts there are and where: read it, then the tables you need together, in one turn; each row has the statement with its include and line, so the code is not read again' },
       ...(gapsUri === undefined ? [] : [{ read: gapsUri, for: 'what the tables lack and why, texts and fields SAP did not answer among it: the lines of code the corpus does not hold are read from SAP by their include' }]),
       {
         run: `${LIBRARY}excerpt.js`,

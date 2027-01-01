@@ -364,6 +364,19 @@ export function summaryOf(result: JsonValue | undefined): JsonObject {
   return summary;
 }
 
+/** The rows an answer's data has under `name`; none where it has no such list. */
+export function dataRowsOf(
+  result: JsonValue | undefined,
+  name: string,
+): JsonObject[] {
+  const rows = memberOf(memberOf(result, 'data'), name) ?? [];
+  assert.ok(Array.isArray(rows), name);
+  return rows.map((row) => {
+    assert.ok(row !== null && typeof row === 'object' && !Array.isArray(row));
+    return row;
+  });
+}
+
 /** Whether two recorded calls were in flight together on distinct keys. */
 export function overlapOnDistinctKeys(
   calls: readonly { session: number; start: number; end: number }[],

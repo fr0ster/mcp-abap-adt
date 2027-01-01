@@ -257,6 +257,69 @@ describe('SearchSource on internal batches', () => {
     assert.equal(textOf(result), textOf(sequential));
   });
 
+  /** SAP dumping on any envelope that holds ZPROG_A, and refusing it alone. */
+  const dumpingOnA = () =>
+    system(
+      { refuse: { 'PROGRAM ZPROG_A': 500 } },
+      {
+        envelope: (parts) => {
+          if (parts.some((part) => keyOf(part.url) === 'PROGRAM ZPROG_A')) {
+            throw statusError(500, 'Internal Server Error');
+          }
+        },
+      },
+    );
+
+  it('an envelope SAP dumps on: its sources are read by themselves, the one it dumps on named, the others found', async () => {
+    const fake = dumpingOnA();
+    const result = await search(fake);
+    assert.equal(isError(result), false);
+    assert.deepStrictEqual(hitNames(result), [
+      'ZPROG_O/ZPROG_O',
+      'LZFG_ATOP@ZFG_A',
+      'Z_FM_A@ZFG_A',
+      'ZCL_A/ZCL_A',
+    ]);
+    const unread = payloadOf(result).unread as { object_name: string }[];
+    assert.deepStrictEqual(
+      unread.map((each) => each.object_name),
+      ['ZPROG_A'],
+    );
+    // Each source of that envelope once more, no other source alone.
+    const alone = fake.directs
+      .map((r) => keyOf(r.url, r.params))
+      .filter((key) => !key.startsWith('SEARCH') && !key.startsWith('NODE'));
+    assert.deepStrictEqual(alone.slice(-9), [
+      'PROGRAM ZPROG_O',
+      'STRUCTURE ZFG_A',
+      'PROGRAM ZPROG_A',
+      'PROGRAM ZPROG_B',
+      'CLASS ZCL_A',
+      'CLASSINCLUDE ZCL_A/DEFINITIONS',
+      'CLASSINCLUDE ZCL_A/IMPLEMENTATIONS',
+      'CLASSINCLUDE ZCL_A/MACROS',
+      'CLASSINCLUDE ZCL_A/TESTCLASSES',
+    ]);
+  });
+
+  it('an envelope refused with another status fails the call, nothing read again', async () => {
+    const fake = system(
+      {},
+      {
+        envelope: (parts) => {
+          if (parts.some((part) => keyOf(part.url) === 'PROGRAM ZPROG_A')) {
+            throw statusError(503, 'Service Unavailable');
+          }
+        },
+      },
+    );
+    const result = await search(fake);
+    assert.equal(isError(result), true);
+    assert.ok(
+      !fake.directs.some((r) => keyOf(r.url, r.params) === 'PROGRAM ZPROG_A'),
+    );
+  });
+
   it('a 404 on a source the structure listed is skipped, as on the sequential path', async () => {
     const model = { refuse: { 'FINCLUDE ZFG_A/LZFG_ATOP': 404 } };
     const result = await search(system(model));

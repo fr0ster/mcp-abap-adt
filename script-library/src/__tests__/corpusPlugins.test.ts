@@ -25,7 +25,7 @@ import {
   SETS,
   type SetName,
 } from './parallelFixture';
-import { runScript, summaryOf } from './quickjsRun';
+import { dataRowsOf, runScript, summaryOf } from './quickjsRun';
 
 const abap = (...lines: string[]): string => `${lines.join('\n')}\n`;
 
@@ -178,14 +178,9 @@ async function corpusOf(
     server.resources.get(String(unit?.uri))?.text ?? '';
   const codeOfUnit = (unit: JsonObject | undefined): string =>
     bareText(textOf(unit));
-  const script = async (name: string) =>
-    summaryOf(
-      await runScript(
-        codeOf(set, name),
-        { index: answer.index_uri ?? '' },
-        server,
-      ),
-    );
+  const run = (name: string) =>
+    runScript(codeOf(set, name), { index: answer.index_uri ?? '' }, server);
+  const script = async (name: string) => summaryOf(await run(name));
   return {
     server,
     answer,
@@ -194,6 +189,7 @@ async function corpusOf(
     unitsOf,
     textOf,
     codeOfUnit,
+    run,
     script,
   };
 }
@@ -399,13 +395,10 @@ for (const set of SETS) {
     });
 
     it('its facts are rows with the name of the enhancement; the class of messages, the variables and the handles of the program are its own', async () => {
-      const { server, script } = await corpusOf(set);
-      const built = await script('code-facts');
-      const tables = objectOf(resourceOf(server, built, 'facts_uri').tables);
-      const rows = (name: string) =>
-        listOf(resourceOf(server, objectOf(tables[name]), 'uri').rows).map(
-          objectOf,
-        );
+      const { server, run } = await corpusOf(set);
+      const facts = await run('code-facts');
+      const built = summaryOf(facts);
+      const rows = (name: string) => dataRowsOf(facts, name);
       assert.deepEqual(
         rows('function_calls').map((row) => [
           row.object,
@@ -428,7 +421,7 @@ for (const set of SETS) {
         [['ZENH_MAIN', 'ZBADI_DEF']],
       );
       // An internal table of the program is no table of the database.
-      assert.equal(tables.data, undefined);
+      assert.deepEqual(rows('data'), []);
       // The rows of the host have no such field.
       const own = rows('outputs').filter((row) => row.object === 'PROG ZHOST');
       assert.equal(own.length, 1);

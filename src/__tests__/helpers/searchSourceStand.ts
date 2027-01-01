@@ -278,7 +278,8 @@ function answerOf(
 }
 
 export interface SystemOptions {
-  envelope?: (parts: InnerRequest[]) => never;
+  /** Throws for the envelope to fail; one it returns from is answered part by part. */
+  envelope?: (parts: InnerRequest[]) => void;
   direct?: () => never;
   afterEnvelope?: (count: number) => void;
 }

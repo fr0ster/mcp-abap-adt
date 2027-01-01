@@ -92,7 +92,7 @@ export class UnsupportedAuthenticationError extends ServerRefusal {
 }
 
 /**
- * A destination whose address or logon is refused (24.0.0, the nine cases):
+ * A destination whose address or logon is refused (24.0.0, its cases):
  * the destination, the case and the keys it names — never a value. Answered
  * `destination_refused` in the case's words, at the start and at a tool
  * call alike.

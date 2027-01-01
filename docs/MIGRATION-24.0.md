@@ -231,7 +231,8 @@ SAP_CONNECTION_TYPE=rfc
 **An HTTP destination** that states an RFC address key (`SAP_ASHOST`,
 `SAP_SYSNR`, `SAP_MSHOST`, `SAP_MSSERV`, `SAP_SYSID`, `SAP_GROUP`,
 `SAP_SAPROUTER`) removes it: it is refused naming the key. `SAP_CLIENT` stays
-an HTTP key.
+an HTTP key. (Since 26.6.0 a complete RFC address is taken beside the URL, for a
+script's `mcp.rfcCall`: [RFC Setup](installation/RFC_SETUP.md#calling-function-modules-from-a-script).)
 
 **The keys and their precedence.** Each of `ashost`, `sysnr`, `mshost`,
 `msserv`, `sysid`, `group`, `saprouter`, `client` and `language` is read from

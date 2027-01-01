@@ -25,7 +25,11 @@ import {
 } from '@mcp-abap-adt/auth-broker';
 import { classify } from '@mcp-abap-adt/auth-errors';
 import { refreshOnly, refreshThenLogin } from '@mcp-abap-adt/auth-providers';
-import type { SapConfig, SapHttpConfig } from '@mcp-abap-adt/connection';
+import type {
+  SapConfig,
+  SapHttpConfig,
+  SapRfcConfig,
+} from '@mcp-abap-adt/connection';
 import type {
   IAuthorizationStrategy,
   IAuthProvider,
@@ -155,6 +159,12 @@ function ownFileValue(file: string, key: string): string | undefined {
   }
 }
 
+/** What a destination's settings read as: its own, and its scripts' RFC address beside HTTP. */
+interface ReadSettings {
+  readonly settings: SapConfig;
+  readonly scriptRfc?: SapRfcConfig;
+}
+
 /** An HTTP destination's settings, as a literal of its shape. */
 function httpSettingsOf(
   authType: SapHttpConfig['authType'],
@@ -220,7 +230,7 @@ export class AuthBrokerFactory implements IAuthBrokerFactory {
   private readonly counted = new WeakMap<IAuthProvider, IAuthProvider>();
   /** Every login strategy composed, disposed at shutdown. */
   private readonly logins = new Set<IAuthorizationStrategy<string>>();
-  private readonly settings = new Map<string, Promise<SapConfig>>();
+  private readonly settings = new Map<string, Promise<ReadSettings>>();
   private readonly systemContexts = new Map<
     string,
     Promise<DestinationSystemContext>
@@ -288,7 +298,16 @@ export class AuthBrokerFactory implements IAuthBrokerFactory {
    * a change to the files applies on restart. A failed read is dropped, so
    * fixing the file lets the next call answer.
    */
-  settingsFor(destination: string): Promise<SapConfig> {
+  async settingsFor(destination: string): Promise<SapConfig> {
+    return (await this.readOnce(destination)).settings;
+  }
+
+  /** The RFC address an HTTP destination states for its scripts, read with its settings. */
+  async scriptRfcFor(destination: string): Promise<SapRfcConfig | undefined> {
+    return (await this.readOnce(destination)).scriptRfc;
+  }
+
+  private readOnce(destination: string): Promise<ReadSettings> {
     const cached = this.settings.get(destination);
     if (cached) return cached;
     const settings = this.readSettings(destination);
@@ -316,12 +335,12 @@ export class AuthBrokerFactory implements IAuthBrokerFactory {
    * absence first); the URL is read as the wire takes it — over HTTP from the
    * URL store, over RFC only to refuse one the destination's own file states,
    * the store asked nothing; the address, the client and the language as in
-   * effect (`destinationKeysFor`). The nine refusals of
+   * effect (`destinationKeysFor`). The refusals of
    * `checkDestinationStatement` come before any connection opens, as a
    * `DestinationAddressRefusal`; a complete destination is built per wire,
    * as a literal of its shape.
    */
-  private async readSettings(destination: string): Promise<SapConfig> {
+  private async readSettings(destination: string): Promise<ReadSettings> {
     const { connectionType } = this.config;
     if (connectionType === undefined) {
       throw new DestinationConfigError(
@@ -389,7 +408,15 @@ export class AuthBrokerFactory implements IAuthBrokerFactory {
       }
       throw error;
     }
-    return settings;
+    return 'scriptRfc' in checked && checked.scriptRfc !== undefined
+      ? {
+          settings,
+          scriptRfc: rfcConfigOf(
+            { authType: vetted.authType },
+            checked.scriptRfc,
+          ),
+        }
+      : { settings };
   }
 
   /**

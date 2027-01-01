@@ -89,7 +89,7 @@ SAP_CONNECTION_TYPE=rfc
 - `SAP_CLIENT` and `SAP_LANGUAGE` (the logon language) are required: there is no default client and no default language.
 - **No `SAP_URL`.** An RFC destination whose `.env` states `SAP_URL` (or, for an XSUAA key, `XSUAA_MCP_URL` in `sessions/<destination>.env`) is refused naming it; a service key's URL is not read over RFC, and the process environment's `SAP_URL` is never read.
 - **Every source, one precedence.** Each key is also a CLI option and a YAML key of its name — `--ashost`, `--sysnr`, `--mshost`, `--msserv`, `--sysid`, `--group`, `--saprouter`, `--client`, `--language` — read in this order: the CLI, then the process environment, then the destination's own `.env` (then a service key's fallback), then YAML; trimmed, a blank value unset. The `.env` does not feed the process environment for them, so two destinations never see each other's values.
-- **Refused at startup, naming the keys** (never a value), before any connection opens: an RFC destination with a URL; with keys of both addresses; with no address; with an incomplete one (naming what it lacks); without `SAP_CLIENT` or `SAP_LANGUAGE`; ABAP Cloud over RFC; a client certificate over RFC. An HTTP destination that states an RFC address key (`SAP_SAPROUTER` included) is refused naming it.
+- **Refused at startup, naming the keys** (never a value), before any connection opens: an RFC destination with a URL; with keys of both addresses; with no address; with an incomplete one (naming what it lacks); without `SAP_CLIENT` or `SAP_LANGUAGE`; ABAP Cloud over RFC; a client certificate over RFC. An HTTP destination may state an RFC address too, for its scripts' calls alone ([below](#calling-function-modules-from-a-script)); it is checked the same way.
 
 ## Through a message server and a logon group
 
@@ -156,9 +156,31 @@ SAP_RESPONSIBLE=<your ABAP user>
 
 ## Calling function modules from a script
 
-On an RFC destination a script run calls a remote-enabled function module with
-`mcp.rfcCall(module, parameters)` ([Script runs](../user-guide/SCRIPT_RUNS.md#rfc-calls-from-a-script));
-it is no MCP tool. The operator decides which modules: exact names under `rfc.allow` in the
+A script run calls a remote-enabled function module with `mcp.rfcCall(module, parameters)`
+([Script runs](../user-guide/SCRIPT_RUNS.md#rfc-calls-from-a-script)); it is no MCP tool. These calls
+are apart from the ADT requests, so they do not need ADT over RFC:
+
+| The destination | ADT requests | `mcp.rfcCall` |
+|---|---|---|
+| `SAP_CONNECTION_TYPE=http`, no RFC address | HTTP | `rfc_not_connected` |
+| `SAP_CONNECTION_TYPE=http` and an RFC address | HTTP | RFC, to that address |
+| `SAP_CONNECTION_TYPE=rfc` | RFC (`SADT_REST_RFC_ENDPOINT`) | RFC, to the same address |
+
+```env
+SAP_CONNECTION_TYPE=http
+SAP_URL=https://sap-host.example:44300
+SAP_ASHOST=sap-host.example
+SAP_SYSNR=00
+SAP_CLIENT=100
+SAP_LANGUAGE=EN
+```
+
+Over HTTP the RFC address is stated and checked as an RFC destination's (above): an incomplete one,
+two at once, no client or language, ABAP Cloud and a client certificate are refused at startup. The
+calls log on with the destination's own credential, so it must be one that RFC takes (`basic`); the
+RFC library is needed only once a script calls a module.
+
+ The operator decides which modules: exact names under `rfc.allow` in the
 config file (`--conf`). Only the stdio binaries reach an RFC destination: the HTTP binaries
 connect over HTTP from each request's `x-sap-*` headers, so their file has no `rfc` section and a
 stated `rfc` stops their start, naming the stdio binaries.
@@ -191,7 +213,7 @@ scripts declare (`@rfc`), under the script that uses it; a module its script dec
 - Each script run opens one conversation of its own at its first call, logged on with the
   destination's credential, apart from the run's ADT sessions and their locks, and closes it when
   the run ends.
-- On an HTTP destination `mcp.rfcCall` answers `rfc_not_connected`; `mcp.rfc.connected` is `false`.
+- On an HTTP destination with no RFC address `mcp.rfcCall` answers `rfc_not_connected`; `mcp.rfc.connected` is `false`.
 
 ## Known limitation: a package cannot be changed by the session that created or changed it
 

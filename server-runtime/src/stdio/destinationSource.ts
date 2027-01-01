@@ -48,14 +48,24 @@ export function destinationSource(
   destinations: IDestinations,
   /** The destination's transport, read from its settings once; absent, unstated. */
   connectionType?: 'http' | 'rfc' | undefined,
+  /** Whether it states an RFC address for its scripts beside HTTP. */
+  scriptRfc = false,
 ): ConnectionSource {
   return {
     ...(connectionType !== undefined ? { connectionType } : {}),
+    ...(scriptRfc ? { scriptRfc } : {}),
     async resolve(signal: AbortSignal) {
       const settings = await raceRequestSignal(
         destinations.settingsFor(destination),
         signal,
       );
+      const rfc =
+        destinations.scriptRfcFor === undefined
+          ? undefined
+          : await raceRequestSignal(
+              destinations.scriptRfcFor(destination),
+              signal,
+            );
       const credential = credentialFromDestination(
         await raceRequestSignal(
           destinations.getProvider(destination, { signal }),
@@ -71,6 +81,7 @@ export function destinationSource(
             );
       return {
         settings: copyOf(settings),
+        ...(rfc !== undefined ? { scriptRfc: { ...rfc } } : {}),
         credential,
         ...(systemContext !== undefined ? { systemContext } : {}),
       };

@@ -174,6 +174,7 @@ import {
   admitOnKind,
   createAbapConnection,
   systemKindOf,
+  withScriptRfc,
 } from '../lib/connectionFactory.js';
 import { requestsInFlightOf } from '../lib/connectionKind.js';
 import { heldCredential } from '../lib/credentialSources.js';
@@ -1180,7 +1181,8 @@ export abstract class BaseMcpServer extends McpServer {
     /**
      * The connection type of the destination the instance serves, as the
      * host states it (`http` or `rfc`): a library script that needs RFC
-     * (`@rfc`) is listed only on `rfc`, and only with its modules on the
+     * (`@rfc`) is listed on `rfc` (a built source may state an RFC address
+     * beside HTTP: `ConnectionSource.scriptRfc`), and only with its modules on the
      * owner's allow list (`ScriptRunOwner.rfcModules`). Read where the
      * connection context does not tell (`rfcConnectionTypeOf`): a built
      * source stating no `connectionType`. An injected connection decides by
@@ -3137,6 +3139,7 @@ export abstract class BaseMcpServer extends McpServer {
         this.builtKind(),
       ),
     );
+    withScriptRfc(connection, resolved.scriptRfc);
     // The instance's own from here on: it ends with a logoff.
     own(connection, { owner: this, role: 'built' });
     // Establish session (CSRF token + cookies) before first request.
@@ -3197,6 +3200,7 @@ export abstract class BaseMcpServer extends McpServer {
           this.builtKind(),
         ),
       );
+      withScriptRfc(connection, resolved.scriptRfc);
     } catch (error) {
       owner.release(claimed);
       throw error;

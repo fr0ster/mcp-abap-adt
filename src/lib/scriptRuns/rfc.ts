@@ -8,11 +8,12 @@
  *   `ScriptRunOwner`). No list, or a module not on it: nothing is called.
  *   No deny list, no read or write sets: the server cannot tell what a
  *   module does, so a module that writes is simply not put on the list.
- * - **The run's connection decides whether RFC is there**: its main
- *   connection must be one the server built for an RFC destination
- *   (`siblingRecordOf`); its settings and credential open the conversation.
- *   Any other connection — HTTP, an embedder's own — answers
- *   `rfc_not_connected`.
+ * - **The run's destination decides whether RFC is there**: its main
+ *   connection must be one the server built (`siblingRecordOf`) for an RFC
+ *   destination, or for an HTTP one that states an RFC address for its
+ *   scripts (`scriptRfc`; its ADT requests stay on HTTP); that address and
+ *   the destination's credential open the conversation. Any other — HTTP
+ *   alone, an embedder's own — answers `rfc_not_connected`.
  * - **One conversation per run**, opened at its first call with the
  *   destination's credential (`establish` writes the logon parameters),
  *   separate from the run's ADT sessions and their locks, its calls one at
@@ -31,6 +32,7 @@ import { authError, OK } from '@mcp-abap-adt/auth-errors';
 import {
   type IRfcConversation,
   rfcConversationFrom,
+  type SapRfcConfig,
 } from '@mcp-abap-adt/connection';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ConnectionContext } from '../../embeddable/ConnectionContext';
@@ -47,7 +49,7 @@ export const BASE64_MARK = '$base64';
 
 /** What `mcp.rfc` tells a script before it calls. */
 export interface RfcStatus {
-  /** Whether the run's connection is an RFC one: a call can reach SAP. */
+  /** Whether the run's destination states an RFC address: a call can reach SAP. */
   readonly connected: boolean;
   /** The function modules the operator allows, in the list's order. */
   readonly modules: readonly string[];
@@ -93,7 +95,7 @@ export type RfcOpener = () => Promise<IRfcConversation>;
 /** The fixed words of each refusal the server makes itself. */
 const WORDS: { readonly [R in RfcRefusalReason]: string } = {
   rfc_not_connected:
-    "rfc_not_connected: the run's connection is not an RFC connection; mcp.rfcCall needs an RFC destination",
+    "rfc_not_connected: the run's destination states no RFC address (SAP_ASHOST and SAP_SYSNR, or SAP_MSHOST), which mcp.rfcCall needs",
   rfc_allow_list_empty:
     'rfc_allow_list_empty: no RFC allow list is configured (rfc.allow in the config file), so no function module is called',
   rfc_module_not_allowed:
@@ -117,26 +119,27 @@ export function rfcRefusal(reason: RfcRefusalReason): RfcAnswer {
 
 /**
  * The opener of `connection`'s destination, where the server built that
- * connection for an RFC destination (its factory record); `undefined` for
- * any other. The one test of "RFC is there": a run opens its conversation
+ * connection (its factory record) for an RFC destination, or for an HTTP one
+ * that states an RFC address for its scripts; `undefined` for any other. The one test of "RFC is there": a run opens its conversation
  * by it, and an instance lists `@rfc` scripts by it (`rfcConnectionTypeOf`).
  */
 export function rfcOpenerOf(
   connection: IAbapConnection,
 ): RfcOpener | undefined {
   const record = siblingRecordOf(connection);
-  if (record === undefined || record.settings.connectionType !== 'rfc') {
-    return undefined;
-  }
-  const settings = record.settings;
-  return () => openWith(record, settings);
+  if (record === undefined) return undefined;
+  const settings =
+    record.settings.connectionType === 'rfc'
+      ? record.settings
+      : record.scriptRfc;
+  return settings === undefined ? undefined : () => openWith(record, settings);
 }
 
 /**
  * The transport an instance's runs get RFC by, for its listing — the run's
  * own test (`rfcOpenerOf`) applied before any run: a built source's
  * connections are built by the factory from the settings it resolves, so
- * its statement (`connectionType`), else the host's (`stated`), is what
+ * its statement (`scriptRfc`, `connectionType`), else the host's (`stated`), is what
  * the record will hold; an injected connection is `rfc` only when the
  * factory built it for an RFC destination, whatever its `getConfig()`
  * says. `undefined`: no context, nothing stated.
@@ -146,14 +149,18 @@ export function rfcConnectionTypeOf(
   stated: 'http' | 'rfc' | undefined,
 ): 'http' | 'rfc' | undefined {
   if (context === null) return stated;
-  if (context.kind === 'built') return context.source.connectionType ?? stated;
+  if (context.kind === 'built') {
+    return context.source.scriptRfc === true
+      ? 'rfc'
+      : (context.source.connectionType ?? stated);
+  }
   return rfcOpenerOf(context.connection) !== undefined ? 'rfc' : 'http';
 }
 
 /** Logs on with the record's credential and opens a conversation over its settings. */
 async function openWith(
   record: ConnectionRecord,
-  settings: Extract<ConnectionRecord['settings'], { connectionType: 'rfc' }>,
+  settings: SapRfcConfig,
 ): Promise<IRfcConversation> {
   // The destination's credential writes its logon parameters; they go
   // nowhere but the conversation's factory.
@@ -406,7 +413,7 @@ export function rfcStartRefusal(
   const { required } = declaredRfcModules(header);
   if (required.length === 0) return undefined;
   if (!status.connected) {
-    return `rfc_not_connected: the script declares @rfc ${required.join(', ')}, and the run's connection is not an RFC connection; no script code ran`;
+    return `rfc_not_connected: the script declares @rfc ${required.join(', ')}, and the run's destination states no RFC address; no script code ran`;
   }
   const missing = required.filter((name) => !status.modules.includes(name));
   if (missing.length === 0) return undefined;

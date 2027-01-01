@@ -324,23 +324,10 @@ describe('getSapConfigFromEnv', () => {
       assertThrows(() => getSapConfigFromEnv(), 'cannot be used: SAP_URL');
     });
 
-    for (const key of [
-      'SAP_ASHOST',
-      'SAP_SYSNR',
-      'SAP_MSHOST',
-      'SAP_MSSERV',
-      'SAP_SYSID',
-      'SAP_GROUP',
-      'SAP_SAPROUTER',
-    ]) {
-      it(format('with %s: refused naming it', key), () => {
-        process.env[key] = 'sentinel-value-7f3a';
-        assertThrows(
-          () => getSapConfigFromEnv(),
-          `is HTTP and states RFC address keys, which HTTP does not take: ${key}`,
-        );
-      });
-    }
+    it('with an incomplete RFC address for its scripts: refused naming what it lacks', () => {
+      process.env.SAP_ASHOST = 'sentinel-value-7f3a';
+      assertThrows(() => getSapConfigFromEnv(), 'its address lacks: SAP_SYSNR');
+    });
   });
 });
 

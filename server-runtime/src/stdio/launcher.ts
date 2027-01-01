@@ -206,7 +206,9 @@ SAP CONNECTION (.env file; secrets and the session live here, never in YAML):
     --connection-type=rfc          Enables RFC transport via SADT_REST_RFC_ENDPOINT
                                    (or SAP_CONNECTION_TYPE=rfc in the .env or the environment)
     An RFC destination states one address, its client and its language, and no
-    SAP_URL; nothing is derived from a URL and nothing has a default. Each key is
+    SAP_URL; nothing is derived from a URL and nothing has a default. An HTTP
+    destination may state them beside SAP_URL: a script's mcp.rfcCall goes there,
+    ADT stays on HTTP. Each key is
     also --<key> and the YAML key <key> (ashost, sysnr, mshost, ..., client,
     language). Precedence: the CLI, then the process environment, then this file,
     then YAML:

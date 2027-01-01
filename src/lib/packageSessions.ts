@@ -40,6 +40,7 @@ import {
   createAbapConnection,
   siblingRecordOf,
   systemKindOf,
+  withScriptRfc,
   withSystemKindOf,
 } from './connectionFactory';
 import { isRfcConnection } from './connectionKind';
@@ -185,6 +186,7 @@ export async function openFreshConnection(
       undefined,
       record.kind,
     );
+    withScriptRfc(built, record.scriptRfc);
     own(built, { role: 'fresh' });
     await bornOrEnded(built, born, logger);
     return connectedOrClosed(built, logger);

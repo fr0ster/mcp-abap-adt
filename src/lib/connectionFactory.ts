@@ -17,6 +17,7 @@ import {
   type ILogger,
   type IWireBodyLogOptions,
   type SapConfig,
+  type SapRfcConfig,
 } from '@mcp-abap-adt/connection';
 import type {
   IAbapConnection,
@@ -588,6 +589,8 @@ export interface ConnectionRecord {
   kind: AbapSystemKind;
   credential: SourcedCredential;
   logger?: ILogger | null | undefined;
+  /** Where the destination's scripts call RFC beside HTTP (`withScriptRfc`). */
+  scriptRfc?: SapRfcConfig | undefined;
 }
 
 const records = new WeakMap<object, ConnectionRecord>();
@@ -687,6 +690,22 @@ export function siblingRecordOf(
   connection: object,
 ): ConnectionRecord | undefined {
   return records.get(connection);
+}
+
+/**
+ * `built`, a connection of this factory over HTTP, recorded with the RFC
+ * address its destination states for its scripts' calls; given none, as it
+ * was. Nothing is opened: a run's first `mcp.rfcCall` opens its conversation.
+ */
+export function withScriptRfc<C extends object>(
+  built: C,
+  scriptRfc: SapRfcConfig | undefined,
+): C {
+  const record = records.get(built);
+  if (record !== undefined && scriptRfc !== undefined) {
+    records.set(built, { ...record, scriptRfc });
+  }
+  return built;
 }
 
 /** An RFC config handed to the factory for ABAP Cloud, which has only HTTP. */

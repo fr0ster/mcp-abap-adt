@@ -77,7 +77,8 @@ export interface StdioServerOptions {
   systemType?: SapEnvironment | undefined;
   /**
    * The destination's connection type, as the launcher resolved it: a
-   * library script that needs RFC (`@rfc`) is listed only on `rfc`.
+   * library script that needs RFC (`@rfc`) is listed on `rfc`, and on `http`
+   * where the destination states an RFC address for its scripts.
    */
   connectionType?: 'http' | 'rfc' | undefined;
   version?: string;
@@ -473,13 +474,24 @@ export class StdioServer extends BaseMcpServer {
       (settings) => settings.connectionType ?? 'http',
       () => undefined,
     );
+    const scriptRfc = await (
+      destinations.scriptRfcFor?.(destination) ?? Promise.resolve(undefined)
+    ).then(
+      (address) => address !== undefined,
+      () => false,
+    );
     this.setConnectionContext({
       kind: 'built',
       // The user is fixed for the process: getProvider answers the same
       // provider while the session is renewed (refresh, or a new login when
       // the refresh fails) and written back, so the connection is replaced
       // only when SAP lost its session.
-      source: destinationSource(destination, destinations, connectionType),
+      source: destinationSource(
+        destination,
+        destinations,
+        connectionType,
+        scriptRfc,
+      ),
       // Who calls, for the leftover sessions: on stdio the destination —
       // its user and credential are fixed for the process.
       destination,

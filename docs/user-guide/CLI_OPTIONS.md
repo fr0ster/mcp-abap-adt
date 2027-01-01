@@ -289,6 +289,9 @@ mcp-abap-adt --connection-type=rfc --env-path=my-system.env --system-type=onprem
 - `--client` and `--language` are required over RFC; there is no default client, language or group,
   and nothing is derived from a URL. An RFC destination stating `SAP_URL` is refused.
 - `--saprouter` works with either address.
+- Over HTTP (`--connection-type=http`) the same keys beside `SAP_URL` state where a script's
+  `mcp.rfcCall` goes; ADT requests stay on HTTP. They are checked the same way. See
+  [RFC Setup](../installation/RFC_SETUP.md#calling-function-modules-from-a-script).
 - Each has an environment form (`SAP_ASHOST`, `SAP_SYSNR`, `SAP_MSHOST`, `SAP_MSSERV`, `SAP_SYSID`,
   `SAP_GROUP`, `SAP_SAPROUTER`, `SAP_CLIENT`, `SAP_LANGUAGE`), which the destination's `.env` may
   also state, and a YAML key of the option's name. Precedence: the CLI flag, then the process's own

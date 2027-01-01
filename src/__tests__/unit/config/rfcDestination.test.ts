@@ -77,35 +77,72 @@ function expectRefused(
   return words;
 }
 
-describe('1. HTTP stating an RFC address key', () => {
-  for (const [key, env] of [
-    ['ashost', 'SAP_ASHOST'],
-    ['sysnr', 'SAP_SYSNR'],
-    ['mshost', 'SAP_MSHOST'],
-    ['msserv', 'SAP_MSSERV'],
-    ['sysid', 'SAP_SYSID'],
-    ['group', 'SAP_GROUP'],
-    ['saprouter', 'SAP_SAPROUTER'],
+describe('1. HTTP stating an RFC address, for its scripts', () => {
+  const URL_ALONE = { url: `https://${SENTINEL}.example.test` };
+
+  it('a complete one is answered beside the URL, as an RFC destination has it', () => {
+    const keys = { ...APP, ...LOGON, saprouter: SENTINEL };
+    const asRfc = checkDestinationStatement(rfc(keys));
+    assert.ok('rfc' in asRfc);
+    assert.deepStrictEqual(checkDestinationStatement(http(keys)), {
+      http: URL_ALONE,
+      scriptRfc: asRfc.rfc,
+    });
+  });
+
+  for (const [which, stated, keys, words] of [
+    [
+      'incomplete-address',
+      http({ ashost: SENTINEL, ...LOGON }),
+      ['SAP_SYSNR'],
+      'and its address lacks: SAP_SYSNR',
+    ],
+    [
+      'no-address',
+      http({ saprouter: SENTINEL, ...LOGON }),
+      ['SAP_ASHOST', 'SAP_SYSNR'],
+      'and states no address: ',
+    ],
+    [
+      'two-addresses',
+      http({ ...APP, mshost: SENTINEL, ...LOGON }),
+      ['SAP_ASHOST', 'SAP_SYSNR', 'SAP_MSHOST'],
+      'states two RFC addresses',
+    ],
+    [
+      'logon-incomplete',
+      http({ ...APP }),
+      ['SAP_CLIENT', 'SAP_LANGUAGE'],
+      'and lacks: SAP_CLIENT, SAP_LANGUAGE',
+    ],
+    [
+      'cloud-over-rfc',
+      http({ ...APP, ...LOGON }, { systemType: 'cloud' }),
+      ['SAP_ASHOST', 'SAP_SYSNR'],
+      'is ABAP Cloud over RFC',
+    ],
+    [
+      'certificate-over-rfc',
+      http({ ...APP, ...LOGON }, { authType: 'certificate' }),
+      ['SAP_ASHOST', 'SAP_SYSNR'],
+      'with a client certificate over RFC',
+    ],
   ] as const) {
-    it(format('%s → %s', key, env), () => {
-      assert.equal(
-        expectRefused(http({ [key]: SENTINEL }), 'http-with-rfc-keys', [env]),
-        `Destination "D1" is HTTP and states RFC address keys, which HTTP does not take: ${env}`,
-      );
+    it(format('%s: refused, not called an RFC destination', which), () => {
+      const fault = faultOf(stated);
+      assert.equal(fault.case, which);
+      const said = destinationAddressWords('D1', fault);
+      assert.ok(said.includes(words), said);
+      assert.ok(!said.includes('is RFC'), said);
+      assert.ok(!said.includes(SENTINEL));
+      for (const key of keys) assert.ok(said.includes(key), said);
+      assert.notEqual(destinationAddressHint(fault), undefined);
     });
   }
 
-  it('names every one it states', () => {
-    expectRefused(
-      http({ ashost: SENTINEL, group: SENTINEL, saprouter: SENTINEL }),
-      'http-with-rfc-keys',
-      ['SAP_ASHOST', 'SAP_GROUP', 'SAP_SAPROUTER'],
-    );
-  });
-
-  it('the client and the language are not RFC address keys', () => {
+  it('the client and the language alone are no RFC address', () => {
     assert.deepStrictEqual(checkDestinationStatement(http({ ...LOGON })), {
-      http: { url: `https://${SENTINEL}.example.test` },
+      http: URL_ALONE,
     });
   });
 });
@@ -354,7 +391,6 @@ describe('9. a client certificate over RFC', () => {
 describe('each case its own words', () => {
   it('no two cases render one sentence', () => {
     const cases: DestinationAddressCase[] = [
-      'http-with-rfc-keys',
       'http-without-url',
       'rfc-with-url',
       'two-addresses',
@@ -384,11 +420,7 @@ describe('each case its own words', () => {
 
 describe('the first failing step answers', () => {
   const cases: Array<[string, DestinationStatement, DestinationAddressCase]> = [
-    [
-      '1+2',
-      http({ ashost: SENTINEL }, { url: undefined }),
-      'http-with-rfc-keys',
-    ],
+    ['1+2', http({ ashost: SENTINEL }, { url: undefined }), 'http-without-url'],
     [
       '3+4',
       rfc({ ...APP, mshost: SENTINEL, ...LOGON }, { url: SENTINEL }),

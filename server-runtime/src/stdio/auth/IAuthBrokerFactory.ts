@@ -5,13 +5,19 @@
  */
 
 import type { AuthBroker } from '@mcp-abap-adt/auth-broker';
-import type { SapConfig } from '@mcp-abap-adt/connection';
+import type { SapConfig, SapRfcConfig } from '@mcp-abap-adt/connection';
 import type { IAuthProvider } from '@mcp-abap-adt/interfaces-auth';
 import type { DestinationSystemContext } from '@mcp-abap-adt/lib/auth';
 
 export interface IDestinations {
   /** The connector's settings: URL, client, auth type, connection type — no secret. */
   settingsFor(destination: string): Promise<SapConfig>;
+  /**
+   * Where the scripts of an HTTP destination call RFC: the address it states
+   * beside its URL; `undefined` where it states none, and for an RFC one.
+   * Optional: destinations that do not answer it state none.
+   */
+  scriptRfcFor?(destination: string): Promise<SapRfcConfig | undefined>;
   /**
    * The destination's provider, counted while it works. Asked per request,
    * with the request's `signal`: the broker answers its cached provider while

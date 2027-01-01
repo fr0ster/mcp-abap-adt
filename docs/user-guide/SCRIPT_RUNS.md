@@ -986,7 +986,8 @@ script tools is callable from a script.
 
 ## RFC calls from a script
 
-New in 26.6.0. On an RFC destination a script calls a remote-enabled function module itself:
+New in 26.6.0. Where the destination states an RFC address — an RFC destination, or an HTTP one that
+states it beside its URL, its ADT requests staying on HTTP — a script calls a remote-enabled function module itself:
 `await mcp.rfcCall(module, parameters)`, beside `mcp.call`. It is no MCP tool and is in no tool
 list; every script has it, the model's own included. The bound is the operator's: a module is
 called only when its exact name is on the allow list the server was started with
@@ -995,7 +996,7 @@ module not on it: nothing is called. The server cannot tell what a module does, 
 list, no read and write sets: a module that changes data is simply not put on it.
 
 `mcp.rfc` tells a script beforehand whether a call can work: `{ connected, modules }`, frozen —
-whether the run's connection is an RFC one, and the modules the operator allows.
+whether the run's destination states an RFC address, and the modules the operator allows.
 
 ```js
 if (!mcp.rfc.connected || !mcp.rfc.modules.includes('RFC_READ_TEXT')) {
@@ -1016,7 +1017,7 @@ return TEXT_LINES.map((line) => line.TDLINE);
   and whose members carry it: `reason` always; for an ABAP exception or an RFC error also `key`
   (the exception's name, or the RFC library's key), `group`, `code`, `codeString`,
   `messageClass`, `messageType`, `messageNumber` and `messageVariables` (the four variables),
-  where SAP sent them. The reasons: `rfc_not_connected` (the run's connection is no RFC one),
+  where SAP sent them. The reasons: `rfc_not_connected` (the run's destination states no RFC address),
   `rfc_allow_list_empty` (no list configured), `rfc_module_not_allowed`, `rfc_parameters_invalid`,
   `rfc_logon_failed`, `rfc_call_failed`, `rfc_reply_unreadable`, `rfc_cancelled` (the run ended
   before the call was sent) and `rfc_conversation_closed`. A failed logon answers its key and

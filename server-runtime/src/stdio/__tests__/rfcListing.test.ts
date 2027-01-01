@@ -10,7 +10,7 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { BasicAuthProvider } from '@mcp-abap-adt/auth-providers';
-import type { SapConfig } from '@mcp-abap-adt/connection';
+import type { SapConfig, SapRfcConfig } from '@mcp-abap-adt/connection';
 import type { ProviderView } from '@mcp-abap-adt/lib/embeddable';
 import { CompositeHandlersRegistry } from '@mcp-abap-adt/lib/handlers';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
@@ -28,9 +28,13 @@ class ViewStdioServer extends StdioServer {
   }
 }
 
-async function rfcViewFor(settings: SapConfig): Promise<ProviderView['rfc']> {
+async function rfcViewFor(
+  settings: SapConfig,
+  scriptRfc?: SapRfcConfig,
+): Promise<ProviderView['rfc']> {
   const destinations = {
     settingsFor: async () => settings,
+    scriptRfcFor: async () => scriptRfc,
     getProvider: async () => new BasicAuthProvider('USER', 'secret'),
   } as unknown as IDestinations;
   const events: string[] = [];
@@ -74,4 +78,24 @@ it('an HTTP destination: not connected', async () => {
     authType: 'basic',
   } as SapConfig);
   assert.equal(rfc?.connected, false);
+});
+
+it('an HTTP destination with an RFC address for its scripts: RFC listed with the allow list', async () => {
+  const rfc = await rfcViewFor(
+    {
+      url: 'https://sap.invalid',
+      client: '001',
+      authType: 'basic',
+    } as SapConfig,
+    {
+      connectionType: 'rfc',
+      ashost: '127.0.0.1',
+      sysnr: '00',
+      client: '001',
+      language: 'EN',
+      authType: 'basic',
+    },
+  );
+  assert.equal(rfc?.connected, true);
+  assert.deepEqual([...(rfc?.modules ?? [])], ['RFC_READ_TEXT']);
 });

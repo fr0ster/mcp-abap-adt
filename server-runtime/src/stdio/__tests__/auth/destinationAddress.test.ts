@@ -77,25 +77,47 @@ async function refusalOf(
 }
 
 describe('readSettings refuses before any connection opens', () => {
-  it('1. HTTP stating an RFC address key: each named', async () => {
+  it("1. HTTP stating an RFC address: ADT stays on the URL, the address is its scripts'", async () => {
+    base.writeSession('dest', [
+      ...BASIC,
+      'SAP_URL=https://system.example.test',
+      ...APP,
+      ...LOGON,
+    ]);
+    const read = factory({ connectionType: 'http' });
+    const settings = await read.settingsFor('dest');
+    assert.notEqual(settings.connectionType, 'rfc');
+    assert.equal(settings.url, 'https://system.example.test');
+    assert.deepStrictEqual(await read.scriptRfcFor('dest'), {
+      connectionType: 'rfc',
+      authType: 'basic',
+      ashost: SENTINEL,
+      sysnr: '00',
+      client: '100',
+      language: 'EN',
+    });
+  });
+
+  it('1. no RFC address beside the URL, and an RFC destination: none for scripts', async () => {
+    base.writeSession('plain', [
+      ...BASIC,
+      'SAP_URL=https://system.example.test',
+      ...LOGON,
+    ]);
+    base.writeSession('rfc', [...BASIC, ...APP, ...LOGON]);
+    const http = factory({ connectionType: 'http' });
+    assert.equal(await http.scriptRfcFor('plain'), undefined);
+    const rfc = factory({ connectionType: 'rfc' });
+    assert.equal(await rfc.scriptRfcFor('rfc'), undefined);
+  });
+
+  it('1. an incomplete one is refused at the read, naming what it lacks', async () => {
     const refusal = await refusalOf(
-      [
-        `SAP_URL=https://system.example.test`,
-        ...APP,
-        `SAP_SAPROUTER=${SENTINEL}`,
-      ],
+      ['SAP_URL=https://system.example.test', ...APP, 'SAP_CLIENT=100'],
       { connectionType: 'http' },
     );
-    assert.equal(refusal.case, 'http-with-rfc-keys');
-    assert.deepStrictEqual(refusal.keys, [
-      'SAP_ASHOST',
-      'SAP_SYSNR',
-      'SAP_SAPROUTER',
-    ]);
-    assert.equal(
-      refusal.message,
-      'Destination "dest" is HTTP and states RFC address keys, which HTTP does not take: SAP_ASHOST, SAP_SYSNR, SAP_SAPROUTER',
-    );
+    assert.equal(refusal.case, 'logon-incomplete');
+    assert.deepStrictEqual(refusal.keys, ['SAP_LANGUAGE']);
   });
 
   it('1. an RFC key from the start parameters counts as well', async () => {

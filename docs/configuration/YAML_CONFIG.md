@@ -133,8 +133,9 @@ mcp: TRIAL
 # env: trial
 # env-path: .env
 connection-type: http          # http | rfc — required for a destination, no default
-# RFC (rfc only): one address, the client and the language; no URL. Below the CLI, the
-# environment and the destination's .env:
+# RFC: one address, the client and the language; no URL. With http, beside the URL: where a
+# script's mcp.rfcCall goes, ADT staying on HTTP. Below the CLI, the environment and the
+# destination's .env:
 # ashost: saphost.example      # an application server: its host
 # sysnr: "00"                  # and its system number (quoted: unquoted, YAML reads 00 as 0)
 # mshost: msghost.example      # or a message server: its host,

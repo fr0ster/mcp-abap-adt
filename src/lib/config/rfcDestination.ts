@@ -1,8 +1,11 @@
 /**
  * What an RFC or HTTP destination states, checked where it enters the type
- * system (24.0.0): the nine refusal cases, in order — the first failing step
+ * system (24.0.0): the eight refusal cases, in order — the first failing step
  * answers, and a step names every faulty key — and, for a complete RFC
- * destination, its one address, typed. Keys only: no value is ever quoted.
+ * destination, its one address, typed. An HTTP destination may state an RFC
+ * address beside its URL: ADT goes over HTTP, and the address is where a
+ * script's `mcp.rfcCall` goes; it is checked as an RFC destination's is.
+ * Keys only: no value is ever quoted.
  *
  * Plain code over what the reader of the source handed in: the server's
  * destination reader (`AuthBrokerFactory.readSettings`) and the live tests'
@@ -19,31 +22,35 @@ import {
   RFC_ADDRESS_KEYS,
 } from './messageServer.js';
 
-/** The nine cases a destination's address and logon are refused in. */
+/**
+ * The eight cases a destination's address and logon are refused in. Cases 3
+ * to 8 are an RFC destination's, and an HTTP destination's that states an RFC
+ * address for its scripts (`DestinationAddressFault.scripts`).
+ */
 export type DestinationAddressCase =
-  /** 1. HTTP stating an RFC address key. */
-  | 'http-with-rfc-keys'
-  /** 2. HTTP without a URL. */
+  /** 1. HTTP without a URL. */
   | 'http-without-url'
-  /** 3. RFC stating a URL. */
+  /** 2. RFC stating a URL. */
   | 'rfc-with-url'
-  /** 4. RFC stating keys of both addresses. */
+  /** 3. Keys of both addresses. */
   | 'two-addresses'
-  /** 5. RFC stating no address key. */
+  /** 4. No address key. */
   | 'no-address'
-  /** 6. RFC with an incomplete address. */
+  /** 5. An incomplete address. */
   | 'incomplete-address'
-  /** 7. RFC without its client or language. */
+  /** 6. No client or no language. */
   | 'logon-incomplete'
-  /** 8. ABAP Cloud over RFC. */
+  /** 7. ABAP Cloud over RFC. */
   | 'cloud-over-rfc'
-  /** 9. A client certificate over RFC. */
+  /** 8. A client certificate over RFC. */
   | 'certificate-over-rfc';
 
 /** A refusal: its case and the keys it names (env names; one item may join two). */
 export interface DestinationAddressFault {
   readonly case: DestinationAddressCase;
   readonly keys: readonly string[];
+  /** The address is the one an HTTP destination states for its scripts' RFC calls. */
+  readonly scripts?: true;
 }
 
 /** The URL key of a destination: `SAP_URL`, or `XSUAA_MCP_URL` for an XSUAA key. */
@@ -100,7 +107,7 @@ export const URL_KEYS: readonly DestinationUrlKey[] = [
   'XSUAA_MCP_URL',
 ];
 
-/** The one item of case 6 that names either service key. */
+/** The one item of case 5 that names either service key. */
 export const MSSERV_OR_SYSID = 'SAP_MSSERV or SAP_SYSID';
 
 const APPLICATION_KEYS = ['ashost', 'sysnr'] as const;
@@ -128,7 +135,7 @@ function serviceOf(
     : { by: 'sysid', sysid: keys.sysid };
 }
 
-/** Steps 4 to 6: the address, or its fault. */
+/** Steps 3 to 5: the address, or its fault. */
 function addressOf(
   keys: DestinationKeyValues,
 ): { address: StatedRfcAddress } | { fault: DestinationAddressFault } {
@@ -179,32 +186,18 @@ function addressOf(
 }
 
 /**
- * The destination checked, step by step: an HTTP destination answers
- * its URL, a complete RFC destination its logon and address, and
- * any other the first failing step's fault.
+ * Steps 3 to 8: a complete RFC destination's logon and address, or the
+ * first failing step's fault; `cloud` and `certificate` are the keys those
+ * two steps name.
  */
-export function checkDestinationStatement(
+function rfcOf(
   stated: DestinationStatement,
+  cloud: readonly string[],
+  certificate: readonly string[],
 ):
-  | { readonly http: { readonly url: string } }
   | { readonly rfc: StatedRfcDestination }
   | { readonly fault: DestinationAddressFault } {
   const { keys } = stated;
-  if (stated.connectionType === 'http') {
-    const rfcKeys = RFC_ADDRESS_KEYS.filter((key) => keys[key] !== undefined);
-    if (rfcKeys.length > 0)
-      return fault('http-with-rfc-keys', rfcKeys.map(envOf));
-    if (stated.url === undefined) {
-      return fault('http-without-url', [stated.urlKey]);
-    }
-    return { http: { url: stated.url } };
-  }
-  const urlKeys = URL_KEYS.filter(
-    (key) =>
-      (stated.url !== undefined && key === stated.urlKey) ||
-      (stated.statedUrlKeys ?? []).includes(key),
-  );
-  if (urlKeys.length > 0) return fault('rfc-with-url', urlKeys);
   const address = addressOf(keys);
   if ('fault' in address) return address;
   const lacking: string[] = [];
@@ -213,14 +206,9 @@ export function checkDestinationStatement(
   if (keys.client === undefined || keys.language === undefined) {
     return fault('logon-incomplete', lacking);
   }
-  if (stated.systemType === 'cloud') {
-    return fault('cloud-over-rfc', ['SAP_SYSTEM_TYPE', 'SAP_CONNECTION_TYPE']);
-  }
+  if (stated.systemType === 'cloud') return fault('cloud-over-rfc', cloud);
   if (stated.authType === 'certificate') {
-    return fault('certificate-over-rfc', [
-      'SAP_AUTH_TYPE',
-      'SAP_CONNECTION_TYPE',
-    ]);
+    return fault('certificate-over-rfc', certificate);
   }
   return {
     rfc: {
@@ -232,6 +220,46 @@ export function checkDestinationStatement(
   };
 }
 
+/**
+ * The destination checked, step by step: an HTTP destination answers
+ * its URL, and where it states an RFC address, that too, for its scripts'
+ * RFC calls (`scriptRfc`); a complete RFC destination its logon and address,
+ * and any other the first failing step's fault.
+ */
+export function checkDestinationStatement(stated: DestinationStatement):
+  | {
+      readonly http: { readonly url: string };
+      readonly scriptRfc?: StatedRfcDestination;
+    }
+  | { readonly rfc: StatedRfcDestination }
+  | { readonly fault: DestinationAddressFault } {
+  const { keys } = stated;
+  if (stated.connectionType === 'http') {
+    if (stated.url === undefined) {
+      return fault('http-without-url', [stated.urlKey]);
+    }
+    const http = { url: stated.url };
+    const rfcKeys = RFC_ADDRESS_KEYS.filter((key) => keys[key] !== undefined);
+    if (rfcKeys.length === 0) return { http };
+    const named = rfcKeys.map(envOf);
+    const checked = rfcOf(stated, named, named);
+    return 'fault' in checked
+      ? { fault: { ...checked.fault, scripts: true } }
+      : { http, scriptRfc: checked.rfc };
+  }
+  const urlKeys = URL_KEYS.filter(
+    (key) =>
+      (stated.url !== undefined && key === stated.urlKey) ||
+      (stated.statedUrlKeys ?? []).includes(key),
+  );
+  if (urlKeys.length > 0) return fault('rfc-with-url', urlKeys);
+  return rfcOf(
+    stated,
+    ['SAP_SYSTEM_TYPE', 'SAP_CONNECTION_TYPE'],
+    ['SAP_AUTH_TYPE', 'SAP_CONNECTION_TYPE'],
+  );
+}
+
 /** The words of a fault, for destination `destination`: keys only. */
 export function destinationAddressWords(
   destination: string,
@@ -239,9 +267,11 @@ export function destinationAddressWords(
 ): string {
   const d = `Destination "${destination}"`;
   const keys = found.keys.join(', ');
+  const is =
+    found.scripts === true
+      ? "is HTTP with an RFC address for its scripts' calls"
+      : 'is RFC';
   switch (found.case) {
-    case 'http-with-rfc-keys':
-      return `${d} is HTTP and states RFC address keys, which HTTP does not take: ${keys}`;
     case 'http-without-url':
       return `${d} cannot be used: ${keys}`;
     case 'rfc-with-url':
@@ -249,11 +279,11 @@ export function destinationAddressWords(
     case 'two-addresses':
       return `${d} states two RFC addresses — an application server and a message server: ${keys}`;
     case 'no-address':
-      return `${d} is RFC and states no address: set SAP_ASHOST and SAP_SYSNR, or SAP_MSHOST with SAP_MSSERV or SAP_SYSID and SAP_GROUP`;
+      return `${d} ${is} and states no address: set SAP_ASHOST and SAP_SYSNR, or SAP_MSHOST with SAP_MSSERV or SAP_SYSID and SAP_GROUP`;
     case 'incomplete-address':
-      return `${d} is RFC and its address lacks: ${keys}`;
+      return `${d} ${is} and its address lacks: ${keys}`;
     case 'logon-incomplete':
-      return `${d} is RFC and lacks: ${keys}`;
+      return `${d} ${is} and lacks: ${keys}`;
     case 'cloud-over-rfc':
       return `${d} is ABAP Cloud over RFC, which ABAP Cloud does not offer: ${keys}`;
     case 'certificate-over-rfc':
@@ -289,8 +319,6 @@ export function destinationAddressHint(
   switch (found.case) {
     case 'http-without-url':
       return undefined;
-    case 'http-with-rfc-keys':
-      return `Remove them from the destination, or state SAP_CONNECTION_TYPE=rfc: ${forms}`;
     case 'rfc-with-url':
       return `Remove it from the destination's .env (each one named): an RFC destination states its address — SAP_ASHOST and SAP_SYSNR, or SAP_MSHOST with SAP_MSSERV or SAP_SYSID and SAP_GROUP`;
     case 'two-addresses':
@@ -300,8 +328,10 @@ export function destinationAddressHint(
     case 'logon-incomplete':
       return `Set: ${forms}`;
     case 'cloud-over-rfc':
+      if (found.scripts === true) return `Remove them: ${forms}`;
       return `ABAP Cloud is served over HTTP: ${forms}`;
     case 'certificate-over-rfc':
+      if (found.scripts === true) return `Remove them: ${forms}`;
       return `The client certificate logs on over HTTP: ${forms}`;
   }
 }

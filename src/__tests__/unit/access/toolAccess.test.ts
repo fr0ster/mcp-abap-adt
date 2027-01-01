@@ -613,6 +613,49 @@ describe('toolAccess', () => {
     assert.deepEqual(wrong, []);
   });
 
+  it('an entry that names an action of HandlerScript holds beside a script-only list', () => {
+    const beside = { scriptOnly: ['HandlerWrite'] };
+    const RUN = 'HandlerScript.run';
+    /** What the model keeps of `run` and `stop`. */
+    const CASES: readonly [string, Lists, readonly [boolean, boolean]][] = [
+      ['no deny', beside, [true, true]],
+      ['deny run', { ...beside, deny: [RUN] }, [false, true]],
+      ['deny *', { ...beside, deny: ['*'] }, [true, true]],
+      ['deny Handler*', { ...beside, deny: ['Handler*'] }, [true, true]],
+      ['deny s*', { ...beside, deny: ['HandlerScript.s*'] }, [true, false]],
+      [
+        'deny run, allow run',
+        { ...beside, deny: [RUN], allow: [RUN] },
+        [true, true],
+      ],
+      [
+        'deny the tool, allow run',
+        { ...beside, deny: ['HandlerScript'], allow: [RUN] },
+        [true, false],
+      ],
+      [
+        'a stated default-action deny, allow run',
+        { ...beside, defaultAction: 'deny', allow: [RUN] },
+        [true, false],
+      ],
+      [
+        'a stated default-action deny',
+        { ...beside, defaultAction: 'deny' },
+        [false, false],
+      ],
+    ];
+    for (const [name, lists, kept] of CASES) {
+      const access = accessOf(lists);
+      assert.deepEqual(
+        ['run', 'stop'].map((action) =>
+          access.may('model', 'HandlerScript', action),
+        ),
+        kept,
+        name,
+      );
+    }
+  });
+
   it('a tool no script may call is closed for everyone', () => {
     const groups = fixture();
     /** Whether a script may call `name`: the script view and eligibility. */

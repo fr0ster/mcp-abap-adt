@@ -8,6 +8,7 @@
  */
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
+import { canRunScripts } from '@mcp-abap-adt/lib/embeddable';
 import { fullToolSet, type ToolSet } from '@mcp-abap-adt/lib/tool-set';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
@@ -22,7 +23,7 @@ import { parseDeniedEntry } from '../../../src/lib/access/deniedActions';
 import { resetProcessLatchForTests } from '../../../src/lib/activeTools';
 import { ScriptRunOwner } from '../../../src/lib/scriptRuns/owner';
 import { guidesProvider } from '../index';
-import { compactSet } from './views';
+import { compactSet, viewOf } from './views';
 
 afterEach(() => {
   resetProcessLatchForTests();
@@ -153,6 +154,18 @@ describe('where no script can be run, no library script is named', () => {
       assert.deepEqual(naming(await textsOf(set, denied)), []);
     });
   }
+
+  it('a deny of the run holds beside a script-only list: the served tool starts none', async () => {
+    for (const [set, scriptOnly, denied] of [
+      [fullToolSet, ['CreateClass'], ['RunScript']],
+      [compactSet, ['HandlerWrite'], ['HandlerScript.run']],
+    ] as const) {
+      const open = await viewOf(set, { scriptOnly });
+      assert.equal(canRunScripts(open.modelTools), true);
+      const shut = await viewOf(set, { scriptOnly, denied });
+      assert.equal(canRunScripts(shut.modelTools), false);
+    }
+  });
 
   it('where one can be run, they are: the cases above read the places', async () => {
     for (const set of [fullToolSet, compactSet]) {

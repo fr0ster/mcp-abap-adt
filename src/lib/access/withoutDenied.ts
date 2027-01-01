@@ -603,7 +603,8 @@ export interface ViewRules {
   readonly denyList: DeniedActions;
   /**
    * The model view beside a script-only list (spec §5.4): a script-run tool
-   * is closed only by `exactDenied` or a stated `default-action: deny`.
+   * is closed only by `exactDenied` or a stated `default-action: deny`, one
+   * of its actions also by a deny entry that names it.
    * Always `false` in the script view.
    */
   readonly scriptOnlyGiven: boolean;
@@ -652,14 +653,13 @@ const WHOLE: Verdict = { kind: 'whole' };
 const CLOSED: Verdict = { kind: 'closed' };
 
 /**
- * The script-run tool `name` in the model view beside a script-only list
- * (spec §5.4): closed by an exact deny or a stated `default-action: deny`;
- * a pattern and an allowlist's implicit default skip it.
+ * Whether the script-run tool `name` stays open, for the values no entry
+ * names, in the model view beside a script-only list (spec §5.4): closed by
+ * an exact deny or a stated `default-action: deny`; a pattern and an
+ * allowlist's implicit default skip it.
  */
-function scriptRunVerdict(rules: ViewRules, name: string): Verdict {
-  return rules.defaultDenyStated || rules.exactDenied.has(name)
-    ? CLOSED
-    : WHOLE;
+function scriptRunOpen(rules: ViewRules, name: string): boolean {
+  return !rules.defaultDenyStated && !rules.exactDenied.has(name);
 }
 
 /**
@@ -728,11 +728,13 @@ function rulesVerdictOf(view: PreparedView, name: string): Verdict {
     return rulesVerdictOf(view, base);
   }
   if (rules.whole.some((entry) => deniesTool(entry, name))) return WHOLE;
-  if (rules.scriptOnlyGiven && isScriptRunTool(name)) {
-    return scriptRunVerdict(rules, name);
-  }
-  const fallback =
-    rules.defaultAllowed && !view.denied.some((each) => deniesTool(each, name));
+  // An entry that names one of its actions (`HandlerScript.run`) holds as
+  // for any tool; no script-only entry reaches it.
+  const scriptRun = rules.scriptOnlyGiven && isScriptRunTool(name);
+  const fallback = scriptRun
+    ? scriptRunOpen(rules, name)
+    : rules.defaultAllowed &&
+      !view.denied.some((each) => deniesTool(each, name));
   const narrowing = NARROWINGS.get(name);
   const allowed = valueEntries(rules.allowedValues, name);
   if (!fallback && (narrowing === undefined || allowed.length === 0)) {
@@ -741,7 +743,7 @@ function rulesVerdictOf(view: PreparedView, name: string): Verdict {
   if (name === UPDATE_SOURCE_PART && view.closed.size > 0) {
     return { kind: 'rows', closed: view.closed };
   }
-  const denied = valueEntries(view.denied, name);
+  const denied = valueEntries(scriptRun ? rules.denyList : view.denied, name);
   if (narrowing === undefined || (fallback && denied.length === 0)) {
     return WHOLE;
   }

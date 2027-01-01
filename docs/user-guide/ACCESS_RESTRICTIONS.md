@@ -254,7 +254,8 @@ leaves the model these tools.
   entry".
 - **Beside a script-only list, what closes them is narrower than for other tools:**
   - a deny pattern (`*`, `Prefix*`) and the implicit default an allowlist brings leave them open;
-  - an exact deny entry (`deny-actions: [RunScript]`) closes them;
+  - an exact deny entry (`deny-actions: [RunScript]`) closes them; one that names an action of the compact
+    tool (`deny-actions: [HandlerScript.run]`) closes that action;
   - a stated `default-action: deny` closes them;
   - once closed, only an exact allow entry opens them again.
 - With no script-only list, deny and the default reach them as for any tool.

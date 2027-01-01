@@ -1,6 +1,6 @@
 /**
  * `analysis/where-used.js`, live, on premise: the stdio binaries of core and
- * compact, each started from the build with `--set=rw --profile=code`
+ * compact, each started from the build with `--set=rw --profile=read-code`
  * alone (`analysisScripts.ts`), list the users of the class
  * `CLAS ZCL_ZAA_KEYBOARD` (`targets`, `depth: 1`). Each fact is checked
  * against a direct read of a core server with the data tools:

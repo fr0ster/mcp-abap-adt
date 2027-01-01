@@ -36,8 +36,8 @@
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "HandlerWrite": {
-   "description": "5b38def37038876ce845d973d7cc3cb85fdf189bfdda521200af62b586cfe604",
-   "inputSchema": "b0d15cd7dc0e715c81c0b7b93368ea5190675ada9f103e628f97fa8b82ad2b60",
+   "description": "1cd3dd54c5fd5eea0313d5ac57733dd5b155c9ee6116a199044a98b8c08e4b59",
+   "inputSchema": "549fb8ce921cad956f6ce0f07a089aa5a38ab2a22bb774f5a0352563a02a69d3",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
   "HandlerTransport": {
@@ -76,8 +76,8 @@
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
   "HandlerHelp": {
-   "description": "2062d259ad674d7bdb71d96a9f73d328b1d4206d51b704b4205f4f97c994c9ff",
-   "inputSchema": "156bd7b4b6b25b6357b52fe8d458ee406e1213d7abd02348cdcc029b28869f09",
+   "description": "01a867c841ad30a485813e7cd0f31313b0ec6fd357c05ee4e1ce40692ce3b408",
+   "inputSchema": "cdd84b2fac34592448f5a79adb92ef16d401821e1e1f210d00c9fe0d4f8328f4",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   }
  }

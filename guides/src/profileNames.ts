@@ -2,7 +2,7 @@
 
 /** Every one of them, in the order they are listed. */
 export const USE_CASE_PROFILES = [
-  'code',
+  'read-code',
   'model',
   'changes',
   'quality',
@@ -25,17 +25,18 @@ export type UseCaseGroup = UseCaseProfile | typeof OWN_WORK;
 
 /** What each is for, in one line: `choose-profile`, the instructions and `UseProfile` say it. */
 export const PROFILE_PURPOSES: Readonly<Record<UseCaseProfile, string>> = {
-  code: 'Read code: explain a program, a class or a function group, find a business rule, enhancements and authorization checks, write a specification.',
+  'read-code':
+    'Analysis, changes no object: explain a program, a class or a function group, find a business rule, enhancements and authorization checks, write a specification.',
   model:
-    'Read the data model: tables, CDS views, RAP, services, forms and packages; trace a field, find a reusable API, check data.',
+    'Analysis, changes no object: read tables, CDS views, RAP, services, forms and packages, trace a field, find a reusable API, check data.',
   changes:
-    'Read what changed: the versions of an object, saved changes nobody has activated, and transports.',
+    'Analysis, changes no object: read the versions of an object, saved changes nobody has activated, and transports, and check the syntax.',
   quality:
-    'Read what the checks say: syntax checks, stored ATC results, check variants.',
+    'Analysis, changes no object: read what the checks say — syntax checks, stored ATC results, check variants.',
   support:
-    'Find a fault without the debugger: a dump, a log, a failing request, a trace of a run, an error message, a missing authorization.',
+    'Analysis, changes no object: find a fault without the debugger by a dump, a log, a failing request, a trace of a run, an error message or a missing authorization.',
   debug:
-    'Follow a running program with the debugger: breakpoints, watchpoints, the stack, variables, steps.',
+    'Analysis, changes no object: run a program and control it with the debugger — breakpoints, watchpoints, the stack, steps, its variables read and changed, its end.',
   development:
-    'Write, test and correct code, data models and services, and prepare transports; where the server’s tool set is ro, read, run, test and debug only.',
+    'The one that writes: create, change, test, correct and delete code, data models and services, and prepare transports; where the server’s tool set is ro, read, run, test and debug only.',
 };

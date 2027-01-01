@@ -247,7 +247,7 @@ describe('what the providers serve from the start of a Streamable HTTP server', 
           name: family === 'core' ? 'UseProfile' : 'HandlerHelp',
           arguments: {
             ...(family === 'core' ? {} : { action: 'use_profile' }),
-            name: 'code',
+            name: 'read-code',
             state_handle: handle,
           },
         });

@@ -639,7 +639,7 @@ The owner divided the reading work into six profiles; `analysis` goes and is not
 
 | Profile | Work | Use cases |
 |---|---|---|
-| `code` | read a program, a class, a function group, its enhancements, its rules and checks | explain-development, write-specification, find-business-rule, find-enhancements, find-authorization-checks |
+| `read-code` | read a program, a class, a function group, its enhancements, its rules and checks | explain-development, write-specification, find-business-rule, find-enhancements, find-authorization-checks |
 | `model` | tables, CDS, RAP, services, forms, packages | trace-field, find-reusable-api, package-overview, check-data |
 | `changes` | versions, drafts, transports | examine-change |
 | `quality` | ATC and syntax checks, read only | check-quality (new: the ATC and check steps of examine-change, as a goal of its own) |
@@ -648,11 +648,11 @@ The owner divided the reading work into six profiles; `analysis` goes and is not
 
 ### 13.2 What each holds
 
-- **Base of `code`, `model`, `changes`, `quality`, `support`:** SearchObject, SearchSource, GetObjectOutline, GetSourcePart, GetProgram, GetInclude, GetClass, GetFunctionModule, GetDdicFields, GetWhereUsed, GetSqlQuery, and `RunScripts`.
-- **`code`:** GetInterface, GetLocalTypes, GetLocalDefinitions, GetLocalMacros, GetFunctionInclude, GetFunctionGroup, GetMainPrograms, GetTextElements, GetMessageClassMessage, GetEnhancements, GetEnhancementImpl, GetEnhancementSpot, GetAbapKeywordDocumentation, GetTransaction, DescribeByList, GetPackageTree, GetTypeGroup, GetTable, GetLocalTestClass, GetMessageClass, GetLongText (a SAPscript text a program names; added 2026-12-31).
+- **Base of `read-code`, `model`, `changes`, `quality`, `support`:** SearchObject, SearchSource, GetObjectOutline, GetSourcePart, GetProgram, GetInclude, GetClass, GetFunctionModule, GetDdicFields, GetWhereUsed, GetSqlQuery, and `RunScripts`.
+- **`read-code`:** GetInterface, GetLocalTypes, GetLocalDefinitions, GetLocalMacros, GetFunctionInclude, GetFunctionGroup, GetMainPrograms, GetTextElements, GetMessageClassMessage, GetEnhancements, GetEnhancementImpl, GetEnhancementSpot, GetAbapKeywordDocumentation, GetTransaction, DescribeByList, GetPackageTree, GetTypeGroup, GetTable, GetLocalTestClass, GetMessageClass, GetLongText (a SAPscript text a program names; added 2026-12-31).
 - **`model`:** GetTable, GetStructure, GetTableType, GetDataElement, GetDomain, GetDdl, GetMetadataExtension, GetBehaviorDefinition, GetServiceDefinition, GetServiceBinding, GetServiceBindingPreviewUrl, GetPackage, GetPackageTree, GetInterface, GetLocalTypes, DescribeByList, GetAdobeForm, GetStructuresList.
-- **`changes`:** GetObjectVersions, GetObjectVersionSource, GetObjectVersionDiff, GetObjectDraft, GetInactiveObjects, GetTransport, ListTransports, ReadTransportObjects, ReadTransportActionLog, GetPackageTree, CheckProgram.
-- **`quality`:** GetATCChecks, GetATCCustomizing, GetATCResult, ListATCResults, GetCheckVariant, ListCheckVariants, the object checks (CheckTable, CheckStructure, CheckFunctionModule, CheckDdl, CheckBehaviorDefinition, CheckClass, CheckInterface, CheckProgram), GetInactiveObjects, DescribeByList.
+- **`changes`:** GetObjectVersions, GetObjectVersionSource, GetObjectVersionDiff, GetObjectDraft, GetInactiveObjects, GetTransport, ListTransports, ReadTransportObjects, ReadTransportActionLog, GetPackageTree, the syntax check of every kind compact checks (owner, 2027-01-01).
+- **`quality`:** GetATCChecks, GetATCCustomizing, GetATCResult, ListATCResults, GetCheckVariant, ListCheckVariants, the syntax check of every kind compact checks (owner, 2027-01-01), GetInactiveObjects, DescribeByList.
 - **`support`:** RuntimeListFeeds, RuntimeGetDumpById, RuntimeGetGatewayErrorLog, the profiler tools, RuntimeRunClass, RuntimeRunProgram, GetApplicationLog, GetLongText, GetMessageClassMessage, GetTextElements, GetProgramVariant, GetLocalTypes, GetBehaviorDefinition.
 - **`debug`:** every debugger tool `support` holds today, SearchObject, SearchSource, GetObjectOutline, GetSourcePart, RuntimeRunClass, RuntimeRunProgram. No other code read: a debugging session needs the place, not the analysis.
 - What every profile holds beside its SAP tools (`profileGrants.ts`) stays: guides, scripts, resources, results of background runs.

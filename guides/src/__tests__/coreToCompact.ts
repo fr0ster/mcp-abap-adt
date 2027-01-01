@@ -6,7 +6,8 @@
  *
  * Each core tool maps to the compact members that do the same operation on
  * the same object type: a value of a tool (`HandlerRead.TRANSACTION`), of a
- * read also the part (`HandlerRead.CLASS.versions`), a tool split
+ * read also the part (`HandlerRead.CLASS.versions`), of the syntax check also
+ * the type it takes (`HandlerTest.syntax.CLASS`), a tool split
  * by nothing (`HandlerGetData`), or a bare tool that is split
  * (`HandlerRead`): any value of it serves the call, as a part read without a
  * type does. A core write that takes a lock in its own chain maps to the
@@ -439,20 +440,20 @@ export const CORE_TO_COMPACT: Readonly<
   AmdpDebugWait: ['HandlerDebug.get_events'],
   CheckAbapGitExternalRepo: ['HandlerAbapGit.external_repo'],
   CheckAbapGitRepo: ['HandlerAbapGit.checks'],
-  CheckBehaviorDefinition: ['HandlerTest.syntax'],
-  CheckClass: ['HandlerTest.syntax'],
-  CheckDataElement: ['HandlerTest.syntax'],
-  CheckDdl: ['HandlerTest.syntax'],
-  CheckDomain: ['HandlerTest.syntax'],
-  CheckFunctionGroup: ['HandlerTest.syntax'],
-  CheckFunctionModule: ['HandlerTest.syntax'],
-  CheckInterface: ['HandlerTest.syntax'],
-  CheckMetadataExtension: ['HandlerTest.syntax'],
-  CheckPackage: ['HandlerTest.syntax'],
-  CheckProgram: ['HandlerTest.syntax'],
-  CheckStructure: ['HandlerTest.syntax'],
-  CheckTable: ['HandlerTest.syntax'],
-  CheckTableType: ['HandlerTest.syntax'],
+  CheckBehaviorDefinition: ['HandlerTest.syntax.BEHAVIOR_DEFINITION'],
+  CheckClass: ['HandlerTest.syntax.CLASS'],
+  CheckDataElement: ['HandlerTest.syntax.DATA_ELEMENT'],
+  CheckDdl: ['HandlerTest.syntax.DDL'],
+  CheckDomain: ['HandlerTest.syntax.DOMAIN'],
+  CheckFunctionGroup: ['HandlerTest.syntax.FUNCTION_GROUP'],
+  CheckFunctionModule: ['HandlerTest.syntax.FUNCTION_MODULE'],
+  CheckInterface: ['HandlerTest.syntax.INTERFACE'],
+  CheckMetadataExtension: ['HandlerTest.syntax.METADATA_EXTENSION'],
+  CheckPackage: ['HandlerTest.syntax.PACKAGE'],
+  CheckProgram: ['HandlerTest.syntax.PROGRAM'],
+  CheckStructure: ['HandlerTest.syntax.STRUCTURE'],
+  CheckTable: ['HandlerTest.syntax.TABLE'],
+  CheckTableType: ['HandlerTest.syntax.TABLE_TYPE'],
   CreateAdobeForm: [
     'HandlerWrite.create.ADOBE_FORM',
     'HandlerWrite.activate.ADOBE_FORM',
@@ -1304,13 +1305,13 @@ export interface ProfileDifference {
  */
 export const KNOWN_DIFFERENCES: readonly ProfileDifference[] = [
   {
-    profile: 'code',
+    profile: 'read-code',
     member: 'DiscardReadEnvelope',
     servedBy: 'core',
     note: 'grain: compact batch mode (HandlerBatch) has begin, end and answers only',
   },
   {
-    profile: 'code',
+    profile: 'read-code',
     member: 'ListReadEnvelopes',
     servedBy: 'core',
     note: 'grain: compact batch mode (HandlerBatch) has begin, end and answers only',

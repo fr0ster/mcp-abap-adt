@@ -7,7 +7,7 @@
  * intersection, never the union), and the prompts are the use cases'
  * (with the operation prompts beside them under `--tool-prompts=on`, each
  * where the profile serves its tools: no write prompt under
- * `code`, which grants reads alone). An
+ * `read-code`, which grants reads alone). An
  * unknown profile, a custom one named like a shipped one, one none of
  * whose tools this launch serves, and any faulty entry of the config file's
  * profiles stop the start, naming the profile. The
@@ -547,7 +547,7 @@ function objectTypes(schema: unknown): string[] {
   return parsed.success ? parsed.data.properties.object_type.enum : [];
 }
 
-const CODE = 'code';
+const CODE = 'read-code';
 const SUPPORT = 'support';
 const DEVELOPMENT = 'development';
 
@@ -749,7 +749,7 @@ for (const [label, start] of [
       assert.deepEqual(objectTypes(get.inputSchema).sort(), expected);
       assert.ok(objectTypes(get.inputSchema).includes('PROGRAM'));
       assert.ok(objectTypes(get.inputSchema).includes('CLASS'));
-      // A type `code` reads nothing of (runtime traces are support's).
+      // A type `read-code` reads nothing of (runtime traces are support's).
       assert.ok(!objectTypes(get.inputSchema).includes('RUNTIME_PROFILE'));
     });
 
@@ -796,7 +796,7 @@ for (const [label, start] of [
       assert.deepEqual(
         writing.prompts.filter((name) => OPERATIONS.includes(name)),
         // It activates by `ActivateObjects`, which no prompt of one type names.
-        ['create', 'get', 'update', 'check'],
+        ['create', 'get', 'update', 'delete', 'check'],
       );
     });
 
@@ -822,7 +822,7 @@ for (const [label, start] of [
         assert.ok(
           refused.lines.some((line) =>
             line.includes(
-              `Tool profile "${name}": no such profile on this start; there are: code, model, changes, quality, support, debug, development, tiny, full;`,
+              `Tool profile "${name}": no such profile on this start; there are: read-code, model, changes, quality, support, debug, development, tiny, full;`,
             ),
           ),
           refused.lines.join('\n'),

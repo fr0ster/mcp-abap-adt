@@ -174,7 +174,7 @@ Below it stands your text.
 | `description` | optional | what it does |
 | `tools` | optional | `core` or `compact`; without it the prompt is listed by both |
 | `arguments` | optional | a list, each with `name` and, where wanted, `description` and `required` (`true` or `false`, `false` when not given). A name stands once, on one line, with no white space around it and no `"` in it |
-| `profile` | optional | the tool profile it is done with: `tiny`, `code`, `model`, `changes`, `quality`, `support`, `debug`, `development`, one of the config file or a stored one |
+| `profile` | optional | the tool profile it is done with: `tiny`, `read-code`, `model`, `changes`, `quality`, `support`, `debug`, `development`, one of the config file or a stored one |
 | `guides` | optional | a list of the URIs of guides to read first, the server's or your own |
 
 No other key is taken. Without `tools` the prompt can name one of the four shipped profiles only, since no other is sure to be there on both.
@@ -303,7 +303,7 @@ server of one user. A text without a frontmatter is stored as a prompt as it is 
 
 ## Names that are taken
 
-- Profiles: `tiny`, `full`, `code`, `model`, `changes`, `quality`, `support`, `debug`, `development`, and those of the config file.
+- Profiles: `tiny`, `full`, `read-code`, `model`, `changes`, `quality`, `support`, `debug`, `development`, and those of the config file.
 - Prompts: every prompt the server ships ([MCP Prompts](PROMPTS.md)), `choose-profile` and the nine operation prompts,
   also where this start does not list them.
 - A name another stored document of the same kind has, where one server would show both.

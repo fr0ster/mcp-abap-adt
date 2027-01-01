@@ -21,7 +21,7 @@ For stdio, the client starts the server itself: `mcp-abap-adt` (or `mcp-abap-adt
 
 **Which tools the client gets** is chosen in the same arguments. Without a word of it the server starts with
 `--set ro --profile tiny`: it changes no development object, and the model works through scripts. Add `--set rw` to let
-it change them, and `--profile full` or a kind of work (`code`, `model`, `changes`, `quality`, `support`, `debug` or `development`) for another list, for example:
+it change them, and `--profile full` or a kind of work (`read-code`, `model`, `changes`, `quality`, `support`, `debug` or `development`) for another list, for example:
 
 ```json
 {

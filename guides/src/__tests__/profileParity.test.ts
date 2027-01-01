@@ -17,6 +17,7 @@ import {
   SCRIPT_MODEL_CEILING,
   toolAccess,
 } from '../../../src/lib/access/toolAccess';
+import { syntaxTypesOn } from '../../../src/lib/compact';
 import { RESOURCE_ACTIONS } from '../../../src/lib/compact/resourceGroup';
 import { SCRIPT_ACTIONS } from '../../../src/lib/compact/scriptRuns/handleHandlerScript';
 import { COMPACT_PROFILES } from '../compactProfiles';
@@ -39,9 +40,21 @@ const compact = toolFamily('compact');
 const coreTool = (name: string): CoreTool | undefined =>
   CORE_TOOLS.find((each) => each === name);
 
-/** Whether compact has `member`: one of its members, or a tool it splits. */
+/** The syntax check, which compact grants whole and core by a tool per object type. */
+const SYNTAX = 'HandlerTest.syntax';
+const SYNTAX_BY_TYPE: readonly string[] = [
+  ...new Set([...syntaxTypesOn('onprem'), ...syntaxTypesOn('cloud')]),
+].map((type) => `${SYNTAX}.${type}`);
+
+/** `grants` with the syntax check as one grant per object type it takes, so that a type core lacks is a difference. */
+const byType = (grants: readonly string[]): readonly string[] =>
+  grants.flatMap((grant) => (grant === SYNTAX ? SYNTAX_BY_TYPE : [grant]));
+
+/** Whether compact has `member`: one of its members, a tool it splits, or a type of its syntax check. */
 const compactHas = (member: string): boolean =>
-  compact.members.has(member) || compact.tools.get(member)?.field !== undefined;
+  compact.members.has(member) ||
+  compact.tools.get(member)?.field !== undefined ||
+  SYNTAX_BY_TYPE.includes(member);
 
 /** The members a route names: the one, or each alternative. */
 const membersOf = (route: CompactRoute): readonly string[] =>
@@ -64,10 +77,11 @@ const keyOf = ({ profile, member, servedBy }: ProfileDifference): string =>
 function differencesOf(
   profile: ProfileDifference['profile'],
   coreTools: readonly string[],
-  compactGrants: readonly string[],
+  grants: readonly string[],
   routesOf: (tool: CoreTool) => readonly CompactRoute[] = (tool) =>
     CORE_TO_COMPACT[tool],
 ): ProfileDifference[] {
+  const compactGrants = byType(grants);
   const granted = new Set(compactGrants);
   // A bare tool is served by any value of it the profile holds.
   const tools = new Set(compactGrants.map(toolName));
@@ -177,6 +191,23 @@ describe('a profile serves the same operations and types in core and compact', (
     assert.deepEqual(
       found.map(keyOf),
       known.map(keyOf).sort((a, b) => a.localeCompare(b)),
+    );
+  });
+
+  it('a type of the syntax check core does not check is found', () => {
+    const quality = PROFILE_PIECES.core.quality ?? [];
+    assert.ok(quality.includes('CheckDomain'));
+    const found = differencesOf(
+      'quality',
+      quality.filter((name) => name !== 'CheckDomain'),
+      PROFILE_PIECES.compact.quality ?? [],
+    );
+    assert.ok(
+      found.some(
+        ({ member, servedBy }) =>
+          member === `${SYNTAX}.DOMAIN` && servedBy === 'compact',
+      ),
+      JSON.stringify(found),
     );
   });
 

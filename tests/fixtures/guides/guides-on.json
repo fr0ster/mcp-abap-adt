@@ -1804,23 +1804,23 @@
     ],
     "prompts": [
       {
-        "name": "code-explain-development",
+        "name": "read-code-explain-development",
         "description": "Explain a development."
       },
       {
-        "name": "code-write-specification",
+        "name": "read-code-write-specification",
         "description": "Write a specification."
       },
       {
-        "name": "code-find-business-rule",
+        "name": "read-code-find-business-rule",
         "description": "Find a business rule."
       },
       {
-        "name": "code-find-enhancements",
+        "name": "read-code-find-enhancements",
         "description": "Find the enhancements and BAdIs of a process."
       },
       {
-        "name": "code-find-authorization-checks",
+        "name": "read-code-find-authorization-checks",
         "description": "Which authorizations the code checks."
       },
       {
@@ -2072,23 +2072,23 @@
     ],
     "prompts": [
       {
-        "name": "code-explain-development",
+        "name": "read-code-explain-development",
         "description": "Explain a development."
       },
       {
-        "name": "code-write-specification",
+        "name": "read-code-write-specification",
         "description": "Write a specification."
       },
       {
-        "name": "code-find-business-rule",
+        "name": "read-code-find-business-rule",
         "description": "Find a business rule."
       },
       {
-        "name": "code-find-enhancements",
+        "name": "read-code-find-enhancements",
         "description": "Find the enhancements and BAdIs of a process."
       },
       {
-        "name": "code-find-authorization-checks",
+        "name": "read-code-find-authorization-checks",
         "description": "Which authorizations the code checks."
       },
       {

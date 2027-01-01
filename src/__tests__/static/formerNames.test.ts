@@ -1,8 +1,9 @@
 /**
- * The names the profiles had before `code`, `development` and `support`
+ * The names the profiles had before `read-code`, `development` and `support`
  * are in no source, no generated piece and no user document: the twelve
  * tasks, and `analytics`, the former group of the library's scripts. None
- * was released. Of the twelve, `debug` and `prepare-transport` are a word
+ * was released. `code`, which `read-code` was, is a word, so it is looked for
+ * where a start names it. Of the twelve, `debug` and `prepare-transport` are a word
  * and a use case's name today, so each is looked for as it stood: with its
  * group.
  *
@@ -32,6 +33,8 @@ const FORMER = [
   'diagnose-incident',
   'trace-profile',
   'analytics',
+  '--profile code',
+  '--profile=code',
 ];
 
 /** What is read: the packages' sources, the scripts, the tools and the documents. */

@@ -1,7 +1,7 @@
 /**
  * `analysis/impact-analysis.js`, live, on premise: the stdio binaries of
  * core and compact, each started from the build with `--set=rw
- * --profile=code` alone (`analysisScripts.ts`), examine a change of the
+ * --profile=read-code` alone (`analysisScripts.ts`), examine a change of the
  * report `PROG ZZAA_R_ADOBE_FORM` given as `root` with `depth: 1` (the
  * script runs corpus, then impact on its index). Each fact is checked
  * against a direct read of a core server with the data tools:

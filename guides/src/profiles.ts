@@ -64,12 +64,12 @@ export function profilePurpose(name: string): string | undefined {
   return profile === undefined ? undefined : PROFILE_PURPOSES[profile];
 }
 
-/** The library group whose prompts `code` lists. */
+/** The library group whose prompts `read-code` lists. */
 const SCRIPTS_GROUP: PromptGroup = 'analysis';
 
 /** The profile a prompt of `group` is listed under: the scripts of the library group `analysis` read code. */
 export const profileOfGroup = (group: PromptGroup): string =>
-  group === SCRIPTS_GROUP ? 'code' : group;
+  group === SCRIPTS_GROUP ? 'read-code' : group;
 
 /**
  * The guides' prompts listed under the profile `name`: one per use case, its

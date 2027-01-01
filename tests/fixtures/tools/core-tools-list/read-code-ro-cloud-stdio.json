@@ -6,7 +6,6 @@
   "GetLongText",
   "GetEnhancements",
   "GetEnhancementSpot",
-  "GetEnhancementImpl",
   "GetClass",
   "GetLocalDefinitions",
   "GetLocalTypes",
@@ -84,11 +83,6 @@
    "inputSchema": "08cfc32e877725e2dd5da4aa86093e07466a948f58313d5f1f0c3cce55ca1f80",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
-  "GetEnhancementImpl": {
-   "description": "1f53df8f05924c763d2d95049cc704c7d7c656525468115d4136b41af211b84d",
-   "inputSchema": "9dae3cceb6a45f583dd788595ca89216d43e97fafeb8b148d2f2a1f8fe47c78d",
-   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
-  },
   "GetClass": {
    "description": "29d30381fb8e25d50084fef128e0224633d7f7106b3e02fd69f6fc4063054236",
    "inputSchema": "7c6f4d1282f9655c99b9b03153a96e6d5523345e830e4f06e1d72ab3ead95469",
@@ -120,7 +114,7 @@
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "GetTextElements": {
-   "description": "86831ae17da0776945f9dc8d76f32c0cfd05766dba8b4b00579a9303c5a5f947",
+   "description": "691155ea9ca80cef6f8b4e9568f50f6cf83f289d5900331c5787e949052bd5e3",
    "inputSchema": "02629ec572e68e4e0c701ccaf7aff620a619c79f6e1bba32311069c54e520a65",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
@@ -176,7 +170,7 @@
   },
   "GetWhereUsed": {
    "description": "5894025f1c8a623addd3f5d4ebdd65e519d24d4ba612f23c275334c6bd58bb56",
-   "inputSchema": "4c4ecc5154ba9d707fb25942cff23f63adf42e0e7034e66b181ec3e91153f528",
+   "inputSchema": "8beb54efccbc1d9705476f47656b86c73898f332353355205b869029e200dcef",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "GetObjectOutline": {
@@ -310,7 +304,7 @@
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "UseProfile": {
-   "description": "d07e36e33039bab4c4fecbfa4c57c00072aeec631253a51381588cd78516c8ba",
+   "description": "ac24adbe44c4a01e7f4ee0964f00b174300cfa262281b44b1379f3c6693151c2",
    "inputSchema": "044eaa7cba25a41c96bc778ddfd06e831fe620c7c59e5a7ae18ca22a364c73a2",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   }

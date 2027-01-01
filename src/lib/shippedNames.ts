@@ -7,11 +7,11 @@
  */
 
 export const SHIPPED_PROMPT_NAMES: readonly string[] = [
-  'code-explain-development',
-  'code-write-specification',
-  'code-find-business-rule',
-  'code-find-enhancements',
-  'code-find-authorization-checks',
+  'read-code-explain-development',
+  'read-code-write-specification',
+  'read-code-find-business-rule',
+  'read-code-find-enhancements',
+  'read-code-find-authorization-checks',
   'model-trace-field',
   'model-find-reusable-api',
   'model-package-overview',
@@ -74,7 +74,7 @@ export const SHIPPED_PROMPT_NAMES: readonly string[] = [
 ];
 
 export const SHIPPED_PROFILE_NAMES: readonly string[] = [
-  'code',
+  'read-code',
   'model',
   'changes',
   'quality',

@@ -26,7 +26,7 @@ import { listed } from '../../helpers/listedTools';
 const PROFILES = [
   'full',
   'tiny',
-  'code',
+  'read-code',
   'model',
   'changes',
   'quality',

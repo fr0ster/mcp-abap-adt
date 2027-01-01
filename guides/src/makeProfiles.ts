@@ -635,7 +635,7 @@ function refusalOf(
     return INTERFERES;
   }
   switch (profile) {
-    case 'code':
+    case 'read-code':
     case 'model':
     case 'changes':
     case 'quality':

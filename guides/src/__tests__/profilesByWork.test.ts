@@ -38,8 +38,26 @@ const BASE = [
   'DiscardReadEnvelope',
 ] as const;
 
+/** The syntax check of every kind compact's `HandlerTest` `syntax` takes. */
+const CHECKS = [
+  'CheckBehaviorDefinition',
+  'CheckClass',
+  'CheckDataElement',
+  'CheckDdl',
+  'CheckDomain',
+  'CheckFunctionGroup',
+  'CheckFunctionModule',
+  'CheckInterface',
+  'CheckMetadataExtension',
+  'CheckPackage',
+  'CheckProgram',
+  'CheckStructure',
+  'CheckTable',
+  'CheckTableType',
+] as const;
+
 const HOLDS = {
-  code: [
+  'read-code': [
     ...BASE,
     'DescribeByList',
     'GetAbapKeywordDocumentation',
@@ -86,7 +104,7 @@ const HOLDS = {
   ],
   changes: [
     ...BASE,
-    'CheckProgram',
+    ...CHECKS,
     'GetInactiveObjects',
     'GetObjectDraft',
     'GetObjectVersionDiff',
@@ -100,14 +118,7 @@ const HOLDS = {
   ],
   quality: [
     ...BASE,
-    'CheckBehaviorDefinition',
-    'CheckClass',
-    'CheckDdl',
-    'CheckFunctionModule',
-    'CheckInterface',
-    'CheckProgram',
-    'CheckStructure',
-    'CheckTable',
+    ...CHECKS,
     'DescribeByList',
     'GetATCChecks',
     'GetATCCustomizing',
@@ -168,7 +179,7 @@ const HOLDS = {
 } as const satisfies Partial<Record<UseCaseProfile, readonly string[]>>;
 
 const WORK = [
-  'code',
+  'read-code',
   'model',
   'changes',
   'quality',
@@ -223,7 +234,12 @@ describe('the profiles by kind of work', () => {
     });
 
     it(`${family.name}: what reads code, data, changes and checks holds reads alone`, () => {
-      for (const profile of ['code', 'model', 'changes', 'quality'] as const) {
+      for (const profile of [
+        'read-code',
+        'model',
+        'changes',
+        'quality',
+      ] as const) {
         assert.deepEqual(
           PROFILE_PIECES[family.name][profile]?.filter(
             (grant) => !family.reads.has(grant),
@@ -234,6 +250,62 @@ describe('the profiles by kind of work', () => {
       }
     });
   }
+});
+
+describe('what development creates, it deletes', () => {
+  /** The types `family` holds a grant of `prefix` for in development, those it has no such grant of left out. */
+  const held = (family: Family, prefix: string): readonly string[] =>
+    (PROFILE_PIECES[family].development ?? [])
+      .filter((grant) => grant.startsWith(prefix))
+      .map((grant) => grant.slice(prefix.length));
+
+  for (const [name, create, remove, check] of [
+    ['core', 'Create', 'Delete', undefined],
+    [
+      'compact',
+      'HandlerWrite.create.',
+      'HandlerWrite.delete.',
+      'HandlerWrite.delete_check.',
+    ],
+  ] as const) {
+    it(`${name}: every type, with its deletion check where the server has one`, () => {
+      const family = toolFamily(name);
+      const created = held(name, create)
+        // No object types: a batch of reads, and transports.
+        .filter(
+          (type) =>
+            !['ReadEnvelope', 'Transport', 'TransportTask'].includes(type),
+        );
+      assert.ok(created.length > 20);
+      assert.deepEqual(held(name, remove), created);
+      for (const type of created) {
+        assert.ok(!family.underRo.has(`${remove}${type}`), type);
+        if (check !== undefined) {
+          assert.equal(
+            held(name, check).includes(type),
+            family.members.has(`${check}${type}`),
+            type,
+          );
+        }
+      }
+    });
+  }
+
+  it('no other profile deletes an object', () => {
+    for (const { family } of FAMILIES) {
+      for (const profile of WORK) {
+        assert.deepEqual(
+          PROFILE_PIECES[family.name][profile]?.filter(
+            (grant) =>
+              grant.startsWith('Delete') ||
+              grant.startsWith('HandlerWrite.delete'),
+          ),
+          [],
+          `${family.name}: ${profile}`,
+        );
+      }
+    }
+  });
 });
 
 /** A call each family's `support` does not hold and `debug` does. */

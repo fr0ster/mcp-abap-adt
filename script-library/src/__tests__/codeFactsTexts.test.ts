@@ -632,6 +632,34 @@ describe('code-facts.js: the texts', () => {
   );
 
   inBoth(
+    'a table or a function module several rows name is counted once',
+    async (set) => {
+      const { text } = await factsOf(
+        set,
+        program(
+          'REPORT zcf_main.',
+          'DATA lv_name TYPE string.',
+          'SELECT SINGLE * FROM t001 INTO @DATA(ls_one).',
+          'SELECT SINGLE * FROM t001 INTO @DATA(ls_two).',
+          'SELECT SINGLE * FROM t004 INTO @DATA(ls_three).',
+          "CALL FUNCTION 'Z_ONE'.",
+          "CALL FUNCTION 'Z_ONE'.",
+          "CALL FUNCTION 'Z_TWO'.",
+          'CALL FUNCTION lv_name.',
+        ),
+        [],
+        new SapServer({}),
+      );
+      const counted = (table: string) => text(table).split('\n')[1];
+      assert.equal(counted('data'), '# rows 3; read 3; different tables 2');
+      assert.match(
+        String(counted('function_calls')),
+        /^# rows 4.*; different function modules 2$/u,
+      );
+    },
+  );
+
+  inBoth(
     'a component named text of a structure leaves the text symbols read',
     async (set) => {
       const server = new SapServer({

@@ -412,6 +412,12 @@ for (const set of SETS) {
           ['ENHO ZENH_MAIN', 'ZENH_MAIN', 'ZENH_MAIN', 5, null],
         ],
       );
+      const tables = objectOf(resourceOf(server, built, 'facts_uri').tables);
+      const stored = String(objectOf(tables.function_calls).uri);
+      assert.match(
+        server.resources.get(stored)?.text ?? '',
+        /^# rows 2.*; different function modules 1; in enhancements 2$/mu,
+      );
       assert.deepEqual(
         rows('messages').map((row) => [row.enhancement, row.class, row.number]),
         [['ZENH_MAIN', 'ZM', '007']],

@@ -3249,6 +3249,17 @@ function countsOf(rows, column) {
   return [kinds, [...marks]].filter((each) => each.length > 0).map((each) => `; ${each.map(([name, count]) => `${name} ${count}`).join(', ')}`).join('');
 }
 
+/** What several rows of a table may name again: how many different ones there are. */
+const DIFFERENT = { data: ['table', 'different tables'], function_calls: ['name', 'different function modules'] };
+
+/** How many different ones a table names, and how many of its rows enhancements add to the code. */
+function differentOf(table, rows) {
+  const [column, what] = DIFFERENT[table] ?? [];
+  const names = column === undefined ? 0 : new Set(rows.map((each) => each[column]).filter((name) => name !== undefined && name !== null)).size;
+  const added = rows.filter((each) => each.enhancement !== undefined).length;
+  return [...(names === 0 ? [] : [`${what} ${names}`]), ...(added === 0 ? [] : [`in enhancements ${added}`])].map((each) => `; ${each}`).join('');
+}
+
 /**
  * A table to read: what it is, how many rows of each kind it has, its columns,
  * then the rows, those of one place under a heading that names it. A column
@@ -3265,7 +3276,7 @@ function tableText(table, rows, called, unfollowed) {
   const where = Object.entries(COMMON.where).filter(([column]) => held.has(column));
   const lines = [
     `# ${index.corpus} / facts: ${table}`,
-    `# rows ${rows.length}${table === 'flow' ? countsOf(rows.map(({ event: name }) => ({ kind: eventKind(name) })), 'kind') : countsOf(rows, table === 'function_calls' ? undefined : (KIND[table] ?? 'kind'))}`,
+    `# rows ${rows.length}${table === 'flow' ? countsOf(rows.map(({ event: name }) => ({ kind: eventKind(name) })), 'kind') : countsOf(rows, table === 'function_calls' ? undefined : (KIND[table] ?? 'kind'))}${differentOf(table, rows)}`,
     ...unfollowed.map((each) => `# not followed: ${each}`),
     `# of this table: ${COLUMNS[table]}`,
     ...(where.length === 0 ? [] : [`# of any table: ${where.map(([column, holds]) => `${column}: ${holds}`).join('; ')}`]),

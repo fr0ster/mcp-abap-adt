@@ -18,6 +18,7 @@ import {
   DATA_ELEMENT_DOCUMENT,
   ELEMENT_INFO,
   NOTHING_DOCUMENT,
+  structureDocument,
   TABLE_DOCUMENT,
 } from './elementInfoStandIn';
 
@@ -113,6 +114,63 @@ describe('GetDdicFields', () => {
         { kind: 'append', name: 'ZZFX_APP', text: 'Fixture append' },
       ],
     });
+  });
+
+  it('gives a field typed by a structure the components of that structure, at any depth', async () => {
+    const connection = recordingConnection([
+      { status: 200, data: structureDocument('zfx_out', 'zfx_mid') },
+      { status: 200, data: structureDocument('zfx_mid', 'zfx_in') },
+      { status: 200, data: structureDocument('zfx_in') },
+    ]);
+    declareSystemKind(connection, 'onprem');
+    const answer = json(
+      await handleGetDdicFields(
+        { connection, logger: undefined },
+        { object_name: 'ZFX_OUT' },
+      ),
+    );
+    assert.equal(connection.requests.length, 3);
+    assert.equal(answer.field_count, 1);
+    assert.equal('nested_not_read' in answer, false);
+    assert.deepEqual(answer.fields, [
+      {
+        name: 'INNER',
+        data_element: 'ZFX_MID',
+        type: 'stru',
+        components: [
+          {
+            name: 'INNER',
+            data_element: 'ZFX_IN',
+            type: 'stru',
+            components: [{ name: 'INNER', type: 'char', length: 18 }],
+          },
+        ],
+      },
+    ]);
+  });
+
+  it('names a nested structure it could not read before the fields', async () => {
+    const connection = recordingConnection([
+      { status: 200, data: structureDocument('zfx_out', 'zfx_mid') },
+      { status: 200, data: NOTHING_DOCUMENT },
+    ]);
+    declareSystemKind(connection, 'onprem');
+    const answer = json(
+      await handleGetDdicFields(
+        { connection, logger: undefined },
+        { object_name: 'ZFX_OUT' },
+      ),
+    );
+    assert.deepEqual(answer.nested_not_read, [
+      { structure: 'ZFX_MID', error: 'SAP names no such object.' },
+    ]);
+    assert.ok(
+      Object.keys(answer).indexOf('nested_not_read') <
+        Object.keys(answer).indexOf('fields'),
+    );
+    assert.deepEqual(answer.fields, [
+      { name: 'INNER', data_element: 'ZFX_MID', type: 'stru' },
+    ]);
   });
 
   it('writes compact JSON: no line break in the answer', async () => {

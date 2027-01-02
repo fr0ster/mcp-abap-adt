@@ -118,3 +118,22 @@ export const DATA_ELEMENT_DOCUMENT =
   `<abapsource:properties>${entry('ddicDataType', 'char')}</abapsource:properties>` +
   text('Fixture element') +
   '</abapsource:elementInfo>';
+
+/** A structure named `name` whose one field `inner` is typed by `structure`, or is a CHAR 18. */
+export function structureDocument(name: string, structure?: string): string {
+  return (
+    '<?xml version="1.0" encoding="utf-8"?>' +
+    `<abapsource:elementInfo adtcore:uri="/sap/bc/adt/ddic/structures/${name}" adtcore:type="TABL/DS" adtcore:name="${name}" ${NS}>` +
+    '<abapsource:properties/>' +
+    (structure === undefined
+      ? field('inner', [
+          entry('ddicDataType', 'char'),
+          entry('ddicLength', '000018'),
+        ])
+      : field('inner', [
+          entry('ddicDataElement', structure),
+          entry('ddicDataType', 'stru'),
+        ])) +
+    '</abapsource:elementInfo>'
+  );
+}

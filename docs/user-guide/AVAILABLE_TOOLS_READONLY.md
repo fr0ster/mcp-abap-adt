@@ -2583,7 +2583,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="getddicfields-read-only-structure"></a>
 #### GetDdicFields (Read-Only / Structure)
-**Description:** [read-only] Reads every component of an ABAP database table (TABL), structure (TABL) or database view in one call, those of its includes (PROG) and append structures resolved. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.
+**Description:** [read-only] Reads every component of an ABAP database table (TABL), structure (TABL) or database view in one call, those of its includes (PROG), append structures and nested structures resolved. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.
 
 **Source:** `src/handlers/structure/readonly/handleGetDdicFields.ts`
 

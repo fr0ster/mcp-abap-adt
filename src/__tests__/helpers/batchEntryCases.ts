@@ -13,7 +13,7 @@
  */
 
 import { batchEntries } from '../../lib/batch/eligibility';
-import { TABLE_DOCUMENT } from '../unit/ddicFields/elementInfoStandIn';
+import { structureDocument } from '../unit/ddicFields/elementInfoStandIn';
 import {
   SETTINGS_MEDIA_TYPE,
   settingsDocument,
@@ -42,6 +42,11 @@ export interface BatchEntryCase {
 }
 
 const LOCK_HANDLE = 'LOCK_HANDLE_PLACEHOLDER';
+
+/** The element info of a structure with a field typed by a structure: read, then that structure's. */
+const NESTED_FIELDS: Readonly<Record<string, string>> = {
+  'GET /sap/bc/adt/ddic/elementinfo': structureDocument('tab_a', 'stru_in'),
+};
 
 /**
  * A stored ATC result whose worklist left objects out (#497, the corpus's
@@ -217,9 +222,10 @@ const FULL: BatchEntryCase[] = [
   },
   { tool: 'GetMainPrograms', args: { include_name: 'INCL_A' } },
   {
+    chained: true,
     tool: 'GetDdicFields',
     args: { object_name: 'TAB_A' },
-    body: TABLE_DOCUMENT,
+    documents: NESTED_FIELDS,
   },
   {
     tool: 'GetMessageClassMessage',
@@ -589,8 +595,9 @@ const COMPACT: BatchEntryCase[] = [
     { object_type: 'STRUCTURE', object_name: 'TAB_A' },
   ].map((named) => ({
     tool: 'HandlerRead',
+    chained: true as const,
     args: { ...named, part: 'fields' },
-    body: TABLE_DOCUMENT,
+    documents: NESTED_FIELDS,
   })),
   {
     tool: 'HandlerSearch',

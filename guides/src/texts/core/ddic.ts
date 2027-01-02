@@ -3,7 +3,7 @@ export const ddicText = `Dictionary objects build on each other: domains, data e
 Create the ones an object uses before it; a table's technical settings are their own object.
 
 To read the fields of a table or structure, \`GetDdicFields\` answers all of them in one call: the fields
-of every include and append structure resolved, each with its data element, type, length and short
+of every include, append and nested structure resolved, each with its data element, type, length and short
 text. The source (\`GetTable\`, \`GetStructure\`) shows an include as one line and no append structure.
 
 To change: write the object, check, then activate it together with the related objects, in one

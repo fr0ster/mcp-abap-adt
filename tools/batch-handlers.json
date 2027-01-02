@@ -129,7 +129,8 @@
     "tool": "HandlerRead",
     "set": "compact",
     "handler": "compact-readonly-entries/src/handlers/handleHandlerRead.ts#handleHandlerRead",
-    "sends": "one request: GET the object's element info (as the full set's GetDdicFields)",
+    "chain": true,
+    "sends": "GET the object's element info (as the full set's GetDdicFields), then the same of each structure a field is typed by; each step in a later envelope",
     "when": [
       {
         "argument": "part",
@@ -1758,7 +1759,8 @@
     "tool": "GetDdicFields",
     "set": "core",
     "handler": "src/handlers/structure/readonly/handleGetDdicFields.ts#handleGetDdicFields",
-    "sends": "one request: GET the object's element info"
+    "chain": true,
+    "sends": "GET the object's element info, then the same of each structure a field is typed by; each step in a later envelope"
   },
   {
     "tool": "GetMainPrograms",

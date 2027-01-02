@@ -16,6 +16,12 @@
  * text; no offset, no fixed values, no foreign key and no labels besides
  * the short text (Measured, same date).
  *
+ * A field typed by a structure is one component there (`stru`, the structure
+ * as its data element), its own components left out and not said so (measured
+ * on premise, 2027-01-02: 53 components where DD03L has 56 rows). So each
+ * such structure is read too, once, and the field holds its `components`; a
+ * structure that could not be read is named before the fields.
+ *
  * The endpoint answers `200` naming nothing for a name that is not an
  * object, and answers other objects too (a data element, a CDS entity):
  * this tool answers only a table, a structure or a database view, and
@@ -43,7 +49,7 @@ export const TOOL_DEFINITION = {
   description: toolDescription({
     tag: 'read-only',
     purpose: purpose(
-      'Reads every component of an ABAP database table, structure or database view in one call, those of its includes and append structures resolved.',
+      'Reads every component of an ABAP database table, structure or database view in one call, those of its includes, append structures and nested structures resolved.',
     ),
   }),
   inputSchema: z.object({
@@ -78,8 +84,45 @@ function upper(name: string | undefined): string | undefined {
   return name === undefined ? undefined : name.toUpperCase();
 }
 
+/** One field as the tool answers it. */
+interface FieldRow {
+  readonly name: string;
+  readonly key?: true;
+  readonly data_element?: string;
+  readonly type?: string;
+  readonly length?: number;
+  readonly decimals?: number;
+  readonly include?: string | undefined;
+  readonly level?: number;
+  readonly text?: string;
+  /** The fields of the structure it is typed by. */
+  readonly components?: readonly FieldRow[];
+}
+
+/** The nested structures read, by name; a string is why one was not read. */
+type NestedStructures = ReadonlyMap<string, IStructureElementInfo | string>;
+
+/** The structure a field is typed by; undefined for any other field. */
+function structureOf(component: IStructureComponent): string | undefined {
+  return component.includeName === undefined && component.dataType === 'stru'
+    ? upper(component.dataElement)
+    : undefined;
+}
+
+/** The fields of `read`, the includes and appends left out. */
+function fieldsOf(read: IStructureElementInfo): IStructureComponent[] {
+  return read.components.filter(
+    (component) => component.includeName === undefined,
+  );
+}
+
 /** One field, its stated facts only: an absent fact is left out. */
-function fieldRow(component: IStructureComponent) {
+function fieldRow(
+  component: IStructureComponent,
+  nested: NestedStructures,
+): FieldRow {
+  const structure = structureOf(component);
+  const within = structure === undefined ? undefined : nested.get(structure);
   return {
     name: component.name.toUpperCase(),
     ...(component.isKey === true ? { key: true } : {}),
@@ -100,6 +143,11 @@ function fieldRow(component: IStructureComponent) {
     ...(component.description === undefined
       ? {}
       : { text: component.description }),
+    ...(within === undefined || typeof within === 'string'
+      ? {}
+      : {
+          components: fieldsOf(within).map((each) => fieldRow(each, nested)),
+        }),
   };
 }
 
@@ -121,9 +169,13 @@ function includeRow(component: IStructureComponent) {
 }
 
 /** The field list as the tool answers it: one row per field, in order. */
-export function fieldsAnswer(read: IStructureElementInfo) {
-  const fields = read.components.filter(
-    (component) => component.includeName === undefined,
+export function fieldsAnswer(
+  read: IStructureElementInfo,
+  nested: NestedStructures = new Map(),
+) {
+  const fields = fieldsOf(read);
+  const unread = [...nested].flatMap(([structure, within]) =>
+    typeof within === 'string' ? [{ structure, error: within }] : [],
   );
   return {
     success: true,
@@ -133,8 +185,9 @@ export function fieldsAnswer(read: IStructureElementInfo) {
       ? {}
       : { description: read.description }),
     ...(read.package === undefined ? {} : { package: read.package.name }),
+    ...(unread.length === 0 ? {} : { nested_not_read: unread }),
     field_count: fields.length,
-    fields: fields.map(fieldRow),
+    fields: fields.map((each) => fieldRow(each, nested)),
     includes: read.includes.map(includeRow),
   };
 }
@@ -152,19 +205,41 @@ export async function handleGetDdicFields(
   const objectName = args.object_name.trim().toUpperCase();
   /** The document as read, once, inside the call. */
   const held: { read?: IStructureElementInfo | undefined } = {};
+  const nested = new Map<string, IStructureElementInfo | string>();
 
   const answered = await answer(
     { tool: 'GetDdicFields', detail: 'terse' },
     async () => {
-      const response = await createAdtClient(connection, logger)
-        .getUtils(ourUtils)
-        .getStructureElementInfo(objectName, { analyse: analyseException });
-      if (response.ok) {
-        held.read = readStructureElementInfo(response.getResult().value);
+      const utils = createAdtClient(connection, logger).getUtils(ourUtils);
+      const response = await utils.getStructureElementInfo(objectName, {
+        analyse: analyseException,
+      });
+      if (!response.ok) return response;
+      held.read = readStructureElementInfo(response.getResult().value);
+      const waiting = [held.read];
+      for (const read of waiting) {
+        for (const component of read.components) {
+          const structure = structureOf(component);
+          if (structure === undefined || nested.has(structure)) continue;
+          const answered = await utils.getStructureElementInfo(structure, {
+            analyse: analyseException,
+          });
+          if (!answered.ok) {
+            nested.set(structure, answered.getError().message);
+            continue;
+          }
+          const within = readStructureElementInfo(answered.getResult().value);
+          nested.set(
+            structure,
+            within.name === undefined ? 'SAP names no such object.' : within,
+          );
+          waiting.push(within);
+        }
       }
       return response;
     },
-    () => (held.read === undefined ? undefined : fieldsAnswer(held.read)),
+    () =>
+      held.read === undefined ? undefined : fieldsAnswer(held.read, nested),
   );
   const read = held.read;
   if (answered.isError || read === undefined) return answered;

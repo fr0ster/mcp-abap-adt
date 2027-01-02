@@ -120,7 +120,7 @@
       },
       {
         "name": "GetDdicFields",
-        "description": "[read-only] Reads every component of an ABAP database table (TABL), structure (TABL) or database view in one call, those of its includes (PROG) and append structures resolved. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
+        "description": "[read-only] Reads every component of an ABAP database table (TABL), structure (TABL) or database view in one call, those of its includes (PROG), append structures and nested structures resolved. With envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
         "schema": "2f3d57d5536820aec13136fa292a9877d7fd1daf871a655c5646105eb9ee4287"
       },
       {

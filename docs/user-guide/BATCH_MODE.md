@@ -734,7 +734,7 @@ from the module's metadata, read first.
 
 <!-- batch-handlers:start -->
 
-135 entries, rendered from `tools/batch-handlers.json`. A tool that is not listed is refused in batch mode. A set serves an entry when it serves the tool.
+136 entries, rendered from `tools/batch-handlers.json`. A tool that is not listed is refused in batch mode. A set serves an entry when it serves the tool.
 
 ### Compact sets (`mcp-abap-adt-compact`, `-compact-http`; with `--set ro` the reads)
 
@@ -749,7 +749,7 @@ from the module's metadata, read first.
 | `HandlerRead` | when part is action_log and object_type is TRANSPORT | one request: GET the action log of a transport request or task (as the full set's ReadTransportActionLog) |
 | `HandlerRead` | when part is object_structure | GET /sap/bc/adt/repository/objectstructure?objecttype=…&objectname=… |
 | `HandlerRead` | when part is draft and a FUNCTION_MODULE, if read, is named with parent_name | as the full set's draft read: for each part of the object, GET its source or metadata ?version=active, ?version=inactive and ?version=workingArea, all sent together |
-| `HandlerRead` | when the call reads a table's or a structure's components | one request: GET the object's element info (as the full set's GetDdicFields) |
+| `HandlerRead` | when the call reads a table's or a structure's components | GET the object's element info (as the full set's GetDdicFields), then the same of each structure a field is typed by; each step in a later envelope |
 | `HandlerRead` | when object_type is RUNTIME_PROFILE | traces: GET /sap/bc/adt/runtime/traces/abaptraces; hitlist, statements, db_accesses: GET …/runtime/traces/abaptraces/{id}/hitlist, /statements or /dbAccesses (mode analyze: summarised locally) |
 | `HandlerRead` | when part is versions and object_type is any value but FUNCTION_MODULE, ENHANCEMENT_IMPLEMENTATION | one request: GET the object's version feed; function modules and enhancements can need dependent requests |
 | `HandlerRead` | when part is one of version_source, version_diff and object_type is any value but DOMAIN, DATA_ELEMENT, TABLE_TYPE | GET of the object's version feed (a function module's metadata before it), then, in a later envelope, GET of the version named, or of the two compared, sent together |
@@ -758,7 +758,8 @@ from the module's metadata, read first.
 | `HandlerRead` | when part is elements | elements: GET …/objectstructure, then GET of the source (or its ranges) the elements named in it are read from; each step in a later envelope |
 | `HandlerRead` | when part is enhancements | enhancements: GET …/source/main/enhancements/elements, then the reads its answer names (includes, implementations); each step in a later envelope |
 | `HandlerRead` | when part is versions and object_type is one of FUNCTION_MODULE, ENHANCEMENT_IMPLEMENTATION | versions of a function module: GET of its metadata (naming its group), then GET of the version feed built from it; of an enhancement implementation, GET of its version feed and the reads its answer names; each step in a later envelope |
-| `HandlerRun` | when action is one of run, schedule | schedule: POST /sap/bc/adt/runtime/traces/abaptraces/parameters: schedules a trace and answers its profiler_id; run: POST /sap/bc/adt/oo/classrun/{name} or /sap/bc/adt/programs/programrun/{name}; with profiler_id, ?profilerId={profiler_id} |
+| `HandlerRun` | when action is one of run, schedule and profiler_id is absent | schedule: POST /sap/bc/adt/runtime/traces/abaptraces/parameters: schedules a trace and answers its profiler_id; run: POST /sap/bc/adt/oo/classrun/{name} or /sap/bc/adt/programs/programrun/{name} |
+| `HandlerRun` | when action is run and profiler_id is given | run under a trace: POST /sap/bc/adt/oo/classrun/{name}?profilerId={profiler_id} or /sap/bc/adt/programs/programrun/{name}?profilerId={profiler_id}, then GET /sap/bc/adt/runtime/traces/abaptraces for the trace it wrote, in a later envelope |
 | `HandlerRun` | when action is unit_run and runner is sync | unit_run: POST /sap/bc/adt/abapunit/testruns: runs every test class of each container named and answers the finished result |
 | `HandlerRun` | when action is unit_run and runner is async (absent reads as async) | unit_run: POST /sap/bc/adt/abapunit/runs: starts the run and answers its id; the result is read with unit_status / unit_result |
 | `HandlerRun` | when action is atc_run | atc_run: GET /sap/bc/adt/atc/customizing (the check variant), POST /sap/bc/adt/atc/worklists, then POST /sap/bc/adt/atc/runs of that worklist; each step in a later envelope |
@@ -830,7 +831,7 @@ from the module's metadata, read first.
 | `GetCheckVariant` | every call | GET /sap/bc/adt/atc/checkvariants/{name}?version=…; when SAP answers that nothing is there POST /sap/bc/adt/datapreview/freestyle, the classic variant's tables; each step in a later envelope |
 | `GetClass` | every call | one request: GET the class source, or with part metadata its metadata document, at the version asked |
 | `GetDataElement` | every call | one request: GET the data element's metadata document at the version asked |
-| `GetDdicFields` | every call | one request: GET the object's element info |
+| `GetDdicFields` | every call | GET the object's element info, then the same of each structure a field is typed by; each step in a later envelope |
 | `GetDdl` | every call | one request: GET the DDL source's source, or with part metadata its metadata document, at the version asked |
 | `GetDomain` | every call | one request: GET the domain's metadata document at the version asked |
 | `GetEnhancements` | every call | GET …/source/main/enhancements/elements of each object, then the reads its answer names (includes, implementations); each step in a later envelope |

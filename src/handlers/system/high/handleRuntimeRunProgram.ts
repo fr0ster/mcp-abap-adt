@@ -60,7 +60,7 @@ export const TOOL_DEFINITION = {
       .boolean()
       .optional()
       .describe(
-        "When true, schedules a profiler trace and runs the program under it; the answer carries the run's trace in short: its trace_id, when it was recorded and its runtime, or that there is none. Read the trace by trace_id with RuntimeGetProfilerTraceData or RuntimeAnalyzeProfilerTrace. A long process is traced with background true: its answer, the trace_id in it, is read under the run_handle when the user asks. Default false.",
+        "When true, schedules a profiler trace and runs the program under it; the answer carries the run's trace in short: its trace_id, when it was recorded and its runtime in microseconds, or that there is none. Read the trace by trace_id with RuntimeGetProfilerTraceData or RuntimeAnalyzeProfilerTrace. A long process is traced with background true: its answer, the trace_id in it, is read under the run_handle when the user asks. Default false.",
       ),
     description: z
       .string()

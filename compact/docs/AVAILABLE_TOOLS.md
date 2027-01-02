@@ -61,7 +61,7 @@ per request.
 - `variant_language` — SAP's one-character language key of the variant texts (VARIT). Not given: no texts.
 - `variant_values` — Default true: each variant with its values. false: the headers alone.
 - `response_format` — Response format for SERVICE_BINDING reads.
-- `start_line` — source, elements: First line to read, from 1. With targets counted from the element (1 its first line); with read the include line, as list gives it; for the source, its line. Without it, from the first line.
+- `start_line` — source, elements: First line to read, from 1. With targets, and with read of a method body, counted from the element (1 its first line, as a short dump and the debugger count a method's lines); with any other read the include line, as list gives it; for the source, its line. Without it, from the first line.
 - `end_line` — source, elements: Last line to read, included, in the numbering start_line uses. Without it, to the last line.
 - `outline_view` — outline: Outline view. Without a filter or page size, defaults to kinds (counts by type and include). With a filter or page size, defaults to index (element names and source addresses or refs where available). Parts includes element interfaces.
 - `element_types` — outline: Index or parts view: keep these ADT element types.
@@ -78,7 +78,7 @@ per request.
 - `auto_drill_down_threshold` — hitlist, statements, db_accesses: Mode raw: the auto drill-down threshold.
 - `entry_name` — hitlist, statements, db_accesses: Mode "raw": keep the items whose name holds this text, case ignored: a hit list item by its description and its calling and called programs, a statement by its text and its calling program, a database access by its table and its SQL.
 - `targets` — elements: Element addresses, each the element's ADT type and name as the outline gives them, or outline refs (copy refs verbatim); omit targets to browse the outline, omit view, filters and pagination with targets, and select one target for a range.
-- `read` — elements: One unit by name instead of targets: CLASS_DEFINITION of a CLASS; METHOD_DEFINITION of a CLASS; METHOD_BODY of a CLASS; MAIN_PROGRAM of a PROGRAM; EVENT_BODY of a PROGRAM or its include; FORM_BODY of a PROGRAM or its include; FUNCTION_MODULE_SIGNATURE of a FUNCTION_MODULE or its group with name the module; FUNCTION_MODULE_BODY of a FUNCTION_MODULE or its group with name the module. With it start_line and end_line are include lines, as list gives them.
+- `read` — elements: One unit by name instead of targets: CLASS_DEFINITION of a CLASS; METHOD_DEFINITION of a CLASS; METHOD_BODY of a CLASS; MAIN_PROGRAM of a PROGRAM; EVENT_BODY of a PROGRAM or its include; FORM_BODY of a PROGRAM or its include; FUNCTION_MODULE_SIGNATURE of a FUNCTION_MODULE or its group with name the module; FUNCTION_MODULE_BODY of a FUNCTION_MODULE or its group with name the module. With it start_line and end_line count a method body from its METHOD statement as 1, any other unit by its include's lines, as list gives them.
 - `unit_name` — elements: With a read that names its unit (a method, an event, a form, a function module): the unit's name (a function module read of a FUNCTION_MODULE: its object_name, the same name optional here).
 - `occurrence` — elements: With an event read: which block of a repeated event name in its include, from 1, as list gives it.
 - `program_include` — elements: With an event read: the include list names the event under, for a name found in several includes. An include by its name inside the program or function group; the object's own source when omitted.
@@ -122,7 +122,7 @@ per request.
 - `variant_language` — SAP's one-character language key of the variant texts (VARIT). Not given: no texts.
 - `variant_values` — Default true: each variant with its values. false: the headers alone.
 - `response_format` — Response format for SERVICE_BINDING reads.
-- `start_line` — source, elements: First line to read, from 1. With targets counted from the element (1 its first line); with read the include line, as list gives it; for the source, its line. Without it, from the first line.
+- `start_line` — source, elements: First line to read, from 1. With targets, and with read of a method body, counted from the element (1 its first line, as a short dump and the debugger count a method's lines); with any other read the include line, as list gives it; for the source, its line. Without it, from the first line.
 - `end_line` — source, elements: Last line to read, included, in the numbering start_line uses. Without it, to the last line.
 - `outline_view` — outline: Outline view. Without a filter or page size, defaults to kinds (counts by type and include). With a filter or page size, defaults to index (element names and source addresses or refs where available). Parts includes element interfaces.
 - `element_types` — outline: Index or parts view: keep these ADT element types.
@@ -139,7 +139,7 @@ per request.
 - `auto_drill_down_threshold` — hitlist, statements, db_accesses: Mode raw: the auto drill-down threshold.
 - `entry_name` — hitlist, statements, db_accesses: Mode "raw": keep the items whose name holds this text, case ignored: a hit list item by its description and its calling and called programs, a statement by its text and its calling program, a database access by its table and its SQL.
 - `targets` — elements: Element addresses, each the element's ADT type and name as the outline gives them, or outline refs (copy refs verbatim); omit targets to browse the outline, omit view, filters and pagination with targets, and select one target for a range.
-- `read` — elements: One unit by name instead of targets: CLASS_DEFINITION of a CLASS; METHOD_DEFINITION of a CLASS; METHOD_BODY of a CLASS; MAIN_PROGRAM of a PROGRAM; EVENT_BODY of a PROGRAM or its include; FORM_BODY of a PROGRAM or its include; FUNCTION_MODULE_SIGNATURE of a FUNCTION_MODULE or its group with name the module; FUNCTION_MODULE_BODY of a FUNCTION_MODULE or its group with name the module. With it start_line and end_line are include lines, as list gives them.
+- `read` — elements: One unit by name instead of targets: CLASS_DEFINITION of a CLASS; METHOD_DEFINITION of a CLASS; METHOD_BODY of a CLASS; MAIN_PROGRAM of a PROGRAM; EVENT_BODY of a PROGRAM or its include; FORM_BODY of a PROGRAM or its include; FUNCTION_MODULE_SIGNATURE of a FUNCTION_MODULE or its group with name the module; FUNCTION_MODULE_BODY of a FUNCTION_MODULE or its group with name the module. With it start_line and end_line count a method body from its METHOD statement as 1, any other unit by its include's lines, as list gives them.
 - `unit_name` — elements: With a read that names its unit (a method, an event, a form, a function module): the unit's name (a function module read of a FUNCTION_MODULE: its object_name, the same name optional here).
 - `occurrence` — elements: With an event read: which block of a repeated event name in its include, from 1, as list gives it.
 - `program_include` — elements: With an event read: the include list names the event under, for a name found in several includes. An include by its name inside the program or function group; the object's own source when omitted.
@@ -492,7 +492,7 @@ per request.
 **Parameters:**
 
 - `action` (required) — The run: run (a class or a report, under a scheduled trace or plain), schedule (a profiler trace for a later profiled run), unit_run (run ABAP Unit tests), atc_run (start an ATC run).
-- `profiler_id` — run: The profiler id of a scheduled trace. Given, the run goes under that trace and its answer carries the run's trace in short: its trace_id, when it was recorded and its runtime, or that there is none; absent, the run is plain. A long process is traced with background true: its answer, the trace_id in it, is read under the run_handle when the user asks.
+- `profiler_id` — run: The profiler id of a scheduled trace. Given, the run goes under that trace and its answer carries the run's trace in short: its trace_id, when it was recorded and its runtime in microseconds, or that there is none; absent, the run is plain. A long process is traced with background true: its answer, the trace_id in it, is read under the run_handle when the user asks.
 - `description` — schedule: Profiler trace description.
 - `all_procedural_units` — schedule: Trace all procedural units.
 - `all_misc_abap_statements` — schedule: Trace miscellaneous ABAP statements.
@@ -528,7 +528,7 @@ per request.
 **Parameters (`cloud`):**
 
 - `action` (required) — The run: run (a class, under a scheduled trace or plain), schedule (a profiler trace for a later profiled run), unit_run (run ABAP Unit tests), atc_run (start an ATC run).
-- `profiler_id` — run: The profiler id of a scheduled trace. Given, the run goes under that trace and its answer carries the run's trace in short: its trace_id, when it was recorded and its runtime, or that there is none; absent, the run is plain. A long process is traced with background true: its answer, the trace_id in it, is read under the run_handle when the user asks.
+- `profiler_id` — run: The profiler id of a scheduled trace. Given, the run goes under that trace and its answer carries the run's trace in short: its trace_id, when it was recorded and its runtime in microseconds, or that there is none; absent, the run is plain. A long process is traced with background true: its answer, the trace_id in it, is read under the run_handle when the user asks.
 - `description` — schedule: Profiler trace description.
 - `all_procedural_units` — schedule: Trace all procedural units.
 - `all_misc_abap_statements` — schedule: Trace miscellaneous ABAP statements.

@@ -1,5 +1,5 @@
 /**
- * `GetMethodBody` (granular reads): One method's implementation (`METHOD … ENDMETHOD`): of the class itself or, with `local_class`, of a local or test class; optionally a range of it in the include's numbering. One unit by name; an unknown
+ * `GetMethodBody` (granular reads): One method's implementation (`METHOD … ENDMETHOD`): of the class itself or, with `local_class`, of a local or test class; optionally a range of it, counted from its `METHOD` statement. One unit by name; an unknown
  * name is `not_found`.
  */
 
@@ -12,10 +12,10 @@ import { PART_DETAIL_SHAPE } from '../../../lib/sourceParts/schema';
 import { detailOf } from '../../../lib/strategies/detail';
 import { GetSourcePartSchema } from '../../../lib/structuredAnswers';
 import {
-  includeRange,
   LOCAL_CLASS_SHAPE,
+  METHOD_RANGE_SHAPE,
+  methodRange,
   readMethod,
-  UNIT_RANGE_SHAPE,
 } from './granularReads';
 
 export const TOOL_DEFINITION = {
@@ -33,7 +33,7 @@ export const TOOL_DEFINITION = {
     ...LOCAL_CLASS_SHAPE,
     version: READ_VERSION_FIELD,
     ...PART_DETAIL_SHAPE,
-    ...UNIT_RANGE_SHAPE,
+    ...METHOD_RANGE_SHAPE,
   }),
   outputSchema: GetSourcePartSchema,
 } as const;
@@ -48,6 +48,6 @@ export async function handleGetMethodBody(context: HandlerContext, args: Args) {
     local_class: args.local_class,
     version: args.version,
     detail: detailOf(args),
-    range: includeRange(args),
+    range: methodRange(args),
   });
 }

@@ -200,7 +200,7 @@ function signatureEnd(part: LocatedPart): number {
 /**
  * The element-relative lines `range` asks of `part`, and whether the answer
  * states them (`start_line` / `end_line` count from the element for
- * `GetSourcePart`'s own range only), or the words of `range_outside`.
+ * `GetSourcePart`'s own range and a method's), or the words of `range_outside`.
  */
 function relativeRange(
   part: LocatedPart,
@@ -214,7 +214,7 @@ function relativeRange(
     const end = range.end ?? count;
     if (start > count || end > count)
       return {
-        outside: `the range lies outside the element: it has ${count} lines`,
+        outside: `the range lies outside the element: it has ${count} lines, counted from its first, line ${part.firstLine} of its include`,
       };
     return { start, end, stated: true };
   }
@@ -425,7 +425,13 @@ function terseHead(
     // declaration) names it: a partial update addresses that object.
     ...(object === undefined ? [] : [`in ${object}`]),
     part.include,
-    whole ? lines : `${lines} of ${part.line_count}`,
+    // A range counted from the element says both numberings: its own, and
+    // the include's, which number the lines below.
+    whole
+      ? lines
+      : part.start_line === undefined || part.end_line === undefined
+        ? `${lines} of ${part.line_count}`
+        : `${lines} (lines ${part.start_line}-${part.end_line} of its ${part.line_count})`,
     `source_hash ${part.source_hash ?? ''}`,
     ...(part.shares === 'none' ? [] : [`shares ${part.shares}`]),
   ].join(' ');

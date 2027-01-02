@@ -84,6 +84,38 @@ export const UNIT_RANGE_SHAPE = {
     ),
 };
 
+/**
+ * A method read's line range, counted from its METHOD statement: a class is
+ * one include to ADT and one per method to SAP's runtime, whose short dumps
+ * and debugger count a method's lines so.
+ */
+export const METHOD_RANGE_SHAPE = {
+  start_line: z
+    .number()
+    .int()
+    .min(1)
+    .optional()
+    .describe(
+      "First line to read, counted from the METHOD statement as 1, as a short dump and the debugger count a method's lines.",
+    ),
+  end_line: z
+    .number()
+    .int()
+    .min(1)
+    .optional()
+    .describe('Inclusive last line to read, counted the same way.'),
+};
+
+/** The range a method read asks, or `undefined` for the whole method. */
+export function methodRange(args: {
+  start_line?: number | undefined;
+  end_line?: number | undefined;
+}): PartRange | undefined {
+  return args.start_line === undefined && args.end_line === undefined
+    ? undefined
+    : { kind: 'element', start: args.start_line, end: args.end_line };
+}
+
 /** The range a unit read asks, or `undefined` for the whole unit. */
 export function includeRange(args: {
   start_line?: number | undefined;

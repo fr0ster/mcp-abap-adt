@@ -4525,11 +4525,26 @@ for (const set of SETS) {
         kind: 'TABL/DT',
         description: 'Table',
         fields: 2,
+        having: {
+          check_table: 1,
+          conversion_exit: 1,
+          reference: 0,
+          fixed_values: 1,
+        },
         routes: ['adt', 'sql', ...(route === undefined ? [] : [route])],
       },
       {
         name: 'S2',
         fields: 4,
+        top_level: 3,
+        components: 1,
+        // Read and held by no field: said, so an absence is no guess.
+        having: {
+          check_table: 0,
+          conversion_exit: 0,
+          reference: 0,
+          fixed_values: 0,
+        },
         routes: ['sql', ...(route === undefined ? [] : [route])],
       },
       route === 'rfc' || route === 'temporary-class'

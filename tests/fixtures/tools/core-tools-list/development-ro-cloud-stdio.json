@@ -591,7 +591,7 @@
   },
   "RuntimeRunClass": {
    "description": "aeb79ca4aea6a543ec032f8b866609f56da7141528c83b6e0620dcf66e8162ab",
-   "inputSchema": "efed04ce54d694893cf02b3f07cb3c6b3b2de8ad610a25350fc329cd05c52b36",
+   "inputSchema": "a899f8e482c81709ef86faa0d4fdbfd1d5ebfbf3a23f33031ea4a34152e69a75",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
   "RunCdsUnitTest": {

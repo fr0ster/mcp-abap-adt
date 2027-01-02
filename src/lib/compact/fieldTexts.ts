@@ -125,7 +125,7 @@ export const FIELD_TEXTS = {
     read_none: 'One unit by name; the types served have none.',
     read_lead: 'One unit by name instead of targets:',
     read_lines:
-      'With it start_line and end_line are include lines, as list gives them.',
+      "With it start_line and end_line count a method body from its METHOD statement as 1, any other unit by its include's lines, as list gives them.",
     read_of_group: 'its group with name the module',
     read_of_include: 'its include',
     read_group: 'with name the module',
@@ -318,7 +318,7 @@ export const FIELD_TEXTS = {
       atc_run: 'runs ATC checks on the active version of objects and packages',
     },
     profiler_id:
-      "The profiler id of a scheduled trace. Given, the run goes under that trace and its answer carries the run's trace in short: its trace_id, when it was recorded and its runtime, or that there is none; absent, the run is plain. A long process is traced with background true: its answer, the trace_id in it, is read under the run_handle when the user asks.",
+      "The profiler id of a scheduled trace. Given, the run goes under that trace and its answer carries the run's trace in short: its trace_id, when it was recorded and its runtime in microseconds, or that there is none; absent, the run is plain. A long process is traced with background true: its answer, the trace_id in it, is read under the run_handle when the user asks.",
 
     description: 'Profiler trace description.',
     all_procedural_units: 'Trace all procedural units.',
@@ -695,7 +695,7 @@ export const FIELD_TEXTS = {
     program_include:
       'With an event read: the include list names the event under, for a name found in several includes.',
     start_line:
-      'First line to read, from 1. With targets counted from the element (1 its first line); with read the include line, as list gives it; for the source, its line. Without it, from the first line.',
+      "First line to read, from 1. With targets, and with read of a method body, counted from the element (1 its first line, as a short dump and the debugger count a method's lines); with any other read the include line, as list gives it; for the source, its line. Without it, from the first line.",
     end_line:
       'Last line to read, included, in the numbering start_line uses. Without it, to the last line.',
     version_id:

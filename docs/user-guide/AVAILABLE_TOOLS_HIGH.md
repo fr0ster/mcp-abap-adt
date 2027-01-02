@@ -3123,7 +3123,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 - `explicit_on_off` (boolean, optional)
 - `max_size_for_trace_file` (number, optional)
 - `max_time_for_tracing` (number, optional)
-- `profile` (boolean, optional) - When true, schedules a profiler trace and runs the class under it; the answer carries the run's trace in short: its trace_id, when it was recorded and its runtime, or that there is none. Read the trace by trace_id with RuntimeGetProfilerTraceData or RuntimeAnalyzeProfilerTrace. A long process is traced with background true: its answer, the trace_id in it, is read under the run_handle when the user asks. Default false.
+- `profile` (boolean, optional) - When true, schedules a profiler trace and runs the class under it; the answer carries the run's trace in short: its trace_id, when it was recorded and its runtime in microseconds, or that there is none. Read the trace by trace_id with RuntimeGetProfilerTraceData or RuntimeAnalyzeProfilerTrace. A long process is traced with background true: its answer, the trace_id in it, is read under the run_handle when the user asks. Default false.
 - `sql_trace` (boolean, optional)
 - `with_rfc_tracing` (boolean, optional)
 
@@ -3149,7 +3149,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 - `explicit_on_off` (boolean, optional)
 - `max_size_for_trace_file` (number, optional)
 - `max_time_for_tracing` (number, optional)
-- `profile` (boolean, optional) - When true, schedules a profiler trace and runs the program under it; the answer carries the run's trace in short: its trace_id, when it was recorded and its runtime, or that there is none. Read the trace by trace_id with RuntimeGetProfilerTraceData or RuntimeAnalyzeProfilerTrace. A long process is traced with background true: its answer, the trace_id in it, is read under the run_handle when the user asks. Default false.
+- `profile` (boolean, optional) - When true, schedules a profiler trace and runs the program under it; the answer carries the run's trace in short: its trace_id, when it was recorded and its runtime in microseconds, or that there is none. Read the trace by trace_id with RuntimeGetProfilerTraceData or RuntimeAnalyzeProfilerTrace. A long process is traced with background true: its answer, the trace_id in it, is read under the run_handle when the user asks. Default false.
 - `program_name` (string, required) - ABAP program name to execute.
 - `sql_trace` (boolean, optional)
 - `with_rfc_tracing` (boolean, optional)

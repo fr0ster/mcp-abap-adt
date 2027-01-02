@@ -38143,7 +38143,7 @@ return answered({
  * }
  * @output {
  *   "type": "object",
- *   "description": "{ summary, data }. summary: unread first, only where something was not read — each { object, what, why, how? }: what was not read of that object, why, and how to get it (the option or configuration that opens a route); then routes, those that gave something, and objects, each { name, kind?, description?, fields, routes } (fields the number of fields in data, routes the routes that gave it something: adt, sql, rfc, temporary-class) or { name, missing } for an object DDIF_FIELDINFO_GET raised NOT_FOUND for, or { name, not_read } for one no route read, with the evidence it has; and class_name, deleted and delete_failed? where a helper class was created: deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. data: per object found, { name, object_type?, description?, fields, includes? }, each field { name, key?, data_element?, type?, length?, decimals?, text?, level?, position?, offset?, domain?, check_table?, internal_type?, internal_length?, output_length?, reference?, conversion_exit?, lowercase?, labels?, fixed_values? } in the list's order, a component of a substructure right after it, named PARENT-COMPONENT with its level; labels { short?, medium?, long?, heading? }; fixed values each { low, high?, text? }. A fact is absent where its object's unread names it, or where the dictionary holds none for the field.",
+ *   "description": "{ summary, data }. summary: unread first, only where something was not read — each { object, what, why, how? }: what was not read of that object, why, and how to get it (the option or configuration that opens a route); then routes, those that gave something, and objects, each { name, kind?, description?, fields, top_level?, components?, having, routes } (fields the number of fields in data, of them top_level the object's own and components those of its substructures, where it has any; having the number of fields with a check_table, a conversion_exit, a reference and fixed_values, 0 where no field has one, a fact not read left out; routes the routes that gave it something: adt, sql, rfc, temporary-class) or { name, missing } for an object DDIF_FIELDINFO_GET raised NOT_FOUND for, or { name, not_read } for one no route read, with the evidence it has; and class_name, deleted and delete_failed? where a helper class was created: deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. data: per object found, { name, object_type?, description?, fields, includes? }, each field { name, key?, data_element?, type?, length?, decimals?, text?, level?, position?, offset?, domain?, check_table?, internal_type?, internal_length?, output_length?, reference?, conversion_exit?, lowercase?, labels?, fixed_values? } in the list's order, a component of a substructure right after it, named PARENT-COMPONENT with its level; labels { short?, medium?, long?, heading? }; fixed values each { low, high?, text? }. A fact is absent where its object's unread names it, or where the dictionary holds none for the field.",
  *   "properties": {
  *     "summary": {"type": "object"},
  *     "data": {"type": "array"}
@@ -38937,6 +38937,25 @@ function catalogOf(object) {
   return order.map((name) => byName.get(name));
 }
 
+/**
+ * How many fields hold each fact that a field may lack, 0 said too: a fact
+ * absent from every field was read and is held by none. A fact not read, or
+ * read in part, is left out: the object's unread names it.
+ */
+function havingOf(object, fields) {
+  const having = {};
+  const ddif = object.dfies !== undefined;
+  const count = (fact) => fields.filter((field) => field[fact] !== undefined).length;
+  if (ddif || (!object.needs.catalog && sql.incomplete === undefined)) {
+    for (const fact of ['check_table', 'conversion_exit', 'reference']) having[fact] = count(fact);
+  }
+  const valuesRead = object.needs.values
+    ? ddif && object.dfies.every((raw) => raw.values_unread === undefined)
+    : values.values !== undefined && values.incomplete === undefined;
+  if (valuesRead) having.fixed_values = count('fixed_values');
+  return having;
+}
+
 const data = [];
 const summaryObjects = [];
 const unread = [];
@@ -38985,6 +39004,9 @@ for (const object of objects) {
   if (catalog.object_type !== undefined) said.kind = catalog.object_type;
   if (catalog.description !== undefined) said.description = catalog.description;
   said.fields = fields.length;
+  const components = fields.filter((field) => field.name.includes('-')).length;
+  if (components > 0) Object.assign(said, { top_level: fields.length - components, components });
+  Object.assign(said, { having: havingOf(object, fields) });
   said.routes = object.routes;
   summaryObjects.push(said);
   for (const each of object.unread) unread.push({ object: object.name, ...each });
@@ -49221,7 +49243,7 @@ return answered({
  * }
  * @output {
  *   "type": "object",
- *   "description": "{ summary, data }. summary: unread first, only where something was not read — each { object, what, why, how? }: what was not read of that object, why, and how to get it (the option or configuration that opens a route); then routes, those that gave something, and objects, each { name, kind?, description?, fields, routes } (fields the number of fields in data, routes the routes that gave it something: adt, sql, rfc, temporary-class) or { name, missing } for an object DDIF_FIELDINFO_GET raised NOT_FOUND for, or { name, not_read } for one no route read, with the evidence it has; and class_name, deleted and delete_failed? where a helper class was created: deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. data: per object found, { name, object_type?, description?, fields, includes? }, each field { name, key?, data_element?, type?, length?, decimals?, text?, level?, position?, offset?, domain?, check_table?, internal_type?, internal_length?, output_length?, reference?, conversion_exit?, lowercase?, labels?, fixed_values? } in the list's order, a component of a substructure right after it, named PARENT-COMPONENT with its level; labels { short?, medium?, long?, heading? }; fixed values each { low, high?, text? }. A fact is absent where its object's unread names it, or where the dictionary holds none for the field.",
+ *   "description": "{ summary, data }. summary: unread first, only where something was not read — each { object, what, why, how? }: what was not read of that object, why, and how to get it (the option or configuration that opens a route); then routes, those that gave something, and objects, each { name, kind?, description?, fields, top_level?, components?, having, routes } (fields the number of fields in data, of them top_level the object's own and components those of its substructures, where it has any; having the number of fields with a check_table, a conversion_exit, a reference and fixed_values, 0 where no field has one, a fact not read left out; routes the routes that gave it something: adt, sql, rfc, temporary-class) or { name, missing } for an object DDIF_FIELDINFO_GET raised NOT_FOUND for, or { name, not_read } for one no route read, with the evidence it has; and class_name, deleted and delete_failed? where a helper class was created: deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. data: per object found, { name, object_type?, description?, fields, includes? }, each field { name, key?, data_element?, type?, length?, decimals?, text?, level?, position?, offset?, domain?, check_table?, internal_type?, internal_length?, output_length?, reference?, conversion_exit?, lowercase?, labels?, fixed_values? } in the list's order, a component of a substructure right after it, named PARENT-COMPONENT with its level; labels { short?, medium?, long?, heading? }; fixed values each { low, high?, text? }. A fact is absent where its object's unread names it, or where the dictionary holds none for the field.",
  *   "properties": {
  *     "summary": {"type": "object"},
  *     "data": {"type": "array"}
@@ -50026,6 +50048,25 @@ function catalogOf(object) {
   return order.map((name) => byName.get(name));
 }
 
+/**
+ * How many fields hold each fact that a field may lack, 0 said too: a fact
+ * absent from every field was read and is held by none. A fact not read, or
+ * read in part, is left out: the object's unread names it.
+ */
+function havingOf(object, fields) {
+  const having = {};
+  const ddif = object.dfies !== undefined;
+  const count = (fact) => fields.filter((field) => field[fact] !== undefined).length;
+  if (ddif || (!object.needs.catalog && sql.incomplete === undefined)) {
+    for (const fact of ['check_table', 'conversion_exit', 'reference']) having[fact] = count(fact);
+  }
+  const valuesRead = object.needs.values
+    ? ddif && object.dfies.every((raw) => raw.values_unread === undefined)
+    : values.values !== undefined && values.incomplete === undefined;
+  if (valuesRead) having.fixed_values = count('fixed_values');
+  return having;
+}
+
 const data = [];
 const summaryObjects = [];
 const unread = [];
@@ -50074,6 +50115,9 @@ for (const object of objects) {
   if (catalog.object_type !== undefined) said.kind = catalog.object_type;
   if (catalog.description !== undefined) said.description = catalog.description;
   said.fields = fields.length;
+  const components = fields.filter((field) => field.name.includes('-')).length;
+  if (components > 0) Object.assign(said, { top_level: fields.length - components, components });
+  Object.assign(said, { having: havingOf(object, fields) });
   said.routes = object.routes;
   summaryObjects.push(said);
   for (const each of object.unread) unread.push({ object: object.name, ...each });

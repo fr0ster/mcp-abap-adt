@@ -286,7 +286,7 @@
       {
         "name": "GetMethodBody",
         "description": "[read-only] Reads the implementation of one method of a class (CLAS).",
-        "schema": "dac09b26a16a082f1597c71789804bf1baa8a70241a149bd883630facbd024e8"
+        "schema": "6ac795b363c124fff118986967489b44726b237716d8f71030c3ef7540b42271"
       },
       {
         "name": "GetProgramMain",
@@ -346,12 +346,12 @@
       {
         "name": "RuntimeRunClass",
         "description": "Runs an ABAP class (CLAS) implementing if_oo_adt_classrun and gives its console output, under the ABAP profiler when asked.",
-        "schema": "efed04ce54d694893cf02b3f07cb3c6b3b2de8ad610a25350fc329cd05c52b36"
+        "schema": "a899f8e482c81709ef86faa0d4fdbfd1d5ebfbf3a23f33031ea4a34152e69a75"
       },
       {
         "name": "RuntimeRunProgram",
         "description": "Runs an ABAP report (PROG) and gives its output, under the ABAP profiler when asked.",
-        "schema": "625deeeb1d8546d4c2fe5b93b6b9456fbd81b84cb725bea7232e346e518a1d32"
+        "schema": "302bea0fb5a59caddf547424ea3100cf922450ab482195a9ecb8fd47460ec5ed"
       },
       {
         "name": "ActivateObjects",
@@ -1980,7 +1980,7 @@
       {
         "name": "HandlerRead",
         "description": "[read-only] Reads a repository object of the type object_type names, or the part of it asked, reads the active enhancement bindings of a repository object, reads whether a repository object holds an unactivated change, and whose, reads the outline of a source object, or chosen elements of it, reads an object's historical versions, one of them, or the difference of two, reads a repository object's tree, lists the ABAP profiler traces recorded in the system, reads or analyzes a view of a profiler trace. Runs on an ABAP session of its own and answers its result in the call.",
-        "schema": "4f169a6916e6d6d7fb7f3b476cbc668be9dbe83a88cd96fda38c6df6ac1ce1d3"
+        "schema": "ae5554036038ea40b2a9adbcae3d9f4674b27cd27c7b4713df61b8e69fce5996"
       },
       {
         "name": "HandlerSearch",
@@ -2010,7 +2010,7 @@
       {
         "name": "HandlerRun",
         "description": "Runs an ABAP classrun, runs an ABAP report, schedules an ABAP profiler trace for a later profiled run, with the parameters given, runs the ABAP Unit tests of chosen test classes, of a repository object or of every object in a package, giving the run's id at once or the finished result of the test classes, runs ATC checks on the active version of objects and packages.",
-        "schema": "3bbe128ae0173ac7fcf3f3526b323a6cf99d2922826b932141aacb459fe1b2c0"
+        "schema": "c6e3ca40aaf8d398ec7027ae2259fcaab045481798d7ee999397edb10a0a6d76"
       },
       {
         "name": "HandlerDebug",

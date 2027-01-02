@@ -3749,7 +3749,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         objects: ['class', 'interface'],
         advice: [
           {
-            text: 'Answers one method, METHOD to ENDMETHOD: as large as it; a local or test class’s method with `local_class`, the class the method list names; `start_line` and `end_line`, in the include’s lines as the method list gives them, answer those lines alone.',
+            text: 'Answers one method, METHOD to ENDMETHOD: as large as it; a local or test class’s method with `local_class`, the class the method list names; `start_line` and `end_line`, counted from the METHOD statement as a short dump counts them, answer those lines alone.',
             property: 'start_line',
           },
         ],

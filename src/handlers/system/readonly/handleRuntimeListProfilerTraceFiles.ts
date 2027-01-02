@@ -70,7 +70,7 @@ export const TRACE_FILES_LISTS: RowSchemas<{ entries: IAbapTraceEntry[] }> = {
         },
         {
           name: 'runtime',
-          means: 'its runtime',
+          means: 'its runtime in microseconds',
           cell: (entry: IAbapTraceEntry) => String(entry.runtime),
         },
       ],

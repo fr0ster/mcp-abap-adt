@@ -54,9 +54,9 @@ const CASES: readonly [string, ToolArgs, string, ToolArgs][] = [
   ],
   [
     'read METHOD_BODY with a range',
-    { ...CLASS, read: 'METHOD_BODY', unit_name: 'PUB', start_line: 11 },
+    { ...CLASS, read: 'METHOD_BODY', unit_name: 'PUB', start_line: 2 },
     'GetMethodBody',
-    { class_name: 'zmcp_d1_276d_cl', method_name: 'PUB', start_line: 11 },
+    { class_name: 'zmcp_d1_276d_cl', method_name: 'PUB', start_line: 2 },
   ],
   [
     'read METHOD_BODY of a local class',

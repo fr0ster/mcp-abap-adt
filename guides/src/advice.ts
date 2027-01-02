@@ -163,7 +163,7 @@ export const TOOL_ADVICE: Readonly<Record<string, Advice>> = {
     text: 'Answers one method’s declaration alone: a few lines; a local or test class’s method with `local_class`, the class the method list names. An interface’s method the class implements (`IF~M`, a global interface) is declared in the interface, and its declaration is read there; use the `IF~M` name the list gives (an alias reads nothing). A local interface’s method is declared in the class’s local definitions: read that include’s lines.',
   },
   GetMethodBody: {
-    text: 'Answers one method, METHOD to ENDMETHOD: as large as it; a local or test class’s method with `local_class`, the class the method list names; `start_line` and `end_line`, in the include’s lines as the method list gives them, answer those lines alone.',
+    text: 'Answers one method, METHOD to ENDMETHOD: as large as it; a local or test class’s method with `local_class`, the class the method list names; `start_line` and `end_line`, counted from the METHOD statement as a short dump counts them, answer those lines alone.',
     property: 'start_line',
   },
   GetProgramMain: {

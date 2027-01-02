@@ -128,8 +128,9 @@ liveSuite(['onprem', 'cloud'], 'The granular reads', () => {
       detail: 'full',
       class_name: cls,
       method_name: name,
-      start_line: first,
-      end_line: first,
+      // Counted from METHOD: its first line is 1.
+      start_line: 1,
+      end_line: 1,
     });
     assertSpan(partOf('GetMethodBody range', ranged), first, first);
     const unknown = await liveCall('GetMethodBody', {

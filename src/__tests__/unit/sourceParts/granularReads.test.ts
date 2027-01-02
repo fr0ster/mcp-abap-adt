@@ -210,7 +210,7 @@ describe('granular reads: a class', () => {
     });
   });
 
-  it('GetMethodBody: METHOD … ENDMETHOD, and a range of it in the include numbering', async () => {
+  it('GetMethodBody: METHOD … ENDMETHOD, and a range of it counted from METHOD, as a dump counts it', async () => {
     const whole = await call('GetMethodBody', { ...CLASS, method_name: 'PUB' });
     assert.equal(whole.isError, false, whole.text);
     const part = onePart(whole.payload);
@@ -219,13 +219,27 @@ describe('granular reads: a class', () => {
     const ranged = await call('GetMethodBody', {
       ...CLASS,
       method_name: 'PUB',
-      start_line: 11,
-      end_line: 12,
+      start_line: 2,
+      end_line: 3,
     });
     const cut = onePart(ranged.payload);
     assert.equal(cut.text, lines('zcl_main.abap.txt', 11, 12));
     assert.deepEqual([cut.first_line, cut.last_line], [11, 12]);
     assert.equal(cut.line_count, 4);
+    assert.deepEqual([cut.start_line, cut.end_line], [2, 3]);
+  });
+
+  it('GetMethodBody at terse: the head says both numberings, the lines carry the include’s', async () => {
+    const answer = await call('GetMethodBody', {
+      ...CLASS,
+      method_name: 'PUB',
+      start_line: 2,
+      end_line: 3,
+      detail: 'terse',
+    });
+    const [head, first] = answer.text.split('\n');
+    assert.ok(head?.includes(' 11-12 (lines 2-3 of its 4) source_hash '), head);
+    assert.ok(first?.startsWith('11: '), first);
   });
 
   it('a range outside the method: range_outside naming its lines', async () => {
@@ -233,11 +247,16 @@ describe('granular reads: a class', () => {
       ...CLASS,
       method_name: 'PUB',
       start_line: 2,
-      end_line: 11,
+      end_line: 5,
     });
     assert.equal(answer.isError, true);
     assert.equal(answer.payload.code, 'range_outside');
-    assert.ok(String(answer.payload.message).includes('10 to 13'));
+    assert.ok(
+      String(answer.payload.message).includes(
+        'it has 4 lines, counted from its first, line 10 of its include',
+      ),
+      String(answer.payload.message),
+    );
   });
 
   for (const tool of ['GetMethodBody', 'GetMethodSignature']) {

@@ -85,7 +85,9 @@ group's event or form too, by the name of one of the group's includes);
 and any interface comment after it), `GetFunctionModuleBody`. A unit read takes `start_line` and
 `end_line` in the include's numbering — the lines the list gave — inside the
 unit, so a long event block is read in pieces; a range outside it answers
-`range_outside`.
+`range_outside`. `GetMethodBody` counts its range from the `METHOD` statement
+as 1, as a short dump and the debugger count a method's lines: the line a dump
+states is the line to ask for.
 
 On compact, `HandlerRead` part `elements` serves the same: `read` (`CLASS_DEFINITION`,
 `METHOD_DEFINITION`, `METHOD_BODY`, `MAIN_PROGRAM`, `EVENT_BODY`,
@@ -93,8 +95,9 @@ On compact, `HandlerRead` part `elements` serves the same: `read` (`CLASS_DEFINI
 `unit_name` (an event also with `occurrence` and `program_include`), and `list`
 (`METHODS`, `EVENTS`, `FORMS`), each answering what its core tool answers. An include is
 named as `INCLUDE` or as `PROGRAM` for `FORMS`, `EVENTS`, `FORM_BODY` and `EVENT_BODY`.
-With `read`, `start_line` and `end_line` are include lines; with `targets`
-they count from the element.
+With `read`, `start_line` and `end_line` are include lines, for `METHOD_BODY`
+the method's own, from its `METHOD` statement; with `targets` they count from
+the element.
 
 ### What a part read answers: `detail`
 
@@ -110,7 +113,8 @@ include:
 ```
 
 — its type and name (an event's `occurrence`), its include, its lines (`of`
-the unit's line count when a range was read), and the include's
+the unit's line count when a range was read; for a range counted from the
+element, `368-373 (lines 26-31 of its 40)`), and the include's
 `source_hash`, which a partial update takes with the include (it takes no
 `etag`); `shares` only when the part shares a line or a statement. An
 expanded handler is its head, then each segment's include and lines (`##`);
@@ -122,7 +126,8 @@ interface method's declaration — names it in its head
 addresses.
 The number, the colon and the space before a line are not part of the code: a
 diff for `UpdateSourcePart` is written without them. The number is the one
-`start_line` and `end_line` of a unit read take, and the one the ADT editor
+`start_line` and `end_line` of a unit read take (a method's count from its
+`METHOD`), and the one the ADT editor
 shows in that include. `GetProgramMain` numbers a range, and answers the whole
 source bare. So does every read of an object's source (`GetInclude`,
 `GetProgram`, `GetClass`, …, compact `HandlerRead`): with `start_line` or

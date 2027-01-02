@@ -43496,7 +43496,7 @@ const callers = new Map(asked.map((name) => [name, new Set()]));
 for (const [program, numbers] of byProgram) {
   const target = searchTargetOf(program);
   const what = \`the source of \${program} with its includes (SearchSource, \${CUSTOMER_FUNCTION})\`;
-  const answer = await mcp.call('SearchSource', { query: CUSTOMER_FUNCTION, objects: [target], exclude_comments: true, answer: 'snippets', detail: 'medium' }, { session: 0 });
+  const answer = await mcp.call('SearchSource', { query: CUSTOMER_FUNCTION, objects: [target], exclude_comments: true, lines_before: 0, lines_after: 0, answer: 'snippets', detail: 'medium' }, { session: 0 });
   const found = searchOf(answer);
   if (found.refused !== undefined) {
     short.push(\`\${what}: the search was refused: \${found.refused}\`);
@@ -54658,7 +54658,7 @@ const callers = new Map(asked.map((name) => [name, new Set()]));
 for (const [program, numbers] of byProgram) {
   const target = searchTargetOf(program);
   const what = \`the source of \${program} with its includes (HandlerSearch search_source, \${CUSTOMER_FUNCTION})\`;
-  const answer = await mcp.call('HandlerSearch', { action: 'search_source', query: CUSTOMER_FUNCTION, source_objects: [{ object_adt_type: target.object_type, object_name: target.object_name }], exclude_comments: true, answer: 'snippets', detail: 'medium' }, { session: 0 });
+  const answer = await mcp.call('HandlerSearch', { action: 'search_source', query: CUSTOMER_FUNCTION, source_objects: [{ object_adt_type: target.object_type, object_name: target.object_name }], exclude_comments: true, lines_before: 0, lines_after: 0, answer: 'snippets', detail: 'medium' }, { session: 0 });
   const found = searchOf(answer);
   if (found.refused !== undefined) {
     short.push(\`\${what}: the search was refused: \${found.refused}\`);

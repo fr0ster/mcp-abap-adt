@@ -21,8 +21,7 @@ export type HitWithLines = ScanHit & LinesBeside;
 
 /**
  * Each of `hits` (one source's, in line order) with the lines beside it. A
- * hit is never repeated as a neighbour. With lines after it asked, its
- * snippet is its own line: what follows is shown line by line, not joined.
+ * hit is never repeated as a neighbour.
  */
 export function withLinesBeside(
   lines: readonly string[],
@@ -37,10 +36,9 @@ export function withLinesBeside(
     shown = Math.max(last, hit.line);
     const before = lines.slice(first - 1, hit.line - 1);
     const after = lines.slice(hit.line, last);
-    const own = lines[hit.line - 1];
     return {
       line: hit.line,
-      snippet: lines_after > 0 && own !== undefined ? own : hit.snippet,
+      snippet: hit.snippet,
       ...(before.length > 0 ? { before: before.join('\n') } : {}),
       ...(after.length > 0 ? { after: after.join('\n') } : {}),
     };

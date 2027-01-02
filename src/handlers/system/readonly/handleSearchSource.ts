@@ -268,7 +268,7 @@ const SEARCH_SOURCE_FIELDS = {
     .min(0)
     .optional()
     .describe(
-      'How many source lines to show before each match (default 0). Not counted as hits.',
+      'How many source lines to show before each match (default 3). Not counted as hits.',
     ),
   lines_after: z
     .number()
@@ -276,7 +276,7 @@ const SEARCH_SOURCE_FIELDS = {
     .min(0)
     .optional()
     .describe(
-      'How many source lines to show after each match (default 0). Not counted as hits.',
+      'How many source lines to show after each match (default 3); 0: none, the matching statement joined to its end. Not counted as hits.',
     ),
   max_hits_per_object: z
     .number()
@@ -392,6 +392,9 @@ export const TOOL_DEFINITION = {
     z.object(SEARCH_SOURCE_FIELDS).superRefine(oneScope),
   ),
 } as const;
+
+/** The lines shown on each side of a match where the call names no number. */
+const DEFAULT_LINES_BESIDE = 3;
 
 type SearchSourceArgs = z.output<typeof TOOL_DEFINITION.inputSchema>;
 
@@ -529,7 +532,18 @@ async function answeredSearchSource(
   const { logger } = context;
   // The matched line's text comes by default, at every level: a bare line
   // number is asked for (`answer: lines`).
-  const asked = { ...args, answer: args.answer ?? 'snippets' };
+  const answer = args.answer ?? 'snippets';
+  const asked = {
+    ...args,
+    answer,
+    // Lines beside a match are source text: shown where the match's is.
+    ...(answer === 'snippets'
+      ? {
+          lines_before: args.lines_before ?? DEFAULT_LINES_BESIDE,
+          lines_after: args.lines_after ?? DEFAULT_LINES_BESIDE,
+        }
+      : {}),
+  };
   const shown = listAnswerAt(searchSourceAnswers(asked.answer), levelOf(args));
   try {
     const result = await runSearchSourceWithContext(

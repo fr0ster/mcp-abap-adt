@@ -10866,7 +10866,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/workaround/search-exit-callers-in-source.js',
       signature:
         "search-exit-callers-in-source(exits: string[]) → { summary: { routes, absent, incomplete, exits: integer }, data } — Searches the source of a customer exit's program, every include of it, for the calls of the exit, which SAP's cross-reference index can miss: a heavy operation, minutes on a large program, run only after the user confirmed it; returns { summary, data }.",
-      bytes: 9794,
+      bytes: 9827,
       block:
         "## search-exit-callers-in-source\n\nSearches a customer exit's program source, every include, for its CALL CUSTOMER-FUNCTION calls: a heavy operation, run only after asking the user.\n\nAnswers: a customer exit's callers from its program's source, each include whose\n`CALL CUSTOMER-FUNCTION` names the exit's number, where the index can miss them. A heavy operation:\nit reads every include of the program, minutes on a large program — ask the user for confirmation\nbefore running it.\n\n- Args: exits: string[]",
       run: {
@@ -14894,7 +14894,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/workaround/search-exit-callers-in-source.js',
       signature:
         "search-exit-callers-in-source(exits: string[]) → { summary: { routes, absent, incomplete, exits: integer }, data } — Searches the source of a customer exit's program, every include of it, for the calls of the exit, which SAP's cross-reference index can miss: a heavy operation, minutes on a large program, run only after the user confirmed it; returns { summary, data }.",
-      bytes: 9942,
+      bytes: 9975,
       block:
         "## search-exit-callers-in-source\n\nSearches a customer exit's program source, every include, for its CALL CUSTOMER-FUNCTION calls: a heavy operation, run only after asking the user.\n\nAnswers: a customer exit's callers from its program's source, each include whose\n`CALL CUSTOMER-FUNCTION` names the exit's number, where the index can miss them. A heavy operation:\nit reads every include of the program, minutes on a large program — ask the user for confirmation\nbefore running it.\n\n- Args: exits: string[]",
       run: {

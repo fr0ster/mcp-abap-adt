@@ -200,9 +200,9 @@ export const FIELD_TEXTS = {
       'More substrings to look for in the same search: a line matches when it holds query or any of them.',
     query2: 'A second substring: when set, a matching line must hold it too.',
     lines_before:
-      'How many source lines to show before each match (default 0). Not counted as hits.',
+      'How many source lines to show before each match (default 3). Not counted as hits.',
     lines_after:
-      'How many source lines to show after each match (default 0). Not counted as hits.',
+      'How many source lines to show after each match (default 3); 0: none, the matching statement joined to its end. Not counted as hits.',
     exclude:
       'Substrings; a line containing any of them is dropped. Absent, no line is dropped.',
     packages:

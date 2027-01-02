@@ -513,7 +513,10 @@ export async function runSearchSource(
           query2: input.query2,
           exclude: input.exclude,
           exclude_comments: input.exclude_comments,
-          abap_statements: ABAP_SOURCE_TYPES.has(target.object_type),
+          // With lines after a hit shown, they are shown one by one, not joined.
+          abap_statements:
+            (input.lines_after ?? 0) === 0 &&
+            ABAP_SOURCE_TYPES.has(target.object_type),
         };
         // A given limit caps the hits answered, never the reads. Past it a
         // source is only probed for a hit, which marks the cap.

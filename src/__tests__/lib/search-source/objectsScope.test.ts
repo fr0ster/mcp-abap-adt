@@ -441,7 +441,7 @@ describe('SearchSource — objects in the tool', () => {
         '# truncated by_unread',
         'include\tline\tsnippet',
         '# object PROG ZREP',
-        'ZREP\t2\tmarker main',
+        'ZREP\t1-\tINCLUDE zrep_gone.\nZREP\t2\tmarker main',
       ].join('\n'),
     );
   });

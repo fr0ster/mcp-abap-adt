@@ -120,8 +120,30 @@ describe('SearchSource with several texts and lines beside', () => {
     );
   });
 
-  it('with none asked the answer is as before: the statement joined to its end', async () => {
+  it('with no number given shows three lines on each side', async () => {
     assert.deepStrictEqual(rowsOf(await search({})), [
+      'ZREP\t1-\tREPORT zrep.',
+      'ZREP\t2-\tDATA grid TYPE i.',
+      'ZREP\t3-\tone = 1.',
+      'ZREP\t4\tCALL METHOD tree->show EXPORTING',
+      'ZREP\t5-\t  a = 1.',
+      'ZREP\t6-\ttwo = 2.',
+      'ZREP\t7-\tthree = 3.',
+    ]);
+  });
+
+  it('counts no line beside a match, and shows none where no text is answered', async () => {
+    assert.deepStrictEqual(rowsOf(await search({ answer: 'objects' })), [
+      'ZREP\t1',
+    ]);
+    assert.deepStrictEqual(rowsOf(await search({ answer: 'lines' })), [
+      'ZREP\t4',
+    ]);
+  });
+
+  it('with 0 asked shows the statement alone, joined to its end', async () => {
+    const none = { lines_before: 0, lines_after: 0 };
+    assert.deepStrictEqual(rowsOf(await search(none)), [
       'ZREP\t4\tCALL METHOD tree->show EXPORTING a = 1.',
     ]);
   });
@@ -132,6 +154,7 @@ describe('SearchSource with several texts and lines beside', () => {
         await search({
           query: 'absent',
           or_queries: ['grid'],
+          lines_before: 0,
           lines_after: 1,
           max_hits: 1,
         }),

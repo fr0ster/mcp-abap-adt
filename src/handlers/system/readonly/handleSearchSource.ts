@@ -32,6 +32,7 @@ import {
   ANSWER_LEVELS,
   type AnswerLevel,
 } from '../../../lib/search-source/answerLevel';
+import { patternRefusal } from '../../../lib/search-source/linePattern';
 import { substringLineMatch } from '../../../lib/search-source/lineScanner';
 import { lineByLine } from '../../../lib/search-source/linesBeside';
 import { SEARCH_SOURCE_OBJECT } from '../../../lib/search-source/objectsField';
@@ -187,8 +188,8 @@ export const SEARCH_SOURCE_HEADS = [
     "each source that could not be read, so was not searched: its object type, name and address, with SAP's words",
   ),
   headShape(
-    'scanned',
-    'how many objects and sources were searched, and how many objects matched',
+    'matches',
+    'how many lines match, in how many of the sources and objects searched, and the text searched for',
   ),
   headShape(
     'truncated',
@@ -209,6 +210,12 @@ const SEARCH_SOURCE_FIELDS = {
     .string()
     .min(1)
     .describe('Primary substring to match (case-insensitive, ABAP CS).'),
+  regex: z
+    .boolean()
+    .optional()
+    .describe(
+      "Read query as a regular expression, matched within one line in either case: A|B finds either, a part of a name every name that holds it (CALL FUNCTION '[^']*A). Lookaround, back references and repeats of a group that varies are refused.",
+    ),
   query2: z
     .string()
     .optional()
@@ -401,7 +408,8 @@ function includeColumn(hit: OrchestratorResult['results'][number]): string {
 }
 
 /**
- * The scan as TSV (terse): `# scanned` and `# truncated` counter lines, a
+ * The scan as TSV (terse): a `# matches` line — what was searched for, and how
+ * much of what was searched holds it — and `# truncated` lines, a
  * `# not loaded by SAP<TAB>PACKAGE<TAB>TYPE` line per node the walk could not read,
  * then the hits under `# object PACKAGE TYPE NAME` group lines — at lines
  * `include\tline`, at snippets `include\tline\tsnippet`, at objects
@@ -411,6 +419,7 @@ function includeColumn(hit: OrchestratorResult['results'][number]): string {
 export function searchSourceRows(
   result: OrchestratorResult,
   answer: AnswerLevel,
+  query: string,
 ): Written<string> {
   return writeListing({
     declaration: TOOL_DEFINITION.listing[declared][answer],
@@ -433,8 +442,8 @@ export function searchSourceRows(
         value: `${source.object_type} ${source.object_name} ${source.uri}${source.why === undefined ? '' : `: ${source.why}`}`,
       })),
       {
-        head: 'scanned',
-        value: `objects ${result.scanned.objects} sources ${result.scanned.sources} objects_with_hits ${result.scanned.objects_with_hits}`,
+        head: 'matches',
+        value: matchesWords(result, query),
       },
       ...(result.truncated.by_object_cap
         ? [{ head: 'truncated' as const, value: 'by_object_cap' }]
@@ -449,6 +458,18 @@ export function searchSourceRows(
     // What was not searched is the heads above, written once.
     reading: listedRows(result),
   });
+}
+
+/** What the scan found, and for which text: the matching lines answered, and the sources and objects that hold them. */
+function matchesWords(result: OrchestratorResult, query: string): string {
+  const { scanned } = result;
+  const sources = new Set<string>();
+  let lines = 0;
+  for (const hit of result.results) {
+    sources.add(`${hit.object_type} ${hit.object_name} ${includeColumn(hit)}`);
+    lines += 'hits' in hit ? hit.hits : 1;
+  }
+  return `${lines} lines in ${sources.size} of ${scanned.sources} sources, ${scanned.objects_with_hits} of ${scanned.objects} objects, for ${query}`;
 }
 
 /** `result` as rows, without what was not searched: the terse answer names it in its heads. */
@@ -488,8 +509,9 @@ function incompleteWords(target: IncompleteTarget): string[] {
  */
 const searchSourceAnswers = (
   answer: AnswerLevel,
+  query: string,
 ): ListAnswerTable<OrchestratorResult, string> => ({
-  terse: (result) => searchSourceRows(result, answer),
+  terse: (result) => searchSourceRows(result, answer, query),
   // The scan whole, as it is — typed as the reading itself, so no
   // projection of it passes for it.
   medium: (result) => jsonText(writeWhole<OrchestratorResult>(result)),
@@ -523,6 +545,20 @@ async function answeredSearchSource(
   args: SearchSourceArgs,
 ): Promise<McpResult> {
   const { logger } = context;
+  if (args.regex === true) {
+    const refused = patternRefusal(args.query);
+    if (refused !== undefined) {
+      return {
+        isError: true,
+        content: [
+          {
+            type: 'text',
+            text: `${args.query} is not searched as a regular expression: ${refused}.`,
+          },
+        ],
+      };
+    }
+  }
   // The matched line's text comes by default, at every level: a bare line
   // number is asked for (`answer: lines`).
   const answer = args.answer ?? 'snippets';
@@ -537,7 +573,10 @@ async function answeredSearchSource(
         }
       : {}),
   };
-  const shown = listAnswerAt(searchSourceAnswers(asked.answer), levelOf(args));
+  const shown = listAnswerAt(
+    searchSourceAnswers(asked.answer, args.query),
+    levelOf(args),
+  );
   try {
     const result = await runSearchSourceWithContext(
       context,

@@ -85,6 +85,8 @@ const ABAP_SOURCE_TYPES: ReadonlySet<ScanObjectType> = new Set<ScanObjectType>([
 ]);
 export interface OrchestratorInput extends LinesAsked {
   query: string;
+  /** `query` is a regular expression. */
+  regex?: boolean | undefined;
   query2?: string | undefined;
   exclude?: string[] | undefined;
   /** The packages walked for their objects; give this or `objects`. */
@@ -507,6 +509,7 @@ export async function runSearchSource(
         sourcesRead.add(unit.source);
         const terms = {
           query: input.query,
+          ...(input.regex ? { regex: true } : {}),
           query2: input.query2,
           exclude: input.exclude,
           exclude_comments: input.exclude_comments,
@@ -800,12 +803,13 @@ async function runSearchSourceInPhases(
   // Counts the hits again after `answered`. A line match whose hits hold the
   // query (`hitsHoldQuery`, the shipped one) finds none in a step whose
   // sources hold no query text, so that step does not reach the limit; any
-  // other line match is always asked.
+  // other line match, and an expression, is always asked.
   const countHits = async (answered: readonly Read[]): Promise<void> => {
     if (input.max_hits === undefined) return;
     if (
       missing === undefined &&
       lineMatch.hitsHoldQuery === true &&
+      input.regex !== true &&
       !answered.some((read) => holdsQuery(sources, read, input.query))
     ) {
       return;

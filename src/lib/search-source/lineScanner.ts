@@ -8,6 +8,7 @@ import type {
   ScanInput,
   ScanResult,
 } from './lineMatch';
+import { patternFinder } from './linePattern';
 
 export type { ScanHit, ScanInput, ScanResult } from './lineMatch';
 
@@ -114,17 +115,20 @@ function snippetAt(
   return parts.join(' ');
 }
 
-/** Where `needle` stands on `raw`; `undefined` when the line is no match. */
+/** Where a text stands on a line; -1 when it does not. */
+type Finder = (line: string) => number;
+
+/** Where `find` finds its text on `raw`; `undefined` when the line is no match. */
 function matchAt(
   raw: string,
-  needle: string,
+  find: Finder,
   needle2: string | undefined,
   excludes: string[] | undefined,
   skipComments: boolean,
 ): number | undefined {
   if (skipComments && isCommentLine(raw)) return undefined;
   const lower = raw.toLowerCase();
-  const at = lower.indexOf(needle);
+  const at = find(raw);
   if (at === -1) return undefined;
   if (needle2 !== undefined && lower.indexOf(needle2) === -1) return undefined;
   if (excludes?.some((e) => lower.indexOf(e) !== -1)) return undefined;
@@ -141,6 +145,10 @@ export function scanLines(
   if (!input.query) return { hits, capped };
 
   const needle = input.query.toLowerCase();
+  const find: Finder =
+    input.regex === true
+      ? patternFinder(input.query)
+      : (line) => line.toLowerCase().indexOf(needle);
   const needle2 = input.query2 ? input.query2.toLowerCase() : undefined;
   const excludes =
     input.exclude && input.exclude.length > 0
@@ -165,7 +173,7 @@ export function scanLines(
 
   for (let i = 0; i < lines.length; i++) {
     const raw = lines[i];
-    const column = matchAt(raw, needle, needle2, excludes, skipComments);
+    const column = matchAt(raw, find, needle2, excludes, skipComments);
     if (column === undefined) continue;
     if (input.max_hits !== undefined && hits.length >= input.max_hits) {
       capped = true;
@@ -191,7 +199,7 @@ export function scanLines(
 
 /**
  * The shipped line match: a case-insensitive substring per line — `query`
- * and `query2` on the same line when given; a line holding an `exclude`
+ * (a regular expression with `regex`), and `query2` on the same line when given; a line holding an `exclude`
  * entry is dropped; with `exclude_comments`, col-1 `*` and full-line `"`
  * comment lines are skipped; a snippet is the whole line, uncut, and — in
  * an ABAP source (`abap_statements`) where the statement goes on past it —

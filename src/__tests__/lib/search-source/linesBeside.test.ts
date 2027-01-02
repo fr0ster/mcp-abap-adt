@@ -1,4 +1,4 @@
-/** The lines shown beside a hit: pure reading, runs anywhere. */
+/** The lines shown beside a hit, and the texts searched together: pure reading, runs anywhere. */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
@@ -17,7 +17,7 @@ const SOURCE = [
   'REPORT zrep.',
   'DATA grid TYPE i.',
   'one = 1.',
-  'CALL METHOD grid_tree->show EXPORTING',
+  'CALL METHOD tree->show EXPORTING',
   '  a = 1.',
   'two = 2.',
   'three = 3.',
@@ -27,7 +27,7 @@ const SOURCE = [
 const shown = (asked: { lines_before?: number; lines_after?: number }) =>
   withLinesBeside(
     SOURCE,
-    substringLineMatch.match(SOURCE, { query: 'grid' }).hits,
+    substringLineMatch.match(SOURCE, { query: 'grid|tree', regex: true }).hits,
     asked,
   ).map((hit) => [
     hit.line,
@@ -38,6 +38,33 @@ const shown = (asked: { lines_before?: number; lines_after?: number }) =>
         return line;
       }),
   ]);
+
+describe('several texts in one search', () => {
+  it('a line holding any of them is a hit, once', () => {
+    const lines = ['grid and tree', 'GRID', 'Tree', 'neither'];
+    assert.deepStrictEqual(
+      substringLineMatch
+        .match(lines, { query: 'grid|tree', regex: true })
+        .hits.map(({ line }) => line),
+      [1, 2, 3],
+    );
+  });
+
+  it('query2 and exclude hold for each of them', () => {
+    const lines = ['grid on', 'tree on', 'tree off', 'tree on, no'];
+    assert.deepStrictEqual(
+      substringLineMatch
+        .match(lines, {
+          query: 'grid|tree',
+          regex: true,
+          query2: 'on',
+          exclude: ['no'],
+        })
+        .hits.map(({ line }) => line),
+      [1, 2],
+    );
+  });
+});
 
 describe('the lines beside a hit', () => {
   it('each line once, no hit among them, none past the source', () => {
@@ -59,7 +86,7 @@ describe('the lines beside a hit', () => {
   });
 });
 
-describe('SearchSource with lines beside', () => {
+describe('SearchSource with several texts and lines beside', () => {
   const objects = [{ object_type: 'PROG/P' as const, object_name: 'ZREP' }];
   const search = async (args: object) => {
     const context = contextOn(
@@ -86,7 +113,7 @@ describe('SearchSource with lines beside', () => {
       rowsOf(await search({ lines_before: 1, lines_after: 1 })),
       [
         'ZREP\t3-\tone = 1.',
-        'ZREP\t4\tCALL METHOD grid_tree->show EXPORTING',
+        'ZREP\t4\tCALL METHOD tree->show EXPORTING',
         'ZREP\t5-\t  a = 1.',
       ],
     );
@@ -97,7 +124,7 @@ describe('SearchSource with lines beside', () => {
       'ZREP\t1-\tREPORT zrep.',
       'ZREP\t2-\tDATA grid TYPE i.',
       'ZREP\t3-\tone = 1.',
-      'ZREP\t4\tCALL METHOD grid_tree->show EXPORTING',
+      'ZREP\t4\tCALL METHOD tree->show EXPORTING',
       'ZREP\t5-\t  a = 1.',
       'ZREP\t6-\ttwo = 2.',
       'ZREP\t7-\tthree = 3.',
@@ -116,15 +143,16 @@ describe('SearchSource with lines beside', () => {
   it('with 0 asked shows the statement alone, joined to its end', async () => {
     const none = { lines_before: 0, lines_after: 0 };
     assert.deepStrictEqual(rowsOf(await search(none)), [
-      'ZREP\t4\tCALL METHOD grid_tree->show EXPORTING a = 1.',
+      'ZREP\t4\tCALL METHOD tree->show EXPORTING a = 1.',
     ]);
   });
 
-  it('no limit counts the lines beside, and max_hits counts the matches alone', async () => {
+  it('no limit counts the lines beside, and max_hits is reached by any of the texts', async () => {
     assert.deepStrictEqual(
       rowsOf(
         await search({
-          query: 'grid',
+          query: 'absent|grid',
+          regex: true,
           lines_before: 0,
           lines_after: 1,
           max_hits: 1,
@@ -146,7 +174,7 @@ describe('SearchSource with lines beside', () => {
           object_name: 'ZREP',
           include: 'ZREP',
           line: 4,
-          snippet: 'CALL METHOD grid_tree->show EXPORTING',
+          snippet: 'CALL METHOD tree->show EXPORTING',
           before: 'DATA grid TYPE i.\none = 1.',
           after: '  a = 1.',
         },

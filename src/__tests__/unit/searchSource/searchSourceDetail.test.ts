@@ -2,7 +2,7 @@
  * SearchSource at each `detail` (terse answers, step 3), and the type node
  * SAP could not load.
  *
- * - **terse** (default): TSV — `# scanned` (and `# truncated` when it is
+ * - **terse** (default): TSV — `# matches` (and `# truncated` when it is
  *   so), `# not loaded by SAP` per node the walk could not read, then the
  *   hits under `# object PACKAGE TYPE NAME` group lines, one row per hit:
  *   `include\tline\tsnippet` (an `answer` given: `include\tline` at lines,
@@ -19,6 +19,7 @@ import { describe, it } from 'node:test';
 import {
   handleSearchSource,
   searchSourceRows,
+  TOOL_DEFINITION,
 } from '../../../handlers/system/readonly/handleSearchSource';
 import { substringLineMatch } from '../../../lib/search-source/lineScanner';
 import { runSearchSource } from '../../../lib/search-source/orchestrator';
@@ -103,9 +104,9 @@ describe('SearchSource detail', () => {
 
   it('terse at lines: the hits under their object, include and line', async () => {
     assert.equal(
-      searchSourceRows(await scanned('lines'), 'lines').answer,
+      searchSourceRows(await scanned('lines'), 'lines', 'hit').answer,
       [
-        '# scanned objects 1 sources 1 objects_with_hits 1',
+        '# matches 2 lines in 1 of 1 sources, 1 of 1 objects, for hit',
         '# not loaded by SAP\tZPKG\tCLAS/OC',
         'include\tline',
         '# object ZPKG PROG ZPROG',
@@ -119,6 +120,7 @@ describe('SearchSource detail', () => {
     const rows = searchSourceRows(
       await scanned('snippets'),
       'snippets',
+      'hit',
     ).answer.split('\n');
     assert.equal(rows[2], 'include\tline\tsnippet');
     assert.equal(rows[4], 'ZPROG\t1\tone hit');
@@ -128,6 +130,7 @@ describe('SearchSource detail', () => {
     const rows = searchSourceRows(
       await scanned('objects'),
       'objects',
+      'hit',
     ).answer.split('\n');
     assert.equal(rows[2], 'include\thits');
     assert.equal(rows[4], 'ZPROG\t2');
@@ -174,7 +177,7 @@ describe('SearchSource and an object SAP lists without a name', () => {
       },
     ]);
     assert.ok(
-      searchSourceRows(result, 'lines')
+      searchSourceRows(result, 'lines', 'hit')
         .answer.split('\n')
         .includes(
           '# incomplete\tZPKG\tPROG/P\turi=/sap/bc/adt/programs/programs/znameless',
@@ -235,6 +238,50 @@ describe('SearchSource: what makes an answer partial comes first', () => {
   });
 });
 
+describe('SearchSource terse: what was searched for, and how much holds it', () => {
+  const first = async (args: object) => {
+    const context = contextOn(
+      standOn({
+        nodes: {},
+        sources: {
+          'PROGRAM ZREP': 'INCLUDE zrep_a.\nINCLUDE zrep_b.\none\ntwo\none',
+          'INCLUDE ZREP_A': 'two',
+          'INCLUDE ZREP_B': 'three',
+        },
+        fugrChildren: {},
+        masks: {},
+      }),
+    );
+    declareSystemKind(context.connection, 'onprem');
+    const answer = textOf(
+      await handleSearchSource(
+        context,
+        TOOL_DEFINITION.inputSchema.parse({
+          objects: [{ object_type: 'PROG/P', object_name: 'ZREP' }],
+          ...args,
+        }),
+      ),
+    );
+    return answer.split('\n')[0];
+  };
+
+  it('at every answer level, the lines beside a match not counted', async () => {
+    for (const answer of ['snippets', 'lines', 'objects']) {
+      assert.equal(
+        await first({ query: 'one|two', regex: true, answer }),
+        '# matches 4 lines in 2 of 3 sources, 1 of 1 objects, for one|two',
+      );
+    }
+  });
+
+  it('a text no source holds is named with no line', async () => {
+    assert.equal(
+      await first({ query: 'four' }),
+      '# matches 0 lines in 0 of 3 sources, 0 of 1 objects, for four',
+    );
+  });
+});
+
 describe('SearchSource terse with no hit: the header of the level asked', () => {
   const nothing = {
     results: [],
@@ -248,8 +295,8 @@ describe('SearchSource terse with no hit: the header of the level asked', () => 
   ] as const) {
     it(`${answer}: ${header.split('\t').join(', ')}`, () => {
       assert.equal(
-        searchSourceRows(nothing, answer).answer,
-        `# scanned objects 1 sources 1 objects_with_hits 0\n${header}`,
+        searchSourceRows(nothing, answer, 'hit').answer,
+        `# matches 0 lines in 0 of 1 sources, 0 of 1 objects, for hit\n${header}`,
       );
     });
   }

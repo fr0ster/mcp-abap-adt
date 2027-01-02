@@ -2734,6 +2734,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 - `packages` (array, optional) - Packages to scan (give this or objects). Each entry is an exact package name or a mask: `*` stands for zero or more characters, `?` for one character, and a namespace prefix may lead it; `+`, `_`, `%` and `#` are characters of the name. A mask walks every package it matches, each with its subpackages unless include_subpackages is false: the more packages it matches, the longer the search runs. Every package is listed before the first source is read, so max_hits does not shorten that part: narrow a wide mask, or run the search in the background.
 - `query` (string, required) - Primary substring to match (case-insensitive, ABAP CS).
 - `query2` (string, optional) - Optional second substring. When set, a matching line must hold query2 too.
+- `regex` (boolean, optional) - Read query as a regular expression, matched within one line in either case: A|B finds either, a part of a name every name that holds it (CALL FUNCTION '[^']*A). Lookaround, back references and repeats of a group that varies are refused.
 - `version` (string, optional, one of: `active`, `inactive`, `workingArea`) - The version every source is read at. Default active.
 
 ---

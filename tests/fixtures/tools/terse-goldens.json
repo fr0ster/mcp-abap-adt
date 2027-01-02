@@ -744,19 +744,19 @@
   "SearchSource rows at objects": {
     "isError": false,
     "parts": [
-      "# scanned objects 2 sources 2 objects_with_hits 2\n# not loaded by SAP\tZPKG\tCLAS/OC\n# incomplete\tZPKG\tPROG/P\turi=/sap/bc/adt/programs/programs/znameless\ninclude\thits\n# object ZPKG PROG ZPROG\nZPROG\t2\n# object ZPKG PROG ZPROG2\nZPROG2\t1"
+      "# matches 3 lines in 2 of 2 sources, 2 of 2 objects, for hit\n# not loaded by SAP\tZPKG\tCLAS/OC\n# incomplete\tZPKG\tPROG/P\turi=/sap/bc/adt/programs/programs/znameless\ninclude\thits\n# object ZPKG PROG ZPROG\nZPROG\t2\n# object ZPKG PROG ZPROG2\nZPROG2\t1"
     ]
   },
   "SearchSource rows at lines": {
     "isError": false,
     "parts": [
-      "# scanned objects 2 sources 2 objects_with_hits 2\n# not loaded by SAP\tZPKG\tCLAS/OC\n# incomplete\tZPKG\tPROG/P\turi=/sap/bc/adt/programs/programs/znameless\ninclude\tline\n# object ZPKG PROG ZPROG\nZPROG\t1\nZPROG\t3\n# object ZPKG PROG ZPROG2\nZPROG2\t1"
+      "# matches 3 lines in 2 of 2 sources, 2 of 2 objects, for hit\n# not loaded by SAP\tZPKG\tCLAS/OC\n# incomplete\tZPKG\tPROG/P\turi=/sap/bc/adt/programs/programs/znameless\ninclude\tline\n# object ZPKG PROG ZPROG\nZPROG\t1\nZPROG\t3\n# object ZPKG PROG ZPROG2\nZPROG2\t1"
     ]
   },
   "SearchSource rows at snippets": {
     "isError": false,
     "parts": [
-      "# scanned objects 2 sources 2 objects_with_hits 2\n# not loaded by SAP\tZPKG\tCLAS/OC\n# incomplete\tZPKG\tPROG/P\turi=/sap/bc/adt/programs/programs/znameless\ninclude\tline\tsnippet\n# object ZPKG PROG ZPROG\nZPROG\t1\tone hit\nZPROG\t3\thit\\ttwo\n# object ZPKG PROG ZPROG2\nZPROG2\t1\thit"
+      "# matches 3 lines in 2 of 2 sources, 2 of 2 objects, for hit\n# not loaded by SAP\tZPKG\tCLAS/OC\n# incomplete\tZPKG\tPROG/P\turi=/sap/bc/adt/programs/programs/znameless\ninclude\tline\tsnippet\n# object ZPKG PROG ZPROG\nZPROG\t1\tone hit\nZPROG\t3\thit\\ttwo\n# object ZPKG PROG ZPROG2\nZPROG2\t1\thit"
     ]
   },
   "RuntimeListFeeds terse descriptors": {

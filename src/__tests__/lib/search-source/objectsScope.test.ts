@@ -437,7 +437,7 @@ describe('SearchSource — objects in the tool', () => {
       textOf(answer),
       [
         '# not read PROG ZREP /sap/bc/adt/programs/includes/zrep_gone/source/main: SAP answered 404: Request failed with status code 404',
-        '# scanned objects 1 sources 1 objects_with_hits 1',
+        '# matches 1 lines in 1 of 1 sources, 1 of 1 objects, for marker',
         '# truncated by_unread',
         'include\tline\tsnippet',
         '# object PROG ZREP',
@@ -602,7 +602,7 @@ describe('SearchSource says what gave no source to search', () => {
       `# nothing searched ${NOTHING}`,
       `# not searched FUGR ZEMPTY: ${NO_MEMBER}`,
       '# not read PROG ZGONE /sap/bc/adt/programs/programs/zgone/source/main: SAP answered 404: Resource PROGRAM ZGONE does not exist.',
-      '# scanned objects 0 sources 0 objects_with_hits 0',
+      '# matches 0 lines in 0 of 0 sources, 0 of 0 objects, for marker',
     ]);
   });
 });

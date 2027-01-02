@@ -8,6 +8,8 @@
 /** What a source is matched against: the call's terms and the object's hit limit. */
 export interface ScanInput {
   query: string;
+  /** `query` is a regular expression, matched within a line. */
+  regex?: boolean | undefined;
   query2?: string | undefined;
   exclude?: string[] | undefined;
   exclude_comments?: boolean | undefined;

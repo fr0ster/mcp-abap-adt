@@ -46,7 +46,7 @@
     "prepublishOnly": "npm run build"
   },
   "dependencies": {
-    "@mcp-abap-adt/interfaces-adt": "^34.13.0",
+    "@mcp-abap-adt/interfaces-adt": "^34.14.0",
     "zod": "^4.6.5"
   },
   "peerDependencies": {

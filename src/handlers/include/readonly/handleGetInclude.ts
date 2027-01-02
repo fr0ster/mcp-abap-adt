@@ -33,6 +33,7 @@ import { resultsFor } from '../../../lib/strategies/resultSets';
 import { return_error } from '../../../lib/utils';
 import { resolveVersionedObject } from '../../common/readonly/resolveVersionedObject';
 import { analyseVersionStatus } from '../../common/readonly/versionRefusal';
+import { readThroughClass } from './classPoolInclude';
 import {
   COMPACT_VERSION_TOOLS,
   CORE_VERSION_TOOLS,
@@ -84,7 +85,8 @@ async function readInclude<R>(
   const { include_name, version } = args;
   const includeName = include_name.toUpperCase();
   // ADT refuses a name longer than 30 characters (`longIncludeName.ts`):
-  // the include's version list then stands in, read through one resolver.
+  // the include's version list then stands in, read through one resolver, or
+  // its class where it is a class pool's (`classPoolInclude.ts`).
   const history = () =>
     resolveVersionedObject(
       adtClientOf(connection, logger),
@@ -107,6 +109,8 @@ async function readInclude<R>(
           history().getVersionSource(contentUri, {
             analyse: analyseVersionStatus('version source'),
           }),
+        readThroughClass: (pool, asked) =>
+          readThroughClass(context, includeName, pool, asked),
         version: readVersion,
         as,
         mark,

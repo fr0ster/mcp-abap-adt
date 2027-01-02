@@ -566,7 +566,7 @@ const SEARCHES: Readonly<Record<string, string>> = {
 
 for (const { family, tool, args } of FAMILIES) {
   describe(`${family}: a class method's include and an include that is not there`, () => {
-    it('a class pool method include (…CMnnn): its class and the read through the class, no version list asked', async () => {
+    it('a class pool method include (…CMnnn) whose place SAP does not say: its class and the read through the class, no version list asked', async () => {
       const { connection, sent } = answering(
         {
           status: 500,
@@ -577,10 +577,10 @@ for (const { family, tool, args } of FAMILIES) {
       const result = await call(tool, { connection }, args(METHOD_INCLUDE));
       assert.equal(result.isError, true);
       const payload = payloadOf(result);
-      assert.equal(payload.code, 'ADT_CLASS_METHOD_INCLUDE');
+      assert.equal(payload.code, 'ADT_CLASS_POOL_INCLUDE');
       assert.ok(
         payload.message.startsWith(
-          `${METHOD_INCLUDE} is the include of one method's implementation in the class pool of CL_OO_ADT_RES_CLASSRUN.`,
+          `${METHOD_INCLUDE} is an include of the class pool of CL_OO_ADT_RES_CLASSRUN.`,
         ),
         payload.message,
       );

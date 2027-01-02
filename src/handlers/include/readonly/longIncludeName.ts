@@ -31,6 +31,8 @@
  * marked as read from the version history. The working area is ADT's own
  * choice by the user's activation list (`get_working_area_version`,
  * `is_own_item`), which the version list does not tell.
+ * An include of a class pool is read through its class instead
+ * (`classPoolInclude.ts`): its version list is not its own.
  * Where there is no such entry (a working area, the metadata, an entry the
  * list lacks) or a read fails, the error says what the include is and names
  * the ways: its version history, the function module `RPY_PROGRAM_READ` over
@@ -46,6 +48,12 @@ import type { IObjectVersion } from '../../../lib/readings';
 import { readExceptionRefusal } from '../../../lib/readings';
 import { ELEMENT_TYPES } from '../../../lib/sourceParts/elementTypes';
 import type { VersionFeed } from '../../../lib/strategies/resultSets';
+import {
+  type ClassPlace,
+  type ClassPoolInclude,
+  type ClassRead,
+  classPoolOf,
+} from './classPoolInclude';
 
 /** The longest include name ADT reads (`check_resource_id_length`). */
 export const ADT_INCLUDE_NAME_LIMIT = 30;
@@ -99,42 +107,23 @@ export const COMPACT_VERSION_TOOLS: VersionTools = {
     'HandlerSearch (action search_object, query <pattern>, object_type PROG/I)',
 };
 
-/** The code of the error answered for an include of a class pool's method. */
-export const CLASS_METHOD_INCLUDE = 'ADT_CLASS_METHOD_INCLUDE';
+/** The code of the error answered for a class pool's include not read through its class. */
+export const CLASS_POOL_INCLUDE = 'ADT_CLASS_POOL_INCLUDE';
 
 /** The code of the error answered for an include absent from the system. */
 export const INCLUDE_NOT_FOUND = 'ADT_INCLUDE_NOT_FOUND';
 
-/** The section of a class pool's include that holds one method's implementation. */
-const METHOD_SECTION = 'CM';
-
-/**
- * The class whose pool holds `includeName` as one method's implementation
- * — `<class, padded with = to 30 characters>CMnnn` — or `undefined`. Plain
- * code over the name's layout: SAP names a class pool's includes by the
- * class name padded with `=` to 30 characters and a section; `CM` and three
- * characters is a method's (the method a short dump names beside it).
- */
-export function classOfMethodInclude(includeName: string): string | undefined {
-  if (includeName.length !== ADT_INCLUDE_NAME_LIMIT + 5) return undefined;
-  const section = includeName.slice(ADT_INCLUDE_NAME_LIMIT);
-  if (!section.startsWith(METHOD_SECTION)) return undefined;
-  const head = includeName.slice(0, ADT_INCLUDE_NAME_LIMIT);
-  let end = head.length;
-  while (end > 0 && head[end - 1] === '=') end -= 1;
-  const className = head.slice(0, end);
-  return className === '' || className.includes('=') ? undefined : className;
-}
-
-/** The words for a class pool's method include: what it is, and the read that works. */
-export function classMethodIncludeWords(
+/** The words for a class pool's include that was not read through its class: why, and the read that works. */
+export function classPoolIncludeWords(
   includeName: string,
   className: string,
+  why: string | undefined,
   tools: VersionTools,
 ): string {
   return (
-    `${includeName} is the include of one method's implementation in the class pool of ${className}. ${refusalWords(includeName)} ` +
-    `A method is read through its class: ${tools.classMethod(className)}, the method the include holds named (a short dump names it beside the include); line numbers within the include are the method's own.`
+    `${includeName} is an include of the class pool of ${className}. ${refusalWords(includeName)} ` +
+    `${why === undefined ? '' : `It was not read through its class: ${why}. `}` +
+    `A method is read through its class: ${tools.classMethod(className)}; a short dump names the method beside the include, and line numbers within a method's include are the method's own.`
   );
 }
 
@@ -288,6 +277,17 @@ export function readFromMark(entry: IObjectVersion): AnswerObject {
   };
 }
 
+/** The mark beside a class pool's include read from its class: where it is there. */
+export function readFromClassMark(place: ClassPlace): AnswerObject {
+  return {
+    read_from: {
+      via: 'class',
+      reason: `ADT refuses a read by a name over ${ADT_INCLUDE_NAME_LIMIT} characters (HTTP 500, SADT_RESOURCE 028)`,
+      ...place,
+    },
+  };
+}
+
 /** How the version history stands in for the direct read. */
 export interface VersionFallback<T> {
   /** The include's version list, asked once. */
@@ -296,11 +296,16 @@ export interface VersionFallback<T> {
   readonly readContent: (
     contentUri: string,
   ) => Promise<IAdtResponse<string, IAdtError>>;
+  /** A class pool's include, read from its class. */
+  readonly readThroughClass: (
+    pool: ClassPoolInclude,
+    version: ReadVersion,
+  ) => Promise<ClassRead>;
   /** The version asked; `undefined` where the part reads no source (metadata). */
   readonly version: ReadVersion | undefined;
   /** The content as the direct read's answer. */
   readonly as: (text: string) => T;
-  /** Set to the mark once the answer is the version history's. */
+  /** Set to the mark once the answer is the version history's or the class's. */
   readonly mark: { beside: AnswerObject | undefined };
 }
 
@@ -308,7 +313,9 @@ export interface VersionFallback<T> {
  * The include read `read`, its refusal for the name's length answered from
  * the version history: on that refusal the include's version list is asked
  * once; where it holds the entry for the version asked, that entry's content
- * is the answer, `mark.beside` set to `readFromMark`. Otherwise the error
+ * is the answer, `mark.beside` set to `readFromMark`. A class pool's include
+ * is read from its class, `mark.beside` set to `readFromClassMark`, else
+ * answered `ADT_CLASS_POOL_INCLUDE` with why. Otherwise the error
  * carries SAP's answer as it came (status, `adt_type`, messages, body), the
  * code `ADT_INCLUDE_NAME_TOO_LONG` and `nameTooLongWords`. Any other answer
  * is `read`'s as it came.
@@ -340,13 +347,22 @@ export async function includeReadOrRefusal<T>(
     );
   }
   if (!refusedForItsLength(error, includeName)) return answered;
-  const className = classOfMethodInclude(includeName);
-  if (className !== undefined) {
-    // A method's include: its version list is the method's, not the
-    // include's (it answers WB_VERSIONING 001 for one that exists).
+  const pool = classPoolOf(includeName);
+  if (pool !== undefined) {
+    // Its version list is not asked: it answers WB_VERSIONING 001 for a
+    // method's include that exists.
+    const read =
+      fallback.version === undefined
+        ? undefined
+        : await fallback.readThroughClass(pool, fallback.version);
+    if (read?.kind === 'read') {
+      fallback.mark.beside = readFromClassMark(read.place);
+      const value = fallback.as(read.text);
+      return { ok: true, getResult: () => ({ value }) };
+    }
     return refusal(
-      CLASS_METHOD_INCLUDE,
-      classMethodIncludeWords(includeName, className, tools),
+      CLASS_POOL_INCLUDE,
+      classPoolIncludeWords(includeName, pool.className, read?.why, tools),
     );
   }
   const refusedWith = (

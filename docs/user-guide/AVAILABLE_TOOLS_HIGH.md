@@ -3123,7 +3123,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 - `explicit_on_off` (boolean, optional)
 - `max_size_for_trace_file` (number, optional)
 - `max_time_for_tracing` (number, optional)
-- `profile` (boolean, optional) - When true, schedules a profiler trace and runs the class under it; the answer carries profiler_id (the scheduled trace parameters) and object_name (the name SAP gives the run's trace entries). SAP writes the trace after the run, and a trace entry carries no profiler id: the run's trace is the newest entry of RuntimeListProfilerTraceFiles for that object_name and your user that appeared after this call. Another run of the same class by the same user in between cannot be told apart. Read the trace with RuntimeGetProfilerTraceData or RuntimeAnalyzeProfilerTrace. No timestamp is answered. Default false.
+- `profile` (boolean, optional) - When true, schedules a profiler trace and runs the class under it; the answer carries the run's trace in short: its trace_id, when it was recorded and its runtime, or that there is none. Read the trace by trace_id with RuntimeGetProfilerTraceData or RuntimeAnalyzeProfilerTrace. A long process is traced with background true: its answer, the trace_id in it, is read under the run_handle when the user asks. Default false.
 - `sql_trace` (boolean, optional)
 - `with_rfc_tracing` (boolean, optional)
 
@@ -3149,7 +3149,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 - `explicit_on_off` (boolean, optional)
 - `max_size_for_trace_file` (number, optional)
 - `max_time_for_tracing` (number, optional)
-- `profile` (boolean, optional) - When true, run with the profiler. Default false. Trace must be located afterwards via RuntimeListProfilerTraceFiles — program execution does not return traceId synchronously.
+- `profile` (boolean, optional) - When true, schedules a profiler trace and runs the program under it; the answer carries the run's trace in short: its trace_id, when it was recorded and its runtime, or that there is none. Read the trace by trace_id with RuntimeGetProfilerTraceData or RuntimeAnalyzeProfilerTrace. A long process is traced with background true: its answer, the trace_id in it, is read under the run_handle when the user asks. Default false.
 - `program_name` (string, required) - ABAP program name to execute.
 - `sql_trace` (boolean, optional)
 - `with_rfc_tracing` (boolean, optional)

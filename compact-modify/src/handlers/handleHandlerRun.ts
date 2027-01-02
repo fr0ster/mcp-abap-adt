@@ -40,8 +40,7 @@ export const TOOL_DEFINITION = handlerRunToolDefinition(RUN_ACTIONS);
 
 /**
  * `run`: the one run of a class or a report, under the caller's
- * `profiler_id` when given, plain without it — finding the trace the run
- * wrote is HandlerRead's `traces`. `schedule`: the one schedule request.
+ * `profiler_id` when given, its trace answered in short, plain without it. `schedule`: the one schedule request.
  * `unit_run`: the ABAP Unit run. `atc_run`: the ATC run of the items given.
  */
 export async function handleHandlerRun(

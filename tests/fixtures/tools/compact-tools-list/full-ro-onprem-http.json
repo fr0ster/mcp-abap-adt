@@ -42,7 +42,7 @@
   },
   "HandlerRun": {
    "description": "bfc6e10804f53daf2642cb5184b5ca81f81b5fed0efba07eb9fccfb0039ca223",
-   "inputSchema": "75513b561e0a530e9aab09fbf630a49adb855bc9cc37e37b764f87e7cc18d119",
+   "inputSchema": "882afd506ad963be949f94a0df5014611f2fe46b246bb2899dcd45a001b09ccb",
    "annotations": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
   },
   "HandlerAbapGit": {

@@ -12,14 +12,11 @@ import { BACKGROUND_FIELD } from '../../../lib/backgroundRuns/tools';
  * 19.0.0 ... a caller who wants the old member writes `scheduleTrace`, then
  * `runWithProfiler` with the id it answered."
  *
- * **This family does not look for the trace.** 19 also dropped `traceId` from
- * the run itself — `IAdtExecutors.d.ts`: "a run cannot promise a trace that
- * may not exist yet, may never exist, and may be read a week later." With
- * `profile` the handler schedules the trace, runs the class and answers the
- * profiler id and the object name SAP gives the run's trace entries
- * (`classPoolName`); it reads no trace list, before or after. The consumer
- * finds the trace with `RuntimeListProfilerTraceFiles` (resource-store spec
- * §9).
+ * **The trace is found after the run.** 19 dropped `traceId` from the run
+ * itself: SAP answers a run with its output alone. With `profile` the handler
+ * schedules the trace, runs the class, then reads the trace list once and
+ * answers the trace recorded since the run began, in short, or says there is
+ * none (`findRunTrace`); the run's output is answered either way.
  *
  * `run_status`/`trace_requests_status` are gone in every case: `run` and
  * `runWithProfiler` answer `IAdtResponse<string>` and `ClassExecutor` takes no
@@ -35,8 +32,12 @@ import { runParts } from '../../../lib/description/runs';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { profilerTraceParameters } from '../../../lib/profilerTraceParameters';
 import { analyseException } from '../../../lib/readings';
+import { findRunTrace } from '../../../lib/runTrace';
 import { ourClassExecutor } from '../../../lib/strategies/resultSets';
-import { terseClassRun } from '../../../lib/strategies/runProjections';
+import {
+  classPoolName,
+  terseClassRun,
+} from '../../../lib/strategies/runProjections';
 import { sequence, succeededWith } from '../../../lib/strategies/sequence';
 import { atStep } from '../../../lib/strategies/step';
 import { return_error } from '../../../lib/utils';
@@ -58,7 +59,7 @@ export const TOOL_DEFINITION = {
       .boolean()
       .optional()
       .describe(
-        "When true, schedules a profiler trace and runs the class under it; the answer carries profiler_id (the scheduled trace parameters) and object_name (the name SAP gives the run's trace entries). SAP writes the trace after the run, and a trace entry carries no profiler id: the run's trace is the newest entry of RuntimeListProfilerTraceFiles for that object_name and your user that appeared after this call. Another run of the same class by the same user in between cannot be told apart. Read the trace with RuntimeGetProfilerTraceData or RuntimeAnalyzeProfilerTrace. No timestamp is answered. Default false.",
+        "When true, schedules a profiler trace and runs the class under it; the answer carries the run's trace in short: its trace_id, when it was recorded and its runtime, or that there is none. Read the trace by trace_id with RuntimeGetProfilerTraceData or RuntimeAnalyzeProfilerTrace. A long process is traced with background true: its answer, the trace_id in it, is read under the run_handle when the user asks. Default false.",
       ),
     description: z
       .string()
@@ -115,6 +116,7 @@ export async function handleRuntimeRunClass(
       // then forgets it, so it is captured here — the projection needs it and
       // cannot reach back into a finished sequence.
       let profilerId = '';
+      let startedAt = 0;
       const ran = await sequence(
         atStep('schedule trace', () =>
           withAdtHeaders(context, 'classExecutor.scheduleTrace', (headers) =>
@@ -127,6 +129,7 @@ export async function handleRuntimeRunClass(
         ),
         atStep('run with profiler', (id: string) => {
           profilerId = id;
+          startedAt = performance.now();
           return classExecutor.runWithProfiler(
             { className },
             { analyse: analyseException, profilerId: id },
@@ -139,6 +142,7 @@ export async function handleRuntimeRunClass(
         className,
         output: ran.getResult().value,
         profilerId,
+        trace: await findRunTrace(context, classPoolName(className), startedAt),
       });
     },
     terseClassRun,
@@ -149,8 +153,9 @@ export async function handleRuntimeRunClass(
  * A class run in one request (compact `HandlerRun` `run`; spec §4.6, one
  * ADT request per tool call).
  *
- * With `profiler_id`: the one `POST /oo/classrun/{name}?profilerId=…` under
- * the trace the caller scheduled — no schedule, no trace list. Without it: the one plain `POST /oo/classrun/{name}`. An empty
+ * With `profiler_id`: `POST /oo/classrun/{name}?profilerId=…` under the trace
+ * the caller scheduled, then one read of the trace list (`findRunTrace`).
+ * Without it: the one plain `POST /oo/classrun/{name}`. An empty
  * `profiler_id` is refused before any request; a failure is the method's
  * error plus `step`.
  */
@@ -190,12 +195,22 @@ export async function handleRuntimeRunClassUnderProfiler(
   }
   return answer(
     { tool, detail: 'terse' },
-    atStep('run with profiler', () =>
-      classExecutor.runWithProfiler(
-        { className },
-        { analyse: analyseException, profilerId },
-      ),
-    ),
-    (output: string) => terseClassRun({ className, output, profilerId }),
+    async () => {
+      const startedAt = performance.now();
+      const ran = await atStep('run with profiler', () =>
+        classExecutor.runWithProfiler(
+          { className },
+          { analyse: analyseException, profilerId },
+        ),
+      )();
+      if (!ran.ok) return ran;
+      return succeededWith({
+        className,
+        output: ran.getResult().value,
+        profilerId,
+        trace: await findRunTrace(context, classPoolName(className), startedAt),
+      });
+    },
+    terseClassRun,
   );
 }

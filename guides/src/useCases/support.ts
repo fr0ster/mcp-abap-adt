@@ -546,7 +546,7 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
       {
         tool: 'RuntimeAnalyzeProfilerTrace',
         args: {
-          trace_id_or_uri: '<trace id from the list>',
+          trace_id_or_uri: '<trace id of the run>',
           view: 'hitlist',
           top: 20,
         },
@@ -554,7 +554,7 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
       {
         tool: 'RuntimeGetProfilerTraceData',
         args: {
-          trace_id_or_uri: '<trace id from the list>',
+          trace_id_or_uri: '<trace id of the run>',
           view: 'statements',
         },
       },
@@ -605,7 +605,7 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
         tool: 'HandlerRead',
         args: {
           object_type: 'RUNTIME_PROFILE',
-          object_name: '<trace id from the list>',
+          object_name: '<trace id of the run>',
           part: 'hitlist',
           mode: 'analyze',
           top: 20,

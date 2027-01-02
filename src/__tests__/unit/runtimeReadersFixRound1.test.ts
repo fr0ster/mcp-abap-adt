@@ -115,7 +115,7 @@ const feedListXml =
 describe('RuntimeListProfilerTraceFiles', () => {
   const FEED =
     '<?xml version="1.0" encoding="utf-8"?><atom:feed xmlns:atom="http://www.w3.org/2005/Atom" xmlns:trc="http://www.sap.com/adt/runtime/traces/abaptraces">' +
-    '<atom:entry><atom:id>/sap/bc/adt/runtime/traces/abaptraces/TRACE0000000000001</atom:id><atom:published>2026-01-01T00:00:00Z</atom:published>' +
+    '<atom:entry><atom:id>/sap/bc/adt/runtime/traces/abaptraces/TRACE0000000000001</atom:id><atom:published>2026-01-01T00:00:00Z</atom:published><atom:title>my trace</atom:title>' +
     // Every field the reading's type requires (adt-strategies 0.29 throws on
     // a missing one), placeholders where a value is not asserted.
     '<trc:extendedData><trc:objectName>ZCL_X=====CP</trc:objectName><trc:state value="R" text="Finished"/><trc:runtime>42</trc:runtime><trc:user>SAPUSER01</trc:user><trc:host>HOST</trc:host>' +
@@ -149,14 +149,14 @@ describe('RuntimeListProfilerTraceFiles', () => {
     assert.equal(body.entries[0].id, 'TRACE0000000000001');
   });
 
-  it('terse, by default: one TSV row per trace — id, recordedAt, objectName, state, runtime', async () => {
+  it('terse, by default: one TSV row per trace — id, recordedAt, objectName, title, user, state, runtime', async () => {
     listing();
     const terse: any = await handleRuntimeListProfilerTraceFiles(
       context as any,
     );
     assert.equal(
       terse.content[0].text,
-      '# count 1\nid\trecordedAt\tobjectName\tstate\truntime\nTRACE0000000000001\t2026-01-01T00:00:00Z\tZCL_X=====CP\tFinished\t42',
+      '# count 1\nid\trecordedAt\tobjectName\ttitle\tuser\tstate\truntime\nTRACE0000000000001\t2026-01-01T00:00:00Z\tZCL_X=====CP\tmy trace\tSAPUSER01\tFinished\t42',
     );
     const medium: any = await handleRuntimeListProfilerTraceFiles(
       context as any,

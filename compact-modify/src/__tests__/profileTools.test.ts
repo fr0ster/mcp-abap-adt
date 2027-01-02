@@ -81,6 +81,7 @@ const PROFILER_ID =
   '/sap/bc/adt/runtime/traces/abaptraces/parameters/PROFILER_PLACEHOLDER';
 const SCHEDULED = { location: PROFILER_ID };
 const SCHEDULE_POST = 'POST /sap/bc/adt/runtime/traces/abaptraces/parameters';
+const TRACE_LIST = 'GET /sap/bc/adt/runtime/traces/abaptraces';
 const ENCODED = encodeURIComponent(PROFILER_ID);
 
 const schedule = (
@@ -189,19 +190,22 @@ describe('compact HandlerRun run', () => {
     profile,
   ] of RUN_CALLS) {
     describe(format('%s', _label), () => {
-      it('run with profilerId: exactly one request', async () => {
+      it('run with profilerId: the run, then one read of the trace list', async () => {
         const [held, documented, refused] = await Promise.all(
           MODES.map((mode) => run(mode, args)),
         );
         assert.deepStrictEqual(held.sent, [request]);
-        assert.deepStrictEqual(documented.sent, held.sent);
+        assert.deepStrictEqual(documented.sent, [request, TRACE_LIST]);
         assert.deepStrictEqual(refused.sent, held.sent);
 
         assert.notEqual(documented.answer?.isError, true);
         const answered = jsonOf(documented.answer);
         assert.equal(answered.success, true);
         assert.equal(answered[nameKey], String(args.object_name).toUpperCase());
-        assert.deepStrictEqual(answered.profile, profile);
+        const { trace, ...rest } = answered.profile as Record<string, unknown>;
+        assert.deepStrictEqual(rest, profile);
+        // The counting connection's document is no trace list.
+        assert.ok(Object.hasOwn(trace as object, 'no_trace'));
 
         assert.equal(refused.answer?.isError, true);
         assert.equal(jsonOf(refused.answer).status, 404);
@@ -238,15 +242,11 @@ describe('compact HandlerRun run', () => {
         assert.ok(textOf(answer).includes('profiler_id'));
       });
 
-      it('no trace-list poll', async (t) => {
+      it('the trace list is not asked again', async (t) => {
         const timer = t.mock.method(global, 'setTimeout');
         try {
           const { sent } = await run('document', args);
-          assert.deepStrictEqual(sent, [request]);
-          assert.equal(
-            sent.some((line) => line.includes('/runtime/traces/abaptraces')),
-            false,
-          );
+          assert.deepStrictEqual(sent, [request, TRACE_LIST]);
           assert.equal(timer.mock.callCount(), 0);
         } finally {
           timer.mock.restore();

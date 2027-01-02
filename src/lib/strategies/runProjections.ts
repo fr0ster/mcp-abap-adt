@@ -1,3 +1,5 @@
+import type { RunTrace } from '../runTrace';
+
 /**
  * What a runtime handler hands its projection.
  *
@@ -9,6 +11,8 @@ export interface RuntimeRunValue {
   readonly className: string;
   readonly output?: string;
   readonly profilerId?: string;
+  /** What is known of the trace the run wrote (`runTrace.ts`). */
+  readonly trace?: RunTrace;
 }
 
 /**
@@ -30,7 +34,7 @@ export type TerseClassRun = {
   success: true;
   class_name: string;
   output: string;
-  profile?: { profiler_id: string; object_name: string };
+  profile?: { profiler_id: string; object_name: string; trace?: RunTrace };
 };
 
 /**
@@ -51,6 +55,7 @@ export const terseClassRun = (value: RuntimeRunValue): TerseClassRun => ({
         profile: {
           profiler_id: value.profilerId,
           object_name: classPoolName(value.className),
+          ...(value.trace === undefined ? {} : { trace: value.trace }),
         },
       }
     : {}),

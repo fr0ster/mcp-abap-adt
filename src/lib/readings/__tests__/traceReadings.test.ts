@@ -25,6 +25,7 @@ import {
   profilerHitList,
   profilerStatements,
   profilerTraceEntries,
+  profilerTraceFeed,
   traceSchedulingProfilerId,
   traceSchedulingRequests,
   traceSchedulingTypes,
@@ -54,6 +55,7 @@ describe('trace document mapping', () => {
       `<atom:entry><atom:author><atom:name>SAPUSER01</atom:name></atom:author>` +
       `<atom:id>/sap/bc/adt/runtime/traces/abaptraces/${TRACE_ID}</atom:id>` +
       `<atom:published>2026-08-28T10:00:00Z</atom:published>` +
+      `<atom:title>my trace</atom:title>` +
       `<trc:extendedData><trc:host>somehost</trc:host><trc:size>8</trc:size>` +
       `<trc:runtime>554</trc:runtime><trc:runtimeABAP>553</trc:runtimeABAP>` +
       `<trc:runtimeSystem>1</trc:runtimeSystem><trc:runtimeDatabase>0</trc:runtimeDatabase>` +
@@ -75,6 +77,7 @@ describe('trace document mapping', () => {
           uri: `/sap/bc/adt/runtime/traces/abaptraces/${TRACE_ID}`,
           user: 'SAPUSER01',
           objectName: 'ZAC_SHR_RUN01=================CP',
+          title: 'my trace',
           state: { value: 'R', text: 'Finished' },
           expiresAt: '2026-09-24T06:09:50Z',
           system: 'ABC',
@@ -89,6 +92,18 @@ describe('trace document mapping', () => {
           amdpFileSize: 0,
         },
       ]);
+    });
+
+    it('reads the time the system wrote the list beside its traces', () => {
+      const feed = profilerTraceFeed(
+        FEED(`<atom:updated>2026-08-28T10:00:07Z</atom:updated>${REAL_ENTRY}`),
+      );
+      assert.equal(feed.readAt, '2026-08-28T10:00:07Z');
+      assert.deepStrictEqual(
+        feed.entries.map((entry) => entry.id),
+        [TRACE_ID],
+      );
+      assert.equal(profilerTraceFeed(FEED('')).readAt, undefined);
     });
 
     it('keeps the client as a string, because `010` is not `10`', () => {

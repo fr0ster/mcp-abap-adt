@@ -62,7 +62,7 @@ export const VALUES: ReadonlyMap<string, string> = new Map([
   ['<the whole source of the earlier version>', SOURCE],
   ['<the whole source, the include named in it>', SOURCE],
   ['<the whole XDP>', XDP],
-  ['<trace id from the list>', '/sap/bc/adt/runtime/traces/abaptraces/1'],
+  ['<trace id of the run>', '/sap/bc/adt/runtime/traces/abaptraces/1'],
   ['<type>', 'CLAS/OC'],
   ['<unified diff of the include>', DIFF],
   ['<unified diff of the part>', DIFF],

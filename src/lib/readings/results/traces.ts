@@ -183,6 +183,8 @@ export interface IAbapTraceEntry extends ITraceEntry {
   user: string;
   /** `trc:objectName` — the generated form, e.g. `ZCL_SOMETHING=========CP`. */
   objectName: string;
+  /** `atom:title` — the description the trace was scheduled with; absent when the entry has none. */
+  title?: string;
   /** `trc:state` — `R`/Finished on every entry read. */
   state: ITraceState;
   /** `trc:expiration`. The system deletes traces; this says when. */
@@ -501,6 +503,7 @@ function readTraceEntries(response: IAdtWireResponse): IAbapTraceEntry[] {
       const stateNode = presentNode(ext.state);
 
       const uriOf = idText || selfHref || '';
+      const title = text(entry.title) ?? '';
       return {
         id: required(traceIdIn(idText) ?? traceIdIn(selfHref), 'id'),
         recordedAt: required(
@@ -518,6 +521,7 @@ function readTraceEntries(response: IAdtWireResponse): IAbapTraceEntry[] {
           'user',
         ),
         objectName: required(text(ext.objectName), 'objectName'),
+        ...(title === '' ? {} : { title }),
         state: {
           value: required(attr(stateNode, 'value'), 'state.value'),
           text: required(attr(stateNode, 'text'), 'state.text'),
@@ -735,6 +739,19 @@ function readProfilerId(response: IAdtWireResponse): string {
 export const profilerTraceEntries: IResultStrategy<IAbapTraceEntry[]> = (
   answer,
 ) => readTraceEntries(answer);
+
+/** The `abaptraces` feed with the time the system wrote it. */
+export interface IAbapTraceFeed {
+  /** The feed's own `atom:updated`: the system's clock when it was read. */
+  readAt?: string | undefined;
+  entries: IAbapTraceEntry[];
+}
+
+/** The feed read as its traces and the system's time of the reading. */
+export const profilerTraceFeed: IResultStrategy<IAbapTraceFeed> = (answer) => ({
+  readAt: text(rootOf(answer, 'feed').updated),
+  entries: readTraceEntries(answer),
+});
 
 /** `trc:hitlist` — the `hitlist` view of `Profiler.read`. */
 export const profilerHitList: IResultStrategy<IAbapTraceHitList> = (answer) =>

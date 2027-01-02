@@ -242,12 +242,12 @@ phases, each its own batch:
 3. the result — `HandlerTest` `action: unit_result` (`cds_result`, or `HandlerRead` with
    `object_type: UNIT_TEST` / `CDS_UNIT_TEST`) with the `run_id`.
 
-Profiling a run is three phases, each its own batch:
+Profiling a run is two phases, each its own batch, and the read of its trace:
 
 1. schedule — `HandlerRun` `schedule` with the profiling flags, answering the `profiler_id`;
-2. run — `HandlerRun` `run` with `object_type` (`CLASS` or `PROGRAM`), its `object_name` and that `profiler_id`;
-3. the trace, as often as you choose — `HandlerRead` with `object_type: RUNTIME_PROFILE` until the run's
-   trace is listed, then with its id in `object_name` and the view in `part`.
+2. run — `HandlerRun` `run` with `object_type` (`CLASS` or `PROGRAM`), its `object_name` and that `profiler_id`:
+   its answer names the trace it wrote (`profile.trace`), read from the trace list in a later envelope of the same `end`;
+3. the trace — `HandlerRead` with `object_type: RUNTIME_PROFILE`, that `trace_id` in `object_name` and the view in `part`.
 
 Deleting is two phases, each its own batch:
 

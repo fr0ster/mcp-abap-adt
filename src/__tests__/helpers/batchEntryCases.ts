@@ -19,6 +19,7 @@ import {
   settingsDocument,
 } from '../unit/tableSettings/settingsStandIn';
 import { corpusBody } from './adtCorpus';
+import { traceListOf } from './traceEntry';
 import { versionFeedOf } from './versionFeed';
 
 export interface BatchEntryCase {
@@ -1353,6 +1354,7 @@ const WRITES: BatchEntryCase[] = [
     args: { action: 'run', object_type: 'PROGRAM', object_name: 'PROG_A' },
   },
   {
+    chained: true,
     tool: 'HandlerRun',
     args: {
       action: 'run',
@@ -1360,14 +1362,23 @@ const WRITES: BatchEntryCase[] = [
       object_name: 'CLAS_A',
       profiler_id: 'PROFILER_PLACEHOLDER',
     },
+    documents: {
+      'GET /sap/bc/adt/runtime/traces/abaptraces': traceListOf(
+        `CLAS_A${'='.repeat(24)}CP`,
+      ),
+    },
   },
   {
+    chained: true,
     tool: 'HandlerRun',
     args: {
       action: 'run',
       object_type: 'PROGRAM',
       object_name: 'PROG_A',
       profiler_id: 'PROFILER_PLACEHOLDER',
+    },
+    documents: {
+      'GET /sap/bc/adt/runtime/traces/abaptraces': traceListOf('PROG_A'),
     },
   },
   {

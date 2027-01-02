@@ -54,6 +54,16 @@ export const TRACE_FILES_LISTS: RowSchemas<{ entries: IAbapTraceEntry[] }> = {
           cell: (entry: IAbapTraceEntry) => entry.objectName,
         },
         {
+          name: 'title',
+          means: 'the description it was scheduled with',
+          cell: (entry: IAbapTraceEntry) => entry.title ?? '',
+        },
+        {
+          name: 'user',
+          means: 'whose run it traced',
+          cell: (entry: IAbapTraceEntry) => entry.user,
+        },
+        {
           name: 'state',
           means: 'its state',
           cell: (entry: IAbapTraceEntry) => entry.state?.text ?? '',
@@ -102,7 +112,7 @@ function mediumEntry(entry: IAbapTraceEntry) {
  * passed to the call (`src/lib/detail`) — terse, medium and full over
  * adt-strategies' typed reading of
  * the traces feed (`profilerTraceEntries`): terse a TSV row per trace — id,
- * recordedAt, objectName, state, runtime (the uri is the id's, system,
+ * recordedAt, objectName, title, user, state, runtime (the uri is the id's, system,
  * client and host the same on every row, the runtime split the profile
  * view's); medium every field but the uri; full the answer before `detail`;
  * raw the feed as ADT sent it.

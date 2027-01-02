@@ -934,11 +934,32 @@
     "tool": "HandlerRun",
     "set": "compact",
     "handler": "compact-modify/src/handlers/handleHandlerRun.ts#handleHandlerRun",
-    "sends": "schedule: POST /sap/bc/adt/runtime/traces/abaptraces/parameters: schedules a trace and answers its profiler_id; run: POST /sap/bc/adt/oo/classrun/{name} or /sap/bc/adt/programs/programrun/{name}; with profiler_id, ?profilerId={profiler_id}",
+    "sends": "schedule: POST /sap/bc/adt/runtime/traces/abaptraces/parameters: schedules a trace and answers its profiler_id; run: POST /sap/bc/adt/oo/classrun/{name} or /sap/bc/adt/programs/programrun/{name}",
     "when": [
       {
         "argument": "action",
         "equals": ["run", "schedule"]
+      },
+      {
+        "argument": "profiler_id",
+        "present": false
+      }
+    ]
+  },
+  {
+    "tool": "HandlerRun",
+    "set": "compact",
+    "handler": "compact-modify/src/handlers/handleHandlerRun.ts#handleHandlerRun",
+    "chain": true,
+    "sends": "run under a trace: POST /sap/bc/adt/oo/classrun/{name}?profilerId={profiler_id} or /sap/bc/adt/programs/programrun/{name}?profilerId={profiler_id}, then GET /sap/bc/adt/runtime/traces/abaptraces for the trace it wrote, in a later envelope",
+    "when": [
+      {
+        "argument": "action",
+        "equals": ["run"]
+      },
+      {
+        "argument": "profiler_id",
+        "present": true
       }
     ]
   },

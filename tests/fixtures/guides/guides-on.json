@@ -346,12 +346,12 @@
       {
         "name": "RuntimeRunClass",
         "description": "Runs an ABAP class (CLAS) implementing if_oo_adt_classrun and gives its console output, under the ABAP profiler when asked.",
-        "schema": "c878b2803a20705bc4bae64a6cff0f2479ccdbc815d30a016818ea688087c6b0"
+        "schema": "efed04ce54d694893cf02b3f07cb3c6b3b2de8ad610a25350fc329cd05c52b36"
       },
       {
         "name": "RuntimeRunProgram",
         "description": "Runs an ABAP report (PROG) and gives its output, under the ABAP profiler when asked.",
-        "schema": "31acd0b9b6ed2eeda7870643cfcba6e638d01c6d69294575b08c64344fbe906e"
+        "schema": "625deeeb1d8546d4c2fe5b93b6b9456fbd81b84cb725bea7232e346e518a1d32"
       },
       {
         "name": "ActivateObjects",
@@ -2010,7 +2010,7 @@
       {
         "name": "HandlerRun",
         "description": "Runs an ABAP classrun, runs an ABAP report, schedules an ABAP profiler trace for a later profiled run, with the parameters given, runs the ABAP Unit tests of chosen test classes, of a repository object or of every object in a package, giving the run's id at once or the finished result of the test classes, runs ATC checks on the active version of objects and packages.",
-        "schema": "24becbc2036c36af66b770500c50d3c7fe768f74a5981c88f3d178a0d584045f"
+        "schema": "3bbe128ae0173ac7fcf3f3526b323a6cf99d2922826b932141aacb459fe1b2c0"
       },
       {
         "name": "HandlerDebug",

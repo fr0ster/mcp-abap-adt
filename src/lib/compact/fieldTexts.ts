@@ -318,7 +318,7 @@ export const FIELD_TEXTS = {
       atc_run: 'runs ATC checks on the active version of objects and packages',
     },
     profiler_id:
-      'The profiler id of a scheduled trace. Given, the run goes under that trace; absent, the run is plain.',
+      "The profiler id of a scheduled trace. Given, the run goes under that trace and its answer carries the run's trace in short: its trace_id, when it was recorded and its runtime, or that there is none; absent, the run is plain. A long process is traced with background true: its answer, the trace_id in it, is read under the run_handle when the user asks.",
 
     description: 'Profiler trace description.',
     all_procedural_units: 'Trace all procedural units.',

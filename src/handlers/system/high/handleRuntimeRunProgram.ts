@@ -37,8 +37,9 @@ import { runParts } from '../../../lib/description/runs';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { profilerTraceParameters } from '../../../lib/profilerTraceParameters';
 import { analyseException } from '../../../lib/readings';
+import { findRunTrace, type RunTrace } from '../../../lib/runTrace';
 import { ourProgramExecutor } from '../../../lib/strategies/resultSets';
-import { pair } from '../../../lib/strategies/sequence';
+import { pair, succeededWith } from '../../../lib/strategies/sequence';
 import { atStep } from '../../../lib/strategies/step';
 import { return_error } from '../../../lib/utils';
 
@@ -59,7 +60,7 @@ export const TOOL_DEFINITION = {
       .boolean()
       .optional()
       .describe(
-        'When true, run with the profiler. Default false. Trace must be located afterwards via RuntimeListProfilerTraceFiles — program execution does not return traceId synchronously.',
+        "When true, schedules a profiler trace and runs the program under it; the answer carries the run's trace in short: its trace_id, when it was recorded and its runtime, or that there is none. Read the trace by trace_id with RuntimeGetProfilerTraceData or RuntimeAnalyzeProfilerTrace. A long process is traced with background true: its answer, the trace_id in it, is read under the run_handle when the user asks. Default false.",
       ),
     description: z
       .string()
@@ -109,8 +110,9 @@ export async function handleRuntimeRunProgram(
 
   return answer(
     { tool: 'RuntimeRunProgram', detail: 'terse' },
-    () =>
-      pair(
+    async () => {
+      let startedAt = 0;
+      const ran = await pair(
         atStep('schedule trace', () =>
           withAdtHeaders(context, 'programExecutor.scheduleTrace', (headers) =>
             programExecutor.scheduleTrace({
@@ -120,15 +122,24 @@ export async function handleRuntimeRunProgram(
             }),
           ),
         ),
-        atStep('run with profiler', (profilerId: string) =>
-          programExecutor.runWithProfiler(
+        atStep('run with profiler', (profilerId: string) => {
+          startedAt = performance.now();
+          return programExecutor.runWithProfiler(
             { programName },
             { analyse: analyseException, profilerId },
-          ),
-        ),
-      ),
-    ([profilerId, output]: [string, string]) =>
-      programRunAnswer(programName, output, profilerId),
+          );
+        }),
+      );
+      if (!ran.ok) return ran;
+      const [profilerId, output] = ran.getResult().value;
+      return succeededWith(
+        programRunAnswer(programName, output, {
+          profilerId,
+          trace: await findRunTrace(context, programName, startedAt),
+        }),
+      );
+    },
+    (run: ProgramRunAnswer) => run,
   );
 }
 
@@ -136,8 +147,9 @@ export async function handleRuntimeRunProgram(
  * A program run in one request (compact `HandlerRun` `run`; spec §4.6, one
  * ADT request per tool call).
  *
- * With `profiler_id`: the one `POST /programs/programrun/{name}?profilerId=…`
- * under the trace the caller scheduled. Without it: the one plain program
+ * With `profiler_id`: `POST /programs/programrun/{name}?profilerId=…` under
+ * the trace the caller scheduled, then one read of the trace list
+ * (`findRunTrace`). Without it: the one plain program
  * run. An empty `profiler_id` is refused before any request; a failure is
  * the method's error plus `step`.
  */
@@ -178,31 +190,46 @@ export async function handleRuntimeRunProgramUnderProfiler(
   }
   return answer(
     { tool, detail: 'terse' },
-    atStep('run with profiler', () =>
-      programExecutor.runWithProfiler(
-        { programName },
-        { analyse: analyseException, profilerId },
-      ),
-    ),
-    (output: string) => programRunAnswer(programName, output, profilerId),
+    async () => {
+      const startedAt = performance.now();
+      const ran = await atStep('run with profiler', () =>
+        programExecutor.runWithProfiler(
+          { programName },
+          { analyse: analyseException, profilerId },
+        ),
+      )();
+      if (!ran.ok) return ran;
+      return succeededWith(
+        programRunAnswer(programName, ran.getResult().value, {
+          profilerId,
+          trace: await findRunTrace(context, programName, startedAt),
+        }),
+      );
+    },
+    (run: ProgramRunAnswer) => run,
   );
 }
 
 /**
- * What a program run answers: the program, its output, and the profiler id
- * it ran under (a program run answers no trace id: the trace list finds it).
+ * What a program run answers: the program, its output, and, under the
+ * profiler, the profiler id and what is known of the run's trace. A program's
+ * trace entries carry its own name.
  */
 export function programRunAnswer(
   programName: string,
   output: string | undefined,
-  profilerId?: string,
+  profiled?: { readonly profilerId: string; readonly trace: RunTrace },
 ) {
   return {
     success: true,
     program_name: programName,
     output: output ?? '',
-    ...(profilerId === undefined
+    ...(profiled === undefined
       ? {}
-      : { profile: { profiler_id: profilerId } }),
+      : {
+          profile: { profiler_id: profiled.profilerId, trace: profiled.trace },
+        }),
   };
 }
+
+type ProgramRunAnswer = ReturnType<typeof programRunAnswer>;

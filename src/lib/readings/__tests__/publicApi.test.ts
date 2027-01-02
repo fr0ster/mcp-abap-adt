@@ -67,6 +67,7 @@ describe('the index', () => {
       'profilerHitList',
       'profilerStatements',
       'profilerTraceEntries',
+      'profilerTraceFeed',
       'rawOf',
       'readAdtRefusal',
       'readDeletionRefusal',

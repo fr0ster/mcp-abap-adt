@@ -492,7 +492,7 @@ per request.
 **Parameters:**
 
 - `action` (required) — The run: run (a class or a report, under a scheduled trace or plain), schedule (a profiler trace for a later profiled run), unit_run (run ABAP Unit tests), atc_run (start an ATC run).
-- `profiler_id` — run: The profiler id of a scheduled trace. Given, the run goes under that trace; absent, the run is plain.
+- `profiler_id` — run: The profiler id of a scheduled trace. Given, the run goes under that trace and its answer carries the run's trace in short: its trace_id, when it was recorded and its runtime, or that there is none; absent, the run is plain. A long process is traced with background true: its answer, the trace_id in it, is read under the run_handle when the user asks.
 - `description` — schedule: Profiler trace description.
 - `all_procedural_units` — schedule: Trace all procedural units.
 - `all_misc_abap_statements` — schedule: Trace miscellaneous ABAP statements.
@@ -528,7 +528,7 @@ per request.
 **Parameters (`cloud`):**
 
 - `action` (required) — The run: run (a class, under a scheduled trace or plain), schedule (a profiler trace for a later profiled run), unit_run (run ABAP Unit tests), atc_run (start an ATC run).
-- `profiler_id` — run: The profiler id of a scheduled trace. Given, the run goes under that trace; absent, the run is plain.
+- `profiler_id` — run: The profiler id of a scheduled trace. Given, the run goes under that trace and its answer carries the run's trace in short: its trace_id, when it was recorded and its runtime, or that there is none; absent, the run is plain. A long process is traced with background true: its answer, the trace_id in it, is read under the run_handle when the user asks.
 - `description` — schedule: Profiler trace description.
 - `all_procedural_units` — schedule: Trace all procedural units.
 - `all_misc_abap_statements` — schedule: Trace miscellaneous ABAP statements.

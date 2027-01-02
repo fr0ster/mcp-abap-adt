@@ -1,7 +1,7 @@
 /**
  * `RuntimeRunClass` with and without `profile` (resource-store spec §9). With
- * `profile` the handler schedules the trace, runs the class and answers
- * `profiler_id` and `object_name`; it reads no trace list, before or after.
+ * `profile` the handler schedules the trace, runs the class, reads the trace
+ * list once and answers the run's trace (`runTrace.test.ts`).
  *
  * The corpus holds no profiling exchange, so every case here runs on fakes,
  * not on a recording connection. Nothing in this file is measured against a
@@ -45,6 +45,7 @@ import {
 import { classPoolName } from '../../lib/strategies/runProjections';
 import { assertNoProperty } from '../helpers/assertions';
 import { okResponse, refusedResponse } from '../helpers/fakeClient';
+import { traceEntry } from '../helpers/traceEntry';
 
 const context = { connection: {} as any, logger: undefined };
 
@@ -141,51 +142,82 @@ for (const [_n, handler, args] of handlers) {
   });
 }
 
-// The point of spec §9: with `profile` the handler reads no trace list. The
-// profiler client is not even constructed, and a `list` that would answer is
-// never asked, before the run or after it.
+// One read of the trace list, after the run, never repeated; whatever it
+// answers, the run's output is answered.
 for (const [_n, handler, args] of handlers) {
-  it(
-    format('%s reads no trace list, before or after the run', _n),
-    async () => {
-      const list = mock.fn(async () => okResponse([]));
-      classExecutor = {
-        scheduleTrace: async () => okResponse(PROFILER_REQUEST),
-        runWithProfiler: async () => okResponse('done'),
+  it(format('%s reads the trace list once, after the run', _n), async () => {
+    const order: string[] = [];
+    classExecutor = {
+      scheduleTrace: async () => okResponse(PROFILER_REQUEST),
+      runWithProfiler: async () => {
+        order.push('run');
+        return okResponse('done');
+      },
+    };
+    for (const answered of [
+      async () => okResponse({ readAt: '2026-01-01T00:00:10Z', entries: [] }),
+      async () => refusedResponse('No authorization for traces'),
+      async () => {
+        throw new Error('connection reset');
+      },
+    ]) {
+      order.length = 0;
+      profiler = {
+        list: () => {
+          order.push('list');
+          return answered();
+        },
       };
-      profiler = { list };
-      AdtRuntimeClientMock.mock.resetCalls();
       const result: any = await (handler as any)(context as any, args);
       assert.equal(result.isError, false);
-      assert.equal(list.mock.callCount(), 0);
-      assert.equal(AdtRuntimeClientMock.mock.callCount(), 0);
-    },
-  );
+      assert.deepStrictEqual(order, ['run', 'list']);
+      const payload = JSON.parse(result.content[0].text);
+      assert.equal(payload.output, 'done');
+      assert.equal(typeof payload.profile.trace.no_trace, 'string');
+    }
+  });
 }
 
 for (const [_n, handler, args] of handlers) {
   it(
-    format('%s answers profiler_id and the generated object_name', _n),
+    format("%s answers the run's trace beside its profiler_id", _n),
     async () => {
       classExecutor = {
         scheduleTrace: async () => okResponse(PROFILER_REQUEST),
         runWithProfiler: async () => okResponse('done'),
       };
-      profiler = { list: async () => okResponse([]) };
+      const objectName = `ZCL_X${'='.repeat(25)}CP`;
+      profiler = {
+        list: async () =>
+          okResponse({
+            readAt: '2026-01-01T00:00:10Z',
+            entries: [
+              traceEntry({
+                id: 'OLD',
+                objectName,
+                recordedAt: '2026-01-01T00:00:01Z',
+              }),
+              traceEntry({
+                id: 'OWN',
+                objectName,
+                recordedAt: '2026-01-01T00:00:10Z',
+              }),
+            ],
+          }),
+      };
       const result: any = await (handler as any)(context as any, args);
       const payload = JSON.parse(result.content[0].text);
       assert.equal(payload.success, true);
       assert.equal(payload.class_name, 'ZCL_X');
       assert.equal(payload.output, 'done');
       // The class pool: the name padded with `=` to 30 characters, then CP.
-      assert.deepStrictEqual(payload.profile, {
+      const { trace, ...profile } = payload.profile;
+      assert.deepStrictEqual(profile, {
         profiler_id: PROFILER_REQUEST,
-        object_name: `ZCL_X${'='.repeat(25)}CP`,
+        object_name: objectName,
       });
-      assert.equal(payload.profile.object_name.length, 32);
-      // Nothing the server cannot know: no trace id, no timestamp, no status.
-      assert.equal('trace_id' in payload.profile, false);
-      assert.equal('trace_id' in payload, false);
+      assert.equal(objectName.length, 32);
+      assert.equal(trace.trace_id, 'OWN');
       assert.equal('run_status' in payload, false);
       assert.equal('trace_requests_status' in payload.profile, false);
     },
@@ -215,17 +247,15 @@ it('the schema has none of the trace-search arguments', () => {
   assert.ok(shape.includes('profile'));
 });
 
-it('the profile argument says what correlates and what does not', () => {
+it('the profile argument says what is answered and how a long process is traced', () => {
   const words = TOOL_DEFINITION.inputSchema.shape.profile.description ?? '';
   for (const part of [
-    'SAP writes the trace after the run',
-    'carries no profiler id',
-    'newest entry',
-    'cannot be told apart',
-    'RuntimeListProfilerTraceFiles',
+    'trace_id',
+    'that there is none',
+    'background true',
+    'when the user asks',
     'RuntimeGetProfilerTraceData',
     'RuntimeAnalyzeProfilerTrace',
-    'No timestamp',
   ])
     assert.ok(words.includes(part), part);
 });

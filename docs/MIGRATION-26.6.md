@@ -770,6 +770,11 @@ argument of action <action>`. `background` is taken by `run`. The trace list ans
 default; `object_name` does not apply to it (it lists every trace). The library header names the tool:
 `@calls [HandlerRun]`.
 
+A run under a profiler (`HandlerRun` `run` with `profiler_id`, core `RuntimeRunClass` and `RuntimeRunProgram` with
+`profile`) answers its own trace under `profile.trace`, so a script need not look for it in the list: `trace_id` and the
+runtime, `no_trace` where there is none, or `not_told_apart` with `traces` where there are several. The terse trace list
+has two more columns, `title` and `user`, before `state`: a script reads its columns by the header line, not by position.
+
 An access entry with an old name (`--deny-actions`, `--allow-actions`, `--script-only-actions`, a profile of the YAML
 file) stops the start: it names nothing among the core or the compact tools, and the message says so; write the new
 entry from the table. A prefix that covered the old names alone, such as `HandlerProfile*`, matches no tool either;

@@ -1013,8 +1013,9 @@ reaches it under `--set rw`, as far as the restrictions allow.
 `support` is for finding a fault without the debugger: analyze a short dump, analyze how a program runs (a wrong
 result, time, memory), analyze a failing OData or RAP request, find where an error
 message comes from, and find the authorization a user is missing. It runs and traces code, reads dumps, application
-logs and the Gateway error log, and the source around a fault, and changes no development object. No
-tool reads a recorded failed authorization check. On compact no tool reads the detail of a Gateway error or the
+logs and the Gateway error log, and changes no development object. Around a fault it reads the source and its versions
+(was the code changed since?) and the way of a request: the service binding with its URL, the service definition, the
+CDS views and the behavior definition. No tool reads a recorded failed authorization check. On compact no tool reads the
 content of a memory snapshot.
 
 `debug` is for following a running program: the debugger's breakpoints, watchpoints, steps, stack, variables and

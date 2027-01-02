@@ -33,6 +33,28 @@ export function isOperand(value: string): boolean {
   return true;
 }
 
+/**
+ * The filters SAP answers from the object it recorded for a dump. It records
+ * none where the package of the code has no application component
+ * (`RS_ST22_GET_APPCOMP` raises before it hands the object over), so such a
+ * dump matches no value of them.
+ */
+const OBJECT_FILTERS = ['object_name', 'package', 'component'] as const;
+
+/**
+ * What a dumps answer filtered by the object cannot hold, said first in it;
+ * `undefined` where no such filter is given.
+ */
+export function unrecordedObjectNote(
+  args: {
+    readonly [K in (typeof OBJECT_FILTERS)[number]]?: string | undefined;
+  },
+): string | undefined {
+  const given = OBJECT_FILTERS.filter((param) => args[param]?.trim());
+  if (given.length === 0) return undefined;
+  return `SAP records no object, package or component for a dump in a package without an application component (common for customer code): such dumps are not listed here; to find them, list without ${given.join(', ')}`;
+}
+
 /** A filter's refusal, at `path`; `fieldLed` where its words begin with that filter's name. */
 export interface FilterRefusal {
   readonly words: string;

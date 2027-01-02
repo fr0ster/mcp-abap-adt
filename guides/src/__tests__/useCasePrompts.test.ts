@@ -288,7 +288,9 @@ describe('a use case’s prompt', () => {
     assert.ok(!core?.includes('DescribeByList'), core);
     const compact = await othersOf(compactSet, switching('support'));
     assert.ok(compact?.includes('HandlerDebug listen'), compact);
-    assert.ok(compact?.includes('HandlerRead CLASS versions'), compact);
+    assert.ok(compact?.includes('HandlerRead TRANSPORT'), compact);
+    // The versions of the failing code are the profile's own.
+    assert.ok(!compact?.includes('versions'), compact);
     // Only what the switch leaves; none without the switch, none under full.
     assert.equal(
       await othersOf(

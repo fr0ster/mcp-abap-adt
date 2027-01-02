@@ -1,8 +1,8 @@
 /**
  * The use cases of `support`: classes of tasks of somebody who finds out why
  * something fails or behaves as it does. They change no development object.
- * What the debugger shows, the code around a fault and its versions are the
- * work of other profiles: such a call carries the profile it belongs to.
+ * What the debugger shows and the enhancements around a fault are the work of
+ * other profiles: such a call carries the profile it belongs to.
  * A name in an argument is an example; a value in angle brackets comes from
  * an earlier answer.
  */
@@ -333,7 +333,6 @@ const CORE_CHANGES: readonly UseCaseCall[] = [
   {
     tool: 'GetObjectVersions',
     args: { object_type: 'class', object_name: 'ZCL_DEMO' },
-    profile: 'changes',
   },
   {
     tool: 'GetObjectVersionDiff',
@@ -343,7 +342,6 @@ const CORE_CHANGES: readonly UseCaseCall[] = [
       version_id_from: '<version_id of the older version>',
       version_id_to: '<version_id of the newer version>',
     },
-    profile: 'changes',
   },
   {
     tool: 'GetObjectVersionSource',
@@ -352,7 +350,6 @@ const CORE_CHANGES: readonly UseCaseCall[] = [
       object_name: 'ZCL_DEMO',
       version_id: '<version_id from the list>',
     },
-    profile: 'changes',
   },
   {
     tool: 'ReadTransportObjects',
@@ -364,7 +361,6 @@ const COMPACT_CHANGES: readonly UseCaseCall[] = [
   {
     tool: 'HandlerRead',
     args: { object_type: 'CLASS', object_name: 'ZCL_DEMO', part: 'versions' },
-    profile: 'changes',
   },
   {
     tool: 'HandlerRead',
@@ -649,19 +645,16 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
       {
         tool: 'GetServiceBinding',
         args: { service_binding_name: 'ZUI_DEMO_O4' },
-        profile: 'model',
       },
       {
         tool: 'GetServiceBindingPreviewUrl',
         args: { service_binding_name: 'ZUI_DEMO_O4' },
-        profile: 'model',
       },
       {
         tool: 'GetServiceDefinition',
         args: { service_definition_name: 'ZUI_DEMO' },
-        profile: 'model',
       },
-      { tool: 'GetDdl', args: { ddl_name: 'ZI_DEMO' }, profile: 'model' },
+      { tool: 'GetDdl', args: { ddl_name: 'ZI_DEMO' } },
       {
         tool: 'GetBehaviorDefinition',
         args: { behavior_definition_name: 'ZI_DEMO' },
@@ -699,7 +692,6 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
           object_name: 'ZUI_DEMO_O4',
           part: 'urls',
         },
-        profile: 'model',
       },
       {
         tool: 'HandlerRead',
@@ -707,12 +699,10 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
           object_type: 'SERVICE_DEFINITION',
           object_name: 'ZUI_DEMO',
         },
-        profile: 'model',
       },
       {
         tool: 'HandlerRead',
         args: { object_type: 'DDL', object_name: 'ZI_DEMO' },
-        profile: 'model',
       },
       {
         tool: 'HandlerRead',
@@ -888,7 +878,7 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
       },
       ...CORE_CODE,
       ...CORE_PROGRAM_CODE,
-      { tool: 'GetDdl', args: { ddl_name: 'ZI_DEMO' }, profile: 'model' },
+      { tool: 'GetDdl', args: { ddl_name: 'ZI_DEMO' } },
       {
         tool: 'GetBehaviorDefinition',
         args: { behavior_definition_name: 'ZI_DEMO' },
@@ -896,7 +886,6 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
       {
         tool: 'GetObjectVersions',
         args: { object_type: 'access_control', object_name: 'ZDEMO_ACCESS' },
-        profile: 'changes',
       },
       {
         tool: 'GetObjectVersionSource',
@@ -905,7 +894,6 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
           object_name: 'ZDEMO_ACCESS',
           version_id: '<version_id from the list>',
         },
-        profile: 'changes',
       },
       {
         tool: 'GetSqlQuery',
@@ -959,7 +947,6 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
       {
         tool: 'HandlerRead',
         args: { object_type: 'DDL', object_name: 'ZI_DEMO' },
-        profile: 'model',
       },
       {
         tool: 'HandlerRead',
@@ -975,7 +962,6 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
           object_name: 'ZDEMO_ACCESS',
           part: 'versions',
         },
-        profile: 'changes',
       },
       {
         tool: 'HandlerGetData',

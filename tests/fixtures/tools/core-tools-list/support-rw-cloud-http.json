@@ -4,8 +4,12 @@
   "GetLongText",
   "GetApplicationLog",
   "GetProgramVariant",
+  "GetObjectVersions",
+  "GetObjectVersionSource",
+  "GetObjectVersionDiff",
   "GetDdicFields",
   "GetTextElements",
+  "GetServiceBindingPreviewUrl",
   "RuntimeListProfilerTraceFiles",
   "RuntimeGetProfilerTraceData",
   "RuntimeGetDumpById",
@@ -21,6 +25,9 @@
   "ListBackgroundRuns",
   "DiscardBackgroundRun",
   "GetMessageClassMessage",
+  "GetDdl",
+  "GetServiceDefinition",
+  "GetServiceBinding",
   "GetClass",
   "GetLocalTypes",
   "GetProgram",
@@ -70,6 +77,21 @@
    "inputSchema": "e95b82885078505f2f367e6711a1c945bb51b9bade9912c84510c1bf2a1b8344",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
+  "GetObjectVersions": {
+   "description": "3f15ccfa178347c97422dbdbeecfb79b3388e11f0234e39eb47870989effe770",
+   "inputSchema": "18d765369369d1f7688b3a894b967bfb97d10d2478b038f0e3a482b71e0d2f9c",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "GetObjectVersionSource": {
+   "description": "8c4f6c16557a523a161bbf39bfc29a2b832c7c103c4e5727b2d0e1f939c8007e",
+   "inputSchema": "2f1cc6b7fe32253c0809931b00e291f50be57b6116aa39b877d5b195c54d72e0",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "GetObjectVersionDiff": {
+   "description": "436c6bd4586d5e8b9ff30a2fede33b9f4d0f50ea65044dfcec84a9d6243e765c",
+   "inputSchema": "60f659261a51a4abc7c5a8bfb8d6acf97ae06b68ef61d146e3fe73835a84b53c",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
   "GetDdicFields": {
    "description": "e1c84b75b3872ce9b2bce2050a3250ee5f69a7c8d6cf36d5d81633f18d23552f",
    "inputSchema": "d6ce9eb9b8bffbbe98a045caefc717dee5200fccf8137395d076ffbd9dd55336",
@@ -78,6 +100,11 @@
   "GetTextElements": {
    "description": "691155ea9ca80cef6f8b4e9568f50f6cf83f289d5900331c5787e949052bd5e3",
    "inputSchema": "af7a6fbc84dfe78119af5084bdc9a42bafb319ca9ed7909913a456e38ebe6523",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "GetServiceBindingPreviewUrl": {
+   "description": "7463224d5f940bfb35dd7d890bc5fd01dfa542cff778773a71fed087ab7c099d",
+   "inputSchema": "1a4963e72688ec2e96420d3d059f6f9838dc04b1a257d8dd49798e3064e0148f",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "RuntimeListProfilerTraceFiles": {
@@ -153,6 +180,21 @@
   "GetMessageClassMessage": {
    "description": "24eaf4a9d77f97681320121db0032e39044499b254fb266ff13977551d276065",
    "inputSchema": "535e1a5726025278e0891afb87aa0c39eea7e4c3ee6d333c51d052d15064d255",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "GetDdl": {
+   "description": "d09e2abb07cd498ffa520bacb163cf2cdbd83fb811e7f89c275741118be0e466",
+   "inputSchema": "3895a8cd41c1308788e89194254afa8683083848c3ee37bef6393c87fa5dd8c7",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "GetServiceDefinition": {
+   "description": "f93c6117201333ffa24aada88f2453a69c6f1e21ee1d158b4402f136f479092b",
+   "inputSchema": "32191ac638438421175846fa1b35e3a27e3af53fb36e3f2c9ab416dfbb8ecf1c",
+   "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
+  },
+  "GetServiceBinding": {
+   "description": "2f7c119d219313afc535828c1f0d8bacc1407ad9ac2b8225d0350d69336afe21",
+   "inputSchema": "5da759a447db685b85822c938e6288455cbecfe4f3dfba6c6e3b5f6a8114c576",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "GetClass": {
@@ -277,7 +319,7 @@
   },
   "FindTool": {
    "description": "d7b1b1973bbaaef0ab641e0553a9f093a1083b030c2fc8241f97177407ec1802",
-   "inputSchema": "5ca1d96d121cf53916944b7b5a459db3efb4fbe11cc01e69a2f2d4c792b73a2b",
+   "inputSchema": "d443e4a0181e7d2a462aa81fcfd5eeb87e91c54659bfa207a720e340e28ad126",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "FindScript": {

@@ -62,6 +62,7 @@ import {
   dumpFiltersRefusal,
   isOperand,
   serviceFilterRefusal,
+  unrecordedObjectNote,
 } from '../../../lib/dumpFilters';
 import { withInCallSchema } from '../../../lib/handlers/argumentRules';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
@@ -110,7 +111,7 @@ import {
 type FeedPageAnswer<T> = {
   success: true;
   feed_type: string;
-  /** Said first where the page may not hold every entry asked for (the Gateway errors). */
+  /** Said first where the page may not hold every entry asked for. */
   partial?: string;
   /** Where the entries were read: adt (the feed) or sql (the Gateway error log's tables). */
   route?: GatewayRoute;
@@ -1022,10 +1023,10 @@ async function feedOf(
         (page) =>
           shown({
             feed: 'dumps',
-            answered: pageOf({
-              ...page,
-              entries: page.entries.map(dumpEntryOf),
-            }),
+            answered: notedFirst(
+              unrecordedObjectNote(args),
+              pageOf({ ...page, entries: page.entries.map(dumpEntryOf) }),
+            ),
           }),
       );
     }
@@ -1186,10 +1187,10 @@ async function answeredFeedPage(
         (read: FeedPage<IFeedEntry>) =>
           atLevel({
             feed: 'dumps',
-            answered: shown({
-              ...read,
-              entries: read.entries.map(dumpEntryOf),
-            }),
+            answered: notedFirst(
+              unrecordedObjectNote(args),
+              shown({ ...read, entries: read.entries.map(dumpEntryOf) }),
+            ),
           }),
       );
     case 'system_messages':
@@ -1239,6 +1240,14 @@ async function answeredFeedPage(
       );
     }
   }
+}
+
+/** A page that says first what it cannot hold, where there is something to say. */
+function notedFirst<T>(
+  partial: string | undefined,
+  page: FeedPageAnswer<T>,
+): FeedPageAnswer<T> {
+  return partial === undefined ? page : { partial, ...page };
 }
 
 /** A Gateway errors call's window: its time range and its filters. */

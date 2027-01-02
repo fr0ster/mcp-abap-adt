@@ -216,7 +216,7 @@
       {
         "name": "RuntimeListFeeds",
         "description": "[read-only] Lists the short dumps, system messages or SAP Gateway errors of an ABAP system by user and time, or the runtime feeds there are and their variants. Runs on an ABAP session of its own and answers its result in the call.",
-        "schema": "d6bdb217f410949c60f99b16da79a75572a7122b348e23f70609a8e8a85b39ed"
+        "schema": "342ba8a8212f0d8794e987f930b4e6f6c5be08411fa9dd40a8f710415c3a1967"
       },
       {
         "name": "GetAbapKeywordDocumentation",
@@ -1995,7 +1995,7 @@
       {
         "name": "HandlerFeed",
         "description": "[read-only] Lists one page of the dumps, system messages or SAP Gateway errors, newest first, reads one dump or Gateway error by its link from a feed page. Runs on an ABAP session of its own and answers its result in the call.",
-        "schema": "1e4aee75f2c82a651bb95f63370f70ce33728159f7f11ef4091a3b68a9cb4d30"
+        "schema": "0c7f4663ed298732baf38abf179e210915b658f72c9d36dba50e045df73bf6a4"
       },
       {
         "name": "HandlerWrite",

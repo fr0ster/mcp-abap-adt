@@ -38,7 +38,6 @@ import {
 import {
   dumpIdOf,
   dumpQueryOf,
-  handleRuntimeListFeedPage,
   handleRuntimeListFeeds as handleRuntimeListFeedsOf,
   TOOL_DEFINITION as RuntimeListFeeds,
 } from '../../handlers/system/readonly/handleRuntimeListFeeds';
@@ -449,7 +448,7 @@ describe('the dumps feed query', () => {
     assert.equal(dumpQueryOf({ user: '  ' }), undefined);
   });
 
-  it('puts the user as equals and the rest as contains, in one and ( … )', () => {
+  it('puts the user as equals and the rest as contains, in one and ( … ); what SAP may leave empty is taken empty too', () => {
     assert.equal(
       dumpQueryOf({
         user: 'SAPUSER01',
@@ -460,8 +459,10 @@ describe('the dumps feed query', () => {
         component: 'BC-ABA',
       }),
       'and ( equals ( user , SAPUSER01 ) , contains ( runtimeError , CONVT_NO_NUMBER ) , ' +
-        'contains ( exception , CX_SY_CONVERSION ) , contains ( objectName , ZCL_PLACEHOLDER ) , ' +
-        'contains ( package , ZPLACEHOLDER ) , contains ( component , BC-ABA ) )',
+        'contains ( exception , CX_SY_CONVERSION ) , ' +
+        'or ( contains ( objectName , ZCL_PLACEHOLDER ) , equals ( objectName , ) ) , ' +
+        'or ( contains ( package , ZPLACEHOLDER ) , equals ( package , ) ) , ' +
+        'or ( contains ( component , BC-ABA ) , equals ( component , ) ) )',
     );
   });
 
@@ -516,45 +517,6 @@ describe('RuntimeListFeeds — dumps', () => {
     assert.equal(answered.next_to, 'T2');
     assert.deepStrictEqual(answered.entries[0], { dump_id: 'ID0%20X' });
   });
-
-  for (const [name, call] of [
-    ['RuntimeListFeeds', handleRuntimeListFeedsOf],
-    ['HandlerFeed', handleRuntimeListFeedPage],
-  ] as const) {
-    it(`${name}: a filter by the object says first which dumps it cannot hold, any other filter says nothing`, async () => {
-      const listed = async (
-        filters: Record<string, string>,
-        detail: 'terse' | 'full',
-      ) => {
-        feeds = { dumps: mock.fn(async () => page(0, 0)) };
-        const result: any = await call(context as any, {
-          feed_type: 'dumps',
-          detail,
-          ...filters,
-        });
-        assert.equal(result.isError, false);
-        return String(result.content[0].text);
-      };
-      for (const filter of ['object_name', 'package', 'component']) {
-        const terse = await listed({ [filter]: 'ZDEMO' }, 'terse');
-        assert.ok(
-          terse.startsWith(
-            '# partial SAP records no object, package or component',
-          ),
-          terse,
-        );
-        assert.ok(terse.includes(`list without ${filter}`), terse);
-        assert.ok(
-          JSON.parse(await listed({ [filter]: 'ZDEMO' }, 'full')).partial,
-        );
-      }
-      assert.ok(
-        !(await listed({ runtime_error: 'ZERODIVIDE' }, 'terse')).includes(
-          '# partial',
-        ),
-      );
-    });
-  }
 
   it('refuses a dumps filter on another feed rather than dropping it', async () => {
     feeds = { systemMessages: mock.fn() };

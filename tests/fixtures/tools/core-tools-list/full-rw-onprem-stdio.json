@@ -552,7 +552,7 @@
   },
   "RuntimeListFeeds": {
    "description": "8b5c930eed4ef4a61a46674ee57837eb51e13430e8c519f96b004bb2fe16a945",
-   "inputSchema": "aed959f971cecbff8668b5924ee3ff12c47a0a1b46d3d3dfabe61acda1ace391",
+   "inputSchema": "6e14ea0118e9f1d3c992db74a68067ca85ce001f5b184ac90d1027faf9751e79",
    "annotations": "8803fb4b4971327e527bfc007f694c25d5553baffc4acd00784c86ae97dfd056"
   },
   "GetAbapKeywordDocumentation": {

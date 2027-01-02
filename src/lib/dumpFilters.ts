@@ -33,26 +33,32 @@ export function isOperand(value: string): boolean {
   return true;
 }
 
-/**
- * The filters SAP answers from the object it recorded for a dump. It records
- * none where the package of the code has no application component
- * (`RS_ST22_GET_APPCOMP` raises before it hands the object over), so such a
- * dump matches no value of them.
- */
-const OBJECT_FILTERS = ['object_name', 'package', 'component'] as const;
+/** The filters SAP may have left empty for a dump. */
+const MAY_BE_EMPTY: ReadonlySet<(typeof DUMP_FILTERS)[number][0]> = new Set([
+  'object_name',
+  'package',
+  'component',
+]);
 
 /**
- * What a dumps answer filtered by the object cannot hold, said first in it;
- * `undefined` where no such filter is given.
+ * One filter's condition of the feed's `$query`. SAP leaves the object, the
+ * package and the component of a dump empty where the package of the code has
+ * no application component (`RS_ST22_GET_APPCOMP` raises before it hands the
+ * object over), as customer packages often have none: these three also take
+ * the dumps whose field is empty, so a dump that is there is not missed. The
+ * empty operand is `equals ( <attribute> , )` (measured on premise,
+ * 2027-01-02).
  */
-export function unrecordedObjectNote(
-  args: {
-    readonly [K in (typeof OBJECT_FILTERS)[number]]?: string | undefined;
-  },
-): string | undefined {
-  const given = OBJECT_FILTERS.filter((param) => args[param]?.trim());
-  if (given.length === 0) return undefined;
-  return `SAP records no object, package or component for a dump in a package without an application component (common for customer code): such dumps are not listed here; to find them, list without ${given.join(', ')}`;
+export function dumpCondition(
+  param: (typeof DUMP_FILTERS)[number][0],
+  attribute: string,
+  operator: string,
+  value: string,
+): string {
+  const given = `${operator} ( ${attribute} , ${value} )`;
+  return MAY_BE_EMPTY.has(param)
+    ? `or ( ${given} , equals ( ${attribute} , ) )`
+    : given;
 }
 
 /** A filter's refusal, at `path`; `fieldLed` where its words begin with that filter's name. */

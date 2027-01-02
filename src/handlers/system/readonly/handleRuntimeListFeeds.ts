@@ -59,10 +59,10 @@ import {
 } from '../../../lib/detail';
 import {
   DUMP_FILTERS,
+  dumpCondition,
   dumpFiltersRefusal,
   isOperand,
   serviceFilterRefusal,
-  unrecordedObjectNote,
 } from '../../../lib/dumpFilters';
 import { withInCallSchema } from '../../../lib/handlers/argumentRules';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
@@ -111,7 +111,7 @@ import {
 type FeedPageAnswer<T> = {
   success: true;
   feed_type: string;
-  /** Said first where the page may not hold every entry asked for. */
+  /** Said first where the page may not hold every entry asked for (the Gateway errors). */
   partial?: string;
   /** Where the entries were read: adt (the feed) or sql (the Gateway error log's tables). */
   route?: GatewayRoute;
@@ -165,17 +165,19 @@ const FIELDS = {
     .string()
     .optional()
     .describe(
-      'Dumps whose terminated object name contains this text, in any case.',
+      'Dumps whose object name contains this text, in any case, and those SAP recorded none for: see program.',
     ),
   package: z
     .string()
     .optional()
-    .describe('Dumps whose object package contains this text, in any case.'),
+    .describe(
+      'Dumps whose object package contains this text, in any case, and those SAP recorded none for.',
+    ),
   component: z
     .string()
     .optional()
     .describe(
-      'Dumps whose application component contains this text, in any case.',
+      'Dumps whose application component contains this text, in any case, and those SAP recorded none for.',
     ),
   service: z
     .string()
@@ -259,7 +261,7 @@ export function dumpQueryOf(args: RuntimeListFeedsArgs): string | undefined {
         `${param} must not contain blanks, commas or parentheses: "${value}"`,
       );
     }
-    conditions.push(`${operator} ( ${attribute} , ${value} )`);
+    conditions.push(dumpCondition(param, attribute, operator, value));
   }
   return conditions.length > 0
     ? `and ( ${conditions.join(' , ')} )`
@@ -1023,10 +1025,10 @@ async function feedOf(
         (page) =>
           shown({
             feed: 'dumps',
-            answered: notedFirst(
-              unrecordedObjectNote(args),
-              pageOf({ ...page, entries: page.entries.map(dumpEntryOf) }),
-            ),
+            answered: pageOf({
+              ...page,
+              entries: page.entries.map(dumpEntryOf),
+            }),
           }),
       );
     }
@@ -1187,10 +1189,10 @@ async function answeredFeedPage(
         (read: FeedPage<IFeedEntry>) =>
           atLevel({
             feed: 'dumps',
-            answered: notedFirst(
-              unrecordedObjectNote(args),
-              shown({ ...read, entries: read.entries.map(dumpEntryOf) }),
-            ),
+            answered: shown({
+              ...read,
+              entries: read.entries.map(dumpEntryOf),
+            }),
           }),
       );
     case 'system_messages':
@@ -1240,14 +1242,6 @@ async function answeredFeedPage(
       );
     }
   }
-}
-
-/** A page that says first what it cannot hold, where there is something to say. */
-function notedFirst<T>(
-  partial: string | undefined,
-  page: FeedPageAnswer<T>,
-): FeedPageAnswer<T> {
-  return partial === undefined ? page : { partial, ...page };
 }
 
 /** A Gateway errors call's window: its time range and its filters. */

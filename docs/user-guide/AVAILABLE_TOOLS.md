@@ -2666,15 +2666,15 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 **Parameters:**
 - `background` (boolean, optional) - false (default): the result comes in the call, however long the read takes. true: the read goes on in the background and the call answers a run_handle at once; GetBackgroundRun answers its result once, DiscardBackgroundRun cancels it while it runs. Over Streamable HTTP, true without a long session's state_handle is refused.
-- `component` (string, optional) - Dumps whose application component contains this text, in any case.
+- `component` (string, optional) - Dumps whose application component contains this text, in any case, and those SAP recorded none for.
 - `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
 - `exception` (string, optional) - Dumps whose exception class contains this text, in any case.
 - `feed_type` (string, optional, one of: `descriptors`, `variants`, `dumps`, `system_messages`, `gateway_errors`) - Feed to read. "descriptors" lists available feeds, "variants" lists feed variants, others read that specific feed. Default: descriptors.
 - `feed_types` (array, optional) - Several feeds, read together with the same filters (give this or feed_type).
 - `from` (string, optional) - Start of time range in YYYYMMDDHHMMSS format (UTC). The gateway_errors feed ignores it and serves only its newest errors: where they do not reach from, the errors are read from the log tables /IWFND/SU_ERRLOG and /IWBEP/SU_ERRLOG when the table lists allow them (# route sql), else the answer says first it is partial (# partial).
 - `max_results` (integer, optional) - Most entries to return, a whole number of at least 1; absent, every entry of the range. SAP answers at most 100 per request and the pages are read in turn. An answer holds whole seconds, so it may hold a few entries fewer, or a crowded second more, than asked.
-- `object_name` (string, optional) - Dumps whose terminated object name contains this text, in any case.
-- `package` (string, optional) - Dumps whose object package contains this text, in any case.
+- `object_name` (string, optional) - Dumps whose object name contains this text, in any case, and those SAP recorded none for: see program.
+- `package` (string, optional) - Dumps whose object package contains this text, in any case, and those SAP recorded none for.
 - `runtime_error` (string, optional) - Dumps whose runtime error contains this text, in any case.
 - `service` (string, optional) - Gateway errors of this service (its technical name), exact match. Gateway errors only.
 - `to` (string, optional) - End of time range in YYYYMMDDHHMMSS format, inclusive; pass a previous next_to here to read on.

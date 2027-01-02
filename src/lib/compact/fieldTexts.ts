@@ -708,10 +708,11 @@ export const FIELD_TEXTS = {
     runtime_error: 'Dumps whose runtime error contains this text, in any case.',
     exception: 'Dumps whose exception class contains this text, in any case.',
     object_name:
-      'Dumps whose terminated object name contains this text, in any case.',
-    package: 'Dumps whose object package contains this text, in any case.',
+      'Dumps whose object name contains this text, in any case, and those SAP recorded none for: see program.',
+    package:
+      'Dumps whose object package contains this text, in any case, and those SAP recorded none for.',
     component:
-      'Dumps whose application component contains this text, in any case.',
+      'Dumps whose application component contains this text, in any case, and those SAP recorded none for.',
     service:
       'Gateway errors of this service (its technical name), exact match. Gateway errors only.',
     from: 'Start of time range (YYYYMMDDHHMMSS, UTC). The gateway_errors feed ignores it and serves only its newest errors: where they do not reach from, the errors are read from the log tables /IWFND/SU_ERRLOG and /IWBEP/SU_ERRLOG when the table lists allow them (# route sql), else the answer says first it is partial (# partial).',

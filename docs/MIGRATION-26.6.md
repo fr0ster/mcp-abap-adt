@@ -574,6 +574,10 @@ read from `/IWFND/SU_ERRLOG` and `/IWBEP/SU_ERRLOG` where the table lists allow 
 more columns, `service` and `program`); otherwise the answer opens with `# partial`. `service` filters by the
 service's technical name.
 
+The dumps filters `object_name`, `package` and `component` also answer the dumps SAP recorded none of these for, as it
+does for a package without an application component. Before, such dumps were missing from a filtered list; now read the
+`program` column to tell which program a dump is of.
+
 A dumps row answers `dump_id`, `updated`, `runtime_error`, `program` (the terminated program), `user` and `title`.
 The list of dumps (`RuntimeListFeeds`, `HandlerFeed` `list`) answers a line for each dump at `medium`, as at `terse`;
 JSON entries come at `full`. There `id` and `link` are gone: both held the `dump_id` inside an address, and `dump_id` is

@@ -399,9 +399,6 @@ export async function runSearchSource(
   // takes it over, and only the first in walk order is answered below.
   const includeOwners = new Map<string, number>();
 
-  // The lines shown beside each hit, by the hit: no limit counts them.
-  const beside = new Map<SearchHit, readonly SearchHit[]>();
-
   // Each target's answer, by its index.
   const answers: Array<ObjectAnswer[] | undefined> = Array.from(
     { length: targets.length },
@@ -534,15 +531,8 @@ export async function runSearchSource(
           max_hits: maxHits === undefined ? undefined : maxHits - object.total,
         });
         for (const h of withLinesBeside(unit.lines, scan.hits, input)) {
-          const hit = hitOf(unit, h.line, h.snippet);
-          object.hits.push(hit);
-          beside.set(
-            hit,
-            h.beside.map(({ line, snippet }) => ({
-              ...hitOf(unit, line, snippet),
-              beside: true,
-            })),
-          );
+          const { line, snippet, ...beside } = h;
+          object.hits.push({ ...hitOf(unit, line, snippet), ...beside });
         }
         object.total += scan.hits.length;
         if (firstOccurrence) matched += scan.hits.length;
@@ -638,7 +628,7 @@ export async function runSearchSource(
       sources: sourcesRead.size,
       objects_with_hits: objectsWithHits,
     },
-    results: answeredAs(input.answer ?? 'snippets', hits, beside),
+    results: answeredAs(input.answer ?? 'snippets', hits),
   };
   return result;
 }

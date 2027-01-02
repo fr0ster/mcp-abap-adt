@@ -1,6 +1,7 @@
 /** The hits of a scan, at each answer level. */
 import type { AdtCodes } from '../adtProjections';
 import type { AnswerLevel } from './answerLevel';
+import type { LinesBeside } from './linesBeside';
 import type { ScanCode, ScanObjectType } from './packageEnumerator';
 
 /**
@@ -24,15 +25,13 @@ export const HIT_TYPE_OF: Readonly<Record<ScanCode, ObjectHitType>> = {
 };
 
 /** A hit in a source of a scanned object: its include names the source. */
-export interface ObjectHit {
+export interface ObjectHit extends LinesBeside {
   devclass: string;
   object_type: ObjectHitType;
   object_name: string;
   include: string;
   line: number;
   snippet: string;
-  /** A line shown beside a hit, none itself (`linesBeside.ts`). */
-  beside?: true;
 }
 
 /**
@@ -41,14 +40,13 @@ export interface ObjectHit {
  * the group's node structure names them): its name and its group — what
  * `GetFunctionModule` and `GetFunctionInclude` take —, no include.
  */
-export interface GroupMemberHit {
+export interface GroupMemberHit extends LinesBeside {
   devclass: string;
   object_type: AdtCodes<'FUGR/FF' | 'FUGR/I'>;
   object_name: string;
   function_group_name: string;
   line: number;
   snippet: string;
-  beside?: true;
 }
 
 export type SearchHit = ObjectHit | GroupMemberHit;
@@ -63,17 +61,14 @@ export type ObjectEntry =
   | (Omit<ObjectHit, 'line' | 'snippet'> & { hits: number })
   | (Omit<GroupMemberHit, 'line' | 'snippet'> & { hits: number });
 
-/** The hits as the level asks them, each among the lines `beside` it at `snippets`. */
+/** The hits as the level asks them. */
 export function answeredAs(
   level: AnswerLevel,
   hits: readonly SearchHit[],
-  beside: ReadonlyMap<SearchHit, readonly SearchHit[]>,
 ): SearchHit[] | LineHit[] | ObjectEntry[] {
   switch (level) {
     case 'snippets':
-      return hits.flatMap((hit) =>
-        [...(beside.get(hit) ?? []), hit].sort((a, b) => a.line - b.line),
-      );
+      return [...hits];
     case 'lines':
       return hits.map((hit): LineHit => {
         const { snippet: _snippet, ...line } = hit;

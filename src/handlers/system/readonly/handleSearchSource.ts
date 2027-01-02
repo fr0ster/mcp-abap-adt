@@ -33,6 +33,7 @@ import {
   type AnswerLevel,
 } from '../../../lib/search-source/answerLevel';
 import { substringLineMatch } from '../../../lib/search-source/lineScanner';
+import { lineByLine } from '../../../lib/search-source/linesBeside';
 import { SEARCH_SOURCE_OBJECT } from '../../../lib/search-source/objectsField';
 import {
   type NotSearched,
@@ -57,8 +58,13 @@ import {
 } from '../../../lib/strategies/detail';
 import { return_error } from '../../../lib/utils';
 
-/** One hit of a scan. */
-type Hit = OrchestratorResult['results'][number];
+/** A scan as its listing writes it: a line shown beside a hit is a row of its own. */
+export interface ListedScan extends Omit<OrchestratorResult, 'results'> {
+  results: Hit[];
+}
+
+/** One row of a scan's listing. */
+type Hit = OrchestratorResult['results'][number] & { beside?: true };
 
 const includeCell: Column<Hit> = {
   name: 'include',
@@ -70,16 +76,14 @@ const lineCell: Column<Hit> = {
   means:
     'its position in the source; with `-` behind it, a line shown beside a match',
   cell: (hit) =>
-    'line' in hit
-      ? `${hit.line}${'beside' in hit && hit.beside === true ? '-' : ''}`
-      : '',
+    'line' in hit ? `${hit.line}${hit.beside === true ? '-' : ''}` : '',
 };
 
 /** The lists of one scan, by its answer level: what its description states. */
 function searchSourceLists(
   noun: string,
   columns: Column<Hit>[],
-): RowSchemas<OrchestratorResult> {
+): RowSchemas<ListedScan> {
   return {
     // What was not searched is named first, before the counters: the answer
     // is not whole without it. The terse answer writes it as its first heads
@@ -143,7 +147,7 @@ const MATCH_NOUN =
  * `include\tline\tsnippet`, or `include\thits`.
  */
 export const SEARCH_SOURCE_LISTS: Readonly<
-  Record<AnswerLevel, RowSchemas<OrchestratorResult>>
+  Record<AnswerLevel, RowSchemas<ListedScan>>
 > = {
   lines: searchSourceLists(MATCH_NOUN, [includeCell, lineCell]),
   snippets: searchSourceLists(MATCH_NOUN, [
@@ -447,19 +451,25 @@ export function searchSourceRows(
         : []),
     ],
     // What was not searched is the heads above, written once.
-    reading: withoutHeads(result),
+    reading: listedRows(result),
   });
 }
 
-/** `result` without what was not searched: the terse answer names it in its heads. */
-function withoutHeads(result: OrchestratorResult): OrchestratorResult {
+/** `result` as rows, without what was not searched: the terse answer names it in its heads. */
+function listedRows(result: OrchestratorResult): ListedScan {
   const {
     nothing_searched: _nothing,
     not_searched: _notSearched,
     unread: _unread,
+    results,
     ...rest
   } = result;
-  return rest;
+  return {
+    ...rest,
+    results: results.flatMap((hit): Hit[] =>
+      'snippet' in hit ? lineByLine(hit) : [hit],
+    ),
+  };
 }
 
 /** A target SAP listed without a name: the words of its line. */

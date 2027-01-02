@@ -6,7 +6,10 @@ import {
   TOOL_DEFINITION,
 } from '../../../handlers/system/readonly/handleSearchSource';
 import { substringLineMatch } from '../../../lib/search-source/lineScanner';
-import { withLinesBeside } from '../../../lib/search-source/linesBeside';
+import {
+  lineByLine,
+  withLinesBeside,
+} from '../../../lib/search-source/linesBeside';
 import { declareSystemKind } from '../../../lib/systemKind';
 import { contextOn, standOn, textOf } from '../../helpers/searchSourceStand';
 
@@ -27,7 +30,15 @@ const shown = (asked: { lines_before?: number; lines_after?: number }) =>
     substringLineMatch.match(SOURCE, { query: 'grid', or_queries: ['tree'] })
       .hits,
     asked,
-  ).map(({ line, beside }) => [line, beside.map((one) => one.line)]);
+  ).map((hit) => [
+    hit.line,
+    lineByLine(hit)
+      .filter(({ beside }) => beside === true)
+      .map(({ line, snippet }) => {
+        assert.equal(snippet, SOURCE[line - 1]);
+        return line;
+      }),
+  ]);
 
 describe('several texts in one search', () => {
   it('a line holding any of them is a hit, once', () => {
@@ -129,15 +140,42 @@ describe('SearchSource with several texts and lines beside', () => {
     );
   });
 
-  it('medium says which row is a line beside', async () => {
-    const answer: { results: { line: number; beside?: true }[] } = JSON.parse(
-      await search({ lines_before: 1, detail: 'medium' }),
+  it('medium and full hold the lines beside in the match, its object named once', async () => {
+    for (const detail of ['medium', 'full']) {
+      const answer: { results: object[] } = JSON.parse(
+        await search({ lines_before: 2, lines_after: 1, detail }),
+      );
+      assert.deepStrictEqual(answer.results, [
+        {
+          devclass: '',
+          object_type: 'PROG',
+          object_name: 'ZREP',
+          include: 'ZREP',
+          line: 4,
+          snippet: 'CALL METHOD tree->show EXPORTING',
+          before: 'DATA grid TYPE i.\none = 1.',
+          after: '  a = 1.',
+        },
+      ]);
+    }
+  });
+
+  it('an empty line beside a match is a line', () => {
+    const [hit] = withLinesBeside(
+      ['', 'grid', ''],
+      [{ line: 2, snippet: 'grid' }],
+      {
+        lines_before: 1,
+        lines_after: 1,
+      },
     );
+    assert.ok(hit);
     assert.deepStrictEqual(
-      answer.results.map(({ line, beside }) => [line, beside === true]),
+      lineByLine(hit).map(({ line, snippet }) => [line, snippet]),
       [
-        [3, true],
-        [4, false],
+        [1, ''],
+        [2, 'grid'],
+        [3, ''],
       ],
     );
   });

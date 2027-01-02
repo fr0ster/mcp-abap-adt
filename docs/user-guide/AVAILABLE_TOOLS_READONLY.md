@@ -3066,14 +3066,17 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 - `exclude` (array, optional) - Substrings; a line containing any of them is dropped. Absent, no line is dropped.
 - `exclude_comments` (boolean, optional) - Skip col-1 '*' and full-line '"' comment lines. Default false (comments are scanned).
 - `include_subpackages` (boolean, optional) - Recurse into subpackages (default true).
+- `lines_after` (integer, optional) - How many source lines to show after each match (default 0). Not counted as hits.
+- `lines_before` (integer, optional) - How many source lines to show before each match (default 0). Not counted as hits.
 - `max_hits` (integer, optional) - The most hits of the whole answer in scan order, after max_hits_per_object. At the limit no new targets start. With single requests, in-flight targets finish. truncated.by_max_hits marks omitted hits or unread sources. Absent, every object is read and every hit answered.
 - `max_hits_per_object` (integer, optional) - The most hits answered per object, across its sources; absent, no limit. When an object has more, truncated.by_object_cap is true.
 - `object_filter` (string, optional) - Glob applied to object names within each package (e.g. "Z*").
 - `object_types` (array, optional) - Object types to scan, by main type: PROG (programs and program includes), FUGR, CLAS, INTF, DDLS, BDEF, DDLX, SRVD. Default: all of them.
 - `objects` (array, optional) - The objects to search, when you know where the text is (give this or packages): a program or an include with every include its source names, down to the last; a function group with its function modules and includes; a class with its local includes; any other with its source. Each hit names the include or part it is in. Not with include_subpackages, object_filter or object_types, which choose among the objects of packages.
+- `or_queries` (array, optional) - More substrings to look for in the same search: a line matches when it holds query or any of them.
 - `packages` (array, optional) - Packages to scan (give this or objects). Each entry is an exact package name or a mask: `*` stands for zero or more characters, `?` for one character, and a namespace prefix may lead it; `+`, `_`, `%` and `#` are characters of the name. A mask walks every package it matches, each with its subpackages unless include_subpackages is false: the more packages it matches, the longer the search runs. Every package is listed before the first source is read, so max_hits does not shorten that part: narrow a wide mask, or run the search in the background.
 - `query` (string, required) - Primary substring to match (case-insensitive, ABAP CS).
-- `query2` (string, optional) - Optional second substring. When set, both query and query2 must appear on the same line.
+- `query2` (string, optional) - Optional second substring. When set, a matching line must hold query2 too.
 - `version` (string, optional, one of: `active`, `inactive`, `workingArea`) - The version every source is read at. Default active.
 
 ---

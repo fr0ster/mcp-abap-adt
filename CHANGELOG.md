@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Source search takes several texts and shows the lines beside a match** (2027-01-02, owner, `@mcp-abap-adt/lib`), core `SearchSource` and compact `HandlerSearch` `search_source`. `or_queries` names more texts for the same search: a line matches when it holds `query` or any of them. `lines_before` and `lines_after` show that many source lines around each match, marked with `-` behind the line number (`beside` in a structured row), each once, counted by no limit.
 - **`support` reads the versions of an object, service bindings, service definitions and CDS views** (2027-01-02, owner, bench, `@mcp-abap-adt/guides`), core and compact. Its tasks asked for them — was the failing code changed after the dump, which service and view a failing request goes through — and the profile left them to `changes` and `model`, so a model read SAP's tables or searched a source for a blank instead:
   - core: `GetObjectVersions`, `GetObjectVersionSource`, `GetObjectVersionDiff`, `GetServiceBinding`, `GetServiceBindingPreviewUrl`, `GetServiceDefinition`, `GetDdl`;
   - compact `HandlerRead`: `versions`, `version_source` and `version_diff` of every kind `changes` reads; `SERVICE_BINDING`, `SERVICE_DEFINITION` and `DDL`;

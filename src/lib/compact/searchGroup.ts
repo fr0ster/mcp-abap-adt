@@ -146,7 +146,10 @@ const own = <T extends z.ZodType>(
 const SEARCH_OWN = {
   // The system's vocabulary: a code set wider than the compact types (SC1, the shared table).
   object_type: own(TEXTS.object_type, z.string(), TEXTS.facts.object_type),
+  or_queries: own(TEXTS.or_queries, z.array(z.string().min(1)).min(1)),
   query2: own(TEXTS.query2, z.string()),
+  lines_before: own(TEXTS.lines_before, z.number().int().min(0)),
+  lines_after: own(TEXTS.lines_after, z.number().int().min(0)),
   exclude: own(TEXTS.exclude, z.array(z.string())),
   packages: own(TEXTS.packages, z.array(z.string().min(1)).min(1)),
   // ADT codes under a name of their own (SC1): the scan's types.
@@ -283,8 +286,11 @@ export type HandlerSearchArgs = { readonly action: SearchAction } & OwnArgs<
 const SEARCH_TAKES = {
   search_source: [
     'query',
+    'or_queries',
     'query2',
     'exclude',
+    'lines_before',
+    'lines_after',
     'packages',
     'source_objects',
     'include_subpackages',

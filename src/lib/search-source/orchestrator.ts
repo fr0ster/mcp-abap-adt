@@ -1,4 +1,3 @@
-import type { AdtCodes } from '../adtProjections';
 import { appendAll } from '../appendAll';
 import {
   type PhaseResult,
@@ -19,7 +18,15 @@ import {
 } from '../strategies/packageWalk';
 import { ourUtils } from '../strategies/resultSets';
 import type { AnswerLevel } from './answerLevel';
+import {
+  answeredAs,
+  HIT_TYPE_OF,
+  type LineHit,
+  type ObjectEntry,
+  type SearchHit,
+} from './hits';
 import type { LineMatchStrategy } from './lineMatch';
+import { type LinesAsked, withLinesBeside } from './linesBeside';
 import {
   createPackageContentsFetcher,
   type EmptyPackage,
@@ -32,7 +39,6 @@ import {
   objectTargets,
   type PackageContentsFetcher,
   SCAN_OBJECT_TYPES,
-  type ScanCode,
   type ScanObjectType,
   scannedNodes,
 } from './packageEnumerator';
@@ -77,8 +83,10 @@ const ABAP_SOURCE_TYPES: ReadonlySet<ScanObjectType> = new Set<ScanObjectType>([
   'CLAS',
   'INTF',
 ]);
-export interface OrchestratorInput {
+export interface OrchestratorInput extends LinesAsked {
   query: string;
+  /** More texts: a line holding `query` or any of these is a hit. */
+  or_queries?: string[] | undefined;
   query2?: string | undefined;
   exclude?: string[] | undefined;
   /** The packages walked for their objects; give this or `objects`. */
@@ -97,94 +105,6 @@ export interface OrchestratorInput {
   answer?: AnswerLevel | undefined;
   concurrency?: number | undefined;
   version?: SourceVersion | undefined;
-}
-
-/**
- * The type a hit of a scanned object is answered under: its main type, or
- * its ADT code where the main type is read by two tools (DO27): a program
- * `PROG`, a program include `PROG/I`.
- */
-export type ObjectHitType = ScanObjectType | AdtCodes<'PROG/I'>;
-
-/** A hit's type by the code its object was listed under. */
-const HIT_TYPE_OF: Readonly<Record<ScanCode, ObjectHitType>> = {
-  'PROG/P': 'PROG',
-  'PROG/I': 'PROG/I',
-  'CLAS/OC': 'CLAS',
-  'INTF/OI': 'INTF',
-  'FUGR/F': 'FUGR',
-  'DDLS/DF': 'DDLS',
-  'BDEF/BDO': 'BDEF',
-  'DDLX/EX': 'DDLX',
-  'SRVD/SRV': 'SRVD',
-};
-
-/** A hit in a source of a scanned object: its include names the source. */
-export interface ObjectHit {
-  devclass: string;
-  object_type: ObjectHitType;
-  object_name: string;
-  include: string;
-  line: number;
-  snippet: string;
-}
-
-/**
- * A hit in a module or an include addressed under a function group, its own
- * object (DO18, DO27), answered under its ADT code (`FUGR/FF`, `FUGR/I`, as
- * the group's node structure names them): its name and its group — what
- * `GetFunctionModule` and `GetFunctionInclude` take —, no include.
- */
-export interface GroupMemberHit {
-  devclass: string;
-  object_type: AdtCodes<'FUGR/FF' | 'FUGR/I'>;
-  object_name: string;
-  function_group_name: string;
-  line: number;
-  snippet: string;
-}
-
-export type SearchHit = ObjectHit | GroupMemberHit;
-
-/** A hit answered at the `lines` level: no snippet. */
-export type LineHit =
-  | Omit<ObjectHit, 'snippet'>
-  | Omit<GroupMemberHit, 'snippet'>;
-
-/** One object and include with hits, at the `objects` level: the hits answered for it. */
-export type ObjectEntry =
-  | (Omit<ObjectHit, 'line' | 'snippet'> & { hits: number })
-  | (Omit<GroupMemberHit, 'line' | 'snippet'> & { hits: number });
-
-/** The hits as the level asks them. */
-function answeredAs(
-  level: AnswerLevel,
-  hits: readonly SearchHit[],
-): SearchHit[] | LineHit[] | ObjectEntry[] {
-  switch (level) {
-    case 'snippets':
-      return [...hits];
-    case 'lines':
-      return hits.map((hit): LineHit => {
-        const { snippet: _snippet, ...line } = hit;
-        return line;
-      });
-    case 'objects': {
-      const entries = new Map<string, ObjectEntry>();
-      for (const hit of hits) {
-        const { line: _line, snippet: _snippet, ...object } = hit;
-        const key = JSON.stringify(object);
-        const found = entries.get(key);
-        if (found !== undefined) found.hits += 1;
-        else entries.set(key, { ...object, hits: 1 });
-      }
-      return [...entries.values()];
-    }
-    default: {
-      const unreachable: never = level;
-      return unreachable;
-    }
-  }
 }
 
 /** Something asked that gave no source to search: an object, a package or a mask of packages. */
@@ -479,6 +399,9 @@ export async function runSearchSource(
   // takes it over, and only the first in walk order is answered below.
   const includeOwners = new Map<string, number>();
 
+  // The lines shown beside each hit, by the hit: no limit counts them.
+  const beside = new Map<SearchHit, readonly SearchHit[]>();
+
   // Each target's answer, by its index.
   const answers: Array<ObjectAnswer[] | undefined> = Array.from(
     { length: targets.length },
@@ -589,6 +512,7 @@ export async function runSearchSource(
         sourcesRead.add(unit.source);
         const terms = {
           query: input.query,
+          ...(input.or_queries ? { or_queries: input.or_queries } : {}),
           query2: input.query2,
           exclude: input.exclude,
           exclude_comments: input.exclude_comments,
@@ -609,8 +533,16 @@ export async function runSearchSource(
           ...terms,
           max_hits: maxHits === undefined ? undefined : maxHits - object.total,
         });
-        for (const h of scan.hits) {
-          object.hits.push(hitOf(unit, h.line, h.snippet));
+        for (const h of withLinesBeside(unit.lines, scan.hits, input)) {
+          const hit = hitOf(unit, h.line, h.snippet);
+          object.hits.push(hit);
+          beside.set(
+            hit,
+            h.beside.map(({ line, snippet }) => ({
+              ...hitOf(unit, line, snippet),
+              beside: true,
+            })),
+          );
         }
         object.total += scan.hits.length;
         if (firstOccurrence) matched += scan.hits.length;
@@ -706,7 +638,7 @@ export async function runSearchSource(
       sources: sourcesRead.size,
       objects_with_hits: objectsWithHits,
     },
-    results: answeredAs(input.answer ?? 'snippets', hits),
+    results: answeredAs(input.answer ?? 'snippets', hits, beside),
   };
   return result;
 }
@@ -884,7 +816,9 @@ async function runSearchSourceInPhases(
     if (
       missing === undefined &&
       lineMatch.hitsHoldQuery === true &&
-      !answered.some((read) => holdsQuery(sources, read, input.query))
+      ![input.query, ...(input.or_queries ?? [])].some((query) =>
+        answered.some((read) => holdsQuery(sources, read, query)),
+      )
     ) {
       return;
     }

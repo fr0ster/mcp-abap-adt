@@ -67,8 +67,12 @@ const includeCell: Column<Hit> = {
 };
 const lineCell: Column<Hit> = {
   name: 'line',
-  means: 'its position in the source',
-  cell: (hit) => ('line' in hit ? String(hit.line) : ''),
+  means:
+    'its position in the source; with `-` behind it, a line shown beside a match',
+  cell: (hit) =>
+    'line' in hit
+      ? `${hit.line}${'beside' in hit && hit.beside === true ? '-' : ''}`
+      : '',
 };
 
 /** The lists of one scan, by its answer level: what its description states. */
@@ -201,11 +205,18 @@ const SEARCH_SOURCE_FIELDS = {
     .string()
     .min(1)
     .describe('Primary substring to match (case-insensitive, ABAP CS).'),
+  or_queries: z
+    .array(z.string().min(1))
+    .min(1)
+    .optional()
+    .describe(
+      'More substrings to look for in the same search: a line matches when it holds query or any of them.',
+    ),
   query2: z
     .string()
     .optional()
     .describe(
-      'Optional second substring. When set, both query and query2 must appear on the same line.',
+      'Optional second substring. When set, a matching line must hold query2 too.',
     ),
   exclude: z
     .array(z.string())
@@ -247,6 +258,22 @@ const SEARCH_SOURCE_FIELDS = {
     .describe(
       "Skip col-1 '*' and full-line '\"' comment lines. Default false (comments are scanned).",
     ),
+  lines_before: z
+    .number()
+    .int()
+    .min(0)
+    .optional()
+    .describe(
+      'How many source lines to show before each match (default 0). Not counted as hits.',
+    ),
+  lines_after: z
+    .number()
+    .int()
+    .min(0)
+    .optional()
+    .describe(
+      'How many source lines to show after each match (default 0). Not counted as hits.',
+    ),
   max_hits_per_object: z
     .number()
     .int()
@@ -278,10 +305,14 @@ const SEARCH_SOURCE_FIELDS = {
 
 /**
  * Packages or objects, exactly one; with objects, none of the options that
- * choose among a package's objects.
+ * choose among a package's objects. Lines beside a match are source text:
+ * they are shown with snippets alone.
  */
 function oneScope(
   args: {
+    lines_before?: number | undefined;
+    lines_after?: number | undefined;
+    answer?: AnswerLevel | undefined;
     packages?: readonly string[] | undefined;
     objects?: readonly object[] | undefined;
     include_subpackages?: boolean | undefined;
@@ -290,6 +321,17 @@ function oneScope(
   },
   ctx: z.RefinementCtx,
 ): void {
+  if (args.answer === 'lines' || args.answer === 'objects') {
+    for (const name of ['lines_before', 'lines_after'] as const) {
+      if (args[name] !== undefined) {
+        ctx.addIssue({
+          code: 'custom',
+          message: `${name} shows source lines: only with answer snippets, the default.`,
+          path: [name],
+        });
+      }
+    }
+  }
   if ((args.packages === undefined) === (args.objects === undefined)) {
     ctx.addIssue({
       code: 'custom',

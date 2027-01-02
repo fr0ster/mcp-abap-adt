@@ -8,6 +8,8 @@
 /** What a source is matched against: the call's terms and the object's hit limit. */
 export interface ScanInput {
   query: string;
+  /** More texts: a line holding `query` or any of these is a match. */
+  or_queries?: readonly string[] | undefined;
   query2?: string | undefined;
   exclude?: string[] | undefined;
   exclude_comments?: boolean | undefined;
@@ -37,8 +39,8 @@ export interface ScanResult {
 export interface LineMatchStrategy {
   match(lines: readonly string[], input: ScanInput): ScanResult;
   /**
-   * `true` when a hit is only ever a line holding `query` (in either case),
-   * so a source without the query holds no hit: with `max_hits`, the scan is
+   * `true` when a hit is only ever a line holding `query` or one of
+   * `or_queries` (in either case), so a source without them holds no hit: with `max_hits`, the scan is
    * not repeated after a step whose sources hold no query. Absent: every
    * step is scanned.
    */

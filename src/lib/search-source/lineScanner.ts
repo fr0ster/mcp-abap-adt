@@ -114,19 +114,23 @@ function snippetAt(
   return parts.join(' ');
 }
 
-function lineMatches(
+/** Where the first of `needles` stands on `raw`; `undefined` when the line is no match. */
+function matchAt(
   raw: string,
-  needle1: string,
+  needles: readonly string[],
   needle2: string | undefined,
   excludes: string[] | undefined,
   skipComments: boolean,
-): boolean {
-  if (skipComments && isCommentLine(raw)) return false;
+): number | undefined {
+  if (skipComments && isCommentLine(raw)) return undefined;
   const lower = raw.toLowerCase();
-  if (lower.indexOf(needle1) === -1) return false;
-  if (needle2 !== undefined && lower.indexOf(needle2) === -1) return false;
-  if (excludes && excludes.some((e) => lower.indexOf(e) !== -1)) return false;
-  return true;
+  const found = needles
+    .map((needle) => lower.indexOf(needle))
+    .filter((at) => at !== -1);
+  if (found.length === 0) return undefined;
+  if (needle2 !== undefined && lower.indexOf(needle2) === -1) return undefined;
+  if (excludes?.some((e) => lower.indexOf(e) !== -1)) return undefined;
+  return Math.min(...found);
 }
 
 export function scanLines(
@@ -138,7 +142,9 @@ export function scanLines(
 
   if (!input.query) return { hits, capped };
 
-  const needle1 = input.query.toLowerCase();
+  const needles = [input.query, ...(input.or_queries ?? [])].map((text) =>
+    text.toLowerCase(),
+  );
   const needle2 = input.query2 ? input.query2.toLowerCase() : undefined;
   const excludes =
     input.exclude && input.exclude.length > 0
@@ -163,7 +169,8 @@ export function scanLines(
 
   for (let i = 0; i < lines.length; i++) {
     const raw = lines[i];
-    if (!lineMatches(raw, needle1, needle2, excludes, skipComments)) continue;
+    const column = matchAt(raw, needles, needle2, excludes, skipComments);
+    if (column === undefined) continue;
     if (input.max_hits !== undefined && hits.length >= input.max_hits) {
       capped = true;
       break;
@@ -177,7 +184,7 @@ export function scanLines(
               statementsOf().readings,
               statementsOf().ends,
               i,
-              raw.toLowerCase().indexOf(needle1),
+              column,
             )
           : raw,
     });
@@ -187,8 +194,8 @@ export function scanLines(
 }
 
 /**
- * The shipped line match: a case-insensitive substring per line — `query`,
- * and `query2` on the same line when given; a line holding an `exclude`
+ * The shipped line match: a case-insensitive substring per line — `query`
+ * or one of `or_queries`, and `query2` on the same line when given; a line holding an `exclude`
  * entry is dropped; with `exclude_comments`, col-1 `*` and full-line `"`
  * comment lines are skipped; a snippet is the whole line, uncut, and — in
  * an ABAP source (`abap_statements`) where the statement goes on past it —

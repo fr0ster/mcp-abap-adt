@@ -37,11 +37,8 @@ describe('a search text as a regular expression', () => {
     assert.deepStrictEqual(linesOf('lines( tab )'), [5]);
   });
 
-  it('or_queries are expressions as well; query2 and exclude stay substrings', () => {
-    assert.deepStrictEqual(
-      linesOf('^DATA', { or_queries: ['other.\\.$'] }),
-      [3, 4],
-    );
+  it('query2 and exclude stay substrings', () => {
+    assert.deepStrictEqual(linesOf('^DATA|other.\\.$'), [3, 4]);
     assert.deepStrictEqual(
       linesOf('GRID|TREE', { query2: 'call', exclude: ['tree'] }),
       [1],
@@ -115,7 +112,7 @@ describe('SearchSource with regex', () => {
   });
 
   it('refuses an expression it does not run, naming it, before any read', async () => {
-    const answer = await search({ query: 'grid', or_queries: ['(a+)+'] });
+    const answer = await search({ query: '(a+)+' });
     assert.equal(answer.isError, true);
     assert.ok(
       textOf(answer).includes('(a+)+ is not searched as a regular expression'),

@@ -196,10 +196,8 @@ export const FIELD_TEXTS = {
       'The objects to search, when you know where the text is (give this or packages): a program or an include with every include its source names, down to the last; a function group with its modules and includes; a class with its local includes; any other with its source. Each hit names its include or part. Not with include_subpackages, object_filter or object_types.',
     source_object_adt_type:
       'ADT object type: a code, or the main type before its slash.',
-    or_queries:
-      'More substrings to look for in the same search: a line matches when it holds query or any of them.',
     regex:
-      "Read query and or_queries as regular expressions, matched within one line in either case: a part of a name finds every name that holds it (A|B, CALL FUNCTION '[^']*A). Lookaround, back references and repeats of a group that varies are refused.",
+      "Read query as a regular expression, matched within one line in either case: A|B finds either, a part of a name every name that holds it (CALL FUNCTION '[^']*A). Lookaround, back references and repeats of a group that varies are refused.",
     query2: 'A second substring: when set, a matching line must hold it too.',
     lines_before:
       'How many source lines to show before each match (default 3). Not counted as hits.',

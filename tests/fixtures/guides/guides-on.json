@@ -1506,7 +1506,7 @@
       {
         "name": "SearchSource",
         "description": "[read-only] Searches ABAP source for a text: in the objects you name (a program (PROG) with its includes (PROG), a function group (FUGR), a class (CLAS)), or in packages (DEVC) when the object is unknown. Runs on an ABAP session of its own and answers its result in the call. The source search reads every source of the packages it is given, seconds per package and longer for a wide mask such as /FTI/*; where-used, an object's outline or a read of a known object come first. When packages is absent, with envelope_handle, the call is recorded under the next number and executed later; its result comes with the others.",
-        "schema": "d4070b4ccd462484bfb5d8898b00dd4ed45aff705469b16add7c86966ede8769"
+        "schema": "de670a782398d8ff158c424cf2ed3eb705be0bf1705015d00a68b5eb30d3c66b"
       },
       {
         "name": "GetObjectsList",
@@ -1985,7 +1985,7 @@
       {
         "name": "HandlerSearch",
         "description": "[read-only] Searches ABAP source for text in the objects named, a program with its includes, or in packages when its object is unknown, finds repository objects by name, finds where a repository object is used, reads a package with its subpackages and their objects, reads a user's transports, reads the ABAP keyword documentation, reads the system's inactive objects, reads the ADT repository type codes, describes repository objects by their known names, finds the DDIC structures nested in or appended to a structure, reads a type whose DDIC kind is unknown, lists every object inside a composite object, browses the repository by facets for a name pattern. Runs on an ABAP session of its own and answers its result in the call. The source search reads every source of the packages it is given, seconds per package and longer for a wide mask such as /FTI/*; where-used, an object's outline or a read of a known object come first.",
-        "schema": "1672ebae86dc0e45436fed7d914498d4c30d1c45da26d9039fa7bcaf482729be"
+        "schema": "89e6d426de1757682af7aad30d8ab1cfc0980e9cea0a3fec8b5f97b6dc99250c"
       },
       {
         "name": "HandlerTest",

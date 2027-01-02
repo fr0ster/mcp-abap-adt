@@ -3073,11 +3073,10 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 - `object_filter` (string, optional) - Glob applied to object names within each package (e.g. "Z*").
 - `object_types` (array, optional) - Object types to scan, by main type: PROG (programs and program includes), FUGR, CLAS, INTF, DDLS, BDEF, DDLX, SRVD. Default: all of them.
 - `objects` (array, optional) - The objects to search, when you know where the text is (give this or packages): a program or an include with every include its source names, down to the last; a function group with its function modules and includes; a class with its local includes; any other with its source. Each hit names the include or part it is in. Not with include_subpackages, object_filter or object_types, which choose among the objects of packages.
-- `or_queries` (array, optional) - More substrings to look for in the same search: a line matches when it holds query or any of them.
 - `packages` (array, optional) - Packages to scan (give this or objects). Each entry is an exact package name or a mask: `*` stands for zero or more characters, `?` for one character, and a namespace prefix may lead it; `+`, `_`, `%` and `#` are characters of the name. A mask walks every package it matches, each with its subpackages unless include_subpackages is false: the more packages it matches, the longer the search runs. Every package is listed before the first source is read, so max_hits does not shorten that part: narrow a wide mask, or run the search in the background.
 - `query` (string, required) - Primary substring to match (case-insensitive, ABAP CS).
 - `query2` (string, optional) - Optional second substring. When set, a matching line must hold query2 too.
-- `regex` (boolean, optional) - Read query and or_queries as regular expressions, matched within one line in either case: a part of a name finds every name that holds it (A|B, CALL FUNCTION '[^']*A). Lookaround, back references and repeats of a group that varies are refused.
+- `regex` (boolean, optional) - Read query as a regular expression, matched within one line in either case: A|B finds either, a part of a name every name that holds it (CALL FUNCTION '[^']*A). Lookaround, back references and repeats of a group that varies are refused.
 - `version` (string, optional, one of: `active`, `inactive`, `workingArea`) - The version every source is read at. Default active.
 
 ---

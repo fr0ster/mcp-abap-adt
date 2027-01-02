@@ -85,9 +85,7 @@ const ABAP_SOURCE_TYPES: ReadonlySet<ScanObjectType> = new Set<ScanObjectType>([
 ]);
 export interface OrchestratorInput extends LinesAsked {
   query: string;
-  /** More texts: a line holding `query` or any of these is a hit. */
-  or_queries?: string[] | undefined;
-  /** `query` and `or_queries` are regular expressions. */
+  /** `query` is a regular expression. */
   regex?: boolean | undefined;
   query2?: string | undefined;
   exclude?: string[] | undefined;
@@ -511,7 +509,6 @@ export async function runSearchSource(
         sourcesRead.add(unit.source);
         const terms = {
           query: input.query,
-          ...(input.or_queries ? { or_queries: input.or_queries } : {}),
           ...(input.regex ? { regex: true } : {}),
           query2: input.query2,
           exclude: input.exclude,
@@ -813,9 +810,7 @@ async function runSearchSourceInPhases(
       missing === undefined &&
       lineMatch.hitsHoldQuery === true &&
       input.regex !== true &&
-      ![input.query, ...(input.or_queries ?? [])].some((query) =>
-        answered.some((read) => holdsQuery(sources, read, query)),
-      )
+      !answered.some((read) => holdsQuery(sources, read, input.query))
     ) {
       return;
     }

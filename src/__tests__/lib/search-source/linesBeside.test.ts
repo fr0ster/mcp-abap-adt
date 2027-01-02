@@ -27,8 +27,7 @@ const SOURCE = [
 const shown = (asked: { lines_before?: number; lines_after?: number }) =>
   withLinesBeside(
     SOURCE,
-    substringLineMatch.match(SOURCE, { query: 'grid', or_queries: ['tree'] })
-      .hits,
+    substringLineMatch.match(SOURCE, { query: 'grid|tree', regex: true }).hits,
     asked,
   ).map((hit) => [
     hit.line,
@@ -45,7 +44,7 @@ describe('several texts in one search', () => {
     const lines = ['grid and tree', 'GRID', 'Tree', 'neither'];
     assert.deepStrictEqual(
       substringLineMatch
-        .match(lines, { query: 'grid', or_queries: ['tree'] })
+        .match(lines, { query: 'grid|tree', regex: true })
         .hits.map(({ line }) => line),
       [1, 2, 3],
     );
@@ -56,8 +55,8 @@ describe('several texts in one search', () => {
     assert.deepStrictEqual(
       substringLineMatch
         .match(lines, {
-          query: 'grid',
-          or_queries: ['tree'],
+          query: 'grid|tree',
+          regex: true,
           query2: 'on',
           exclude: ['no'],
         })
@@ -152,8 +151,8 @@ describe('SearchSource with several texts and lines beside', () => {
     assert.deepStrictEqual(
       rowsOf(
         await search({
-          query: 'absent',
-          or_queries: ['grid'],
+          query: 'absent|grid',
+          regex: true,
           lines_before: 0,
           lines_after: 1,
           max_hits: 1,

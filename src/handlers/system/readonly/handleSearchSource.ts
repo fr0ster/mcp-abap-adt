@@ -210,18 +210,11 @@ const SEARCH_SOURCE_FIELDS = {
     .string()
     .min(1)
     .describe('Primary substring to match (case-insensitive, ABAP CS).'),
-  or_queries: z
-    .array(z.string().min(1))
-    .min(1)
-    .optional()
-    .describe(
-      'More substrings to look for in the same search: a line matches when it holds query or any of them.',
-    ),
   regex: z
     .boolean()
     .optional()
     .describe(
-      "Read query and or_queries as regular expressions, matched within one line in either case: a part of a name finds every name that holds it (A|B, CALL FUNCTION '[^']*A). Lookaround, back references and repeats of a group that varies are refused.",
+      "Read query as a regular expression, matched within one line in either case: A|B finds either, a part of a name every name that holds it (CALL FUNCTION '[^']*A). Lookaround, back references and repeats of a group that varies are refused.",
     ),
   query2: z
     .string()
@@ -538,19 +531,17 @@ async function answeredSearchSource(
 ): Promise<McpResult> {
   const { logger } = context;
   if (args.regex === true) {
-    for (const text of [args.query, ...(args.or_queries ?? [])]) {
-      const refused = patternRefusal(text);
-      if (refused !== undefined) {
-        return {
-          isError: true,
-          content: [
-            {
-              type: 'text',
-              text: `${text} is not searched as a regular expression: ${refused}.`,
-            },
-          ],
-        };
-      }
+    const refused = patternRefusal(args.query);
+    if (refused !== undefined) {
+      return {
+        isError: true,
+        content: [
+          {
+            type: 'text',
+            text: `${args.query} is not searched as a regular expression: ${refused}.`,
+          },
+        ],
+      };
     }
   }
   // The matched line's text comes by default, at every level: a bare line

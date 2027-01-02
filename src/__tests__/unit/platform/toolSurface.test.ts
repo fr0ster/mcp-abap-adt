@@ -435,7 +435,7 @@ describe('the MCP tool surface', () => {
         'system/GetObjectInfo': ['detail', 'include_descriptions'],
         // 24.0.0 (DO23): SearchSource's answer level and its hit limit,
         // both optional — without them the answer is as before.
-        // 26.6.0 (owner, 2027-01-02): more texts in one search, and the
+        // 26.6.0 (owner, 2027-01-02): an expression to search for, and the
         // source lines beside a match, all optional.
         'search/SearchSource': [
           'answer',
@@ -443,7 +443,6 @@ describe('the MCP tool surface', () => {
           'max_hits',
           'lines_after',
           'lines_before',
-          'or_queries',
           'regex',
         ],
         // 24.2.0 (adt-strategies 0.28.0): the gateway error log reads an

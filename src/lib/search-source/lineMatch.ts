@@ -10,6 +10,8 @@ export interface ScanInput {
   query: string;
   /** More texts: a line holding `query` or any of these is a match. */
   or_queries?: readonly string[] | undefined;
+  /** `query` and `or_queries` are regular expressions, each matched within a line. */
+  regex?: boolean | undefined;
   query2?: string | undefined;
   exclude?: string[] | undefined;
   exclude_comments?: boolean | undefined;

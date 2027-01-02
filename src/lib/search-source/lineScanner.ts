@@ -8,6 +8,7 @@ import type {
   ScanInput,
   ScanResult,
 } from './lineMatch';
+import { patternFinder } from './linePattern';
 
 export type { ScanHit, ScanInput, ScanResult } from './lineMatch';
 
@@ -114,19 +115,20 @@ function snippetAt(
   return parts.join(' ');
 }
 
-/** Where the first of `needles` stands on `raw`; `undefined` when the line is no match. */
+/** Where a text stands on a line; -1 when it does not. */
+type Finder = (line: string) => number;
+
+/** Where the first of `finders` finds its text on `raw`; `undefined` when the line is no match. */
 function matchAt(
   raw: string,
-  needles: readonly string[],
+  finders: readonly Finder[],
   needle2: string | undefined,
   excludes: string[] | undefined,
   skipComments: boolean,
 ): number | undefined {
   if (skipComments && isCommentLine(raw)) return undefined;
   const lower = raw.toLowerCase();
-  const found = needles
-    .map((needle) => lower.indexOf(needle))
-    .filter((at) => at !== -1);
+  const found = finders.map((find) => find(raw)).filter((at) => at !== -1);
   if (found.length === 0) return undefined;
   if (needle2 !== undefined && lower.indexOf(needle2) === -1) return undefined;
   if (excludes?.some((e) => lower.indexOf(e) !== -1)) return undefined;
@@ -142,8 +144,12 @@ export function scanLines(
 
   if (!input.query) return { hits, capped };
 
-  const needles = [input.query, ...(input.or_queries ?? [])].map((text) =>
-    text.toLowerCase(),
+  const finders = [input.query, ...(input.or_queries ?? [])].map(
+    (text): Finder => {
+      if (input.regex === true) return patternFinder(text);
+      const needle = text.toLowerCase();
+      return (line) => line.toLowerCase().indexOf(needle);
+    },
   );
   const needle2 = input.query2 ? input.query2.toLowerCase() : undefined;
   const excludes =
@@ -169,7 +175,7 @@ export function scanLines(
 
   for (let i = 0; i < lines.length; i++) {
     const raw = lines[i];
-    const column = matchAt(raw, needles, needle2, excludes, skipComments);
+    const column = matchAt(raw, finders, needle2, excludes, skipComments);
     if (column === undefined) continue;
     if (input.max_hits !== undefined && hits.length >= input.max_hits) {
       capped = true;
@@ -195,7 +201,7 @@ export function scanLines(
 
 /**
  * The shipped line match: a case-insensitive substring per line — `query`
- * or one of `or_queries`, and `query2` on the same line when given; a line holding an `exclude`
+ * or one of `or_queries`, each a regular expression with `regex`, and `query2` on the same line when given; a line holding an `exclude`
  * entry is dropped; with `exclude_comments`, col-1 `*` and full-line `"`
  * comment lines are skipped; a snippet is the whole line, uncut, and — in
  * an ABAP source (`abap_statements`) where the statement goes on past it —

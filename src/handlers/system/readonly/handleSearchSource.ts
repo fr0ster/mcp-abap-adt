@@ -32,6 +32,7 @@ import {
   ANSWER_LEVELS,
   type AnswerLevel,
 } from '../../../lib/search-source/answerLevel';
+import { patternRefusal } from '../../../lib/search-source/linePattern';
 import { substringLineMatch } from '../../../lib/search-source/lineScanner';
 import { lineByLine } from '../../../lib/search-source/linesBeside';
 import { SEARCH_SOURCE_OBJECT } from '../../../lib/search-source/objectsField';
@@ -215,6 +216,12 @@ const SEARCH_SOURCE_FIELDS = {
     .optional()
     .describe(
       'More substrings to look for in the same search: a line matches when it holds query or any of them.',
+    ),
+  regex: z
+    .boolean()
+    .optional()
+    .describe(
+      "Read query and or_queries as regular expressions, matched within one line in either case: a part of a name finds every name that holds it (A|B, CALL FUNCTION '[^']*A). Lookaround, back references and repeats of a group that varies are refused.",
     ),
   query2: z
     .string()
@@ -530,6 +537,22 @@ async function answeredSearchSource(
   args: SearchSourceArgs,
 ): Promise<McpResult> {
   const { logger } = context;
+  if (args.regex === true) {
+    for (const text of [args.query, ...(args.or_queries ?? [])]) {
+      const refused = patternRefusal(text);
+      if (refused !== undefined) {
+        return {
+          isError: true,
+          content: [
+            {
+              type: 'text',
+              text: `${text} is not searched as a regular expression: ${refused}.`,
+            },
+          ],
+        };
+      }
+    }
+  }
   // The matched line's text comes by default, at every level: a bare line
   // number is asked for (`answer: lines`).
   const answer = args.answer ?? 'snippets';

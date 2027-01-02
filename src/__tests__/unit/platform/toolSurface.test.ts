@@ -444,6 +444,7 @@ describe('the MCP tool surface', () => {
           'lines_after',
           'lines_before',
           'or_queries',
+          'regex',
         ],
         // 24.2.0 (adt-strategies 0.28.0): the gateway error log reads an
         // error's detail by its OPID under the kind the list answers, both

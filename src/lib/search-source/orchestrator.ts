@@ -87,6 +87,8 @@ export interface OrchestratorInput extends LinesAsked {
   query: string;
   /** More texts: a line holding `query` or any of these is a hit. */
   or_queries?: string[] | undefined;
+  /** `query` and `or_queries` are regular expressions. */
+  regex?: boolean | undefined;
   query2?: string | undefined;
   exclude?: string[] | undefined;
   /** The packages walked for their objects; give this or `objects`. */
@@ -510,6 +512,7 @@ export async function runSearchSource(
         const terms = {
           query: input.query,
           ...(input.or_queries ? { or_queries: input.or_queries } : {}),
+          ...(input.regex ? { regex: true } : {}),
           query2: input.query2,
           exclude: input.exclude,
           exclude_comments: input.exclude_comments,
@@ -803,12 +806,13 @@ async function runSearchSourceInPhases(
   // Counts the hits again after `answered`. A line match whose hits hold the
   // query (`hitsHoldQuery`, the shipped one) finds none in a step whose
   // sources hold no query text, so that step does not reach the limit; any
-  // other line match is always asked.
+  // other line match, and an expression, is always asked.
   const countHits = async (answered: readonly Read[]): Promise<void> => {
     if (input.max_hits === undefined) return;
     if (
       missing === undefined &&
       lineMatch.hitsHoldQuery === true &&
+      input.regex !== true &&
       ![input.query, ...(input.or_queries ?? [])].some((query) =>
         answered.some((read) => holdsQuery(sources, read, query)),
       )

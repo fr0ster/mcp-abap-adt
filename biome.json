@@ -448,6 +448,16 @@
           }
         }
       }
+    },
+    {
+      "includes": ["src/lib/search-source/linePattern.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedGlobals": "off"
+          }
+        }
+      }
     }
   ]
 }

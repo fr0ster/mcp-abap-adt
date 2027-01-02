@@ -146,7 +146,6 @@ const own = <T extends z.ZodType>(
 const SEARCH_OWN = {
   // The system's vocabulary: a code set wider than the compact types (SC1, the shared table).
   object_type: own(TEXTS.object_type, z.string(), TEXTS.facts.object_type),
-  regex: own(TEXTS.regex, z.boolean()),
   query2: own(TEXTS.query2, z.string()),
   lines_before: own(TEXTS.lines_before, z.number().int().min(0)),
   lines_after: own(TEXTS.lines_after, z.number().int().min(0)),
@@ -286,7 +285,6 @@ export type HandlerSearchArgs = { readonly action: SearchAction } & OwnArgs<
 const SEARCH_TAKES = {
   search_source: [
     'query',
-    'regex',
     'query2',
     'exclude',
     'lines_before',

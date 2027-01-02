@@ -32,7 +32,6 @@ import {
   ANSWER_LEVELS,
   type AnswerLevel,
 } from '../../../lib/search-source/answerLevel';
-import { patternRefusal } from '../../../lib/search-source/linePattern';
 import { substringLineMatch } from '../../../lib/search-source/lineScanner';
 import { lineByLine } from '../../../lib/search-source/linesBeside';
 import { SEARCH_SOURCE_OBJECT } from '../../../lib/search-source/objectsField';
@@ -210,12 +209,6 @@ const SEARCH_SOURCE_FIELDS = {
     .string()
     .min(1)
     .describe('Primary substring to match (case-insensitive, ABAP CS).'),
-  regex: z
-    .boolean()
-    .optional()
-    .describe(
-      "Read query as a regular expression, matched within one line in either case: A|B finds either, a part of a name every name that holds it (CALL FUNCTION '[^']*A). Lookaround, back references and repeats of a group that varies are refused.",
-    ),
   query2: z
     .string()
     .optional()
@@ -530,20 +523,6 @@ async function answeredSearchSource(
   args: SearchSourceArgs,
 ): Promise<McpResult> {
   const { logger } = context;
-  if (args.regex === true) {
-    const refused = patternRefusal(args.query);
-    if (refused !== undefined) {
-      return {
-        isError: true,
-        content: [
-          {
-            type: 'text',
-            text: `${args.query} is not searched as a regular expression: ${refused}.`,
-          },
-        ],
-      };
-    }
-  }
   // The matched line's text comes by default, at every level: a bare line
   // number is asked for (`answer: lines`).
   const answer = args.answer ?? 'snippets';
